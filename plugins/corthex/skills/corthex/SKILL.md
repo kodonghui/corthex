@@ -61,7 +61,7 @@ When the work needs a desktop app, or a web page that the web search and fetch t
 
 | Stage | Skill |
 | --- | --- |
-| 0 Starting brief | [references/starting-brief.md](references/starting-brief.md) |
+| 0 Starting brief, with no stage key | [references/starting-brief.md](references/starting-brief.md) |
 | 01 Domain discovery | `corthex-discover` |
 | 02 PRD · 03 User flow · 04 Functional spec | `corthex-define` |
 | 05 ERD · 06 API | `corthex-contract` |

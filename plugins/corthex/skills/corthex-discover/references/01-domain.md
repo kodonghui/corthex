@@ -59,7 +59,7 @@ If the user asks whether you and they mean the same thing, or the board no longe
 At each checkpoint, stop and send a short note with only these three bundles, linking the frames concerned. Keep the rest on the board and in the document:
 
 1. Items the AI marked as guesses.
-2. Two or three questions about what the AI is least sure of, each with two choices, a number and a recommended answer. The user can answer "as recommended" or name only the numbers to change.
+2. Two or three questions about what the AI is least sure of, each with two choices, a number and a recommended answer. The user can answer by number, such as "1 to 3 as recommended", or name only the numbers to change.
 3. At checkpoints 2 and 3, the aggregate rules of the core contexts.
 
 At checkpoints 1 and 2, use one of the questions in bundle 2 to ask once what might be missing: compare the actors, external systems and contexts with an independent list, such as similar services, regulations or stakeholders, and say which list you used. In a small project one short list is enough. At checkpoint 3, if policies crossing a boundary cluster around one pair of contexts, or synchronous calls form a circle, include a question in bundle 2 about revisiting the boundaries in step 7.

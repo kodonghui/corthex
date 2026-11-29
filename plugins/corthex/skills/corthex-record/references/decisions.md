@@ -15,7 +15,7 @@ One row per decision. The log lives in the project's records location, or in `do
 - Write the decision as a sentence that says what was decided. Link the source in `Where` by its document or page title, and keep exact IDs in `ID`, `Replaces` and `Affects`.
 - `Their words` is a quote, not a summary. `Where` is enough to find the quote again: the meeting, the thread or the message, with its time.
 - An AI recommendation, a read receipt, an emoji or an edit timestamp is not a decision. Record a recommendation as a recommendation until someone decides.
-- A short answer such as "all approved" decides only the questions of the message it replies to: record one decision per question, each with those words, and none for a question asked elsewhere or not yet asked.
+- A short answer that names no item, such as "all approved", decides one question at most: the one that the message it replies to asked. When that message asked several, it decides none of them until the user names each, such as by number ("1 to 3 as recommended"); then record one decision per question named, each with those words.
 - When a decision replaces an earlier one, set the earlier one's status to `replaced by DEC-…` and fill `Replaces` on the new one.
 - `Affects` names the stages or trace IDs that change, so later stages can find the decisions that bind them.
 - When a change removes, defers or changes approved items, record one decision per item, with the user's answer for that item. Approval of the change as a whole is not a decision about any of them. A deferral also records the date to look at the item again and its owner, in `Status`, such as `deferred, look again 2027-03-02, owner: product owner`.

@@ -1,6 +1,6 @@
 # Starting brief
 
-Stage 0 comes before 01 domain discovery. The user talks the product idea through with an AI, by voice or in writing, with research where it helps, and the conversation ends with a starting brief: the input that 01 and 02 read first. Stage 0 has no stage key, no trace IDs and no checkpoint. The brief holds the user's own words, and 01 starts from it once it is ready.
+In the feature cycle, stage 0 comes before 01 domain discovery; a project without `cycle` may use it too, and 01 then reads the brief as an input without waiting for it. The user talks the product idea through with an AI, by voice or in writing, with research where it helps, and the conversation ends with a starting brief: the input that 01 and 02 read first. Stage 0 has no stage key, no trace IDs and no checkpoint. The brief holds the user's own words, and 01 starts from it once it is ready.
 
 ## Where it lives
 
@@ -29,6 +29,6 @@ Optional:
 ## Ready for 01
 
 1. Check the brief against the required parts. For each one that is missing or unclear, ask the user once, with a question of its own and a recommendation where you have one, in one numbered message.
-2. Do not start 01 while a required part is missing, unless the user says to start without it. 01 then lists the missing part among its inputs, as every stage lists a missing input.
+2. In the feature cycle, do not start 01 while a required part is missing, unless the user says to start without it. 01 then lists the missing part among its inputs, as every stage lists a missing input.
 3. 01 reads the brief at its step 0: the product, its users, the problem and the goals in the user's own words, and the scope from the goals and non-goals. The open questions become hotspots. 02 reads the first features and the constraints, and the brief is named as a source of the requirements that come from it.
 4. Record that stage 0 has ended with `corthex-record`: the brief's link, the time of the copy and the user's words to start.

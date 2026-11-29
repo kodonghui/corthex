@@ -5,16 +5,13 @@ import unittest
 
 from _common import PLUGINS, read_text, section
 import test_hub
+from test_stages import table
 
 SKILLS = PLUGINS / "corthex" / "skills"
 CORE = SKILLS / "corthex" / "references"
 STAGE_SKILLS = ["corthex-build", "corthex-contract", "corthex-define", "corthex-discover", "corthex-present",
                 "corthex-screen"]
 
-
-def table(text):
-    lines = [line for line in text.splitlines() if line.startswith("|")]
-    return [[cell.strip() for cell in line.strip().strip("|").split("|")] for line in lines[2:]]
 
 
 class CycleTest(unittest.TestCase):
@@ -83,7 +80,7 @@ class StartingBriefTest(unittest.TestCase):
         self.assertEqual(parts, ["Product and users.", "Problem.", "Goals and non-goals.", "First features.",
                                  "Constraints.", "The user's words.", "Go."])
         for rule in ("`docs/00-brief/brief.md`", "In a public repository, ask before committing it",
-                     "Do not start 01 while a required part is missing", "ask the user once"):
+                     "In the feature cycle, do not start 01 while a required part is missing", "ask the user once"):
             with self.subTest(rule=rule):
                 self.assertIn(rule, text)
         for path in (SKILLS / "corthex-discover" / "references" / "01-domain.md",
@@ -102,7 +99,8 @@ class ApprovalTest(unittest.TestCase):
         ask = section(read_text(CORE / "nexus-work.md"), "## Ask for a checkpoint")
         self.assertIn("passes only the request it replies to: never several stages", ask)
         decisions = read_text(SKILLS / "corthex-record" / "references" / "decisions.md")
-        self.assertIn("record one decision per question, each with those words", decisions)
+        self.assertIn("decides one question at most", decisions)
+        self.assertIn("it decides none of them until the user names each", decisions)
 
 
 class WaitTest(unittest.TestCase):
@@ -111,12 +109,12 @@ class WaitTest(unittest.TestCase):
 
     def test_a_checkpoint_request_is_followed_by_a_wait(self):
         ask = section(self.nexus, "## Ask for a checkpoint")
-        for rule in ("Start no work that depends on the pass", "whose turn it is, the user's or the delegate's", "`사용자님 차례`",
+        for rule in ("Start no work that depends on the pass", "whose turn it is, the user's or the delegate's", "with `address_as` for the user",
                      "send the coordinator that line as well", "Do not poll or schedule a wake-up for the answer"):
             with self.subTest(rule=rule):
                 self.assertIn(rule, ask)
         take = section(self.nexus, "## Take up a pass or a withdrawal")
-        for rule in ("without `--if-due`", "**Passed.**", "**Withdrawn**", "**Still waiting.**",
+        for rule in ("without `--if-due` when the turn's message says that the stage was answered", "**Passed.**", "**Withdrawn**", "**Still waiting.**",
                      "counts the same as a press in NEXUS", "send no press for it"):
             with self.subTest(rule=rule):
                 self.assertIn(rule, take)

@@ -22,7 +22,7 @@ A project goes through its stages in one of two cycles, set by `cycle` in `.cort
 | 09 Mockup | Per feature | The user, for each feature |
 | 10 WBS and 11 Development | Per feature | The delegate |
 | 12 QA | Per feature, at the feature's release | The user: the go/no-go at the release gate |
-| 13 Presentation | Per feature, or once for a release of several features, where the project uses it | The delegate |
+| 13 Presentation | Per feature after its release, where the project uses it; a demo of several released features is one more run that names them | The delegate |
 
 Who answers each checkpoint comes from the profile's `checkpoints`, as the stage contract says. Without that setting the user answers every checkpoint, in either cycle. The arrangement in the table keeps for the user only the pictures they must see and the release: `"user": ["01-domain", "09-mockup", "12-qa"]`, with a delegate for the documents, set in the user's own words as [profile.md](profile.md) says. The session that wrote a stage never passes it.
 
@@ -51,6 +51,7 @@ The ERD (05), the API contract (06), the sitemap (07), and the design tokens and
 
 - Keep one record per stage, as in a project cycle, and with parts one per part's stage. Name the feature in the stage's next action and in each checkpoint's text, such as `checkout: mockup passed`, so that each pass says which feature it belongs to. 02's feature list keeps each feature's status.
 - When the user asks where the work stands, report the stages that run once, then one line per feature: its current stage, its last checkpoint with the date, and the next action, from the feature list and the stage records.
+- The hub's checks do not know features yet: a check that a requirement has a spec row, such as `req-without-spec`, also warns about the requirements of features still planned. Read those warnings against the feature list, and count only the feature at hand's as gaps.
 - Until the hub and NEXUS keep features of their own, NEXUS shows a project's stages in one row. When you give a feature's stage address, add `#item=` with one of the feature's items, and say that NEXUS does not show feature rows yet.
 
 ## Reading a stage to the user

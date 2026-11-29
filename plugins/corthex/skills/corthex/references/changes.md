@@ -31,7 +31,7 @@ In a project whose `cycle` is `feature`, steps 1 to 5 read every stage from 01 w
 
 The user can withdraw a checkpoint's pass at any time, in NEXUS or in their own words. The withdrawal takes effect at once, like a pause.
 
-1. **Stop what started on the pass.** Stop the work that relies on the stage: a later stage that reads it, and the tasks and pull requests that build on it. Merge none of them meanwhile, and close or delete none either, since that waits for the user's answers as Feature change's step 5 says. Say on each open pull request that it waits for the stage again.
+1. **Stop what started on the pass.** Stop the work that relies on the stage: a later stage that reads it, and the tasks and pull requests that build on it. Merge none of them meanwhile, and close or delete none either, since that waits for the user's answers as Feature change's step 5 says. Say on each open pull request that it waits for the stage again. A pull request that only records the withdrawn pass is handled as the NEXUS work reference says under Record the work and its checkpoint.
 2. **Go back to the stage.** Set the stage to `in_progress`, with a next action that says it waits for the user, and record the withdrawal with the user's words, where and when they said them, with the `corthex-record` skill.
 3. **Ask what to change.** In one message, ask what the user wants changed in the stage, and list the work that started on the pass, each by name, with what was merged already.
 4. **Change the stage, then ask again.** Change the stage as the answers say, and ask for its checkpoint again. After the new pass, compare each stopped piece of work with the stage's new version: work that the change touches goes back through its own stage, and the rest goes on, saying so.
