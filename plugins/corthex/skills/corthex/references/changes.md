@@ -6,11 +6,11 @@ Once a stage's checkpoint has been passed, its items are what the user approved.
 
 | The work | Procedure |
 | --- | --- |
+| In a project whose `cycle` is `feature`, the cycle of a feature that 02's feature list already holds: its own flows, spec rows and later items, changing no approved item | Not a change: the feature's own cycle, from 03 ([feature-cycle.md](feature-cycle.md)). This row comes before the next; an approved item that the cycle changes goes by the next |
 | A new feature, a feature removed or put off, a change of scope, a redesign or a merger with another product: anything that adds, removes, defers or changes the meaning of a requirement (REQ), a user flow (FL) or a spec row (SPEC) | [Feature change](#feature-change), below |
 | The product does something other than an approved document says | The `corthex-build` skill's bug-fix procedure, in that skill's `references/bug-fix.md` |
 | A bug whose fix needs a new or different requirement or user flow | Feature change |
 | Work that changes no approved item, such as a refactor that keeps every behaviour | Stage 11 alone; the pull request says that no approved item changes |
-| In a project whose `cycle` is `feature`, a feature that 02's feature list already holds, when its turn comes | Not a change: its own cycle, from 03 ([feature-cycle.md](feature-cycle.md)) |
 | The user withdraws a checkpoint's pass | [A pass withdrawn](#a-pass-withdrawn), below |
 
 When it is unclear which one applies, take the feature change and say why. Size is no reason to skip it: a small change goes through the same stages, with short results.

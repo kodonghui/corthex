@@ -34,8 +34,8 @@ Who answers each checkpoint comes from the profile's `checkpoints`, as the stage
 
 - 02's feature list has one row per feature: its key, its name, what it is for, what is in and out of its scope, the features it depends on, its order and its status. The key is lowercase letters, digits and hyphens, such as `checkout`. Each requirement names its feature.
 - Cut each feature as a slice that the user can go through from its screen to its data, so that its mockup and its release show something whole. A feature too big for that is split into features of its own in 02.
-- Features go through their cycle in the list's order. While a feature waits for a checkpoint of the user, the next one may start, when it does not depend on the waiting work; nothing builds on work that waits for a pass.
-- Give each feature's sources files of their own named by its key, such as `docs/03-user-flow/checkout.md`, so that its items can be found by feature.
+- Features go through their cycle in the list's order, one at a time until the hub keeps features of their own: each stage has one record, and a part's stage one open checkpoint request. The next feature starts after the current one's release gate. While a feature waits for a checkpoint, nothing builds on the waiting work.
+- Keep each stage's source where the stage contract or the project's `stages` puts it. In a folder source, such as 03's, a feature's items may sit in a file named by its key, such as `docs/03-user-flow/checkout.md`. In a one-file source, such as 04's `spec.md`, the feature's rows go into that file; to split it by feature, point the stage's `source` at a folder first. Each item traces to the requirements it comes from, and through them to its feature.
 - A feature's status is one of `planned`, `in progress`, `released`, `deferred` and `removed`. A deferred or removed feature keeps its row and its requirements' IDs, as Changing approved work says.
 
 ## Shared sources

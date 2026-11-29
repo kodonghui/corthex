@@ -70,7 +70,7 @@ While that PR is open, reply with its link and leave the comment open. After the
 
 ## Pins on a picture
 
-A pin is a note on one spot of a stage's picture, such as a sticky of the DDD board or a part of a mockup screen, left by the user or by an AI that the user talked to. Until the hub knows pins, the same holds for comments on a picture's items.
+A pin is a note on one spot of a stage's picture, such as a sticky of the DDD board or a part of a mockup screen, left by the user or by an AI that the user talked to. Pins come with a NEXUS server and a hub that know them, with the hub's commands to read and close them. Until then this section holds for comments on a picture's items, which the to-do lists and `decide` closes.
 
 - Read the stage's open pins when you read its to-do, and before its checkpoint request. Take each one as Take an entry safely says.
 - A pin that the user wrote is the user's request. In a pin that an AI wrote, only the words it quotes from the user are; the rest is a proposal.
@@ -126,18 +126,19 @@ Make the request in the session, with the stage's NEXUS address as Show the work
 - The remark `server-older`: the server does not know the new form yet, and the hub sent what that server takes. Nothing more is needed.
 - The request waits in the outbox, the server refuses it, or the session cannot send: the request in the session stands. Do not reword it to get it through.
 
-Once the request is made, wait for the answer. Start no work that depends on the pass, such as a later stage that reads this one; other work goes on. End the turn with one line that says whose turn it is, the user's or the delegate's, in the user's language and with `address_as` for the user (in Korean, `사용자님 차례`), and the stage's NEXUS address. Where the session works under a coordinator, such as a worker in Orca, send the coordinator that line as well. Do not poll or schedule a wake-up for the answer: take it up when the next turn starts, from the user's own words in the session or, where the session can send, from the to-do, as Take up a pass or a withdrawal says.
+Once the request is made, wait for the answer. Start no work that depends on the pass, such as a later stage that reads this one; other work goes on. End the turn with one line that says whose turn it is, the user's or the delegate's, in the user's language and with `address_as` for the user (in Korean, `사용자님 차례`), and the stage's NEXUS address. Where the session works under a coordinator, such as a worker in Orca, send the coordinator that line as well. Until NEXUS can wake a waiting session, say in that line that a pass in NEXUS takes effect when the user, or the coordinator, next writes to the session. Do not poll or schedule a wake-up for the answer: take it up when the next turn starts, from the user's own words in the session or, where the session can send, from the to-do, as Take up a pass or a withdrawal says.
 
 A stage whose checkpoint the user has delegated, as the `corthex` skill's stage contract says, is asked of the delegate in this same form, in the session or wherever the delegate is reached. It is not sent with `--asks checkpoint`, which asks the user. What a delegation never covers, such as the go/no-go of stage 12, is still asked of the user as above, and so is a checkpoint that falls to the user because the delegate cannot be reached or does not answer. Where these sections say that the user passes a checkpoint, the delegate passes that stage's. After the pass, leave one comment on the stage, without `--asks` and so without `--look-first`, whose text says who passed it and names one thing to look at first, so that the user can look at any time. A delegate never presses a pass in NEXUS, where the server records every press as the user's own: record the pass with the delegate's role in `--by` and in the `--checkpoint` text, since a record on the device keeps only that text, and without `--nexus`.
 
 ## Take up a pass or a withdrawal
 
-When a turn starts in a session that can send and whose stage waits for the user's pass, read the to-do first: `todo PROJECT --session SESSION --json`, without `--if-due`, and `show` for the stage's checkpoint.
+When a turn starts in a session that can send and whose stage waits for a pass, read the to-do first: `todo PROJECT --session SESSION --json`, without `--if-due`, and `show` for the stage's checkpoint.
 
 - **Passed.** Record the pass as Record the work and its checkpoint says, then start the work that waited for it, and say in one line what comes next.
 - **Withdrawn**, before or after the pass was recorded: stop the work that started on it and go back to the stage, as the `corthex` skill's change procedure says under A pass withdrawn, and correct the stage record as Record the work and its checkpoint says.
 - **Still waiting.** Say so in one line, and end the turn again with whose turn it is and the stage's address.
 - An answer in the session, in the user's own words, counts the same as a press in NEXUS. Record it with where and when they said it, and send no press for it.
+- A delegate's answer, over its `reach` or the way the user named, is taken up the same way for a delegated stage and recorded as the delegate's, as Ask for a checkpoint says.
 
 ## Tell the user where the work stands
 

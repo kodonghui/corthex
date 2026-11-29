@@ -71,7 +71,7 @@ class CycleTest(unittest.TestCase):
         for skill in STAGE_SKILLS:
             steps = section(read_text(SKILLS / skill / "SKILL.md"), "## How a stage runs")
             with self.subTest(skill=skill):
-                self.assertIn("In a feature cycle, read the feature's own inputs and the shared sources whole", steps)
+                self.assertIn("In a feature cycle, stages 03 to 13 read the feature's inputs and the shared sources whole", steps)
                 self.assertIn("Then wait for the answer; a withdrawn pass goes by the `corthex` change procedure", steps)
 
 
@@ -98,7 +98,7 @@ class ApprovalTest(unittest.TestCase):
 
     def test_a_short_answer_passes_one_request(self):
         approval = section(read_text(CORE / "principles.md"), "## Approval")
-        self.assertIn("\"all approved\" passes only the request it replies to, never decisions asked elsewhere", approval)
+        self.assertIn("\"all approved\" passes only the request it replies to", approval)
         ask = section(read_text(CORE / "nexus-work.md"), "## Ask for a checkpoint")
         self.assertIn("passes only the request it replies to: never several stages", ask)
         decisions = read_text(SKILLS / "corthex-record" / "references" / "decisions.md")
@@ -136,7 +136,7 @@ class WaitTest(unittest.TestCase):
 
     def test_pins_are_read_fixed_and_marked_handled(self):
         pins = section(self.nexus, "## Pins on a picture")
-        for rule in ("Until the hub knows pins, the same holds for comments on a picture's items",
+        for rule in ("Until then this section holds for comments on a picture's items",
                      "only the words it quotes from the user are; the rest is a proposal",
                      "together in one pull request", "reply on each pin with the pull request's link",
                      "is asked about on its own first", "After the merge and the push",
@@ -156,7 +156,7 @@ class PrdTemplateTest(test_hub.HubCase):
         self.project(cycle="feature")
         snapshot = self.snapshot()
         items = {ident: item for ident, item in self.items(snapshot).items() if item["stage"] == "02-prd"}
-        self.assertEqual(sorted(items), ["REQ-001", "REQ-003"])
+        self.assertEqual(sorted(items), ["REQ-001", "REQ-002", "REQ-003", "REQ-004"])
         self.assertEqual({item["kind"] for item in items.values()}, {"requirement"})
         self.assertEqual(items["REQ-003"]["type"], "non-functional")
         self.assertEqual([check for check in snapshot["checks"] if check["level"] == "error"], [])

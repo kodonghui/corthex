@@ -70,5 +70,7 @@ In a feature cycle, the feature list comes first, and the requirements table gai
 | ID | Requirement | Type | Priority | Context | Feature | Source | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | REQ-001 | When a customer places an order, the system shall send an order confirmation within one minute. | functional | Must | CTX-001 | `ordering` | Starting brief, 2026-01-05 | active |
+| REQ-002 | If a payment fails, then the system shall cancel the order and tell the customer why. | functional | Must | CTX-001 | `ordering` | Starting brief, 2026-01-05 | active |
 | REQ-003 | The system shall work in the latest two versions of the major desktop and mobile browsers. | non-functional | Must | none | all | Starting brief, 2026-01-05 | active |
+| REQ-004 | When a customer cancels a paid order, the system shall refund the full amount to the original payment method. | functional | Should | CTX-002 | `refunds` | Starting brief, 2026-01-05 | active |
 ```

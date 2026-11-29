@@ -40,6 +40,7 @@ With `cycle` set to `feature`, 01 and 02 run once, after the starting brief of s
 - A project can set other prefixes, several prefixes for one kind (such as one per bounded context) and another number of digits in `.corthex/project.json` under `ids`, with these keys: `context`, `term`, `requirement`, `flow`, `spec`, `table`, `api`, `screen`, `task`, `test`, `bug`, `decision`, `scene`. See [project.md](project.md).
 - Never reuse or renumber an ID. Mark a removed item as removed, with the date, and keep its ID. Mark a deferred item as deferred, with the decision, the date to look at it again and its owner, and keep its ID.
 - Each item names the IDs it comes from, such as `SPEC-014 ← REQ-003, FL-002`.
+- A translation sits beside its original and keeps its IDs; change the original first ([project.md](project.md#translations)).
 - A screen state or an API response is written after its ID with `#`: `SCR-002#empty`, `API-001#401`. Test cases name the responses and states they check.
 
 ## Who answers a checkpoint
@@ -54,7 +55,7 @@ The user answers every checkpoint unless their profile's `checkpoints` is whole,
 
 ## Changing approved work
 
-After a stage's checkpoint, a feature change goes through every stage again from 01, and a bug fix changes the document of the stage with its cause before the code; each approved item a change drops or changes is asked about on its own. A withdrawn pass sends the work back to its stage. See [changes.md](changes.md).
+After a stage's checkpoint, a feature change goes through every stage again from 01, and a bug fix is recorded and reproduced, then fixed in the document of the stage with its cause before the code; neither skips a step. Each approved item a change drops or changes is asked about on its own. A withdrawn pass sends the work back to its stage. See [changes.md](changes.md).
 
 ## Kinds of cases
 
@@ -100,4 +101,3 @@ At the start of a stage, check whether this session can reach the human view thr
 - The text copy is only as fresh as the last export a person made. Ask for a new export at the start of the stage and before each human checkpoint, and give the date of the copy you used when you report.
 - With `truth: human`, give each change you propose as a list a person can apply in the tool, item by item, or as a file the tool can import. Until a newer export shows the change, report it as proposed, not as done.
 - With `truth: source`, a change is done once it is in the source. Give the person the file to import and the steps to import it, and report the tool as not yet updated until a newer export shows the change.
-- When a team is still choosing a tool, say which candidates keep their file in the repository or have an MCP server. The choice of a team's tool is the team's.
