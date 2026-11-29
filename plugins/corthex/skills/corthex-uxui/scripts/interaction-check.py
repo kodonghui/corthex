@@ -200,8 +200,11 @@ class Browser:
         self.replies, self.unheard, self.dialogs = {}, set(), []
         self.proc = self.channel = self.sink = None
         base = os.path.join(os.path.expanduser("~"), ".corthex", "tmp")
-        os.makedirs(base, exist_ok=True)
-        self.folder = tempfile.mkdtemp(prefix="interaction-check-", dir=base)
+        try:
+            os.makedirs(base, exist_ok=True)
+            self.folder = tempfile.mkdtemp(prefix="interaction-check-", dir=base)
+        except OSError as e:
+            raise MeasureError("Could not make the run's folder under %s (%s)" % (base, e))
         self.profile = os.path.join(self.folder, "profile")
         hosts = sorted(hosts)
         # Two fences keep the browser on the hosts it was given. No other host name resolves. And the proxy for every
@@ -781,7 +784,7 @@ class Scene:
         # A key that writes something carries its text: without it Enter is seen by a listener and submits nothing.
         text = {"Enter": "\r", " ": " "}.get(name) or (name if len(name) == 1 else None)
         code = "Space" if name == " " else "" if len(name) == 1 else name
-        params = {"key": name, "code": code, "windowsVirtualKeyCode": codes.get(name, ord(name.upper()) if len(name) == 1 and name.isalnum() else 0)}
+        params = {"key": name, "code": code, "windowsVirtualKeyCode": codes.get(name, ord(name.upper()) if name.isalnum() and len(name.upper()) == 1 else 0)}
         self.b.call("Input.dispatchKeyEvent", dict(params, type="keyDown", text=text) if text else dict(params, type="rawKeyDown"))
         self.b.call("Input.dispatchKeyEvent", dict(params, type="keyUp"))
 
@@ -1409,7 +1412,7 @@ def run(opts, program):
     report = Report(opts.url)
     shell = plan.get("shell") or list(SHELL_PARTS)
     browser = Browser(program, hosts, opts.chrome_arg or [], opts.timeout)
-    loaded, failed = 0, []
+    loaded, failed, scene = 0, [], None
     try:
         version = browser.call("Browser.getVersion").get("product", "")
         for width in opts.width or plan.get("widths") or [1440]:
@@ -1417,7 +1420,7 @@ def run(opts, program):
             browser.call("Emulation.setDeviceMetricsOverride", {"width": width, "height": height, "deviceScaleFactor": 1, "mobile": False})
             shells = []
             for spec in scenes:
-                scene = Scene(browser, report, spec.get("name") or spec.get("path") or "page", width, opts.settle / 1000.0)
+                before, scene = scene, Scene(browser, report, spec.get("name") or spec.get("path") or "page", width, opts.settle / 1000.0)
                 address = urljoin(opts.url, str(spec.get("path") or ""))
                 browser.take("Page.loadEventFired"), browser.take("Runtime.exceptionThrown"), browser.take("Network.responseReceived")
                 answer = browser.call("Page.navigate", {"url": address})
@@ -1432,12 +1435,18 @@ def run(opts, program):
                     if not arrived:
                         browser.pump(0.1)
                 status = next((e["response"]["status"] for e in browser.take("Network.responseReceived") if e.get("type") == "Document"), 0)
+                # A box that asks before a page is left was opened by the page of the scene before this one.
+                left = [kind for kind in browser.dialogs if kind == "beforeunload"]
+                if before and left:
+                    _dialogs(before, left)
+                    browser.dialogs[:] = [kind for kind in browser.dialogs if kind != "beforeunload"]
                 # A page that is still loading is not measured: what would be read is half of it, or the page before it.
                 trouble = answer.get("errorText") or ("HTTP %d" % status if status >= 400 else "") or (
                     "" if arrived else "it was still loading after %g s: give it longer with --timeout, or see what it waits for" % opts.timeout)
                 if trouble:
                     failed.append(trouble)
                     scene.add("error", "route-error", "The route did not load: " + trouble, spec.get("path") or "")
+                    _dialogs(scene, browser.dialogs)
                     report.scenes.append(scene.record)
                     continue
                 loaded += 1
@@ -1460,12 +1469,7 @@ def run(opts, program):
                     scene.run(spec)
                 except MeasureError as e:
                     scene.add("error", "not-found", "The scene stopped: %s" % e)
-                for kind in sorted(set(browser.dialogs)):
-                    level = "info" if kind in ("alert", "beforeunload") else "warn"
-                    scene.add(level, "native-dialog", "The page opened the browser's own %s box and the script %s" % (kind, {
-                        "alert": "closed it", "beforeunload": "let the page leave"}.get(kind, "answered no, so what a step asked for may "
-                        "not have happened: reach that state another way, or leave it to the walk by hand")))
-                del browser.dialogs[:]
+                _dialogs(scene, browser.dialogs)
                 thrown = browser.take("Runtime.exceptionThrown")
                 if thrown:
                     first = thrown[0].get("exceptionDetails", {})
@@ -1480,6 +1484,16 @@ def run(opts, program):
     if baseline is not None:
         _compare(report, baseline)
     return report.result(version)
+
+
+def _dialogs(scene, kinds):
+    """Reports the browser's own boxes that a scene's page opened, and forgets them."""
+    for kind in sorted(set(kinds)):
+        level = "info" if kind in ("alert", "beforeunload") else "warn"
+        scene.add(level, "native-dialog", "The page opened the browser's own %s box and the script %s" % (kind, {
+            "alert": "closed it", "beforeunload": "let the page leave"}.get(kind, "answered no, so what a step asked for may "
+            "not have happened: reach that state another way, or leave it to the walk by hand")))
+    del kinds[:]
 
 
 def _shell(report, shells, width):

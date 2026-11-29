@@ -305,6 +305,17 @@ class ScriptTextTest(unittest.TestCase):
             self.assertEqual(result.returncode, 2, text)
             self.assertIn("not a JSON object", json.loads(result.stdout.decode("utf-8"))["error"], text)
 
+    def test_interaction_check_that_cannot_make_its_folder_could_not_measure(self):
+        # Where ~/.corthex cannot hold the run's folder, here because a file has that name, the run could not measure: it
+        # is not a failed check, and it ends in no traceback.
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / ".corthex").write_text("not a folder", encoding="utf-8")
+            result = interaction_check(PAGES / "interaction-good.html", "--json", "--chrome", sys.executable, home=tmp)
+            self.assertEqual(os.listdir(tmp), [".corthex"])
+        self.assertEqual(result.returncode, 2, result.stderr)
+        self.assertIn("Could not make the run's folder", json.loads(result.stdout.decode("utf-8"))["error"])
+        self.assertNotIn(b"Traceback", result.stderr)
+
     def test_interaction_check_says_before_it_starts_that_a_report_cannot_be_saved(self):
         with tempfile.TemporaryDirectory() as tmp:
             result = interaction_check("http://127.0.0.1:9/", "--save", Path(tmp) / "no-such-folder" / "before.json", "--json",
@@ -604,10 +615,11 @@ class InteractionCheckTest(unittest.TestCase):
     def test_a_plan_reaches_states_with_keys_and_never_confirms(self):
         code, report, checks = self.measure("interaction-plan.html", "--plan", self.plan({
             "name": "steps", "skip": [".board", "canvas"], "expect": [{"visible": "#done"}],
-            "do": [{"click": "#q"}, {"type": "abc"}, {"press": "Enter"}, {"wait_for": "#done"}, {"click": "#ask"},
+            "do": [{"click": "#q"}, {"type": "abc"}, {"press": "\u00df"}, {"press": "Enter"}, {"wait_for": "#done"}, {"click": "#ask"},
                    {"click": "#open"}, {"wait_for": "#ov"}]}))
-        # Enter submits the form; the browser's own confirm box is answered no and reported; a dialog in a box that covers
-        # the window is a modal with its scrim, not a side panel over the page.
+        # Enter submits the form, after a key whose capital is two letters, which is typed like any other; the browser's own
+        # confirm box is answered no and reported; a dialog in a box that covers the window is a modal with its scrim, not a
+        # side panel over the page.
         self.assertEqual((code, {check for level, check in checks if level == "error"}), (0, set()), report["issues"])
         self.assertIn(("warn", "native-dialog"), checks)
         self.assertTrue(report["scenes"][0]["behaviours"]["Escape closes: div#ov"])
@@ -798,7 +810,7 @@ class InteractionCheckTest(unittest.TestCase):
                 try:
                     if self.path == "/never":   # a part of the page that does not come
                         release.wait(120)
-                    slow = "<img src='/never' alt=''>" if self.path == "/slow" else ""
+                    slow = "<script>alert('Loading');</script><img src='/never' alt=''>" if self.path == "/slow" else ""
                     body = ("<!doctype html><html lang='en'><head><meta charset='utf-8'><title>Site</title></head><body>"
                             "<main><h1>Site</h1><p>The text of the page.</p>%s</main></body></html>" % slow).encode("utf-8")
                     self.send_response(200)
@@ -827,6 +839,22 @@ class InteractionCheckTest(unittest.TestCase):
         self.assertEqual([(issue["check"], issue["scene"]) for issue in report["issues"] if issue["level"] == "error"], [("route-error", "waits")], report["issues"])
         self.assertIn("still loading", next(issue["msg"] for issue in report["issues"] if issue["check"] == "route-error"))
         self.assertEqual([scene["name"] for scene in report["scenes"]], ["first", "waits", "after"])
+        # The box that page opened is reported on its own scene, not on the next one that loads.
+        self.assertEqual([issue["scene"] for issue in report["issues"] if issue["check"] == "native-dialog"], ["waits"], report["issues"])
+
+    def test_a_box_that_asks_before_a_page_is_left_is_reported_on_the_scene_that_was_left(self):
+        page = self.page("asks.html", """
+            <main style="padding: 24px"><h1>Asks</h1><p><button id="edit" type="button">Edit</button></p></main>
+            <script>
+              document.getElementById("edit").addEventListener("click", () => {
+                addEventListener("beforeunload", (e) => { e.preventDefault(); e.returnValue = "unsaved"; });
+              });
+            </script>""")
+        calm = self.page("calm.html", "<main style='padding: 24px'><h1>Calm</h1><p>Nothing to save here.</p></main>")
+        report, errors, _ = self.on(page, {"name": "edits", "do": [{"click": "#edit"}]}, {"name": "calm", "path": calm.name})
+        self.assertEqual(errors, [], report["issues"])
+        self.assertEqual([(issue["scene"], issue["level"]) for issue in report["issues"] if issue["check"] == "native-dialog"],
+                         [("edits", "info")], report["issues"])
 
     def test_page_check_names_the_cut_text_that_nothing_leads_to_and_changes_nothing(self):
         # page-check.js run inside a page, as a browser tool's evaluate call runs it.
