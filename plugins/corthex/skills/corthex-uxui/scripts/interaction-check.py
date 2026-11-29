@@ -68,7 +68,8 @@ SMALL_TEXT = 9.0      # text drawn smaller than this many CSS pixels cannot be r
 CTRL = 2              # the Ctrl bit of the DevTools protocol's modifiers
 READ = ("Page.loadEventFired", "Runtime.exceptionThrown", "Network.responseReceived")   # the browser's events the script reads
 LOCAL = ("localhost", "127.0.0.1", "[::1]")   # this machine, by the names an address on it has
-ZOOM_NAMES = r"zoom|확대|축소|fit|맞춤|맞추|전체\s*보기|reset|\d+\s*%|^[+＋−–-]$"   # what a zoom button is called
+# What a zoom button is called. A word that only holds one of these, such as profit, is none: neither is "Reset password" or "50% off".
+ZOOM_NAMES = r"zoom|확대|축소|\bfit\b|맞춤|맞추|전체\s*보기|^reset$|\breset\s+(the\s+)?view\b|^\d+\s*%$|^[+＋−–-]$"
 
 
 class MeasureError(Exception):
@@ -421,10 +422,9 @@ function where(el) {
   return parts.join(" > ");
 }
 function shown(el) {
-  if (!el || !el.isConnected) return false;
-  if (el.checkVisibility && !el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return false;
+  if (!rendered(el)) return false;
   const r = el.getBoundingClientRect();
-  return r.width > 1 && r.height > 1 && r.bottom > 0 && r.right > 0 && r.top < innerHeight && r.left < innerWidth;
+  return r.bottom > 0 && r.right > 0 && r.top < innerHeight && r.left < innerWidth;
 }
 function rendered(el) {
   if (!el || !el.isConnected) return false;
@@ -600,12 +600,12 @@ DISCOVER = r"""
         const cr = c.getBoundingClientRect();
         if (cr.width > 1 && cr.top < edge - 4 && cr.bottom > edge + 4 && cr.left < r.right && cr.right > r.left) { cut = true; break; }
       }
-      const item = { where: where(el), box: box(el), y, x, layer: !!layer, contain: s.overscrollBehaviorY !== "auto", bar: bar > 0,
+      const item = { where: where(el), y, x, layer: !!layer, contain: s.overscrollBehaviorY !== "auto",
                      barless: s.scrollbarWidth === "none" || (bar <= 0 && y), cut, more: el.scrollHeight - el.clientHeight - el.scrollTop > 4,
                      canChain: outer(el).length > 0 || pageScrolls(), tall: r.height >= innerHeight * 0.5, wide };
       item.i = tag(el, out.scrollers);
       out.scrollers.push(item);
-      if (wide) { const p = { where: item.where, box: item.box, auto: true }; p.i = tag(el, out.pictures); out.pictures.push(p); }
+      if (wide) { const p = { where: item.where }; p.i = tag(el, out.pictures); out.pictures.push(p); }
     }
     if (el.localName === "iframe" && r.width >= 100 && r.height >= 100) {
       const room = layerOf(el) || one("main, [role=main]") || document.body;
@@ -623,7 +623,7 @@ DISCOVER = r"""
       const holder = el.parentElement && css(el.parentElement).overflow !== "visible" && el.parentElement !== document.body ? el.parentElement : el;
       const taken = (e) => (e.getAttribute("data-ic") || "").includes(" p");
       if (!taken(holder) && !taken(el) && !(el.parentElement && el.parentElement.closest("[data-ic*=' p']"))) {
-        const p = { where: where(holder), box: box(holder), auto: true }; p.i = tag(holder, out.pictures); out.pictures.push(p);
+        const p = { where: where(holder) }; p.i = tag(holder, out.pictures); out.pictures.push(p);
       }
     }
     const layer = layerOf(el);
@@ -753,7 +753,8 @@ class Scene:
         self.report.add(level, check, msg, where, scene=self.name, width=self.width, **extra)
 
     def behaviour(self, key, ok):
-        self.record["behaviours"][key] = bool(ok)
+        # Two places far down a page can have the same name. What fails for one of them is not written over by the other.
+        self.record["behaviours"][key] = bool(ok) and self.record["behaviours"].get(key) is not False
 
     def ev(self, body, **values):
         return self.b.evaluate(js(body, **values))
@@ -860,8 +861,9 @@ class Scene:
             else:
                 self.report.not_measured.add("The end of a scroll box with no point of its own to turn the wheel on (%s)" % item["where"])
             return
+        read = "return [scrollY].concat(outer(one(SEL)).map((e) => e.scrollTop));" if frame else "return positions(one(SEL));"
         if frame:
-            before = self.ev("return [scrollY].concat(outer(one(SEL)).map((e) => e.scrollTop)).concat([0]);", SEL=selector)
+            before = self.ev(read, SEL=selector)
             inside = self.b.evaluate("(() => { const page = document.scrollingElement || document.documentElement, top = page.scrollTop;"
                                      " page.scrollTop = 1e7; return top; })()", **frame)
         else:
@@ -870,12 +872,11 @@ class Scene:
         for _ in range(3):
             self.wheel(at[0], at[1], 120)
             self.wait(0.05)
-        read = "return [scrollY].concat(outer(one(SEL)).map((e) => e.scrollTop)).concat([0]);" if frame else "return positions(one(SEL));"
         after = self.answered(read, before, SEL=selector)
         moved = any(abs(a - b) > 1 for a, b in zip(after, before))
         if frame:
             self.b.evaluate("(document.scrollingElement || document.documentElement).scrollTop = %s" % json.dumps(inside or 0), **frame)
-            self.ev("scrollTo(scrollX, Y); outer(one(SEL)).forEach((e, i) => { e.scrollTop = TOPS[i]; });", SEL=selector, Y=before[0], TOPS=before[1:-1])
+            self.ev("scrollTo(scrollX, Y); outer(one(SEL)).forEach((e, i) => { e.scrollTop = TOPS[i]; });", SEL=selector, Y=before[0], TOPS=before[1:])
         else:
             self.ev("const el = one(SEL); el.scrollTop = +el.getAttribute('data-ic-top'); el.removeAttribute('data-ic-top');"
                     " outer(el).forEach((e, i) => { e.scrollTop = TOPS[i]; }); scrollTo(scrollX, Y);", SEL=selector, TOPS=before[:-1], Y=before[-1])
@@ -1078,9 +1079,12 @@ class Scene:
         if not item["close"]:
             if not item["shell"] or item["modal"] or item["scrim"]:
                 self.add("warn", "close-missing", "No close control found in the panel (a button named close, 닫기 or ×)", where)
-        elif item["scrolls"] and not self.plan_pins and item["close"] not in self.reached:
-            self.reached.add(item["close"])
-            self.pinned("[data-ic-close~='%d']" % item["i"], "[data-ic-body~='%d']" % item["i"], item["close"], where)
+        elif item["scrolls"] and not self.plan_pins:
+            control = "[data-ic-close~='%d']" % item["i"]
+            mark = self.ev("const c = one(SEL); return c ? c.getAttribute('data-ic-close') : null;", SEL=control)   # every layer it serves
+            if mark not in self.reached:
+                self.reached.add(mark)
+                self.pinned(control, "[data-ic-body~='%d']" % item["i"], item["close"], where)
 
     def pinned(self, control, body, name, where):
         """Does the control stay in reach wherever the box around it is scrolled?"""

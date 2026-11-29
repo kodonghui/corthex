@@ -764,6 +764,51 @@ class InteractionCheckTest(unittest.TestCase):
             </script>""" % "".join(icon % name for name in ("Zoom in", "Zoom out", "Fit", "Reset")))
         report, _, behaviours = self.on(page)
         self.assertEqual((behaviours["Ctrl + wheel zooms: div#t"], behaviours["a drag moves: div#t"]), (True, True), report["issues"])
+        self.assertIs(behaviours["zoom buttons: div#t"], True)
+
+    def test_a_button_whose_name_only_holds_a_zoom_word_is_not_a_zoom_button(self):
+        # "Profit" holds "fit", and a password is reset too: none of these three zooms the board beside them.
+        page = self.page("names.html", """
+            <main style="padding: 24px"><h1>Board</h1>
+              <p><button type="button">Profit report</button> <button type="button">Reset password</button> <button type="button">50% off</button></p>
+              <div id="t" style="position: relative; width: 640px; height: 320px; overflow: hidden; border: 1px solid #888; touch-action: none">
+                <div id="sheet" style="position: absolute; left: 0; top: 0; width: 1200px; height: 800px; transform-origin: 0 0">
+                  <div style="position: absolute; left: 40px; top: 120px; width: 120px; height: 60px; background: #dbe7ff"></div>
+                  <div style="position: absolute; left: 260px; top: 200px; width: 120px; height: 60px; background: #dbe7ff"></div>
+                </div>
+              </div>
+            </main>
+            <script>
+              const board = document.getElementById("t"), sheet = document.getElementById("sheet");
+              let scale = 1, x = 0, y = 0, from = null;
+              const draw = () => { sheet.style.transform = "translate(" + x + "px, " + y + "px) scale(" + scale + ")"; };
+              board.addEventListener("wheel", (e) => { if (!e.ctrlKey) return; e.preventDefault(); scale *= e.deltaY < 0 ? 1.1 : 1 / 1.1; draw(); }, { passive: false });
+              board.addEventListener("mousedown", (e) => { if (e.button === 0) from = [e.clientX - x, e.clientY - y]; });
+              addEventListener("mousemove", (e) => { if (from) { x = e.clientX - from[0]; y = e.clientY - from[1]; draw(); } });
+              addEventListener("mouseup", () => { from = null; });
+            </script>""")
+        report, _, behaviours = self.on(page)
+        self.assertEqual((behaviours["Ctrl + wheel zooms: div#t"], behaviours["zoom buttons: div#t"]), (True, False), report["issues"])
+        self.assertIn(("warn", "zoom-controls"), {(issue["level"], issue["check"]) for issue in report["issues"]})
+
+    def test_two_places_with_one_name_do_not_write_over_each_other(self):
+        # Far down a page two boxes can have the same name, since a name holds four steps of the way to a box. The first
+        # list hands the wheel to the page and the second keeps it: the behaviour stays failed. And two panels whose
+        # close buttons have one name are each tried.
+        deep = "<div><div><div>%s</div></div></div>"
+        lists = "".join("<section>%s</section>" % (deep % ("<div class='list' style='height: 200px; overflow: auto; border: 1px solid #888%s'>"
+                                                           "<p>Lines</p><div style='height: 900px'></div></div>" % more))
+                        for more in ("", "; overscroll-behavior: contain"))
+        report, _, behaviours = self.on(self.page("lists.html", "<main style='padding: 24px'><h1>Lists</h1>%s<div style='height: 1600px'></div></main>" % lists))
+        kept = {name: works for name, works in behaviours.items() if name.startswith("keeps the wheel: ")}
+        self.assertEqual(list(kept.values()), [False], (kept, report["issues"]))
+        note = ("<aside class='note' aria-label='Notes' style='position: fixed; %s: 0; top: 0; width: 300px; height: 100%%; overflow-y: auto; "
+                "overscroll-behavior: contain; background: #fff; border: 1px solid #888'>" + deep % "<button class='x' type='button'>Close</button>" +
+                "<p>Notes.</p><div style='height: 2400px'></div></aside>")
+        report, errors, _ = self.on(self.page("notes.html", "<main style='padding: 24px 340px'><h1>Notes</h1><p>The page.</p></main>" +
+                                              note % "left" + note % "right"))
+        away = [where for check, where in errors if check == "close-away"]
+        self.assertEqual((len(away), len(set(away))), (2, 1), report["issues"])
 
     def test_a_cell_cut_inside_a_scroll_region_that_takes_the_focus_has_no_way_to_its_text(self):
         cell = "<td style='max-width: 90px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis'>%s</td>"
