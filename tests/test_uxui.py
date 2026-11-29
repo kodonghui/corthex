@@ -259,6 +259,14 @@ class ScriptTextTest(unittest.TestCase):
         self.assertEqual(result.returncode, 2)
         self.assertIn("--save", json.loads(result.stdout.decode("utf-8"))["error"])
 
+    def test_interaction_check_reads_its_baseline_before_it_starts(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            result = interaction_check("http://127.0.0.1:9/", "--baseline", Path(tmp) / "no-such-report.json", "--json",
+                                       "--chrome", sys.executable, home=tmp)
+            self.assertEqual(os.listdir(tmp), [])
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("baseline", json.loads(result.stdout.decode("utf-8"))["error"])
+
     def test_media_check_without_ffmpeg(self):
         with tempfile.TemporaryDirectory() as tmp:
             missing = str(Path(tmp) / "no-ffmpeg")
@@ -625,6 +633,98 @@ class InteractionCheckTest(unittest.TestCase):
         report, errors, behaviours = self.on(page, {"name": "boxes", "expect": [{"pinned": "#c1"}, {"pinned": "#c2"}]})
         self.assertEqual((behaviours["close stays in reach: #c1"], behaviours["close stays in reach: #c2"]), (True, False), report["issues"])
         self.assertEqual([where for check, where in errors if check == "close-away"], ["#c2"])
+        # An entry that cannot be tried is an error, not a pass: a box named with a slip, and a control nothing scrolls around.
+        _, errors, _ = self.on(page, {"name": "slips", "expect": [{"pinned": "#c1", "in": "#won"}, {"pinned": "h1"}]})
+        self.assertEqual(sorted(errors), [("not-found", "#c1"), ("not-found", "h1")])
+
+    def test_a_panel_over_the_page_is_found_whatever_the_page_is_laid_in(self):
+        panel = """<aside id="panel" style="position: fixed; top: 0; right: 0; bottom: 0; width: 360px; background: #fff">
+                     <button type="button">Close</button><p>Details of the thing</p></aside>"""
+        # The page inside a fixed box that fills the window, as an app's root often is.
+        page = self.page("root.html", """
+            <div id="app" style="position: fixed; inset: 0; overflow: auto">
+              <main style="padding: 24px"><h1>Orders</h1>
+                <p>%s</p></main>%s
+            </div>""" % ("A line of the page that runs under the panel on the right. " * 6, panel))
+        report, errors, _ = self.on(page)
+        self.assertIn(("panel-covers", "aside#panel"), errors, report["issues"])
+        # A board laid over the whole window: it is what the panel covers, not the panel's scrim.
+        page = self.page("stage.html", """
+            <svg id="board" role="img" aria-label="Board" style="position: absolute; inset: 0; width: 100%%; height: 100%%">
+              <rect x="80" y="80" width="160" height="90" fill="#dbe7ff"></rect><rect x="1200" y="300" width="160" height="90" fill="#dbe7ff"></rect>
+            </svg>%s""" % panel)
+        report, errors, _ = self.on(page)
+        self.assertIn(("panel-covers", "aside#panel"), errors, report["issues"])
+
+    def test_a_link_whose_name_only_holds_the_word_close_is_not_a_close_control(self):
+        page = self.page("closed.html", """
+            <nav style="position: fixed; left: 0; top: 0; bottom: 0; width: 260px; overflow: auto; background: #eee">
+              <a href="#closed">Closed orders</a> <a href="#notes">Disclosures</a><div style="height: 2400px"></div></nav>
+            <main style="margin-left: 284px; padding: 24px"><h1>Orders</h1><p>The text of the page.</p></main>""")
+        report, errors, _ = self.on(page)
+        self.assertNotIn("close-away", [check for check, where in errors], report["issues"])
+
+    def test_a_picture_is_measured_by_what_it_holds_and_not_by_its_toolbar(self):
+        icon = "<button type='button' aria-label='%s'><svg width='16' height='16'><path d='M2 8h12'></path></svg></button>"
+        page = self.page("toolbar.html", """
+            <main style="padding: 24px"><h1>Board</h1>
+              <div id="t" style="position: relative; width: 640px; height: 320px; overflow: hidden; border: 1px solid #888; touch-action: none">
+                <div style="position: absolute; right: 8px; top: 8px; z-index: 1">%s</div>
+                <div id="sheet" style="position: absolute; left: 0; top: 0; width: 1200px; height: 800px; transform-origin: 0 0">
+                  <div style="position: absolute; left: 40px; top: 120px; width: 120px; height: 60px; background: #dbe7ff"></div>
+                  <div style="position: absolute; left: 260px; top: 200px; width: 120px; height: 60px; background: #dbe7ff"></div>
+                </div>
+              </div>
+            </main>
+            <script>
+              const board = document.getElementById("t"), sheet = document.getElementById("sheet");
+              let scale = 1, x = 0, y = 0, from = null;
+              const draw = () => { sheet.style.transform = "translate(" + x + "px, " + y + "px) scale(" + scale + ")"; };
+              board.addEventListener("wheel", (e) => { if (!e.ctrlKey) return; e.preventDefault(); scale *= e.deltaY < 0 ? 1.1 : 1 / 1.1; draw(); }, { passive: false });
+              board.addEventListener("mousedown", (e) => { if (e.button === 0 && !e.target.closest("button")) from = [e.clientX - x, e.clientY - y]; });
+              addEventListener("mousemove", (e) => { if (from) { x = e.clientX - from[0]; y = e.clientY - from[1]; draw(); } });
+              addEventListener("mouseup", () => { from = null; });
+            </script>""" % "".join(icon % name for name in ("Zoom in", "Zoom out", "Fit", "Reset")))
+        report, _, behaviours = self.on(page)
+        self.assertEqual((behaviours["Ctrl + wheel zooms: div#t"], behaviours["a drag moves: div#t"]), (True, True), report["issues"])
+
+    def test_a_cell_cut_inside_a_scroll_region_that_takes_the_focus_has_no_way_to_its_text(self):
+        cell = "<td style='max-width: 90px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis'>%s</td>"
+        page = self.page("region.html", """
+            <main style="padding: 24px"><h1>Table</h1>
+              <div id="region" tabindex="0" style="width: 420px; height: 160px; overflow: auto; border: 1px solid #888"><table><tbody>%s</tbody></table></div>
+            </main>""" % "".join("<tr>%s</tr>" % "".join(cell % ("A long value in row %d and column %d" % (row, column)) for column in range(4)) for row in range(8)))
+        report, errors, _ = self.on(page)
+        self.assertIn("text-cut", [check for check, where in errors], report["issues"])
+
+    def test_a_box_the_plan_says_keeps_the_wheel_is_judged_when_nothing_behind_it_scrolls(self):
+        box = "<div id='box' style='height: 200px; overflow: auto; border: 1px solid #888%s'><p>Lines</p><div style='height: 900px'></div></div>"
+        scene = {"name": "short page", "expect": [{"contain": "#box"}]}
+        report, errors, _ = self.on(self.page("loose.html", "<main style='padding: 24px'><h1>Short</h1>%s</main>" % (box % "")), scene)
+        self.assertEqual(errors, [("scroll-chain", "div#box")], report["issues"])
+        report, errors, _ = self.on(self.page("held.html", "<main style='padding: 24px'><h1>Short</h1>%s</main>" % (box % "; overscroll-behavior: contain")), scene)
+        self.assertEqual(errors, [], report["issues"])
+
+    @unittest.skipIf(os.name == "nt", "Windows ends a process without telling it")
+    def test_a_run_that_is_told_to_end_closes_its_browser_and_removes_its_folder(self):
+        home = Path(self.tmp.name) / "ended"
+        home.mkdir()
+        plan = self.plan({"name": "waits", "do": [{"wait": 120000}]})
+        run = subprocess.Popen([sys.executable, str(INTERACTION), (PAGES / "interaction-good.html").as_uri(), "--plan", str(plan), "--json"] + self.flags,
+                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=dict(os.environ, HOME=str(home)))
+        try:
+            end = time.time() + 60
+            while not list(home.glob(".corthex/tmp/*/profile/DevToolsActivePort")) and time.time() < end:
+                time.sleep(0.2)
+            self.assertTrue(list(home.glob(".corthex/tmp/*/profile/DevToolsActivePort")), "the browser started")
+            time.sleep(1.5)   # the run is in its long wait
+            run.terminate()
+            self.assertEqual(run.wait(60), 128 + 15)
+            self.assertEqual(list((home / ".corthex" / "tmp").iterdir()), [])
+        finally:
+            if run.poll() is None:
+                run.kill()
+                run.wait(30)
 
     def test_a_frame_is_tried_where_it_is_in_sight_and_only_when_its_page_goes_on_below(self):
         # One framed page is only wider than its frame, so it has no end to try. The other goes on below, and half of its

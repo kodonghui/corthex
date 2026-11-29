@@ -238,7 +238,9 @@
   let bodyOrphans = 0;
   let cutInControl = 0;
   // What can lead from a cut text to the whole of it when pressed or focused.
-  const LEADS = "a[href], button, summary, [role=button], [role=link], [role=tab], [role=option], [role=treeitem], [tabindex]:not([tabindex='-1']), [aria-expanded], [aria-describedby], [aria-details]";
+  const CONTROLS = "a[href], button, summary, [role=button], [role=link], [role=tab], [role=option], [role=treeitem]";
+  const HINTS = "[tabindex]:not([tabindex='-1']), [aria-expanded], [aria-describedby], [aria-details]";
+  const LEADS = CONTROLS + ", " + HINTS;
   const vw = document.documentElement.clientWidth;
   const pageOut = new Map(); // blocks whose text runs past the right edge of the screen (candidates for the sideways scroll)
   outer: for (const [block, nodes] of groups) {
@@ -324,7 +326,10 @@
     if (!(across || down) || !shown(el)) continue;
     const whole = oneLine(el.textContent);
     if (!whole) continue;
-    let way = el.closest(LEADS) ? "control" : "none";
+    // A box that only takes the focus or has a description, such as a scroll region with a tabindex, leads to this text
+    // when the text is most of what it holds, not when it is one cell of many.
+    const near = el.closest(HINTS);
+    let way = el.closest(CONTROLS) || (near && whole.length * 2 >= oneLine(near.textContent).length) ? "control" : "none";
     // A control inside the cut box that holds its text, such as the link in a list item, leads to the whole of it too.
     for (const c of el.querySelectorAll(LEADS)) if (oneLine(c.textContent).length * 2 >= whole.length) way = "control";
     for (let e = el; way === "none" && e && e !== document.body; e = e.parentElement) {

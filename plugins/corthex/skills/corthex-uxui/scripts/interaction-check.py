@@ -49,6 +49,7 @@ import json
 import os
 import re
 import shutil
+import signal
 import socket
 import struct
 import subprocess
@@ -452,10 +453,16 @@ function cutText(el) {
   return !!clamp && clamp !== "none" && el.scrollHeight > el.clientHeight + 2;
 }
 // What leads from a cut text to the whole of it: a control around it, a title, or nothing in the markup.
-const LEADS = "a[href], button, summary, [role=button], [role=link], [role=tab], [role=option], [role=treeitem], [tabindex]:not([tabindex='-1']), [aria-expanded], [aria-describedby], [aria-details]";
+const CONTROLS = "a[href], button, summary, [role=button], [role=link], [role=tab], [role=option], [role=treeitem]";
+const HINTS = "[tabindex]:not([tabindex='-1']), [aria-expanded], [aria-describedby], [aria-details]";
+const LEADS = CONTROLS + ", " + HINTS;
 function wayToWhole(el) {
   const text = oneLine(el.textContent);
-  if (el.closest(LEADS)) return "control";
+  if (el.closest(CONTROLS)) return "control";
+  // A box that only takes the focus or has a description, such as a scroll region with a tabindex, leads to this text
+  // when the text is most of what it holds, not when it is one cell of many.
+  const near = el.closest(HINTS);
+  if (near && text.length * 2 >= oneLine(near.textContent).length) return "control";
   // A control inside the cut box that holds its text, such as the link in a list item, leads to the whole of it too.
   for (const c of el.querySelectorAll(LEADS)) if (oneLine(c.textContent).length * 2 >= text.length) return "control";
   for (let e = el; e && e !== document.body; e = e.parentElement) {
@@ -517,28 +524,38 @@ function pointIn(el, bare, clear) {
     if (hit === el || (!own && hr.width * hr.height >= r.width * r.height * 0.5 &&
         !hit.closest("a, button, input, select, textarea, [draggable=true], [role=button]"))) return [x, y];
   }
-  return fallback;
+  return clear ? null : fallback;
 }
-const NAME = /close|dismiss|닫기|닫음/i;
+// A close control is named close alone, or begins with the word ("Close panel") or ends with it in Korean ("패널 닫기"):
+// "Closed orders" and "Disclosures" are not close controls.
+const CLOSE = /^(close|dismiss|닫기|닫음)$/i, CLOSES = /^(close|dismiss)\b|(^|\s)(닫기|닫음)$/i;
 const nameOf = (el) => oneLine(el.getAttribute("aria-label") || el.getAttribute("title") || el.textContent).slice(0, 60);
 function closeIn(layer) {
+  let named = null;
   for (const c of layer.querySelectorAll("button, a[href], [role=button], [aria-label], summary")) {
     if (!shown(c)) continue;
     const n = nameOf(c);
-    if (NAME.test(n) || /^[×✕✖xX]$/.test(n) || c.hasAttribute("data-close") || c.hasAttribute("data-dismiss")) return c;
+    if (CLOSE.test(n) || /^[×✕✖xX]$/.test(n) || c.hasAttribute("data-close") || c.hasAttribute("data-dismiss")) return c;
+    if (!named && CLOSES.test(n)) named = c;   // taken when nothing in the layer is named close alone
   }
-  return null;
+  return named;
 }
 // The elements whose drawn size shows the scale of what a picture holds.
+// They are taken evenly from all of the picture, and not from its own buttons when it holds enough else, so that a
+// toolbar at its start, which never moves, does not stand for what the picture holds.
 function marks(el) {
-  const out = [];
+  const all = [], content = [];
   for (const c of el.querySelectorAll("*")) {
-    if (out.length >= 12) break;
+    if (all.length >= 600) break;
     const r = c.getBoundingClientRect();
     if (r.width < 4 || r.height < 4 || c.children.length > 3) continue;
-    out.push(c);
+    all.push(c);
+    if (!c.closest("button, [role=button], [role=toolbar], input, select, textarea")) content.push(c);
   }
-  return out.length ? out : [...el.children].slice(0, 12);
+  const pool = content.length >= 2 ? content : all;
+  if (!pool.length) return [...el.children].slice(0, 12);
+  const step = Math.max(1, Math.floor(pool.length / 12));
+  return pool.filter((c, i) => i % step === 0).slice(0, 12);
 }
 function measure(el) {
   const ms = marks(el).map((m) => box(m));
@@ -629,7 +646,12 @@ DISCOVER = r"""
         const v = inSightBox(c);                                                   // what a scroll box hides is not under the panel
         if (!hit(v)) continue;
         const other = layerOf(c);
-        if (other && other !== layer) continue;
+        // Another panel's own content is not under this one. A layer around both, or one that filled the window as the
+        // page loaded, such as a board laid over all of it, is the page itself.
+        if (other && other !== layer && !other.contains(layer)) {
+          const or = other.getBoundingClientRect();
+          if (!(other.hasAttribute("data-ic-shell") && or.width >= innerWidth * 0.95 && or.height >= innerHeight * 0.95)) continue;
+        }
         if (c.matches("a[href], button, input, select, textarea, [role=button], iframe, img, svg, canvas, video")) { under.push(c); continue; }
         for (const n of c.childNodes) {
           if (n.nodeType !== 3 || !n.data.trim()) continue;
@@ -645,7 +667,12 @@ DISCOVER = r"""
     const top = document.elementFromPoint(probe[0], probe[1]);
     if (top && !layer.contains(top)) {
       const tr = top.getBoundingClientRect(), ts = css(top);
-      scrim = tr.width >= innerWidth * 0.9 && tr.height >= innerHeight * 0.9 && (ts.position === "fixed" || ts.position === "absolute");
+      // A bare backdrop, or a box around the panel that holds nothing else to read. A board or a page that fills the
+      // window is what the panel covers, not its scrim.
+      const bare = !oneLine(top.textContent) && !top.matches("canvas, svg, img, iframe, video") &&
+        !top.querySelector("a[href], button, input, select, textarea, iframe, img, svg, canvas, video");
+      const around = top.contains(layer) && oneLine(top.textContent).length - oneLine(layer.textContent).length < 20;
+      scrim = tr.width >= innerWidth * 0.9 && tr.height >= innerHeight * 0.9 && (ts.position === "fixed" || ts.position === "absolute") && (bare || around);
     }
     if (modal && layer.localName === "dialog") scrim = true;               // a modal dialog element makes the rest inert itself
     const close = closeIn(layer);
@@ -807,6 +834,10 @@ class Scene:
         """At the end of a scroll box, does one more turn of the wheel move what is behind it?"""
         at = self.point(selector, clear=True)   # in sight and on the box itself, where no scroll box inside it takes the wheel first
         if not at:
+            if declared:
+                self.add("error", "not-found", "The plan's box has no point in sight to turn the wheel on: another scroll box fills it, or it is covered", item["where"])
+            else:
+                self.report.not_measured.add("The end of a scroll box with no point of its own to turn the wheel on (%s)" % item["where"])
             return
         if frame:
             before = self.ev("return [scrollY].concat(outer(one(SEL)).map((e) => e.scrollTop)).concat([0]);", SEL=selector)
@@ -1134,8 +1165,13 @@ class Scene:
                     pins += 1   # a mark of its own, so a second entry is not tried in the first one's box
                     body = want.get("in") or self.ev("const c = one(SEL); for (let e = c.parentElement; e; e = e.parentElement) if (scrollsY(e)) {"
                                                      " e.setAttribute('data-ic-in', String(N)); return \"[data-ic-in='\" + N + \"']\"; } return null;", SEL=selector, N=pins)
-                    if body:
+                    state = self.ev("const b = BODY ? one(BODY) : null; return !b ? 'missing' : scrollsY(b) ? 'scrolls' : 'still';", BODY=body)
+                    if state == "scrolls":
                         self.pinned(selector, body, selector, selector)
+                    else:
+                        self.add("error", "not-found", "The plan's pinned control cannot be tried: %s" % (
+                            "the box around it does not scroll here: give the scene content that overflows it" if state == "still" else
+                            "the box the plan names with `in` is not on the page" if want.get("in") else "nothing around it scrolls here"), selector)
                     continue
                 mark = "%s%d" % (kind, len(declared))   # a mark of its own, so two entries never share an element's selector
                 info = self.ev("const el = one(SEL); el.setAttribute('data-ic-plan', ((el.getAttribute('data-ic-plan') || '') + ' ' + MARK).trim());"
@@ -1176,8 +1212,12 @@ class Scene:
                 self.add("warn", "scroll-cue", "The box scrolls and nothing shows it: no scroll bar, and nothing cut by its bottom edge", item["where"])
             if item["y"] and item["canChain"] and not (item["contain"] and not is_declared):
                 self.chain(sel, item, declared=is_declared)
-            elif item["y"] and item["contain"]:
+            elif item["contain"] and (item["y"] or is_declared):
                 self.behaviour("keeps the wheel: " + item["where"], True)
+            elif is_declared:   # nothing behind it scrolls here, or it scrolls only sideways: judged by what it is set to do
+                self.behaviour("keeps the wheel: " + item["where"], False)
+                self.add("error", "scroll-chain", "The plan's box does not set overscroll-behavior: contain, and in this scene its end "
+                         "cannot be tried: nothing behind it scrolls, or it scrolls only sideways", item["where"])
         for entry in declared:
             if entry["kind"] == "picture":
                 self.picture(entry["sel"], {"where": entry["where"]}, declared=entry["want"])
@@ -1293,6 +1333,7 @@ def run(opts, program):
     if target.scheme not in ("http", "https", "file"):
         raise MeasureError("Give an http, https or file address: %s" % opts.url)
     plan = read_plan(opts.plan) if opts.plan else {}
+    baseline = read_baseline(opts.baseline) if opts.baseline else None
     if opts.save and not os.path.isdir(os.path.dirname(os.path.abspath(opts.save))):
         raise MeasureError("The folder of the file --save names is not there: %s" % opts.save)
     scenes = list(plan.get("scenes") or [{"name": "page"}])
@@ -1386,8 +1427,8 @@ def run(opts, program):
             raise MeasureError("No page loaded: %s" % failed[0])
     finally:
         browser.close()
-    if opts.baseline:
-        _compare(report, opts.baseline)
+    if baseline is not None:
+        _compare(report, baseline)
     return report.result(version)
 
 
@@ -1415,20 +1456,24 @@ def _shell(report, shells, width):
             report.add("error", "shell-differs", "On %s the shell part %s %s" % (name, selector, what), selector, scene=name, width=width)
 
 
-def _compare(report, path):
-    """What an earlier report could do and this one cannot."""
+def read_baseline(path):
+    """An earlier report, read before the browser starts, so that a wrong file is said at once and not after a whole run."""
     try:
         with open(path, encoding="utf-8") as handle:
             old = json.load(handle)
     except (OSError, ValueError) as e:
         raise MeasureError("Could not read the baseline %s (%s)" % (path, e))
-    try:
-        _lost(report, old)
-    except (AttributeError, KeyError, TypeError):
+    if not (isinstance(old, dict) and isinstance(old.get("scenes"), list) and all(
+            isinstance(scene, dict) and isinstance(scene.get("name"), str) and isinstance(scene.get("width"), int)
+            and isinstance(scene.get("behaviours", {}), dict) and isinstance(scene.get("controls", []), list)
+            and all(isinstance(c, dict) and isinstance(c.get("role"), str) and isinstance(c.get("name"), str) for c in scene.get("controls", []))
+            for scene in old["scenes"])):
         raise MeasureError("The baseline %s is not a report that --save wrote" % path)
+    return old
 
 
-def _lost(report, old):
+def _compare(report, old):
+    """What an earlier report could do and this one cannot."""
     now = {(s["name"], s["width"]): s for s in report.scenes}
     for scene in old.get("scenes", []):
         key = (scene["name"], scene["width"])
@@ -1464,11 +1509,21 @@ def print_text(rep):
           ("pass" if rep["pass"] else "fail", rep["counts"]["error"], rep["counts"]["warn"], rep["counts"]["info"]))
 
 
+def _leave(number, frame):
+    raise SystemExit(128 + number)
+
+
 def main(argv=None):
     try:
         sys.stdout.reconfigure(errors="replace")
     except (AttributeError, ValueError):
         pass
+    # A run that is told to end, as by a tool's time limit, still closes its browser and removes its folder.
+    for name in ("SIGTERM", "SIGHUP"):
+        try:
+            signal.signal(getattr(signal, name), _leave)
+        except (AttributeError, ValueError, OSError):   # no such signal on this system, or not in the main thread
+            pass
     ap = argparse.ArgumentParser(description="Uses a page with the wheel, Ctrl + wheel, a drag and Escape, and measures what it does back.")
     ap.add_argument("url", help="the address to open: a local, development or staging copy, never production")
     ap.add_argument("--plan", help="a JSON file of scenes: the routes, the steps that reach a state and what to expect there")
