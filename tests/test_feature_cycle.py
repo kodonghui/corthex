@@ -243,7 +243,8 @@ class WaitTest(unittest.TestCase):
         # The read before a checkpoint request comes after the draft's merge and push, so nothing stands in for it.
         self.assertNotIn("serves both", section(self.nexus, "## Read the to-do again"))
         # Only a request sent to NEXUS can be passed there.
-        self.assertIn("say in that line, for a request sent to NEXUS, that a pass there takes effect", ask)
+        self.assertIn("say in that line, for a request sent to NEXUS, that a pass there takes effect",
+                      section(self.nexus, "## Ask for a checkpoint"))
         # A feature change in the feature cycle also changes the other features' items that the answers name.
         self.assertIn("in each later stage the items of other features that the answers change, defer or remove",
                       read_text(CORE / "changes.md"))
