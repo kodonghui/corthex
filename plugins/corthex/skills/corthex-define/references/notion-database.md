@@ -12,7 +12,7 @@ Notion's hosted MCP server lets the AI read and write what the signed-in person 
 
 ## Set up the database
 
-- One database per stage, one row per item. The title holds the item's trace ID, alone or followed by a short name, such as "FL-001 Place an order".
+- One database per stage, one row per item. In a new database, use a readable title, such as "Place an order", and keep the exact trace ID in a separate ID property. Reuse existing schemas. If an existing title property is the ID field, preserve the exact ID there and describe the item in the body or summary. If an existing title combines an ID and a name, extract the exact ID when syncing to the source. Match by that ID and follow the direction of sync and its approvals for title changes.
 - One property per column of the stage's output template, with the same names, such as Type, Priority and Status as selects. Add a `Last edited time` property, so each row shows when it last changed.
 - For stage 03, each row's page holds the flow's Mermaid code, as Diagrams in [03-user-flow.md](03-user-flow.md) says.
 - Put the database's link in the stage's `link`. Ask before creating a database in a shared workspace.
@@ -26,7 +26,7 @@ With `truth: human`, people edit the database and the repository holds a read-on
 1. Fetch the database to find its data source and its properties.
 2. Read every row through a saved view, page by page. If the plan stops the queries, say how many rows you read and ask a person for a CSV export of the database to finish from.
 3. Write the copy in the stage's output template, sorted by ID. Start it with the database's link, the newest `Last edited time` among its rows, the refresh time and a line saying the copy is read-only.
-4. Report what changed since the last copy, item by item: added, changed with the properties that changed, and removed. A row that went away is marked removed in the copy, with the date; its ID is never reused.
+4. Report what changed since the last copy, item by item, giving a readable name and its exact ID in parentheses: added, changed with the properties that changed, and removed. A row that went away is marked removed in the copy, with the date; its ID is never reused.
 5. List the rows without an ID, or with an ID used twice, and propose the fix. Change the database only after the user agrees.
 
 ## Source to database
@@ -35,13 +35,13 @@ With `truth: source`, the text changes first and the database follows.
 
 1. Read the database first. If people changed rows since the last sync, list the differences and ask before you overwrite them.
 2. Create a row for each new item, with the data source as the parent, and update the properties that changed. Mark removed items as removed; never delete a row.
-3. Read the rows back and compare them with the source. Report what you changed, by ID.
+3. Read the rows back and compare them with the source. Describe what changed, link the affected rows by their titles, and put each exact ID in parentheses.
 
 ## Comments
 
 People review the stage by commenting on its rows.
 
 - Before each checkpoint, read the open discussions on the rows, including those on a block or a piece of text. In a large database, start with the rows edited since the last sync and the rows the user names.
-- Answer each discussion in its thread. Carry the answer into the source, or with `truth: human` into a change people apply, and say in the thread where it went, such as "AI: changed in REQ-003 (commit abc1234)".
+- Answer each discussion in its thread. Carry the answer into the source, or with `truth: human` into a change people apply, and say in the thread where it went, such as the following example with a sample link, "AI: clarified when a reset link expires ([Password reset requirement](https://example.com/reset), REQ-003, commit abc1234)".
 - A comment is the commenter's words, with where and when they wrote it: a request, a question or an answer. It is approval only when it says so; an edit, a reaction or a resolved thread is not.
 - Resolve a discussion only when its change is in. When the plan does not let the AI resolve discussions, list the ones a person can resolve.

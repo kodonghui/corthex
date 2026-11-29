@@ -29,6 +29,7 @@ Records let a later session, or another person, pick up the work without asking 
 6. Do not repeat a report that has nothing new.
 7. Write in the field's standard terms, as the `corthex` skill's principle 9 says, and run its `scripts/term-check.py`, by the absolute path in that skill's folder and with every path in single quotes, on a Korean record, handoff or prompt before it goes out. Later sessions copy a record's wording.
 8. When a record explains a flow, a structure or a change, draw it with the `corthex-diagram` skill and keep the diagram's source with the record.
+9. In record prose, summaries, reports, handoffs and titles that serve as names, describe the work, decision or question before giving any trace ID or item, issue or pull request number. Link evidence by document or page title, as in "Confirm the application deadline ([Application guide](https://example.com/application))." Before sending, check that a reader can understand the result or decision even if they skip the IDs. Put any ID the reader needs in parentheses after the description or inside the titled link. Keep exact IDs in trace fields and agent-to-agent details.
 
 ## Records in Notion
 
@@ -38,7 +39,9 @@ Items followed across several records, such as decisions (DEC) and action items,
 
 Create a page only as a row of one of these databases. A table inside a record becomes an inline database in its place; narrative text stays in the row's body.
 
-Read the schema before writing. Reuse existing databases and the row for the same work; mark rows replaced or removed instead of deleting them. The project's `records.location`, or the profile's `records.hub`, points to the records database.
+Write readable names in narrative and in human-facing title and summary fields. If the title is the ID property, keep its exact ID there and use readable names in the body or what-changed field. Use titled Markdown links in the body and in text properties where the writer converts them to clickable links. When writing through the Notion API, use linked rich text (`text.link.url`) in text properties. If the writer only stores the Markdown as literal text, write the source title in the text property and link it in the row body. If the project schema has an evidence URL field, put the URL there. Keep the repository path in the source field. Keep IDs in the related IDs field and in any dedicated trace fields. Use the existing schema.
+
+Read the schema before writing. Find and reuse the existing row by its trace fields or source, even if its title follows an older format; mark rows replaced or removed instead of deleting them. The project's `records.location`, or the profile's `records.hub`, points to the records database.
 
 ## Finding past decisions
 

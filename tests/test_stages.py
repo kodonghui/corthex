@@ -609,6 +609,22 @@ class LongSessionTest(unittest.TestCase):
         self.assertEqual(set(tomllib.loads(example)), {"compact_prompt"})
 
 
+class HumanFacingRecordTest(unittest.TestCase):
+    def test_notion_records_keep_link_labels_and_trace_fields(self):
+        record = read_text(SKILLS / "corthex-record" / "SKILL.md")
+        self.assertIn("describe the work, decision or question before giving any trace ID", record)
+        notion = section(record, "## Records in Notion")
+        self.assertIn("linked rich text (`text.link.url`)", notion)
+        self.assertIn("write the source title in the text property", notion)
+        self.assertIn("If the project schema has an evidence URL field", notion)
+        self.assertIn("Keep the repository path in the source field", notion)
+        self.assertIn("Keep IDs in the related IDs field and in any dedicated trace fields", notion)
+
+    def test_minutes_name_the_decision_before_the_id(self):
+        minutes = read_text(SKILLS / "corthex-record" / "references" / "minutes.md")
+        self.assertRegex(minutes, r"- <What was decided> \(<titled link to the decision log>, DEC-\d+\)")
+
+
 class ChangeProcedureTest(unittest.TestCase):
     """Approved work changes by a feature change from stage 01 or by a bug fix, never from the middle."""
 
@@ -662,6 +678,7 @@ class ChangeProcedureTest(unittest.TestCase):
             with self.subTest(skill=skill):
                 for rule in ("list what the work drops or changes from earlier approvals", "or say there are none",
                              "as a question of its own", "passing the stage answers none of them",
+                             "include its exact ID in parentheses or inside a titled link",
                              "stays as approved", "Record the commit or export the checkpoint approves"):
                     self.assertIn(rule, step)
                 self.assertLess(step.index("drops or changes"), step.index("Silence, a read receipt"))
