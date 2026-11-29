@@ -5,13 +5,11 @@ import unittest
 
 from _common import PLUGINS, read_text, section
 import test_hub
+from test_delegation import STAGE_SKILLS
 from test_stages import table
 
 SKILLS = PLUGINS / "corthex" / "skills"
 CORE = SKILLS / "corthex" / "references"
-# Every skill that runs a stage, as test_delegation builds the list.
-STAGE_SKILLS = sorted(path.parent.name for path in SKILLS.glob("*/SKILL.md") if "\n## How a stage runs\n" in read_text(path))
-
 
 
 class CycleTest(unittest.TestCase):
@@ -144,8 +142,9 @@ class StartingConversationTest(unittest.TestCase):
         self.assertIn("where the records page's link is private, the copy's header gives its title alone",
                       section(self.text, "## Where it lives"))
         # The feature list is written first, so that each requirement is written with its feature.
-        self.assertIn("In a feature cycle, do this step first, before step 2: write the feature list",
-                      read_text(SKILLS / "corthex-define" / "references" / "02-prd.md"))
+        prd = read_text(SKILLS / "corthex-define" / "references" / "02-prd.md")
+        self.assertIn("\n2. In a feature cycle, write the feature list first", prd)
+        self.assertIn("its context (CTX), in a feature cycle its feature,", prd)
         # The template names the turns that a requirement comes from, as the reading rules ask.
         rows = table(test_hub.output_blocks("corthex-define", "02-prd")[1].split("## Requirements", 1)[1])
         self.assertTrue(rows)
@@ -209,7 +208,8 @@ class WaitTest(unittest.TestCase):
         for rule in ("takes effect at once", "Merge none of them meanwhile", "close or delete none either",
                      "Set the stage to `in_progress`", "ask for its checkpoint again", "stays released",
                      # The stages that passed on the withdrawn one do not stay done meanwhile.
-                     "Set each later stage that passed on it back to `in_progress` as well"):
+                     "Set each later stage that passed on it back to `in_progress` as well",
+                     "work that it drops is closed or dated as Feature change's step 5 says"):
             with self.subTest(rule=rule):
                 self.assertIn(rule, withdrawn)
         self.assertIn("A withdrawn pass sends the work back to its stage",
@@ -222,9 +222,23 @@ class WaitTest(unittest.TestCase):
                      "together in one pull request", "reply on each pin with the pull request's link",
                      "is asked about on its own first", "Fix the other pins meanwhile, and this one after the answer",
                      "After the merge and the push",
-                     "`decide PROJECT COMMENT --link HTTPS_URL`", "stays open, with a reply that says why"):
+                     "`decide PROJECT COMMENT --link HTTPS_URL`", "stays open, with a reply that says why",
+                     # A fix goes where the stage's truth is, and an AI's own proposal is not the user's request.
+                     "where the stage's truth is", "in the human view and then its copy where `truth` is `human`",
+                     "an AI's own proposal in a pin goes to the user first"):
             with self.subTest(rule=rule):
                 self.assertIn(rule, pins)
+        # One read before a draft's merge serves the checkpoint request that follows it.
+        self.assertIn("When a checkpoint request follows a draft's merge at once, the read before the merge serves both",
+                      section(self.nexus, "## Read the to-do again"))
+        # A feature change in the feature cycle also changes the other features' items that the answers name.
+        self.assertIn("in each later stage the items of other features that the answers change, defer or remove",
+                      read_text(CORE / "changes.md"))
+        # The entry skill keeps one copy of the NEXUS question, with its condition, in Work in NEXUS.
+        entry = read_text(SKILLS / "corthex" / "SKILL.md")
+        self.assertEqual(entry.count("ask once to put it there"), 1)
+        self.assertIn("Whether to put a project there is asked as Work in NEXUS below says.",
+                      section(entry, "## 2. Find the project"))
 
 
 class NumberedAnswerTest(unittest.TestCase):

@@ -26,11 +26,11 @@ Write requirements in the project's language; keep the shape.
 ## Steps
 
 1. Read the contexts and the glossary. Use the glossary's words.
-2. Write one requirement per row in one EARS shape. Split a row that needs "and" to describe two behaviours.
-3. Give each row its type (functional or non-functional), its context (CTX), its source (who asked, where and when) and a priority on the project's scale, such as Must, Should, Could.
-4. Write each non-functional requirement so that a test can measure it. Give a performance target as a percentile with its load and the place it is measured, such as "within one second at the 95th percentile (P95) with 20 users at once, on the staging server".
-5. List conflicts, duplicates and open questions separately for the user.
-6. In a feature cycle, do this step first, before step 2: write the feature list, which comes before the requirements in the document, starting from the first features in stage 0's summary, checked against its transcript: one row per feature with its key, name, what it is for, what is in and out of its scope, the features it depends on, its order and its status, and give each requirement its feature. A feature, an order or a scope that the user did not decide in their own words in the transcript is asked of the user, whoever answers this stage's checkpoint. Cut each feature as a slice from its screen to its data, as the `corthex` skill's feature cycle says.
+2. In a feature cycle, write the feature list first, above the requirements in the document, starting from the first features in stage 0's summary, checked against its transcript: one row per feature with its key, name, what it is for, what is in and out of its scope, the features it depends on, its order and its status. A feature, an order or a scope that the user did not decide in their own words in the transcript is asked of the user, whoever answers this stage's checkpoint. Cut each feature as a slice from its screen to its data, as the `corthex` skill's feature cycle says.
+3. Write one requirement per row in one EARS shape. Split a row that needs "and" to describe two behaviours.
+4. Give each row its type (functional or non-functional), its context (CTX), in a feature cycle its feature, its source (who asked, where and when) and a priority on the project's scale, such as Must, Should, Could.
+5. Write each non-functional requirement so that a test can measure it. Give a performance target as a percentile with its load and the place it is measured, such as "within one second at the 95th percentile (P95) with 20 users at once, on the staging server".
+6. List conflicts, duplicates and open questions separately for the user.
 
 ## Checks
 

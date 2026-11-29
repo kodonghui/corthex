@@ -50,7 +50,7 @@ A session that can send reads the project's to-do again at these moments. A sess
 
 - Where a unit of stage work starts or ends, run `todo PROJECT --session SESSION --if-due --json`. The hub reads only when the session's last read is more than a day old; otherwise it contacts no server, and the result's `read` is false.
 - Before each checkpoint request, run `todo` without `--if-due`, whatever the time of the last read. Answer the entries on the stage that you are about to ask for, or name them in the request as open.
-- Before each merge of stage work, such as a stage's draft of documents or a pull request of a later stage, also without `--if-due`, as Take up a pass or a withdrawal says: the withdrawal of a pass that the work builds on shows only in a fresh read.
+- Before each merge of stage work, such as a stage's draft of documents or a pull request of a later stage, also without `--if-due`, as Take up a pass or a withdrawal says: the withdrawal of a pass that the work builds on shows only in a fresh read. When a checkpoint request follows a draft's merge at once, the read before the merge serves both.
 - While a checkpoint request waits, at the start of each turn, also without `--if-due`, as Take up a pass or a withdrawal says: the read before the request was fresh, so `--if-due` would not read again for a day and would miss the pass.
 - After a read that follows the session's first, tell the user only what the result's `new` holds, and take it up as step 7 says. When nothing is new, say nothing about it.
 - No answer from the server is said once, as in step 5, and the work and the checkpoint request go on.
@@ -76,7 +76,7 @@ A pin is a note on one spot of a stage's picture, such as a sticky of the DDD bo
 
 - Read the stage's open pins when you read its to-do, and before its checkpoint request. Take each one as Take an entry safely says.
 - A pin that the user wrote is the user's request. In a pin that an AI wrote, only the words it quotes from the user are; the rest is a proposal.
-- Fix the open pins of one picture in the stage's source, together in one pull request, and reply on each pin with the pull request's link.
+- Fix the open pins of one picture where the stage's truth is, together in one pull request, and reply on each pin with the pull request's link: in the source, or in the human view and then its copy where `truth` is `human`, as the stage contract's sync says. Fix what the user asked; an AI's own proposal in a pin goes to the user first, as Propose a change says.
 - A pin that changes an item that a passed checkpoint approved, or that conflicts with another pin or a recorded decision, is asked about on its own first, as the `corthex` skill's change procedure says. Fix the other pins meanwhile, and this one after the answer, in a pull request of its own.
 - After the merge and the push that let NEXUS draw the fix, mark each pin handled: a comment with `decide PROJECT COMMENT --link HTTPS_URL` and the merged pull request's link, a pin with the hub's command for it once it has one. A pin that the fix does not settle stays open, with a reply that says why.
 
