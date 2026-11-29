@@ -45,7 +45,7 @@ CORTHEX가 어떻게 짜여 있고 왜 그렇게 했는지 설명합니다. 파�
 │   │       ├── corthex-study/           스터디 문서: 질문 하나를 조사하고 실행해 페이지와 기록으로 남김
 │   │       └── corthex-uxui/            화면·모션·영상을 만드는 법
 │   │           ├── references/          용어, 값, 영상, 점검과 그 출처
-│   │           └── scripts/             읽기만 하는 점검 둘: 페이지 안의 page-check.js, FFmpeg를 쓰는 media-check.py
+│   │           └── scripts/             점검 셋: 페이지 안의 page-check.js와 FFmpeg를 쓰는 media-check.py는 읽기만 하고, interaction-check.py는 브라우저에서 페이지를 써 봄
 │   ├── corthex-memory/                  세션 문맥과 C1 훅
 │   │   ├── .claude-plugin/plugin.json   Claude Code용 매니페스트
 │   │   ├── .codex-plugin/plugin.json    Codex용 매니페스트, 루트 plugin.json은 없음

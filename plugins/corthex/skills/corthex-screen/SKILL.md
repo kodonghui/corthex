@@ -33,7 +33,8 @@ This skill covers three stages. Each stage's contract, steps, checks and output 
 - More candidates are not better by default. Many generated designs make choosing slow and expensive, so the mockup stage starts with two candidates per screen and fixes one direction early.
 - Stage 09 starts from a default base, IBM Carbon's design tokens with a CORTHEX layer of rounded corners, fonts and the colours of AI proposals, stages and stickies. [scripts/tokens.py](scripts/tokens.py) copies it into the project, writes CSS from it and finds colours outside it; see Default base in [references/09-mockup.md](references/09-mockup.md).
 - A passing design check is not a screen review. Say which widths and states you actually looked at.
-- For the craft inside a screen, use the `corthex-uxui` skill: names and numbers for parts, spacing, type and motion, and the checks on a real render (line breaks, including Korean, contrast and target size). The project's tokens and screen definitions win over its numbers.
+- A capture is not a screen either. A screen definition says what each region does when used, a mockup is a link to press, and every route of the sitemap wears the same shell; say what you used by hand and what only a script opened.
+- For the craft inside a screen, use the `corthex-uxui` skill: names and numbers for parts, spacing, type and motion, and the checks on a real render (line breaks, including Korean, contrast, target size and what the screen does when used). The project's tokens and screen definitions win over its numbers.
 
 ## Work in NEXUS
 

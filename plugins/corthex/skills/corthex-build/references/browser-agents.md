@@ -20,7 +20,7 @@ Use the first browser on this list that the session can reach, and say in the re
 2. ego lite, where it is installed.
 3. Playwright, or the host's own browser tool, where neither can be reached, such as in CI. The testers drive it in the same way.
 
-Aside comes first: it is the browser that the rest of CORTHEX's web work uses, as the `corthex` skill's computer-and-web reference says, and its agent can sign the test accounts in through Aside Vault, or make them through the product's own sign-up, so that a walk does not wait for a person at each sign-in. A session on another machine, such as a cloud session, reaches Aside with `aside --host` and ego lite only through a session on the computer where it is installed. When Playwright runs instead, say in the report what to install or turn on so that the next run can use Aside or ego lite.
+Aside comes first: the rest of CORTHEX's web work uses it, as the `corthex` skill's computer-and-web reference says, and its agent signs the test accounts in through Aside Vault, or makes them through the product's own sign-up, so a walk does not wait for a person at each sign-in. A session on another machine, such as a cloud session, reaches Aside with `aside --host` and ego lite only through a session on the computer where it is installed. When Playwright runs instead, say in the report what to install or turn on so that the next run can use Aside or ego lite.
 
 Do not judge a step by the exit code, whichever tool runs. When checked in November 2026, `ego-browser` (ego lite 0.6.2.8) exited with 1 when a script failed, while `aside` 1.26.1104 exited with 0 even when a script failed, its output ending with `[error | …]` instead of `[ok | …]`. The help of `aside` 1.26.1115 says that `aside repl` exits with 1 when the script throws; that was read, not run. End each script by printing a marker with what it saw, and count the step as run only when the marker is there.
 
@@ -78,7 +78,7 @@ Build the coverage run list from the transitions and the pairwise table of step 
 
 ## How wide
 
-Neither tool states how many sessions run well at once on one machine (ego lite's site says Spaces run "unlimited tasks at once"), so measure it on each machine. Start with three sessions at once, each an Aside session or an ego lite Space. After a round in which every session finished, with no timeout, no session showing another's page and no tool error, double the number, up to the host's agent limit or the number of rows. Stop at the first round that goes wrong, and go back to the last number that worked. Record that number and the date in the stage's `note`, and start from it next time.
+Neither tool states how many sessions run well at once on one machine, so measure it on each machine. Start with three sessions at once, each an Aside session or an ego lite Space. After a round in which every session finished, with no timeout, no session showing another's page and no tool error, double the number, up to the host's agent limit or the number of rows. Stop at the first round that goes wrong, and go back to the last number that worked. Record that number and the date in the stage's `note`, and start from it next time.
 
 Every agent uses the model. Before a run much wider than the last one, tell the user how many agents and browser sessions it will start and how long the last run took.
 
@@ -87,7 +87,7 @@ Every agent uses the model. Before a run much wider than the last one, tell the 
 A tester:
 
 1. Opens the site as the row's role, in its own Space or tabs. It never reads, uses or reports the user's other tabs.
-2. Takes each step of the flow with a script (`aside repl` or the `repl` tool of `aside mcp`, or `ego-browser nodejs` in its Space), or with `agent-desktop` commands for a desktop app, saving a screenshot and the visible text after each step, at the widths that the screen definitions name.
+2. Takes each step of the flow with a script (`aside repl` or the `repl` tool of `aside mcp`, or `ego-browser nodejs` in its Space), or with `agent-desktop` commands for a desktop app, saving a screenshot and the visible text after each step, at the widths that the screen definitions name. It uses each screen's panels, pictures, frames and scroll boxes by hand, as [interaction-walk.md](interaction-walk.md) says.
 3. Compares what it saw with the expected result: the screen state, the message and, where the test case names one, the effect on the data. It checks the data through the API or a read-only query, not from the screen alone.
 4. Gives the row a verdict: `works` when every step matched; `fails`, with the step, what was expected, what happened and the evidence; or `blocked` when the row could not run, such as at a sign-in wall, with missing data or after a tool error, with the reason.
 5. Writes down its impressions: what was hard to find, slow or confusing, and what looked wrong, such as text cut off on a narrow screen, parts out of line, low contrast or words that differ from the glossary. Each impression names its screen and has a screenshot.
@@ -141,4 +141,4 @@ A row that fails becomes a bug (BUG) with its test case. Impressions are not bug
 
 ## Pinning what works
 
-Pin as step 10 of [12-qa.md](12-qa.md) says. Write each end-to-end test, such as with Playwright, from the steps the tester took, with the TC ID in the test's name. When a pinned test fails, file a bug as for any other failure. Walk every flow again before the next release.
+Pin as step 10 of [12-qa.md](12-qa.md) says. Write each end-to-end test, such as with Playwright, from the steps the tester took, with the TC ID in the test's name. When a pinned test fails, file a bug as for any other failure.

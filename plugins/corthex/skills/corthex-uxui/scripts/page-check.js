@@ -10,7 +10,7 @@
  *
  * What it measures
  *   Korean line breaks: missing keep-all or break-all, words split at a line end, orphans
- *   Overflow: text outside its box or clipped, the page scrolling sideways
+ *   Overflow: text outside its box or clipped, text cut with an ellipsis that nothing leads past, the page scrolling sideways
  *   Contrast: text, field values and placeholders 4.5:1, large text (at the size drawn) 3:1, through any opacity
  *             (text over images, gradients or other boxes is flagged for a check by hand)
  *   Target size: 24×24 px (WCAG 2.5.8, with the spacing, in-sentence link and browser-sized control exceptions)
@@ -236,6 +236,9 @@
   let charsUsed = 0;
   let truncated = false;
   let bodyOrphans = 0;
+  let cutInControl = 0;
+  // What can lead from a cut text to the whole of it when pressed or focused.
+  const LEADS = "a[href], button, summary, [role=button], [role=link], [role=tab], [role=option], [role=treeitem], [tabindex]:not([tabindex='-1']), [aria-expanded], [aria-describedby], [aria-details]";
   const vw = document.documentElement.clientWidth;
   const pageOut = new Map(); // blocks whose text runs past the right edge of the screen (candidates for the sideways scroll)
   outer: for (const [block, nodes] of groups) {
@@ -308,6 +311,31 @@
     }
   }
   if (bodyOrphans) add("info", "orphan-body", bodyOrphans + " orphans in body text (reduce them with text-wrap: pretty)", null);
+
+  // ---------- 1b. Text cut with an ellipsis or a line clamp ----------
+  // Text a box hides behind an ellipsis needs a way to the whole of it (WCAG 1.4.4): a title alone shows only on hover,
+  // which a keyboard and a touch screen do not have. Every element is read, also HTML drawn inside an SVG (the boxes of a
+  // board or a diagram), which the walk above leaves out.
+  for (const el of document.body.querySelectorAll("*")) {
+    const s = css(el);
+    const clamp = s.getPropertyValue("-webkit-line-clamp");
+    const across = s.textOverflow === "ellipsis" && /hidden|clip/.test(s.overflowX) && el.scrollWidth > el.clientWidth + 1;
+    const down = !!clamp && clamp !== "none" && el.scrollHeight > el.clientHeight + 2;
+    if (!(across || down) || !shown(el)) continue;
+    const whole = oneLine(el.textContent);
+    if (!whole) continue;
+    let way = el.closest(LEADS) ? "control" : "none";
+    for (let e = el; way === "none" && e && e !== document.body; e = e.parentElement) {
+      const title = oneLine(e.getAttribute("title"));
+      if (title && (title.includes(whole.slice(0, 40)) || whole.includes(title.slice(0, 40)))) way = "title";
+    }
+    const names = /^(h[1-6]|label|legend)$/.test(el.localName) || /^(heading|alert|status)$/.test(el.getAttribute("role") || "");
+    if (way === "none") add("error", "text-ellipsis", "Text cut with an ellipsis and nothing leads to the whole text (no control around it, no title): let it wrap or grow, or open the whole text on a press", el);
+    else if (names) add("warn", "text-ellipsis", "A heading, a label or a message cut with an ellipsis: show these whole", el);
+    else if (way === "title") add("warn", "text-ellipsis", "Text cut with an ellipsis, and the whole text is only in a title: a keyboard and a touch screen cannot hover", el);
+    else cutInControl++;
+  }
+  if (cutInControl) add("info", "text-ellipsis-control", cutInControl + " texts cut with an ellipsis inside a control (press one by hand: it should lead to the whole text)", null);
 
   // ---------- 2. The page scrolling sideways ----------
   const docW = document.documentElement.clientWidth;
@@ -507,6 +535,8 @@
       "The order and names a screen reader reads",
       "The real screen with reduced motion turned on",
       "Content inside Shadow DOM and iframes",
+      "Text inside an SVG, such as a diagram's boxes (only text cut with an ellipsis is found there)",
+      "What the page does when it is used: scrolling, panels, zooming and dragging (interaction-check.py)",
     ],
   };
   try { window.__pageCheckReport = report; } catch (e) { /* the result is still returned when the window is read-only */ }

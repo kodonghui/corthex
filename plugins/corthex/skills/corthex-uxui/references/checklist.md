@@ -2,7 +2,7 @@
 
 Measure on a real render before showing anything. Write "not measured" for what you could not measure, never "passed". If you measured the numbers but did not look or listen, write "measured only".
 
-- The two scripts only help. Even when their results are clean, a person still looks once (and, for video, watches and listens).
+- The scripts only help. Even when their results are clean, a person still looks once, uses the screen by hand (and, for video, watches and listens).
 - Where the scripts cannot run, measure the same criteria by hand and say how you measured.
 - For a fresh-eye review, a reviewer who did not make the work, person or agent, sees only the render or its frames and this checklist. Leave out the maker's plan and reasoning, so the review judges what is on screen.
 
@@ -14,6 +14,7 @@ Measure each width on its own: the widths the project supports come first; other
 | --- | --- | --- |
 | Korean line breaks | Korean blocks have `word-break: keep-all` and `overflow-wrap: break-word`; no `break-all`; no word split at a line end | page-check: `hangul-keepall`, `hangul-breakall`, `hangul-split`; vertical or turned text by hand |
 | Overflow and clipping | No text outside its box, and none cut off without an ellipsis | page-check: `text-overflow`, `text-clipped`; turned text by hand |
+| Text cut with an ellipsis | A press or focus leads to the whole text; no heading, label or message is cut; a `title` is never the only way | page-check: `text-ellipsis`, also inside an SVG's boxes; interaction-check: `text-cut`, which also tries hovering |
 | Sideways scrolling | None; readable at 320 without scrolling sideways (WCAG 1.4.10) | page-check: `page-overflow`, which names the likely causes |
 | Orphans | No heading, button or short text ends with one short word on its last line | page-check: `orphan` (headings warn; body text is only counted) |
 | Text contrast | Text 4.5:1; large text (24 px, or 18.7 px bold, at the size drawn) 3:1 | page-check: `contrast`. Text over images, gradients or other boxes (`contrast-image`): measure the worst spot by hand |
@@ -29,6 +30,21 @@ Measure each width on its own: the widths the project supports come first; other
 | Motion | Only `transform` and `opacity` move; no `transition: all`; reduced motion drops changes of position and size; anything that moves on its own for more than 5 s can be paused (2.2.2) | page-check: `transition-all`, `transition-layout`, `reduced-motion`; then by hand with reduced motion on |
 | Flashes | No more than three a second | Record the screen and run media-check on the recording |
 | Basic accessibility | Meaningful images have alt text, decorative ones `alt=""`; `html` has `lang` | page-check: `img-alt`, `lang` |
+
+Interaction: what the screen does when it is used. The rules are in [interaction.md](interaction.md). Measure each state a plan reaches, at the widest and the narrowest supported width.
+
+| Check | Pass | How |
+| --- | --- | --- |
+| Scroll chaining | A panel, a dialog, a picture viewer and a preview frame keep the wheel at their end | interaction-check: `scroll-chain` |
+| Scroll cues | A box that scrolls shows it: a scroll bar in sight, or content cut by its edge | interaction-check: `scroll-cue`, `frame-clipped` |
+| Side panels | From 840 px the content beside a panel shrinks and stays in sight; a layer over content has a scrim and closes with Escape | interaction-check: `panel-covers`, `panel-modal`, `escape` |
+| Close in reach | The close control stays in reach wherever its layer is scrolled | interaction-check: `close-away`, `close-missing` |
+| Pictures | Ctrl + wheel zooms the picture and not the page; a left drag moves it; buttons zoom in, out and to fit | interaction-check: `zoom-missing`, `zoom-browser`, `pan-missing`, `zoom-controls`, `wheel-plain` |
+| Preview frames | The framed page is laid out at a device's width, readable, and takes the room it has | interaction-check: `frame-narrow`, `frame-tiny`, `frame-small`, `frame-clipped` |
+| One shell | Every route of the sitemap wears the same header and navigation, and its content starts in the same place | interaction-check with every route in its plan: `shell-differs`, `route-error` |
+| Nothing lost in a rework | What worked before the rework still works | interaction-check `--baseline`: `behaviour-lost`, `behaviour-changed`, `control-gone` |
+| Used by hand | Someone who did not build the screen walks it with a real pointer and keyboard | By hand: interaction.md section 8 |
+| A newcomer's reading | A reader with no knowledge of the product says what the screen is for, where to press first and what each main control does | The label test: interaction.md section 9 |
 
 Text spacing test (1.4.12): paste this into the console and run page-check again. Reloading the page undoes it.
 
@@ -128,7 +144,27 @@ with sync_playwright() as p:
 
 - **Result**: `pass` (true when there are no errors), `counts` (errors, warnings, info), `byCheck`, `issues` (level, check name, message, a selector for where, the start of the text), `notMeasured`, `viewport` and `env` (reduced motion and dark mode).
 - **Levels**: an `error` must be fixed to pass; a `warn` is fixed or given a reason; `info` is for reference.
-- **Check names**: `hangul-keepall`, `hangul-breakall`, `hangul-overflowwrap`, `hangul-split`, `latin-split`, `text-overflow`, `text-clipped`, `orphan`, `orphan-body`, `page-overflow`, `contrast`, `contrast-image`, `contrast-opacity`, `target-size`, `target-size-spacing`, `target-goal`, `img-alt`, `label`, `lang`, `transition-all`, `transition-layout`, `transition-long`, `reduced-motion`.
+- **Check names**: `hangul-keepall`, `hangul-breakall`, `hangul-overflowwrap`, `hangul-split`, `latin-split`, `text-overflow`, `text-clipped`, `text-ellipsis`, `text-ellipsis-control`, `orphan`, `orphan-body`, `page-overflow`, `contrast`, `contrast-image`, `contrast-opacity`, `target-size`, `target-size-spacing`, `target-goal`, `img-alt`, `label`, `lang`, `transition-all`, `transition-layout`, `transition-long`, `reduced-motion`.
+
+### interaction-check.py (uses the page; never run it on production)
+
+It needs Python 3.8 or later and a Chromium browser (Chrome, Chromium, Edge or chrome-headless-shell), and uses the standard library only. It takes the browser from `--chrome`, from `CHROME_PATH` or from the absolute folders on PATH, never from the current folder. The browser it starts may reach only this machine and the hosts of the address given and of `--allow-host`, each given by its exact name: no other host name resolves, and a request to any other host, one written as numbers included, is refused before it leaves. The script talks to that browser alone, on this machine.
+
+```sh
+python3 scripts/interaction-check.py http://localhost:3000/                        # one address, found without a plan
+python3 scripts/interaction-check.py http://localhost:3000/ --plan plan.json       # the plan's scenes and what to expect of them
+python3 scripts/interaction-check.py http://localhost:3000/ --route /a --route /b  # more routes, for the shell
+python3 scripts/interaction-check.py http://localhost:3000/ --plan plan.json --save before.json
+python3 scripts/interaction-check.py http://localhost:3000/ --plan plan.json --baseline before.json
+# on Windows, py instead of python3
+```
+
+- **Options**: `--width` (repeat it; 1440 by default) and `--height`; `--json`; `--chrome`; `--chrome-arg` (a flag the browser needs, such as `--chrome-arg=--no-sandbox` in a container); `--allow-host`; `--settle` (ms to wait after each step, 250 by default); `--timeout`.
+- **The plan** and what it can expect: [interaction.md](interaction.md) section 7.
+- **What it changes**: on the page, it clicks what the plan names, scrolls boxes to their end and back, drags inside pictures and presses Escape, and marks what it found with `data-ic` attributes that it removes again. On disk, a browser profile under `~/.corthex/tmp` that it deletes at the end, and the file named by `--save`.
+- **Exit code**: 0 pass (there may be warnings), 1 fail, 2 could not measure.
+- **Check names**: `route-error`, `page-error`, `not-found`, `shell-differs`, `scroll-chain`, `scroll-chain-flow`, `scroll-cue`, `panel-covers`, `panel-modal`, `close-away`, `close-missing`, `escape`, `zoom-missing`, `zoom-browser`, `pan-missing`, `zoom-controls`, `wheel-plain`, `frame-narrow`, `frame-tiny`, `frame-small`, `frame-clipped`, `text-cut`, `task-clicks`, `expect-visible`, `behaviour-lost`, `behaviour-changed`, `control-gone`.
+- **Limits**: Chromium with a mouse only. It does not measure Firefox, Safari, touch, a real trackpad pinch, the keyboard alone or a screen reader, and it reaches only the states its plan reaches.
 
 ### media-check.py (only measures the file)
 
@@ -154,8 +190,9 @@ python3 scripts/media-check.py out.mp4 --json                # a result other to
 Made: [screen or video name, file or address]
 References used: [name, link] · likeness [50]% · what was taken (layout, rhythm, curves)
 Defaults used: widths 390, 768, 1440 + 320, sound −14 LUFS … (the person asking did not set them)
-Check results: page-check at 320, 390, 768, 1440: 0 errors, 2 warnings (reasons) / flashes at most 1 a second / −14.1 LUFS, −1.6 dBTP
-Not measured: [keyboard order, contrast of text over images …]
+Check results: page-check at 320, 390, 768, 1440: 0 errors, 2 warnings (reasons) / interaction-check, 6 scenes at 1440 and 390: 0 errors, 1 warning (reason) / flashes at most 1 a second / −14.1 LUFS, −1.6 dBTP
+Used by hand: [who walked it, on which browser and widths, what surprised them]
+Not measured: [keyboard order, contrast of text over images, Safari, touch …]
 Measured only: [the sound was measured, not listened to …]
 Review notes (video): t=4.2s · title · gone before it can be read → hold 0.8 s longer · keep the entrance curve (P0)
 ```

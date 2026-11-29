@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Interaction fixture: what goes wrong</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.5 sans-serif; }
+  header { height: 56px; padding: 16px; background: #eee; }
+  main { padding: 24px; width: 100%; }
+  .filler { height: 1600px; }
+  /* A side panel laid over the content, with a close button that scrolls away and a body that chains. */
+  aside { position: fixed; top: 0; right: 0; width: 480px; height: 100vh; overflow-y: auto; background: #fff; border-left: 1px solid #999; }
+  aside .long { height: 2400px; padding: 16px; }
+  /* A board larger than its box: it only scrolls, with no zoom and no drag. */
+  .board { width: 600px; height: 320px; overflow: auto; border: 1px solid #999; }
+  .board .sheet { position: relative; width: 2400px; height: 1400px; }
+  .note { position: absolute; width: 160px; height: 60px; background: #ffe58a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  iframe { width: 260px; height: 200px; border: 1px solid #999; }
+</style>
+</head>
+<body>
+<header>Shell</header>
+<main>
+  <h1>Board</h1>
+  <p>The page's own text runs the whole width of the window, so the part of each line on the right ends up under the panel where nobody can read it.</p>
+  <div class="board" id="board"><div class="sheet">
+    <div class="note" style="left:40px;top:40px">A long sentence that the box cuts off with an ellipsis</div>
+    <div class="note" style="left:900px;top:500px">Second note</div>
+    <div class="note" style="left:1800px;top:1100px">Third note</div>
+  </div></div>
+  <h2>Preview</h2>
+  <iframe id="preview" title="Preview" srcdoc="<!doctype html><html><head><style>html{scrollbar-width:none}body{margin:0;font:16px sans-serif}div{height:150px;margin-bottom:50px;background:#cde}</style></head><body><div>One</div><div>Two</div><div>Three</div><div>Four</div><div>Five</div></body></html>"></iframe>
+  <div class="filler"></div>
+</main>
+<aside id="panel">
+  <button type="button" id="close">Close</button>
+  <div class="long">Panel text</div>
+</aside>
+</body>
+</html>

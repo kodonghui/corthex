@@ -1,6 +1,7 @@
-"""Checks the corthex-uxui skill's two scripts: media-check.py on made-up clips, page-check.js as text."""
+"""Checks the corthex-uxui skill's scripts: media-check.py on made-up clips, page-check.js as text, interaction-check.py on made-up pages."""
 
 import ast
+import http.server
 import importlib.util
 import json
 import os
@@ -9,6 +10,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -18,6 +20,8 @@ from _common import PLUGINS, read_text
 SKILL = PLUGINS / "corthex" / "skills" / "corthex-uxui"
 MEDIA = SKILL / "scripts" / "media-check.py"
 PAGE = SKILL / "scripts" / "page-check.js"
+INTERACTION = SKILL / "scripts" / "interaction-check.py"
+PAGES = Path(__file__).resolve().parent / "fixtures" / "uxui"
 CHECKLIST = SKILL / "references" / "checklist.md"
 FFMPEG, FFPROBE = shutil.which("ffmpeg"), shutil.which("ffprobe")
 WHITE, BLACK, RED, GREY = (255, 255, 255), (0, 0, 0), (255, 0, 0), (127, 127, 127)
@@ -32,11 +36,26 @@ PAGE_WRITES = re.compile(
 )
 
 
-def load_media_check():
-    spec = importlib.util.spec_from_file_location("corthex_media_check", MEDIA)
+def load_script(path):
+    spec = importlib.util.spec_from_file_location("corthex_" + path.stem.replace("-", "_"), path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
+
+
+def load_media_check():
+    return load_script(MEDIA)
+
+
+def imports(path):
+    """The top-level modules a Python script imports."""
+    imported = set()
+    for node in ast.walk(ast.parse(read_text(path))):
+        if isinstance(node, ast.Import):
+            imported.update(alias.name.split(".")[0] for alias in node.names)
+        elif isinstance(node, ast.ImportFrom):
+            imported.add(node.module.split(".")[0])
+    return imported
 
 
 def emitted(text):
@@ -47,6 +66,11 @@ def emitted(text):
     return names
 
 
+def reported(text):
+    """The check names a script reports through a method: the quoted name that follows the level in each .add() call."""
+    return set(re.findall(r"""\.add\(\s*[^,\n]+,\s*"([a-z][a-z-]*)\"""", text))
+
+
 def documented(heading):
     """The check names that checklist.md lists under one script's heading."""
     text = read_text(CHECKLIST)
@@ -55,6 +79,15 @@ def documented(heading):
     part = text[start:] if end == -1 else text[start:end]
     line = next(line for line in part.splitlines() if line.startswith("- **Check names**"))
     return set(re.findall(r"`([a-z][a-z-]*)`", line))
+
+
+def interaction_check(*args, home=None):
+    """Runs interaction-check.py; a file given first is opened by its file address. With `home`, its profile folder goes there."""
+    args = [arg.as_uri() if index == 0 and isinstance(arg, Path) else str(arg) for index, arg in enumerate(args)]
+    env = dict(os.environ)
+    if home:
+        env["HOME"] = env["USERPROFILE"] = str(home)
+    return subprocess.run([sys.executable, str(INTERACTION)] + args, capture_output=True, timeout=600, env=env)
 
 
 def media_check(*args):
@@ -93,19 +126,19 @@ class ScriptTextTest(unittest.TestCase):
     def test_media_check_parses_as_python_3_8(self):
         ast.parse(read_text(MEDIA), feature_version=(3, 8))
 
+    def test_interaction_check_parses_as_python_3_8(self):
+        ast.parse(read_text(INTERACTION), feature_version=(3, 8))
+
     @unittest.skipUnless(hasattr(sys, "stdlib_module_names"), "needs Python 3.10 or later")
-    def test_media_check_imports_only_the_standard_library(self):
-        imported = set()
-        for node in ast.walk(ast.parse(read_text(MEDIA))):
-            if isinstance(node, ast.Import):
-                imported.update(alias.name.split(".")[0] for alias in node.names)
-            elif isinstance(node, ast.ImportFrom):
-                imported.add(node.module.split(".")[0])
-        self.assertLessEqual(imported, set(sys.stdlib_module_names))
+    def test_the_python_scripts_import_only_the_standard_library(self):
+        for script in (MEDIA, INTERACTION):
+            with self.subTest(script=script.name):
+                self.assertLessEqual(imports(script), set(sys.stdlib_module_names))
 
     def test_check_names_are_documented(self):
         self.assertEqual(emitted(read_text(PAGE)), documented("### page-check.js"))
         self.assertEqual(emitted(read_text(MEDIA)), documented("### media-check.py"))
+        self.assertEqual(reported(read_text(INTERACTION)), documented("### interaction-check.py"))
 
     def test_loudness_targets_are_documented(self):
         text = read_text(CHECKLIST)
@@ -122,23 +155,76 @@ class ScriptTextTest(unittest.TestCase):
         result = subprocess.run(["node", "--check", str(PAGE)], capture_output=True, timeout=60)
         self.assertEqual(result.returncode, 0, result.stderr.decode("utf-8", "replace"))
 
-    def test_media_check_takes_programs_from_absolute_folders_only(self):
-        find_program = load_media_check().find_program
-        name = "ffmpeg.exe" if os.name == "nt" else "ffmpeg"
-        here = os.getcwd()
+    def test_the_scripts_take_programs_from_absolute_folders_only(self):
+        for script, base in ((MEDIA, "ffmpeg"), (INTERACTION, "chromium")):
+            find_program = load_script(script).find_program
+            name = base + ".exe" if os.name == "nt" else base
+            here = os.getcwd()
+            with self.subTest(script=script.name), tempfile.TemporaryDirectory() as tmp:
+                program = Path(tmp) / name
+                program.write_text("", encoding="utf-8")
+                program.chmod(0o755)
+                os.chdir(tmp)
+                try:
+                    with mock.patch.dict(os.environ, {"PATH": os.pathsep.join([".", ""])}):
+                        self.assertIsNone(find_program(base), "a program in the current folder")
+                    with mock.patch.dict(os.environ, {"PATH": tmp}):
+                        self.assertEqual(find_program(base), str(program))
+                    self.assertEqual(find_program(str(program)), str(program))
+                finally:
+                    os.chdir(here)
+
+    def test_interaction_check_finds_its_browser_by_the_path_given_or_on_path(self):
+        find_browser = load_script(INTERACTION).find_browser
+        name = "chromium.exe" if os.name == "nt" else "chromium"
         with tempfile.TemporaryDirectory() as tmp:
             program = Path(tmp) / name
             program.write_text("", encoding="utf-8")
             program.chmod(0o755)
-            os.chdir(tmp)
-            try:
-                with mock.patch.dict(os.environ, {"PATH": os.pathsep.join([".", ""])}):
-                    self.assertIsNone(find_program("ffmpeg"), "a program in the current folder")
-                with mock.patch.dict(os.environ, {"PATH": tmp}):
-                    self.assertEqual(find_program("ffmpeg"), str(program))
-                self.assertEqual(find_program(str(program)), str(program))
-            finally:
-                os.chdir(here)
+            missing = str(Path(tmp) / "no-browser")
+            with mock.patch.dict(os.environ, {"PATH": "", "CHROME_PATH": ""}):
+                self.assertIsNone(find_browser())
+                self.assertEqual(find_browser(str(program)), str(program))
+            with mock.patch.dict(os.environ, {"PATH": "", "CHROME_PATH": str(program)}):
+                self.assertEqual(find_browser(), str(program))
+                self.assertIsNone(find_browser(missing), "a path given is never replaced by another browser")
+            with mock.patch.dict(os.environ, {"PATH": tmp, "CHROME_PATH": ""}):
+                self.assertEqual(find_browser(), str(program))
+
+    def test_interaction_check_without_a_browser(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            result = interaction_check(PAGES / "interaction-good.html", "--chrome", Path(tmp) / "no-browser", home=tmp)
+            self.assertEqual(result.returncode, 2)
+            self.assertIn("needs a Chromium browser", result.stderr.decode("utf-8", "replace"))
+            self.assertEqual(list(Path(tmp).iterdir()), [], "nothing is written before a browser is found")
+
+    def test_interaction_check_opens_web_pages_and_local_files_only(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            result = interaction_check("ftp://example.invalid/", "--json", "--chrome", sys.executable, home=tmp)
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("http, https or file", json.loads(result.stdout.decode("utf-8"))["error"])
+
+    def test_interaction_check_talks_to_its_own_browser_only(self):
+        text = read_text(INTERACTION)
+        # The script's own connections go to the loopback interface, and the browser resolves no host it was not given.
+        calls = re.findall(r"^.*\b(?:urlopen|build_opener|create_connection)\(.*$", text, re.M)
+        self.assertEqual(len(calls), 2, calls)
+        for call in calls:
+            self.assertIn("127.0.0.1", call)
+        self.assertNotIn("urlopen", text, "urlopen would send the request through a proxy named in the environment")
+        self.assertIn("build_opener(ProxyHandler({}))", text)
+        self.assertIn("--host-resolver-rules=MAP * ~NOTFOUND", text)
+        self.assertIn('"--proxy-server=http://127.0.0.1:%d" % self.sink.getsockname()[1]', text)
+        self.assertIn('"--proxy-bypass-list=<-loopback>;"', text)
+        self.assertIn("--remote-debugging-port=0", text)
+
+    def test_interaction_check_takes_hosts_by_their_exact_names(self):
+        # A host goes into the browser's switches, where a star or a comma would let the browser reach more.
+        for host in ("*", "fonts.example,*", "a;b", "[::1],x"):
+            with tempfile.TemporaryDirectory() as tmp:
+                result = interaction_check("http://127.0.0.1:9/", "--allow-host", host, "--json", "--chrome", sys.executable, home=tmp)
+            self.assertEqual(result.returncode, 2, host)
+            self.assertIn("exact name", json.loads(result.stdout.decode("utf-8"))["error"], host)
 
     def test_media_check_without_ffmpeg(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -234,6 +320,155 @@ class MediaCheckTest(unittest.TestCase):
         result = media_check(*(sorted(self.base.iterdir()) + ["--json"]))
         self.assertEqual(len(json.loads(result.stdout.decode("utf-8"))), len(before))
         self.assertEqual(listing(), before)
+
+
+@unittest.skipUnless(load_script(INTERACTION).find_browser(), "no Chromium browser on PATH or in CHROME_PATH")
+class InteractionCheckTest(unittest.TestCase):
+    """interaction-check.py on three made-up pages: one that answers the hand, one that does not, and one on an older layout."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.TemporaryDirectory()
+        cls.home = Path(cls.tmp.name) / "home"
+        cls.home.mkdir()
+        cls.before = {path.name: path.read_bytes() for path in sorted(PAGES.iterdir())}
+        cls.flags = []
+        first = interaction_check(PAGES / "interaction-good.html", "--json", home=cls.home)
+        if first.returncode == 2:   # a browser in a container starts only without its sandbox
+            cls.flags = ["--chrome-arg=--no-sandbox"]
+            first = interaction_check(PAGES / "interaction-good.html", "--json", *cls.flags, home=cls.home)
+        if first.returncode == 2:
+            cls.tmp.cleanup()
+            raise unittest.SkipTest("the browser did not start here: " + first.stdout.decode("utf-8", "replace")[-300:])
+        cls.good = json.loads(first.stdout.decode("utf-8"))
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.tmp.cleanup()
+
+    def measure(self, page, *args):
+        result = interaction_check(PAGES / page, "--json", *(list(args) + self.flags), home=self.home)
+        report = json.loads(result.stdout.decode("utf-8"))
+        return result.returncode, report, {(issue["level"], issue["check"]) for issue in report.get("issues", ())}
+
+    def test_a_page_that_answers_the_hand_passes(self):
+        self.assertTrue(self.good["pass"])
+        self.assertEqual((self.good["counts"]["error"], self.good["counts"]["warn"]), (0, 0), self.good["issues"])
+        behaviours = self.good["scenes"][0]["behaviours"]
+        for name in ("Ctrl + wheel zooms: div#board", "a drag moves: div#board", "zoom buttons: div#board",
+                     "close stays in reach: aside#panel", "keeps the wheel: aside#panel",
+                     "leaves the content beside it in view: aside#panel"):
+            with self.subTest(behaviour=name):
+                self.assertIs(behaviours.get(name), True)
+        self.assertEqual(behaviours["wheel alone: div#board"], "pans")
+
+    def test_what_goes_wrong_is_named(self):
+        code, report, checks = self.measure("interaction-bad.html")
+        self.assertEqual(code, 1)
+        for check in (("error", "panel-covers"), ("error", "close-away"), ("error", "scroll-chain"), ("error", "frame-narrow"),
+                      ("error", "text-cut"), ("warn", "zoom-missing"), ("warn", "pan-missing"), ("warn", "scroll-cue"),
+                      ("warn", "frame-small")):
+            with self.subTest(check=check):
+                self.assertIn(check, checks)
+        chained = {issue["where"] for issue in report["issues"] if issue["check"] == "scroll-chain"}
+        self.assertEqual(chained, {"aside#panel", "iframe#preview"}, "the panel and the frame, each at its end")
+        self.assertEqual(report["scenes"][0]["truncated"], 1)
+
+    def test_a_panel_over_a_narrow_screen_is_not_an_error(self):
+        code, report, checks = self.measure("interaction-bad.html", "--width", "390")
+        self.assertIn(("info", "panel-covers"), checks)
+        self.assertNotIn(("error", "panel-covers"), checks)
+
+    def test_a_plan_makes_a_missing_behaviour_an_error(self):
+        plan = Path(self.tmp.name) / "plan.json"
+        plan.write_text(json.dumps({"scenes": [{"name": "board", "expect": [
+            {"picture": "#board", "wheel": "pan"}, {"panel": "#panel", "mode": "push"}, {"frame": "#preview", "fill": 0.8},
+            {"visible": "#nothing"}]}]}), encoding="utf-8")
+        code, report, checks = self.measure("interaction-bad.html", "--plan", plan)
+        self.assertEqual(code, 1)
+        for check in (("error", "zoom-missing"), ("error", "pan-missing"), ("error", "frame-small"), ("error", "panel-covers"),
+                      ("error", "not-found")):
+            with self.subTest(check=check):
+                self.assertIn(check, checks)
+        self.assertNotIn(("warn", "zoom-missing"), checks, "the picture the plan names is measured once")
+
+    def test_every_route_wears_the_same_shell(self):
+        code, report, checks = self.measure("interaction-good.html", "--route", "interaction-old.html", "--route", "no-such-page.html")
+        self.assertEqual(code, 1)
+        differs = [issue for issue in report["issues"] if issue["check"] == "shell-differs"]
+        self.assertEqual({issue["scene"] for issue in differs}, {"interaction-old.html"})
+        self.assertTrue(any("height (80, not 56)" in issue["msg"] for issue in differs), differs)
+        self.assertTrue(any(issue["where"].startswith("main") and "top edge" in issue["msg"] for issue in differs), differs)
+        self.assertEqual([issue["scene"] for issue in report["issues"] if issue["check"] == "route-error"], ["no-such-page.html"])
+
+    def test_a_rework_that_loses_a_behaviour_fails(self):
+        saved = Path(self.tmp.name) / "before.json"
+        code, _, _ = self.measure("interaction-good.html", "--save", saved)
+        self.assertEqual(code, 0)
+        code, report, checks = self.measure("interaction-bad.html", "--baseline", saved)
+        self.assertEqual(code, 1)
+        lost = [issue["msg"] for issue in report["issues"] if issue["check"] == "behaviour-lost"]
+        for name in ("Ctrl + wheel zooms: div#board", "a drag moves: div#board", "close stays in reach: aside#panel"):
+            with self.subTest(behaviour=name):
+                self.assertTrue(any(name in msg for msg in lost), lost)
+        self.assertIn(("warn", "control-gone"), checks)
+        code, _, checks = self.measure("interaction-good.html", "--baseline", saved)
+        self.assertEqual((code, {check for level, check in checks if level != "info"}), (0, set()))
+
+    def test_the_browser_reaches_no_host_it_was_not_given(self):
+        asked = []
+
+        class Other(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                asked.append(self.path)
+                self.send_response(200)
+                self.send_header("Content-Type", "text/plain")
+                self.send_header("Access-Control-Allow-Origin", "*")
+                self.end_headers()
+                self.wfile.write(b"ok")
+
+            def log_message(self, *args):
+                pass
+
+        class Page(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                there = "127.0.0.2:%d" % other.server_address[1]   # written as numbers, so no name has to resolve
+                body = ("<!doctype html><title>Reach</title><main><h1>Reach</h1><img src='http://%s/img' alt=''>"
+                        "<script>fetch('http://%s/fetch').catch(() => {}); try { new WebSocket('ws://%s/ws'); } catch (e) {}</script>"
+                        "</main>" % (there, there, there)).encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.end_headers()
+                self.wfile.write(body)
+
+            def log_message(self, *args):
+                pass
+
+        try:
+            other = http.server.ThreadingHTTPServer(("127.0.0.2", 0), Other)
+        except OSError as e:   # macOS gives the loopback interface one address
+            self.skipTest("no second loopback address here: %s" % e)
+        page = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Page)
+        try:
+            for server in (other, page):
+                threading.Thread(target=server.serve_forever, daemon=True).start()
+            address = "http://127.0.0.1:%d/" % page.server_address[1]
+            result = interaction_check(address, "--json", *self.flags, home=self.home)
+            self.assertNotEqual(result.returncode, 2, result.stdout.decode("utf-8", "replace")[-300:])
+            self.assertEqual(asked, [], "a host that was not given was reached")
+            result = interaction_check(address, "--json", "--allow-host", "127.0.0.2", *self.flags, home=self.home)
+            self.assertNotEqual(result.returncode, 2, result.stdout.decode("utf-8", "replace")[-300:])
+            self.assertIn("/img", asked, "the page does ask for it once the host is allowed")
+        finally:
+            for server in (other, page):
+                server.shutdown()
+                server.server_close()
+
+    def test_it_leaves_the_pages_and_the_home_folder_as_they_were(self):
+        self.measure("interaction-bad.html")
+        self.assertEqual({path.name: path.read_bytes() for path in sorted(PAGES.iterdir())}, self.before)
+        self.assertEqual([path.name for path in self.home.iterdir()], [".corthex"])
+        self.assertEqual(list((self.home / ".corthex" / "tmp").iterdir()), [], "the browser's profile is removed at the end")
 
 
 if __name__ == "__main__":

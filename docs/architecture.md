@@ -45,7 +45,7 @@ Out of scope: a custom updater or machine sync, editing the user's global instru
 │   │       ├── corthex-study/           study documents: one question researched, run, published and recorded
 │   │       └── corthex-uxui/            craft for screens, motion and video
 │   │           ├── references/          names, values, video, checks and their sources
-│   │           └── scripts/             two read-only checks: page-check.js in the page, media-check.py with FFmpeg
+│   │           └── scripts/             three checks: page-check.js in the page and media-check.py with FFmpeg only read; interaction-check.py uses a page in a browser
 │   ├── corthex-memory/                  session context and C1 hooks
 │   │   ├── .claude-plugin/plugin.json   manifest for Claude Code
 │   │   ├── .codex-plugin/plugin.json    manifest for Codex; no root plugin.json

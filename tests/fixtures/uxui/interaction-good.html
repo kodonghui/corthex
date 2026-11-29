@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Interaction fixture: what works</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.5 sans-serif; }
+  header { height: 56px; padding: 16px; background: #eee; }
+  /* The panel is a column beside the content: opening it shrinks the content. */
+  .columns { display: grid; grid-template-columns: minmax(0, 1fr) 480px; }
+  main { padding: 24px; min-width: 0; }
+  .filler { height: 1600px; }
+  aside { position: sticky; top: 0; height: 100vh; overflow-y: auto; overscroll-behavior: contain; background: #fff; border-left: 1px solid #999; }
+  aside .bar { position: sticky; top: 0; padding: 8px 16px; background: #fff; border-bottom: 1px solid #999; }
+  aside .long { height: 2400px; padding: 16px; }
+  .board { position: relative; width: 600px; height: 320px; overflow: hidden; border: 1px solid #999; touch-action: none; cursor: grab; }
+  .board .sheet { position: absolute; left: 0; top: 0; width: 2400px; height: 1400px; transform-origin: 0 0; }
+  .note { position: absolute; width: 160px; padding: 8px; background: #ffe58a; }
+  .tools { margin: 8px 0; }
+  iframe { width: 100%; height: 560px; border: 1px solid #999; }
+</style>
+</head>
+<body>
+<header>Shell</header>
+<div class="columns">
+<main>
+  <h1>Board</h1>
+  <div class="tools">
+    <button type="button" id="in" aria-label="Zoom in">+</button>
+    <button type="button" id="out" aria-label="Zoom out">−</button>
+    <button type="button" id="fit">Fit</button>
+  </div>
+  <div class="board" id="board"><div class="sheet" id="sheet">
+    <div class="note" style="left:40px;top:40px">A long sentence that wraps inside its note</div>
+    <div class="note" style="left:300px;top:120px">Second note</div>
+    <div class="note" style="left:420px;top:220px">Third note</div>
+  </div></div>
+  <h2>Preview</h2>
+  <iframe id="preview" title="Preview" srcdoc="<!doctype html><html><head><style>html{overscroll-behavior:contain}body{margin:0;font:16px sans-serif}div{height:150px;margin-bottom:20px;background:#cde}</style></head><body><div>One</div><div>Two</div><div>Three</div><div>Four</div><div>Five</div><div>Six</div></body></html>"></iframe>
+  <div class="filler"></div>
+</main>
+<aside id="panel">
+  <div class="bar"><button type="button" id="close">Close</button></div>
+  <div class="long">Panel text</div>
+</aside>
+</div>
+<script>
+  // A small pan-and-zoom board: Ctrl + wheel zooms about the pointer, the wheel alone pans, a drag pans.
+  const board = document.getElementById("board"), sheet = document.getElementById("sheet");
+  let k = 1, x = 0, y = 0;
+  const draw = () => { sheet.style.transform = "translate(" + x + "px," + y + "px) scale(" + k + ")"; };
+  const zoomAt = (px, py, factor) => {
+    const next = Math.min(4, Math.max(0.25, k * factor));
+    x = px - (px - x) * (next / k); y = py - (py - y) * (next / k); k = next; draw();
+  };
+  board.addEventListener("wheel", (e) => {
+    e.preventDefault();
+    const r = board.getBoundingClientRect();
+    if (e.ctrlKey) zoomAt(e.clientX - r.left, e.clientY - r.top, Math.exp(-e.deltaY / 400));
+    else { x -= e.deltaX; y -= e.deltaY; draw(); }
+  }, { passive: false });
+  let from = null;
+  board.addEventListener("pointerdown", (e) => { from = [e.clientX - x, e.clientY - y]; board.setPointerCapture(e.pointerId); });
+  board.addEventListener("pointermove", (e) => { if (from) { x = e.clientX - from[0]; y = e.clientY - from[1]; draw(); } });
+  board.addEventListener("pointerup", () => { from = null; });
+  document.getElementById("in").onclick = () => zoomAt(300, 160, 1.25);
+  document.getElementById("out").onclick = () => zoomAt(300, 160, 0.8);
+  document.getElementById("fit").onclick = () => { k = 0.25; x = y = 0; draw(); };
+  document.getElementById("close").onclick = () => { document.getElementById("panel").hidden = true; };
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") document.getElementById("panel").hidden = true; });
+</script>
+</body>
+</html>
