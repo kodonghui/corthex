@@ -46,10 +46,12 @@ On a project on NEXUS, NEXUS is where the user looks at the work, so point them 
 
 ## Read the to-do again
 
-A session that can send reads the project's to-do again at two moments. A session that cannot send reads nothing, and says nothing again.
+A session that can send reads the project's to-do again at these moments. A session that cannot send reads nothing, and says nothing again.
 
 - Where a unit of stage work starts or ends, run `todo PROJECT --session SESSION --if-due --json`. The hub reads only when the session's last read is more than a day old; otherwise it contacts no server, and the result's `read` is false.
 - Before each checkpoint request, run `todo` without `--if-due`, whatever the time of the last read. Answer the entries on the stage that you are about to ask for, or name them in the request as open.
+- Before each merge of stage work, such as a stage's draft of documents or a pull request of a later stage, also without `--if-due`, as Take up a pass or a withdrawal says: the withdrawal of a pass that the work builds on shows only in a fresh read.
+- While a checkpoint request waits, at the start of each turn, also without `--if-due`, as Take up a pass or a withdrawal says: the read before the request was fresh, so `--if-due` would not read again for a day and would miss the pass.
 - After a read that follows the session's first, tell the user only what the result's `new` holds, and take it up as step 7 says. When nothing is new, say nothing about it.
 - No answer from the server is said once, as in step 5, and the work and the checkpoint request go on.
 
@@ -67,6 +69,16 @@ Read the full entry and the latest relevant stage source, using `show PROJECT EN
 Reply on the comment when the discussion continues in the session. A reply that leaves a question open stays a reply. When the user's choice settles it, write their words, where and when they said them in the project's records. Change stage sources through a PR as the repository requires.
 
 While that PR is open, reply with its link and leave the comment open. After the decision is written in the records or the source PR is merged, use `decide PROJECT COMMENT --link HTTPS_URL` to link the written decision; it closes the comment. A link is required and must not contain secrets or an email address. If the user answered outside NEXUS, include their exact words without changes using `--evidence-text-file`, with `--evidence-source-kind`, `--evidence-location` (item number or event ID) and `--evidence-at` (UTC `YYYY-MM-DDTHH:MM:SS.sssZ`). Supply all four together; never invent evidence. A matching answer can resolve the conversation; otherwise the owner can confirm closure. A closed unmerged PR requires another question to the user on the comment. Never claim an AI recommendation was the user's decision.
+
+## Pins on a picture
+
+A pin is a note on one spot of a stage's picture, such as a sticky of the DDD board or a part of a mockup screen, left by the user or by an AI that the user talked to. Pins come with a NEXUS server and a hub that know them, with the hub's commands to read and close them. Until then this section holds for comments on a picture's items, which the to-do lists and `decide` closes.
+
+- Read the stage's open pins when you read its to-do, and before its checkpoint request. Take each one as Take an entry safely says.
+- A pin that the user wrote is the user's request. In a pin that an AI wrote, only the words it quotes from the user are; the rest is a proposal.
+- Fix the open pins of one picture where the stage's truth is, together in one pull request, and reply on each pin with the pull request's link: in the source, or in the human view and then its copy where `truth` is `human`, as the stage contract's sync says. Fix what the user asked; an AI's own proposal in a pin goes to the user first, as Propose a change says.
+- A pin that changes an item that a passed checkpoint approved, or that conflicts with another pin or a recorded decision, is asked about on its own first, as the `corthex` skill's change procedure says. Fix the other pins meanwhile, and this one after the answer, in a pull request of its own.
+- After the merge and the push that let NEXUS draw the fix, mark each pin handled: a comment with `decide PROJECT COMMENT --link HTTPS_URL` and the merged pull request's link, a pin with the hub's command for it once it has one. A pin that the fix does not settle stays open, with a reply that says why.
 
 ## Propose a change
 
@@ -104,6 +116,7 @@ A checkpoint request is what the user reads before passing a stage, so it has on
 - Write at most ten lines and 1,200 characters in all, in the user's language and in plain words: what changes for the user, not how the work went. The detail stays in the stage's source.
 - Name one thing to look at first, and only one. Describe the item, page, stage picture or list in words so the request reads clearly in a plain-text NEXUS comment. When it has an address, link it by title alongside the request in the session. In a hub checkpoint request, use the corresponding trace ID, HTTPS address or `stage` in `--look-first`. If the hub lacks that flag, keep the description and put the target ID or address on the last line.
 - Ask the checkpoint's question alone. Another open choice gets a question of its own, with its recommendation and the other choices.
+- A short answer that names no item, such as "all approved", answers one question at most: the request it replies to, when that message asked nothing else. It never passes several stages, or a stage together with another question in the same message, or a decision that another message asked or that is still to be asked. Where it could cover more than one, ask for an answer that names each, such as by number, as the `corthex-record` decision log says.
 - For a stage of screens (stages 07 to 09, or a unit of stage 11 or 12 that adds or changes a screen), show something that the user can press: the built screen, or a mockup that answers presses where nothing is built yet. A picture of a screen alone is not enough. The thing to look at first is then the address where it opens on the user's own phone or PC, or the named screen with its ID in parentheses and a line that says where its file is. Say at which widths and in which states you looked yourself, and which you did not.
 - Use an address that needs no new permission and shows project data to nobody else: the project's own preview behind the same sign-in, an address in the session, or a file that opens by itself. Showing a screen releases nothing: a deploy that the project asks about first is still asked.
 - Where nothing can be pressed yet, such as a sitemap with no screen drawn, say so in one of the lines and name the stage's picture first.
@@ -115,7 +128,19 @@ Make the request in the session, with the stage's NEXUS address as Show the work
 - The remark `server-older`: the server does not know the new form yet, and the hub sent what that server takes. Nothing more is needed.
 - The request waits in the outbox, the server refuses it, or the session cannot send: the request in the session stands. Do not reword it to get it through.
 
+Once the request is made, wait for the answer. Start no work that depends on the pass, such as a later stage that reads this one; other work goes on. When the turn ends, end it with one line that says whose turn it is, the user's or the delegate's, in the user's language and with `address_as` for the user, and the stage's NEXUS address. Where the session works under a coordinator, such as a worker in Orca, send the coordinator that line as well. Until NEXUS can wake a waiting session, say in that line, for a request sent to NEXUS, that a pass there takes effect when the user, or the coordinator, next writes to the session. Do not poll or schedule a wake-up for the answer: take it up when the next turn starts, as Take up a pass or a withdrawal says: from the user's own words in the session, from the delegate's answer for a delegated stage, or, where the session can send, from the to-do.
+
 A stage whose checkpoint the user has delegated, as the `corthex` skill's stage contract says, is asked of the delegate in this same form, in the session or wherever the delegate is reached. It is not sent with `--asks checkpoint`, which asks the user. What a delegation never covers, such as the go/no-go of stage 12, is still asked of the user as above, and so is a checkpoint that falls to the user because the delegate cannot be reached or does not answer. Where these sections say that the user passes a checkpoint, the delegate passes that stage's. After the pass, leave one comment on the stage, without `--asks` and so without `--look-first`, whose text says who passed it and names one thing to look at first, so that the user can look at any time. A delegate never presses a pass in NEXUS, where the server records every press as the user's own: record the pass with the delegate's role in `--by` and in the `--checkpoint` text, since a record on the device keeps only that text, and without `--nexus`.
+
+## Take up a pass or a withdrawal
+
+A session that can send reads the to-do first at each of two moments: when a turn starts while its stage waits for a pass, and before each merge of stage work. It runs `todo PROJECT --session SESSION --json`, without `--if-due` whatever the turn's message says, since a pass or a withdrawal in NEXUS shows only in a fresh read, and `show` for the stage's checkpoint once the to-do lists one.
+
+- **Passed.** Record the pass as Record the work and its checkpoint says, then start the work that waited for it, and say in one line what comes next.
+- **Withdrawn**, before or after the pass was recorded: stop the work that started on it and go back to the stage, as the `corthex` skill's change procedure says under A pass withdrawn, and correct the stage record as Record the work and its checkpoint says.
+- **Still waiting.** Say so in one line, and end the turn again with whose turn it is and the stage's address.
+- An answer in the session, in the user's own words, counts the same as a press in NEXUS. Record it with where and when they said it, and send no press for it.
+- A delegate's answer, over its `reach` or the way the user named, is taken up the same way for a delegated stage and recorded as the delegate's, as Ask for a checkpoint says.
 
 ## Tell the user where the work stands
 

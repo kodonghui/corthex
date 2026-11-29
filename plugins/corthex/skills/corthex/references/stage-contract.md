@@ -11,7 +11,7 @@ Every CORTHEX stage fills the same six slots. The slots make each stage's work t
 | Human checkpoints | Moments when the user, or the delegate that the user named for the stage, fixes or approves the work before the next stage uses it. Each one first lists the approved items the work drops or changes, and asks about each on its own |
 | Trace IDs | IDs this stage creates and passes on |
 
-The principle behind the split: the human view can change from team to team, but the text source the AI reads and writes stays in one place in the repository. Tools are joined to it through MCP servers or exports.
+The human view can change from team to team, but the text source stays in one place in the repository, joined to tools through MCP servers or exports.
 
 ## Stages
 
@@ -32,12 +32,15 @@ The principle behind the split: the human view can change from team to team, but
 | `13-presentation` | Presentation | `corthex-present` | SCENE | `docs/13-presentation/script.md` |
 | `record` | Meetings, decisions, progress | `corthex-record` | DEC | the project's records location |
 
+In the `feature` cycle, 01 and 02 run once, after stage 0's starting conversation, and 03 to 13 once per feature, which is no feature change while it changes no approved item ([feature-cycle.md](feature-cycle.md)).
+
 ## Trace IDs
 
 - Default format: a prefix, a hyphen and three digits, such as `REQ-001`.
 - A project can set other prefixes, several prefixes for one kind (such as one per bounded context) and another number of digits in `.corthex/project.json` under `ids`, with these keys: `context`, `term`, `requirement`, `flow`, `spec`, `table`, `api`, `screen`, `task`, `test`, `bug`, `decision`, `scene`. See [project.md](project.md).
 - Never reuse or renumber an ID. Mark a removed item as removed, with the date, and keep its ID. Mark a deferred item as deferred, with the decision, the date to look at it again and its owner, and keep its ID.
 - Each item names the IDs it comes from, such as `SPEC-014 ← REQ-003, FL-002`.
+- A translation keeps its original's IDs and follows it ([project.md](project.md#translations)).
 - A screen state or an API response is written after its ID with `#`: `SCR-002#empty`, `API-001#401`. Test cases name the responses and states they check.
 
 ## Who answers a checkpoint
@@ -52,7 +55,7 @@ The user answers every checkpoint unless their profile's `checkpoints` is whole,
 
 ## Changing approved work
 
-After a stage's checkpoint, a feature change goes through every stage again from 01, and a bug fix is recorded and reproduced, then fixed in the document of the stage with its cause before the code; neither skips a step. Each approved item a change drops or changes is asked about on its own. See [changes.md](changes.md).
+After a stage's checkpoint, a feature change goes through every stage again from 01, and a bug fix is recorded and reproduced, then fixed in the document of the stage with its cause before the code; neither skips a step. Each approved item a change drops or changes is asked about on its own. A withdrawn pass sends the work back to its stage. See [changes.md](changes.md).
 
 ## Kinds of cases
 
@@ -64,11 +67,6 @@ Stages 04, 06, 08 and 12 go through one list of kinds of cases, so that every ca
 - `truth: human`: people edit in the human view. Refresh the text copy from it and do not edit the copy directly. Start each copied file or item with where it came from and when: its link, the human view's last edit time if the tool shows one, and the refresh time.
 - When the two sides differ, list the differences and ask before changing either side.
 - When the copy is older than the human view's last edit, say so before you rely on it, and offer to refresh it.
-
-## Translations
-
-- A translation sits beside its original, with a language tag before the extension: `requirements.ko.md` beside `requirements.md`, or `spec.pt-BR.md` beside `spec.md`. The original is the source. Tools that read a folder source skip a translation that defines only its original's IDs, so they are not defined twice; a file with an ID of its own, such as `spec.ui.md`, is read like any other.
-- Keep the original's IDs in the translation and change the original first. Where the two differ, the original holds.
 
 ## Default human views
 
@@ -103,4 +101,3 @@ At the start of a stage, check whether this session can reach the human view thr
 - The text copy is only as fresh as the last export a person made. Ask for a new export at the start of the stage and before each human checkpoint, and give the date of the copy you used when you report.
 - With `truth: human`, give each change you propose as a list a person can apply in the tool, item by item, or as a file the tool can import. Until a newer export shows the change, report it as proposed, not as done.
 - With `truth: source`, a change is done once it is in the source. Give the person the file to import and the steps to import it, and report the tool as not yet updated until a newer export shows the change.
-- When a team is still choosing a tool, say which candidates keep their file in the repository or have an MCP server. The choice of a team's tool is the team's.

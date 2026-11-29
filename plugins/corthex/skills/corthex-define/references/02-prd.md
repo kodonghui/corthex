@@ -2,11 +2,11 @@
 
 | Slot | This stage |
 | --- | --- |
-| Inputs | Stage 01 contexts and glossary (CTX, TERM), and the product goals and constraints from the user |
-| Outputs | `requirements.md`, by default `docs/02-prd/requirements.md`: one REQ ID per requirement in EARS wording, with its type (functional or non-functional), priority, source and context |
+| Inputs | Stage 01 contexts and glossary (CTX, TERM), the transcript of stage 0 with its summary's first features and constraints where there is one, and the product goals and constraints from the user |
+| Outputs | `requirements.md`, by default `docs/02-prd/requirements.md`: one REQ ID per requirement in EARS wording, with its type (functional or non-functional), priority, source and context, and in a feature cycle its feature, after the feature list |
 | Human view | On a project on NEXUS, by default NEXUS's list of the requirements; otherwise by default a Notion database with one row per requirement, as set in `human`. See [notion-database.md](notion-database.md) |
 | Sync | In a team project the shared database is often the truth (`truth: human`), and the text is a refreshed copy. Otherwise edit the text and update the view |
-| Human checkpoints | Scope freeze (what is in this release), then version freeze |
+| Human checkpoints | Scope freeze (what is in this release), then version freeze. In a feature cycle the scope freeze also fixes the feature list and its order |
 | Trace IDs | REQ-001… |
 
 ## EARS wording
@@ -26,10 +26,11 @@ Write requirements in the project's language; keep the shape.
 ## Steps
 
 1. Read the contexts and the glossary. Use the glossary's words.
-2. Write one requirement per row in one EARS shape. Split a row that needs "and" to describe two behaviours.
-3. Give each row its type (functional or non-functional), its context (CTX), its source (who asked, where and when) and a priority on the project's scale, such as Must, Should, Could.
-4. Write each non-functional requirement so that a test can measure it. Give a performance target as a percentile with its load and the place it is measured, such as "within one second at the 95th percentile (P95) with 20 users at once, on the staging server".
-5. List conflicts, duplicates and open questions separately for the user.
+2. In a feature cycle, write the feature list first, above the requirements in the document, starting from the first features in stage 0's summary, checked against its transcript: one row per feature with its key, name, what it is for, what is in and out of its scope, the features it depends on, its order and its status. A feature, an order or a scope that the user did not decide in their own words in the transcript is asked of the user, whoever answers this stage's checkpoint. Cut each feature as a slice from its screen to its data, as the `corthex` skill's feature cycle says.
+3. Write one requirement per row in one EARS shape. Split a row that needs "and" to describe two behaviours.
+4. Give each row its type (functional or non-functional), its context (CTX), in a feature cycle its feature, its source (who asked, where and when) and a priority on the project's scale, such as Must, Should, Could.
+5. Write each non-functional requirement so that a test can measure it. Give a performance target as a percentile with its load and the place it is measured, such as "within one second at the 95th percentile (P95) with 20 users at once, on the staging server".
+6. List conflicts, duplicates and open questions separately for the user.
 
 ## Checks
 
@@ -38,6 +39,7 @@ Write requirements in the project's language; keep the shape.
 - No two requirements say the same thing or contradict each other.
 - Terms match the glossary.
 - Each non-functional requirement says how it is measured, and each performance target names its percentile, its load and where it is measured.
+- In a feature cycle, each requirement names a feature on the list, or `all` for one that holds for every feature, and each feature has at least one requirement. A feature depends only on features before it in the order.
 
 ## Scope freeze
 
@@ -51,4 +53,24 @@ Ask once what might be missing: compare the requirements with an independent lis
 | REQ-001 | When a customer places an order, the system shall send an order confirmation within one minute. | functional | Must | CTX-001 | Kickoff meeting, 2026-01-05 | active |
 | REQ-002 | If a payment fails, then the system shall cancel the order and tell the customer why. | functional | Must | CTX-001 | Kickoff meeting, 2026-01-05 | active |
 | REQ-003 | The system shall work in the latest two versions of the major desktop and mobile browsers. | non-functional | Must | none | Kickoff meeting, 2026-01-05 | active |
+```
+
+In a feature cycle, the feature list comes first, and the requirements table gains a `Feature` column after `Context`:
+
+```markdown
+## Features
+
+| Feature | Name | For | In scope | Out of scope | Depends on | Order | Status |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `ordering` | Ordering | A customer orders what is in the cart and hears that the order arrived | Order, confirmation, failed payment | Refunds | none | 1 | in_progress |
+| `refunds` | Refunds | A customer gets money back for a cancelled order | Full refunds | Partial refunds | `ordering` | 2 | planned |
+
+## Requirements
+
+| ID | Requirement | Type | Priority | Context | Feature | Source | Status |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| REQ-001 | When a customer places an order, the system shall send an order confirmation within one minute. | functional | Must | CTX-001 | `ordering` | Starting conversation, 2026-01-05, turn 12 | active |
+| REQ-002 | If a payment fails, then the system shall cancel the order and tell the customer why. | functional | Must | CTX-001 | `ordering` | Starting conversation, 2026-01-05, turns 14 to 15 | active |
+| REQ-003 | The system shall work in the latest two versions of the major desktop and mobile browsers. | non-functional | Must | none | `all` | Starting conversation, 2026-01-05, turn 21 | active |
+| REQ-004 | When a customer cancels a paid order, the system shall refund the full amount to the original payment method. | functional | Should | CTX-002 | `refunds` | Starting conversation, 2026-01-05, turn 30 | active |
 ```
