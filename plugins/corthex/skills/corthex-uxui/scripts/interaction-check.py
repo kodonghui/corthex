@@ -65,6 +65,7 @@ WIDE = 840            # from this width a panel sits beside the content (Materia
 REFLOW = 320          # the narrowest width a page must still fit (WCAG 1.4.10)
 SMALL_TEXT = 9.0      # text drawn smaller than this many CSS pixels cannot be read
 CTRL = 2              # the Ctrl bit of the DevTools protocol's modifiers
+READ = ("Page.loadEventFired", "Runtime.exceptionThrown", "Network.responseReceived")   # the browser's events the script reads
 LOCAL = ("localhost", "127.0.0.1", "[::1]")   # this machine, by the names an address on it has
 ZOOM_NAMES = r"zoom|확대|축소|fit|맞춤|맞추|전체\s*보기|reset|\d+\s*%|^[+＋−–-]$"   # what a zoom button is called
 
@@ -234,6 +235,8 @@ class Browser:
             self.channel = Channel(port, urlsplit(page["webSocketDebuggerUrl"]).path, timeout)
             for method in ("Page.enable", "Runtime.enable", "Network.enable", "DOM.enable"):
                 self.call(method)
+            # A press may start a download, which a browser saves in the user's own folders: refuse each one.
+            self.call("Browser.setDownloadBehavior", {"behavior": "deny"})
             self.call("Target.setAutoAttach", {"autoAttach": True, "waitForDebuggerOnStart": False, "flatten": True})
         except (OSError, ValueError, StopIteration, KeyError) as e:
             self.close()
@@ -314,7 +317,7 @@ class Browser:
             self.sessions[data["params"]["targetInfo"]["targetId"]] = data["params"]["sessionId"]
         elif data.get("method") == "Target.detachedFromTarget":
             self.sessions = {t: s for t, s in self.sessions.items() if s != data["params"].get("sessionId")}
-        elif "method" in data and "sessionId" not in data:
+        elif data.get("method") in READ and "sessionId" not in data:   # the rest is not kept: a long run would only pile it up
             self.events.append(data)
 
     def pump(self, seconds):
@@ -446,7 +449,7 @@ function cutText(el) {
   if (!oneLine(el.textContent)) return false;
   if (s.textOverflow === "ellipsis" && /hidden|clip/.test(s.overflowX) && el.scrollWidth > el.clientWidth + 1) return true;
   const clamp = s.getPropertyValue("-webkit-line-clamp") || s.webkitLineClamp;
-  return !!clamp && clamp !== "none" && el.scrollHeight > el.clientHeight + 1;
+  return !!clamp && clamp !== "none" && el.scrollHeight > el.clientHeight + 2;
 }
 // What leads from a cut text to the whole of it: a control around it, a title, or nothing in the markup.
 const LEADS = "a[href], button, summary, [role=button], [role=link], [role=tab], [role=option], [role=treeitem], [tabindex]:not([tabindex='-1']), [aria-expanded], [aria-describedby], [aria-details]";
@@ -489,8 +492,9 @@ function outer(el) {
 }
 const pageScrolls = () => root().scrollHeight - innerHeight > 4;
 const positions = (el) => outer(el).map((e) => e.scrollTop).concat([scrollY]);
-// A point inside the box that the box itself, or something in it, answers to.
-function pointIn(el, bare) {
+// A point inside the box that the box itself, or something in it, answers to. With `clear`, a point where no scroll box
+// inside it would take the wheel first.
+function pointIn(el, bare, clear) {
   const r = el.getBoundingClientRect();
   const x0 = Math.max(r.left, 0), x1 = Math.min(r.right, innerWidth), y0 = Math.max(r.top, 0), y1 = Math.min(r.bottom, innerHeight);
   let fallback = null;
@@ -499,6 +503,12 @@ function pointIn(el, bare) {
     const hit = document.elementFromPoint(x, y);
     if (!hit || !(hit === el || el.contains(hit))) continue;
     if (!fallback) fallback = [x, y];
+    if (clear) {
+      let nested = false;
+      for (let e = hit; e && e !== el; e = e.parentElement) if (scrollsY(e) && e.scrollHeight - e.clientHeight - e.scrollTop > 1) { nested = true; break; }
+      if (nested) continue;
+      return [x, y];
+    }
     if (!bare) return [x, y];
     // An empty spot: the box itself, or a sheet in it that covers most of it and has no text of its own, so that a drag
     // from here moves the picture and not a card in it.
@@ -532,8 +542,8 @@ function marks(el) {
 }
 function measure(el) {
   const ms = marks(el).map((m) => box(m));
-  return { marks: ms, sw: el.scrollWidth, sh: el.scrollHeight, sl: el.scrollLeft, st: el.scrollTop, pageY: scrollY, pageX: scrollX,
-           outer: positions(el), vv: window.visualViewport ? visualViewport.scale : 1, dpr: devicePixelRatio };
+  return { marks: ms, self: box(el), sw: el.scrollWidth, sh: el.scrollHeight, sl: el.scrollLeft, st: el.scrollTop, pageY: scrollY, pageX: scrollX,
+           outer: positions(el) };
 }
 """
 
@@ -542,14 +552,14 @@ DISCOVER = r"""
   const out = { vw: innerWidth, vh: innerHeight, pageScrolls: pageScrolls(), scrollers: [], frames: [], pictures: [], layers: [], controls: [], truncated: 0, cut: [] };
   const tag = (el, list) => { const i = list.length; el.setAttribute("data-ic", (el.getAttribute("data-ic") || "") + " " + list.kind + i); return i; };
   out.scrollers.kind = "s"; out.frames.kind = "f"; out.pictures.kind = "p"; out.layers.kind = "l";
-  for (const el of document.body.querySelectorAll("*")) { el.removeAttribute("data-ic"); el.removeAttribute("data-ic-cut"); }
+  for (const el of document.body.querySelectorAll("*")) for (const a of ["data-ic", "data-ic-cut", "data-ic-close", "data-ic-body"]) el.removeAttribute(a);
   const layers = new Map();
   const all = [...document.body.querySelectorAll("*")];
   for (const el of all) {
     // A cut text counts wherever it is drawn: a board holds most of its boxes outside the window.
     if (rendered(el) && cutText(el)) {
       out.truncated++;
-      if (out.cut.length < 60) { const c = { where: where(el), text: oneLine(el.textContent).slice(0, 80), way: wayToWhole(el) }; el.setAttribute("data-ic-cut", String(out.cut.length)); out.cut.push(c); }
+      if (out.cut.length < 60) { const c = { i: out.cut.length, where: where(el), text: oneLine(el.textContent).slice(0, 80), way: wayToWhole(el) }; el.setAttribute("data-ic-cut", String(c.i)); out.cut.push(c); }
     }
     if (!shown(el)) continue;
     const r = el.getBoundingClientRect();
@@ -642,10 +652,13 @@ DISCOVER = r"""
     const inner = [...layer.querySelectorAll("*")].filter((e) => scrollsY(e) && shown(e));
     if (scrollsY(layer)) inner.unshift(layer);
     const item = { where: where(layer), box: box(layer), side, modal, scrim, full, covered: under.length, under: under.slice(0, 3).map(where),
-                   close: close ? where(close) : null, closeName: close ? nameOf(close) : null, scrolls: inner.length > 0 };
+                   close: close ? where(close) : null, closeName: close ? nameOf(close) : null, scrolls: inner.length > 0,
+                   shell: layer.hasAttribute("data-ic-shell") };
     item.i = tag(layer, out.layers);
-    if (close) close.setAttribute("data-ic-close", String(item.i));
-    if (inner.length) inner[0].setAttribute("data-ic-body", String(item.i));
+    // A layer inside another may share its close control or its scroll box, so each mark holds every layer it serves.
+    const also = (el, name) => el.setAttribute(name, ((el.getAttribute(name) || "") + " " + item.i).trim());
+    if (close) also(close, "data-ic-close");
+    if (inner.length) also(inner[0], "data-ic-body");
     out.layers.push(item);
   }
   const seenNames = new Set();
@@ -698,6 +711,7 @@ class Scene:
         self.b, self.report, self.name, self.width, self.settle = browser, report, name, width, settle
         self.clicks = 0
         self.plan_pins = False   # the plan names its own close control to check
+        self.reached = set()     # the close controls already tried: two layers, one inside the other, may share one
         self.shell = set()   # the layers there before the scene's steps: parts of the shell, not panels a step opened
         self.record = {"name": name, "width": width, "behaviours": {}, "controls": []}
 
@@ -751,12 +765,12 @@ class Scene:
             last = now
         return last
 
-    def point(self, selector, bare=False):
+    def point(self, selector, bare=False, clear=False):
         found = self.ev("const el = one(SEL); if (!el) return null; if (!shown(el)) el.scrollIntoView({ block: 'center', inline: 'center' });"
-                        " return pointIn(el, BARE);", SEL=selector, BARE=bare)
+                        " return pointIn(el, BARE, CLEAR);", SEL=selector, BARE=bare, CLEAR=clear)
         if not found:
             self.wait(0.2)
-            found = self.ev("const el = one(SEL); return el ? pointIn(el, BARE) : null;", SEL=selector, BARE=bare)
+            found = self.ev("const el = one(SEL); return el ? pointIn(el, BARE, CLEAR) : null;", SEL=selector, BARE=bare, CLEAR=clear)
         return found
 
     # ----- steps a plan asks for -----
@@ -791,14 +805,13 @@ class Scene:
     # ----- scrolling -----
     def chain(self, selector, item, declared=False, frame=None):
         """At the end of a scroll box, does one more turn of the wheel move what is behind it?"""
+        at = self.point(selector, clear=True)   # in sight and on the box itself, where no scroll box inside it takes the wheel first
+        if not at:
+            return
         if frame:
-            at = [item["box"]["x"] + item["box"]["w"] / 2.0, item["box"]["y"] + item["box"]["h"] / 2.0]
-            before = self.ev("return [scrollY].concat(outer(one(SEL)).map((e) => e.scrollTop)).concat([one(SEL).parentElement ? 0 : 0]);", SEL=selector)
+            before = self.ev("return [scrollY].concat(outer(one(SEL)).map((e) => e.scrollTop)).concat([0]);", SEL=selector)
             self.b.evaluate("(document.scrollingElement || document.documentElement).scrollTop = 1e7", **frame)
         else:
-            at = self.point(selector)
-            if not at:
-                return
             before = self.ev("const el = one(SEL); const p = positions(el); el.setAttribute('data-ic-top', el.scrollTop); el.scrollTop = el.scrollHeight; return p;", SEL=selector)
         self.wait(0.6)   # a new wheel gesture: within one gesture the browser keeps scrolling the box it started on
         for _ in range(3):
@@ -833,7 +846,7 @@ class Scene:
         if not items:
             self.behaviour("every cut text leads to the whole text", True)
             return
-        bare = [(i, c) for i, c in enumerate(items) if c["way"] == "none"]
+        bare = [(c["i"], c) for c in items if c["way"] == "none"]
         tried = shown_on_hover = 0
         count = ("const text = oneLine(el.textContent); let n = 0; for (const c of document.body.querySelectorAll('*')) {"
                  " if (c === el || c.contains(el) || el.contains(c) || !shown(c) || cutText(c)) continue;"
@@ -984,7 +997,7 @@ class Scene:
                 self.add("error", "panel-modal", "A panel over the content with no scrim: what is under it still takes presses it cannot show", where)
         elif hides:
             under = ", for example " + item["under"][0] if item["under"] else ""
-            if where in self.shell and mode is None:
+            if item["shell"] and mode is None:
                 self.add("error" if self.width >= WIDE else "info", "panel-covers", "A fixed part of the shell covers this route's content "
                          "(%d texts, controls or images under it%s): the route leaves it no room, as a route still on an older layout does" %
                          (item["covered"], under), where)
@@ -994,15 +1007,18 @@ class Scene:
             else:
                 self.add("info", "panel-covers", "The panel covers the content at this width (under %d px a modal is usual: give it a scrim)" % WIDE, where)
         if not item["close"]:
-            if where not in self.shell or item["modal"] or item["scrim"]:
+            if not item["shell"] or item["modal"] or item["scrim"]:
                 self.add("warn", "close-missing", "No close control found in the panel (a button named close, 닫기 or ×)", where)
-        elif item["scrolls"] and not self.plan_pins:
-            self.pinned("[data-ic-close='%d']" % item["i"], "[data-ic-body='%d']" % item["i"], item["close"], where)
+        elif item["scrolls"] and not self.plan_pins and item["close"] not in self.reached:
+            self.reached.add(item["close"])
+            self.pinned("[data-ic-close~='%d']" % item["i"], "[data-ic-body~='%d']" % item["i"], item["close"], where)
 
     def pinned(self, control, body, name, where):
         """Does the control stay in reach wherever the box around it is scrolled?"""
         lost = []
-        top = self.ev("return one(BODY).scrollTop;", BODY=body)
+        top = self.ev("const el = one(BODY); return el ? el.scrollTop : null;", BODY=body)
+        if top is None:
+            return
         for part, label in ((0, "top"), (0.5, "middle"), (1, "bottom")):
             self.ev("const el = one(BODY); el.scrollTop = (el.scrollHeight - el.clientHeight) * PART;", BODY=body, PART=part)
             self.wait(0.12)
@@ -1019,7 +1035,7 @@ class Scene:
     def escape(self, layers):
         for item in layers:
             sel = "[data-ic~='l%d']" % item["i"]
-            if item["where"] in self.shell and not (item["modal"] or item["scrim"]):
+            if item["shell"] and not (item["modal"] or item["scrim"]):
                 continue
             if not self.ev("return shown(one(SEL));", SEL=sel):
                 continue
@@ -1063,7 +1079,7 @@ class Scene:
             if needs and inner["sh"] > inner["ih"] + 4 and (inner["barless"] or not inner["bar"]) and not inner["cut"]:
                 self.add("warn", "scroll-cue", "The framed page goes on below the frame and nothing shows it: no scroll bar, and nothing cut by "
                          "the bottom edge", where)
-            if needs and not inner["contain"] and context:
+            if inner["sh"] > inner["ih"] + 4 and not inner["contain"] and context:   # a page that goes on below has an end to try
                 self.chain(selector, item, frame=context)
         else:
             needs = False
@@ -1093,13 +1109,14 @@ class Scene:
 
     # ----- everything the scene shows -----
     def run(self, spec):
-        expect = spec.get("expect", [])
-        skip = spec.get("skip", [])
+        expect = spec.get("expect") or []
+        skip = spec.get("skip") or []
         found = self.ev("return " + DISCOVER.strip() + ";")
         self.record["controls"] = found["controls"]
         self.record["truncated"] = found["truncated"]
         skipped = lambda sel: bool(skip) and self.ev("const el = one(SEL); return !!el && SKIP.some((s) => { try { return !!el.closest(s); } catch (e) { return false; } });", SEL=sel, SKIP=skip)
         declared = []   # what the plan says of an element: the kind, the plan's entry, where it is and what discovery found it to be
+        pins = 0
         for want in expect:
             for kind in ("picture", "panel", "frame", "contain", "pinned", "visible"):
                 if kind not in want:
@@ -1114,8 +1131,9 @@ class Scene:
                     continue
                 if kind == "pinned":
                     self.plan_pins = True
+                    pins += 1   # a mark of its own, so a second entry is not tried in the first one's box
                     body = want.get("in") or self.ev("const c = one(SEL); for (let e = c.parentElement; e; e = e.parentElement) if (scrollsY(e)) {"
-                                                     " e.setAttribute('data-ic-in', '1'); return '[data-ic-in]'; } return null;", SEL=selector)
+                                                     " e.setAttribute('data-ic-in', String(N)); return \"[data-ic-in='\" + N + \"']\"; } return null;", SEL=selector, N=pins)
                     if body:
                         self.pinned(selector, body, selector, selector)
                     continue
@@ -1132,7 +1150,9 @@ class Scene:
             if self.clicks > spec["max_clicks"]:
                 self.add("error", "task-clicks", "The scene took %d clicks; the plan allows %d" % (self.clicks, spec["max_clicks"]))
         for item in found["layers"]:
-            if item.get("full") and item["where"] not in self.shell:
+            # Part of the shell: marked as the page loaded, or, where a framework drew it again since, at the same place.
+            item["shell"] = item["shell"] or item["where"] in self.shell
+            if item.get("full") and not item["shell"]:
                 item["scrim"] = True   # a layer a step laid over the whole window takes every press itself
         for item in found["layers"]:
             sel = "[data-ic~='l%d']" % item["i"]
@@ -1170,10 +1190,10 @@ class Scene:
             sel = "[data-ic~='f%d']" % item["i"]
             if not skipped(sel):
                 self.frame(sel, item, wanted("frame", "f%d" % item["i"]))
-        self.cut(found["cut"])
-        self.escape(found["layers"])
-        self.ev("for (const el of document.querySelectorAll('[data-ic], [data-ic-plan], [data-ic-close], [data-ic-body], [data-ic-in], [data-ic-cut]')) {"
-                " for (const a of ['data-ic', 'data-ic-plan', 'data-ic-close', 'data-ic-body', 'data-ic-in', 'data-ic-cut']) el.removeAttribute(a); }")
+        self.cut([c for c in found["cut"] if not skipped("[data-ic-cut='%d']" % c["i"])])
+        self.escape([item for item in found["layers"] if not skipped("[data-ic~='l%d']" % item["i"])])
+        self.ev("const left = ['data-ic', 'data-ic-plan', 'data-ic-close', 'data-ic-body', 'data-ic-in', 'data-ic-cut', 'data-ic-shell'];"
+                " for (const el of document.querySelectorAll(left.map((a) => '[' + a + ']').join(', '))) for (const a of left) el.removeAttribute(a);")
         return found
 
 
@@ -1186,14 +1206,15 @@ def _scale(before, after):
 
 
 def _shift(before, after):
-    """How far the picture's contents moved by themselves, in whole pixels: the median over the marks, less what the page
-    and the boxes around the picture scrolled meanwhile."""
+    """How far the picture's contents moved inside the picture's own box, in whole pixels: the median over the marks. It is
+    measured against the box, so a page or a box around the picture that scrolled meanwhile is not counted, wherever
+    the picture sits: in the page's flow, or in a fixed panel that the page scrolls behind."""
     if not before["marks"] or len(after["marks"]) != len(before["marks"]):
         return (0, 0)
     xs = sorted(a["x"] - b["x"] for a, b in zip(after["marks"], before["marks"]))
     ys = sorted(a["y"] - b["y"] for a, b in zip(after["marks"], before["marks"]))
-    return (int(round(xs[len(xs) // 2] + after["pageX"] - before["pageX"])),
-            int(round(ys[len(ys) // 2] + sum(after["outer"]) - sum(before["outer"]))))
+    return (int(round(xs[len(xs) // 2] - (after["self"]["x"] - before["self"]["x"]))),
+            int(round(ys[len(ys) // 2] - (after["self"]["y"] - before["self"]["y"]))))
 
 
 SHELL = r"""
@@ -1203,7 +1224,7 @@ for (const sel of SELECTORS) {
   if (!el || !shown(el)) { out[sel] = null; continue; }
   const r = el.getBoundingClientRect(), s = css(el);
   out[sel] = { x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height), bg: s.backgroundColor, font: s.fontFamily, size: s.fontSize,
-               held: /fixed|sticky/.test(s.position), content: el.localName === "main" || el.getAttribute("role") === "main" };
+               content: el.localName === "main" || el.getAttribute("role") === "main" };
 }
 return out;
 """
@@ -1236,21 +1257,46 @@ class Report:
                     "What the plan's scenes do not reach"]}
 
 
+def read_plan(path):
+    """The plan, with each part in the form the script reads. A part in another form is said here, before the browser
+    starts, and not found halfway through a run."""
+    try:
+        with open(path, encoding="utf-8") as handle:
+            plan = json.load(handle)
+    except (OSError, ValueError) as e:
+        raise MeasureError("Could not read the plan %s (%s)" % (path, e))
+    number = (int, float)
+
+    def listed(value, kind):
+        return value is None or (isinstance(value, list) and all(isinstance(each, kind) for each in value))
+
+    def typed(entry, **kinds):
+        return all(entry.get(key) is None or isinstance(entry[key], kind) for key, kind in kinds.items())
+
+    def scene_fits(scene):
+        if not (typed(scene, name=str, path=str, max_clicks=int) and listed(scene.get("do"), dict)
+                and listed(scene.get("expect"), dict) and listed(scene.get("skip"), str)):
+            return False
+        return (all(typed(step, timeout=number, wait=number) for step in scene.get("do") or [])
+                and all(typed(want, fill=number, device=number) for want in scene.get("expect") or []))
+
+    if not (isinstance(plan, dict) and listed(plan.get("scenes"), dict) and listed(plan.get("widths"), int)
+            and listed(plan.get("shell"), str) and all(scene_fits(scene) for scene in plan.get("scenes") or [])):
+        raise MeasureError("The plan %s is not a JSON object in the form the script reads: scenes, a scene's do and expect are "
+                           "lists of objects; widths is a list of whole numbers; shell and skip are lists of selectors; a name "
+                           "and a path are text; max_clicks, timeout, wait, fill and device are numbers" % path)
+    return plan
+
+
 def run(opts, program):
     target = urlsplit(opts.url)
     if target.scheme not in ("http", "https", "file"):
         raise MeasureError("Give an http, https or file address: %s" % opts.url)
-    plan = {}
-    if opts.plan:
-        try:
-            with open(opts.plan, encoding="utf-8") as handle:
-                plan = json.load(handle)
-        except (OSError, ValueError) as e:
-            raise MeasureError("Could not read the plan %s (%s)" % (opts.plan, e))
-        if not isinstance(plan, dict) or not all(isinstance(scene, dict) for scene in plan.get("scenes") or []):
-            raise MeasureError("The plan %s is not a JSON object whose scenes are objects" % opts.plan)
+    plan = read_plan(opts.plan) if opts.plan else {}
+    if opts.save and not os.path.isdir(os.path.dirname(os.path.abspath(opts.save))):
+        raise MeasureError("The folder of the file --save names is not there: %s" % opts.save)
     scenes = list(plan.get("scenes") or [{"name": "page"}])
-    known = {scene.get("path", "") for scene in scenes}
+    known = {scene.get("path") or "" for scene in scenes}
     for route in opts.route or []:
         if route not in known:
             scenes.append({"name": route, "path": route})
@@ -1300,17 +1346,25 @@ def run(opts, program):
                 status = next((e["response"]["status"] for e in browser.take("Network.responseReceived") if e.get("type") == "Document"), 0)
                 if answer.get("errorText") or status >= 400:
                     failed.append(answer.get("errorText") or "HTTP %d" % status)
-                    scene.add("error", "route-error", "The route did not load: " + failed[-1], spec.get("path", ""))
+                    scene.add("error", "route-error", "The route did not load: " + failed[-1], spec.get("path") or "")
                     report.scenes.append(scene.record)
                     continue
                 loaded += 1
-                browser.evaluate("document.fonts && document.fonts.ready ? document.fonts.ready.then(() => true) : true")
-                scene.wait(max(opts.settle / 1000.0, 0.3))
                 try:
+                    for again in (True, False):
+                        try:
+                            browser.evaluate("document.fonts && document.fonts.ready ? document.fonts.ready.then(() => true) : true")
+                            break
+                        except MeasureError:   # the page went on to another address as it loaded: wait for that one, once
+                            if not again:
+                                raise
+                            scene.wait(1.0)
+                    scene.wait(max(opts.settle / 1000.0, 0.3))
                     scene.shell = set(scene.ev("const seen = new Set(); for (const el of document.body.querySelectorAll('*')) {"
-                                               " const l = layerOf(el); if (l && shown(l)) seen.add(where(l)); } return [...seen];"))
+                                               " const l = layerOf(el); if (l && shown(l)) { l.setAttribute('data-ic-shell', ''); seen.add(where(l)); } }"
+                                               " return [...seen];"))
                     shells.append((scene.name, scene.ev(SHELL, SELECTORS=shell)))
-                    for action in spec.get("do", []):
+                    for action in spec.get("do") or []:
                         scene.step(action)
                     scene.run(spec)
                 except MeasureError as e:
@@ -1436,13 +1490,18 @@ def main(argv=None):
         sys.stderr.write("interaction-check needs a Chromium browser: Chrome, Chromium, Edge or chrome-headless-shell. If one is installed, "
                          "put it on PATH, pass its path with --chrome or set CHROME_PATH.\n")
         return 2
+    unsaved = False
     try:
         rep = run(opts, program)
     except MeasureError as e:
         rep = {"tool": "corthex-uxui interaction-check", "version": VERSION, "url": opts.url, "pass": False, "error": str(e)}
     if opts.save and "error" not in rep:
-        with open(opts.save, "w", encoding="utf-8") as handle:
-            json.dump(rep, handle, ensure_ascii=False, indent=2)
+        try:
+            with open(opts.save, "w", encoding="utf-8") as handle:
+                json.dump(rep, handle, ensure_ascii=False, indent=2)
+        except OSError as e:   # the report is still printed below; the run did not do all it was asked
+            sys.stderr.write("interaction-check could not write %s (%s)\n" % (opts.save, e))
+            unsaved = True
     if opts.json:
         enc = (getattr(sys.stdout, "encoding", "") or "").lower().replace("-", "")
         print(json.dumps(rep, ensure_ascii=enc != "utf8", indent=2))
@@ -1450,7 +1509,7 @@ def main(argv=None):
         print("interaction-check %s · %s\nCould not measure: %s" % (VERSION, rep["url"], rep["error"]))
     else:
         print_text(rep)
-    return 2 if "error" in rep else 0 if rep["pass"] else 1
+    return 2 if "error" in rep or unsaved else 0 if rep["pass"] else 1
 
 
 if __name__ == "__main__":

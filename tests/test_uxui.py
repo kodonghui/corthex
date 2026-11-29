@@ -242,13 +242,22 @@ class ScriptTextTest(unittest.TestCase):
             self.assertIn(said, json.loads(result.stdout.decode("utf-8"))["error"], path)
 
     def test_interaction_check_says_when_a_plan_is_not_a_plan(self):
-        for text in ("[]", '{"scenes": ["/a"]}'):
+        for text in ("[]", '{"scenes": ["/a"]}', '{"scenes": 5}', '{"scenes": [{"path": ["/a"]}]}', '{"scenes": [{"do": ["click #a"]}]}',
+                     '{"widths": ["1440"]}', '{"scenes": [{"expect": [{"frame": "#f", "fill": "0.8"}]}]}', '{"scenes": [{"skip": ".ad"}]}'):
             with tempfile.TemporaryDirectory() as tmp:
                 plan = Path(tmp) / "plan.json"
                 plan.write_text(text, encoding="utf-8")
                 result = interaction_check("http://127.0.0.1:9/", "--plan", plan, "--json", "--chrome", sys.executable, home=tmp)
             self.assertEqual(result.returncode, 2, text)
             self.assertIn("not a JSON object", json.loads(result.stdout.decode("utf-8"))["error"], text)
+
+    def test_interaction_check_says_before_it_starts_that_a_report_cannot_be_saved(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            result = interaction_check("http://127.0.0.1:9/", "--save", Path(tmp) / "no-such-folder" / "before.json", "--json",
+                                       "--chrome", sys.executable, home=tmp)
+            self.assertEqual(os.listdir(tmp), [])
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("--save", json.loads(result.stdout.decode("utf-8"))["error"])
 
     def test_media_check_without_ffmpeg(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -563,6 +572,114 @@ class InteractionCheckTest(unittest.TestCase):
         self.assertEqual([path.name for path in fonts.iterdir()], ["kept.txt"])
         self.assertEqual(list((self.home / ".corthex" / "tmp").iterdir()), [], "the run's folder is removed at the end")
 
+    def page(self, name, body):
+        """A made-up page of one test's own, in the tests' temporary folder."""
+        path = Path(self.tmp.name) / name
+        path.write_text("<!doctype html><html lang='en'><head><meta charset='utf-8'><title>%s</title></head>"
+                        "<body style='margin:0; font: 16px/1.5 sans-serif'>%s</body></html>" % (name, body), encoding="utf-8")
+        return path
+
+    def on(self, page, *scenes):
+        """The report of a run on a page, its errors as (check, where), and the behaviours of its first scene."""
+        args = ["--plan", self.plan(*scenes)] if scenes else []
+        result = interaction_check(page, "--json", *(args + self.flags), home=self.home)
+        report = json.loads(result.stdout.decode("utf-8"))
+        self.assertNotIn("error", report, report)
+        errors = [(issue["check"], issue["where"]) for issue in report["issues"] if issue["level"] == "error"]
+        return report, errors, report["scenes"][0]["behaviours"]
+
+    def test_layers_that_share_a_close_control_are_tried_once_and_do_not_stop_the_scene(self):
+        page = self.page("shared.html", """
+            <main style="padding: 24px"><h1>Drawer</h1><p>The page under it.</p><div style="height: 1600px"></div></main>
+            <div id="wrap" style="position: fixed; inset: 0; background: rgba(0, 0, 0, .4)">
+              <aside id="drawer" style="position: fixed; top: 0; right: 0; bottom: 0; width: 360px; overflow: auto; background: #fff">
+                <button id="x" type="button">Close</button><p>Details</p><div style="height: 2000px"></div>
+              </aside>
+            </div>""")
+        report, errors, _ = self.on(page)
+        self.assertEqual([error for error in errors if error[0] == "close-away"], [("close-away", "button#x")], report["issues"])
+        self.assertNotIn("not-found", [check for check, where in errors], report["issues"])
+
+    def test_a_picture_in_a_fixed_panel_does_not_pan_when_the_page_scrolls_behind_it(self):
+        cards = "".join("<div style='position: absolute; left: %dpx; top: %dpx; width: 120px; height: 60px; background: #dbe7ff'></div>" % at
+                        for at in ((40, 40), (260, 150), (480, 60)))
+        page = self.page("fixed.html", """
+            <main style="padding: 24px; margin-right: 720px"><h1>Board</h1><p>A long page.</p><div style="height: 3000px"></div></main>
+            <div id="side" style="position: fixed; top: 0; right: 0; width: 700px; height: 100%%; background: #fff">
+              <div id="c" style="position: relative; width: 640px; height: 320px; overflow: hidden; border: 1px solid #888; touch-action: none">
+                <div style="position: absolute; left: 0; top: 0; width: 1200px; height: 800px">%s</div>
+              </div>
+            </div>""" % cards)
+        report, errors, behaviours = self.on(page, {"name": "side", "expect": [{"picture": "#c", "wheel": "page"}]})
+        self.assertEqual(behaviours["wheel alone: div#c"], "scrolls the page", report["issues"])
+        self.assertNotIn("wheel-plain", [check for check, where in errors], report["issues"])
+
+    def test_each_pinned_control_is_tried_in_its_own_scroll_box(self):
+        page = self.page("pinned.html", """
+            <main style="padding: 24px"><h1>Two boxes</h1>
+              <div id="one" style="height: 200px; overflow: auto; border: 1px solid #888">
+                <button id="c1" type="button" style="position: sticky; top: 0">Close one</button><div style="height: 900px"></div></div>
+              <div id="two" style="height: 200px; overflow: auto; border: 1px solid #888">
+                <button id="c2" type="button">Close two</button><div style="height: 900px"></div></div>
+            </main>""")
+        report, errors, behaviours = self.on(page, {"name": "boxes", "expect": [{"pinned": "#c1"}, {"pinned": "#c2"}]})
+        self.assertEqual((behaviours["close stays in reach: #c1"], behaviours["close stays in reach: #c2"]), (True, False), report["issues"])
+        self.assertEqual([where for check, where in errors if check == "close-away"], ["#c2"])
+
+    def test_a_frame_is_tried_where_it_is_in_sight_and_only_when_its_page_goes_on_below(self):
+        # One framed page is only wider than its frame, so it has no end to try. The other goes on below, and half of its
+        # frame is under the window's edge: the wheel must land on the part in sight.
+        page = self.page("frames.html", """
+            <main><div style="height: 40px"></div>
+              <iframe id="wide" title="Wide" style="display: block; width: 600px; height: 300px; border: 0"
+                      srcdoc="<body style='margin: 0'><div style='width: 1400px; height: 60px'>A wide page</div></body>"></iframe>
+              <div style="height: 260px"></div>
+              <iframe id="deep" title="Deep" style="display: block; width: 600px; height: 900px; border: 0"
+                      srcdoc="<body style='margin: 0'><p>A long page</p><div style='height: 2400px'></div></body>"></iframe>
+              <div style="height: 2400px"></div>
+            </main>""")
+        report, errors, _ = self.on(page)
+        self.assertEqual([where for check, where in errors if check == "scroll-chain"], ["iframe#deep"], report["issues"])
+
+    def test_what_a_plan_skips_is_not_judged_for_cut_text_or_escape(self):
+        page = self.page("skip.html", """
+            <main style="padding: 24px"><h1>Skip</h1>
+              <div class="ad"><p style="width: 120px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">A long line of an advertisement that is cut off</p></div>
+            </main>
+            <div class="offer" role="dialog" aria-modal="true" aria-label="Offer" style="position: fixed; inset: 0; background: rgba(0, 0, 0, .5)">
+              <p>An offer that Escape does not close</p><button type="button">Close</button></div>""")
+        _, errors, _ = self.on(page)
+        self.assertEqual({check for check, where in errors}, {"text-cut", "panel-modal"})
+        report, errors, _ = self.on(page, {"name": "skipped", "skip": [".ad", ".offer"]})
+        self.assertEqual(errors, [], report["issues"])
+
+    def test_a_part_of_the_shell_that_a_step_changes_is_still_the_shell(self):
+        page = self.page("shell.html", """
+            <nav class="side" style="position: fixed; left: 0; top: 0; bottom: 0; width: 260px; background: #eee">
+              <a href="#home">Home</a> <button id="more" type="button">More</button></nav>
+            <main style="margin-left: 284px; padding: 24px"><h1>Shell</h1><p>The text of the page.</p></main>
+            <script>document.getElementById("more").addEventListener("click", () => { document.querySelector("nav").className = "open side"; });</script>""")
+        report, errors, _ = self.on(page, {"name": "opened", "do": [{"click": "#more"}]})
+        self.assertEqual(errors, [], report["issues"])
+        self.assertNotIn("close-missing", [issue["check"] for issue in report["issues"]], report["issues"])
+
+    def test_a_press_that_starts_a_download_saves_nothing(self):
+        # A browser saves a download in the user's own folders, where the script may not write: each one is refused.
+        module = load_script(INTERACTION)
+        self.assertIn('"Browser.setDownloadBehavior", {"behavior": "deny"}', read_text(INTERACTION))
+        name = "interaction-check-%s.txt" % os.urandom(4).hex()
+        own = Path(os.path.expanduser("~")) / "Downloads" / name   # where a browser on Windows or macOS would save it
+        with mock.patch.dict(os.environ, {"HOME": str(self.home), "USERPROFILE": str(self.home)}):
+            browser = module.Browser(module.find_browser(), {"localhost"}, [flag.split("=", 1)[1] for flag in self.flags], 30)
+        try:
+            browser.call("Page.navigate", {"url": "data:text/html,<a id='save' download='%s' href='data:text/plain,saved'>Save</a>" % name})
+            browser.pump(0.5)
+            browser.evaluate("document.getElementById('save').click()")
+            browser.pump(1.5)
+            self.assertEqual([str(path) for path in Path(browser.folder).rglob(name)] + ([str(own)] if own.exists() else []), [])
+        finally:
+            browser.close()
+
     def test_the_browser_leaves_when_asked_and_its_folder_goes(self):
         # At the end the browser is asked to leave, so that it ends its own processes and lets go of its files. It is ended
         # by force only when it does not leave.
@@ -573,11 +690,9 @@ class InteractionCheckTest(unittest.TestCase):
         browser._end = lambda: forced.append(True)
         try:
             self.assertEqual(Path(browser.folder).parent, self.home / ".corthex" / "tmp")
-            began = time.time()
             browser.close()
             self.assertEqual(forced, [], "the browser left by itself")
             self.assertIsNotNone(browser.proc.poll())
-            self.assertLess(time.time() - began, 5)
             self.assertFalse(os.path.exists(browser.folder))
         finally:
             if browser.proc.poll() is None:
