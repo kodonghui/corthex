@@ -26,6 +26,9 @@ class CycleTest(unittest.TestCase):
         self.assertIn("01 domain discovery; 02 PRD", cycles["`feature`"][1])
         self.assertIn("03 user flow to 13 presentation", cycles["`feature`"][2])
         self.assertIn("so an upgrade does not change the order of a project under way", self.text)
+        # Registering a repository whose stages have started keeps its order too.
+        self.assertIn("Propose `feature` when a project is registered before any of its stages has started", self.text)
+        self.assertIn("A repository whose stages are already under way is registered without `cycle`", self.text)
         row = next(line for line in read_text(CORE / "project.md").splitlines() if line.startswith("| `cycle` |"))
         for rule in ("Not set, or in any other form, it counts as `project`", "Propose `feature` when a project is "
                      "registered", "change it only on the user's word, recorded as a decision"):
@@ -80,7 +83,8 @@ class CycleTest(unittest.TestCase):
         # A listed feature's own run is not a feature change, in the always-read text as in changes.md.
         self.assertIn("a listed feature's run from 03 is not one while it changes no approved item",
                       section(read_text(SKILLS / "corthex" / "SKILL.md"), "## 5. Change approved work"))
-        self.assertIn("03 to 13 once per feature, which is no feature change", read_text(CORE / "stage-contract.md"))
+        self.assertIn("03 to 13 once per feature, which is no feature change while it changes no approved item",
+                      read_text(CORE / "stage-contract.md"))
         self.assertIn("(references/starting-conversation.md)", read_text(SKILLS / "corthex" / "SKILL.md"))
         self.assertIn("(feature-cycle.md)", section(read_text(CORE / "stage-contract.md"), "## Stages"))
         for skill in STAGE_SKILLS:
@@ -136,6 +140,12 @@ class StartingConversationTest(unittest.TestCase):
                 self.assertIn("the transcript of stage 0", inputs.lower())
         self.assertIn("that the user did not decide in their own words in the transcript is asked of the user",
                       read_text(SKILLS / "corthex-define" / "references" / "02-prd.md"))
+        # The template names the turns that a requirement comes from, as the reading rules ask.
+        rows = table(test_hub.output_blocks("corthex-define", "02-prd")[1].split("## Requirements", 1)[1])
+        self.assertTrue(rows)
+        for row in rows:
+            with self.subTest(requirement=row[0]):
+                self.assertRegex(row[6], r"^Starting conversation, \d{4}-\d{2}-\d{2}, turns? \d+")
 
 
 class ApprovalTest(unittest.TestCase):
@@ -165,6 +175,13 @@ class WaitTest(unittest.TestCase):
         # The read before a request is fresh, so --if-due would not read again for a day and would miss the pass.
         again = section(self.nexus, "## Read the to-do again")
         self.assertIn("While a checkpoint request waits, at the start of each turn, also without `--if-due`", again)
+        # Where a unit of work starts or ends, the two sections give the same command.
+        self.assertIn("While work built on a pass is not yet released, run it there without `--if-due`", again)
+        self.assertIn("from the delegate's answer for a delegated stage", ask)
+        self.assertNotIn("사용자님", self.nexus)
+        # The summary that every stage skill loads names the same moments.
+        self.assertIn("before each checkpoint request and each turn while it waits",
+                      section(read_text(SKILLS / "corthex" / "SKILL.md"), "## Work in NEXUS"))
         take = section(self.nexus, "## Take up a pass or a withdrawal")
         self.assertNotIn("with it otherwise", take)
         # A withdrawal can come after the pass is recorded, while work built on it goes on.

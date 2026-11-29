@@ -7,7 +7,7 @@ A project goes through its stages in one of two cycles, set by `cycle` in `.cort
 | `feature` | Stage 0, the starting conversation ([starting-conversation.md](starting-conversation.md)); 01 domain discovery; 02 PRD, which lists the features | 03 user flow to 13 presentation |
 | `project`, or not set | Every stage, from 01 to 13 | None |
 
-- Propose `feature` when a project is registered: each feature then reaches the user's mockup and release soon, instead of after the whole product has been designed.
+- Propose `feature` when a project is registered before any of its stages has started: each feature then reaches the user's mockup and release soon, instead of after the whole product has been designed. A repository whose stages are already under way is registered without `cycle`, so that its order stays as it is.
 - A project without `cycle` goes through every stage once, as before, so an upgrade does not change the order of a project under way. Moving a project to `feature` is the user's choice: record it as a decision with the user's words.
 - In any other form, `cycle` counts as not set, and the session says so once. Read `cycle` from `.corthex/project.json` itself, never from a summary of it such as a session-start context, which may leave it out.
 
@@ -36,7 +36,7 @@ Who answers each checkpoint comes from the profile's `checkpoints`, as the stage
 - Cut each feature as a slice that the user can go through from its screen to its data, so that its mockup and its release show something whole. A feature too big for that is split into features of its own in 02.
 - Features go through their cycle in the list's order, one at a time until the hub keeps features of their own: each stage has one record, and a part's stage one open checkpoint request. The next feature starts after the current one's release gate. While a feature waits for a checkpoint, nothing builds on the waiting work.
 - Keep each stage's source where the stage contract or the project's `stages` puts it. In a folder source, such as 03's, a feature's items may sit in a file named by its key, such as `docs/03-user-flow/checkout.md`. In a one-file source, such as 04's `spec.md`, the feature's rows go into that file; to split it by feature, point the stage's `source` at a folder first. Each item traces to the requirements it comes from, and through them to its feature.
-- A feature's status is one of `planned`, `in_progress`, `released`, `deferred` and `removed`, spelt as the hub spells a stage's state. A deferred or removed feature keeps its row and its requirements' IDs, as Changing approved work says.
+- A feature's status is one of `planned`, `in_progress`, `released`, `deferred` and `removed`. A deferred or removed feature keeps its row and its requirements' IDs, as Changing approved work says.
 
 ## Shared sources
 
