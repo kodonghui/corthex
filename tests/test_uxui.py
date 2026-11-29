@@ -759,6 +759,17 @@ class InteractionCheckTest(unittest.TestCase):
         self.assertEqual([check for check, where in errors], ["not-found"], report["issues"])
         self.assertIn("left, right or middle", report["issues"][0]["msg"])
 
+    def test_a_route_that_goes_on_to_another_address_does_not_stop_the_run(self):
+        lands = self.page("lands.html", "<main><h1>Lands</h1><p>The page a visitor ends on.</p></main>")
+        self.page("leaves-first.html", "<script>location.replace('lands.html?from=first');</script><main><h1>Leaves first</h1></main>")
+        self.page("leaves.html", "<main><h1>Leaves</h1></main>"
+                  "<script>addEventListener('load', () => setTimeout(() => location.replace('lands.html?from=later'), 30));</script>")
+        names = ["lands", "leaves before it loads", "leaves as it loads", "lands again"]
+        report, errors, _ = self.on(lands, *({"name": name, "path": path} for name, path in zip(
+            names, ("lands.html", "leaves-first.html", "leaves.html", "lands.html"))))
+        self.assertEqual([scene["name"] for scene in report["scenes"]], names)
+        self.assertEqual(errors, [], report["issues"])
+
     def test_a_page_that_is_still_loading_is_not_measured(self):
         release = threading.Event()
 
