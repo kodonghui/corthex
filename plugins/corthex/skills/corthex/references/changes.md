@@ -10,6 +10,8 @@ Once a stage's checkpoint has been passed, its items are what the user approved.
 | The product does something other than an approved document says | The `corthex-build` skill's bug-fix procedure, in that skill's `references/bug-fix.md` |
 | A bug whose fix needs a new or different requirement or user flow | Feature change |
 | Work that changes no approved item, such as a refactor that keeps every behaviour | Stage 11 alone; the pull request says that no approved item changes |
+| In a project whose `cycle` is `feature`, a feature that 02's feature list already holds, when its turn comes | Not a change: its own cycle, from 03 ([feature-cycle.md](feature-cycle.md)) |
+| The user withdraws a checkpoint's pass | [A pass withdrawn](#a-pass-withdrawn), below |
 
 When it is unclear which one applies, take the feature change and say why. Size is no reason to skip it: a small change goes through the same stages, with short results.
 
@@ -22,6 +24,19 @@ When it is unclear which one applies, take the feature change and say why. Size 
 5. **Close or date pull requests and branches.** When the answers remove the work of an open pull request, close it then and there, with a comment that names the decision. When they defer it, write the date to look at it again and the owner on the pull request and in the change's record. No such pull request stays open without one or the other. Deleting a branch is a deletion: ask first.
 6. **Change the documents stage by stage.** Following the answers, update each stage's source in order, from the first stage that changes, with its stage skill, its checks and its checkpoint, before the next stage uses it. Mark a deferred item `deferred` with the decision, the date to look at it again and its owner, and a removed item `removed` with the date and the decision; keep each ID. Each checkpoint's list of what was dropped or changed names the items answered in step 4 with their decisions, and asks only about items that are new since then.
 7. **Close the change.** The change's record lists each stage's result, each item from step 3 with its answer and decision, and each pull request closed or dated, so that the user can later find what was dropped and why without asking again.
+
+In a project whose `cycle` is `feature`, steps 1 to 5 read every stage from 01 with the approved items of every feature so far, the shared sources included. Step 6 then changes 01 and 02 as the answers say, and the feature that the change adds or changes goes through its own cycle from 03. An item of another feature that it changes is one of step 3's items.
+
+## A pass withdrawn
+
+The user can withdraw a checkpoint's pass at any time, in NEXUS or in their own words. The withdrawal takes effect at once, like a pause.
+
+1. **Stop what started on the pass.** Stop the work that relies on the stage: a later stage that reads it, and the tasks and pull requests that build on it. Merge none of them meanwhile, and close or delete none either, since that waits for the user's answers as Feature change's step 5 says. Say on each open pull request that it waits for the stage again.
+2. **Go back to the stage.** Set the stage to `in_progress`, with a next action that says it waits for the user, and record the withdrawal with the user's words, where and when they said them, with the `corthex-record` skill.
+3. **Ask what to change.** In one message, ask what the user wants changed in the stage, and list the work that started on the pass, each by name, with what was merged already.
+4. **Change the stage, then ask again.** Change the stage as the answers say, and ask for its checkpoint again. After the new pass, compare each stopped piece of work with the stage's new version: work that the change touches goes back through its own stage, and the rest goes on, saying so.
+
+Work built on the pass that has been released stays released: the withdrawal then opens a feature change, or a bug fix where the product does other than the new version says, as Which procedure says.
 
 ## At every checkpoint: what was dropped or changed
 

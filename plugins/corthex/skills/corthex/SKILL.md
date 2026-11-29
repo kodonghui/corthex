@@ -61,6 +61,7 @@ When the work needs a desktop app, or a web page that the web search and fetch t
 
 | Stage | Skill |
 | --- | --- |
+| 0 Starting brief | [references/starting-brief.md](references/starting-brief.md) |
 | 01 Domain discovery | `corthex-discover` |
 | 02 PRD · 03 User flow · 04 Functional spec | `corthex-define` |
 | 05 ERD · 06 API | `corthex-contract` |
@@ -72,7 +73,7 @@ When the work needs a desktop app, or a web page that the web search and fetch t
 | Study documents that teach one learning question in depth, at any stage or on its own | `corthex-study` |
 | Diagrams that explain a flow, a structure, a comparison or a change, at any stage or on its own | `corthex-diagram` |
 
-Every stage follows one six-slot contract: inputs, outputs, human view, sync, human checkpoints and trace IDs. See [references/stage-contract.md](references/stage-contract.md). A project may skip stages or start in the middle; say which inputs are then missing. This does not hold for a feature change or a bug fix once a stage's checkpoint has been passed: follow section 5.
+Every stage follows one six-slot contract: inputs, outputs, human view, sync, human checkpoints and trace IDs. See [references/stage-contract.md](references/stage-contract.md). Propose the `feature` cycle for a new project ([references/feature-cycle.md](references/feature-cycle.md)). A project may skip stages or start in the middle; say which inputs are then missing. This does not hold for a feature change or a bug fix once a stage's checkpoint has been passed: follow section 5.
 
 ## 5. Change approved work
 
@@ -85,7 +86,7 @@ Every stage's checkpoint first lists the approved items that its work removes, d
 
 ## 6. Answer "where are we?"
 
-Read the project's `stages` settings and the artifacts they point to. For each stage, report one of done, in progress, not started or skipped, the last human checkpoint with its date, and the next action. A file that exists is not a finished stage: a stage is done when its checkpoint was passed and recorded.
+Read the project's `stages` settings and the artifacts they point to. For each stage, report one of done, in progress, not started or skipped, the last human checkpoint with its date, and the next action. A file that exists is not a finished stage: a stage is done when its checkpoint was passed and recorded. In a feature cycle, give each feature its own line.
 
 If the `corthex-hub` skill is installed, it keeps these states for every project and shows them on one page with the trace links between stages; read and record the states there. On a project on NEXUS, give the project's NEXUS address with the answer, where the user sees every stage.
 

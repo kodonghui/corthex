@@ -11,7 +11,7 @@ Every CORTHEX stage fills the same six slots. The slots make each stage's work t
 | Human checkpoints | Moments when the user, or the delegate that the user named for the stage, fixes or approves the work before the next stage uses it. Each one first lists the approved items the work drops or changes, and asks about each on its own |
 | Trace IDs | IDs this stage creates and passes on |
 
-The principle behind the split: the human view can change from team to team, but the text source the AI reads and writes stays in one place in the repository. Tools are joined to it through MCP servers or exports.
+The human view can change from team to team, but the text source stays in one place in the repository, joined to tools through MCP servers or exports.
 
 ## Stages
 
@@ -31,6 +31,8 @@ The principle behind the split: the human view can change from team to team, but
 | `12-qa` | QA | `corthex-build` | TC, BUG | `docs/12-qa/` |
 | `13-presentation` | Presentation | `corthex-present` | SCENE | `docs/13-presentation/script.md` |
 | `record` | Meetings, decisions, progress | `corthex-record` | DEC | the project's records location |
+
+With `cycle` set to `feature`, 01 and 02 run once, after the starting brief of stage 0, and 03 to 13 once per feature ([feature-cycle.md](feature-cycle.md)).
 
 ## Trace IDs
 
@@ -52,7 +54,7 @@ The user answers every checkpoint unless their profile's `checkpoints` is whole,
 
 ## Changing approved work
 
-After a stage's checkpoint, a feature change goes through every stage again from 01, and a bug fix is recorded and reproduced, then fixed in the document of the stage with its cause before the code; neither skips a step. Each approved item a change drops or changes is asked about on its own. See [changes.md](changes.md).
+After a stage's checkpoint, a feature change goes through every stage again from 01, and a bug fix changes the document of the stage with its cause before the code; each approved item a change drops or changes is asked about on its own. A withdrawn pass sends the work back to its stage. See [changes.md](changes.md).
 
 ## Kinds of cases
 
@@ -64,11 +66,6 @@ Stages 04, 06, 08 and 12 go through one list of kinds of cases, so that every ca
 - `truth: human`: people edit in the human view. Refresh the text copy from it and do not edit the copy directly. Start each copied file or item with where it came from and when: its link, the human view's last edit time if the tool shows one, and the refresh time.
 - When the two sides differ, list the differences and ask before changing either side.
 - When the copy is older than the human view's last edit, say so before you rely on it, and offer to refresh it.
-
-## Translations
-
-- A translation sits beside its original, with a language tag before the extension: `requirements.ko.md` beside `requirements.md`, or `spec.pt-BR.md` beside `spec.md`. The original is the source. Tools that read a folder source skip a translation that defines only its original's IDs, so they are not defined twice; a file with an ID of its own, such as `spec.ui.md`, is read like any other.
-- Keep the original's IDs in the translation and change the original first. Where the two differ, the original holds.
 
 ## Default human views
 

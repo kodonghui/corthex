@@ -2,11 +2,11 @@
 
 | Slot | This stage |
 | --- | --- |
-| Inputs | The product idea, interview and meeting notes, and existing documents. A board from an earlier workshop, or its export or photos, is an input too |
+| Inputs | The starting brief of stage 0, as the `corthex` skill's starting brief reference says, or else the product idea; interview and meeting notes, and existing documents. A board from an earlier workshop, or its export or photos, is an input too |
 | Outputs | One domain design document per product or part, `<name>.md` in the stage's `source` folder, by default `docs/01-domain/domain.md`: bounded contexts with CTX IDs, the dependencies between them, the hotspots and the glossary with TERM IDs |
 | Human view | An event storming board with one frame per step, by default a Miro board, as set in `human` and `link`, on which the steps run. On a project on NEXUS, NEXUS also draws the DDD board from the domain source once the contexts have IDs, step by step, and from checkpoint 3 on the user reviews it there. Layout, legend and tools: [event-storming-board.md](event-storming-board.md) |
 | Sync | While the workshop runs, the board leads: at each checkpoint, read the board and write the document, with the board's link and the time you read it. The default `truth` is `source`: once the last checkpoint is passed, change the document first, then the board |
-| Human checkpoints | The event timeline after step 1-b, the context boundaries after step 7, and the context tables and the context map after step 9 |
+| Human checkpoints | The event timeline after step 1-b, the context boundaries after step 7, and the context tables and the context map after step 9. In a feature cycle the stage runs once for the project; with the one-pass draft it asks once, after step 9 (`corthex` feature cycle) |
 | Trace IDs | CTX-001…, TERM-001… |
 
 ## Ways of working
