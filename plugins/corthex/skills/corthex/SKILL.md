@@ -27,7 +27,7 @@ Look for `.corthex/project.json` from the current directory up to the repository
 
 - If there is none and the work is project work, offer to register the project: create `.corthex/project.json` in the product repository, proposing a [cycle](references/feature-cycle.md), and add an entry to `~/.corthex/projects.json` with the script above.
 - When you register a project or set up a stage, propose each stage's default human view from [references/stage-contract.md](references/stage-contract.md). When the user picks another tool, record that as a decision and say it in the stage's `note`.
-- On a project on the user's NEXUS server, that default is NEXUS for every stage. Whether to put a project there is asked as Work in NEXUS below says.
+- On a project on the user's NEXUS server, that default is NEXUS for every stage. Whether to put a project there is asked once, as Work in NEXUS below says, and the answer written as `on_nexus`.
 - If the user has several projects and the request does not say which one, ask once.
 - Some sources may sit in other repositories, named under `repos`. Find their local checkouts in the project's entry in `~/.corthex/projects.json`, and ask when one is missing.
 - Project settings override profile defaults for that project only.

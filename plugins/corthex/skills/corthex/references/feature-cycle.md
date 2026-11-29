@@ -27,7 +27,7 @@ A project goes through its stages in one of two cycles, set by `cycle` in `.cort
 Who answers each checkpoint comes from the profile's `checkpoints`, as the stage contract says. Without that setting the user answers every checkpoint, in either cycle. The arrangement in the table keeps for the user only the pictures they must see and the release: `"user": ["01-domain", "09-mockup", "12-qa"]`, with a delegate for the documents, set in the user's own words as [profile.md](profile.md) says. The session that wrote a stage never passes it.
 
 - For 01, offer the one-pass draft of `corthex-discover`'s ways of working when the user wants to look once: the AI drafts steps 1 to 9 and the user answers one checkpoint, after step 9. Mistakes in early steps are then harder to see, so say so when you offer it.
-- At 09, the user looks at the mockup with data like the product's own: the project's real records where they exist and may be shown, otherwise sample data shaped like them, never placeholder text alone. Keep personal data and secrets out of the page, since NEXUS receives its whole text.
+- At 09, the user looks at the mockup with data like the product's own: sample data shaped like the project's real records, with their fields, lengths and amounts, or real records only where the user says they may be shown, never placeholder text alone. Keep personal data and secrets out of the page, since NEXUS receives its whole text.
 - A stage whose checkpoint the user does not answer is read to the user on request, as Reading a stage to the user says below.
 
 ## Features
@@ -49,7 +49,7 @@ The ERD (05), the API contract (06), the sitemap (07), and the design tokens and
 
 ## Records
 
-- Keep one record per stage, as in a project cycle, and with parts one per part's stage. Name the feature in the stage's next action and in each checkpoint's text, such as `checkout: mockup passed`, so that each pass says which feature it belongs to. 02's feature list keeps each feature's status.
+- Keep one record per stage, as in a project cycle, and with parts one per part's stage. With parts, each part's 02 lists that part's features, and each part goes through its own list. Name the feature in the stage's next action and in each checkpoint's text, such as `checkout: mockup passed`, so that each pass says which feature it belongs to. 02's feature list keeps each feature's status.
 - When the next feature starts a stage that is `done` for the one before, set the stage's record back to `in_progress` with that feature in its next action. The record keeps the earlier feature's pass until this feature's own pass replaces it, so also record each pass with `corthex-record` in the project's records, with its feature, its words and its date.
 - When the user asks where the work stands, report the stages that run once, then one line per feature: its current stage, its last checkpoint with the date, and the next action, from the feature list, the stage records and the records of each pass.
 - The hub's checks do not know features yet: a check that a requirement has a spec row, such as `req-without-spec`, also warns about the requirements of features still planned. Read those warnings against the feature list, and count only the feature at hand's as gaps.

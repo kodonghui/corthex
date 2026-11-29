@@ -60,9 +60,13 @@ class CycleTest(unittest.TestCase):
         self.assertIn("`planned`, `in_progress`, `released`, `deferred` and `removed`", features)
         records = section(self.text, "## Records")
         for rule in ("set the stage's record back to `in_progress` with that feature in its next action",
-                     "also record each pass with `corthex-record`", "the records of each pass"):
+                     "also record each pass with `corthex-record`", "the records of each pass",
+                     "With parts, each part's 02 lists that part's features, and each part goes through its own list"):
             with self.subTest(rule=rule):
                 self.assertIn(rule, records)
+        # A mockup shows data shaped like the product's, and real records only on the user's word.
+        self.assertIn("sample data shaped like the project's real records, with their fields, lengths and amounts, or real "
+                      "records only where the user says they may be shown", self.text)
 
     def test_shared_sources_change_by_difference(self):
         shared = section(self.text, "## Shared sources")
@@ -209,7 +213,9 @@ class WaitTest(unittest.TestCase):
                      "Set the stage to `in_progress`", "ask for its checkpoint again", "stays released",
                      # The stages that passed on the withdrawn one do not stay done meanwhile.
                      "Set each later stage that passed on it back to `in_progress` as well",
-                     "work that it drops is closed or dated as Feature change's step 5 says"):
+                     "work that it drops is closed or dated as Feature change's step 5 says",
+                     # In a feature cycle, a stage record that holds another feature's pass stays as it is.
+                     "in a feature cycle only those whose record holds this feature's pass"):
             with self.subTest(rule=rule):
                 self.assertIn(rule, withdrawn)
         self.assertIn("A withdrawn pass sends the work back to its stage",
@@ -234,10 +240,13 @@ class WaitTest(unittest.TestCase):
         # A feature change in the feature cycle also changes the other features' items that the answers name.
         self.assertIn("in each later stage the items of other features that the answers change, defer or remove",
                       read_text(CORE / "changes.md"))
+        # A feature that a change adds waits for its turn, since features go one at a time.
+        self.assertIn("goes through its own cycle from 03 in its turn, in the list's order", read_text(CORE / "changes.md"))
         # The entry skill keeps one copy of the NEXUS question, with its condition, in Work in NEXUS.
         entry = read_text(SKILLS / "corthex" / "SKILL.md")
         self.assertEqual(entry.count("ask once to put it there"), 1)
-        self.assertIn("Whether to put a project there is asked as Work in NEXUS below says.",
+        self.assertIn("Whether to put a project there is asked once, as Work in NEXUS below says, and the answer written as "
+                      "`on_nexus`.",
                       section(entry, "## 2. Find the project"))
 
 
