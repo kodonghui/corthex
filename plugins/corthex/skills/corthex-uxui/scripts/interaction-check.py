@@ -1102,21 +1102,29 @@ class Scene:
                      "does not scroll (position: sticky; top: 0)" % " and ".join(lost), name)
 
     def escape(self, layers):
+        """Escape is pressed once and judged on the layer it is for: the one on top, a modal before a panel beside it."""
+        open_now = []
         for item in layers:
             sel = "[data-ic~='l%d']" % item["i"]
             if item["shell"] and not (item["modal"] or item["scrim"]):
                 continue
-            if not self.ev("return shown(one(SEL));", SEL=sel):
-                continue
-            self.key("Escape")
-            self.wait(0.4)
-            closed = not self.ev("return shown(one(SEL));", SEL=sel)
-            self.behaviour("Escape closes: " + item["where"], closed)
-            if not closed and (item["modal"] or item["scrim"]):
-                self.add("error", "panel-modal", "Escape does not close the modal (WAI-ARIA dialog pattern)", item["where"])
-            elif not closed:
-                self.add("info", "escape", "Escape does not close the panel", item["where"])
+            # on top: what is drawn at the layer's own middle is the layer or a part of it
+            top = self.ev("const el = one(SEL); if (!el || !shown(el)) return null; const r = el.getBoundingClientRect();"
+                          " const at = document.elementFromPoint(Math.min(Math.max(r.left + r.width / 2, 0), innerWidth - 1),"
+                          " Math.min(Math.max(r.top + r.height / 2, 0), innerHeight - 1)); return !!at && el.contains(at);", SEL=sel)
+            if top is not None:
+                open_now.append((not (item["modal"] or item["scrim"]), not top, len(open_now), sel, item))
+        if not open_now:
             return
+        _, _, _, sel, item = min(open_now, key=lambda found: found[:3])
+        self.key("Escape")
+        self.wait(0.4)
+        closed = not self.ev("return shown(one(SEL));", SEL=sel)
+        self.behaviour("Escape closes: " + item["where"], closed)
+        if not closed and (item["modal"] or item["scrim"]):
+            self.add("error", "panel-modal", "Escape does not close the modal (WAI-ARIA dialog pattern)", item["where"])
+        elif not closed:
+            self.add("info", "escape", "Escape does not close the panel", item["where"])
 
     # ----- frames -----
     def frame(self, selector, item, declared=None):

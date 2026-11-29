@@ -895,6 +895,33 @@ class InteractionCheckTest(unittest.TestCase):
         report, errors, _ = self.on(self.page("held.html", "<main style='padding: 24px'><h1>Short</h1>%s</main>" % (box % "; overscroll-behavior: contain")), scene)
         self.assertEqual(errors, [], report["issues"])
 
+    def test_escape_is_judged_on_the_modal_and_not_on_a_panel_before_it_in_the_page(self):
+        # A panel beside the page and, later in the markup, a modal over everything. Escape here closes only the panel,
+        # so the modal, which the key is for, does not answer it.
+        page = self.page("stacked.html", """
+            <main style="padding: 24px"><h1>Stacked</h1>
+              <p><button id="side" type="button">Notes</button> <button id="ask" type="button">Share</button></p>
+            </main>
+            <aside id="panel" aria-label="Notes" style="display: none; position: fixed; right: 0; top: 0; width: 360px; height: 100%; padding: 16px; background: #fff; border-left: 1px solid #888">
+              <button id="panel-close" type="button">Close</button><p>Notes about the page.</p>
+            </aside>
+            <div id="ov" style="display: none; position: fixed; inset: 0; background: rgba(0, 0, 0, .45)">
+              <div role="dialog" aria-modal="true" aria-labelledby="ov-title" style="width: 420px; margin: 80px auto; padding: 24px; background: #fff">
+                <h2 id="ov-title">Share</h2><p>Who can see it.</p><button id="ov-close" type="button">Close</button>
+              </div>
+            </div>
+            <script>
+              const panel = document.getElementById("panel"), ov = document.getElementById("ov");
+              document.getElementById("side").addEventListener("click", () => { panel.style.display = "block"; });
+              document.getElementById("ask").addEventListener("click", () => { ov.style.display = "block"; });
+              document.getElementById("panel-close").addEventListener("click", () => { panel.style.display = "none"; });
+              document.getElementById("ov-close").addEventListener("click", () => { ov.style.display = "none"; });
+              addEventListener("keydown", (e) => { if (e.key === "Escape") panel.style.display = "none"; });
+            </script>""")
+        report, errors, behaviours = self.on(page, {"name": "stacked", "do": [{"click": "#side"}, {"click": "#ask"}, {"wait_for": "#ov"}]})
+        self.assertIs(behaviours.get("Escape closes: div#ov"), False, behaviours)
+        self.assertIn(("panel-modal", "div#ov"), errors, report["issues"])
+
     def test_a_frame_whose_end_is_tried_keeps_its_own_scroll_position(self):
         # The framed page is scrolled to its end to try what the wheel does there, and then put back where it was, not at
         # its top: what the scene's steps brought into view in the frame is still in view for what follows.
