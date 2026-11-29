@@ -221,7 +221,7 @@ class WaitTest(unittest.TestCase):
                      "work that it drops is closed or dated as Feature change's step 5 says",
                      # A feature's withdrawn pass leaves the records of another feature's passes as they are.
                      "When the withdrawn pass is one feature's, in a feature cycle, a stage whose record holds another "
-                     "feature's pass stays as it is"):
+                     "feature's pass stays as it is, the withdrawn stage included"):
             with self.subTest(rule=rule):
                 self.assertIn(rule, withdrawn)
         self.assertIn("A withdrawn pass sends the work back to its stage",
@@ -240,9 +240,10 @@ class WaitTest(unittest.TestCase):
                      "an AI's own proposal in a pin goes to the user first"):
             with self.subTest(rule=rule):
                 self.assertIn(rule, pins)
-        # One read before a draft's merge serves the checkpoint request that follows it.
-        self.assertIn("When a checkpoint request follows a draft's merge at once, the read before the merge serves both",
-                      section(self.nexus, "## Read the to-do again"))
+        # The read before a checkpoint request comes after the draft's merge and push, so nothing stands in for it.
+        self.assertNotIn("serves both", section(self.nexus, "## Read the to-do again"))
+        # Only a request sent to NEXUS can be passed there.
+        self.assertIn("say in that line, for a request sent to NEXUS, that a pass there takes effect", ask)
         # A feature change in the feature cycle also changes the other features' items that the answers name.
         self.assertIn("in each later stage the items of other features that the answers change, defer or remove",
                       read_text(CORE / "changes.md"))
