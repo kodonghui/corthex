@@ -346,12 +346,19 @@ class MediaCheckTest(unittest.TestCase):
         self.assertEqual(listing(), before)
 
 
-@unittest.skipUnless(load_script(INTERACTION).find_browser(), "no Chromium browser on PATH or in CHROME_PATH")
+# CI sets this where a browser is installed: there a browser that is missing or does not start fails these tests, so a
+# lane cannot pass without having run them.
+NEEDS_BROWSER = os.environ.get("CORTHEX_TESTS_NEED_BROWSER") == "1"
+
+
+@unittest.skipUnless(NEEDS_BROWSER or load_script(INTERACTION).find_browser(), "no Chromium browser on PATH or in CHROME_PATH")
 class InteractionCheckTest(unittest.TestCase):
     """interaction-check.py on three made-up pages: one that answers the hand, one that does not, and one on an older layout."""
 
     @classmethod
     def setUpClass(cls):
+        if not load_script(INTERACTION).find_browser():
+            raise AssertionError("CORTHEX_TESTS_NEED_BROWSER is set and no Chromium browser is on PATH or in CHROME_PATH")
         cls.tmp = tempfile.TemporaryDirectory()
         cls.home = Path(cls.tmp.name) / "home"
         cls.home.mkdir()
@@ -363,7 +370,8 @@ class InteractionCheckTest(unittest.TestCase):
             first = interaction_check(PAGES / "interaction-good.html", "--json", *cls.flags, home=cls.home)
         if first.returncode == 2:
             cls.tmp.cleanup()
-            raise unittest.SkipTest("the browser did not start here: " + first.stdout.decode("utf-8", "replace")[-300:])
+            said = "the browser did not start here: " + first.stdout.decode("utf-8", "replace")[-300:]
+            raise AssertionError(said) if NEEDS_BROWSER else unittest.SkipTest(said)
         cls.good = json.loads(first.stdout.decode("utf-8"))
 
     @classmethod
@@ -548,10 +556,33 @@ class InteractionCheckTest(unittest.TestCase):
         self.measure("interaction-bad.html")
         self.assertEqual({path.name: path.read_bytes() for path in sorted(PAGES.iterdir())}, self.before)
         # The browser's own files, such as its font cache and certificate store, stay out of the home folder, and the
-        # user's fonts, which the browser reads through a link, are still there when the run's folder is gone.
+        # user's fonts, which the browser reads through a link, are still there when the run's folder is gone. This
+        # measures the browser on Linux, where it takes its home from the environment. On Windows and macOS it does not,
+        # so there the list shows only what the script wrote.
         self.assertEqual(sorted(path.name for path in self.home.iterdir()), [".corthex", ".fonts"])
         self.assertEqual([path.name for path in fonts.iterdir()], ["kept.txt"])
         self.assertEqual(list((self.home / ".corthex" / "tmp").iterdir()), [], "the run's folder is removed at the end")
+
+    def test_the_browser_leaves_when_asked_and_its_folder_goes(self):
+        # At the end the browser is asked to leave, so that it ends its own processes and lets go of its files. It is ended
+        # by force only when it does not leave.
+        module = load_script(INTERACTION)
+        with mock.patch.dict(os.environ, {"HOME": str(self.home), "USERPROFILE": str(self.home)}):
+            browser = module.Browser(module.find_browser(), {"localhost"}, [flag.split("=", 1)[1] for flag in self.flags], 30)
+        forced = []
+        browser._end = lambda: forced.append(True)
+        try:
+            self.assertEqual(Path(browser.folder).parent, self.home / ".corthex" / "tmp")
+            began = time.time()
+            browser.close()
+            self.assertEqual(forced, [], "the browser left by itself")
+            self.assertIsNotNone(browser.proc.poll())
+            self.assertLess(time.time() - began, 5)
+            self.assertFalse(os.path.exists(browser.folder))
+        finally:
+            if browser.proc.poll() is None:
+                browser.proc.kill()
+                browser.proc.wait(10)
 
 
 if __name__ == "__main__":

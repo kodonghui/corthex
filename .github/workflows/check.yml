@@ -61,7 +61,22 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
       - if: runner.os == 'Windows'
         run: choco install ffmpeg --no-progress -y
+      # A Chromium browser runs corthex-uxui's interaction check on made-up pages. Every runner has Chrome: on PATH on
+      # Linux, and off PATH on Windows and macOS, so its path is given there and a runner without it fails here.
+      - if: runner.os == 'Windows'
+        run: |
+          $chrome = "$env:ProgramFiles\Google\Chrome\Application\chrome.exe"
+          if (-not (Test-Path $chrome)) { throw "Chrome is not at $chrome" }
+          "CHROME_PATH=$chrome" >> $env:GITHUB_ENV
+      - if: runner.os == 'macOS'
+        run: |
+          chrome="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+          test -x "$chrome"
+          echo "CHROME_PATH=$chrome" >> "$GITHUB_ENV"
       - run: python .github/test-shard.py ${{ matrix.share }}/3
+        env:
+          # A browser that is missing or does not start fails the interaction tests here, instead of skipping them.
+          CORTHEX_TESTS_NEED_BROWSER: "1"
 
   hub-compatibility:
     timeout-minutes: 15

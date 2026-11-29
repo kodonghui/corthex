@@ -351,24 +351,41 @@ class Browser:
 
     def close(self):
         if self.channel:
-            self.channel.close()
-        if self.proc:
-            try:
-                self.proc.terminate()
-                self.proc.wait(10)
-            except (OSError, subprocess.TimeoutExpired):
-                try:
-                    self.proc.kill()
-                    self.proc.wait(10)
+            if self.proc and self.proc.poll() is None:
+                try:   # asked to leave, the browser ends its own processes and lets go of the profile's files
+                    self.post("Browser.close")
+                    self.proc.wait(5)
                 except (OSError, subprocess.TimeoutExpired):
                     pass
+            self.channel.close()
+        if self.proc and self.proc.poll() is None:
+            self._end()
         if self.sink:
             self.sink.close()
         for _ in range(20):  # Windows keeps the profile's files locked for a moment after the browser exits
             shutil.rmtree(self.folder, ignore_errors=True)   # a link in it goes; what it points to stays
             if not os.path.exists(self.folder):
-                break
+                return
             time.sleep(0.25)
+        sys.stderr.write("interaction-check could not remove its folder %s: remove it by hand\n" % self.folder)
+
+    def _end(self):
+        """Ends a browser that did not leave when asked, or was never reached. On Windows, ending the first process leaves
+        the ones it started, which keep the profile's files locked, so the system's own taskkill ends the whole tree."""
+        try:
+            tool = os.path.join(os.environ.get("SystemRoot") or "C:\\Windows", "System32", "taskkill.exe")
+            if os.name == "nt" and os.path.isfile(tool):
+                subprocess.run([tool, "/T", "/F", "/PID", str(self.proc.pid)], stdin=subprocess.DEVNULL,
+                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10)
+            else:
+                self.proc.terminate()
+            self.proc.wait(10)
+        except (OSError, subprocess.SubprocessError):
+            try:
+                self.proc.kill()
+                self.proc.wait(10)
+            except (OSError, subprocess.SubprocessError):
+                pass
 
 
 # ---------- What runs in the page ----------
