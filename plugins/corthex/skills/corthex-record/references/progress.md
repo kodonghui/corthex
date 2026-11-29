@@ -23,6 +23,7 @@ For a blocker, add:
 
 ## Rules
 
+- Name the work and result in words and link the evidence by its document or page title. Put any ID after the description in parentheses or in the titled link.
 - Write what happened, not what was planned. A plan goes under `Next`.
 - Say which checks ran. "Tests pass" names the tests; "looks right" names what was looked at.
 - Never include secrets or credentials.
@@ -46,6 +47,7 @@ Write a handoff when work moves to another session, agent, account or person, an
 
 ### Handoff rules
 
+- In the human-facing summary, describe each change and next action in words. Link supporting records by title. Keep exact IDs, paths and commit SHAs in the pointers or agent-to-agent details.
 - Do not paste large material, such as a long log, a whole file or an earlier handoff. List the files, the words to search for and the line ranges to read, so the next session reads only what it needs.
 - Copy exact values from their source. A number, a path or an error retyped from memory is a guess and is labelled as one.
 - A handoff points to the records it comes from and does not replace them. When the same work moves again, update its handoff instead of writing a second one.

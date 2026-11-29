@@ -17,21 +17,21 @@ Run the script in this skill's folder, `scripts/hub.py`, with Python 3: `python3
 ## Show the hub
 
 1. Run `hub.py build`. It reads every registered project, saves a snapshot of each and writes `~/.corthex/hub/index.html`. Name projects to build only those. `--no-scan` reuses the saved snapshots.
-2. Tell the user where the page is and what the checks found, the most serious first, with the IDs. Open the page only if they ask.
+2. Tell the user where the page is and what the checks found, the most serious first. Describe the finding in words and link the evidence by title. Put trace IDs after the description in parentheses or inside the titled link. Open the page only if they ask.
 3. The page loads nothing from the network and runs from the disk. It holds item titles from the projects, so share it only where the projects' material may go.
 
 If a project is missing, register it with the `corthex` skill first. The hub reads a project only under the name it is registered with; when it says a project's `.corthex/project.json` gives another name, or a name registered for another folder, ask the user which name is right and fix the registration or the project's settings with the `corthex` skill. If a stage's source sits in another repository without a local checkout, the page says so; ask for the checkout's path and update the project's entry in `~/.corthex/projects.json` with the `corthex` skill's settings script.
 
 ## Answer questions about IDs
 
-For "what does SPEC-014 connect to?" or "which requirements have no spec?", run `hub.py snapshot <project>` and read the saved snapshot, `~/.corthex/hub/snapshots/<project>.json`. Each item has its `where` (file and line) and `links`; links count in both directions. Quote the IDs and the file locations, and say which stages were not read, because an ID defined in an unread stage looks undefined.
+For "what does SPEC-014 connect to?" or "which requirements have no spec?", run `hub.py snapshot <project>` and read the saved snapshot, `~/.corthex/hub/snapshots/<project>.json`. Each item has its `where` (file and line) and `links`; links count in both directions. Describe the items and what links them, with IDs and file locations for tracing, and say which stages were not read, because an ID defined in an unread stage looks undefined.
 
 ## Record progress
 
 The page shows each stage's state only as recorded. It never guesses from files, because a file that exists is not a finished stage.
 
 ```bash
-hub.py status <project> <stage> --state in_progress --next "Review SPEC-014 with the team"
+hub.py status <project> <stage> --state in_progress --next "Review the password reset specification with the team (SPEC-014)"
 hub.py status <project> 02-prd --state done --checkpoint "PRD approved in the kickoff review" --date 2026-01-12
 hub.py status <project> 05-erd --part orders --repository --state done --checkpoint "Order tables approved" --by "the maintainer" --date 2026-11-03
 ```
@@ -39,7 +39,7 @@ hub.py status <project> 05-erd --part orders --repository --state done --checkpo
 - States are `done`, `in_progress`, `not_started` and `skipped`. Stage keys are `01-domain` to `13-presentation`.
 - Record `done` only when the stage's human checkpoint was passed and recorded: say what was approved, by whom and where with `--checkpoint`, and when with `--date`. The script refuses `done` without both. An AI recommendation, a read receipt or an edit time is not a checkpoint.
 - Record a state when the user tells you one, or after a stage's work as the stage skill says. Do not record what you only infer.
-- `--check LEVEL MESSAGE` adds a finding from your own review, such as a spec row that contradicts its requirement. LEVEL is `error`, `warn` or `info`. Name the IDs in the message so the page links them. `--clear-checks` removes the stage's earlier findings first, and `--reset` removes everything recorded for the stage.
+- `--check LEVEL MESSAGE` adds a finding from your own review, such as a spec row that contradicts its requirement. LEVEL is `error`, `warn` or `info`. Describe the finding first, then include the relevant IDs in parentheses so the page links them. `--clear-checks` removes the stage's earlier findings first, and `--reset` removes everything recorded for the stage.
 - Each write keeps the previous file as `~/.corthex/hub/status/<project>.json.bak`.
 - From 0.2, `--repository` creates the first repository record. Once records exist, `status` updates them automatically. Projects with `parts` require `--part`; each part has its own `.corthex/stages/<part>.json`, otherwise `.corthex/stages.json`. A repository checkpoint needs `--by ROLE` and a valid `--date`, optional safe HTTPS `--where` and optional `--nexus CHECKPOINT`. Commit it with the work's pull request, after checking the source; the script never does so. Snapshots show only the version merged into the fetched default branch.
 - `--nexus CHECKPOINT` names a checkpoint passed in NEXUS, and the record keeps its link. `status` contacts no server. Without `--where`, the link comes from this device's last read of the profile's `nexus.url` by `push`, `push --job` or `todo`, which keep a small record per server under `~/.corthex/hub/servers/`: whether it is NEXUS v3, and when it was read, with no token or project data. For NEXUS v3 the link is the stage's page, `<nexus.url>/p/<project>/<part or _>/<stage>`; an older server gets its overview link, `<nexus.url>/overview/<project>/<part or _>/<stage>#<checkpoint>`, as before. Without a record of that server, `status` records the checkpoint without a link and says so: pass `--where` with the checkpoint's https link, or run `todo` once against that server to refresh the record, then run `status` again.

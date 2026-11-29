@@ -12,6 +12,7 @@ One row per decision. The log lives in the project's records location, or in `do
 
 ## Rules
 
+- Write the decision as a sentence that says what was decided. Link the source in `Where` by its document or page title, and keep exact IDs in `ID`, `Replaces` and `Affects`.
 - `Their words` is a quote, not a summary. `Where` is enough to find the quote again: the meeting, the thread or the message, with its time.
 - An AI recommendation, a read receipt, an emoji or an edit timestamp is not a decision. Record a recommendation as a recommendation until someone decides.
 - When a decision replaces an earlier one, set the earlier one's status to `replaced by DEC-…` and fill `Replaces` on the new one.

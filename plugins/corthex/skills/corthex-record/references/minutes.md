@@ -21,7 +21,7 @@ Original: <link to the recording, transcript, thread or notes>
 - Options considered
 
 ## Decisions
-- DEC-007 <decision> (see the decision log)
+- <What was decided> (<titled link to the decision log>, DEC-007)
 
 ## Action items
 | What | Owner | Due |
@@ -33,6 +33,7 @@ Original: <link to the recording, transcript, thread or notes>
 
 ## Rules
 
+- Link the decision log by its document or page title.
 - Separate what was decided from what was only discussed. A topic without a clear decision goes under open questions.
 - Copy each decision into the decision log with the decider's words.
 - Do not put private details that the meeting did not need, or any secret, into the minutes.
