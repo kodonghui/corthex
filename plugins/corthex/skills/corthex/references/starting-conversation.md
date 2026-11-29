@@ -1,0 +1,33 @@
+# Starting conversation
+
+In the feature cycle, stage 0 comes before 01 domain discovery; a project without `cycle` may use it too, and 01 then reads it as an input without waiting for it. The user talks the product idea through with an AI, by voice or in writing, with research where it helps. Stage 0 keeps two things: the whole conversation, word for word, as a transcript, and a summary of it. 01 and 02 read them first. Stage 0 has no stage key, no trace IDs, no checkpoint and no required parts. It ends when the user ends the conversation or says to go on to 01.
+
+## Where it lives
+
+- **The transcript.** Keep the whole conversation in the project's records location as it happened: every turn of the user and of the AI, in order, with who spoke and when, as the tool exported or transcribed it. Do not shorten, reorder, correct or translate it. A conversation held over several sittings keeps one transcript per sitting, in order, each with its date; a later change of mind is a new sitting, never an edit of an earlier one. When the tool cannot export the conversation, say so and ask the user how to keep it, since a summary alone is not a transcript.
+- **The summary.** Write it beside the transcript and link the two. Point each of its lines to the turns it comes from, by time or turn number. Copy it into the product repository as `docs/00-conversation/summary.md`, and start the copy with the page's title and link, its last edit time and the time of the copy, as a copy of a human view starts ([stage-contract.md](stage-contract.md)). The records location is the truth: change the summary there, then refresh the copy.
+- Both hold the user's plans and words. Keep the transcript out of the repository unless the user asks to put it there. In a public repository, ask before committing the summary as well, and keep personal data and private links out of the copy; without a copy, 01 names the summary page and the transcript as its inputs.
+- Once 01 has started, a later conversation that adds, removes or changes a goal, a feature or a constraint is a feature change ([changes.md](changes.md)). Keep its transcript beside the first.
+
+## What the summary covers
+
+The list below is a guide, not a form. Write what the conversation said, mark what it left open, and add nothing that it did not say. Where the conversation covered them:
+
+- **Product and users.** What the product is and who uses it, by role.
+- **Problem.** What those users cannot do now, or what it costs them, in the user's words.
+- **Goals and non-goals.** What a first release must achieve, and what it leaves out on purpose.
+- **First features.** The features of the first releases in order, with the one to build first. 02's feature list starts from these.
+- **Constraints.** The time the user gives the work, platforms, money, technology that must or must not be used, and data and privacy limits.
+- **Decisions.** The user's sentences that decided something, quoted, with the turns where they said them.
+- **Evidence.** What the research found, each claim with its source linked by title, kept apart from the user's observations and from guesses, as the principles say.
+- **Choices weighed.** Other directions talked about, and why the user left them.
+- **Open questions.** What the conversation left open or unclear, with the passages that may be a decision or may be talk. 01 takes them up as hotspots.
+
+## Reading it in 01 and 02
+
+1. The transcript is the source, and the summary is a map to it. Read the transcript, and use the summary to find your way in it.
+2. Where the summary and the transcript differ, follow the transcript. Correct the summary in the records location, refresh its copy and say what you corrected.
+3. Where a passage could be a decision or could be talk, such as an idea raised and dropped, an option weighed or a guess said aloud, ask the user. Quote the passage with its turn, one question each, in one numbered message, with a recommendation where you have one. Until the user answers, it is an open question, and nothing is built on it.
+4. Name the turns of the transcript as the source of what comes from them: a requirement's source in 02, a context's or a hotspot's in 01.
+5. What the conversation did not cover is a missing input of the stage that needs it, listed as every stage lists one. Ask about it rather than fill it in.
+6. Record that stage 0 has ended with `corthex-record`: the links to the transcript and the summary, the time of the copy, and the user's words to go on, with where they said them.

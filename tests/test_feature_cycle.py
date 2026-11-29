@@ -1,4 +1,4 @@
-"""Checks the feature cycle: stages run once or per feature, the starting brief, and how a checkpoint waits."""
+"""Checks the feature cycle: stages run once or per feature, the starting conversation, and how a checkpoint waits."""
 
 import json
 import unittest
@@ -37,7 +37,7 @@ class CycleTest(unittest.TestCase):
     def test_the_arrangement_names_every_stage_and_keeps_the_owner_rules(self):
         stages = section(self.text, "## Stages and checkpoints")
         rows = [row[0] for row in table(stages)]
-        self.assertEqual(rows, ["0 Starting brief", "01 Domain discovery", "02 PRD", "03 User flow to 08 Screen states",
+        self.assertEqual(rows, ["0 Starting conversation", "01 Domain discovery", "02 PRD", "03 User flow to 08 Screen states",
                                 "09 Mockup", "10 WBS and 11 Development", "12 QA", "13 Presentation"])
         for rule in (
             "Without that setting the user answers every checkpoint, in either cycle",
@@ -45,7 +45,7 @@ class CycleTest(unittest.TestCase):
             "The session that wrote a stage never passes it",
             "never placeholder text alone",
             "Keep personal data and secrets out of the page",
-            "The delegate, against the brief",
+            "The delegate, against the transcript",
             "is product direction and goes up to the user",
         ):
             with self.subTest(rule=rule):
@@ -79,7 +79,7 @@ class CycleTest(unittest.TestCase):
         self.assertIn("a listed feature's run from 03 is not one while it changes no approved item",
                       section(read_text(SKILLS / "corthex" / "SKILL.md"), "## 5. Change approved work"))
         self.assertIn("03 to 13 once per feature, which is no feature change", read_text(CORE / "stage-contract.md"))
-        self.assertIn("(references/starting-brief.md)", read_text(SKILLS / "corthex" / "SKILL.md"))
+        self.assertIn("(references/starting-conversation.md)", read_text(SKILLS / "corthex" / "SKILL.md"))
         self.assertIn("(feature-cycle.md)", section(read_text(CORE / "stage-contract.md"), "## Stages"))
         for skill in STAGE_SKILLS:
             steps = section(read_text(SKILLS / skill / "SKILL.md"), "## How a stage runs")
@@ -88,22 +88,48 @@ class CycleTest(unittest.TestCase):
                 self.assertIn("Then wait for the answer; a withdrawn pass goes by the `corthex` change procedure", steps)
 
 
-class StartingBriefTest(unittest.TestCase):
-    def test_the_brief_has_its_parts_and_holds_01_back(self):
-        text = read_text(CORE / "starting-brief.md")
-        required = section(text, "## What it holds").split("Optional:", 1)[0]
-        parts = [line.split("**")[1] for line in required.splitlines() if line[:1].isdigit()]
-        self.assertEqual(parts, ["Product and users.", "Problem.", "Goals and non-goals.", "First features.",
-                                 "Constraints.", "The user's words.", "Go."])
-        for rule in ("`docs/00-brief/brief.md`", "In a public repository, ask before committing it",
-                     "In the feature cycle, do not start 01 while a required part is missing", "ask the user once"):
+class StartingConversationTest(unittest.TestCase):
+    """The user chose (2026-11-29) the whole conversation and a summary over a one-page brief with required parts."""
+
+    def setUp(self):
+        self.text = read_text(CORE / "starting-conversation.md")
+
+    def test_stage_0_keeps_the_whole_transcript_and_a_summary(self):
+        intro = self.text.split("\n## ", 1)[0]
+        self.assertIn("the whole conversation, word for word, as a transcript, and a summary of it", intro)
+        self.assertIn("no checkpoint and no required parts", intro)
+        where = section(self.text, "## Where it lives")
+        for rule in ("in the project's records location as it happened", "Do not shorten, reorder, correct or translate it",
+                     "a later change of mind is a new sitting, never an edit of an earlier one",
+                     "a summary alone is not a transcript", "Point each of its lines to the turns it comes from",
+                     "`docs/00-conversation/summary.md`", "Keep the transcript out of the repository unless the user asks",
+                     "In a public repository, ask before committing the summary as well"):
             with self.subTest(rule=rule):
-                self.assertIn(rule, text)
+                self.assertIn(rule, where)
+
+    def test_the_summary_is_a_guide_and_nothing_waits_for_it(self):
+        self.assertIn("is a guide, not a form", section(self.text, "## What the summary covers"))
+        # The parts of the summary hold nothing back: no stage waits for them to be filled.
+        for gate in ("Required", "do not start 01", "is not ready"):
+            with self.subTest(gate=gate):
+                self.assertNotIn(gate, self.text)
+
+    def test_01_and_02_follow_the_transcript_and_ask_about_unclear_passages(self):
+        reading = section(self.text, "## Reading it in 01 and 02")
+        for rule in ("The transcript is the source, and the summary is a map to it",
+                     "Where the summary and the transcript differ, follow the transcript",
+                     "Where a passage could be a decision or could be talk", "ask the user",
+                     "Quote the passage with its turn, one question each", "nothing is built on it",
+                     "Ask about it rather than fill it in"):
+            with self.subTest(rule=rule):
+                self.assertIn(rule, reading)
         for path in (SKILLS / "corthex-discover" / "references" / "01-domain.md",
                      SKILLS / "corthex-define" / "references" / "02-prd.md"):
             inputs = next(line for line in read_text(path).splitlines() if line.startswith("| Inputs |"))
             with self.subTest(stage=path.stem):
-                self.assertIn("starting brief of stage 0", inputs)
+                self.assertIn("the transcript of stage 0", inputs.lower())
+        self.assertIn("that the user did not decide in their own words in the transcript is asked of the user",
+                      read_text(SKILLS / "corthex-define" / "references" / "02-prd.md"))
 
 
 class ApprovalTest(unittest.TestCase):

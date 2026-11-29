@@ -32,7 +32,7 @@ The human view can change from team to team, but the text source stays in one pl
 | `13-presentation` | Presentation | `corthex-present` | SCENE | `docs/13-presentation/script.md` |
 | `record` | Meetings, decisions, progress | `corthex-record` | DEC | the project's records location |
 
-In the `feature` cycle, 01 and 02 run once, after stage 0's starting brief, and 03 to 13 once per feature, which is no feature change ([feature-cycle.md](feature-cycle.md)).
+In the `feature` cycle, 01 and 02 run once, after stage 0's starting conversation, and 03 to 13 once per feature, which is no feature change ([feature-cycle.md](feature-cycle.md)).
 
 ## Trace IDs
 

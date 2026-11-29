@@ -7,7 +7,7 @@ CORTHEX is a plugin for Claude Code and Codex that helps one person run software
 It does not add a service of its own. Installation and updates use the hosts' plugin marketplaces, and the core plugin is skills only. On top of that, CORTHEX adds three things:
 
 - **Working principles** for the AI: lead with the result, keep facts and guesses apart, ask before anything that cannot be undone, keep records, use the field's standard terms, and describe work in words with links to titled sources.
-- **A 13-stage workflow** in which every stage fills the same six slots (inputs, outputs, human view, sync, human checkpoints, trace IDs), so each artifact can be traced to the one before it. In the feature cycle, a starting brief, domain discovery and the PRD come once, and the stages from user flow to presentation repeat for each feature.
+- **A 13-stage workflow** in which every stage fills the same six slots (inputs, outputs, human view, sync, human checkpoints, trace IDs), so each artifact can be traced to the one before it. In the feature cycle, a starting conversation, domain discovery and the PRD come once, and the stages from user flow to presentation repeat for each feature.
 - **A profile and a project registry**, so the same plugin fits different people and several projects at once.
 
 Two optional plugins build on it. `corthex-memory` starts each session with the principles, your profile and the current project's settings. `corthex-nexus` puts the stages, checks and trace links of all your projects on one page.

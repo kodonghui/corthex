@@ -4,7 +4,7 @@ A project goes through its stages in one of two cycles, set by `cycle` in `.cort
 
 | `cycle` | Once per project | Once per feature |
 | --- | --- | --- |
-| `feature` | Stage 0, the starting brief ([starting-brief.md](starting-brief.md)); 01 domain discovery; 02 PRD, which lists the features | 03 user flow to 13 presentation |
+| `feature` | Stage 0, the starting conversation ([starting-conversation.md](starting-conversation.md)); 01 domain discovery; 02 PRD, which lists the features | 03 user flow to 13 presentation |
 | `project`, or not set | Every stage, from 01 to 13 | None |
 
 - Propose `feature` when a project is registered: each feature then reaches the user's mockup and release soon, instead of after the whole product has been designed.
@@ -15,9 +15,9 @@ A project goes through its stages in one of two cycles, set by `cycle` in `.cort
 
 | Stage | Runs | Checkpoint in the arrangement below |
 | --- | --- | --- |
-| 0 Starting brief | Once, before 01 | None: the brief holds the user's own words, and it is ready when its required parts are filled |
+| 0 Starting conversation | Once, before 01 | None: the transcript holds the user's own words, and stage 0 has no required parts |
 | 01 Domain discovery | Once. A later feature that needs a new or changed context returns to it through a feature change | The user, once for the project |
-| 02 PRD | Once. It holds the feature list; a feature that is not on it comes in through a feature change | The delegate, against the brief: a feature, an order or a scope that the brief's goals, non-goals and first features do not hold in the user's words is product direction and goes up to the user |
+| 02 PRD | Once. It holds the feature list; a feature that is not on it comes in through a feature change | The delegate, against the transcript: a feature, an order or a scope that the user did not decide in their own words in stage 0's transcript is product direction and goes up to the user |
 | 03 User flow to 08 Screen states | Per feature | The delegate |
 | 09 Mockup | Per feature | The user, for each feature |
 | 10 WBS and 11 Development | Per feature | The delegate |
