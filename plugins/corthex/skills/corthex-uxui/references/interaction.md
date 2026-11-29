@@ -96,7 +96,7 @@ Without a plan it checks the one address it is given and finds panels, scroll bo
 ```
 
 - `shell`: selectors of the shell's parts, compared across the scenes as each loads. Without it: the header, the navigation and where the main content starts.
-- `do`: the steps that reach a state: `click`, `hover`, `press` (a key, such as `Enter` or `Escape`), `type`, `wait_for` (a selector), `wait` (ms). `max_clicks` fails a scene that needed more clicks than the screen's definition allows. A step that opens the browser's own confirm box is answered no and reported: the script never confirms for the user.
+- `do`: the steps that reach a state: `click` (with `button` `right` or `middle` for another button), `hover`, `press` (a key, such as `Enter` or `Escape`), `type`, `wait_for` (a selector), `wait` (ms). `max_clicks` fails a scene that needed more clicks than the screen's definition allows. A step that opens the browser's own confirm box is answered no and reported: the script never confirms for the user.
 - `expect`: `panel` with `mode` `push` or `overlay`; `picture` with what the wheel alone does (`pan`, `zoom` or `page`) and `"pan": false` where a drag is not meant to move it; `frame` with the share of its room it must take (`fill`) and the device width its page must be laid out at; `contain` for a box that must keep the wheel; `pinned` for a control that must stay in reach while the box named by `in` scrolls; `visible`. What the plan names and the script cannot try, such as a frame out of view or a box whose content fits, is an error, so no entry passes unread.
 - `--save` writes the report, with each scene's behaviours that work and the names of its controls. `--baseline` compares a later run with it (section 10).
 

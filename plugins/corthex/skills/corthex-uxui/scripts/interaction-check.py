@@ -76,7 +76,8 @@ class MeasureError(Exception):
 
 
 def host_rule(host):
-    """A host as the browser's switches write it: an IPv6 address in brackets."""
+    """A host as the browser's switches write it: in lower case, as an address's host is read, and an IPv6 address in brackets."""
+    host = host.lower()
     return "[%s]" % host if ":" in host and not host.startswith("[") else host
 
 
@@ -243,7 +244,7 @@ class Browser:
             self.close()
             raise MeasureError("Could not reach the browser's DevTools port (%s). If it needs a flag here, such as "
                                "--no-sandbox in a container, pass it with --chrome-arg." % e)
-        except MeasureError:
+        except BaseException:   # a call that failed, or a run told to end while its browser starts: leave nothing behind
             self.close()
             raise
 
@@ -809,8 +810,11 @@ class Scene:
                 raise MeasureError("Nothing to %s at %s" % ("click" if "click" in action else "hover", selector))
             self.mouse("mouseMoved", at[0], at[1])
             if "click" in action:
-                button = action.get("button", "left")
-                self.mouse("mousePressed", at[0], at[1], button=button, buttons=1, clickCount=1)
+                button = action.get("button") or "left"
+                held = {"left": 1, "right": 2, "middle": 4}.get(button)   # what the page reads as the buttons held down
+                if not held:
+                    raise MeasureError("A click's button is left, right or middle: %s" % button)
+                self.mouse("mousePressed", at[0], at[1], button=button, buttons=held, clickCount=1)
                 self.mouse("mouseReleased", at[0], at[1], button=button, clickCount=1)
                 self.clicks += 1
         elif "press" in action:
@@ -1317,7 +1321,7 @@ def read_plan(path):
         if not (typed(scene, name=str, path=str, max_clicks=int) and listed(scene.get("do"), dict)
                 and listed(scene.get("expect"), dict) and listed(scene.get("skip"), str)):
             return False
-        return (all(typed(step, timeout=number, wait=number) for step in scene.get("do") or [])
+        return (all(typed(step, timeout=number, wait=number, button=str) for step in scene.get("do") or [])
                 and all(typed(want, fill=number, device=number) for want in scene.get("expect") or []))
 
     if not (isinstance(plan, dict) and listed(plan.get("scenes"), dict) and listed(plan.get("widths"), int)
@@ -1381,13 +1385,18 @@ def run(opts, program):
                     # starts as a visitor's does and not from what the scene before it left.
                     browser.take("Page.loadEventFired")
                     browser.call("Page.reload")
-                end = time.time() + opts.timeout
-                while not browser.take("Page.loadEventFired") and time.time() < end and not answer.get("errorText"):
-                    browser.pump(0.1)
+                end, arrived = time.time() + opts.timeout, False
+                while not arrived and time.time() < end and not answer.get("errorText"):
+                    arrived = bool(browser.take("Page.loadEventFired"))
+                    if not arrived:
+                        browser.pump(0.1)
                 status = next((e["response"]["status"] for e in browser.take("Network.responseReceived") if e.get("type") == "Document"), 0)
-                if answer.get("errorText") or status >= 400:
-                    failed.append(answer.get("errorText") or "HTTP %d" % status)
-                    scene.add("error", "route-error", "The route did not load: " + failed[-1], spec.get("path") or "")
+                # A page that is still loading is not measured: what would be read is half of it, or the page before it.
+                trouble = answer.get("errorText") or ("HTTP %d" % status if status >= 400 else "") or (
+                    "" if arrived else "it was still loading after %g s: give it longer with --timeout, or see what it waits for" % opts.timeout)
+                if trouble:
+                    failed.append(trouble)
+                    scene.add("error", "route-error", "The route did not load: " + trouble, spec.get("path") or "")
                     report.scenes.append(scene.record)
                     continue
                 loaded += 1

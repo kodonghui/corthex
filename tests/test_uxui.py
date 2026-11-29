@@ -7,6 +7,7 @@ import json
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -241,9 +242,53 @@ class ScriptTextTest(unittest.TestCase):
             self.assertEqual(result.returncode, 2, path)
             self.assertIn(said, json.loads(result.stdout.decode("utf-8"))["error"], path)
 
+    def test_interaction_check_reads_a_host_in_any_case(self):
+        # An address's host is read in lower case, so a host allowed in capitals is that same host.
+        self.assertEqual(load_script(INTERACTION).host_rule("CDN.Example.com"), "cdn.example.com")
+        with tempfile.TemporaryDirectory() as tmp:
+            plan = Path(tmp) / "plan.json"
+            plan.write_text(json.dumps({"scenes": [{"name": "there", "path": "http://cdn.example.com/a"}]}), encoding="utf-8")
+            result = interaction_check("http://127.0.0.1:9/", "--plan", plan, "--allow-host", "CDN.Example.com", "--json",
+                                       "--chrome", sys.executable, home=tmp)
+        self.assertEqual(result.returncode, 2)   # it went on to its browser, which is none here
+        self.assertNotIn("another host", json.loads(result.stdout.decode("utf-8"))["error"])
+
+    @unittest.skipIf(os.name == "nt", "Windows ends a process without telling it")
+    def test_interaction_check_told_to_end_while_its_browser_starts_leaves_nothing(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            home, started, browser = Path(tmp) / "home", Path(tmp) / "started", Path(tmp) / "browser"
+            home.mkdir()
+            # A browser that starts and never opens its DevTools port, as a slow one does for a while.
+            browser.write_text("#!/bin/sh\necho $$ > \"$STARTED\"\nexec sleep 300\n", encoding="utf-8")
+            browser.chmod(0o755)
+            run = subprocess.Popen([sys.executable, str(INTERACTION), "http://127.0.0.1:9/", "--json", "--chrome", str(browser), "--timeout", "120"],
+                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=dict(os.environ, HOME=str(home), STARTED=str(started)))
+            pid = None
+            try:
+                end = time.time() + 60
+                while time.time() < end and not (started.exists() and started.read_text(encoding="ascii").strip()):
+                    time.sleep(0.1)
+                pid = int(started.read_text(encoding="ascii"))
+                time.sleep(0.5)   # the run waits for the browser's port
+                run.terminate()
+                self.assertEqual(run.wait(60), 128 + 15)
+                self.assertEqual(list((home / ".corthex" / "tmp").iterdir()), [], "the run's folder is removed")
+                with self.assertRaises(ProcessLookupError, msg="the browser it started is ended"):
+                    os.kill(pid, 0)
+            finally:
+                if run.poll() is None:
+                    run.kill()
+                    run.wait(30)
+                try:
+                    if pid:
+                        os.kill(pid, signal.SIGKILL)
+                except OSError:
+                    pass
+
     def test_interaction_check_says_when_a_plan_is_not_a_plan(self):
         for text in ("[]", '{"scenes": ["/a"]}', '{"scenes": 5}', '{"scenes": [{"path": ["/a"]}]}', '{"scenes": [{"do": ["click #a"]}]}',
-                     '{"widths": ["1440"]}', '{"scenes": [{"expect": [{"frame": "#f", "fill": "0.8"}]}]}', '{"scenes": [{"skip": ".ad"}]}'):
+                     '{"widths": ["1440"]}', '{"scenes": [{"expect": [{"frame": "#f", "fill": "0.8"}]}]}', '{"scenes": [{"skip": ".ad"}]}',
+                     '{"scenes": [{"do": [{"click": "#a", "button": 2}]}]}'):
             with tempfile.TemporaryDirectory() as tmp:
                 plan = Path(tmp) / "plan.json"
                 plan.write_text(text, encoding="utf-8")
@@ -696,6 +741,61 @@ class InteractionCheckTest(unittest.TestCase):
             </main>""" % "".join("<tr>%s</tr>" % "".join(cell % ("A long value in row %d and column %d" % (row, column)) for column in range(4)) for row in range(8)))
         report, errors, _ = self.on(page)
         self.assertIn("text-cut", [check for check, where in errors], report["issues"])
+
+    def test_a_click_with_another_button_is_that_button_to_the_page(self):
+        page = self.page("buttons.html", """
+            <main style="padding: 24px"><h1>Buttons</h1>
+              <div id="pad" style="width: 200px; height: 120px; background: #dbe7ff"></div><p id="said" hidden>The right button, and only it.</p></main>
+            <script>
+              const pad = document.getElementById("pad");
+              pad.addEventListener("contextmenu", (e) => e.preventDefault());
+              pad.addEventListener("mousedown", (e) => { document.getElementById("said").hidden = !(e.button === 2 && e.buttons === 2); });
+            </script>""")
+        report, errors, _ = self.on(page, {"name": "right", "do": [{"click": "#pad", "button": "right"}], "expect": [{"visible": "#said"}]})
+        self.assertEqual(errors, [], report["issues"])
+        report, errors, _ = self.on(page, {"name": "left", "do": [{"click": "#pad"}], "expect": [{"visible": "#said"}]})
+        self.assertEqual([check for check, where in errors], ["expect-visible"], report["issues"])
+        report, errors, _ = self.on(page, {"name": "no such button", "do": [{"click": "#pad", "button": "side"}]})
+        self.assertEqual([check for check, where in errors], ["not-found"], report["issues"])
+        self.assertIn("left, right or middle", report["issues"][0]["msg"])
+
+    def test_a_page_that_is_still_loading_is_not_measured(self):
+        release = threading.Event()
+
+        class Site(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                try:
+                    if self.path == "/never":   # a part of the page that does not come
+                        release.wait(120)
+                    slow = "<img src='/never' alt=''>" if self.path == "/slow" else ""
+                    body = ("<!doctype html><html lang='en'><head><meta charset='utf-8'><title>Site</title></head><body>"
+                            "<main><h1>Site</h1><p>The text of the page.</p>%s</main></body></html>" % slow).encode("utf-8")
+                    self.send_response(200)
+                    self.send_header("Content-Type", "text/html; charset=utf-8")
+                    self.end_headers()
+                    self.wfile.write(body)
+                except OSError:   # the browser had gone on to the next page
+                    pass
+
+            def log_message(self, *args):
+                pass
+
+        site = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Site)
+        site.daemon_threads = True
+        threading.Thread(target=site.serve_forever, daemon=True).start()
+        try:
+            plan = self.plan({"name": "first", "path": "/"}, {"name": "waits", "path": "/slow"}, {"name": "after", "path": "/"})
+            result = interaction_check("http://127.0.0.1:%d/" % site.server_address[1], "--plan", plan, "--timeout", "12", "--json",
+                                       *self.flags, home=self.home)
+        finally:
+            release.set()
+            site.shutdown()
+            site.server_close()
+        report = json.loads(result.stdout.decode("utf-8"))
+        self.assertNotIn("error", report, report)
+        self.assertEqual([(issue["check"], issue["scene"]) for issue in report["issues"] if issue["level"] == "error"], [("route-error", "waits")], report["issues"])
+        self.assertIn("still loading", next(issue["msg"] for issue in report["issues"] if issue["check"] == "route-error"))
+        self.assertEqual([scene["name"] for scene in report["scenes"]], ["first", "waits", "after"])
 
     def test_page_check_names_the_cut_text_that_nothing_leads_to_and_changes_nothing(self):
         # page-check.js run inside a page, as a browser tool's evaluate call runs it.
