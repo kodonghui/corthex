@@ -325,6 +325,8 @@
     const whole = oneLine(el.textContent);
     if (!whole) continue;
     let way = el.closest(LEADS) ? "control" : "none";
+    // A control inside the cut box that holds its text, such as the link in a list item, leads to the whole of it too.
+    for (const c of el.querySelectorAll(LEADS)) if (oneLine(c.textContent).length * 2 >= whole.length) way = "control";
     for (let e = el; way === "none" && e && e !== document.body; e = e.parentElement) {
       const title = oneLine(e.getAttribute("title"));
       if (title && (title.includes(whole.slice(0, 40)) || whole.includes(title.slice(0, 40)))) way = "title";

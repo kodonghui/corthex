@@ -28,13 +28,16 @@ Use
   python3 interaction-check.py http://localhost:3000/ --baseline before.json  (after it)
   (on Windows, py instead of python3)
 
-Exit code: 0 pass (there may be warnings), 1 fail, 2 could not measure (no browser, a page that did not load)
+Exit code: 0 pass (there may be warnings), 1 fail, 2 could not measure (no browser, or no page that loaded)
 
-The script talks only to the browser it starts, over the loopback interface. The browser may reach only this
-machine and the hosts of the address given and of --allow-host: every other host name fails to resolve, and
-every other request, one to an address written as numbers included, goes to a proxy port on this machine
-that refuses it. So a page's fonts, analytics and other third-party requests go nowhere. Its profile lives in
-a folder of its own under ~/.corthex/tmp, removed at the end. It writes no other file unless --save names one.
+The script talks only to the browser it starts, over the loopback interface. The browser may reach only the
+hosts of the address given and of --allow-host, and this machine when the address is on it: every other host
+name fails to resolve, and every other request, one to an address written as numbers included, goes to a proxy
+port on this machine that refuses it. So a page's fonts, analytics and other third-party requests go nowhere,
+and a plan's paths stay on those hosts. Its profile lives in a folder of its own under ~/.corthex/tmp, removed
+at the end; on Linux the browser's home folder is in there too, so its font cache, certificate store and crash
+reports go with it. The script writes no other file unless --save names one, and that file holds the names of
+the page's controls. While a run lasts, the browser's DevTools port is open to the programs of this machine.
 
 It drives Chromium only, with a mouse. It does not measure Firefox or Safari, touch, a real trackpad pinch
 or a screen reader: walk those by hand (references/interaction.md).
@@ -62,6 +65,7 @@ WIDE = 840            # from this width a panel sits beside the content (Materia
 REFLOW = 320          # the narrowest width a page must still fit (WCAG 1.4.10)
 SMALL_TEXT = 9.0      # text drawn smaller than this many CSS pixels cannot be read
 CTRL = 2              # the Ctrl bit of the DevTools protocol's modifiers
+LOCAL = ("localhost", "127.0.0.1", "[::1]")   # this machine, by the names an address on it has
 ZOOM_NAMES = r"zoom|확대|축소|fit|맞춤|맞추|전체\s*보기|reset|\d+\s*%|^[+＋−–-]$"   # what a zoom button is called
 
 
@@ -190,17 +194,24 @@ class Browser:
         self.events = []
         self.sessions = {}   # frame targets in other processes: target id -> session id
         self.next_id = 0
-        self.proc = self.channel = None
+        self.replies, self.unheard, self.dialogs = {}, set(), []
+        self.proc = self.channel = self.sink = None
         base = os.path.join(os.path.expanduser("~"), ".corthex", "tmp")
         os.makedirs(base, exist_ok=True)
-        self.profile = tempfile.mkdtemp(prefix="interaction-check-", dir=base)
+        self.folder = tempfile.mkdtemp(prefix="interaction-check-", dir=base)
+        self.profile = os.path.join(self.folder, "profile")
         hosts = sorted(hosts)
         # Two fences keep the browser on the hosts it was given. No other host name resolves. And the proxy for every
         # other host, an address written as numbers included, is a loopback port that is bound and never listens, so
         # it refuses each connection before anything leaves this machine. <-loopback> takes away the browser's own
         # rule that this machine's and the link-local addresses skip the proxy; the names after it put back the allowed ones.
-        self.sink = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-        self.sink.bind(("127.0.0.1", 0))
+        try:
+            self.sink = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+            self.sink.bind(("127.0.0.1", 0))
+            env = self._env()
+        except OSError as e:
+            self.close()
+            raise MeasureError("Could not prepare the browser's folder and proxy port (%s)" % e)
         args = [program, "--headless=new", "--remote-debugging-port=0", "--user-data-dir=" + self.profile,
                 "--no-first-run", "--no-default-browser-check", "--disable-background-networking",
                 "--disable-component-update", "--disable-sync", "--disable-default-apps", "--mute-audio",
@@ -210,7 +221,7 @@ class Browser:
                 "--force-webrtc-ip-handling-policy=disable_non_proxied_udp",
                 "--window-size=1280,800"] + list(extra) + ["about:blank"]
         try:
-            self.proc = subprocess.Popen(args, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            self.proc = subprocess.Popen(args, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         except OSError as e:
             self.close()
             raise MeasureError("Could not start the browser: %s (%s)" % (program, e))
@@ -232,6 +243,27 @@ class Browser:
             self.close()
             raise
 
+    def _env(self):
+        """The browser's environment. On Linux and the BSDs a browser writes a font cache, a certificate store and crash
+        reports under the home folder, so it gets a home of its own inside the run's folder, which goes at the end. The
+        user's own fonts and font settings are linked into it, so that text is drawn as in their browser."""
+        env = dict(os.environ)
+        if os.name != "posix" or sys.platform == "darwin":
+            return env
+        real, home = os.path.expanduser("~"), os.path.join(self.folder, "home")
+        data = os.environ.get("XDG_DATA_HOME") or os.path.join(real, ".local", "share")
+        config = os.environ.get("XDG_CONFIG_HOME") or os.path.join(real, ".config")
+        for source, link in ((os.path.join(real, ".fonts"), os.path.join(home, ".fonts")),
+                             (os.path.join(real, ".fonts.conf"), os.path.join(home, ".fonts.conf")),
+                             (os.path.join(data, "fonts"), os.path.join(home, ".local", "share", "fonts")),
+                             (os.path.join(config, "fontconfig"), os.path.join(home, ".config", "fontconfig"))):
+            os.makedirs(os.path.dirname(link), exist_ok=True)
+            if os.path.exists(source):
+                os.symlink(source, link)
+        env.update(HOME=home, XDG_CONFIG_HOME=os.path.join(home, ".config"), XDG_CACHE_HOME=os.path.join(home, ".cache"),
+                   XDG_DATA_HOME=os.path.join(home, ".local", "share"))
+        return env
+
     def _port(self):
         path = os.path.join(self.profile, "DevToolsActivePort")
         end = time.time() + self.timeout
@@ -245,25 +277,40 @@ class Browser:
                 time.sleep(0.1)
         raise OSError("no DevToolsActivePort after %s s" % self.timeout)
 
-    def call(self, method, params=None, session=None):
+    def post(self, method, params=None, session=None):
+        """Sends a command and does not wait for its answer."""
         self.next_id += 1
         message = {"id": self.next_id, "method": method, "params": params or {}}
         if session:
             message["sessionId"] = session
+        self.channel.send(json.dumps(message))
+        return self.next_id
+
+    def call(self, method, params=None, session=None):
         try:
-            self.channel.send(json.dumps(message))
-            while True:
-                data = json.loads(self.channel.recv())
-                if data.get("id") == self.next_id:
-                    if "error" in data:
-                        raise MeasureError("%s: %s" % (method, data["error"].get("message", data["error"])))
-                    return data.get("result", {})
-                self._event(data)
+            mine = self.post(method, params, session)
+            while mine not in self.replies:   # an event read meanwhile may send a command of its own
+                self._event(json.loads(self.channel.recv()))
         except OSError as e:
             raise MeasureError("%s: the browser did not answer (%s)" % (method, e))
+        data = self.replies.pop(mine)
+        if "error" in data:
+            raise MeasureError("%s: %s" % (method, data["error"].get("message", data["error"])))
+        return data.get("result", {})
 
     def _event(self, data):
-        if data.get("method") == "Target.attachedToTarget":
+        if "id" in data:
+            if data["id"] in self.unheard:
+                self.unheard.discard(data["id"])
+            else:
+                self.replies[data["id"]] = data
+        elif data.get("method") == "Page.javascriptDialogOpening":
+            # The browser's own alert, confirm or prompt box stops the page until it is answered. The script closes an
+            # alert and lets the page leave, and answers no to a question: it never confirms for the user.
+            kind = data["params"].get("type", "")
+            self.dialogs.append(kind)
+            self.unheard.add(self.post("Page.handleJavaScriptDialog", {"accept": kind in ("alert", "beforeunload")}))
+        elif data.get("method") == "Target.attachedToTarget":
             self.sessions[data["params"]["targetInfo"]["targetId"]] = data["params"]["sessionId"]
         elif data.get("method") == "Target.detachedFromTarget":
             self.sessions = {t: s for t, s in self.sessions.items() if s != data["params"].get("sessionId")}
@@ -315,10 +362,11 @@ class Browser:
                     self.proc.wait(10)
                 except (OSError, subprocess.TimeoutExpired):
                     pass
-        self.sink.close()
+        if self.sink:
+            self.sink.close()
         for _ in range(20):  # Windows keeps the profile's files locked for a moment after the browser exits
-            shutil.rmtree(self.profile, ignore_errors=True)
-            if not os.path.exists(self.profile):
+            shutil.rmtree(self.folder, ignore_errors=True)   # a link in it goes; what it points to stays
+            if not os.path.exists(self.folder):
                 break
             time.sleep(0.25)
 
@@ -384,9 +432,12 @@ function cutText(el) {
   return !!clamp && clamp !== "none" && el.scrollHeight > el.clientHeight + 1;
 }
 // What leads from a cut text to the whole of it: a control around it, a title, or nothing in the markup.
+const LEADS = "a[href], button, summary, [role=button], [role=link], [role=tab], [role=option], [role=treeitem], [tabindex]:not([tabindex='-1']), [aria-expanded], [aria-describedby], [aria-details]";
 function wayToWhole(el) {
   const text = oneLine(el.textContent);
-  if (el.closest("a[href], button, summary, [role=button], [role=link], [role=tab], [role=option], [role=treeitem], [tabindex]:not([tabindex='-1']), [aria-expanded], [aria-describedby], [aria-details]")) return "control";
+  if (el.closest(LEADS)) return "control";
+  // A control inside the cut box that holds its text, such as the link in a list item, leads to the whole of it too.
+  for (const c of el.querySelectorAll(LEADS)) if (oneLine(c.textContent).length * 2 >= text.length) return "control";
   for (let e = el; e && e !== document.body; e = e.parentElement) {
     const t = oneLine(e.getAttribute("title"));
     if (t && (t.includes(text.slice(0, 40)) || text.includes(t.slice(0, 40)))) return "title";
@@ -432,7 +483,12 @@ function pointIn(el, bare) {
     if (!hit || !(hit === el || el.contains(hit))) continue;
     if (!fallback) fallback = [x, y];
     if (!bare) return [x, y];
-    if (hit === el || (!hit.closest("a, button, input, select, textarea, [draggable=true], [role=button]") && !oneLine(hit.textContent))) return [x, y];
+    // An empty spot: the box itself, or a sheet in it that covers most of it and has no text of its own, so that a drag
+    // from here moves the picture and not a card in it.
+    const own = [...hit.childNodes].some((n) => n.nodeType === 3 && n.data.trim());
+    const hr = hit.getBoundingClientRect();
+    if (hit === el || (!own && hr.width * hr.height >= r.width * r.height * 0.5 &&
+        !hit.closest("a, button, input, select, textarea, [draggable=true], [role=button]"))) return [x, y];
   }
   return fallback;
 }
@@ -527,6 +583,9 @@ DISCOVER = r"""
     const r = layer.getBoundingClientRect();
     if (r.width < 240 || r.height < innerHeight * 0.6) continue;           // a panel, not a menu, a tooltip or a toast
     if (r.width >= innerWidth * 0.95 && css(layer).position === "sticky") continue;
+    // A bare backdrop holds nothing to read or press: it is another layer's scrim, not a panel.
+    if (!oneLine(layer.textContent) && !layer.querySelector("a[href], button, input, select, textarea, iframe, img, svg, canvas, video")) continue;
+    const full = outOfFlow(layer) && r.width >= innerWidth * 0.95 && r.height >= innerHeight * 0.95;
     const side = r.left <= 16 ? "left" : r.right >= innerWidth - 16 ? "right" : "middle";
     const modal = layer.getAttribute("aria-modal") === "true" || (layer.localName === "dialog" && layer.matches(":modal"));
     // What lies under the panel that a person could otherwise read or press: text lines, controls, images and frames
@@ -565,7 +624,7 @@ DISCOVER = r"""
     const close = closeIn(layer);
     const inner = [...layer.querySelectorAll("*")].filter((e) => scrollsY(e) && shown(e));
     if (scrollsY(layer)) inner.unshift(layer);
-    const item = { where: where(layer), box: box(layer), side, modal, scrim, covered: under.length, under: under.slice(0, 3).map(where),
+    const item = { where: where(layer), box: box(layer), side, modal, scrim, full, covered: under.length, under: under.slice(0, 3).map(where),
                    close: close ? where(close) : null, closeName: close ? nameOf(close) : null, scrolls: inner.length > 0 };
     item.i = tag(layer, out.layers);
     if (close) close.setAttribute("data-ic-close", String(item.i));
@@ -657,8 +716,11 @@ class Scene:
 
     def key(self, name):
         codes = {"Escape": 27, "Enter": 13, "Tab": 9, " ": 32, "ArrowDown": 40, "ArrowUp": 38, "ArrowLeft": 37, "ArrowRight": 39}
-        params = {"key": name, "code": "Space" if name == " " else name, "windowsVirtualKeyCode": codes.get(name, 0)}
-        self.b.call("Input.dispatchKeyEvent", dict(params, type="rawKeyDown"))
+        # A key that writes something carries its text: without it Enter is seen by a listener and submits nothing.
+        text = {"Enter": "\r", " ": " "}.get(name) or (name if len(name) == 1 else None)
+        code = "Space" if name == " " else "" if len(name) == 1 else name
+        params = {"key": name, "code": code, "windowsVirtualKeyCode": codes.get(name, ord(name.upper()) if len(name) == 1 and name.isalnum() else 0)}
+        self.b.call("Input.dispatchKeyEvent", dict(params, type="keyDown", text=text) if text else dict(params, type="rawKeyDown"))
         self.b.call("Input.dispatchKeyEvent", dict(params, type="keyUp"))
 
     def settled(self, body, tries=20, **values):
@@ -752,6 +814,7 @@ class Scene:
     def cut(self, items):
         """A text cut with an ellipsis needs a way to the whole of it. Hovering is tried on a few the markup gives none."""
         if not items:
+            self.behaviour("every cut text leads to the whole text", True)
             return
         bare = [(i, c) for i, c in enumerate(items) if c["way"] == "none"]
         tried = shown_on_hover = 0
@@ -794,25 +857,49 @@ class Scene:
 
     # ----- pictures: diagrams, boards, canvases -----
     def picture(self, selector, item, declared=None):
-        level = "error" if declared is not None else "warn"
+        named = declared is not None
+        level = "error" if named else "warn"
         declared = declared or {}
         at = self.point(selector, bare=True)
         if not at:
+            if named:
+                self.add("error", "not-found", "The plan's picture is not on screen to try: add a step that brings it into view", item["where"])
             return
         read = "return measure(one(SEL));"
+        # The event is noted on its way down and read once it has been everywhere, so a handler that stops it from going
+        # on still shows whether it cancelled it.
         self.ev("window.__icWheel = []; if (!window.__icWatch) { window.__icWatch = true; addEventListener('wheel', (e) => {"
-                " window.__icWheel.push({ ctrl: e.ctrlKey, stopped: e.defaultPrevented }); }, { passive: true }); }")
-        shot = lambda: self.b.call("Page.captureScreenshot", {"format": "png", "clip": dict(
-            x=item["box"]["x"], y=item["box"]["y"], width=max(item["box"]["w"], 1), height=max(item["box"]["h"], 1), scale=1)}).get("data")
-        before, image = self.settled(read, SEL=selector), shot()
+                " const seen = { ctrl: e.ctrlKey, stopped: false }; window.__icWheel.push(seen);"
+                " setTimeout(() => { seen.stopped = e.defaultPrevented; }, 0); }, { capture: true, passive: true }); }")
+
+        def shot():
+            clip = self.ev("const r = one(SEL).getBoundingClientRect(); return { x: r.left + scrollX, y: r.top + scrollY,"
+                           " width: Math.max(r.width, 1), height: Math.max(r.height, 1), scale: 1 };", SEL=selector)
+            return self.b.call("Page.captureScreenshot", {"format": "png", "clip": clip}).get("data")
+
+        def rest():
+            """The picture as it is with the pointer at rest on it: what the pointer alone draws, such as a hover mark, is in."""
+            self.mouse("mouseMoved", at[0], at[1])
+            self.wait(0.2)
+            measured = self.settled(read, SEL=selector)
+            return measured, (shot() if drawn else None)
+
+        self.mouse("mouseMoved", at[0], at[1])
         self.wait(0.6)
+        # A picture drawn on one surface, such as a canvas, has no parts to measure: it is compared by what is drawn.
+        drawn = not self.settled(read, SEL=selector)["marks"]
+        before, image = rest()
+        if drawn:
+            self.wait(0.3)
+            if shot() != image:
+                self.report.not_measured.add("A picture that redraws by itself, so a change after a gesture proves nothing (%s)" % item["where"])
+                return
         for _ in range(3):
             self.wheel(at[0], at[1], -120, ctrl=True)
             self.wait(0.05)
         after = self.settled(read, SEL=selector)
         seen = [e for e in self.ev("return window.__icWheel;") if e["ctrl"]]
-        scale = _scale(before, after)
-        zoomed = abs(scale - 1) >= 0.03 or (not before["marks"] and shot() != image and after["outer"] == before["outer"])
+        zoomed = abs(_scale(before, after) - 1) >= 0.03 or (drawn and after["outer"] == before["outer"] and shot() != image)
         stopped = bool(seen) and all(e["stopped"] for e in seen)
         self.behaviour("Ctrl + wheel zooms: " + item["where"], zoomed)
         if not zoomed:
@@ -828,30 +915,31 @@ class Scene:
             self.settled(read, SEL=selector)
         # the wheel alone: boards differ here, so it is reported, and judged only when the plan says what it should do
         self.wait(0.6)
-        before = self.settled(read, SEL=selector)
+        before, image = rest()
         self.wheel(at[0], at[1], 120)
         after = self.settled(read, SEL=selector)
+        dx, dy = _shift(before, after)
         does = ("zooms" if abs(_scale(before, after) - 1) >= 0.03 else
-                "pans" if _shift(before, after) != (0, 0) or (after["sl"], after["st"]) != (before["sl"], before["st"]) else
-                "scrolls the page" if after["outer"] != before["outer"] else "does nothing")
+                "pans" if abs(dx) >= 2 or abs(dy) >= 2 or (after["sl"], after["st"]) != (before["sl"], before["st"]) else
+                "scrolls the page" if (after["outer"], after["pageX"]) != (before["outer"], before["pageX"]) else
+                "moves or zooms" if drawn and shot() != image else "does nothing")
         self.record["behaviours"]["wheel alone: " + item["where"]] = does
         self.ev("const m = MEASURE; const el = one(SEL); el.scrollLeft = m.sl; el.scrollTop = m.st; outer(el).forEach((e, i) => { e.scrollTop = m.outer[i]; }); scrollTo(m.pageX, m.pageY);",
                 SEL=selector, MEASURE=before)
         wanted = {"pan": "pans", "zoom": "zooms", "page": "scrolls the page"}.get(declared.get("wheel"))
-        if wanted and does != wanted:
+        # On one drawn surface a pan and a zoom look the same to the script, so either answers a plan that asks for one.
+        if wanted and does != wanted and not (does == "moves or zooms" and wanted != "scrolls the page"):
             self.add("error", "wheel-plain", "The wheel alone %s over the picture; the plan says it %s" % (does, wanted), item["where"])
         else:
             self.add("info", "wheel-plain", "The wheel alone %s over the picture" % does, item["where"])
         # a drag with the left button
         self.wait(0.2)
-        before = self.settled(read, SEL=selector)
+        before, image = rest()
         self.drag(at[0], at[1], -90, -60)
-        after = self.settled(read, SEL=selector)
+        after, now = rest()
         dx, dy = _shift(before, after)
         by_scroll = (after["sl"] - before["sl"], after["st"] - before["st"])
-        panned = (abs(dx) >= 30 or abs(dy) >= 20) or (abs(by_scroll[0]) >= 30 or abs(by_scroll[1]) >= 20)
-        if not panned and not before["marks"]:
-            panned = shot() != image
+        panned = (abs(dx) >= 30 or abs(dy) >= 20) or (abs(by_scroll[0]) >= 30 or abs(by_scroll[1]) >= 20) or (drawn and now != image)
         self.behaviour("a drag moves: " + item["where"], panned)
         if panned:
             self.drag(at[0] - 90, at[1] - 60, 90, 60)
@@ -994,7 +1082,7 @@ class Scene:
         self.record["controls"] = found["controls"]
         self.record["truncated"] = found["truncated"]
         skipped = lambda sel: bool(skip) and self.ev("const el = one(SEL); return !!el && SKIP.some((s) => { try { return !!el.closest(s); } catch (e) { return false; } });", SEL=sel, SKIP=skip)
-        declared = {}
+        declared = []   # what the plan says of an element: the kind, the plan's entry, where it is and what discovery found it to be
         for want in expect:
             for kind in ("picture", "panel", "frame", "contain", "pinned", "visible"):
                 if kind not in want:
@@ -1014,46 +1102,57 @@ class Scene:
                     if body:
                         self.pinned(selector, body, selector, selector)
                     continue
-                declared[self.ev("const el = one(SEL); el.setAttribute('data-ic-plan', K); return where(el);", SEL=selector, K=kind)] = (kind, want)
+                mark = "%s%d" % (kind, len(declared))   # a mark of its own, so two entries never share an element's selector
+                info = self.ev("const el = one(SEL); el.setAttribute('data-ic-plan', ((el.getAttribute('data-ic-plan') || '') + ' ' + MARK).trim());"
+                               " return { where: where(el), tags: (el.getAttribute('data-ic') || '').split(' ').filter(Boolean) };", SEL=selector, MARK=mark)
+                declared.append({"kind": kind, "want": want, "where": info["where"], "tags": info["tags"], "sel": "[data-ic-plan~='%s']" % mark})
+
+        def wanted(kind, tag):
+            return next((d["want"] for d in declared if d["kind"] == kind and tag in d["tags"]), None)
+
         if "max_clicks" in spec:
             self.behaviour("reached in %d clicks" % spec["max_clicks"], self.clicks <= spec["max_clicks"])
             if self.clicks > spec["max_clicks"]:
                 self.add("error", "task-clicks", "The scene took %d clicks; the plan allows %d" % (self.clicks, spec["max_clicks"]))
         for item in found["layers"]:
+            if item.get("full") and item["where"] not in self.shell:
+                item["scrim"] = True   # a layer a step laid over the whole window takes every press itself
+        for item in found["layers"]:
             sel = "[data-ic~='l%d']" % item["i"]
             if not skipped(sel):
-                self.panel(sel, item, declared.get(item["where"], (None, None))[1] if declared.get(item["where"], ("",))[0] == "panel" else None)
-        for where, (kind, want) in declared.items():
-            if kind == "panel" and where not in [item["where"] for item in found["layers"]]:
-                self.add("error", "not-found", "The plan's panel is not a layer over or beside the page (fixed, a dialog or an aside at least "
-                         "240 px wide and 60% of the screen high)", where)
+                self.panel(sel, item, wanted("panel", "l%d" % item["i"]))
+        # What the plan names and discovery did not take for that kind cannot be tried: say so, so no entry passes unread.
+        missing = {"panel": ("l", "The plan's panel is not a layer over or beside the page (fixed, a dialog or an aside at least 240 px wide "
+                                  "and 60% of the screen high)"),
+                   "frame": ("f", "The plan's frame is not an iframe on screen at least 100 px wide and high: add a step that brings it into view"),
+                   "contain": ("s", "The plan's box does not scroll here, so its end cannot be tried: give the scene content that overflows it")}
+        for entry in declared:
+            letter, text = missing.get(entry["kind"], ("", ""))
+            if letter and not any(tag[0] == letter for tag in entry["tags"]):
+                self.add("error", "not-found", text, entry["where"])
         for item in found["scrollers"]:
             sel = "[data-ic~='s%d']" % item["i"]
             if skipped(sel):
                 continue
-            is_declared = declared.get(item["where"], ("",))[0] == "contain"
+            is_declared = wanted("contain", "s%d" % item["i"]) is not None
             if item["y"] and item["more"] and item["barless"] and not item["cut"]:
                 self.add("warn", "scroll-cue", "The box scrolls and nothing shows it: no scroll bar, and nothing cut by its bottom edge", item["where"])
             if item["y"] and item["canChain"] and not (item["contain"] and not is_declared):
                 self.chain(sel, item, declared=is_declared)
             elif item["y"] and item["contain"]:
                 self.behaviour("keeps the wheel: " + item["where"], True)
-        seen = set()
-        for where, (kind, want) in declared.items():
-            if kind == "picture":
-                seen.add(where)
-                self.picture("[data-ic-plan='picture']" if list(declared.values()).count((kind, want)) == 1 else want["picture"],
-                             {"where": where, "box": self.ev("return box(one(SEL));", SEL=want["picture"])}, declared=want)
+        for entry in declared:
+            if entry["kind"] == "picture":
+                self.picture(entry["sel"], {"where": entry["where"]}, declared=entry["want"])
         for item in found["pictures"]:
             sel = "[data-ic~='p%d']" % item["i"]
-            same = self.ev("const el = one(SEL); return !!el && (!!el.closest('[data-ic-plan=picture]') || !!el.querySelector('[data-ic-plan=picture]'));", SEL=sel)
-            if item["where"] not in seen and not same and not skipped(sel):
+            same = self.ev("const el = one(SEL); return !!el && (!!el.closest(\"[data-ic-plan*='picture']\") || !!el.querySelector(\"[data-ic-plan*='picture']\"));", SEL=sel)
+            if not same and not skipped(sel):
                 self.picture(sel, item)
         for item in found["frames"]:
             sel = "[data-ic~='f%d']" % item["i"]
             if not skipped(sel):
-                want = declared.get(item["where"])
-                self.frame(sel, item, want[1] if want and want[0] == "frame" else None)
+                self.frame(sel, item, wanted("frame", "f%d" % item["i"]))
         self.cut(found["cut"])
         self.escape(found["layers"])
         self.ev("for (const el of document.querySelectorAll('[data-ic], [data-ic-plan], [data-ic-close], [data-ic-body], [data-ic-in], [data-ic-cut]')) {"
@@ -1070,12 +1169,14 @@ def _scale(before, after):
 
 
 def _shift(before, after):
-    """How far the picture's contents moved, in whole pixels: the median over the marks."""
+    """How far the picture's contents moved by themselves, in whole pixels: the median over the marks, less what the page
+    and the boxes around the picture scrolled meanwhile."""
     if not before["marks"] or len(after["marks"]) != len(before["marks"]):
         return (0, 0)
-    xs = sorted(round(a["x"] - b["x"]) for a, b in zip(after["marks"], before["marks"]))
-    ys = sorted(round(a["y"] - b["y"]) for a, b in zip(after["marks"], before["marks"]))
-    return (xs[len(xs) // 2], ys[len(ys) // 2])
+    xs = sorted(a["x"] - b["x"] for a, b in zip(after["marks"], before["marks"]))
+    ys = sorted(a["y"] - b["y"] for a, b in zip(after["marks"], before["marks"]))
+    return (int(round(xs[len(xs) // 2] + after["pageX"] - before["pageX"])),
+            int(round(ys[len(ys) // 2] + sum(after["outer"]) - sum(before["outer"]))))
 
 
 SHELL = r"""
@@ -1129,24 +1230,37 @@ def run(opts, program):
                 plan = json.load(handle)
         except (OSError, ValueError) as e:
             raise MeasureError("Could not read the plan %s (%s)" % (opts.plan, e))
+        if not isinstance(plan, dict) or not all(isinstance(scene, dict) for scene in plan.get("scenes") or []):
+            raise MeasureError("The plan %s is not a JSON object whose scenes are objects" % opts.plan)
     scenes = list(plan.get("scenes") or [{"name": "page"}])
     known = {scene.get("path", "") for scene in scenes}
     for route in opts.route or []:
         if route not in known:
             scenes.append({"name": route, "path": route})
-    hosts = {"localhost", "127.0.0.1", "[::1]"} | {host_rule(host) for host in opts.allow_host or []}
-    if target.hostname:
-        hosts.add(host_rule(target.hostname))
-    for host in sorted(hosts):   # each one goes into the browser's switches, where a comma or a star would allow more
-        if not re.fullmatch(r"[A-Za-z0-9._\-]+|\[[0-9A-Fa-f:.]+\]", host):
+    hosts = {host_rule(host) for host in opts.allow_host or []}
+    mine = host_rule(target.hostname or "")
+    if mine:
+        hosts.add(mine)
+    # A page on this machine may reach this machine under its other names: a local copy often asks its API at one.
+    # A page anywhere else may not, unless the host is allowed: it has no business with what listens here.
+    if target.scheme == "file" or mine in LOCAL or mine.endswith(".localhost"):
+        hosts.update(LOCAL)
+    # Each one goes into the browser's switches, where a comma or a star would allow more, and a leading dot every name under it.
+    for host in sorted(hosts):
+        if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._\-]*|\[[0-9A-Fa-f:.]+\]", host):
             raise MeasureError("Give a host by its exact name or address, in ASCII: %s" % host)
     for scene in scenes:
-        host = urlsplit(urljoin(opts.url, scene.get("path", ""))).hostname
-        if host and host_rule(host) not in hosts:
-            raise MeasureError("The scene %s is on another host (%s): allow it with --allow-host" % (scene.get("name"), host))
+        there = urlsplit(urljoin(opts.url, str(scene.get("path") or "")))
+        # A plan's path stays on the web or on the kind of address given: it opens no file of this machine from a web address.
+        if there.scheme not in ("http", "https", target.scheme):
+            raise MeasureError("The scene %s is at a %s address: a plan's paths open only http and https addresses, "
+                               "or files when the address given is a file" % (scene.get("name"), there.scheme or "?"))
+        if there.hostname and host_rule(there.hostname) not in hosts:
+            raise MeasureError("The scene %s is on another host (%s): allow it with --allow-host" % (scene.get("name"), there.hostname))
     report = Report(opts.url)
     shell = plan.get("shell") or list(SHELL_PARTS)
     browser = Browser(program, hosts, opts.chrome_arg or [], opts.timeout)
+    loaded, failed = 0, []
     try:
         version = browser.call("Browser.getVersion").get("product", "")
         for width in opts.width or plan.get("widths") or [1440]:
@@ -1155,17 +1269,24 @@ def run(opts, program):
             shells = []
             for spec in scenes:
                 scene = Scene(browser, report, spec.get("name") or spec.get("path") or "page", width, opts.settle / 1000.0)
-                address = urljoin(opts.url, spec.get("path", ""))
+                address = urljoin(opts.url, str(spec.get("path") or ""))
                 browser.take("Page.loadEventFired"), browser.take("Runtime.exceptionThrown"), browser.take("Network.responseReceived")
                 answer = browser.call("Page.navigate", {"url": address})
+                if not answer.get("errorText") and not answer.get("loaderId"):
+                    # Only the part after # changed, so the page did not load again. Load it again, so that the scene
+                    # starts as a visitor's does and not from what the scene before it left.
+                    browser.take("Page.loadEventFired")
+                    browser.call("Page.reload")
                 end = time.time() + opts.timeout
                 while not browser.take("Page.loadEventFired") and time.time() < end and not answer.get("errorText"):
                     browser.pump(0.1)
                 status = next((e["response"]["status"] for e in browser.take("Network.responseReceived") if e.get("type") == "Document"), 0)
                 if answer.get("errorText") or status >= 400:
-                    scene.add("error", "route-error", "The route did not load: " + (answer.get("errorText") or "HTTP %d" % status), spec.get("path", ""))
+                    failed.append(answer.get("errorText") or "HTTP %d" % status)
+                    scene.add("error", "route-error", "The route did not load: " + failed[-1], spec.get("path", ""))
                     report.scenes.append(scene.record)
                     continue
+                loaded += 1
                 browser.evaluate("document.fonts && document.fonts.ready ? document.fonts.ready.then(() => true) : true")
                 scene.wait(max(opts.settle / 1000.0, 0.3))
                 try:
@@ -1177,6 +1298,12 @@ def run(opts, program):
                     scene.run(spec)
                 except MeasureError as e:
                     scene.add("error", "not-found", "The scene stopped: %s" % e)
+                for kind in sorted(set(browser.dialogs)):
+                    level = "info" if kind in ("alert", "beforeunload") else "warn"
+                    scene.add(level, "native-dialog", "The page opened the browser's own %s box and the script %s" % (kind, {
+                        "alert": "closed it", "beforeunload": "let the page leave"}.get(kind, "answered no, so what a step asked for may "
+                        "not have happened: reach that state another way, or leave it to the walk by hand")))
+                del browser.dialogs[:]
                 thrown = browser.take("Runtime.exceptionThrown")
                 if thrown:
                     first = thrown[0].get("exceptionDetails", {})
@@ -1184,6 +1311,8 @@ def run(opts, program):
                     scene.add("warn", "page-error", "%d uncaught errors while the scene ran, the first: %s" % (len(thrown), text.splitlines()[0][:160] if text else "?"))
                 report.scenes.append(scene.record)
             _shell(report, shells, width)
+        if not loaded:
+            raise MeasureError("No page loaded: %s" % failed[0])
     finally:
         browser.close()
     if opts.baseline:
@@ -1222,6 +1351,13 @@ def _compare(report, path):
             old = json.load(handle)
     except (OSError, ValueError) as e:
         raise MeasureError("Could not read the baseline %s (%s)" % (path, e))
+    try:
+        _lost(report, old)
+    except (AttributeError, KeyError, TypeError):
+        raise MeasureError("The baseline %s is not a report that --save wrote" % path)
+
+
+def _lost(report, old):
     now = {(s["name"], s["width"]): s for s in report.scenes}
     for scene in old.get("scenes", []):
         key = (scene["name"], scene["width"])

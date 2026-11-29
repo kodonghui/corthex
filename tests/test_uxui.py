@@ -11,6 +11,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -220,11 +221,34 @@ class ScriptTextTest(unittest.TestCase):
 
     def test_interaction_check_takes_hosts_by_their_exact_names(self):
         # A host goes into the browser's switches, where a star or a comma would let the browser reach more.
-        for host in ("*", "fonts.example,*", "a;b", "[::1],x"):
+        # A leading dot would let every name under it past the proxy.
+        for host in ("*", "fonts.example,*", "a;b", "[::1],x", ".example.com"):
             with tempfile.TemporaryDirectory() as tmp:
                 result = interaction_check("http://127.0.0.1:9/", "--allow-host", host, "--json", "--chrome", sys.executable, home=tmp)
             self.assertEqual(result.returncode, 2, host)
             self.assertIn("exact name", json.loads(result.stdout.decode("utf-8"))["error"], host)
+
+    def test_interaction_check_opens_no_file_or_other_host_from_a_plan(self):
+        # A plan comes with the project. From a web address it opens no file of this machine and no host that was not given,
+        # and the browser is never started for one that tries.
+        for path, said in (("file:///etc/hostname", "file address"), ("data:text/html,x", "data address"),
+                           ("//other.example/x", "another host"), ("http://127.0.0.1.other.example/", "another host")):
+            with tempfile.TemporaryDirectory() as tmp:
+                plan = Path(tmp) / "plan.json"
+                plan.write_text(json.dumps({"scenes": [{"name": "elsewhere", "path": path}]}), encoding="utf-8")
+                result = interaction_check("http://127.0.0.1:9/", "--plan", plan, "--json", "--chrome", sys.executable, home=tmp)
+                self.assertEqual(os.listdir(tmp), ["plan.json"], path)
+            self.assertEqual(result.returncode, 2, path)
+            self.assertIn(said, json.loads(result.stdout.decode("utf-8"))["error"], path)
+
+    def test_interaction_check_says_when_a_plan_is_not_a_plan(self):
+        for text in ("[]", '{"scenes": ["/a"]}'):
+            with tempfile.TemporaryDirectory() as tmp:
+                plan = Path(tmp) / "plan.json"
+                plan.write_text(text, encoding="utf-8")
+                result = interaction_check("http://127.0.0.1:9/", "--plan", plan, "--json", "--chrome", sys.executable, home=tmp)
+            self.assertEqual(result.returncode, 2, text)
+            self.assertIn("not a JSON object", json.loads(result.stdout.decode("utf-8"))["error"], text)
 
     def test_media_check_without_ffmpeg(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -414,30 +438,33 @@ class InteractionCheckTest(unittest.TestCase):
         self.assertIn(("warn", "control-gone"), checks)
         code, _, checks = self.measure("interaction-good.html", "--baseline", saved)
         self.assertEqual((code, {check for level, check in checks if level != "info"}), (0, set()))
+        # A baseline that is some other JSON file could not be compared, which is not a pass and not a traceback.
+        other = Path(self.tmp.name) / "other.json"
+        other.write_text(json.dumps({"scenes": [{"title": "not a report"}]}), encoding="utf-8")
+        result = interaction_check(PAGES / "interaction-good.html", "--baseline", other, "--json", *self.flags, home=self.home)
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("not a report", json.loads(result.stdout.decode("utf-8"))["error"])
 
     def test_the_browser_reaches_no_host_it_was_not_given(self):
-        asked = []
+        asked, sites = [], []
 
-        class Other(http.server.BaseHTTPRequestHandler):
+        class Site(http.server.BaseHTTPRequestHandler):
+            """At /, a page that asks the other site for an image, a fetch and a WebSocket. Anything else it is asked is noted."""
+
             def do_GET(self):
-                asked.append(self.path)
-                self.send_response(200)
-                self.send_header("Content-Type", "text/plain")
-                self.send_header("Access-Control-Allow-Origin", "*")
-                self.end_headers()
-                self.wfile.write(b"ok")
-
-            def log_message(self, *args):
-                pass
-
-        class Page(http.server.BaseHTTPRequestHandler):
-            def do_GET(self):
-                there = "127.0.0.2:%d" % other.server_address[1]   # written as numbers, so no name has to resolve
-                body = ("<!doctype html><title>Reach</title><main><h1>Reach</h1><img src='http://%s/img' alt=''>"
+                mine = self.server.server_address
+                if self.path == "/":
+                    there = "%s:%d" % next(site.server_address for site in sites if site.server_address != mine)   # written as numbers, so no name has to resolve
+                    kind, body = "text/html; charset=utf-8", (
+                        "<!doctype html><title>Reach</title><main><h1>Reach</h1><img src='http://%s/img' alt=''>"
                         "<script>fetch('http://%s/fetch').catch(() => {}); try { new WebSocket('ws://%s/ws'); } catch (e) {}</script>"
                         "</main>" % (there, there, there)).encode("utf-8")
+                else:
+                    asked.append((mine[0], self.path))
+                    kind, body = "text/plain", b"ok"
                 self.send_response(200)
-                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Content-Type", kind)
+                self.send_header("Access-Control-Allow-Origin", "*")
                 self.end_headers()
                 self.wfile.write(body)
 
@@ -445,30 +472,86 @@ class InteractionCheckTest(unittest.TestCase):
                 pass
 
         try:
-            other = http.server.ThreadingHTTPServer(("127.0.0.2", 0), Other)
+            sites.append(http.server.ThreadingHTTPServer(("127.0.0.2", 0), Site))
         except OSError as e:   # macOS gives the loopback interface one address
             self.skipTest("no second loopback address here: %s" % e)
-        page = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Page)
+        sites.append(http.server.ThreadingHTTPServer(("127.0.0.1", 0), Site))
         try:
-            for server in (other, page):
-                threading.Thread(target=server.serve_forever, daemon=True).start()
-            address = "http://127.0.0.1:%d/" % page.server_address[1]
-            result = interaction_check(address, "--json", *self.flags, home=self.home)
-            self.assertNotEqual(result.returncode, 2, result.stdout.decode("utf-8", "replace")[-300:])
-            self.assertEqual(asked, [], "a host that was not given was reached")
-            result = interaction_check(address, "--json", "--allow-host", "127.0.0.2", *self.flags, home=self.home)
-            self.assertNotEqual(result.returncode, 2, result.stdout.decode("utf-8", "replace")[-300:])
-            self.assertIn("/img", asked, "the page does ask for it once the host is allowed")
+            for site in sites:
+                threading.Thread(target=site.serve_forever, daemon=True).start()
+            # A page on this machine does not reach another address. And a page at another address, which stands here for
+            # a staging host, does not reach this machine: only the host of the address given is open to it.
+            for page, other in (("127.0.0.1", "127.0.0.2"), ("127.0.0.2", "127.0.0.1")):
+                address = "http://%s:%d/" % next(site.server_address for site in sites if site.server_address[0] == page)
+                del asked[:]
+                result = interaction_check(address, "--json", *self.flags, home=self.home)
+                self.assertNotEqual(result.returncode, 2, result.stdout.decode("utf-8", "replace")[-300:])
+                self.assertEqual([path for host, path in asked if host == other], [], "a page on %s reached %s, which was not given" % (page, other))
+                result = interaction_check(address, "--json", "--allow-host", other, *self.flags, home=self.home)
+                self.assertNotEqual(result.returncode, 2, result.stdout.decode("utf-8", "replace")[-300:])
+                self.assertIn((other, "/img"), asked, "the page on %s does ask %s once the host is allowed" % (page, other))
         finally:
-            for server in (other, page):
-                server.shutdown()
-                server.server_close()
+            for site in sites:
+                site.shutdown()
+                site.server_close()
+
+    def plan(self, *scenes):
+        path = Path(self.tmp.name) / ("plan-%d.json" % len(list(Path(self.tmp.name).glob("plan-*.json"))))
+        path.write_text(json.dumps({"scenes": list(scenes)}), encoding="utf-8")
+        return path
+
+    def test_each_thing_a_plan_names_is_tried_by_itself(self):
+        # Two pictures, and two things said of one of them: the board that answers the hand passes, the still one fails by
+        # itself, and what cannot be tried, a box that does not scroll, is an error and not a silent pass.
+        code, report, _ = self.measure("interaction-plan.html", "--plan", self.plan(
+            {"name": "boards", "expect": [{"picture": "#a", "wheel": "page"}, {"picture": "#b"}, {"contain": "#b"}]}))
+        errors = {(issue["check"], issue["where"]) for issue in report["issues"] if issue["level"] == "error"}
+        self.assertEqual(code, 1)
+        self.assertEqual(errors, {("zoom-missing", "div#b"), ("pan-missing", "div#b"), ("not-found", "div#b")})
+        works = report["scenes"][0]["behaviours"]
+        # The board cancels the wheel event and stops it where it handles it, as zoom libraries do.
+        self.assertTrue(works["Ctrl + wheel zooms: div#a"] and works["a drag moves: div#a"])
+        self.assertEqual(works["wheel alone: div#a"], "scrolls the page", "a page that scrolls is not a picture that pans")
+        # A drawing that only marks where the pointer is neither zooms nor moves.
+        self.assertFalse(works["Ctrl + wheel zooms: canvas#canvas"] or works["a drag moves: canvas#canvas"])
+        # A cut list item whose text is a link leads to the whole text.
+        self.assertTrue(works["every cut text leads to the whole text"])
+
+    def test_a_plan_reaches_states_with_keys_and_never_confirms(self):
+        code, report, checks = self.measure("interaction-plan.html", "--plan", self.plan({
+            "name": "steps", "skip": [".board", "canvas"], "expect": [{"visible": "#done"}],
+            "do": [{"click": "#q"}, {"type": "abc"}, {"press": "Enter"}, {"wait_for": "#done"}, {"click": "#ask"},
+                   {"click": "#open"}, {"wait_for": "#ov"}]}))
+        # Enter submits the form; the browser's own confirm box is answered no and reported; a dialog in a box that covers
+        # the window is a modal with its scrim, not a side panel over the page.
+        self.assertEqual((code, {check for level, check in checks if level == "error"}), (0, set()), report["issues"])
+        self.assertIn(("warn", "native-dialog"), checks)
+        self.assertTrue(report["scenes"][0]["behaviours"]["Escape closes: div#ov"])
+
+    def test_an_address_that_differs_only_after_the_hash_loads_again(self):
+        started = time.time()
+        result = interaction_check((PAGES / "interaction-good.html").as_uri() + "#board", "--json", "--width", "1440", "--width", "1200",
+                                   "--timeout", "40", *self.flags, home=self.home)
+        report = json.loads(result.stdout.decode("utf-8"))
+        self.assertEqual((result.returncode, len(report["scenes"])), (0, 2), report)
+        self.assertLess(time.time() - started, 40, "the second width waited for a load that never came")
+
+    def test_a_page_that_does_not_load_could_not_be_measured(self):
+        result = interaction_check(PAGES / "missing.html", "--json", *self.flags, home=self.home)
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("No page loaded", json.loads(result.stdout.decode("utf-8"))["error"])
 
     def test_it_leaves_the_pages_and_the_home_folder_as_they_were(self):
+        fonts = self.home / ".fonts"
+        fonts.mkdir(exist_ok=True)
+        (fonts / "kept.txt").write_text("the user's own", encoding="utf-8")
         self.measure("interaction-bad.html")
         self.assertEqual({path.name: path.read_bytes() for path in sorted(PAGES.iterdir())}, self.before)
-        self.assertEqual([path.name for path in self.home.iterdir()], [".corthex"])
-        self.assertEqual(list((self.home / ".corthex" / "tmp").iterdir()), [], "the browser's profile is removed at the end")
+        # The browser's own files, such as its font cache and certificate store, stay out of the home folder, and the
+        # user's fonts, which the browser reads through a link, are still there when the run's folder is gone.
+        self.assertEqual(sorted(path.name for path in self.home.iterdir()), [".corthex", ".fonts"])
+        self.assertEqual([path.name for path in fonts.iterdir()], ["kept.txt"])
+        self.assertEqual(list((self.home / ".corthex" / "tmp").iterdir()), [], "the run's folder is removed at the end")
 
 
 if __name__ == "__main__":
