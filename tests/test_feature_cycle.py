@@ -249,7 +249,12 @@ class WaitTest(unittest.TestCase):
         self.assertIn("in each later stage the items of other features that the answers change, defer or remove",
                       read_text(CORE / "changes.md"))
         # A feature that a change adds waits for its turn, since features go one at a time.
-        self.assertIn("goes through its own cycle from 03 in its turn, in the list's order", read_text(CORE / "changes.md"))
+        for rule in ("goes through its own cycle from 03 in its turn", "a feature not yet released at its place in the list's order",
+                     "a released one after the feature under way has passed its release gate"):
+            with self.subTest(rule=rule):
+                self.assertIn(rule, read_text(CORE / "changes.md"))
+        # While the stage waits, the to-do lists no checkpoint of it to show yet.
+        self.assertIn("`show` for the stage's checkpoint once the to-do lists one", section(self.nexus, "## Take up a pass or a withdrawal"))
         # The entry skill keeps one copy of the NEXUS question, with its condition, in Work in NEXUS.
         entry = read_text(SKILLS / "corthex" / "SKILL.md")
         self.assertEqual(entry.count("ask once to put it there"), 1)

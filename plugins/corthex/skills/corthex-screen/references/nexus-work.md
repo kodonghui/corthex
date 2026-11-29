@@ -134,7 +134,7 @@ A stage whose checkpoint the user has delegated, as the `corthex` skill's stage 
 
 ## Take up a pass or a withdrawal
 
-A session that can send reads the to-do first at each of two moments: when a turn starts while its stage waits for a pass, and before each merge of stage work. It runs `todo PROJECT --session SESSION --json`, without `--if-due` whatever the turn's message says, since a pass or a withdrawal in NEXUS shows only in a fresh read, and `show` for the stage's checkpoint.
+A session that can send reads the to-do first at each of two moments: when a turn starts while its stage waits for a pass, and before each merge of stage work. It runs `todo PROJECT --session SESSION --json`, without `--if-due` whatever the turn's message says, since a pass or a withdrawal in NEXUS shows only in a fresh read, and `show` for the stage's checkpoint once the to-do lists one.
 
 - **Passed.** Record the pass as Record the work and its checkpoint says, then start the work that waited for it, and say in one line what comes next.
 - **Withdrawn**, before or after the pass was recorded: stop the work that started on it and go back to the stage, as the `corthex` skill's change procedure says under A pass withdrawn, and correct the stage record as Record the work and its checkpoint says.
