@@ -1,4 +1,4 @@
-"""Checks the corthex-uxui skill's scripts: media-check.py on made-up clips, page-check.js as text, interaction-check.py on made-up pages."""
+"""Checks the corthex-uxui skill's scripts: media-check.py on made-up clips, page-check.js as text and on a made-up page, interaction-check.py on made-up pages."""
 
 import ast
 import http.server
@@ -696,6 +696,37 @@ class InteractionCheckTest(unittest.TestCase):
             </main>""" % "".join("<tr>%s</tr>" % "".join(cell % ("A long value in row %d and column %d" % (row, column)) for column in range(4)) for row in range(8)))
         report, errors, _ = self.on(page)
         self.assertIn("text-cut", [check for check, where in errors], report["issues"])
+
+    def test_page_check_names_the_cut_text_that_nothing_leads_to_and_changes_nothing(self):
+        # page-check.js run inside a page, as a browser tool's evaluate call runs it.
+        cut = "white-space: nowrap; overflow: hidden; text-overflow: ellipsis"
+        cell = "<td style='max-width: 90px; %s'>A long value in row %%d and column %%d</td>" % cut
+        page = self.page("page-check.html", """
+            <main style="padding: 24px"><h1>Table</h1>
+              <div tabindex="0" style="width: 420px; height: 160px; overflow: auto"><table><tbody>%s</tbody></table></div>
+              <div id="tab" tabindex="0" style="width: 160px; %s">A single long title that this box, which takes the focus, cuts off</div>
+              <ul style="width: 220px; list-style: none; padding: 0"><li style="%s"><a href="#doc">A long title that the list item cuts off at its edge</a></li></ul>
+              <p id="plain" style="width: 160px; %s">Plain text that is cut off with nothing that leads to the whole of it</p>
+            </main>""" % ("".join("<tr>%s</tr>" % "".join(cell % (row, column) for column in range(4)) for row in range(8)), cut, cut, cut))
+        module = load_script(INTERACTION)
+        with mock.patch.dict(os.environ, {"HOME": str(self.home), "USERPROFILE": str(self.home)}):
+            browser = module.Browser(module.find_browser(), {"localhost"}, [flag.split("=", 1)[1] for flag in self.flags], 30)
+        try:
+            browser.call("Page.navigate", {"url": page.as_uri()})
+            for _ in range(100):
+                if browser.evaluate("location.protocol + document.readyState") == "file:complete":
+                    break
+                browser.pump(0.2)
+            before = browser.evaluate("document.documentElement.outerHTML")
+            report = browser.evaluate(read_text(PAGE))
+            self.assertEqual(browser.evaluate("document.documentElement.outerHTML"), before)
+        finally:
+            browser.close()
+        found = [issue["where"] for issue in report["issues"] if issue["check"] == "text-ellipsis" and issue["level"] == "error"]
+        # Each cell of the table, which only its scroll region's tabindex is around, and the plain paragraph. Not the box
+        # that takes the focus itself, and not the list item around its link.
+        self.assertEqual(len([where for where in found if "td" in where]), 32, found)
+        self.assertEqual([where for where in found if "td" not in where], ["p#plain"], found)
 
     def test_a_box_the_plan_says_keeps_the_wheel_is_judged_when_nothing_behind_it_scrolls(self):
         box = "<div id='box' style='height: 200px; overflow: auto; border: 1px solid #888%s'><p>Lines</p><div style='height: 900px'></div></div>"
