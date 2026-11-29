@@ -45,7 +45,7 @@ CORTHEX가 어떻게 짜여 있고 왜 그렇게 했는지 설명합니다. 파�
 │   │       ├── corthex-study/           스터디 문서: 질문 하나를 조사하고 실행해 페이지와 기록으로 남김
 │   │       └── corthex-uxui/            화면·모션·영상을 만드는 법
 │   │           ├── references/          용어, 값, 영상, 점검과 그 출처
-│   │           └── scripts/             읽기만 하는 점검 둘: 페이지 안의 page-check.js, FFmpeg를 쓰는 media-check.py
+│   │           └── scripts/             점검 셋: 페이지 안의 page-check.js와 FFmpeg를 쓰는 media-check.py는 읽기만 하고, interaction-check.py는 브라우저에서 페이지를 써 봄
 │   ├── corthex-memory/                  세션 문맥과 C1 훅
 │   │   ├── .claude-plugin/plugin.json   Claude Code용 매니페스트
 │   │   ├── .codex-plugin/plugin.json    Codex용 매니페스트, 루트 plugin.json은 없음
@@ -296,10 +296,10 @@ Windows 폴더는 기본 생성 모드로 부모의 권한을 상속합니다. P
 
 | 검사 | 명령 | 범위 |
 | --- | --- | --- |
-| 저장소 검사 | `python -m unittest discover -s tests -v` | 매니페스트와 마켓플레이스, 스킬 형식, 단계 계약, 체크포인트에 답하는 쪽, 작업자 규칙, 검증 런북, 단계가 읽는 글의 양, 기억 훅과 그 스크립트, 허브 스크립트와 페이지와 보내기, `corthex-uxui`의 스크립트(FFmpeg가 있으면 만든 영상으로), 진입점 스킬의 용어 점검, `corthex-diagram`의 문법과 린트, 개념 그림 스크립트와 HNSW 검색을 실제로 돌려 맞춘 예시, `corthex-study`의 비밀값·자료·게시·예산·기록·표준 용어·주장 태그 규칙, `hub.py`, 설명서 링크와 번역 짝, 비밀값과 개인 정보 |
+| 저장소 검사 | `python -m unittest discover -s tests -v` | 매니페스트와 마켓플레이스, 스킬 형식, 단계 계약, 체크포인트에 답하는 쪽, 작업자 규칙, 검증 런북, 단계가 읽는 글의 양, 기억 훅과 그 스크립트, 허브 스크립트와 페이지와 보내기, `corthex-uxui`의 스크립트(미디어 점검은 FFmpeg가 있으면 만든 영상으로, 페이지 점검과 상호작용 점검은 Chromium 계열 브라우저가 있으면 만든 페이지로), 진입점 스킬의 용어 점검, `corthex-diagram`의 문법과 린트, 개념 그림 스크립트와 HNSW 검색을 실제로 돌려 맞춘 예시, `corthex-study`의 비밀값·자료·게시·예산·기록·표준 용어·주장 태그 규칙, `hub.py`, 설명서 링크와 번역 짝, 비밀값과 개인 정보 |
 | Claude Code 검증 | `claude plugin validate --strict .` 다음 플러그인마다 `claude plugin validate --strict plugins/<플러그인>` | 마켓플레이스와 플러그인에 대한 Claude Code 자체 스키마 |
 
-CI는 리뷰 준비가 된 모든 풀 리퀘스트와 `main`에 올라오는 모든 push에서 저장소 검사와 허브 검사를 Linux, Windows, macOS에서, Claude Code 검증을 Linux에서 돌립니다. Windows Python 3.8에서 전체 시험이 작업당 한 시간 제한에 닿아서, 운영체제와 Python 조합마다 저장소 검사를 세 작업으로 나누고 시험을 세 개마다 하나씩 맡깁니다. Linux와 Windows에는 FFmpeg를 설치해 미디어 점검을 만든 영상으로 돌리고, macOS에서는 그 검사를 건너뜁니다. 기억 훅도 Claude Code와 Codex로 돌립니다. Linux와 macOS에서, 그리고 Windows에서 Git Bash가 있을 때, PowerShell 7만 있을 때, Windows PowerShell 5.1만 있을 때를 로컬 가짜 모델 API로 돌립니다. 초안 풀 리퀘스트는 push마다 결과를 더 빨리 받도록 Linux 작업만 돌립니다. 이때 마지막 작업은 `main`이 요구하는 `all-checks`가 아니라 `linux-checks`로 보고되며, 초안을 리뷰 준비로 바꾸면 전부 돌립니다.
+CI는 리뷰 준비가 된 모든 풀 리퀘스트와 `main`에 올라오는 모든 push에서 저장소 검사와 허브 검사를 Linux, Windows, macOS에서, Claude Code 검증을 Linux에서 돌립니다. Windows Python 3.8에서 전체 시험이 작업당 한 시간 제한에 닿아서, 운영체제와 Python 조합마다 저장소 검사를 세 작업으로 나누고 시험을 세 개마다 하나씩 맡깁니다. Linux와 Windows에는 FFmpeg를 설치해 미디어 점검을 만든 영상으로 돌리고, macOS에서는 그 검사를 건너뜁니다. 페이지 점검과 상호작용 점검의 브라우저 시험은 모든 운영체제에서 러너에 있는 Chrome으로 돌리고, 브라우저가 없거나 뜨지 않으면 실패합니다. 기억 훅도 Claude Code와 Codex로 돌립니다. Linux와 macOS에서, 그리고 Windows에서 Git Bash가 있을 때, PowerShell 7만 있을 때, Windows PowerShell 5.1만 있을 때를 로컬 가짜 모델 API로 돌립니다. 초안 풀 리퀘스트는 push마다 결과를 더 빨리 받도록 Linux 작업만 돌립니다. 이때 마지막 작업은 `main`이 요구하는 `all-checks`가 아니라 `linux-checks`로 보고되며, 초안을 리뷰 준비로 바꾸면 전부 돌립니다.
 
 ## 앞으로
 

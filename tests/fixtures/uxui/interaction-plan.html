@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Plan</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  body { margin: 0; font: 16px/1.5 sans-serif; }
+  main { max-width: 900px; margin: 0 auto; padding: 24px; }
+  .board { position: relative; width: 640px; height: 320px; overflow: hidden; border: 1px solid #888; margin: 16px 0; touch-action: none; }
+  .sheet { position: absolute; left: 0; top: 0; width: 1200px; height: 800px; transform-origin: 0 0; }
+  .card { position: absolute; width: 120px; height: 60px; background: #dbe7ff; border: 1px solid #5577cc; }
+  canvas { display: block; border: 1px solid #888; margin: 16px 0; }
+  ul { list-style: none; padding: 0; width: 220px; }
+  li.cut { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #done, #deleted, #ov { display: none; }
+  #ov { position: fixed; inset: 0; background: rgba(0, 0, 0, .45); }
+  #ov [role=dialog] { width: 420px; margin: 80px auto; padding: 24px; background: #fff; }
+  .tall { height: 1400px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Plan</h1>
+  <form id="find"><label>Find <input id="q" name="q"></label></form>
+  <p id="done">Found.</p>
+  <p><button id="ask" type="button">Delete</button> <button id="open" type="button">Details</button></p>
+  <p id="deleted">Deleted.</p>
+
+  <!-- A board that answers the hand and stops the wheel event where it handles it, as zoom libraries do. -->
+  <div class="board" id="a"><div class="sheet">
+    <div class="card" style="left: 40px; top: 40px"></div><div class="card" style="left: 260px; top: 150px"></div>
+    <div class="card" style="left: 480px; top: 60px"></div><div class="card" style="left: 700px; top: 400px"></div>
+  </div></div>
+
+  <!-- A board that does nothing. -->
+  <div class="board" id="b"><div class="sheet">
+    <div class="card" style="left: 60px; top: 50px"></div><div class="card" style="left: 300px; top: 170px"></div>
+    <div class="card" style="left: 500px; top: 40px"></div>
+  </div></div>
+
+  <!-- A drawing on one surface that only marks where the pointer is. -->
+  <canvas id="canvas" width="600" height="320"></canvas>
+
+  <ul><li class="cut"><a href="#doc">A long title that the list item cuts off with an ellipsis at its edge</a></li></ul>
+  <div class="tall"></div>
+</main>
+
+<div id="ov"><div role="dialog" aria-modal="true" aria-labelledby="ov-title">
+  <h2 id="ov-title">Details</h2><p>Everything about it.</p><button id="ov-close" type="button">Close</button>
+</div></div>
+
+<script>
+  document.getElementById("find").addEventListener("submit", (e) => { e.preventDefault(); document.getElementById("done").style.display = "block"; });
+  document.getElementById("ask").addEventListener("click", () => { if (confirm("Delete it?")) document.getElementById("deleted").style.display = "block"; });
+  const ov = document.getElementById("ov");
+  document.getElementById("open").addEventListener("click", () => { ov.style.display = "block"; });
+  document.getElementById("ov-close").addEventListener("click", () => { ov.style.display = "none"; });
+  addEventListener("keydown", (e) => { if (e.key === "Escape") ov.style.display = "none"; });
+
+  const board = document.getElementById("a"), sheet = board.firstElementChild;
+  let scale = 1, x = 0, y = 0, from = null;
+  const draw = () => { sheet.style.transform = "translate(" + x + "px, " + y + "px) scale(" + scale + ")"; };
+  board.addEventListener("wheel", (e) => {
+    if (!e.ctrlKey) return;                      // the wheel alone is left to the page
+    e.preventDefault(); e.stopImmediatePropagation();
+    scale = Math.min(4, Math.max(0.25, scale * (e.deltaY < 0 ? 1.1 : 1 / 1.1))); draw();
+  }, { passive: false });
+  board.addEventListener("mousedown", (e) => { if (e.button === 0) from = [e.clientX - x, e.clientY - y]; });
+  addEventListener("mousemove", (e) => { if (from) { x = e.clientX - from[0]; y = e.clientY - from[1]; draw(); } });
+  addEventListener("mouseup", () => { from = null; });
+
+  const canvas = document.getElementById("canvas"), pen = canvas.getContext("2d");
+  const paint = (px, py) => {
+    pen.fillStyle = "#fff"; pen.fillRect(0, 0, 600, 320);
+    pen.fillStyle = "#5577cc"; pen.fillRect(80, 60, 160, 90); pen.fillRect(340, 170, 160, 90);
+    if (px !== undefined) { pen.fillStyle = "#c33"; pen.fillRect(px - 4, py - 4, 8, 8); }
+  };
+  paint();
+  canvas.addEventListener("mousemove", (e) => { const r = canvas.getBoundingClientRect(); paint(e.clientX - r.left, e.clientY - r.top); });
+</script>
+</body>
+</html>

@@ -1,6 +1,6 @@
 ---
 name: corthex-uxui
-description: Craft for screens, motion and video. Use when making or reworking a web or app screen, a landing page, a dashboard or a mockup, when setting the timing and curves of UI motion such as a button, menu or modal, when making a motion graphic or explainer video built as HTML and rendered to MP4, or when deciding what each slide should draw. Turns vague design words into named parts and numbers, and measures line breaks (including Korean), contrast, target size, flashes and loudness before showing the result. Not for code unrelated to screens or for diagrams inside a document.
+description: Craft for screens, motion and video. Use when making or reworking a web or app screen, a landing page, a dashboard or a mockup, when setting the timing and curves of UI motion such as a button, menu or modal, when making a motion graphic or explainer video built as HTML and rendered to MP4, or when deciding what each slide should draw. Also use when deciding or checking how a screen answers the wheel, a drag and the keyboard, such as scrolling, side panels, zoom and pan of diagrams, preview frames and cut text. Turns vague design words into named parts and numbers, and measures line breaks (including Korean), contrast, target size, interaction, flashes and loudness before showing the result. Not for code unrelated to screens or for diagrams inside a document.
 license: Apache-2.0
 metadata:
   author: kodonghui
@@ -52,6 +52,7 @@ Rewrite the request in the form below and build from that sentence. When the dir
 
 ### 4. Build
 
+- Screens: name each region's surface kind (picture viewer, side panel, document, list, dialog, preview frame) and give it that kind's behaviours from [interaction.md](references/interaction.md): what the wheel, Ctrl + wheel, a drag and Escape do, what scrolls, and what stays in place.
 - Screens: give each control its eight states (default, hover, pressed, focus, disabled, loading, selected and error), and give the screen its empty, loading and error states, with any others its screen definition lists. A loading state keeps the loaded layout, so nothing moves when the data arrives. For Korean text, set `word-break: keep-all` and `overflow-wrap: break-word`.
 - UI motion: cut or shorten what people see dozens of times a day. Animate only `transform` and `opacity`. Under `prefers-reduced-motion`, drop changes of position and size and keep changes of opacity and colour.
 - Video: build each scene in HTML so that **the same time t always gives the same frame**. Use no clock time, network, random numbers without a seed or motion outside the timeline. Engines and version pinning are in [tools.md](references/tools.md).
@@ -59,11 +60,12 @@ Rewrite the request in the form below and build from that sentence. When the dir
 
 ### 5. Check: [checklist.md](references/checklist.md)
 
-Measure on a real render before showing anything. Always measure these four where they apply, and pick the rest from checklist.md.
+Measure on a real render before showing anything. Always measure these five where they apply, and pick the rest from checklist.md.
 
 | Check | Pass | How |
 | --- | --- | --- |
 | Line breaks | No word split at a line end, no overflow, no sideways scrolling of the page; Korean blocks have keep-all. At the project's widths, else 320, 390, 768 and 1440 `[default]` | `scripts/page-check.js` |
+| Interaction | A layer keeps the wheel at its end; a side panel pushes the content or has a scrim; its close control stays in reach; a picture zooms with Ctrl + wheel and moves with a drag; a preview frame is readable; cut text leads to the whole text; every route wears the same shell | `scripts/interaction-check.py` with a plan, then a walk by hand by someone who did not build the screen |
 | Flashes | No more than three flashes in any one second, general and red flashes counted apart. Above that, check the flashing area with an analysis tool | `scripts/media-check.py`, then look once more |
 | Contrast | Text 4.5:1; large text (18 pt ≈ 24 px, or 14 pt ≈ 18.7 px bold) 3:1; control borders, states and essential graphics 3:1 against their neighbours | page-check for text; borders and text over images by hand |
 | Loudness | Online and presentation video −14 LUFS ±1 with the true peak below −1 dBTP; broadcast by its own rule | `scripts/media-check.py` |
@@ -80,6 +82,9 @@ Measure on a real render before showing anything. Always measure these four wher
 | Accelerating curve (ease-in) in UI | Only for exits that leave the screen completely |
 | Spring bounce | 0.1–0.2 in product UI; 0.3–0.4 only for one moment of emphasis in a video |
 | Target size | 24 px is the floor; aim for 44 pt on iOS and 48 dp on Android |
+| Side panel | From 840 px wide it stands beside the content, which shrinks; under that it is a modal over a scrim |
+| The wheel over a diagram or board | Ctrl or ⌘ + wheel zooms it, and never the page with it. The wheel alone moves it when it fills its panel or the window, and is left to the page when the picture sits in a page that scrolls |
+| Text too long for its box | The box grows or the text wraps; when it is cut, a press or focus leads to the whole text, and a `title` is never the only way |
 | Sound of a video | Understandable without sound, with captions; the sound is chosen once for the whole video. Music the person gave you, or music with a clear license, comes first; sound synthesised in code only after a person has listened and approved |
 | Video review | P0–P2 notes instead of scores, and every P0 fixed. The two human gates stay: the scene table is approved, and a person watches and listens after the render |
 | Aspect ratio and fps | Talks and YouTube 16:9 (1920×1080), short vertical video 9:16 (1080×1920). One fps per video: 30, or 60 for fast motion |
@@ -96,7 +101,8 @@ Measure on a real render before showing anything. Always measure these four wher
 | Time, curves and springs of UI motion, and its continuity; speed, frames and beats of video | [motion-values.md](references/motion-values.md) |
 | The video brief, gates, scene table, same t same frame, sound, output, slides | [video.md](references/video.md) |
 | Engines, libraries, an optional skill for promotional demos, version pinning and licenses | [tools.md](references/tools.md) |
-| Every check, and how to run the two scripts | [checklist.md](references/checklist.md) |
+| What each kind of surface does when used, scrolling, zoom and pan, cut text, one shell, mockups to press, the hand walk, the label test | [interaction.md](references/interaction.md) |
+| Every check, and how to run the three scripts | [checklist.md](references/checklist.md) |
 | Sources, where they disagree, and why each default was chosen | [sources.md](references/sources.md) |
 
-The two scripts only read. `scripts/page-check.js` runs inside the page under test and changes nothing on it. `scripts/media-check.py` needs Python 3.8 or later and FFmpeg, and changes no file.
+Two scripts only read. `scripts/page-check.js` runs inside the page under test and changes nothing on it. `scripts/media-check.py` needs Python 3.8 or later and FFmpeg, and changes no file. `scripts/interaction-check.py` uses the page: it needs Python 3.8 or later and a Chromium browser, clicks and scrolls what its plan names, and is run on a local or staging copy, never on production.

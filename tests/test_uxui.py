@@ -1,14 +1,18 @@
-"""Checks the corthex-uxui skill's two scripts: media-check.py on made-up clips, page-check.js as text."""
+"""Checks the corthex-uxui skill's scripts: media-check.py on made-up clips, page-check.js as text and on a made-up page, interaction-check.py on made-up pages."""
 
 import ast
+import http.server
 import importlib.util
 import json
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
+import threading
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -18,6 +22,8 @@ from _common import PLUGINS, read_text
 SKILL = PLUGINS / "corthex" / "skills" / "corthex-uxui"
 MEDIA = SKILL / "scripts" / "media-check.py"
 PAGE = SKILL / "scripts" / "page-check.js"
+INTERACTION = SKILL / "scripts" / "interaction-check.py"
+PAGES = Path(__file__).resolve().parent / "fixtures" / "uxui"
 CHECKLIST = SKILL / "references" / "checklist.md"
 FFMPEG, FFPROBE = shutil.which("ffmpeg"), shutil.which("ffprobe")
 WHITE, BLACK, RED, GREY = (255, 255, 255), (0, 0, 0), (255, 0, 0), (127, 127, 127)
@@ -32,11 +38,26 @@ PAGE_WRITES = re.compile(
 )
 
 
-def load_media_check():
-    spec = importlib.util.spec_from_file_location("corthex_media_check", MEDIA)
+def load_script(path):
+    spec = importlib.util.spec_from_file_location("corthex_" + path.stem.replace("-", "_"), path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
+
+
+def load_media_check():
+    return load_script(MEDIA)
+
+
+def imports(path):
+    """The top-level modules a Python script imports."""
+    imported = set()
+    for node in ast.walk(ast.parse(read_text(path))):
+        if isinstance(node, ast.Import):
+            imported.update(alias.name.split(".")[0] for alias in node.names)
+        elif isinstance(node, ast.ImportFrom):
+            imported.add(node.module.split(".")[0])
+    return imported
 
 
 def emitted(text):
@@ -47,6 +68,11 @@ def emitted(text):
     return names
 
 
+def reported(text):
+    """The check names a script reports through a method: the quoted name that follows the level in each .add() call."""
+    return set(re.findall(r"""\.add\(\s*[^,\n]+,\s*"([a-z][a-z-]*)\"""", text))
+
+
 def documented(heading):
     """The check names that checklist.md lists under one script's heading."""
     text = read_text(CHECKLIST)
@@ -55,6 +81,15 @@ def documented(heading):
     part = text[start:] if end == -1 else text[start:end]
     line = next(line for line in part.splitlines() if line.startswith("- **Check names**"))
     return set(re.findall(r"`([a-z][a-z-]*)`", line))
+
+
+def interaction_check(*args, home=None):
+    """Runs interaction-check.py; a file given first is opened by its file address. With `home`, its profile folder goes there."""
+    args = [arg.as_uri() if index == 0 and isinstance(arg, Path) else str(arg) for index, arg in enumerate(args)]
+    env = dict(os.environ)
+    if home:
+        env["HOME"] = env["USERPROFILE"] = str(home)
+    return subprocess.run([sys.executable, str(INTERACTION)] + args, capture_output=True, timeout=600, env=env)
 
 
 def media_check(*args):
@@ -93,19 +128,19 @@ class ScriptTextTest(unittest.TestCase):
     def test_media_check_parses_as_python_3_8(self):
         ast.parse(read_text(MEDIA), feature_version=(3, 8))
 
+    def test_interaction_check_parses_as_python_3_8(self):
+        ast.parse(read_text(INTERACTION), feature_version=(3, 8))
+
     @unittest.skipUnless(hasattr(sys, "stdlib_module_names"), "needs Python 3.10 or later")
-    def test_media_check_imports_only_the_standard_library(self):
-        imported = set()
-        for node in ast.walk(ast.parse(read_text(MEDIA))):
-            if isinstance(node, ast.Import):
-                imported.update(alias.name.split(".")[0] for alias in node.names)
-            elif isinstance(node, ast.ImportFrom):
-                imported.add(node.module.split(".")[0])
-        self.assertLessEqual(imported, set(sys.stdlib_module_names))
+    def test_the_python_scripts_import_only_the_standard_library(self):
+        for script in (MEDIA, INTERACTION):
+            with self.subTest(script=script.name):
+                self.assertLessEqual(imports(script), set(sys.stdlib_module_names))
 
     def test_check_names_are_documented(self):
         self.assertEqual(emitted(read_text(PAGE)), documented("### page-check.js"))
         self.assertEqual(emitted(read_text(MEDIA)), documented("### media-check.py"))
+        self.assertEqual(reported(read_text(INTERACTION)), documented("### interaction-check.py"))
 
     def test_loudness_targets_are_documented(self):
         text = read_text(CHECKLIST)
@@ -122,23 +157,180 @@ class ScriptTextTest(unittest.TestCase):
         result = subprocess.run(["node", "--check", str(PAGE)], capture_output=True, timeout=60)
         self.assertEqual(result.returncode, 0, result.stderr.decode("utf-8", "replace"))
 
-    def test_media_check_takes_programs_from_absolute_folders_only(self):
-        find_program = load_media_check().find_program
-        name = "ffmpeg.exe" if os.name == "nt" else "ffmpeg"
-        here = os.getcwd()
+    def test_the_scripts_take_programs_from_absolute_folders_only(self):
+        for script, base in ((MEDIA, "ffmpeg"), (INTERACTION, "chromium")):
+            find_program = load_script(script).find_program
+            name = base + ".exe" if os.name == "nt" else base
+            here = os.getcwd()
+            with self.subTest(script=script.name), tempfile.TemporaryDirectory() as tmp:
+                program = Path(tmp) / name
+                program.write_text("", encoding="utf-8")
+                program.chmod(0o755)
+                os.chdir(tmp)
+                try:
+                    with mock.patch.dict(os.environ, {"PATH": os.pathsep.join([".", ""])}):
+                        self.assertIsNone(find_program(base), "a program in the current folder")
+                    with mock.patch.dict(os.environ, {"PATH": tmp}):
+                        self.assertEqual(find_program(base), str(program))
+                    self.assertEqual(find_program(str(program)), str(program))
+                finally:
+                    os.chdir(here)
+
+    def test_interaction_check_finds_its_browser_by_the_path_given_or_on_path(self):
+        find_browser = load_script(INTERACTION).find_browser
+        name = "chromium.exe" if os.name == "nt" else "chromium"
         with tempfile.TemporaryDirectory() as tmp:
             program = Path(tmp) / name
             program.write_text("", encoding="utf-8")
             program.chmod(0o755)
-            os.chdir(tmp)
+            missing = str(Path(tmp) / "no-browser")
+            with mock.patch.dict(os.environ, {"PATH": "", "CHROME_PATH": ""}):
+                self.assertIsNone(find_browser())
+                self.assertEqual(find_browser(str(program)), str(program))
+            with mock.patch.dict(os.environ, {"PATH": "", "CHROME_PATH": str(program)}):
+                self.assertEqual(find_browser(), str(program))
+                self.assertIsNone(find_browser(missing), "a path given is never replaced by another browser")
+            with mock.patch.dict(os.environ, {"PATH": tmp, "CHROME_PATH": ""}):
+                self.assertEqual(find_browser(), str(program))
+
+    def test_interaction_check_without_a_browser(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            result = interaction_check(PAGES / "interaction-good.html", "--chrome", Path(tmp) / "no-browser", home=tmp)
+            self.assertEqual(result.returncode, 2)
+            self.assertIn("needs a Chromium browser", result.stderr.decode("utf-8", "replace"))
+            self.assertEqual(list(Path(tmp).iterdir()), [], "nothing is written before a browser is found")
+
+    def test_interaction_check_opens_web_pages_and_local_files_only(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            result = interaction_check("ftp://example.invalid/", "--json", "--chrome", sys.executable, home=tmp)
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("http, https or file", json.loads(result.stdout.decode("utf-8"))["error"])
+
+    def test_interaction_check_talks_to_its_own_browser_only(self):
+        text = read_text(INTERACTION)
+        # The script's own connections go to the loopback interface, and the browser resolves no host it was not given.
+        calls = re.findall(r"^.*\b(?:urlopen|build_opener|create_connection)\(.*$", text, re.M)
+        self.assertEqual(len(calls), 2, calls)
+        for call in calls:
+            self.assertIn("127.0.0.1", call)
+        self.assertNotIn("urlopen", text, "urlopen would send the request through a proxy named in the environment")
+        self.assertIn("build_opener(ProxyHandler({}))", text)
+        self.assertIn("--host-resolver-rules=MAP * ~NOTFOUND", text)
+        self.assertIn('"--proxy-server=http://127.0.0.1:%d" % self.sink.getsockname()[1]', text)
+        self.assertIn('"--proxy-bypass-list=<-loopback>;"', text)
+        self.assertIn("--remote-debugging-port=0", text)
+
+    def test_interaction_check_keeps_its_browser_out_of_the_keychain(self):
+        # A browser asks the system's keychain or keyring for the key of its cookies. The profile is thrown away, so it
+        # is told to do without: nothing is written there, and no box of the system's holds the first web page.
+        self.assertIn('"--password-store=basic", "--use-mock-keychain"', read_text(INTERACTION))
+
+    def test_interaction_check_takes_hosts_by_their_exact_names(self):
+        # A host goes into the browser's switches, where a star or a comma would let the browser reach more.
+        # A leading dot would let every name under it past the proxy.
+        for host in ("*", "fonts.example,*", "a;b", "[::1],x", ".example.com"):
+            with tempfile.TemporaryDirectory() as tmp:
+                result = interaction_check("http://127.0.0.1:9/", "--allow-host", host, "--json", "--chrome", sys.executable, home=tmp)
+            self.assertEqual(result.returncode, 2, host)
+            self.assertIn("exact name", json.loads(result.stdout.decode("utf-8"))["error"], host)
+
+    def test_interaction_check_opens_no_file_or_other_host_from_a_plan(self):
+        # A plan comes with the project. From a web address it opens no file of this machine and no host that was not given,
+        # and the browser is never started for one that tries.
+        for path, said in (("file:///etc/hostname", "file address"), ("data:text/html,x", "data address"),
+                           ("//other.example/x", "another host"), ("http://127.0.0.1.other.example/", "another host")):
+            with tempfile.TemporaryDirectory() as tmp:
+                plan = Path(tmp) / "plan.json"
+                plan.write_text(json.dumps({"scenes": [{"name": "elsewhere", "path": path}]}), encoding="utf-8")
+                result = interaction_check("http://127.0.0.1:9/", "--plan", plan, "--json", "--chrome", sys.executable, home=tmp)
+                self.assertEqual(os.listdir(tmp), ["plan.json"], path)
+            self.assertEqual(result.returncode, 2, path)
+            self.assertIn(said, json.loads(result.stdout.decode("utf-8"))["error"], path)
+
+    def test_interaction_check_reads_a_host_in_any_case(self):
+        # An address's host is read in lower case, so a host allowed in capitals is that same host.
+        self.assertEqual(load_script(INTERACTION).host_rule("CDN.Example.com"), "cdn.example.com")
+        with tempfile.TemporaryDirectory() as tmp:
+            plan = Path(tmp) / "plan.json"
+            plan.write_text(json.dumps({"scenes": [{"name": "there", "path": "http://cdn.example.com/a"}]}), encoding="utf-8")
+            result = interaction_check("http://127.0.0.1:9/", "--plan", plan, "--allow-host", "CDN.Example.com", "--json",
+                                       "--chrome", sys.executable, home=tmp)
+        self.assertEqual(result.returncode, 2)   # it went on to its browser, which is none here
+        self.assertNotIn("another host", json.loads(result.stdout.decode("utf-8"))["error"])
+
+    @unittest.skipIf(os.name == "nt", "Windows ends a process without telling it")
+    def test_interaction_check_told_to_end_while_its_browser_starts_leaves_nothing(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            home, started, browser = Path(tmp) / "home", Path(tmp) / "started", Path(tmp) / "browser"
+            home.mkdir()
+            # A browser that starts and never opens its DevTools port, as a slow one does for a while.
+            browser.write_text("#!/bin/sh\necho $$ > \"$STARTED\"\nexec sleep 300\n", encoding="utf-8")
+            browser.chmod(0o755)
+            run = subprocess.Popen([sys.executable, str(INTERACTION), "http://127.0.0.1:9/", "--json", "--chrome", str(browser), "--timeout", "120"],
+                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=dict(os.environ, HOME=str(home), STARTED=str(started)))
+            pid = None
             try:
-                with mock.patch.dict(os.environ, {"PATH": os.pathsep.join([".", ""])}):
-                    self.assertIsNone(find_program("ffmpeg"), "a program in the current folder")
-                with mock.patch.dict(os.environ, {"PATH": tmp}):
-                    self.assertEqual(find_program("ffmpeg"), str(program))
-                self.assertEqual(find_program(str(program)), str(program))
+                end = time.time() + 60
+                while time.time() < end and not (started.exists() and started.read_text(encoding="ascii").strip()):
+                    time.sleep(0.1)
+                pid = int(started.read_text(encoding="ascii"))
+                time.sleep(0.5)   # the run waits for the browser's port
+                run.terminate()
+                self.assertEqual(run.wait(60), 128 + 15)
+                self.assertEqual(list((home / ".corthex" / "tmp").iterdir()), [], "the run's folder is removed")
+                with self.assertRaises(ProcessLookupError, msg="the browser it started is ended"):
+                    os.kill(pid, 0)
             finally:
-                os.chdir(here)
+                if run.poll() is None:
+                    run.kill()
+                    run.wait(30)
+                try:
+                    if pid:
+                        os.kill(pid, signal.SIGKILL)
+                except OSError:
+                    pass
+
+    def test_interaction_check_says_when_a_plan_is_not_a_plan(self):
+        for text in ("[]", '{"scenes": ["/a"]}', '{"scenes": 5}', '{"scenes": [{"path": ["/a"]}]}', '{"scenes": [{"do": ["click #a"]}]}',
+                     '{"widths": ["1440"]}', '{"scenes": [{"expect": [{"frame": "#f", "fill": "0.8"}]}]}', '{"scenes": [{"skip": ".ad"}]}',
+                     '{"scenes": [{"do": [{"click": "#a", "button": 2}]}]}',
+                     # a value that would stop the run halfway: null where a number is read, a key that is no text
+                     '{"scenes": [{"max_clicks": null}]}', '{"scenes": [{"do": [{"wait": null}]}]}', '{"scenes": [{"do": [{"press": 5}]}]}',
+                     '{"scenes": [{"do": [{"wait_for": "#a", "timeout": null}]}]}', '{"scenes": [{"max_clicks": true}]}',
+                     '{"scenes": [{"expect": [{"picture": "#a", "wheel": ["pan"]}]}]}', '{"scenes": [{"expect": [{"picture": "#a", "pan": "no"}]}]}'):
+            with tempfile.TemporaryDirectory() as tmp:
+                plan = Path(tmp) / "plan.json"
+                plan.write_text(text, encoding="utf-8")
+                result = interaction_check("http://127.0.0.1:9/", "--plan", plan, "--json", "--chrome", sys.executable, home=tmp)
+            self.assertEqual(result.returncode, 2, text)
+            self.assertIn("not a JSON object", json.loads(result.stdout.decode("utf-8"))["error"], text)
+
+    def test_interaction_check_that_cannot_make_its_folder_could_not_measure(self):
+        # Where ~/.corthex cannot hold the run's folder, here because a file has that name, the run could not measure: it
+        # is not a failed check, and it ends in no traceback.
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / ".corthex").write_text("not a folder", encoding="utf-8")
+            result = interaction_check(PAGES / "interaction-good.html", "--json", "--chrome", sys.executable, home=tmp)
+            self.assertEqual(os.listdir(tmp), [".corthex"])
+        self.assertEqual(result.returncode, 2, result.stderr)
+        self.assertIn("Could not make the run's folder", json.loads(result.stdout.decode("utf-8"))["error"])
+        self.assertNotIn(b"Traceback", result.stderr)
+
+    def test_interaction_check_says_before_it_starts_that_a_report_cannot_be_saved(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            result = interaction_check("http://127.0.0.1:9/", "--save", Path(tmp) / "no-such-folder" / "before.json", "--json",
+                                       "--chrome", sys.executable, home=tmp)
+            self.assertEqual(os.listdir(tmp), [])
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("--save", json.loads(result.stdout.decode("utf-8"))["error"])
+
+    def test_interaction_check_reads_its_baseline_before_it_starts(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            result = interaction_check("http://127.0.0.1:9/", "--baseline", Path(tmp) / "no-such-report.json", "--json",
+                                       "--chrome", sys.executable, home=tmp)
+            self.assertEqual(os.listdir(tmp), [])
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("baseline", json.loads(result.stdout.decode("utf-8"))["error"])
 
     def test_media_check_without_ffmpeg(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -234,6 +426,750 @@ class MediaCheckTest(unittest.TestCase):
         result = media_check(*(sorted(self.base.iterdir()) + ["--json"]))
         self.assertEqual(len(json.loads(result.stdout.decode("utf-8"))), len(before))
         self.assertEqual(listing(), before)
+
+
+# CI sets this where a browser is installed: there a browser that is missing or does not start fails these tests, so a
+# lane cannot pass without having run them.
+NEEDS_BROWSER = os.environ.get("CORTHEX_TESTS_NEED_BROWSER") == "1"
+
+
+@unittest.skipUnless(NEEDS_BROWSER or load_script(INTERACTION).find_browser(), "no Chromium browser on PATH or in CHROME_PATH")
+class InteractionCheckTest(unittest.TestCase):
+    """interaction-check.py on three made-up pages: one that answers the hand, one that does not, and one on an older layout."""
+
+    @classmethod
+    def setUpClass(cls):
+        if not load_script(INTERACTION).find_browser():
+            raise AssertionError("CORTHEX_TESTS_NEED_BROWSER is set and no Chromium browser is on PATH or in CHROME_PATH")
+        cls.tmp = tempfile.TemporaryDirectory()
+        cls.home = Path(cls.tmp.name) / "home"
+        cls.home.mkdir()
+        if os.name == "nt":
+            # Chrome on Windows asks the system where a user's application data is, and the system answers from
+            # USERPROFILE. Where that folder is missing, Chrome does not open its DevTools port: it says that remote
+            # debugging needs a data folder that is not the default one. A real home there always has it.
+            (cls.home / "AppData" / "Local").mkdir(parents=True)
+        cls.before = {path.name: path.read_bytes() for path in sorted(PAGES.iterdir())}
+        cls.flags = []
+        first = interaction_check(PAGES / "interaction-good.html", "--json", home=cls.home)
+        if first.returncode == 2:   # a browser in a container starts only without its sandbox
+            cls.flags = ["--chrome-arg=--no-sandbox"]
+            first = interaction_check(PAGES / "interaction-good.html", "--json", *cls.flags, home=cls.home)
+        if first.returncode == 2:
+            cls.tmp.cleanup()
+            said = "the browser did not start here: " + first.stdout.decode("utf-8", "replace")[-300:]
+            raise AssertionError(said) if NEEDS_BROWSER else unittest.SkipTest(said)
+        cls.good = json.loads(first.stdout.decode("utf-8"))
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.tmp.cleanup()
+
+    def measure(self, page, *args):
+        result = interaction_check(PAGES / page, "--json", *(list(args) + self.flags), home=self.home)
+        report = json.loads(result.stdout.decode("utf-8"))
+        return result.returncode, report, {(issue["level"], issue["check"]) for issue in report.get("issues", ())}
+
+    def test_a_page_that_answers_the_hand_passes(self):
+        self.assertTrue(self.good["pass"])
+        self.assertEqual((self.good["counts"]["error"], self.good["counts"]["warn"]), (0, 0), self.good["issues"])
+        behaviours = self.good["scenes"][0]["behaviours"]
+        for name in ("Ctrl + wheel zooms: div#board", "a drag moves: div#board", "zoom buttons: div#board",
+                     "close stays in reach: aside#panel", "keeps the wheel: aside#panel",
+                     "leaves the content beside it in view: aside#panel"):
+            with self.subTest(behaviour=name):
+                self.assertIs(behaviours.get(name), True)
+        self.assertEqual(behaviours["wheel alone: div#board"], "pans")
+
+    def test_what_goes_wrong_is_named(self):
+        code, report, checks = self.measure("interaction-bad.html")
+        self.assertEqual(code, 1)
+        for check in (("error", "panel-covers"), ("error", "close-away"), ("error", "scroll-chain"), ("error", "frame-narrow"),
+                      ("error", "text-cut"), ("warn", "zoom-missing"), ("warn", "pan-missing"), ("warn", "scroll-cue"),
+                      ("warn", "frame-small")):
+            with self.subTest(check=check):
+                self.assertIn(check, checks)
+        chained = {issue["where"] for issue in report["issues"] if issue["check"] == "scroll-chain"}
+        self.assertEqual(chained, {"aside#panel", "iframe#preview"}, "the panel and the frame, each at its end")
+        self.assertEqual(report["scenes"][0]["truncated"], 1)
+
+    def test_a_panel_over_a_narrow_screen_is_not_an_error(self):
+        code, report, checks = self.measure("interaction-bad.html", "--width", "390")
+        self.assertIn(("info", "panel-covers"), checks)
+        self.assertNotIn(("error", "panel-covers"), checks)
+
+    def test_a_plan_makes_a_missing_behaviour_an_error(self):
+        plan = Path(self.tmp.name) / "plan.json"
+        plan.write_text(json.dumps({"scenes": [{"name": "board", "expect": [
+            {"picture": "#board", "wheel": "pan"}, {"panel": "#panel", "mode": "push"}, {"frame": "#preview", "fill": 0.8},
+            {"visible": "#nothing"}]}]}), encoding="utf-8")
+        code, report, checks = self.measure("interaction-bad.html", "--plan", plan)
+        self.assertEqual(code, 1)
+        for check in (("error", "zoom-missing"), ("error", "pan-missing"), ("error", "frame-small"), ("error", "panel-covers"),
+                      ("error", "not-found")):
+            with self.subTest(check=check):
+                self.assertIn(check, checks)
+        self.assertNotIn(("warn", "zoom-missing"), checks, "the picture the plan names is measured once")
+
+    def test_every_route_wears_the_same_shell(self):
+        code, report, checks = self.measure("interaction-good.html", "--route", "interaction-old.html", "--route", "no-such-page.html")
+        self.assertEqual(code, 1)
+        differs = [issue for issue in report["issues"] if issue["check"] == "shell-differs"]
+        self.assertEqual({issue["scene"] for issue in differs}, {"interaction-old.html"})
+        self.assertTrue(any("height (80, not 56)" in issue["msg"] for issue in differs), differs)
+        self.assertTrue(any(issue["where"].startswith("main") and "top edge" in issue["msg"] for issue in differs), differs)
+        self.assertEqual([issue["scene"] for issue in report["issues"] if issue["check"] == "route-error"], ["no-such-page.html"])
+
+    def test_a_rework_that_loses_a_behaviour_fails(self):
+        saved = Path(self.tmp.name) / "before.json"
+        code, _, _ = self.measure("interaction-good.html", "--save", saved)
+        self.assertEqual(code, 0)
+        code, report, checks = self.measure("interaction-bad.html", "--baseline", saved)
+        self.assertEqual(code, 1)
+        lost = [issue["msg"] for issue in report["issues"] if issue["check"] == "behaviour-lost"]
+        for name in ("Ctrl + wheel zooms: div#board", "a drag moves: div#board", "close stays in reach: aside#panel"):
+            with self.subTest(behaviour=name):
+                self.assertTrue(any(name in msg for msg in lost), lost)
+        self.assertIn(("warn", "control-gone"), checks)
+        code, _, checks = self.measure("interaction-good.html", "--baseline", saved)
+        self.assertEqual((code, {check for level, check in checks if level != "info"}), (0, set()))
+        # A baseline that is some other JSON file could not be compared, which is not a pass and not a traceback.
+        other = Path(self.tmp.name) / "other.json"
+        other.write_text(json.dumps({"scenes": [{"title": "not a report"}]}), encoding="utf-8")
+        result = interaction_check(PAGES / "interaction-good.html", "--baseline", other, "--json", *self.flags, home=self.home)
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("not a report", json.loads(result.stdout.decode("utf-8"))["error"])
+
+    def test_the_browser_reaches_no_host_it_was_not_given(self):
+        asked, sites = [], []
+
+        class Site(http.server.BaseHTTPRequestHandler):
+            """At /, a page that asks the other site for an image, a fetch and a WebSocket. Anything else it is asked is noted."""
+
+            def do_GET(self):
+                mine = self.server.server_address
+                if self.path == "/":
+                    there = "%s:%d" % next(site.server_address for site in sites if site.server_address != mine)   # written as numbers, so no name has to resolve
+                    kind, body = "text/html; charset=utf-8", (
+                        "<!doctype html><title>Reach</title><main><h1>Reach</h1><img src='http://%s/img' alt=''>"
+                        "<script>fetch('http://%s/fetch').catch(() => {}); try { new WebSocket('ws://%s/ws'); } catch (e) {}</script>"
+                        "</main>" % (there, there, there)).encode("utf-8")
+                else:
+                    asked.append((mine[0], self.path))
+                    kind, body = "text/plain", b"ok"
+                self.send_response(200)
+                self.send_header("Content-Type", kind)
+                self.send_header("Access-Control-Allow-Origin", "*")
+                self.end_headers()
+                self.wfile.write(body)
+
+            def log_message(self, *args):
+                pass
+
+        try:
+            sites.append(http.server.ThreadingHTTPServer(("127.0.0.2", 0), Site))
+        except OSError as e:   # macOS gives the loopback interface one address
+            self.skipTest("no second loopback address here: %s" % e)
+        sites.append(http.server.ThreadingHTTPServer(("127.0.0.1", 0), Site))
+        try:
+            for site in sites:
+                threading.Thread(target=site.serve_forever, daemon=True).start()
+            # A page on this machine does not reach another address. And a page at another address, which stands here for
+            # a staging host, does not reach this machine: only the host of the address given is open to it.
+            for page, other in (("127.0.0.1", "127.0.0.2"), ("127.0.0.2", "127.0.0.1")):
+                address = "http://%s:%d/" % next(site.server_address for site in sites if site.server_address[0] == page)
+                del asked[:]
+                result = interaction_check(address, "--json", *self.flags, home=self.home)
+                self.assertNotEqual(result.returncode, 2, result.stdout.decode("utf-8", "replace")[-300:])
+                self.assertEqual([path for host, path in asked if host == other], [], "a page on %s reached %s, which was not given" % (page, other))
+                result = interaction_check(address, "--json", "--allow-host", other, *self.flags, home=self.home)
+                self.assertNotEqual(result.returncode, 2, result.stdout.decode("utf-8", "replace")[-300:])
+                self.assertIn((other, "/img"), asked, "the page on %s does ask %s once the host is allowed" % (page, other))
+        finally:
+            for site in sites:
+                site.shutdown()
+                site.server_close()
+
+    def plan(self, *scenes):
+        path = Path(self.tmp.name) / ("plan-%d.json" % len(list(Path(self.tmp.name).glob("plan-*.json"))))
+        path.write_text(json.dumps({"scenes": list(scenes)}), encoding="utf-8")
+        return path
+
+    def test_each_thing_a_plan_names_is_tried_by_itself(self):
+        # Two pictures, and two things said of one of them: the board that answers the hand passes, the still one fails by
+        # itself, and what cannot be tried, a box that does not scroll, is an error and not a silent pass.
+        code, report, _ = self.measure("interaction-plan.html", "--plan", self.plan(
+            {"name": "boards", "expect": [{"picture": "#a", "wheel": "page"}, {"picture": "#b"}, {"contain": "#b"}]}))
+        errors = {(issue["check"], issue["where"]) for issue in report["issues"] if issue["level"] == "error"}
+        self.assertEqual(code, 1)
+        self.assertEqual(errors, {("zoom-missing", "div#b"), ("pan-missing", "div#b"), ("not-found", "div#b")})
+        works = report["scenes"][0]["behaviours"]
+        # The board cancels the wheel event and stops it where it handles it, as zoom libraries do.
+        self.assertTrue(works["Ctrl + wheel zooms: div#a"] and works["a drag moves: div#a"])
+        self.assertEqual(works["wheel alone: div#a"], "scrolls the page", "a page that scrolls is not a picture that pans")
+        # A drawing that only marks where the pointer is neither zooms nor moves.
+        self.assertFalse(works["Ctrl + wheel zooms: canvas#canvas"] or works["a drag moves: canvas#canvas"])
+        # A cut list item whose text is a link leads to the whole text.
+        self.assertTrue(works["every cut text leads to the whole text"])
+
+    def test_a_plan_reaches_states_with_keys_and_never_confirms(self):
+        code, report, checks = self.measure("interaction-plan.html", "--plan", self.plan({
+            "name": "steps", "skip": [".board", "canvas"], "expect": [{"visible": "#done"}],
+            "do": [{"click": "#q"}, {"type": "abc"}, {"press": "\u00df"}, {"press": "Enter"}, {"wait_for": "#done"}, {"click": "#ask"},
+                   {"click": "#open"}, {"wait_for": "#ov"}]}))
+        # Enter submits the form, after a key whose capital is two letters, which is typed like any other; the browser's own
+        # confirm box is answered no and reported; a dialog in a box that covers the window is a modal with its scrim, not a
+        # side panel over the page.
+        self.assertEqual((code, {check for level, check in checks if level == "error"}), (0, set()), report["issues"])
+        self.assertIn(("warn", "native-dialog"), checks)
+        self.assertTrue(report["scenes"][0]["behaviours"]["Escape closes: div#ov"])
+
+    def test_an_address_that_differs_only_after_the_hash_loads_again(self):
+        started = time.time()
+        result = interaction_check((PAGES / "interaction-good.html").as_uri() + "#board", "--json", "--width", "1440", "--width", "1200",
+                                   "--timeout", "40", *self.flags, home=self.home)
+        report = json.loads(result.stdout.decode("utf-8"))
+        self.assertEqual((result.returncode, len(report["scenes"])), (0, 2), report)
+        self.assertLess(time.time() - started, 40, "the second width waited for a load that never came")
+
+    def test_a_page_that_does_not_load_could_not_be_measured(self):
+        result = interaction_check(PAGES / "missing.html", "--json", *self.flags, home=self.home)
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("No page loaded", json.loads(result.stdout.decode("utf-8"))["error"])
+
+    def test_it_leaves_the_pages_and_the_home_folder_as_they_were(self):
+        fonts = self.home / ".fonts"
+        fonts.mkdir(exist_ok=True)
+        (fonts / "kept.txt").write_text("the user's own", encoding="utf-8")
+        self.measure("interaction-bad.html")
+        self.assertEqual({path.name: path.read_bytes() for path in sorted(PAGES.iterdir())}, self.before)
+        # The browser's own files, such as its font cache and certificate store, stay out of the home folder, and the
+        # user's fonts, which the browser reads through a link, are still there when the run's folder is gone. This
+        # measures the browser on Linux, where it takes its home from the environment, and on Windows, where the
+        # system's answer for a user's application data follows USERPROFILE: the folder the test made there stays
+        # empty. On macOS the browser does not take its home from the environment, so there the list shows only what
+        # the script wrote.
+        made = ["AppData"] if os.name == "nt" else []
+        self.assertEqual(sorted(path.name for path in self.home.iterdir()), [".corthex", ".fonts"] + made)
+        if made:
+            self.assertEqual(sorted(str(path.relative_to(self.home)) for path in (self.home / "AppData").rglob("*")),
+                             [os.path.join("AppData", "Local")])
+        self.assertEqual([path.name for path in fonts.iterdir()], ["kept.txt"])
+        self.assertEqual(list((self.home / ".corthex" / "tmp").iterdir()), [], "the run's folder is removed at the end")
+
+    def page(self, name, body):
+        """A made-up page of one test's own, in the tests' temporary folder."""
+        path = Path(self.tmp.name) / name
+        path.write_text("<!doctype html><html lang='en'><head><meta charset='utf-8'><title>%s</title></head>"
+                        "<body style='margin:0; font: 16px/1.5 sans-serif'>%s</body></html>" % (name, body), encoding="utf-8")
+        return path
+
+    def on(self, page, *scenes):
+        """The report of a run on a page, its errors as (check, where), and the behaviours of its first scene."""
+        args = ["--plan", self.plan(*scenes)] if scenes else []
+        result = interaction_check(page, "--json", *(args + self.flags), home=self.home)
+        report = json.loads(result.stdout.decode("utf-8"))
+        self.assertNotIn("error", report, report)
+        errors = [(issue["check"], issue["where"]) for issue in report["issues"] if issue["level"] == "error"]
+        return report, errors, report["scenes"][0]["behaviours"]
+
+    def test_layers_that_share_a_close_control_are_tried_once_and_do_not_stop_the_scene(self):
+        page = self.page("shared.html", """
+            <main style="padding: 24px"><h1>Drawer</h1><p>The page under it.</p><div style="height: 1600px"></div></main>
+            <div id="wrap" style="position: fixed; inset: 0; background: rgba(0, 0, 0, .4)">
+              <aside id="drawer" style="position: fixed; top: 0; right: 0; bottom: 0; width: 360px; overflow: auto; background: #fff">
+                <button id="x" type="button">Close</button><p>Details</p><div style="height: 2000px"></div>
+              </aside>
+            </div>""")
+        report, errors, _ = self.on(page)
+        self.assertEqual([error for error in errors if error[0] == "close-away"], [("close-away", "button#x")], report["issues"])
+        self.assertNotIn("not-found", [check for check, where in errors], report["issues"])
+
+    def test_a_picture_in_a_fixed_panel_does_not_pan_when_the_page_scrolls_behind_it(self):
+        cards = "".join("<div style='position: absolute; left: %dpx; top: %dpx; width: 120px; height: 60px; background: #dbe7ff'></div>" % at
+                        for at in ((40, 40), (260, 150), (480, 60)))
+        page = self.page("fixed.html", """
+            <main style="padding: 24px; margin-right: 720px"><h1>Board</h1><p>A long page.</p><div style="height: 3000px"></div></main>
+            <div id="side" style="position: fixed; top: 0; right: 0; width: 700px; height: 100%%; background: #fff">
+              <div id="c" style="position: relative; width: 640px; height: 320px; overflow: hidden; border: 1px solid #888; touch-action: none">
+                <div style="position: absolute; left: 0; top: 0; width: 1200px; height: 800px">%s</div>
+              </div>
+            </div>""" % cards)
+        report, errors, behaviours = self.on(page, {"name": "side", "expect": [{"picture": "#c", "wheel": "page"}]})
+        self.assertEqual(behaviours["wheel alone: div#c"], "scrolls the page", report["issues"])
+        self.assertNotIn("wheel-plain", [check for check, where in errors], report["issues"])
+
+    def test_each_pinned_control_is_tried_in_its_own_scroll_box(self):
+        page = self.page("pinned.html", """
+            <main style="padding: 24px"><h1>Two boxes</h1>
+              <div id="one" style="height: 200px; overflow: auto; border: 1px solid #888">
+                <button id="c1" type="button" style="position: sticky; top: 0">Close one</button><div style="height: 900px"></div></div>
+              <div id="two" style="height: 200px; overflow: auto; border: 1px solid #888">
+                <button id="c2" type="button">Close two</button><div style="height: 900px"></div></div>
+            </main>""")
+        report, errors, behaviours = self.on(page, {"name": "boxes", "expect": [{"pinned": "#c1"}, {"pinned": "#c2"}]})
+        self.assertEqual((behaviours["close stays in reach: #c1"], behaviours["close stays in reach: #c2"]), (True, False), report["issues"])
+        self.assertEqual([where for check, where in errors if check == "close-away"], ["#c2"])
+        # An entry that cannot be tried is an error, not a pass: a box named with a slip, and a control nothing scrolls around.
+        _, errors, _ = self.on(page, {"name": "slips", "expect": [{"pinned": "#c1", "in": "#won"}, {"pinned": "h1"}]})
+        self.assertEqual(sorted(errors), [("not-found", "#c1"), ("not-found", "h1")])
+
+    def test_a_panel_over_the_page_is_found_whatever_the_page_is_laid_in(self):
+        panel = """<aside id="panel" style="position: fixed; top: 0; right: 0; bottom: 0; width: 360px; background: #fff">
+                     <button type="button">Close</button><p>Details of the thing</p></aside>"""
+        # The page inside a fixed box that fills the window, as an app's root often is.
+        page = self.page("root.html", """
+            <div id="app" style="position: fixed; inset: 0; overflow: auto">
+              <main style="padding: 24px"><h1>Orders</h1>
+                <p>%s</p></main>%s
+            </div>""" % ("A line of the page that runs under the panel on the right. " * 6, panel))
+        report, errors, _ = self.on(page)
+        self.assertIn(("panel-covers", "aside#panel"), errors, report["issues"])
+        # A board laid over the whole window: it is what the panel covers, not the panel's scrim.
+        page = self.page("stage.html", """
+            <svg id="board" role="img" aria-label="Board" style="position: absolute; inset: 0; width: 100%%; height: 100%%">
+              <rect x="80" y="80" width="160" height="90" fill="#dbe7ff"></rect><rect x="1200" y="300" width="160" height="90" fill="#dbe7ff"></rect>
+            </svg>%s""" % panel)
+        report, errors, _ = self.on(page)
+        self.assertIn(("panel-covers", "aside#panel"), errors, report["issues"])
+
+    def test_a_link_whose_name_only_holds_the_word_close_is_not_a_close_control(self):
+        page = self.page("closed.html", """
+            <nav style="position: fixed; left: 0; top: 0; bottom: 0; width: 260px; overflow: auto; background: #eee">
+              <a href="#closed">Closed orders</a> <a href="#notes">Disclosures</a><div style="height: 2400px"></div></nav>
+            <main style="margin-left: 284px; padding: 24px"><h1>Orders</h1><p>The text of the page.</p></main>""")
+        report, errors, _ = self.on(page)
+        self.assertNotIn("close-away", [check for check, where in errors], report["issues"])
+
+    def test_a_picture_is_measured_by_what_it_holds_and_not_by_its_toolbar(self):
+        icon = "<button type='button' aria-label='%s'><svg width='16' height='16'><path d='M2 8h12'></path></svg></button>"
+        page = self.page("toolbar.html", """
+            <main style="padding: 24px"><h1>Board</h1>
+              <div id="t" style="position: relative; width: 640px; height: 320px; overflow: hidden; border: 1px solid #888; touch-action: none">
+                <div style="position: absolute; right: 8px; top: 8px; z-index: 1">%s</div>
+                <div id="sheet" style="position: absolute; left: 0; top: 0; width: 1200px; height: 800px; transform-origin: 0 0">
+                  <div style="position: absolute; left: 40px; top: 120px; width: 120px; height: 60px; background: #dbe7ff"></div>
+                  <div style="position: absolute; left: 260px; top: 200px; width: 120px; height: 60px; background: #dbe7ff"></div>
+                </div>
+              </div>
+            </main>
+            <script>
+              const board = document.getElementById("t"), sheet = document.getElementById("sheet");
+              let scale = 1, x = 0, y = 0, from = null;
+              const draw = () => { sheet.style.transform = "translate(" + x + "px, " + y + "px) scale(" + scale + ")"; };
+              board.addEventListener("wheel", (e) => { if (!e.ctrlKey) return; e.preventDefault(); scale *= e.deltaY < 0 ? 1.1 : 1 / 1.1; draw(); }, { passive: false });
+              board.addEventListener("mousedown", (e) => { if (e.button === 0 && !e.target.closest("button")) from = [e.clientX - x, e.clientY - y]; });
+              addEventListener("mousemove", (e) => { if (from) { x = e.clientX - from[0]; y = e.clientY - from[1]; draw(); } });
+              addEventListener("mouseup", () => { from = null; });
+            </script>""" % "".join(icon % name for name in ("Zoom in", "Zoom out", "Fit", "Reset")))
+        report, _, behaviours = self.on(page)
+        self.assertEqual((behaviours["Ctrl + wheel zooms: div#t"], behaviours["a drag moves: div#t"]), (True, True), report["issues"])
+        self.assertIs(behaviours["zoom buttons: div#t"], True)
+
+    def test_a_button_whose_name_only_holds_a_zoom_word_is_not_a_zoom_button(self):
+        # "Profit" holds "fit", and a password is reset too: none of these three zooms the board beside them.
+        page = self.page("names.html", """
+            <main style="padding: 24px"><h1>Board</h1>
+              <p><button type="button">Profit report</button> <button type="button">Reset password</button> <button type="button">50% off</button></p>
+              <div id="t" style="position: relative; width: 640px; height: 320px; overflow: hidden; border: 1px solid #888; touch-action: none">
+                <div id="sheet" style="position: absolute; left: 0; top: 0; width: 1200px; height: 800px; transform-origin: 0 0">
+                  <div style="position: absolute; left: 40px; top: 120px; width: 120px; height: 60px; background: #dbe7ff"></div>
+                  <div style="position: absolute; left: 260px; top: 200px; width: 120px; height: 60px; background: #dbe7ff"></div>
+                </div>
+              </div>
+            </main>
+            <script>
+              const board = document.getElementById("t"), sheet = document.getElementById("sheet");
+              let scale = 1, x = 0, y = 0, from = null;
+              const draw = () => { sheet.style.transform = "translate(" + x + "px, " + y + "px) scale(" + scale + ")"; };
+              board.addEventListener("wheel", (e) => { if (!e.ctrlKey) return; e.preventDefault(); scale *= e.deltaY < 0 ? 1.1 : 1 / 1.1; draw(); }, { passive: false });
+              board.addEventListener("mousedown", (e) => { if (e.button === 0) from = [e.clientX - x, e.clientY - y]; });
+              addEventListener("mousemove", (e) => { if (from) { x = e.clientX - from[0]; y = e.clientY - from[1]; draw(); } });
+              addEventListener("mouseup", () => { from = null; });
+            </script>""")
+        report, _, behaviours = self.on(page)
+        self.assertEqual((behaviours["Ctrl + wheel zooms: div#t"], behaviours["zoom buttons: div#t"]), (True, False), report["issues"])
+        self.assertIn(("warn", "zoom-controls"), {(issue["level"], issue["check"]) for issue in report["issues"]})
+
+    def test_two_places_with_one_name_do_not_write_over_each_other(self):
+        # Far down a page two boxes can have the same name, since a name holds four steps of the way to a box. The first
+        # list hands the wheel to the page and the second keeps it: the behaviour stays failed. And two panels whose
+        # close buttons have one name are each tried.
+        deep = "<div><div><div>%s</div></div></div>"
+        lists = "".join("<section>%s</section>" % (deep % ("<div class='list' style='height: 200px; overflow: auto; border: 1px solid #888%s'>"
+                                                           "<p>Lines</p><div style='height: 900px'></div></div>" % more))
+                        for more in ("", "; overscroll-behavior: contain"))
+        report, _, behaviours = self.on(self.page("lists.html", "<main style='padding: 24px'><h1>Lists</h1>%s<div style='height: 1600px'></div></main>" % lists))
+        kept = {name: works for name, works in behaviours.items() if name.startswith("keeps the wheel: ")}
+        self.assertEqual(list(kept.values()), [False], (kept, report["issues"]))
+        note = ("<aside class='note' aria-label='Notes' style='position: fixed; %s: 0; top: 0; width: 300px; height: 100%%; overflow-y: auto; "
+                "overscroll-behavior: contain; background: #fff; border: 1px solid #888'>" + deep % "<button class='x' type='button'>Close</button>" +
+                "<p>Notes.</p><div style='height: 2400px'></div></aside>")
+        report, errors, _ = self.on(self.page("notes.html", "<main style='padding: 24px 340px'><h1>Notes</h1><p>The page.</p></main>" +
+                                              note % "left" + note % "right"))
+        away = [where for check, where in errors if check == "close-away"]
+        self.assertEqual((len(away), len(set(away))), (2, 1), report["issues"])
+
+    def test_a_cell_cut_inside_a_scroll_region_that_takes_the_focus_has_no_way_to_its_text(self):
+        cell = "<td style='max-width: 90px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis'>%s</td>"
+        page = self.page("region.html", """
+            <main style="padding: 24px"><h1>Table</h1>
+              <div id="region" tabindex="0" style="width: 420px; height: 160px; overflow: auto; border: 1px solid #888"><table><tbody>%s</tbody></table></div>
+            </main>""" % "".join("<tr>%s</tr>" % "".join(cell % ("A long value in row %d and column %d" % (row, column)) for column in range(4)) for row in range(8)))
+        report, errors, _ = self.on(page)
+        self.assertIn("text-cut", [check for check, where in errors], report["issues"])
+
+    def test_a_click_with_another_button_is_that_button_to_the_page(self):
+        page = self.page("buttons.html", """
+            <main style="padding: 24px"><h1>Buttons</h1>
+              <div id="pad" style="width: 200px; height: 120px; background: #dbe7ff"></div><p id="said" hidden>The right button, and only it.</p></main>
+            <script>
+              const pad = document.getElementById("pad");
+              pad.addEventListener("contextmenu", (e) => e.preventDefault());
+              pad.addEventListener("mousedown", (e) => { document.getElementById("said").hidden = !(e.button === 2 && e.buttons === 2); });
+            </script>""")
+        report, errors, _ = self.on(page, {"name": "right", "do": [{"click": "#pad", "button": "right"}], "expect": [{"visible": "#said"}]})
+        self.assertEqual(errors, [], report["issues"])
+        report, errors, _ = self.on(page, {"name": "left", "do": [{"click": "#pad"}], "expect": [{"visible": "#said"}]})
+        self.assertEqual([check for check, where in errors], ["expect-visible"], report["issues"])
+        report, errors, _ = self.on(page, {"name": "no such button", "do": [{"click": "#pad", "button": "side"}]})
+        self.assertEqual([check for check, where in errors], ["not-found"], report["issues"])
+        self.assertIn("left, right or middle", report["issues"][0]["msg"])
+
+    def test_a_route_that_goes_on_to_another_address_does_not_stop_the_run(self):
+        lands = self.page("lands.html", "<main><h1>Lands</h1><p>The page a visitor ends on.</p></main>")
+        self.page("leaves-first.html", "<script>location.replace('lands.html?from=first');</script><main><h1>Leaves first</h1></main>")
+        self.page("leaves.html", "<main><h1>Leaves</h1></main>"
+                  "<script>addEventListener('load', () => setTimeout(() => location.replace('lands.html?from=later'), 30));</script>")
+        names = ["lands", "leaves before it loads", "leaves as it loads", "lands again"]
+        report, errors, _ = self.on(lands, *({"name": name, "path": path} for name, path in zip(
+            names, ("lands.html", "leaves-first.html", "leaves.html", "lands.html"))))
+        self.assertEqual([scene["name"] for scene in report["scenes"]], names)
+        self.assertEqual(errors, [], report["issues"])
+
+    def test_a_page_that_is_still_loading_is_not_measured(self):
+        release = threading.Event()
+
+        class Site(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                try:
+                    if self.path == "/never":   # a part of the page that does not come
+                        release.wait(120)
+                    slow = "<script>alert('Loading');</script><img src='/never' alt=''>" if self.path == "/slow" else ""
+                    body = ("<!doctype html><html lang='en'><head><meta charset='utf-8'><title>Site</title></head><body>"
+                            "<main><h1>Site</h1><p>The text of the page.</p>%s</main></body></html>" % slow).encode("utf-8")
+                    self.send_response(200)
+                    self.send_header("Content-Type", "text/html; charset=utf-8")
+                    self.end_headers()
+                    self.wfile.write(body)
+                except OSError:   # the browser had gone on to the next page
+                    pass
+
+            def log_message(self, *args):
+                pass
+
+        site = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Site)
+        site.daemon_threads = True
+        threading.Thread(target=site.serve_forever, daemon=True).start()
+        try:
+            plan = self.plan({"name": "first", "path": "/"}, {"name": "waits", "path": "/slow"}, {"name": "after", "path": "/"})
+            result = interaction_check("http://127.0.0.1:%d/" % site.server_address[1], "--plan", plan, "--timeout", "20", "--json",
+                                       *self.flags, home=self.home)
+        finally:
+            release.set()
+            site.shutdown()
+            site.server_close()
+        report = json.loads(result.stdout.decode("utf-8"))
+        self.assertNotIn("error", report, report)
+        self.assertEqual([(issue["check"], issue["scene"]) for issue in report["issues"] if issue["level"] == "error"], [("route-error", "waits")], report["issues"])
+        self.assertIn("still loading", next(issue["msg"] for issue in report["issues"] if issue["check"] == "route-error"))
+        self.assertEqual([scene["name"] for scene in report["scenes"]], ["first", "waits", "after"])
+        # The box that page opened is reported on its own scene, not on the next one that loads.
+        self.assertEqual([issue["scene"] for issue in report["issues"] if issue["check"] == "native-dialog"], ["waits"], report["issues"])
+
+    def test_a_box_that_asks_before_a_page_is_left_is_reported_on_the_scene_that_was_left(self):
+        page = self.page("asks.html", """
+            <main style="padding: 24px"><h1>Asks</h1><p><button id="edit" type="button">Edit</button></p></main>
+            <script>
+              document.getElementById("edit").addEventListener("click", () => {
+                addEventListener("beforeunload", (e) => { e.preventDefault(); e.returnValue = "unsaved"; });
+              });
+            </script>""")
+        calm = self.page("calm.html", "<main style='padding: 24px'><h1>Calm</h1><p>Nothing to save here.</p></main>")
+        report, errors, _ = self.on(page, {"name": "edits", "do": [{"click": "#edit"}]}, {"name": "calm", "path": calm.name})
+        self.assertEqual(errors, [], report["issues"])
+        self.assertEqual([(issue["scene"], issue["level"]) for issue in report["issues"] if issue["check"] == "native-dialog"],
+                         [("edits", "info")], report["issues"])
+
+    def test_page_check_names_the_cut_text_that_nothing_leads_to_and_changes_nothing(self):
+        # page-check.js run inside a page, as a browser tool's evaluate call runs it.
+        cut = "white-space: nowrap; overflow: hidden; text-overflow: ellipsis"
+        cell = "<td style='max-width: 90px; %s'>A long value in row %%d and column %%d</td>" % cut
+        page = self.page("page-check.html", """
+            <main style="padding: 24px"><h1>Table</h1>
+              <div tabindex="0" style="width: 420px; height: 160px; overflow: auto"><table><tbody>%s</tbody></table></div>
+              <div id="tab" tabindex="0" style="width: 160px; %s">A single long title that this box, which takes the focus, cuts off</div>
+              <ul style="width: 220px; list-style: none; padding: 0"><li style="%s"><a href="#doc">A long title that the list item cuts off at its edge</a></li></ul>
+              <p id="plain" style="width: 160px; %s">Plain text that is cut off with nothing that leads to the whole of it</p>
+            </main>""" % ("".join("<tr>%s</tr>" % "".join(cell % (row, column) for column in range(4)) for row in range(8)), cut, cut, cut))
+        module = load_script(INTERACTION)
+        with mock.patch.dict(os.environ, {"HOME": str(self.home), "USERPROFILE": str(self.home)}):
+            browser = module.Browser(module.find_browser(), {"localhost"}, [flag.split("=", 1)[1] for flag in self.flags], 30)
+        try:
+            browser.call("Page.navigate", {"url": page.as_uri()})
+            for _ in range(100):
+                if browser.evaluate("location.protocol + document.readyState") == "file:complete":
+                    break
+                browser.pump(0.2)
+            before = browser.evaluate("document.documentElement.outerHTML")
+            report = browser.evaluate(read_text(PAGE))
+            self.assertEqual(browser.evaluate("document.documentElement.outerHTML"), before)
+        finally:
+            browser.close()
+        found = [issue["where"] for issue in report["issues"] if issue["check"] == "text-ellipsis" and issue["level"] == "error"]
+        # Each cell of the table, which only its scroll region's tabindex is around, and the plain paragraph. Not the box
+        # that takes the focus itself, and not the list item around its link.
+        self.assertEqual(len([where for where in found if "td" in where]), 32, found)
+        self.assertEqual([where for where in found if "td" not in where], ["p#plain"], found)
+
+    def test_a_box_the_plan_says_keeps_the_wheel_is_judged_when_nothing_behind_it_scrolls(self):
+        box = "<div id='box' style='height: 200px; overflow: auto; border: 1px solid #888%s'><p>Lines</p><div style='height: 900px'></div></div>"
+        scene = {"name": "short page", "expect": [{"contain": "#box"}]}
+        report, errors, _ = self.on(self.page("loose.html", "<main style='padding: 24px'><h1>Short</h1>%s</main>" % (box % "")), scene)
+        self.assertEqual(errors, [("scroll-chain", "div#box")], report["issues"])
+        report, errors, _ = self.on(self.page("held.html", "<main style='padding: 24px'><h1>Short</h1>%s</main>" % (box % "; overscroll-behavior: contain")), scene)
+        self.assertEqual(errors, [], report["issues"])
+
+    def test_escape_is_judged_on_the_modal_and_not_on_a_panel_before_it_in_the_page(self):
+        # A panel beside the page and, later in the markup, a modal over everything. Escape here closes only the panel,
+        # so the modal, which the key is for, does not answer it.
+        page = self.page("stacked.html", """
+            <main style="padding: 24px"><h1>Stacked</h1>
+              <p><button id="side" type="button">Notes</button> <button id="ask" type="button">Share</button></p>
+            </main>
+            <aside id="panel" aria-label="Notes" style="display: none; position: fixed; right: 0; top: 0; width: 360px; height: 100%; padding: 16px; background: #fff; border-left: 1px solid #888">
+              <button id="panel-close" type="button">Close</button><p>Notes about the page.</p>
+            </aside>
+            <div id="ov" style="display: none; position: fixed; inset: 0; background: rgba(0, 0, 0, .45)">
+              <div role="dialog" aria-modal="true" aria-labelledby="ov-title" style="width: 420px; margin: 80px auto; padding: 24px; background: #fff">
+                <h2 id="ov-title">Share</h2><p>Who can see it.</p><button id="ov-close" type="button">Close</button>
+              </div>
+            </div>
+            <script>
+              const panel = document.getElementById("panel"), ov = document.getElementById("ov");
+              document.getElementById("side").addEventListener("click", () => { panel.style.display = "block"; });
+              document.getElementById("ask").addEventListener("click", () => { ov.style.display = "block"; });
+              document.getElementById("panel-close").addEventListener("click", () => { panel.style.display = "none"; });
+              document.getElementById("ov-close").addEventListener("click", () => { ov.style.display = "none"; });
+              addEventListener("keydown", (e) => { if (e.key === "Escape") panel.style.display = "none"; });
+            </script>""")
+        report, errors, behaviours = self.on(page, {"name": "stacked", "do": [{"click": "#side"}, {"click": "#ask"}, {"wait_for": "#ov"}]})
+        self.assertIs(behaviours.get("Escape closes: div#ov"), False, behaviours)
+        self.assertIn(("panel-modal", "div#ov"), errors, report["issues"])
+
+    def test_a_frame_whose_end_is_tried_keeps_its_own_scroll_position(self):
+        # The framed page is scrolled to its end to try what the wheel does there, and then put back where it was, not at
+        # its top: what the scene's steps brought into view in the frame is still in view for what follows.
+        page = self.page("framed.html", """
+            <main style="padding: 24px"><h1>Framed</h1>
+              <iframe id="f" title="Preview" style="display: block; width: 800px; height: 400px; border: 1px solid #888"
+                srcdoc="<body style='margin: 0'><p>Top</p><div style='height: 2400px'></div><script>scrollTo(0, 300);</script></body>"></iframe>
+              <div style="height: 1600px"></div>
+            </main>""")
+        module = load_script(INTERACTION)
+        with mock.patch.dict(os.environ, {"HOME": str(self.home), "USERPROFILE": str(self.home)}):
+            browser = module.Browser(module.find_browser(), {"localhost"}, [flag.split("=", 1)[1] for flag in self.flags], 30)
+        try:
+            browser.call("Page.navigate", {"url": page.as_uri()})
+            for _ in range(100):
+                if browser.evaluate("location.protocol + document.readyState") == "file:complete":
+                    break
+                browser.pump(0.2)
+            scene = module.Scene(browser, module.Report(page.as_uri()), "framed", 1280, 0.25)
+            inside = scene._frame_context("#f")
+            top = "(document.scrollingElement || document.documentElement).scrollTop"
+            self.assertEqual(browser.evaluate(top, **inside), 300)
+            scene.chain("#f", {"where": "iframe#f"}, frame=inside)
+            self.assertIs(scene.record["behaviours"]["keeps the wheel: iframe#f"], False, "the page behind the frame moved")
+            self.assertEqual(browser.evaluate(top, **inside), 300)
+            self.assertEqual(browser.evaluate("scrollY"), 0)
+        finally:
+            browser.close()
+
+    def test_a_scroll_that_begins_late_is_still_the_answer_to_the_wheel(self):
+        # A scroll begins some frames after its wheel event, later on a slow machine. Here the page moves 300 ms after
+        # the wheel is turned: the board does not pan, the page scrolls, and the box hands the wheel on at its end.
+        page = self.page("late.html", """
+            <main style="padding: 24px"><h1>Late</h1>
+              <div id="board" style="position: relative; width: 640px; height: 320px; overflow: hidden; border: 1px solid #888">
+                <div style="position: absolute; left: 0; top: 0; width: 1200px; height: 800px">
+                  <div style="position: absolute; left: 40px; top: 40px; width: 120px; height: 60px; background: #dbe7ff"></div>
+                  <div style="position: absolute; left: 260px; top: 150px; width: 120px; height: 60px; background: #dbe7ff"></div>
+                  <div style="position: absolute; left: 480px; top: 60px; width: 120px; height: 60px; background: #dbe7ff"></div>
+                </div>
+              </div>
+              <div id="box" style="width: 420px; height: 200px; overflow: auto; border: 1px solid #888"><p>Lines</p><div style="height: 900px"></div></div>
+              <div style="height: 1600px"></div>
+            </main>
+            <script>
+              let turned = 0, timer = null;
+              addEventListener("wheel", (e) => {
+                e.preventDefault(); turned += e.deltaY;
+                if (!timer) timer = setTimeout(() => { scrollBy(0, turned); turned = 0; timer = null; }, 300);
+              }, { passive: false });
+            </script>""")
+        report, errors, behaviours = self.on(page, {"name": "late", "expect": [{"picture": "#board", "wheel": "page", "pan": False}, {"contain": "#box"}]})
+        self.assertEqual(behaviours["wheel alone: div#board"], "scrolls the page", report["issues"])
+        self.assertEqual(sorted(errors), [("scroll-chain", "div#box"), ("zoom-missing", "div#board")], report["issues"])
+
+    def test_a_page_that_scrolls_with_ctrl_and_the_wheel_is_put_back_and_is_no_zoom(self):
+        # A browser driven this way does not zoom the page with Ctrl + wheel: it scrolls it. The drawing marks where the
+        # pointer is and moves with a drag. The page that moved under the pointer is not a zoom, and it goes back, so that
+        # the drag is still tried on the drawing. Tried twice: with the browser's own scroll, and with one that begins
+        # 400 ms late, as a scroll can on a slow machine.
+        late = """
+              let turned = 0, timer = null;
+              addEventListener("wheel", (e) => {
+                if (!e.ctrlKey) return;
+                e.preventDefault(); turned += e.deltaY;
+                if (!timer) timer = setTimeout(() => { scrollBy(0, turned); turned = 0; timer = null; }, 400);
+              }, { passive: false });"""
+        for name, more in (("turned.html", ""), ("turned-late.html", late)):
+            page = self.page(name, """
+            <main style="padding: 24px"><h1>Turned</h1><div style="height: 900px"></div>
+              <canvas id="c" width="600" height="320" style="display: block; border: 1px solid #888"></canvas>
+              <div style="height: 1600px"></div>
+            </main>
+            <script>
+              const canvas = document.getElementById("c"), pen = canvas.getContext("2d");
+              let x = 0, y = 0, from = null, mark = null;
+              const paint = () => {
+                pen.fillStyle = "#fff"; pen.fillRect(0, 0, 600, 320);
+                pen.fillStyle = "#5577cc"; pen.fillRect(80 + x, 60 + y, 160, 90); pen.fillRect(340 + x, 170 + y, 160, 90);
+                if (mark) { pen.fillStyle = "#c33"; pen.fillRect(mark[0] - 4, mark[1] - 4, 8, 8); }
+              };
+              paint();
+              canvas.addEventListener("mousedown", (e) => { if (e.button === 0) from = [e.clientX - x, e.clientY - y]; });
+              addEventListener("mousemove", (e) => {
+                if (from) { x = e.clientX - from[0]; y = e.clientY - from[1]; }
+                const r = canvas.getBoundingClientRect();
+                mark = e.target === canvas ? [e.clientX - r.left, e.clientY - r.top] : null;
+                paint();
+              });
+              addEventListener("mouseup", () => { from = null; });%s
+            </script>""" % more)
+            with self.subTest(page=name):
+                report, errors, behaviours = self.on(page, {"name": "turned", "expect": [{"picture": "#c", "wheel": "page"}]})
+                self.assertEqual((behaviours["Ctrl + wheel zooms: canvas#c"], behaviours["a drag moves: canvas#c"]), (False, True), report["issues"])
+                self.assertEqual(errors, [("zoom-missing", "canvas#c")], report["issues"])
+
+    @unittest.skipIf(os.name == "nt", "Windows ends a process without telling it")
+    def test_a_run_that_is_told_to_end_closes_its_browser_and_removes_its_folder(self):
+        home = Path(self.tmp.name) / "ended"
+        home.mkdir()
+        plan = self.plan({"name": "waits", "do": [{"wait": 120000}]})
+        run = subprocess.Popen([sys.executable, str(INTERACTION), (PAGES / "interaction-good.html").as_uri(), "--plan", str(plan), "--json"] + self.flags,
+                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=dict(os.environ, HOME=str(home)))
+        try:
+            end = time.time() + 60
+            while not list(home.glob(".corthex/tmp/*/profile/DevToolsActivePort")) and time.time() < end:
+                time.sleep(0.2)
+            self.assertTrue(list(home.glob(".corthex/tmp/*/profile/DevToolsActivePort")), "the browser started")
+            time.sleep(1.5)   # the run is in its long wait
+            run.terminate()
+            self.assertEqual(run.wait(60), 128 + 15)
+            self.assertEqual(list((home / ".corthex" / "tmp").iterdir()), [])
+        finally:
+            if run.poll() is None:
+                run.kill()
+                run.wait(30)
+
+    def test_a_frame_is_tried_where_it_is_in_sight_and_only_when_its_page_goes_on_below(self):
+        # One framed page is only wider than its frame, so it has no end to try. The other goes on below, and half of its
+        # frame is under the window's edge: the wheel must land on the part in sight.
+        page = self.page("frames.html", """
+            <main><div style="height: 40px"></div>
+              <iframe id="wide" title="Wide" style="display: block; width: 600px; height: 300px; border: 0"
+                      srcdoc="<body style='margin: 0'><div style='width: 1400px; height: 60px'>A wide page</div></body>"></iframe>
+              <div style="height: 260px"></div>
+              <iframe id="deep" title="Deep" style="display: block; width: 600px; height: 900px; border: 0"
+                      srcdoc="<body style='margin: 0'><p>A long page</p><div style='height: 2400px'></div></body>"></iframe>
+              <div style="height: 2400px"></div>
+            </main>""")
+        report, errors, _ = self.on(page)
+        self.assertEqual([where for check, where in errors if check == "scroll-chain"], ["iframe#deep"], report["issues"])
+
+    def test_what_a_plan_skips_is_not_judged_for_cut_text_or_escape(self):
+        page = self.page("skip.html", """
+            <main style="padding: 24px"><h1>Skip</h1>
+              <div class="ad"><p style="width: 120px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">A long line of an advertisement that is cut off</p></div>
+            </main>
+            <div class="offer" role="dialog" aria-modal="true" aria-label="Offer" style="position: fixed; inset: 0; background: rgba(0, 0, 0, .5)">
+              <p>An offer that Escape does not close</p><button type="button">Close</button></div>""")
+        _, errors, _ = self.on(page)
+        self.assertEqual({check for check, where in errors}, {"text-cut", "panel-modal"})
+        report, errors, _ = self.on(page, {"name": "skipped", "skip": [".ad", ".offer"]})
+        self.assertEqual(errors, [], report["issues"])
+
+    def test_a_part_of_the_shell_that_a_step_changes_is_still_the_shell(self):
+        page = self.page("shell.html", """
+            <nav class="side" style="position: fixed; left: 0; top: 0; bottom: 0; width: 260px; background: #eee">
+              <a href="#home">Home</a> <button id="more" type="button">More</button></nav>
+            <main style="margin-left: 284px; padding: 24px"><h1>Shell</h1><p>The text of the page.</p></main>
+            <script>document.getElementById("more").addEventListener("click", () => { document.querySelector("nav").className = "open side"; });</script>""")
+        report, errors, _ = self.on(page, {"name": "opened", "do": [{"click": "#more"}]})
+        self.assertEqual(errors, [], report["issues"])
+        self.assertNotIn("close-missing", [issue["check"] for issue in report["issues"]], report["issues"])
+
+    def test_a_press_that_starts_a_download_saves_nothing(self):
+        # A browser saves a download in the user's own folders, where the script may not write: each one is refused.
+        module = load_script(INTERACTION)
+        self.assertIn('"Browser.setDownloadBehavior", {"behavior": "deny"}', read_text(INTERACTION))
+        name = "interaction-check-%s.txt" % os.urandom(4).hex()
+        own = Path(os.path.expanduser("~")) / "Downloads" / name   # where a browser on Windows or macOS would save it
+        with mock.patch.dict(os.environ, {"HOME": str(self.home), "USERPROFILE": str(self.home)}):
+            browser = module.Browser(module.find_browser(), {"localhost"}, [flag.split("=", 1)[1] for flag in self.flags], 30)
+        try:
+            browser.call("Page.navigate", {"url": "data:text/html,<a id='save' download='%s' href='data:text/plain,saved'>Save</a>" % name})
+            browser.pump(0.5)
+            browser.evaluate("document.getElementById('save').click()")
+            browser.pump(1.5)
+            self.assertEqual([str(path) for path in Path(browser.folder).rglob(name)] + ([str(own)] if own.exists() else []), [])
+        finally:
+            browser.close()
+
+    def test_the_browser_leaves_when_asked_and_its_folder_goes(self):
+        # At the end the browser is asked to leave, so that it ends its own processes and lets go of its files. It is ended
+        # by force only when it does not leave.
+        module = load_script(INTERACTION)
+        with mock.patch.dict(os.environ, {"HOME": str(self.home), "USERPROFILE": str(self.home)}):
+            browser = module.Browser(module.find_browser(), {"localhost"}, [flag.split("=", 1)[1] for flag in self.flags], 30)
+        asked, forced, end, post = [], [], browser._end, browser.post
+
+        def note(method, *more):
+            asked.append((method, time.time()))
+            return post(method, *more)
+
+        def force():
+            forced.append(time.time())
+            end()
+
+        browser.post, browser._end = note, force
+        try:
+            self.assertEqual(Path(browser.folder).parent, self.home / ".corthex" / "tmp")
+            browser.close()
+            self.assertEqual([method for method, _ in asked], ["Browser.close"], "the browser is asked to leave")
+            # A browser on a loaded machine can take longer to leave than the script waits. It is ended by force only
+            # after it was asked and had that time.
+            for at in forced:
+                self.assertGreaterEqual(at - asked[0][1], 4.5, "ended by force before it had time to leave")
+            self.assertLessEqual(len(forced), 1)
+            self.assertIsNotNone(browser.proc.poll())
+            self.assertFalse(os.path.exists(browser.folder))
+        finally:
+            if browser.proc.poll() is None:
+                browser.proc.kill()
+                browser.proc.wait(10)
 
 
 if __name__ == "__main__":

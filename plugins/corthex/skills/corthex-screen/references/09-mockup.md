@@ -15,16 +15,20 @@
 - Once the user picks a direction, later screens follow it. Record the choice with the user's words.
 - Show each candidate in the states and at the widths that matter, and say which ones you showed.
 - A mockup draws the screen as it will ship: its real copy at its real size, in each state. Techniques of promotional "faux UI", such as cutting text to a few words and grey bars or cropping windows past the edge, are for product demos, never for mockups.
+- A mockup is something to press. Hand over the chosen one as a link that opens, with the interactions of its screen definition working: the panel opens and pushes or covers as defined, the picture zooms and moves, the long text overflows the way it will. A capture is a record of a mockup, never the mockup: a decision made on a capture decides nothing about what the screen does.
+- Fill it with the longest real name, sentence and number the product will hold, taken from the project's documents, and a real count of rows. Placeholder text hides overflow, cut text and scrolling until the product is built.
+- A mockup shown inside a frame says the device width it is laid out at, how it is scaled and how to see it larger. A phone-sized frame in a wide page is unreadable.
 
 ## Steps
 
-1. Read the screen definitions; mock up their states, not just the normal one.
+1. Read the screen definitions; mock up their states and what their regions do when used, not just the normal state.
 2. Start from the default base: copy it into the project's `design` folder with `python3 '<absolute skill directory>/scripts/tokens.py' init -- '<project>/design'` (on Windows `py -3`), with every path in single quotes. When the project or the user names another base, such as a brand's own design system, skip this, record the choice as a decision with the user's words, and keep the rest of this stage.
 3. Add to `base.tokens.json` only what the candidates use and the base lacks, such as a brand colour, and override a base token there only when the user asks for a different value.
 4. Present the candidates side by side with what differs between them. Give pages the tokens as CSS custom properties: `python3 '<absolute skill directory>/scripts/tokens.py' css -- '<project>/design/tokens.resolver.json'` prints the default mode; for another, put the input before `--`: `python3 '<absolute skill directory>/scripts/tokens.py' css --input theme=dark -- '<project>/design/tokens.resolver.json'`.
 5. After the choice, update the tokens and link the mockup from the screen definition. When the chosen mockup is an HTML page in the repository and the project is on NEXUS, name the page, or its folder, in the stage's `page` setting in `.corthex/project.json`, as the `corthex` skill's project settings describe, so that NEXUS shows it beside the tokens it uses. The page's whole text is sent, so keep secrets and personal data out of it.
 6. For light, dark, high-contrast or other modes, put each mode's tokens in a file of its own and list the files in a resolver document (see Modes below).
-7. Before showing a mockup or handing it to development, find the colours that no token gives: `python3 '<absolute skill directory>/scripts/tokens.py' check -- '<project>/design/tokens.resolver.json' '<file or folder>'` lists each with its place and the nearest token. It compares them with the colours of every combination of the resolver's modes. It reads hex, `rgb()` and `hsl()` values, and CSS colour names in properties that take a colour, custom properties and gradients included, and skips comments and the text between HTML tags; it reports `oklch()`, `lab()`, `lch()`, `hwb()` and `color()` as colours it cannot compare. It does not see colours that code computes, colours inside images, or a colour name outside a colour property, so look at the render too. A file it cannot read as UTF-8 fails the check until it is converted or left out.
+7. Before showing a mockup, use it by hand and run the `corthex-uxui` skill's `scripts/interaction-check.py` on its link with the plan the built screen will be held to, so that a behaviour missing from the mockup is found before the build. Say what you pressed, at which widths, and what does not work yet.
+8. Before showing a mockup or handing it to development, find the colours that no token gives: `python3 '<absolute skill directory>/scripts/tokens.py' check -- '<project>/design/tokens.resolver.json' '<file or folder>'` lists each with its place and the nearest token. It compares them with the colours of every combination of the resolver's modes. It reads hex, `rgb()` and `hsl()` values, and CSS colour names in properties that take a colour, custom properties and gradients included, and skips comments and the text between HTML tags; it reports `oklch()`, `lab()`, `lch()`, `hwb()` and `color()` as colours it cannot compare. It does not see colours that code computes, colours inside images, or a colour name outside a colour property, so look at the render too. A file it cannot read as UTF-8 fails the check until it is converted or left out.
 
 ## Checks
 
@@ -32,6 +36,7 @@
 - The token file follows the format: groups are objects without `$value`, tokens have `$value` and a `$type`.
 - Every token has one value. Each mode's values are in that mode's file, and the resolver document lists every token file.
 - The chosen direction and the user's words are recorded.
+- The chosen mockup opens from a link and its interactions work, or the report names each one that does not; its content is real, with the longest values.
 
 ## Default base: IBM Carbon
 
