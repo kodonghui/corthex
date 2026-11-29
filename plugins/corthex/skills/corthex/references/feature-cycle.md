@@ -9,7 +9,7 @@ A project goes through its stages in one of two cycles, set by `cycle` in `.cort
 
 - Propose `feature` when a project is registered: each feature then reaches the user's mockup and release soon, instead of after the whole product has been designed.
 - A project without `cycle` goes through every stage once, as before, so an upgrade does not change the order of a project under way. Moving a project to `feature` is the user's choice: record it as a decision with the user's words.
-- In any other form, `cycle` counts as not set, and the session says so once.
+- In any other form, `cycle` counts as not set, and the session says so once. Read `cycle` from `.corthex/project.json` itself, never from a summary of it such as a session-start context, which may leave it out.
 
 ## Stages and checkpoints
 

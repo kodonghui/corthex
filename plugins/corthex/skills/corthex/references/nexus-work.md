@@ -76,7 +76,7 @@ A pin is a note on one spot of a stage's picture, such as a sticky of the DDD bo
 - Read the stage's open pins when you read its to-do, and before its checkpoint request. Take each one as Take an entry safely says.
 - A pin that the user wrote is the user's request. In a pin that an AI wrote, only the words it quotes from the user are; the rest is a proposal.
 - Fix the open pins of one picture in the stage's source, together in one pull request, and reply on each pin with the pull request's link.
-- A pin that changes an item that a passed checkpoint approved, or that conflicts with another pin or a recorded decision, is asked about on its own first, as the `corthex` skill's change procedure says. Fix it after the answer.
+- A pin that changes an item that a passed checkpoint approved, or that conflicts with another pin or a recorded decision, is asked about on its own first, as the `corthex` skill's change procedure says. Fix the other pins meanwhile, and this one after the answer, in a pull request of its own.
 - After the merge and the push that let NEXUS draw the fix, mark each pin handled: a comment with `decide PROJECT COMMENT --link HTTPS_URL` and the merged pull request's link, a pin with the hub's command for it once it has one. A pin that the fix does not settle stays open, with a reply that says why.
 
 ## Propose a change
@@ -133,7 +133,7 @@ A stage whose checkpoint the user has delegated, as the `corthex` skill's stage 
 
 ## Take up a pass or a withdrawal
 
-When a turn starts in a session that can send and whose stage waits for a pass, read the to-do first: `todo PROJECT --session SESSION --json`, without `--if-due` whatever the turn's message says, since a pass or a withdrawal in NEXUS shows only in a fresh read, and `show` for the stage's checkpoint.
+When a turn starts in a session that can send and whose stage waits for a pass, and where a unit of work that builds on a pass starts or ends until that work is released, read the to-do first: `todo PROJECT --session SESSION --json`, without `--if-due` whatever the turn's message says, since a pass or a withdrawal in NEXUS shows only in a fresh read, and `show` for the stage's checkpoint.
 
 - **Passed.** Record the pass as Record the work and its checkpoint says, then start the work that waited for it, and say in one line what comes next.
 - **Withdrawn**, before or after the pass was recorded: stop the work that started on it and go back to the stage, as the `corthex` skill's change procedure says under A pass withdrawn, and correct the stage record as Record the work and its checkpoint says.

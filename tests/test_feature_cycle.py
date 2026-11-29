@@ -9,8 +9,8 @@ from test_stages import table
 
 SKILLS = PLUGINS / "corthex" / "skills"
 CORE = SKILLS / "corthex" / "references"
-STAGE_SKILLS = ["corthex-build", "corthex-contract", "corthex-define", "corthex-discover", "corthex-present",
-                "corthex-screen"]
+# Every skill that runs a stage, as test_delegation builds the list.
+STAGE_SKILLS = sorted(path.parent.name for path in SKILLS.glob("*/SKILL.md") if "\n## How a stage runs\n" in read_text(path))
 
 
 
@@ -31,6 +31,8 @@ class CycleTest(unittest.TestCase):
                      "registered", "change it only on the user's word, recorded as a decision"):
             with self.subTest(rule=rule):
                 self.assertIn(rule, row)
+        # A session-start context may leave the field out.
+        self.assertIn("Read `cycle` from `.corthex/project.json` itself, never from a summary of it", self.text)
         with open(SKILLS / "corthex" / "assets" / "project.example.json", encoding="utf-8") as handle:
             self.assertIn(json.load(handle)["cycle"], ("feature", "project"))
 
@@ -103,6 +105,10 @@ class StartingConversationTest(unittest.TestCase):
                      "a later change of mind is a new sitting, never an edit of an earlier one",
                      "a summary alone is not a transcript", "Point each of its lines to the turns it comes from",
                      "`docs/00-conversation/summary.md`", "Keep the transcript out of the repository unless the user asks",
+                     # Records kept in the repository, or none, give the transcript no place of its own.
+                     "When the records location is a path in the repository, or the project has none, ask the user",
+                     # Before 01 passes nothing is approved, so a later conversation is no feature change yet.
+                     "Before 01's checkpoint has passed, it is one more input of the stage under way",
                      "In a public repository, ask before committing the summary as well"):
             with self.subTest(rule=rule):
                 self.assertIn(rule, where)
@@ -161,6 +167,8 @@ class WaitTest(unittest.TestCase):
         self.assertIn("While a checkpoint request waits, at the start of each turn, also without `--if-due`", again)
         take = section(self.nexus, "## Take up a pass or a withdrawal")
         self.assertNotIn("with it otherwise", take)
+        # A withdrawal can come after the pass is recorded, while work built on it goes on.
+        self.assertIn("where a unit of work that builds on a pass starts or ends until that work is released", take)
         for rule in ("without `--if-due` whatever the turn's message says", "**Passed.**", "**Withdrawn**", "**Still waiting.**",
                      "counts the same as a press in NEXUS", "send no press for it"):
             with self.subTest(rule=rule):
@@ -184,10 +192,18 @@ class WaitTest(unittest.TestCase):
         for rule in ("Until then this section holds for comments on a picture's items",
                      "only the words it quotes from the user are; the rest is a proposal",
                      "together in one pull request", "reply on each pin with the pull request's link",
-                     "is asked about on its own first", "After the merge and the push",
+                     "is asked about on its own first", "Fix the other pins meanwhile, and this one after the answer",
+                     "After the merge and the push",
                      "`decide PROJECT COMMENT --link HTTPS_URL`", "stays open, with a reply that says why"):
             with self.subTest(rule=rule):
                 self.assertIn(rule, pins)
+
+
+class NumberedAnswerTest(unittest.TestCase):
+    def test_a_question_the_answer_does_not_name_stays_open(self):
+        domain = read_text(SKILLS / "corthex-discover" / "references" / "01-domain.md")
+        self.assertIn("a question that the answer does not name stays open", domain)
+        self.assertNotIn("name only the numbers to change", domain)
 
 
 class PrdTemplateTest(test_hub.HubCase):
