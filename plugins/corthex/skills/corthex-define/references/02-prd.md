@@ -2,7 +2,7 @@
 
 | Slot | This stage |
 | --- | --- |
-| Inputs | Stage 01 contexts and glossary (CTX, TERM), the transcript of stage 0 with its summary's first features and constraints, and the product goals and constraints from the user |
+| Inputs | Stage 01 contexts and glossary (CTX, TERM), the transcript of stage 0 with its summary's first features and constraints where there is one, and the product goals and constraints from the user |
 | Outputs | `requirements.md`, by default `docs/02-prd/requirements.md`: one REQ ID per requirement in EARS wording, with its type (functional or non-functional), priority, source and context, and in a feature cycle its feature, after the feature list |
 | Human view | On a project on NEXUS, by default NEXUS's list of the requirements; otherwise by default a Notion database with one row per requirement, as set in `human`. See [notion-database.md](notion-database.md) |
 | Sync | In a team project the shared database is often the truth (`truth: human`), and the text is a refreshed copy. Otherwise edit the text and update the view |

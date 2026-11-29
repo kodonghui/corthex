@@ -65,8 +65,8 @@ class CycleTest(unittest.TestCase):
             with self.subTest(rule=rule):
                 self.assertIn(rule, records)
         # A mockup shows data shaped like the product's, and real records only on the user's word.
-        self.assertIn("sample data shaped like the project's real records, with their fields, lengths and amounts, or real "
-                      "records only where the user says they may be shown", self.text)
+        self.assertIn("sample data shaped like the project's real records, with their fields, lengths and amounts", self.text)
+        self.assertNotIn("may be shown", self.text)
 
     def test_shared_sources_change_by_difference(self):
         shared = section(self.text, "## Shared sources")
@@ -112,7 +112,8 @@ class StartingConversationTest(unittest.TestCase):
                      "a summary alone is not a transcript", "Point each of its lines to the turns it comes from",
                      "`docs/00-conversation/summary.md`", "Keep the transcript out of the repository unless the user asks",
                      # Records kept in the repository, or none, give the transcript no place of its own.
-                     "When the records location is a path in the repository, or the project has none, ask the user",
+                     "The records location is the project's, or else the profile's",
+                     "When it is a path in the repository, or neither names one, ask the user",
                      # Before 01 passes nothing is approved, so a later conversation is no feature change yet.
                      "Before 01's checkpoint has passed, it is one more input of the stage under way",
                      "In a public repository, ask before committing the summary as well"):
@@ -140,6 +141,8 @@ class StartingConversationTest(unittest.TestCase):
             inputs = next(line for line in read_text(path).splitlines() if line.startswith("| Inputs |"))
             with self.subTest(stage=path.stem):
                 self.assertIn("the transcript of stage 0", inputs.lower())
+                # A project without stage 0 has another input in its place.
+                self.assertTrue("or else the product idea" in inputs or "where there is one" in inputs)
         self.assertIn("that the user did not decide in their own words in the transcript is asked of the user",
                       read_text(SKILLS / "corthex-define" / "references" / "02-prd.md"))
         # A private records link stays out of a public copy, header included.
@@ -189,6 +192,8 @@ class WaitTest(unittest.TestCase):
                       "stage, also without `--if-due`", again)
         self.assertIn("Where a unit of stage work starts or ends, run `todo PROJECT --session SESSION --if-due --json`", again)
         self.assertIn("from the delegate's answer for a delegated stage", ask)
+        # Work that does not depend on the pass goes on; the line comes when the turn ends.
+        self.assertIn("other work goes on. When the turn ends, end it with one line", ask)
         self.assertNotIn("사용자님", self.nexus)
         # The summary that every stage skill loads names the same moments.
         self.assertIn("once a day where a unit of stage work starts or ends, and afresh before each checkpoint request or "
@@ -214,8 +219,9 @@ class WaitTest(unittest.TestCase):
                      # The stages that passed on the withdrawn one do not stay done meanwhile.
                      "Set each later stage that passed on it back to `in_progress` as well",
                      "work that it drops is closed or dated as Feature change's step 5 says",
-                     # In a feature cycle, a stage record that holds another feature's pass stays as it is.
-                     "in a feature cycle only those whose record holds this feature's pass"):
+                     # A feature's withdrawn pass leaves the records of another feature's passes as they are.
+                     "When the withdrawn pass is one feature's, in a feature cycle, a stage whose record holds another "
+                     "feature's pass stays as it is"):
             with self.subTest(rule=rule):
                 self.assertIn(rule, withdrawn)
         self.assertIn("A withdrawn pass sends the work back to its stage",

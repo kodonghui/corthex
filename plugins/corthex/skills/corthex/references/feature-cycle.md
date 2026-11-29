@@ -27,7 +27,7 @@ A project goes through its stages in one of two cycles, set by `cycle` in `.cort
 Who answers each checkpoint comes from the profile's `checkpoints`, as the stage contract says. Without that setting the user answers every checkpoint, in either cycle. The arrangement in the table keeps for the user only the pictures they must see and the release: `"user": ["01-domain", "09-mockup", "12-qa"]`, with a delegate for the documents, set in the user's own words as [profile.md](profile.md) says. The session that wrote a stage never passes it.
 
 - For 01, offer the one-pass draft of `corthex-discover`'s ways of working when the user wants to look once: the AI drafts steps 1 to 9 and the user answers one checkpoint, after step 9. Mistakes in early steps are then harder to see, so say so when you offer it.
-- At 09, the user looks at the mockup with data like the product's own: sample data shaped like the project's real records, with their fields, lengths and amounts, or real records only where the user says they may be shown, never placeholder text alone. Keep personal data and secrets out of the page, since NEXUS receives its whole text.
+- At 09, the user looks at the mockup with data like the product's own: sample data shaped like the project's real records, with their fields, lengths and amounts, never placeholder text alone. Keep personal data and secrets out of the page, since NEXUS receives its whole text.
 - A stage whose checkpoint the user does not answer is read to the user on request, as Reading a stage to the user says below.
 
 ## Features
