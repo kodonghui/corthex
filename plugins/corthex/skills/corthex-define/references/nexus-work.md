@@ -48,8 +48,9 @@ On a project on NEXUS, NEXUS is where the user looks at the work, so point them 
 
 A session that can send reads the project's to-do again at these moments. A session that cannot send reads nothing, and says nothing again.
 
-- Where a unit of stage work starts or ends, run `todo PROJECT --session SESSION --if-due --json`. The hub reads only when the session's last read is more than a day old; otherwise it contacts no server, and the result's `read` is false. While work built on a pass is not yet released, run it there without `--if-due`, as Take up a pass or a withdrawal says: a withdrawal shows only in a fresh read.
+- Where a unit of stage work starts or ends, run `todo PROJECT --session SESSION --if-due --json`. The hub reads only when the session's last read is more than a day old; otherwise it contacts no server, and the result's `read` is false.
 - Before each checkpoint request, run `todo` without `--if-due`, whatever the time of the last read. Answer the entries on the stage that you are about to ask for, or name them in the request as open.
+- Before each merge of stage work, such as a stage's draft of documents or a pull request of a later stage, also without `--if-due`, as Take up a pass or a withdrawal says: the withdrawal of a pass that the work builds on shows only in a fresh read.
 - While a checkpoint request waits, at the start of each turn, also without `--if-due`, as Take up a pass or a withdrawal says: the read before the request was fresh, so `--if-due` would not read again for a day and would miss the pass.
 - After a read that follows the session's first, tell the user only what the result's `new` holds, and take it up as step 7 says. When nothing is new, say nothing about it.
 - No answer from the server is said once, as in step 5, and the work and the checkpoint request go on.
@@ -133,7 +134,7 @@ A stage whose checkpoint the user has delegated, as the `corthex` skill's stage 
 
 ## Take up a pass or a withdrawal
 
-When a turn starts in a session that can send and whose stage waits for a pass, and where a unit of work that builds on a pass starts or ends until that work is released, read the to-do first: `todo PROJECT --session SESSION --json`, without `--if-due` whatever the turn's message says, since a pass or a withdrawal in NEXUS shows only in a fresh read, and `show` for the stage's checkpoint.
+A session that can send reads the to-do first at each of two moments: when a turn starts while its stage waits for a pass, and before each merge of stage work. It runs `todo PROJECT --session SESSION --json`, without `--if-due` whatever the turn's message says, since a pass or a withdrawal in NEXUS shows only in a fresh read, and `show` for the stage's checkpoint.
 
 - **Passed.** Record the pass as Record the work and its checkpoint says, then start the work that waited for it, and say in one line what comes next.
 - **Withdrawn**, before or after the pass was recorded: stop the work that started on it and go back to the stage, as the `corthex` skill's change procedure says under A pass withdrawn, and correct the stage record as Record the work and its checkpoint says.

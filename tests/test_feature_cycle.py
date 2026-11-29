@@ -140,6 +140,12 @@ class StartingConversationTest(unittest.TestCase):
                 self.assertIn("the transcript of stage 0", inputs.lower())
         self.assertIn("that the user did not decide in their own words in the transcript is asked of the user",
                       read_text(SKILLS / "corthex-define" / "references" / "02-prd.md"))
+        # A private records link stays out of a public copy, header included.
+        self.assertIn("where the records page's link is private, the copy's header gives its title alone",
+                      section(self.text, "## Where it lives"))
+        # The feature list is written first, so that each requirement is written with its feature.
+        self.assertIn("In a feature cycle, do this step first, before step 2: write the feature list",
+                      read_text(SKILLS / "corthex-define" / "references" / "02-prd.md"))
         # The template names the turns that a requirement comes from, as the reading rules ask.
         rows = table(test_hub.output_blocks("corthex-define", "02-prd")[1].split("## Requirements", 1)[1])
         self.assertTrue(rows)
@@ -175,17 +181,20 @@ class WaitTest(unittest.TestCase):
         # The read before a request is fresh, so --if-due would not read again for a day and would miss the pass.
         again = section(self.nexus, "## Read the to-do again")
         self.assertIn("While a checkpoint request waits, at the start of each turn, also without `--if-due`", again)
-        # Where a unit of work starts or ends, the two sections give the same command.
-        self.assertIn("While work built on a pass is not yet released, run it there without `--if-due`", again)
+        # A withdrawal shows before work built on the pass is merged, and the once-a-day read stays elsewhere.
+        self.assertIn("Before each merge of stage work, such as a stage's draft of documents or a pull request of a later "
+                      "stage, also without `--if-due`", again)
+        self.assertIn("Where a unit of stage work starts or ends, run `todo PROJECT --session SESSION --if-due --json`", again)
         self.assertIn("from the delegate's answer for a delegated stage", ask)
         self.assertNotIn("사용자님", self.nexus)
         # The summary that every stage skill loads names the same moments.
-        self.assertIn("before each checkpoint request and each turn while it waits",
-                      section(read_text(SKILLS / "corthex" / "SKILL.md"), "## Work in NEXUS"))
+        self.assertIn("once a day where a unit of stage work starts or ends, and afresh before each checkpoint request or "
+                      "merge and each turn while a request waits", section(read_text(SKILLS / "corthex" / "SKILL.md"), "## Work in NEXUS"))
         take = section(self.nexus, "## Take up a pass or a withdrawal")
         self.assertNotIn("with it otherwise", take)
-        # A withdrawal can come after the pass is recorded, while work built on it goes on.
-        self.assertIn("where a unit of work that builds on a pass starts or ends until that work is released", take)
+        # A withdrawal can come after the pass is recorded, while work built on it goes on; either moment reads.
+        self.assertIn("at each of two moments: when a turn starts while its stage waits for a pass, and before each merge "
+                      "of stage work", take)
         for rule in ("without `--if-due` whatever the turn's message says", "**Passed.**", "**Withdrawn**", "**Still waiting.**",
                      "counts the same as a press in NEXUS", "send no press for it"):
             with self.subTest(rule=rule):
@@ -198,7 +207,9 @@ class WaitTest(unittest.TestCase):
         steps = [withdrawn.index("\n%d. " % number) for number in range(1, 5)]
         self.assertEqual(steps, sorted(steps))
         for rule in ("takes effect at once", "Merge none of them meanwhile", "close or delete none either",
-                     "Set the stage to `in_progress`", "ask for its checkpoint again", "stays released"):
+                     "Set the stage to `in_progress`", "ask for its checkpoint again", "stays released",
+                     # The stages that passed on the withdrawn one do not stay done meanwhile.
+                     "Set each later stage that passed on it back to `in_progress` as well"):
             with self.subTest(rule=rule):
                 self.assertIn(rule, withdrawn)
         self.assertIn("A withdrawn pass sends the work back to its stage",
