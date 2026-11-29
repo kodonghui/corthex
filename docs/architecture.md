@@ -136,7 +136,7 @@ The `corthex-memory` plugin adds a short version at the start of each session wi
 
 Principle 9 keeps the field's standard terms. In Korean these include the loanwords and Sino-Korean words that practitioners write, and a request for easy words asks for a term to be explained, not renamed. While this rule lived only in files read on demand, it kept slipping: an agent read "plain" in a prompt or a handoff as "native words", and the next agent copied the coined words it was handed. So the rule is in the short version as well, and the entry skill's `scripts/term-check.py` lists such coined words with the standard terms to use and finds them in a Korean page, record or prompt before it goes out. `corthex-study` and `corthex-record` run it before they publish or hand over; each word it finds is a candidate, which the agent replaces or keeps with a reason.
 
-Principle 10 makes human-facing reports, records and checkpoint questions readable on their own. Describe the item or decision in words, then link evidence by its document or page title. Put any ID the reader needs in parentheses or inside the titled link. Exact IDs stay in trace fields, filenames, commits and agent-to-agent messages.
+Principle 10 makes human-facing reports, records and checkpoint questions readable on their own. Describe the item or decision in words, then link evidence by its document or page title. Put any ID the reader needs in parentheses or inside the titled link. Exact IDs stay in trace fields, source headings, filenames, commits and agent-to-agent messages.
 
 ## Stage contract
 
