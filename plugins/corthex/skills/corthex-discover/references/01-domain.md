@@ -2,11 +2,11 @@
 
 | Slot | This stage |
 | --- | --- |
-| Inputs | The product idea, interview and meeting notes, and existing documents. A board from an earlier workshop, or its export or photos, is an input too |
+| Inputs | The transcript of stage 0 with its summary, read as the `corthex` skill's starting conversation reference says, or else the product idea; interview and meeting notes, and existing documents. A board from an earlier workshop, or its export or photos, is an input too |
 | Outputs | One domain design document per product or part, `<name>.md` in the stage's `source` folder, by default `docs/01-domain/domain.md`: bounded contexts with CTX IDs, the dependencies between them, the hotspots and the glossary with TERM IDs |
 | Human view | An event storming board with one frame per step, by default a Miro board, as set in `human` and `link`, on which the steps run. On a project on NEXUS, NEXUS also draws the DDD board from the domain source once the contexts have IDs, step by step, and from checkpoint 3 on the user reviews it there. Layout, legend and tools: [event-storming-board.md](event-storming-board.md) |
 | Sync | While the workshop runs, the board leads: at each checkpoint, read the board and write the document, with the board's link and the time you read it. The default `truth` is `source`: once the last checkpoint is passed, change the document first, then the board |
-| Human checkpoints | The event timeline after step 1-b, the context boundaries after step 7, and the context tables and the context map after step 9 |
+| Human checkpoints | The event timeline after step 1-b, the context boundaries after step 7, and the context tables and the context map after step 9. In a feature cycle the stage runs once for the project; with the one-pass draft it asks once, after step 9 (`corthex` feature cycle) |
 | Trace IDs | CTX-001…, TERM-001… |
 
 ## Ways of working
@@ -29,7 +29,7 @@ Each step adds one layer to the board. Start each step in a copy of the previous
 
 End each sticky the AI makes with a confidence label: `[sure]` when the user's words or a document support it, `[inferred]` for an inference, or `[guess]` for an unsupported guess. Use the board's language: on a Korean board, `[확실]`, `[추론]` and `[추측]`. A `[guess]` is also a hotspot. Remove the label when a person corrects or confirms the item; keep any answered hotspot and its source.
 
-- **Step 0 · Prepare.** Start from the user's purpose, not from what is already built. Ask what the product is for, who it is for and what they want from it, and put the answer on the board in their own words, with your restatement beside it. Only then read the existing code and documents, as material for the later steps. Agree on the scope (what is in and what is out), the inputs, the parts of the product if there are several, and the way of working. Check that this session has Miro's tools, as [event-storming-board.md](event-storming-board.md) says, then open the board in `link`, or ask before creating one. Put the legend and a scope note on the board, with the open questions numbered and a recommended answer for each; checkpoint 1 asks them.
+- **Step 0 · Prepare.** Start from the user's purpose, not from what is already built. Ask what the product is for, who it is for and what they want from it, and put the answer on the board in their own words, with your restatement beside it. With a stage 0 transcript, take those words from it with their turns, and ask only what it leaves open. Only then read the existing code and documents, as material for the later steps. Agree on the scope (what is in and what is out), the inputs, the parts of the product if there are several, and the way of working. Check that this session has Miro's tools, as [event-storming-board.md](event-storming-board.md) says, then open the board in `link`, or ask before creating one. Put the legend and a scope note on the board, with the open questions numbered and a recommended answer for each; checkpoint 1 asks them.
 - **Step 1-a · Events.** Collect domain events: things that happened and that the business cares about, in the past tense, such as "Order placed". Each one changes data; leave out reads, searches and signing in. When people write events too, the AI puts the events it finds in the inputs in a separate strip of AI proposals, and people move the ones they accept out of it.
 - **Step 1-b · Timeline.** Order the events from left to right in time, one lane per flow. Merge events that mean the same thing under one name, and keep the other names for the glossary's Avoid column. The name kept is the field's standard term, as people in the field write it in the document's language (in Korean often a loanword); a coined word goes to Avoid, never the standard term. Stack outcomes that depend on a condition, such as "Payment taken" and "Payment failed", one above the other. **Checkpoint 1: the timeline.**
 - **Step 2 · External systems.** Add each system outside the product that sends or receives an event, next to that event.
@@ -59,7 +59,7 @@ If the user asks whether you and they mean the same thing, or the board no longe
 At each checkpoint, stop and send a short note with only these three bundles, linking the frames concerned. Keep the rest on the board and in the document:
 
 1. Items the AI marked as guesses.
-2. Two or three questions about what the AI is least sure of, each with two choices, a number and a recommended answer. The user can answer "as recommended" or name only the numbers to change.
+2. Two or three questions about what the AI is least sure of, each with two choices, a number and a recommended answer. The user can answer by number, such as "1 to 3 as recommended" or "1 and 3 as recommended, 2: B"; a question that the answer does not name stays open.
 3. At checkpoints 2 and 3, the aggregate rules of the core contexts.
 
 At checkpoints 1 and 2, use one of the questions in bundle 2 to ask once what might be missing: compare the actors, external systems and contexts with an independent list, such as similar services, regulations or stakeholders, and say which list you used. In a small project one short list is enough. At checkpoint 3, if policies crossing a boundary cluster around one pair of contexts, or synchronous calls form a circle, include a question in bundle 2 about revisiting the boundaries in step 7.

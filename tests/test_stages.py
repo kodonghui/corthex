@@ -29,7 +29,7 @@ ID_KINDS = [
     "context", "term", "requirement", "flow", "spec", "table", "api",
     "screen", "task", "test", "bug", "decision", "scene",
 ]
-PROJECT_FIELDS = {"name", "title", "team", "language", "records", "ask_before", "parts", "on_nexus", "repos", "ids", "stages"}
+PROJECT_FIELDS = {"name", "title", "team", "language", "records", "ask_before", "parts", "cycle", "on_nexus", "repos", "ids", "stages"}
 STAGE_FIELDS = {"human", "link", "source", "truth", "note", "skip", "page"}
 PREFIX = re.compile(r"^[A-Z][A-Z0-9]*$")
 # Sticky colours a Miro board accepts by name.

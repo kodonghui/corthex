@@ -1,0 +1,291 @@
+"""Checks the feature cycle: stages run once or per feature, the starting conversation, and how a checkpoint waits."""
+
+import json
+import unittest
+
+from _common import PLUGINS, read_text, section
+import test_hub
+from test_delegation import STAGE_SKILLS
+from test_stages import table
+
+SKILLS = PLUGINS / "corthex" / "skills"
+CORE = SKILLS / "corthex" / "references"
+
+
+class CycleTest(unittest.TestCase):
+    """The user decided (2026-11-29) that 0, 01 and 02 run once per project and the rest per feature."""
+
+    def setUp(self):
+        self.text = read_text(CORE / "feature-cycle.md")
+
+    def test_two_cycles_and_the_old_order_stays_for_a_project_without_one(self):
+        cycles = {row[0]: row for row in table(self.text.split("## Stages and checkpoints", 1)[0])}
+        self.assertEqual(set(cycles), {"`feature`", "`project`, or not set"})
+        self.assertIn("01 domain discovery; 02 PRD", cycles["`feature`"][1])
+        self.assertIn("03 user flow to 13 presentation", cycles["`feature`"][2])
+        self.assertIn("so an upgrade does not change the order of a project under way", self.text)
+        # Registering a repository whose stages have started keeps its order too.
+        self.assertIn("Propose `feature` when a project is registered before any of its stages has started", self.text)
+        self.assertIn("A repository whose stages are already under way is registered without `cycle`", self.text)
+        row = next(line for line in read_text(CORE / "project.md").splitlines() if line.startswith("| `cycle` |"))
+        for rule in ("Not set, or in any other form, it counts as `project`", "Propose `feature` when a project is "
+                     "registered", "change it only on the user's word, recorded as a decision"):
+            with self.subTest(rule=rule):
+                self.assertIn(rule, row)
+        # A session-start context may leave the field out.
+        self.assertIn("Read `cycle` from `.corthex/project.json` itself, never from a summary of it", self.text)
+        with open(SKILLS / "corthex" / "assets" / "project.example.json", encoding="utf-8") as handle:
+            self.assertIn(json.load(handle)["cycle"], ("feature", "project"))
+
+    def test_the_arrangement_names_every_stage_and_keeps_the_owner_rules(self):
+        stages = section(self.text, "## Stages and checkpoints")
+        rows = [row[0] for row in table(stages)]
+        self.assertEqual(rows, ["0 Starting conversation", "01 Domain discovery", "02 PRD", "03 User flow to 08 Screen states",
+                                "09 Mockup", "10 WBS and 11 Development", "12 QA", "13 Presentation"])
+        for rule in (
+            "Without that setting the user answers every checkpoint, in either cycle",
+            "`\"user\": [\"01-domain\", \"09-mockup\", \"12-qa\"]`",
+            "The session that wrote a stage never passes it",
+            "never placeholder text alone",
+            "Keep personal data and secrets out of the page",
+            "The delegate, against the transcript",
+            "is product direction and goes up to the user",
+        ):
+            with self.subTest(rule=rule):
+                self.assertIn(rule, stages)
+
+    def test_features_have_keys_statuses_and_records(self):
+        features = section(self.text, "## Features")
+        self.assertIn("and never `all`, which a requirement names when it holds for every feature", features)
+        self.assertIn("`planned`, `in_progress`, `released`, `deferred` and `removed`", features)
+        records = section(self.text, "## Records")
+        for rule in ("set the stage's record back to `in_progress` with that feature in its next action",
+                     "also record each pass with `corthex-record`", "the records of each pass",
+                     "With parts, each part's 02 lists that part's features, and each part goes through its own list"):
+            with self.subTest(rule=rule):
+                self.assertIn(rule, records)
+        # A mockup shows data shaped like the product's, and real records only on the user's word.
+        self.assertIn("sample data shaped like the project's real records, with their fields, lengths and amounts", self.text)
+        self.assertNotIn("may be shown", self.text)
+
+    def test_shared_sources_change_by_difference(self):
+        shared = section(self.text, "## Shared sources")
+        for rule in ("never one per feature", "as a difference from the version its last passed checkpoint approved",
+                     "changes only through [changes.md](changes.md)", "check the shared sources as a whole"):
+            with self.subTest(rule=rule):
+                self.assertIn(rule, shared)
+
+    def test_reading_a_stage_passes_nothing(self):
+        reading = section(self.text, "## Reading a stage to the user")
+        self.assertIn("Reading passes nothing", reading)
+        self.assertIn("one at a time", reading)
+
+    def test_the_entry_skill_and_the_contract_point_to_it(self):
+        self.assertIn("(references/feature-cycle.md)", read_text(SKILLS / "corthex" / "SKILL.md"))
+        # A listed feature's own run is not a feature change, in the always-read text as in changes.md.
+        self.assertIn("a listed feature's run from 03 is not one while it changes no approved item",
+                      section(read_text(SKILLS / "corthex" / "SKILL.md"), "## 5. Change approved work"))
+        self.assertIn("03 to 13 once per feature, which is no feature change while it changes no approved item",
+                      read_text(CORE / "stage-contract.md"))
+        self.assertIn("(references/starting-conversation.md)", read_text(SKILLS / "corthex" / "SKILL.md"))
+        self.assertIn("(feature-cycle.md)", section(read_text(CORE / "stage-contract.md"), "## Stages"))
+        for skill in STAGE_SKILLS:
+            steps = section(read_text(SKILLS / skill / "SKILL.md"), "## How a stage runs")
+            with self.subTest(skill=skill):
+                self.assertIn("In a feature cycle, stages 03 to 13 read the feature's inputs and the shared sources whole", steps)
+                self.assertIn("Then wait for the answer; a withdrawn pass goes by the `corthex` change procedure", steps)
+
+
+class StartingConversationTest(unittest.TestCase):
+    """The user chose (2026-11-29) the whole conversation and a summary over a one-page brief with required parts."""
+
+    def setUp(self):
+        self.text = read_text(CORE / "starting-conversation.md")
+
+    def test_stage_0_keeps_the_whole_transcript_and_a_summary(self):
+        intro = self.text.split("\n## ", 1)[0]
+        self.assertIn("the whole conversation, word for word, as a transcript, and a summary of it", intro)
+        self.assertIn("no checkpoint and no required parts", intro)
+        where = section(self.text, "## Where it lives")
+        for rule in ("in the project's records location as it happened", "Do not shorten, reorder, correct or translate it",
+                     "a later change of mind is a new sitting, never an edit of an earlier one",
+                     "a summary alone is not a transcript", "Point each of its lines to the turns it comes from",
+                     "`docs/00-conversation/summary.md`", "Keep the transcript out of the repository unless the user asks",
+                     # Records kept in the repository, or none, give the transcript no place of its own.
+                     "The records location is the project's, or else the profile's",
+                     "When it is a path in the repository, or neither names one, ask the user",
+                     # Before 01 passes nothing is approved, so a later conversation is no feature change yet.
+                     "Before 01's checkpoint has passed, it is one more input of the stage under way",
+                     "In a public repository, ask before committing the summary as well"):
+            with self.subTest(rule=rule):
+                self.assertIn(rule, where)
+
+    def test_the_summary_is_a_guide_and_nothing_waits_for_it(self):
+        self.assertIn("is a guide, not a form", section(self.text, "## What the summary covers"))
+        # The parts of the summary hold nothing back: no stage waits for them to be filled.
+        for gate in ("Required", "do not start 01", "is not ready"):
+            with self.subTest(gate=gate):
+                self.assertNotIn(gate, self.text)
+
+    def test_01_and_02_follow_the_transcript_and_ask_about_unclear_passages(self):
+        reading = section(self.text, "## Reading it in 01 and 02")
+        for rule in ("The transcript is the source, and the summary is a map to it",
+                     "Where the summary and the transcript differ, follow the transcript",
+                     "Where a passage could be a decision or could be talk", "ask the user",
+                     "Quote the passage with its turn, one question each", "nothing is built on it",
+                     "Ask about it rather than fill it in"):
+            with self.subTest(rule=rule):
+                self.assertIn(rule, reading)
+        for path in (SKILLS / "corthex-discover" / "references" / "01-domain.md",
+                     SKILLS / "corthex-define" / "references" / "02-prd.md"):
+            inputs = next(line for line in read_text(path).splitlines() if line.startswith("| Inputs |"))
+            with self.subTest(stage=path.stem):
+                self.assertIn("the transcript of stage 0", inputs.lower())
+                # A project without stage 0 has another input in its place.
+                self.assertTrue("or else the product idea" in inputs or "where there is one" in inputs)
+        self.assertIn("that the user did not decide in their own words in the transcript is asked of the user",
+                      read_text(SKILLS / "corthex-define" / "references" / "02-prd.md"))
+        # A private records link stays out of a public copy, header included.
+        self.assertIn("where the records page's link is private, the copy's header gives its title alone",
+                      section(self.text, "## Where it lives"))
+        # The feature list is written first, so that each requirement is written with its feature.
+        prd = read_text(SKILLS / "corthex-define" / "references" / "02-prd.md")
+        self.assertIn("\n2. In a feature cycle, write the feature list first", prd)
+        self.assertIn("its context (CTX), in a feature cycle its feature,", prd)
+        # The template names the turns that a requirement comes from, as the reading rules ask.
+        rows = table(test_hub.output_blocks("corthex-define", "02-prd")[1].split("## Requirements", 1)[1])
+        self.assertTrue(rows)
+        for row in rows:
+            with self.subTest(requirement=row[0]):
+                self.assertRegex(row[6], r"^Starting conversation, \d{4}-\d{2}-\d{2}, turns? \d+")
+
+
+class ApprovalTest(unittest.TestCase):
+    """A one-word yes was once read as approval of seven open questions; it passes one request only."""
+
+    def test_a_short_answer_passes_one_request(self):
+        approval = section(read_text(CORE / "principles.md"), "## Approval")
+        self.assertIn("\"all approved\" answers one question at most, and none of several", approval)
+        ask = section(read_text(CORE / "nexus-work.md"), "## Ask for a checkpoint")
+        self.assertIn("answers one question at most: the request it replies to, when that message asked nothing else", ask)
+        self.assertIn("or a stage together with another question in the same message", ask)
+        decisions = read_text(SKILLS / "corthex-record" / "references" / "decisions.md")
+        self.assertIn("decides one question at most", decisions)
+        self.assertIn("it decides none of them until the user names each", decisions)
+
+
+class WaitTest(unittest.TestCase):
+    def setUp(self):
+        self.nexus = read_text(CORE / "nexus-work.md")
+
+    def test_a_checkpoint_request_is_followed_by_a_wait(self):
+        ask = section(self.nexus, "## Ask for a checkpoint")
+        for rule in ("Start no work that depends on the pass", "whose turn it is, the user's or the delegate's", "with `address_as` for the user",
+                     "send the coordinator that line as well", "Do not poll or schedule a wake-up for the answer"):
+            with self.subTest(rule=rule):
+                self.assertIn(rule, ask)
+        # The read before a request is fresh, so --if-due would not read again for a day and would miss the pass.
+        again = section(self.nexus, "## Read the to-do again")
+        self.assertIn("While a checkpoint request waits, at the start of each turn, also without `--if-due`", again)
+        # A withdrawal shows before work built on the pass is merged, and the once-a-day read stays elsewhere.
+        self.assertIn("Before each merge of stage work, such as a stage's draft of documents or a pull request of a later "
+                      "stage, also without `--if-due`", again)
+        self.assertIn("Where a unit of stage work starts or ends, run `todo PROJECT --session SESSION --if-due --json`", again)
+        self.assertIn("from the delegate's answer for a delegated stage", ask)
+        # Work that does not depend on the pass goes on; the line comes when the turn ends.
+        self.assertIn("other work goes on. When the turn ends, end it with one line", ask)
+        self.assertNotIn("사용자님", self.nexus)
+        # The summary that every stage skill loads names the same moments.
+        self.assertIn("once a day where a unit of stage work starts or ends, and afresh before each checkpoint request or "
+                      "merge and each turn while a request waits", section(read_text(SKILLS / "corthex" / "SKILL.md"), "## Work in NEXUS"))
+        take = section(self.nexus, "## Take up a pass or a withdrawal")
+        self.assertNotIn("with it otherwise", take)
+        # A withdrawal can come after the pass is recorded, while work built on it goes on; either moment reads.
+        self.assertIn("at each of two moments: when a turn starts while its stage waits for a pass, and before each merge "
+                      "of stage work", take)
+        for rule in ("without `--if-due` whatever the turn's message says", "**Passed.**", "**Withdrawn**", "**Still waiting.**",
+                     "counts the same as a press in NEXUS", "send no press for it"):
+            with self.subTest(rule=rule):
+                self.assertIn(rule, take)
+
+    def test_a_withdrawn_pass_sends_the_work_back(self):
+        changes = read_text(CORE / "changes.md")
+        self.assertIn("[A pass withdrawn](#a-pass-withdrawn)", section(changes, "## Which procedure"))
+        withdrawn = section(changes, "## A pass withdrawn")
+        steps = [withdrawn.index("\n%d. " % number) for number in range(1, 5)]
+        self.assertEqual(steps, sorted(steps))
+        for rule in ("takes effect at once", "Merge none of them meanwhile", "close or delete none either",
+                     "Set the stage to `in_progress`", "ask for its checkpoint again", "stays released",
+                     # The stages that passed on the withdrawn one do not stay done meanwhile.
+                     "Set each later stage that passed on it back to `in_progress` as well",
+                     "work that it drops is closed or dated as Feature change's step 5 says",
+                     # A feature's withdrawn pass leaves the records of another feature's passes as they are.
+                     "When the withdrawn pass is one feature's, in a feature cycle, a stage whose record holds another "
+                     "feature's pass stays as it is, the withdrawn stage included"):
+            with self.subTest(rule=rule):
+                self.assertIn(rule, withdrawn)
+        self.assertIn("A withdrawn pass sends the work back to its stage",
+                      section(read_text(CORE / "stage-contract.md"), "## Changing approved work"))
+
+    def test_pins_are_read_fixed_and_marked_handled(self):
+        pins = section(self.nexus, "## Pins on a picture")
+        for rule in ("Until then this section holds for comments on a picture's items",
+                     "only the words it quotes from the user are; the rest is a proposal",
+                     "together in one pull request", "reply on each pin with the pull request's link",
+                     "is asked about on its own first", "Fix the other pins meanwhile, and this one after the answer",
+                     "After the merge and the push",
+                     "`decide PROJECT COMMENT --link HTTPS_URL`", "stays open, with a reply that says why",
+                     # A fix goes where the stage's truth is, and an AI's own proposal is not the user's request.
+                     "where the stage's truth is", "in the human view and then its copy where `truth` is `human`",
+                     "an AI's own proposal in a pin goes to the user first"):
+            with self.subTest(rule=rule):
+                self.assertIn(rule, pins)
+        # The read before a checkpoint request comes after the draft's merge and push, so nothing stands in for it.
+        self.assertNotIn("serves both", section(self.nexus, "## Read the to-do again"))
+        # Only a request sent to NEXUS can be passed there.
+        self.assertIn("say in that line, for a request sent to NEXUS, that a pass there takes effect",
+                      section(self.nexus, "## Ask for a checkpoint"))
+        # A feature change in the feature cycle also changes the other features' items that the answers name.
+        self.assertIn("in each later stage the items of other features that the answers change, defer or remove",
+                      read_text(CORE / "changes.md"))
+        # A feature that a change adds waits for its turn, since features go one at a time.
+        for rule in ("goes through its own cycle from 03 in its turn", "a feature not yet released at its place in the list's order",
+                     "a released one after the feature under way has passed its release gate"):
+            with self.subTest(rule=rule):
+                self.assertIn(rule, read_text(CORE / "changes.md"))
+        # While the stage waits, the to-do lists no checkpoint of it to show yet.
+        self.assertIn("`show` for the stage's checkpoint once the to-do lists one", section(self.nexus, "## Take up a pass or a withdrawal"))
+        # The entry skill keeps one copy of the NEXUS question, with its condition, in Work in NEXUS.
+        entry = read_text(SKILLS / "corthex" / "SKILL.md")
+        self.assertEqual(entry.count("ask once to put it there"), 1)
+        self.assertIn("Whether to put a project there is asked once, as Work in NEXUS below says, and the answer written as "
+                      "`on_nexus`.",
+                      section(entry, "## 2. Find the project"))
+
+
+class NumberedAnswerTest(unittest.TestCase):
+    def test_a_question_the_answer_does_not_name_stays_open(self):
+        domain = read_text(SKILLS / "corthex-discover" / "references" / "01-domain.md")
+        self.assertIn("a question that the answer does not name stays open", domain)
+        self.assertNotIn("name only the numbers to change", domain)
+
+
+class PrdTemplateTest(test_hub.HubCase):
+    """The hub reads the PRD's feature list without taking a feature row for an item."""
+
+    def test_the_feature_list_template_keeps_its_requirements(self):
+        blocks = test_hub.output_blocks("corthex-define", "02-prd")
+        self.assertEqual(len(blocks), 2)
+        self.assertIn("| Feature | Name | For | In scope | Out of scope | Depends on | Order | Status |", blocks[1])
+        self.write(self.repo / "docs/02-prd/requirements.md", blocks[1])
+        self.project(cycle="feature")
+        snapshot = self.snapshot()
+        items = {ident: item for ident, item in self.items(snapshot).items() if item["stage"] == "02-prd"}
+        self.assertEqual(sorted(items), ["REQ-001", "REQ-002", "REQ-003", "REQ-004"])
+        self.assertEqual({item["kind"] for item in items.values()}, {"requirement"})
+        self.assertEqual(items["REQ-003"]["type"], "non-functional")
+        self.assertEqual([check for check in snapshot["checks"] if check["level"] == "error"], [])
+
+
+if __name__ == "__main__":
+    unittest.main()
