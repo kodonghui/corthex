@@ -218,6 +218,9 @@ class Browser:
         args = [program, "--headless=new", "--remote-debugging-port=0", "--user-data-dir=" + self.profile,
                 "--no-first-run", "--no-default-browser-check", "--disable-background-networking",
                 "--disable-component-update", "--disable-sync", "--disable-default-apps", "--mute-audio",
+                # The profile is thrown away, so the key of its cookies stays out of the user's keychain or keyring: the
+                # browser is told not to keep one there or ask the system for one, as Puppeteer and Playwright tell it.
+                "--password-store=basic", "--use-mock-keychain",
                 "--host-resolver-rules=MAP * ~NOTFOUND" + "".join(", EXCLUDE " + host for host in hosts),
                 "--proxy-server=http://127.0.0.1:%d" % self.sink.getsockname()[1],
                 "--proxy-bypass-list=<-loopback>;" + ";".join(hosts),
@@ -793,6 +796,17 @@ class Scene:
             last = now
         return last
 
+    def answered(self, body, before, patience=1.0, **values):
+        """Reads a value after a gesture: until it differs from what it was, and then until two readings agree. A scroll
+        begins some frames after its wheel event, later on a slow machine, so a value that still agrees at once proves
+        nothing. One that has not changed after `patience` seconds has not answered."""
+        end = time.time() + patience
+        now = self.ev(body, **values)
+        while now == before and time.time() < end:
+            self.wait(0.08)
+            now = self.ev(body, **values)
+        return now if now == before else self.settled(body, **values)
+
     def point(self, selector, bare=False, clear=False):
         found = self.ev("const el = one(SEL); if (!el) return null; if (!shown(el)) el.scrollIntoView({ block: 'center', inline: 'center' });"
                         " return pointIn(el, BARE, CLEAR);", SEL=selector, BARE=bare, CLEAR=clear)
@@ -853,7 +867,7 @@ class Scene:
             self.wheel(at[0], at[1], 120)
             self.wait(0.05)
         read = "return [scrollY].concat(outer(one(SEL)).map((e) => e.scrollTop)).concat([0]);" if frame else "return positions(one(SEL));"
-        after = self.settled(read, SEL=selector)
+        after = self.answered(read, before, SEL=selector)
         moved = any(abs(a - b) > 1 for a, b in zip(after, before))
         if frame:
             self.b.evaluate("(document.scrollingElement || document.documentElement).scrollTop = 0", **frame)
@@ -949,6 +963,19 @@ class Scene:
             measured = self.settled(read, SEL=selector)
             return measured, (shot() if drawn else None)
 
+        def back(to):
+            """Puts the picture's own scroll, the boxes around it and the page where they were, at once."""
+            self.ev("const m = MEASURE, el = one(SEL), put = (e, left, top) => e.scrollTo({ left: left, top: top, behavior: 'instant' });"
+                    " put(el, m.sl, m.st); outer(el).forEach((e, i) => put(e, e.scrollLeft, m.outer[i])); put(window, m.pageX, m.pageY);",
+                    SEL=selector, MEASURE=to)
+
+        def redrawn(was, image):
+            """Whether a drawn picture differs from its image at rest, once the page and the pointer are back where they
+            were. A page that scrolled under the pointer moves a hover mark and can put part of the picture out of the
+            window: neither is the picture's own answer."""
+            back(was)
+            return rest()[1] != image
+
         self.mouse("mouseMoved", at[0], at[1])
         self.wait(0.6)
         # A picture drawn on one surface, such as a canvas, has no parts to measure: it is compared by what is drawn.
@@ -962,9 +989,9 @@ class Scene:
         for _ in range(3):
             self.wheel(at[0], at[1], -120, ctrl=True)
             self.wait(0.05)
-        after = self.settled(read, SEL=selector)
+        after = self.answered(read, before, SEL=selector)
         seen = [e for e in self.ev("return window.__icWheel;") if e["ctrl"]]
-        zoomed = abs(_scale(before, after) - 1) >= 0.03 or (drawn and after["outer"] == before["outer"] and shot() != image)
+        zoomed = abs(_scale(before, after) - 1) >= 0.03 or (drawn and after["outer"] == before["outer"] and redrawn(before, image))
         stopped = bool(seen) and all(e["stopped"] for e in seen)
         self.behaviour("Ctrl + wheel zooms: " + item["where"], zoomed)
         if not zoomed:
@@ -977,20 +1004,22 @@ class Scene:
             for _ in range(3):
                 self.wheel(at[0], at[1], 120, ctrl=True)
                 self.wait(0.05)
-            self.settled(read, SEL=selector)
+            self.answered(read, after, SEL=selector)
+        # A browser driven this way does not zoom the page with a Ctrl + wheel that the picture leaves to it: it scrolls
+        # the page. The page goes back, so that the pointer is still over the picture for what follows.
+        back(before)
         # the wheel alone: boards differ here, so it is reported, and judged only when the plan says what it should do
         self.wait(0.6)
         before, image = rest()
         self.wheel(at[0], at[1], 120)
-        after = self.settled(read, SEL=selector)
+        after = self.answered(read, before, SEL=selector)
         dx, dy = _shift(before, after)
         does = ("zooms" if abs(_scale(before, after) - 1) >= 0.03 else
                 "pans" if abs(dx) >= 2 or abs(dy) >= 2 or (after["sl"], after["st"]) != (before["sl"], before["st"]) else
                 "scrolls the page" if (after["outer"], after["pageX"]) != (before["outer"], before["pageX"]) else
-                "moves or zooms" if drawn and shot() != image else "does nothing")
+                "moves or zooms" if drawn and redrawn(before, image) else "does nothing")
         self.record["behaviours"]["wheel alone: " + item["where"]] = does
-        self.ev("const m = MEASURE; const el = one(SEL); el.scrollLeft = m.sl; el.scrollTop = m.st; outer(el).forEach((e, i) => { e.scrollTop = m.outer[i]; }); scrollTo(m.pageX, m.pageY);",
-                SEL=selector, MEASURE=before)
+        back(before)
         wanted = {"pan": "pans", "zoom": "zooms", "page": "scrolls the page"}.get(declared.get("wheel"))
         # On one drawn surface a pan and a zoom look the same to the script, so either answers a plan that asks for one.
         if wanted and does != wanted and not (does == "moves or zooms" and wanted != "scrolls the page"):
@@ -1004,7 +1033,8 @@ class Scene:
         after, now = rest()
         dx, dy = _shift(before, after)
         by_scroll = (after["sl"] - before["sl"], after["st"] - before["st"])
-        panned = (abs(dx) >= 30 or abs(dy) >= 20) or (abs(by_scroll[0]) >= 30 or abs(by_scroll[1]) >= 20) or (drawn and now != image)
+        panned = ((abs(dx) >= 30 or abs(dy) >= 20) or (abs(by_scroll[0]) >= 30 or abs(by_scroll[1]) >= 20) or
+                  (drawn and after["outer"] == before["outer"] and now != image))
         self.behaviour("a drag moves: " + item["where"], panned)
         if panned:
             self.drag(at[0] - 90, at[1] - 60, 90, 60)

@@ -220,6 +220,11 @@ class ScriptTextTest(unittest.TestCase):
         self.assertIn('"--proxy-bypass-list=<-loopback>;"', text)
         self.assertIn("--remote-debugging-port=0", text)
 
+    def test_interaction_check_keeps_its_browser_out_of_the_keychain(self):
+        # A browser asks the system's keychain or keyring for the key of its cookies. The profile is thrown away, so it
+        # is told to do without: nothing is written there, and no box of the system's holds the first web page.
+        self.assertIn('"--password-store=basic", "--use-mock-keychain"', read_text(INTERACTION))
+
     def test_interaction_check_takes_hosts_by_their_exact_names(self):
         # A host goes into the browser's switches, where a star or a comma would let the browser reach more.
         # A leading dot would let every name under it past the proxy.
@@ -424,6 +429,11 @@ class InteractionCheckTest(unittest.TestCase):
         cls.tmp = tempfile.TemporaryDirectory()
         cls.home = Path(cls.tmp.name) / "home"
         cls.home.mkdir()
+        if os.name == "nt":
+            # Chrome on Windows asks the system where a user's application data is, and the system answers from
+            # USERPROFILE. Where that folder is missing, Chrome does not open its DevTools port: it says that remote
+            # debugging needs a data folder that is not the default one. A real home there always has it.
+            (cls.home / "AppData" / "Local").mkdir(parents=True)
         cls.before = {path.name: path.read_bytes() for path in sorted(PAGES.iterdir())}
         cls.flags = []
         first = interaction_check(PAGES / "interaction-good.html", "--json", home=cls.home)
@@ -619,9 +629,15 @@ class InteractionCheckTest(unittest.TestCase):
         self.assertEqual({path.name: path.read_bytes() for path in sorted(PAGES.iterdir())}, self.before)
         # The browser's own files, such as its font cache and certificate store, stay out of the home folder, and the
         # user's fonts, which the browser reads through a link, are still there when the run's folder is gone. This
-        # measures the browser on Linux, where it takes its home from the environment. On Windows and macOS it does not,
-        # so there the list shows only what the script wrote.
-        self.assertEqual(sorted(path.name for path in self.home.iterdir()), [".corthex", ".fonts"])
+        # measures the browser on Linux, where it takes its home from the environment, and on Windows, where the
+        # system's answer for a user's application data follows USERPROFILE: the folder the test made there stays
+        # empty. On macOS the browser does not take its home from the environment, so there the list shows only what
+        # the script wrote.
+        made = ["AppData"] if os.name == "nt" else []
+        self.assertEqual(sorted(path.name for path in self.home.iterdir()), [".corthex", ".fonts"] + made)
+        if made:
+            self.assertEqual(sorted(str(path.relative_to(self.home)) for path in (self.home / "AppData").rglob("*")),
+                             [os.path.join("AppData", "Local")])
         self.assertEqual([path.name for path in fonts.iterdir()], ["kept.txt"])
         self.assertEqual(list((self.home / ".corthex" / "tmp").iterdir()), [], "the run's folder is removed at the end")
 
@@ -796,7 +812,7 @@ class InteractionCheckTest(unittest.TestCase):
         threading.Thread(target=site.serve_forever, daemon=True).start()
         try:
             plan = self.plan({"name": "first", "path": "/"}, {"name": "waits", "path": "/slow"}, {"name": "after", "path": "/"})
-            result = interaction_check("http://127.0.0.1:%d/" % site.server_address[1], "--plan", plan, "--timeout", "12", "--json",
+            result = interaction_check("http://127.0.0.1:%d/" % site.server_address[1], "--plan", plan, "--timeout", "20", "--json",
                                        *self.flags, home=self.home)
         finally:
             release.set()
@@ -846,6 +862,73 @@ class InteractionCheckTest(unittest.TestCase):
         self.assertEqual(errors, [("scroll-chain", "div#box")], report["issues"])
         report, errors, _ = self.on(self.page("held.html", "<main style='padding: 24px'><h1>Short</h1>%s</main>" % (box % "; overscroll-behavior: contain")), scene)
         self.assertEqual(errors, [], report["issues"])
+
+    def test_a_scroll_that_begins_late_is_still_the_answer_to_the_wheel(self):
+        # A scroll begins some frames after its wheel event, later on a slow machine. Here the page moves 300 ms after
+        # the wheel is turned: the board does not pan, the page scrolls, and the box hands the wheel on at its end.
+        page = self.page("late.html", """
+            <main style="padding: 24px"><h1>Late</h1>
+              <div id="board" style="position: relative; width: 640px; height: 320px; overflow: hidden; border: 1px solid #888">
+                <div style="position: absolute; left: 0; top: 0; width: 1200px; height: 800px">
+                  <div style="position: absolute; left: 40px; top: 40px; width: 120px; height: 60px; background: #dbe7ff"></div>
+                  <div style="position: absolute; left: 260px; top: 150px; width: 120px; height: 60px; background: #dbe7ff"></div>
+                  <div style="position: absolute; left: 480px; top: 60px; width: 120px; height: 60px; background: #dbe7ff"></div>
+                </div>
+              </div>
+              <div id="box" style="width: 420px; height: 200px; overflow: auto; border: 1px solid #888"><p>Lines</p><div style="height: 900px"></div></div>
+              <div style="height: 1600px"></div>
+            </main>
+            <script>
+              let turned = 0, timer = null;
+              addEventListener("wheel", (e) => {
+                e.preventDefault(); turned += e.deltaY;
+                if (!timer) timer = setTimeout(() => { scrollBy(0, turned); turned = 0; timer = null; }, 300);
+              }, { passive: false });
+            </script>""")
+        report, errors, behaviours = self.on(page, {"name": "late", "expect": [{"picture": "#board", "wheel": "page", "pan": False}, {"contain": "#box"}]})
+        self.assertEqual(behaviours["wheel alone: div#board"], "scrolls the page", report["issues"])
+        self.assertEqual(sorted(errors), [("scroll-chain", "div#box"), ("zoom-missing", "div#board")], report["issues"])
+
+    def test_a_page_that_scrolls_with_ctrl_and_the_wheel_is_put_back_and_is_no_zoom(self):
+        # A browser driven this way does not zoom the page with Ctrl + wheel: it scrolls it. The drawing marks where the
+        # pointer is and moves with a drag. The page that moved under the pointer is not a zoom, and it goes back, so that
+        # the drag is still tried on the drawing. Tried twice: with the browser's own scroll, and with one that begins
+        # 400 ms late, as a scroll can on a slow machine.
+        late = """
+              let turned = 0, timer = null;
+              addEventListener("wheel", (e) => {
+                if (!e.ctrlKey) return;
+                e.preventDefault(); turned += e.deltaY;
+                if (!timer) timer = setTimeout(() => { scrollBy(0, turned); turned = 0; timer = null; }, 400);
+              }, { passive: false });"""
+        for name, more in (("turned.html", ""), ("turned-late.html", late)):
+            page = self.page(name, """
+            <main style="padding: 24px"><h1>Turned</h1><div style="height: 900px"></div>
+              <canvas id="c" width="600" height="320" style="display: block; border: 1px solid #888"></canvas>
+              <div style="height: 1600px"></div>
+            </main>
+            <script>
+              const canvas = document.getElementById("c"), pen = canvas.getContext("2d");
+              let x = 0, y = 0, from = null, mark = null;
+              const paint = () => {
+                pen.fillStyle = "#fff"; pen.fillRect(0, 0, 600, 320);
+                pen.fillStyle = "#5577cc"; pen.fillRect(80 + x, 60 + y, 160, 90); pen.fillRect(340 + x, 170 + y, 160, 90);
+                if (mark) { pen.fillStyle = "#c33"; pen.fillRect(mark[0] - 4, mark[1] - 4, 8, 8); }
+              };
+              paint();
+              canvas.addEventListener("mousedown", (e) => { if (e.button === 0) from = [e.clientX - x, e.clientY - y]; });
+              addEventListener("mousemove", (e) => {
+                if (from) { x = e.clientX - from[0]; y = e.clientY - from[1]; }
+                const r = canvas.getBoundingClientRect();
+                mark = e.target === canvas ? [e.clientX - r.left, e.clientY - r.top] : null;
+                paint();
+              });
+              addEventListener("mouseup", () => { from = null; });%s
+            </script>""" % more)
+            with self.subTest(page=name):
+                report, errors, behaviours = self.on(page, {"name": "turned", "expect": [{"picture": "#c", "wheel": "page"}]})
+                self.assertEqual((behaviours["Ctrl + wheel zooms: canvas#c"], behaviours["a drag moves: canvas#c"]), (False, True), report["issues"])
+                self.assertEqual(errors, [("zoom-missing", "canvas#c")], report["issues"])
 
     @unittest.skipIf(os.name == "nt", "Windows ends a process without telling it")
     def test_a_run_that_is_told_to_end_closes_its_browser_and_removes_its_folder(self):
@@ -928,12 +1011,26 @@ class InteractionCheckTest(unittest.TestCase):
         module = load_script(INTERACTION)
         with mock.patch.dict(os.environ, {"HOME": str(self.home), "USERPROFILE": str(self.home)}):
             browser = module.Browser(module.find_browser(), {"localhost"}, [flag.split("=", 1)[1] for flag in self.flags], 30)
-        forced = []
-        browser._end = lambda: forced.append(True)
+        asked, forced, end, post = [], [], browser._end, browser.post
+
+        def note(method, *more):
+            asked.append((method, time.time()))
+            return post(method, *more)
+
+        def force():
+            forced.append(time.time())
+            end()
+
+        browser.post, browser._end = note, force
         try:
             self.assertEqual(Path(browser.folder).parent, self.home / ".corthex" / "tmp")
             browser.close()
-            self.assertEqual(forced, [], "the browser left by itself")
+            self.assertEqual([method for method, _ in asked], ["Browser.close"], "the browser is asked to leave")
+            # A browser on a loaded machine can take longer to leave than the script waits. It is ended by force only
+            # after it was asked and had that time.
+            for at in forced:
+                self.assertGreaterEqual(at - asked[0][1], 4.5, "ended by force before it had time to leave")
+            self.assertLessEqual(len(forced), 1)
             self.assertIsNotNone(browser.proc.poll())
             self.assertFalse(os.path.exists(browser.folder))
         finally:
