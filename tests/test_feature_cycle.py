@@ -45,9 +45,21 @@ class CycleTest(unittest.TestCase):
             "The session that wrote a stage never passes it",
             "never placeholder text alone",
             "Keep personal data and secrets out of the page",
+            "The delegate, against the brief",
+            "is product direction and goes up to the user",
         ):
             with self.subTest(rule=rule):
                 self.assertIn(rule, stages)
+
+    def test_features_have_keys_statuses_and_records(self):
+        features = section(self.text, "## Features")
+        self.assertIn("and never `all`, which a requirement names when it holds for every feature", features)
+        self.assertIn("`planned`, `in_progress`, `released`, `deferred` and `removed`", features)
+        records = section(self.text, "## Records")
+        for rule in ("set the stage's record back to `in_progress` with that feature in its next action",
+                     "also record each pass with `corthex-record`", "the records of each pass"):
+            with self.subTest(rule=rule):
+                self.assertIn(rule, records)
 
     def test_shared_sources_change_by_difference(self):
         shared = section(self.text, "## Shared sources")
@@ -63,6 +75,10 @@ class CycleTest(unittest.TestCase):
 
     def test_the_entry_skill_and_the_contract_point_to_it(self):
         self.assertIn("(references/feature-cycle.md)", read_text(SKILLS / "corthex" / "SKILL.md"))
+        # A listed feature's own run is not a feature change, in the always-read text as in changes.md.
+        self.assertIn("a listed feature's run from 03 is not one while it changes no approved item",
+                      section(read_text(SKILLS / "corthex" / "SKILL.md"), "## 5. Change approved work"))
+        self.assertIn("03 to 13 once per feature, which is no feature change", read_text(CORE / "stage-contract.md"))
         self.assertIn("(references/starting-brief.md)", read_text(SKILLS / "corthex" / "SKILL.md"))
         self.assertIn("(feature-cycle.md)", section(read_text(CORE / "stage-contract.md"), "## Stages"))
         for skill in STAGE_SKILLS:
@@ -95,9 +111,10 @@ class ApprovalTest(unittest.TestCase):
 
     def test_a_short_answer_passes_one_request(self):
         approval = section(read_text(CORE / "principles.md"), "## Approval")
-        self.assertIn("\"all approved\" passes only the request it replies to", approval)
+        self.assertIn("\"all approved\" answers one question at most, and none of several", approval)
         ask = section(read_text(CORE / "nexus-work.md"), "## Ask for a checkpoint")
-        self.assertIn("passes only the request it replies to: never several stages", ask)
+        self.assertIn("answers one question at most: the request it replies to, when that message asked nothing else", ask)
+        self.assertIn("or a stage together with another question in the same message", ask)
         decisions = read_text(SKILLS / "corthex-record" / "references" / "decisions.md")
         self.assertIn("decides one question at most", decisions)
         self.assertIn("it decides none of them until the user names each", decisions)
@@ -113,8 +130,12 @@ class WaitTest(unittest.TestCase):
                      "send the coordinator that line as well", "Do not poll or schedule a wake-up for the answer"):
             with self.subTest(rule=rule):
                 self.assertIn(rule, ask)
+        # The read before a request is fresh, so --if-due would not read again for a day and would miss the pass.
+        again = section(self.nexus, "## Read the to-do again")
+        self.assertIn("While a checkpoint request waits, at the start of each turn, also without `--if-due`", again)
         take = section(self.nexus, "## Take up a pass or a withdrawal")
-        for rule in ("without `--if-due` when the turn's message says that the stage was answered", "**Passed.**", "**Withdrawn**", "**Still waiting.**",
+        self.assertNotIn("with it otherwise", take)
+        for rule in ("without `--if-due` whatever the turn's message says", "**Passed.**", "**Withdrawn**", "**Still waiting.**",
                      "counts the same as a press in NEXUS", "send no press for it"):
             with self.subTest(rule=rule):
                 self.assertIn(rule, take)

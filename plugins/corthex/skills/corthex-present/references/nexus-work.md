@@ -46,10 +46,11 @@ On a project on NEXUS, NEXUS is where the user looks at the work, so point them 
 
 ## Read the to-do again
 
-A session that can send reads the project's to-do again at two moments. A session that cannot send reads nothing, and says nothing again.
+A session that can send reads the project's to-do again at these moments. A session that cannot send reads nothing, and says nothing again.
 
 - Where a unit of stage work starts or ends, run `todo PROJECT --session SESSION --if-due --json`. The hub reads only when the session's last read is more than a day old; otherwise it contacts no server, and the result's `read` is false.
 - Before each checkpoint request, run `todo` without `--if-due`, whatever the time of the last read. Answer the entries on the stage that you are about to ask for, or name them in the request as open.
+- While a checkpoint request waits, at the start of each turn, also without `--if-due`, as Take up a pass or a withdrawal says: the read before the request was fresh, so `--if-due` would not read again for a day and would miss the pass.
 - After a read that follows the session's first, tell the user only what the result's `new` holds, and take it up as step 7 says. When nothing is new, say nothing about it.
 - No answer from the server is said once, as in step 5, and the work and the checkpoint request go on.
 
@@ -114,7 +115,7 @@ A checkpoint request is what the user reads before passing a stage, so it has on
 - Write at most ten lines and 1,200 characters in all, in the user's language and in plain words: what changes for the user, not how the work went. The detail stays in the stage's source.
 - Name one thing to look at first, and only one. Describe the item, page, stage picture or list in words so the request reads clearly in a plain-text NEXUS comment. When it has an address, link it by title alongside the request in the session. In a hub checkpoint request, use the corresponding trace ID, HTTPS address or `stage` in `--look-first`. If the hub lacks that flag, keep the description and put the target ID or address on the last line.
 - Ask the checkpoint's question alone. Another open choice gets a question of its own, with its recommendation and the other choices.
-- A short answer that names no item, such as "all approved", passes only the request it replies to: never several stages, and never a decision that another message asked or that is still to be asked. Where it could cover more than one, ask for an answer that names each, such as by number.
+- A short answer that names no item, such as "all approved", answers one question at most: the request it replies to, when that message asked nothing else. It never passes several stages, or a stage together with another question in the same message, or a decision that another message asked or that is still to be asked. Where it could cover more than one, ask for an answer that names each, such as by number, as the `corthex-record` decision log says.
 - For a stage of screens (stages 07 to 09, or a unit of stage 11 or 12 that adds or changes a screen), show something that the user can press: the built screen, or a mockup that answers presses where nothing is built yet. A picture of a screen alone is not enough. The thing to look at first is then the address where it opens on the user's own phone or PC, or the named screen with its ID in parentheses and a line that says where its file is. Say at which widths and in which states you looked yourself, and which you did not.
 - Use an address that needs no new permission and shows project data to nobody else: the project's own preview behind the same sign-in, an address in the session, or a file that opens by itself. Showing a screen releases nothing: a deploy that the project asks about first is still asked.
 - Where nothing can be pressed yet, such as a sitemap with no screen drawn, say so in one of the lines and name the stage's picture first.
@@ -132,7 +133,7 @@ A stage whose checkpoint the user has delegated, as the `corthex` skill's stage 
 
 ## Take up a pass or a withdrawal
 
-When a turn starts in a session that can send and whose stage waits for a pass, read the to-do first: `todo PROJECT --session SESSION --json`, without `--if-due` when the turn's message says that the stage was answered and with it otherwise, and `show` for the stage's checkpoint.
+When a turn starts in a session that can send and whose stage waits for a pass, read the to-do first: `todo PROJECT --session SESSION --json`, without `--if-due` whatever the turn's message says, since a pass or a withdrawal in NEXUS shows only in a fresh read, and `show` for the stage's checkpoint.
 
 - **Passed.** Record the pass as Record the work and its checkpoint says, then start the work that waited for it, and say in one line what comes next.
 - **Withdrawn**, before or after the pass was recorded: stop the work that started on it and go back to the stage, as the `corthex` skill's change procedure says under A pass withdrawn, and correct the stage record as Record the work and its checkpoint says.

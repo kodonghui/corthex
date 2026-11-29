@@ -30,7 +30,7 @@ Write requirements in the project's language; keep the shape.
 3. Give each row its type (functional or non-functional), its context (CTX), its source (who asked, where and when) and a priority on the project's scale, such as Must, Should, Could.
 4. Write each non-functional requirement so that a test can measure it. Give a performance target as a percentile with its load and the place it is measured, such as "within one second at the 95th percentile (P95) with 20 users at once, on the staging server".
 5. List conflicts, duplicates and open questions separately for the user.
-6. In a feature cycle, write the feature list before the requirements, starting from the brief's first features: one row per feature with its key, name, what it is for, what is in and out of its scope, the features it depends on, its order and its status, and give each requirement its feature. Cut each feature as a slice from its screen to its data, as the `corthex` skill's feature cycle says.
+6. In a feature cycle, write the feature list before the requirements, starting from the brief's first features: one row per feature with its key, name, what it is for, what is in and out of its scope, the features it depends on, its order and its status, and give each requirement its feature. A feature, an order or a scope that the brief does not hold in the user's words is asked of the user, whoever answers this stage's checkpoint. Cut each feature as a slice from its screen to its data, as the `corthex` skill's feature cycle says.
 
 ## Checks
 
@@ -62,7 +62,7 @@ In a feature cycle, the feature list comes first, and the requirements table gai
 
 | Feature | Name | For | In scope | Out of scope | Depends on | Order | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `ordering` | Ordering | A customer orders what is in the cart and hears that the order arrived | Order, confirmation, failed payment | Refunds | none | 1 | in progress |
+| `ordering` | Ordering | A customer orders what is in the cart and hears that the order arrived | Order, confirmation, failed payment | Refunds | none | 1 | in_progress |
 | `refunds` | Refunds | A customer gets money back for a cancelled order | Full refunds | Partial refunds | `ordering` | 2 | planned |
 
 ## Requirements

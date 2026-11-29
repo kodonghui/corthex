@@ -17,7 +17,7 @@ A project goes through its stages in one of two cycles, set by `cycle` in `.cort
 | --- | --- | --- |
 | 0 Starting brief | Once, before 01 | None: the brief holds the user's own words, and it is ready when its required parts are filled |
 | 01 Domain discovery | Once. A later feature that needs a new or changed context returns to it through a feature change | The user, once for the project |
-| 02 PRD | Once. It holds the feature list; a feature that is not on it comes in through a feature change | The delegate |
+| 02 PRD | Once. It holds the feature list; a feature that is not on it comes in through a feature change | The delegate, against the brief: a feature, an order or a scope that the brief's goals, non-goals and first features do not hold in the user's words is product direction and goes up to the user |
 | 03 User flow to 08 Screen states | Per feature | The delegate |
 | 09 Mockup | Per feature | The user, for each feature |
 | 10 WBS and 11 Development | Per feature | The delegate |
@@ -32,11 +32,11 @@ Who answers each checkpoint comes from the profile's `checkpoints`, as the stage
 
 ## Features
 
-- 02's feature list has one row per feature: its key, its name, what it is for, what is in and out of its scope, the features it depends on, its order and its status. The key is lowercase letters, digits and hyphens, such as `checkout`. Each requirement names its feature.
+- 02's feature list has one row per feature: its key, its name, what it is for, what is in and out of its scope, the features it depends on, its order and its status. The key is lowercase letters, digits and hyphens, such as `checkout`, and never `all`, which a requirement names when it holds for every feature. Each requirement names its feature.
 - Cut each feature as a slice that the user can go through from its screen to its data, so that its mockup and its release show something whole. A feature too big for that is split into features of its own in 02.
 - Features go through their cycle in the list's order, one at a time until the hub keeps features of their own: each stage has one record, and a part's stage one open checkpoint request. The next feature starts after the current one's release gate. While a feature waits for a checkpoint, nothing builds on the waiting work.
 - Keep each stage's source where the stage contract or the project's `stages` puts it. In a folder source, such as 03's, a feature's items may sit in a file named by its key, such as `docs/03-user-flow/checkout.md`. In a one-file source, such as 04's `spec.md`, the feature's rows go into that file; to split it by feature, point the stage's `source` at a folder first. Each item traces to the requirements it comes from, and through them to its feature.
-- A feature's status is one of `planned`, `in progress`, `released`, `deferred` and `removed`. A deferred or removed feature keeps its row and its requirements' IDs, as Changing approved work says.
+- A feature's status is one of `planned`, `in_progress`, `released`, `deferred` and `removed`, spelt as the hub spells a stage's state. A deferred or removed feature keeps its row and its requirements' IDs, as Changing approved work says.
 
 ## Shared sources
 
@@ -50,7 +50,8 @@ The ERD (05), the API contract (06), the sitemap (07), and the design tokens and
 ## Records
 
 - Keep one record per stage, as in a project cycle, and with parts one per part's stage. Name the feature in the stage's next action and in each checkpoint's text, such as `checkout: mockup passed`, so that each pass says which feature it belongs to. 02's feature list keeps each feature's status.
-- When the user asks where the work stands, report the stages that run once, then one line per feature: its current stage, its last checkpoint with the date, and the next action, from the feature list and the stage records.
+- When the next feature starts a stage that is `done` for the one before, set the stage's record back to `in_progress` with that feature in its next action. The record keeps the earlier feature's pass until this feature's own pass replaces it, so also record each pass with `corthex-record` in the project's records, with its feature, its words and its date.
+- When the user asks where the work stands, report the stages that run once, then one line per feature: its current stage, its last checkpoint with the date, and the next action, from the feature list, the stage records and the records of each pass.
 - The hub's checks do not know features yet: a check that a requirement has a spec row, such as `req-without-spec`, also warns about the requirements of features still planned. Read those warnings against the feature list, and count only the feature at hand's as gaps.
 - Until the hub and NEXUS keep features of their own, NEXUS shows a project's stages in one row. When you give a feature's stage address, add `#item=` with one of the feature's items, and say that NEXUS does not show feature rows yet.
 

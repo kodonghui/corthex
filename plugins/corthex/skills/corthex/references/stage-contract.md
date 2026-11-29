@@ -32,7 +32,7 @@ The human view can change from team to team, but the text source stays in one pl
 | `13-presentation` | Presentation | `corthex-present` | SCENE | `docs/13-presentation/script.md` |
 | `record` | Meetings, decisions, progress | `corthex-record` | DEC | the project's records location |
 
-With `cycle` set to `feature`, 01 and 02 run once, after the starting brief of stage 0, and 03 to 13 once per feature ([feature-cycle.md](feature-cycle.md)).
+In the `feature` cycle, 01 and 02 run once, after stage 0's starting brief, and 03 to 13 once per feature, which is no feature change ([feature-cycle.md](feature-cycle.md)).
 
 ## Trace IDs
 
@@ -40,7 +40,7 @@ With `cycle` set to `feature`, 01 and 02 run once, after the starting brief of s
 - A project can set other prefixes, several prefixes for one kind (such as one per bounded context) and another number of digits in `.corthex/project.json` under `ids`, with these keys: `context`, `term`, `requirement`, `flow`, `spec`, `table`, `api`, `screen`, `task`, `test`, `bug`, `decision`, `scene`. See [project.md](project.md).
 - Never reuse or renumber an ID. Mark a removed item as removed, with the date, and keep its ID. Mark a deferred item as deferred, with the decision, the date to look at it again and its owner, and keep its ID.
 - Each item names the IDs it comes from, such as `SPEC-014 ← REQ-003, FL-002`.
-- A translation sits beside its original and keeps its IDs; change the original first ([project.md](project.md#translations)).
+- A translation keeps its original's IDs and follows it ([project.md](project.md#translations)).
 - A screen state or an API response is written after its ID with `#`: `SCR-002#empty`, `API-001#401`. Test cases name the responses and states they check.
 
 ## Who answers a checkpoint
