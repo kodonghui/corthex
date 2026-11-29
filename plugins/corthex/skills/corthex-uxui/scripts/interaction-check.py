@@ -859,7 +859,8 @@ class Scene:
             return
         if frame:
             before = self.ev("return [scrollY].concat(outer(one(SEL)).map((e) => e.scrollTop)).concat([0]);", SEL=selector)
-            self.b.evaluate("(document.scrollingElement || document.documentElement).scrollTop = 1e7", **frame)
+            inside = self.b.evaluate("(() => { const page = document.scrollingElement || document.documentElement, top = page.scrollTop;"
+                                     " page.scrollTop = 1e7; return top; })()", **frame)
         else:
             before = self.ev("const el = one(SEL); const p = positions(el); el.setAttribute('data-ic-top', el.scrollTop); el.scrollTop = el.scrollHeight; return p;", SEL=selector)
         self.wait(0.6)   # a new wheel gesture: within one gesture the browser keeps scrolling the box it started on
@@ -870,7 +871,7 @@ class Scene:
         after = self.answered(read, before, SEL=selector)
         moved = any(abs(a - b) > 1 for a, b in zip(after, before))
         if frame:
-            self.b.evaluate("(document.scrollingElement || document.documentElement).scrollTop = 0", **frame)
+            self.b.evaluate("(document.scrollingElement || document.documentElement).scrollTop = %s" % json.dumps(inside or 0), **frame)
             self.ev("scrollTo(scrollX, Y); outer(one(SEL)).forEach((e, i) => { e.scrollTop = TOPS[i]; });", SEL=selector, Y=before[0], TOPS=before[1:-1])
         else:
             self.ev("const el = one(SEL); el.scrollTop = +el.getAttribute('data-ic-top'); el.removeAttribute('data-ic-top');"
@@ -1341,24 +1342,34 @@ def read_plan(path):
         raise MeasureError("Could not read the plan %s (%s)" % (path, e))
     number = (int, float)
 
-    def listed(value, kind):
-        return value is None or (isinstance(value, list) and all(isinstance(each, kind) for each in value))
+    def fits(value, kind):
+        return isinstance(value, kind) and (kind is bool or not isinstance(value, bool))   # true is no number
 
-    def typed(entry, **kinds):
-        return all(entry.get(key) is None or isinstance(entry[key], kind) for key, kind in kinds.items())
+    def listed(value, kind):
+        return value is None or (isinstance(value, list) and all(fits(each, kind) for each in value))
+
+    def typed(entry, kinds):
+        """Each key that is there holds a value of its kind: null is no value."""
+        return all(key not in entry or fits(entry[key], kind) for key, kind in kinds.items())
+
+    step_kinds = {"click": str, "hover": str, "button": str, "press": str, "type": (str, int, float), "wait_for": str,
+                  "timeout": number, "wait": number}
+    want_kinds = {"picture": str, "panel": str, "frame": str, "contain": str, "pinned": str, "visible": str, "in": str,
+                  "wheel": str, "mode": str, "pan": bool, "fill": number, "device": number}
 
     def scene_fits(scene):
-        if not (typed(scene, name=str, path=str, max_clicks=int) and listed(scene.get("do"), dict)
+        if not (typed(scene, {"name": str, "path": str, "max_clicks": int}) and listed(scene.get("do"), dict)
                 and listed(scene.get("expect"), dict) and listed(scene.get("skip"), str)):
             return False
-        return (all(typed(step, timeout=number, wait=number, button=str) for step in scene.get("do") or [])
-                and all(typed(want, fill=number, device=number) for want in scene.get("expect") or []))
+        return (all(typed(step, step_kinds) for step in scene.get("do") or [])
+                and all(typed(want, want_kinds) for want in scene.get("expect") or []))
 
     if not (isinstance(plan, dict) and listed(plan.get("scenes"), dict) and listed(plan.get("widths"), int)
             and listed(plan.get("shell"), str) and all(scene_fits(scene) for scene in plan.get("scenes") or [])):
         raise MeasureError("The plan %s is not a JSON object in the form the script reads: scenes, a scene's do and expect are "
-                           "lists of objects; widths is a list of whole numbers; shell and skip are lists of selectors; a name "
-                           "and a path are text; max_clicks, timeout, wait, fill and device are numbers" % path)
+                           "lists of objects; widths is a list of whole numbers; shell and skip are lists of selectors; a name, "
+                           "a path, a selector, a key, a button, wheel and mode are text; max_clicks, timeout, wait, fill and "
+                           "device are numbers; pan is true or false; and no value is null" % path)
     return plan
 
 

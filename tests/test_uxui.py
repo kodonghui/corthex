@@ -293,7 +293,11 @@ class ScriptTextTest(unittest.TestCase):
     def test_interaction_check_says_when_a_plan_is_not_a_plan(self):
         for text in ("[]", '{"scenes": ["/a"]}', '{"scenes": 5}', '{"scenes": [{"path": ["/a"]}]}', '{"scenes": [{"do": ["click #a"]}]}',
                      '{"widths": ["1440"]}', '{"scenes": [{"expect": [{"frame": "#f", "fill": "0.8"}]}]}', '{"scenes": [{"skip": ".ad"}]}',
-                     '{"scenes": [{"do": [{"click": "#a", "button": 2}]}]}'):
+                     '{"scenes": [{"do": [{"click": "#a", "button": 2}]}]}',
+                     # a value that would stop the run halfway: null where a number is read, a key that is no text
+                     '{"scenes": [{"max_clicks": null}]}', '{"scenes": [{"do": [{"wait": null}]}]}', '{"scenes": [{"do": [{"press": 5}]}]}',
+                     '{"scenes": [{"do": [{"wait_for": "#a", "timeout": null}]}]}', '{"scenes": [{"max_clicks": true}]}',
+                     '{"scenes": [{"expect": [{"picture": "#a", "wheel": ["pan"]}]}]}', '{"scenes": [{"expect": [{"picture": "#a", "pan": "no"}]}]}'):
             with tempfile.TemporaryDirectory() as tmp:
                 plan = Path(tmp) / "plan.json"
                 plan.write_text(text, encoding="utf-8")
@@ -862,6 +866,35 @@ class InteractionCheckTest(unittest.TestCase):
         self.assertEqual(errors, [("scroll-chain", "div#box")], report["issues"])
         report, errors, _ = self.on(self.page("held.html", "<main style='padding: 24px'><h1>Short</h1>%s</main>" % (box % "; overscroll-behavior: contain")), scene)
         self.assertEqual(errors, [], report["issues"])
+
+    def test_a_frame_whose_end_is_tried_keeps_its_own_scroll_position(self):
+        # The framed page is scrolled to its end to try what the wheel does there, and then put back where it was, not at
+        # its top: what the scene's steps brought into view in the frame is still in view for what follows.
+        page = self.page("framed.html", """
+            <main style="padding: 24px"><h1>Framed</h1>
+              <iframe id="f" title="Preview" style="display: block; width: 800px; height: 400px; border: 1px solid #888"
+                srcdoc="<body style='margin: 0'><p>Top</p><div style='height: 2400px'></div><script>scrollTo(0, 300);</script></body>"></iframe>
+              <div style="height: 1600px"></div>
+            </main>""")
+        module = load_script(INTERACTION)
+        with mock.patch.dict(os.environ, {"HOME": str(self.home), "USERPROFILE": str(self.home)}):
+            browser = module.Browser(module.find_browser(), {"localhost"}, [flag.split("=", 1)[1] for flag in self.flags], 30)
+        try:
+            browser.call("Page.navigate", {"url": page.as_uri()})
+            for _ in range(100):
+                if browser.evaluate("location.protocol + document.readyState") == "file:complete":
+                    break
+                browser.pump(0.2)
+            scene = module.Scene(browser, module.Report(page.as_uri()), "framed", 1280, 0.25)
+            inside = scene._frame_context("#f")
+            top = "(document.scrollingElement || document.documentElement).scrollTop"
+            self.assertEqual(browser.evaluate(top, **inside), 300)
+            scene.chain("#f", {"where": "iframe#f"}, frame=inside)
+            self.assertIs(scene.record["behaviours"]["keeps the wheel: iframe#f"], False, "the page behind the frame moved")
+            self.assertEqual(browser.evaluate(top, **inside), 300)
+            self.assertEqual(browser.evaluate("scrollY"), 0)
+        finally:
+            browser.close()
 
     def test_a_scroll_that_begins_late_is_still_the_answer_to_the_wheel(self):
         # A scroll begins some frames after its wheel event, later on a slow machine. Here the page moves 300 ms after
