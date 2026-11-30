@@ -104,9 +104,9 @@ class StyleCheckTests(unittest.TestCase):
             result = subprocess.run([sys.executable, str(SCRIPT), '--mode', 'procedure', '--', str(path.parent / 'missing'), str(path)], capture_output=True, text=True)
             self.assertEqual(result.returncode, 2)
             self.assertIn(str(path) + ': 0 warning(s)', result.stdout)
-            result = subprocess.run([sys.executable, str(SCRIPT), '--mode', 'procedure', '--', '-'], input=' '.join(['파일'] * 17) + '.', capture_output=True, text=True)
+            result = subprocess.run([sys.executable, str(SCRIPT), '--mode', 'procedure', '--', '-'], input=(' '.join(['파일'] * 17) + '.').encode('utf-8'), capture_output=True)
             self.assertEqual(result.returncode, 0)
-            self.assertIn('length: 17', result.stdout)
+            self.assertIn(b'length: 17', result.stdout)
 
     def test_unclosed_frontmatter_and_tab_fence_do_not_hide_prose(self):
         long_text = ' '.join(['파일'] * 20) + '.'
@@ -139,6 +139,12 @@ class StyleCheckTests(unittest.TestCase):
     def test_multiline_comment_closing_line_keeps_prose(self):
         text = '<!--\ncomment\n--> ' + ' '.join(['파일'] * 20) + '.'
         self.assertEqual(style.check(text, 'procedure')[0][1], 'length')
+        text = '<!--\n    comment\n    -->\n' + ' '.join(['파일'] * 20) + '.'
+        self.assertEqual(style.check(text, 'procedure')[0][1], 'length')
+
+    def test_double_passive_conjugations(self):
+        for sentence in ('파일이 처리되어졌다.', '값이 저장되어져야 합니다.'):
+            self.assertIn('passive', [item[1] for item in style.check(sentence, 'procedure')])
 
     def test_indented_comments_and_fenced_containers_keep_later_prose(self):
         long_text = ' '.join(['파일'] * 20) + '.'

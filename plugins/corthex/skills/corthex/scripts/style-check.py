@@ -9,7 +9,7 @@ SPAN = re.compile(r'(`+)(?!`)(?:[^`\n]|`(?!\1))*?\1(?!`)|\([^()\n]*\)')
 INLINE_CODE = re.compile(r'(`+)(?!`)(?:[^`\n]|`(?!\1))*?\1(?!`)')
 NUMBER_UNIT = re.compile(r'(?<!\S)(\d+(?:[.,]\d+)?)\s+(%|kg|km|cm|mm|ms|GB|MB|KB|초|분|시간|일|개|명|원|어절|번|회|줄|단계)(?:에서|까지|으로|씩|은|는|이|가|을|를|에|로|의|도|만)?(?=\s|[.,!?]|$)')
 CONNECTIVE = re.compile(r'(?<![가-힣])(?!(?:참고|최고|경고|창고|광고|재고|사고|신고|그리고|위해서|대해서|통해서|의해서|[가-힣]*(?:다고|라고))\b)[가-힣]+(?:고|며|면서|어서|아서|해서|[한은난든른문분순운진킨튼푼]\s*(?:뒤|후|다음)(?:에)?)[,，]?\s+(?!있[는다면]).+(?:세요|십시오|해라|하라)(?:\([^)]*\))?[.!?。！？:：]*["”]?$')
-PASSIVE = re.compile(r'에\s*의해|(?:되어지|돼어지|되어진|쓰여진|보여진)')
+PASSIVE = re.compile(r'에\s*의해|(?:되어지|돼어지|되어진|되어져|되어졌|쓰여진|쓰여졌|보여진|보여졌)')
 
 
 def count_eojeol(sentence):
@@ -74,7 +74,7 @@ def check(text, mode):
             if marker and is_quote == fence_quote and indent < (fence_list_indent or 0) + 4 and marker.group(1)[0] == fence[0] and len(marker.group(1)) >= len(fence) and not fence_line[len(marker.group(1)):].strip():
                 fence = None
             continue
-        if indent >= 4 and not list_item and not quoted and not paragraph:
+        if indent >= 4 and not list_item and not quoted and not paragraph and not comment:
             continue
         if comment:
             if '-->' not in line:
