@@ -575,6 +575,38 @@ assert len(feature_rows(aligned)) == 1
         self.write(self.repo / "docs/02-prd/requirements.md", "| **Feature** | **Name** | **Status** |\n| --- | --- | --- |\n| checkout | Order \\| confirmation | in_progress |\n")
         self.assertIn('"Order | confirmation" (checkout)', self.context())
 
+    def test_empty_edge_cells_and_missing_names_preserve_the_feature(self):
+        self.write_project(cycle="feature")
+        self.write(self.repo / "docs/02-prd/requirements.md", "| Order | Feature | Name | Status |\n| --- | --- | --- | --- |\n|| checkout | | in_progress |\n")
+        self.assertIn('"name omitted" (checkout)', self.context())
+        cells = session_start.table_cells("| checkout | in_progress | Order \\|")
+        self.assertEqual(cells, ["checkout", "in_progress", "Order |"])
+
+    def test_feature_context_reads_mdx_and_reports_unsupported_text(self):
+        self.write_project(cycle="feature", stages={"02-prd": {"source": "docs/02-prd/"}})
+        self.write(self.repo / "docs/02-prd/features.mdx", "| Feature | Name | Status |\n| --- | --- | --- |\n| checkout | Checkout | in_progress |\n")
+        self.write(self.repo / "docs/02-prd/notes.rst", "Other source")
+        text = self.context()
+        self.assertIn('"Checkout" (checkout)', text)
+        self.assertIn("list may be incomplete", text)
+        self.write_project(cycle="feature", stages={"02-prd": {"source": "docs/02-prd/features.mdx"}})
+        self.assertIn('"Checkout" (checkout)', self.context())
+
+    def test_windows_reparse_directories_are_not_traversed(self):
+        entry = mock.Mock()
+        entry.stat.return_value.st_file_attributes = 0x400
+        self.assertTrue(session_start.reparse_directory(entry))
+        entry.stat.assert_called_once_with(follow_symlinks=False)
+        self.write_project(cycle="feature", stages={"02-prd": {"source": "docs/02-prd/"}})
+        self.write(self.repo / "docs/02-prd/features.md", "| Feature | Name | Status |\n| --- | --- | --- |\n| checkout | Checkout | in_progress |\n")
+        self.write(self.repo / "docs/02-prd/archive/features.md", "| Feature | Name | Status |\n| --- | --- | --- |\n| hidden | Hidden | in_progress |\n")
+        with mock.patch.object(session_start, "reparse_directory", return_value=True):
+            lines = session_start.feature_cycle_lines(self.repo / ".corthex/project.json", {"name": "shop", "cycle": "feature", "stages": {"02-prd": {"source": "docs/02-prd/"}}}, self.home)
+        text = "\n".join(lines)
+        self.assertIn('"Checkout" (checkout)', text)
+        self.assertNotIn('"Hidden" (hidden)', text)
+        self.assertIn("list may be incomplete", text)
+
     def test_feature_name_keeps_link_text_and_unfinished_brackets(self):
         self.assertEqual(session_start.markdown_cell("[First](one) and [Second](two)"), "First and Second")
         self.assertEqual(session_start.markdown_cell("[draft] and [unfinished"), "[draft] and [unfinished")
@@ -609,6 +641,28 @@ assert len(feature_rows(aligned)) == 1
         text = self.context()
         self.assertNotIn('"Refund" (refund)', text)
         self.assertIn("unsupported or disagree", text)
+
+    def test_translation_suffix_case_does_not_start_a_planned_feature(self):
+        self.write_project(cycle="feature", stages={"02-prd": {"source": "docs/02-prd/"}})
+        head = "| Feature | Name | Status |\n| --- | --- | --- |\n"
+        self.write(self.repo / "docs/02-prd/requirements.md", head + "| refund | Refund | planned |\n")
+        self.write(self.repo / "docs/02-prd/requirements.ko.MD", head + "| refund | Refund | in_progress |\n")
+        text = self.context()
+        self.assertNotIn('"Refund" (refund)', text)
+        self.assertIn("unsupported or disagree", text)
+
+    def test_translation_across_markdown_extensions_never_invents_active_feature(self):
+        self.write_project(cycle="feature", stages={"02-prd": {"source": "docs/02-prd/"}})
+        head = "| Feature | Name | Status |\n| --- | --- | --- |\n"
+        self.write(self.repo / "docs/02-prd/requirements.md", head + "| refund | Refund | planned |\n")
+        self.write(self.repo / "docs/02-prd/requirements.ko.mdx", head + "| refund | Refund | in_progress |\n")
+        text = self.context()
+        self.assertNotIn('"Refund" (refund)', text)
+        self.assertIn("unsupported or disagree", text)
+        self.write(self.repo / "docs/02-prd/requirements.markdown", head + "| refund | Refund | planned |\n")
+        text = self.context()
+        self.assertNotIn('"Refund" (refund)', text)
+        self.assertIn("list may be incomplete", text)
 
     def test_translation_with_an_extra_feature_keeps_original_stage_and_extra(self):
         self.write_project(cycle="feature", stages={"02-prd": {"source": "docs/02-prd/"}})

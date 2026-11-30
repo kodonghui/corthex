@@ -344,6 +344,22 @@ def strip_columns(line, columns):
     return " " * max(0, width - columns) + line[index:]
 
 
+def table_cells(line):
+    """Keep empty edge cells and an escaped final pipe."""
+    line = line.strip()
+    if line.startswith("|"):
+        line = line[1:]
+    if line.endswith("|") and not line.endswith("\\|"):
+        line = line[:-1]
+    return [markdown_cell(cell) for cell in re.split(r"(?<!\\)\|", line)]
+
+
+def reparse_directory(entry):
+    """Windows junctions and other reparse points must not be walked."""
+    attributes = getattr(entry.stat(follow_symlinks=False), "st_file_attributes", 0)
+    return bool(attributes & getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400))
+
+
 def feature_rows(text):
     """Read feature rows from Markdown; retain keys and statuses for translation comparison."""
     rows, header, pending, fence, lists = [], None, None, None, []
@@ -381,7 +397,7 @@ def feature_rows(text):
                 header = pending
             pending = None
             continue
-        row = [markdown_cell(cell) for cell in re.split(r"(?<!\\)\|", line.strip().strip("|"))]
+        row = table_cells(line)
         lowered = [" ".join(re.sub(r"[^\w\s-]", " ", cell.lower()).replace("_", " ").split()) for cell in row]
         if all(x in lowered for x in ("feature", "name", "status")):
             header = None
@@ -391,8 +407,8 @@ def feature_rows(text):
             continue
         key, name, status = (row[header.index(field)] for field in ("feature", "name", "status"))
         status = re.sub(r"[-\s]+", "_", status.lower())
-        if len(key) <= 60 and PART.fullmatch(key) and key != "all" and clean(name, 80):
-            rows.append((key, name, status))
+        if len(key) <= 60 and PART.fullmatch(key) and key != "all":
+            rows.append((key, name if clean(name) else "name omitted", status))
     return rows
 
 
@@ -430,7 +446,7 @@ def feature_cycle_lines(path, project, home):
     omitted = False
     try:
         files = []
-        if target.is_file() and target.suffix.lower() in (".md", ".markdown"):
+        if target.is_file() and target.suffix.lower() in (".md", ".markdown", ".mdx"):
             files = [(target, target)]
         elif target.is_dir():
             visited = entries_seen = 0
@@ -453,17 +469,20 @@ def feature_cycle_lines(path, project, home):
                         if name.startswith(".") or name in ("node_modules", "__pycache__", "venv"):
                             continue
                         if entry.is_dir(follow_symlinks=False):
-                            folders.append(Path(directory) / name)
+                            if reparse_directory(entry):
+                                omitted = True
+                            else:
+                                folders.append(Path(directory) / name)
                         elif entry.is_symlink() and entry.is_dir():
                             continue
                         else:
                             names.append(name)
                 for name in sorted(names):
                     candidate = Path(directory) / name
-                    if candidate.suffix.lower() in (".csv", ".tsv", ".yaml", ".yml", ".json"):
+                    if candidate.suffix.lower() in (".csv", ".tsv", ".yaml", ".yml", ".json", ".txt", ".rst", ".adoc"):
                         omitted = True
                         continue
-                    if name.startswith(".") or candidate.suffix.lower() not in (".md", ".markdown"):
+                    if name.startswith(".") or candidate.suffix.lower() not in (".md", ".markdown", ".mdx"):
                         continue
                     resolved = resolve(str(candidate))
                     if resolved is not None and root in resolved.parents and not any(SECRET_NAME.search(p) for p in resolved.relative_to(root).parts):
@@ -483,9 +502,17 @@ def feature_cycle_lines(path, project, home):
         return ["- Feature cycle: feature source unavailable; read the PRD and stage records."]
     active = []
     for item, rows in documents.items():
-        translation = re.search(r"\.([a-z]{2}(?:[-_][A-Za-z]{4})?(?:[-_](?:[A-Za-z]{2}|[0-9]{3}))?)\.(md|markdown)$", item.name)
+        translation = re.search(r"\.([a-z]{2}(?:[-_][A-Za-z]{4})?(?:[-_](?:[A-Za-z]{2}|[0-9]{3}))?)\.((?i:md|markdown|mdx))$", item.name)
         if translation:
             original = item.with_name(item.name[:translation.start()] + "." + translation.group(2))
+            if original not in documents:
+                alternatives = [candidate for candidate in documents if candidate.parent == original.parent and
+                                candidate.stem == original.stem and candidate.suffix.lower() in (".md", ".markdown", ".mdx")]
+                if len(alternatives) == 1:
+                    original = alternatives[0]
+                elif alternatives:
+                    omitted = True
+                    continue
             original_rows = documents.get(original, [])
             original_statuses = {(key, status) for key, _, status in original_rows}
             keys = {key for key, _, _ in original_rows}
