@@ -5,9 +5,9 @@ import re
 import sys
 from pathlib import Path
 
-SPAN = re.compile(r'`+[^`\n]*`+|\([^()\n]*\)')
-NUMBER_UNIT = re.compile(r'(?<!\S)(\d+(?:[.,]\d+)?)\s+(%|kg|km|cm|mm|ms|GB|MB|초|분|시간|일|개|명|원|어절)(?:은|는|이|가|을|를|에|에서|으로|로)?(?=\s|[.,!?]|$)')
-CONNECTIVE = re.compile(r'(?<![가-힣])(?!(?:참고|최고|경고|창고|광고|보고|그리고|라고)\b)[가-힣]+(?:고|며|면서|어서|아서|해서|한\s*(?:뒤|후|다음))\s+.+(?:세요|십시오|해라|하라)[.!?。！？]?$')
+SPAN = re.compile(r'(`+)(?!`)(?:[^`\n]|`(?!\1))*?\1(?!`)|\([^()\n]*\)')
+NUMBER_UNIT = re.compile(r'(?<!\S)(\d+(?:[.,]\d+)?)\s+(%|kg|km|cm|mm|ms|GB|MB|KB|초|분|시간|일|개|명|원|어절|번|회|줄|단계)(?:에서|까지|으로|씩|은|는|이|가|을|를|에|로|의|도|만)?(?=\s|[.,!?]|$)')
+CONNECTIVE = re.compile(r'(?<![가-힣])(?!(?:참고|최고|경고|창고|광고|재고|사고|신고|그리고|[가-힣]*(?:다고|라고))\b)[가-힣]+(?:고|며|면서|어서|아서|해서|한\s*(?:뒤|후|다음))[,，]?\s+.+(?:세요|십시오|해라|하라)(?:\([^)]*\))?[.!?。！？:：]*["”]?$')
 PASSIVE = re.compile(r'에\s*의해|(?:되어지|돼어지|되어진|쓰여진|보여진)')
 
 
@@ -23,6 +23,9 @@ def check(text, mode):
     paragraph = []
     fence = None
     list_item = False
+    quoted = False
+    frontmatter = False
+    comment = False
 
     def flush():
         if not paragraph:
@@ -32,7 +35,7 @@ def check(text, mode):
         matches = list(re.finditer(r'\S.*?(?:[.!?。！？](?=\s|$)|$)', protected))
         sentences = [(match.start(), match.group().strip()) for match in matches]
         line = paragraph[0][0]
-        if len(sentences) > 6:
+        if len(sentences) > 6 and re.search(r'[가-힣]', joined):
             warnings.append((line, 'paragraph', str(len(sentences))))
         for offset, sentence in sentences:
             position = 0
@@ -55,29 +58,49 @@ def check(text, mode):
 
     for number, raw in enumerate(text.splitlines(), 1):
         line = raw.strip()
+        if number == 1 and line == '---':
+            frontmatter = True
+            continue
+        if frontmatter:
+            if line in ('---', '...'):
+                frontmatter = False
+            continue
+        if comment:
+            if '-->' in line:
+                comment = False
+            continue
+        if line.startswith('<!--'):
+            flush()
+            comment = '-->' not in line
+            continue
+        is_quote = line.startswith('>')
+        if is_quote:
+            line = re.sub(r'^>+\s?', '', line).strip()
+        if is_quote != quoted:
+            flush()
+        quoted = is_quote
         marker = re.match(r'^(`{3,}|~{3,})', line)
         if fence:
             if marker and marker.group(1)[0] == fence[0] and len(marker.group(1)) >= len(fence) and not line[len(marker.group(1)):].strip():
                 fence = None
             continue
-        if marker and (list_item or len(raw) - len(raw.lstrip()) < 4):
+        if marker and (is_quote or list_item or len(raw) - len(raw.lstrip()) < 4):
             flush()
             fence = marker.group(1)
-            list_item = False
-        elif not line or line.startswith(('#', '|')):
+        elif not line:
             flush()
-            list_item = False
-        elif line.startswith('>'):
+        elif line.startswith(('#', '|')):
             flush()
-            paragraph.append((number, re.sub(r'^>+\s*', '', line)))
             list_item = False
         elif re.match(r'^(?:[-*+]\s|\d+[.)]\s)', line):
             flush()
             paragraph.append((number, re.sub(r'^(?:[-*+]\s|\d+[.)]\s)', '', line)))
             list_item = True
-        elif raw.startswith(('    ', '\t')) and not list_item:
+        elif raw.startswith(('    ', '\t')) and not list_item and not is_quote:
             flush()
         else:
+            if not is_quote and not raw.startswith((' ', '\t')):
+                list_item = False
             paragraph.append((number, line))
     flush()
     return warnings

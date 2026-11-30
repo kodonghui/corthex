@@ -47,9 +47,9 @@ class StyleCheckTests(unittest.TestCase):
             self.assertIn('0 warning(s)', result.stdout)
 
     def test_connected_instructions_are_advisory(self):
-        for sentence in ('창을 닫고 다시 여세요.', '파일을 열며 저장하세요.', '파일을 열고 실행해 주세요.', '파일을 저장한 후 창을 닫으세요.', '설정을 열어서 값을 바꾸세요.'):
+        for sentence in ('창을 닫고 다시 여세요.', '파일을 열며 저장하세요.', '파일을 열고 실행해 주세요.', '파일을 저장한 후 창을 닫으세요.', '설정을 열어서 값을 바꾸세요.', '문서를 보고 수정하세요.'):
             self.assertIn('connected-instructions', [item[1] for item in style.check(sentence, 'procedure')])
-        for sentence in ('참고 문서를 확인하세요.', '최고 설정을 선택하세요.', '경고 메시지를 확인하세요.', '`yes`라고 입력하세요.'):
+        for sentence in ('참고 문서를 확인하세요.', '최고 설정을 선택하세요.', '경고 메시지를 확인하세요.', '`yes`라고 입력하세요.', '실패했다고 기록하세요.', '재고 수량을 확인하세요.'):
             self.assertNotIn('connected-instructions', [item[1] for item in style.check(sentence, 'procedure')])
 
     def test_nested_fence_and_blockquote(self):
@@ -57,6 +57,27 @@ class StyleCheckTests(unittest.TestCase):
         text = '- 단계\n    ```bash\n    ```python\n    ' + code + '\n    ```\n\n> ' + code
         warnings = style.check(text, 'procedure')
         self.assertEqual([(item[0], item[1]) for item in warnings], [(7, 'length')])
+
+    def test_wrapped_quote_and_list_paragraphs(self):
+        part = ' '.join(['파일'] * 10)
+        text = '> ' + part + '\n> ' + part + ' 저장하세요.\n\n1. 실행하세요.\n\n    ' + part + ' ' + part + ' 확인하세요.'
+        warnings = [item for item in style.check(text, 'procedure') if item[1] == 'length']
+        self.assertEqual([item[0] for item in warnings], [1, 6])
+
+    def test_quote_code_english_prose_and_units(self):
+        code = ' '.join(['파일'] * 30) + '.'
+        text = '> ```\n> ' + code + '\n> ```\n\n' + ' '.join(['Sentence.'] * 7)
+        self.assertEqual(style.check(text, 'procedure'), [])
+        self.assertEqual(style.count_eojeol('5 번 3 회 3 개씩 10 분의'), 4)
+        self.assertEqual(style.count_eojeol('``a ` b`` 실행하세요.'), 2)
+
+    def test_safe_invocation_is_documented(self):
+        reference = (SCRIPT.parent.parent / 'references' / 'writing.md').read_text(encoding='utf-8')
+        self.assertIn("python3 '<absolute corthex skill directory>/scripts/style-check.py' --mode procedure -- '<file>'", reference)
+
+    def test_connective_punctuation(self):
+        for sentence in ('창을 닫고, 다시 여세요.', '명령을 실행하고 결과를 확인하세요:', '"파일을 열고 저장하세요."'):
+            self.assertIn('connected-instructions', [item[1] for item in style.check(sentence, 'procedure')])
 
     def test_output_with_legacy_pipe_encoding(self):
         import os

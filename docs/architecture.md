@@ -32,7 +32,7 @@ Out of scope: a custom updater or machine sync, editing the user's global instru
 │   │       ├── corthex/                 entry skill
 │   │       │   ├── references/          principles, profile, project, stage contract, feature cycle, starting conversation, changes to approved work, long sessions, worker rules
 │   │       │   ├── assets/              example profile.json and project.json
-│   │       │   └── scripts/             term-check.py, a read-only check for coined words in Korean text
+│   │       │   └── scripts/             term-check.py, a read-only coined-word check; style-check.py, advisory Korean writing checks
 │   │       ├── corthex-diagram/         diagrams in one visual grammar, checked before they go out
 │   │       │   ├── references/          the grammar, choosing a diagram, Mermaid versions by target, concept figures
 │   │       │   ├── assets/              hnsw-search.json, a worked concept figure
