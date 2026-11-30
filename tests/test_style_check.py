@@ -4,6 +4,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 SCRIPT = Path(__file__).resolve().parents[1] / 'plugins/corthex/skills/corthex/scripts/style-check.py'
 spec = importlib.util.spec_from_file_location('style_check', SCRIPT)
@@ -141,6 +142,13 @@ class StyleCheckTests(unittest.TestCase):
         self.assertEqual(style.check(text, 'procedure')[0][1], 'length')
         text = '<!--\n    comment\n    -->\n' + ' '.join(['파일'] * 20) + '.'
         self.assertEqual(style.check(text, 'procedure')[0][1], 'length')
+        text = '<!--\n    --> ' + ' '.join(['파일'] * 20) + '.'
+        self.assertEqual(style.check(text, 'procedure')[0][1], 'length')
+
+    def test_non_instruction_skips_connective_scan(self):
+        with patch.object(style, 'CONNECTIVE') as connective:
+            style.check(' '.join(['읽고'] * 100) + '.', 'procedure')
+            connective.search.assert_not_called()
 
     def test_double_passive_conjugations(self):
         for sentence in ('파일이 처리되어졌다.', '값이 저장되어져야 합니다.'):
