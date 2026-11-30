@@ -300,28 +300,84 @@ def stage_line(key, stage, values):
 def markdown_cell(value):
     if len(value) > 4096:
         return "name omitted"
-    value = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", value.replace("\\|", "|"))
+    value = value.replace("\\|", "|")
+    pieces, position = [], 0
+    while True:
+        start = value.find("[", position)
+        if start < 0:
+            pieces.append(value[position:])
+            break
+        end = value.find("]", start + 1)
+        if end < 0:
+            pieces.append(value[position:])
+            break
+        if value[end + 1:end + 2] != "(":
+            pieces.append(value[position:end + 1])
+            position = end + 1
+            continue
+        close = value.find(")", end + 2)
+        if close < 0:
+            pieces.append(value[position:])
+            break
+        pieces.extend((value[position:start], value[start + 1:end]))
+        position = close + 1
+    value = "".join(pieces)
     return re.sub(r"\*\*|__|~~|`", "", html.unescape(value)).strip()
+
+
+def table_separator(line):
+    """Recognize a Markdown separator without backtracking over long whitespace."""
+    line = line.strip()
+    if line.startswith("|"):
+        line = line[1:]
+    if line.endswith("|"):
+        line = line[:-1]
+    return all(re.fullmatch(r":?-{2,}:?", cell.strip()) for cell in line.split("|"))
+
+
+def strip_columns(line, columns):
+    """Remove list indentation, expanding only a tab that straddles its edge."""
+    index = width = 0
+    while index < len(line) and width < columns and line[index] in " \t":
+        width += 4 - width % 4 if line[index] == "\t" else 1
+        index += 1
+    return " " * max(0, width - columns) + line[index:]
 
 
 def feature_rows(text):
     """Read feature rows from Markdown; retain keys and statuses for translation comparison."""
-    rows, header, pending, fence = [], None, None, None
+    rows, header, pending, fence, lists = [], None, None, None, []
     for line in text.splitlines():
-        marker = re.match(r"^\s*(`{3,}|~{3,})", line)
-        if marker:
-            chars = marker.group(1)
-            if fence is None:
-                fence = chars
-            elif chars[0] == fence[0] and len(chars) >= len(fence):
+        if line.strip():
+            prefix = line[:len(line) - len(line.lstrip(" \t"))]
+            indentation = len(prefix.expandtabs(4))
+            while lists and indentation < lists[-1]:
+                lists.pop()
+                fence = None
+            if lists:
+                line = strip_columns(line, lists[-1])
+        if not fence:
+            item = re.match(r"^ {0,3}(?:[-+*]|[0-9]{1,9}[.)])[ \t]{1,4}(?=\S)", line)
+            if item:
+                lists.append((lists[-1] if lists else 0) + len(item.group().expandtabs(4)))
+                header = pending = None
+                line = line[item.end():]
+        marker = re.match(r"^ {0,3}(`{3,}|~{3,})(.*)$", line)
+        if fence:
+            if marker and marker.group(1)[0] == fence[0] and len(marker.group(1)) >= len(fence) and not marker.group(2).strip():
                 fence = None
             header = pending = None
             continue
-        if fence or not line.lstrip().startswith("|"):
+        if marker and (marker.group(1)[0] != "`" or "`" not in marker.group(2)):
+            fence = marker.group(1)
+            header = pending = None
+            continue
+        leading = line[:len(line) - len(line.lstrip(" \t"))]
+        if len(leading.expandtabs(4)) >= 4 or not line.lstrip().startswith("|"):
             header = pending = None
             continue
         if pending is not None:
-            if re.fullmatch(r"\s*\|?\s*:?-{2,}:?\s*(?:\|\s*:?-{2,}:?\s*)*\|?\s*", line):
+            if table_separator(line):
                 header = pending
             pending = None
             continue
@@ -492,9 +548,9 @@ def feature_cycle_lines(path, project, home):
         shown_bytes += size
         lines.append(row)
     if not active:
-        lines.append("  - No in-progress feature found in the PRD; verify the feature list.")
+        lines.append("  - No in-progress feature found in the readable Markdown sources; verify the feature list.")
     if omitted:
-        lines.append("  - Some sources were omitted or use an unsupported format; the list may be incomplete.")
+        lines.append("  - Some sources were omitted, unsupported or disagree; the list may be incomplete.")
     if truncated:
         lines.append("  - More in-progress features are in the PRD.")
     return lines

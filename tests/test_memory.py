@@ -493,10 +493,91 @@ class SessionStartTest(unittest.TestCase):
         self.assertNotIn('"Fake" (fake)', text)
         self.assertIn('"Checkout" (checkout)', text)
 
+    def test_feature_context_ignores_indented_code_and_fence_info_strings(self):
+        self.write_project(cycle="feature")
+        self.write(self.repo / "docs/02-prd/requirements.md", """\
+```markdown
+```python
+| Feature | Name | Status |
+| --- | --- | --- |
+| hidden | Hidden | in_progress |
+```
+    ```
+    | Feature | Name | Status |
+    | --- | --- | --- |
+    | indented | Indented | in_progress |
+ \t| Feature | Name | Status |
+ \t| --- | --- | --- |
+ \t| tabbed | Tabbed | in_progress |
+| Feature | Name | Status |
+| --- | --- | --- |
+| checkout | Checkout | in_progress |
+""")
+        text = self.context()
+        self.assertNotIn('"Hidden" (hidden)', text)
+        self.assertNotIn('"Indented" (indented)', text)
+        self.assertNotIn('"Tabbed" (tabbed)', text)
+        self.assertIn('"Checkout" (checkout)', text)
+
+    def test_feature_context_reads_tables_inside_lists_without_reading_list_code(self):
+        source = """\
+1.  Features
+
+    | Feature | Name | Status |
+    | --- | --- | --- |
+    | checkout | Checkout | in_progress |
+
+        | Feature | Name | Status |
+        | --- | --- | --- |
+        | hidden | Hidden | in_progress |
+    - Nested
+      | Feature | Name | Status |
+      | --- | --- | --- |
+      | refund | Refund | in_progress |
+"""
+        rows = session_start.feature_rows(source)
+        self.assertEqual([(key, name) for key, name, _ in rows], [("checkout", "Checkout"), ("refund", "Refund")])
+
+    def test_list_item_can_open_a_fence_or_start_a_table(self):
+        source = """\
+- ```markdown
+  | Feature | Name | Status |
+  | --- | --- | --- |
+  | hidden | Hidden | in_progress |
+  ```
+- | Feature | Name | Status |
+  | --- | --- | --- |
+  | checkout | Checkout | in_progress |
+"""
+        rows = session_start.feature_rows(source)
+        self.assertEqual([(key, name) for key, name, _ in rows], [("checkout", "Checkout")])
+
+    def test_malformed_links_in_a_large_prd_finish_without_quadratic_scanning(self):
+        script = """\
+import sys
+sys.path.insert(0, sys.argv[1])
+from memory_lib.context import feature_rows
+head = '| Feature | Name | Status |\\n| --- | --- | --- |\\n'
+rows = ''.join('| feature-%d | %s | in_progress |\\n' % (i, '[' * 4000) for i in range(200))
+print(len(feature_rows(head + rows)))
+malformed = '| Feature | Name | Status |\\n| --- | --- | ---' + ' ' * 100000 + 'X\\n| checkout | Checkout | in_progress |\\n'
+assert not feature_rows(malformed)
+aligned = '| Feature | Name | Status |\\n| :--- | :---: | ---: |\\n| checkout | Checkout | in_progress |\\n'
+assert len(feature_rows(aligned)) == 1
+"""
+        result = subprocess.run([sys.executable, "-c", script, str(CONTEXT.parents[1])],
+                                capture_output=True, text=True, timeout=10)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.strip(), "200")
+
     def test_feature_context_reads_markup_and_an_escaped_separator(self):
         self.write_project(cycle="feature", stages={"02-prd": {"source": " docs/02-prd/ "}})
         self.write(self.repo / "docs/02-prd/requirements.md", "| **Feature** | **Name** | **Status** |\n| --- | --- | --- |\n| checkout | Order \\| confirmation | in_progress |\n")
         self.assertIn('"Order | confirmation" (checkout)', self.context())
+
+    def test_feature_name_keeps_link_text_and_unfinished_brackets(self):
+        self.assertEqual(session_start.markdown_cell("[First](one) and [Second](two)"), "First and Second")
+        self.assertEqual(session_start.markdown_cell("[draft] and [unfinished"), "[draft] and [unfinished")
 
     def test_feature_context_reports_an_unreadable_source_folder(self):
         self.write_project(cycle="feature", stages={"02-prd": {"source": "docs/02-prd/"}})
@@ -525,7 +606,9 @@ class SessionStartTest(unittest.TestCase):
         head = "| Feature | Name | Status |\n| --- | --- | --- |\n"
         self.write(self.repo / "docs/02-prd/requirements.md", head + "| refund | Refund | planned |\n")
         self.write(self.repo / "docs/02-prd/requirements.ko.md", head + "| refund | Refund | in_progress |\n")
-        self.assertNotIn('"Refund" (refund)', self.context())
+        text = self.context()
+        self.assertNotIn('"Refund" (refund)', text)
+        self.assertIn("unsupported or disagree", text)
 
     def test_translation_with_an_extra_feature_keeps_original_stage_and_extra(self):
         self.write_project(cycle="feature", stages={"02-prd": {"source": "docs/02-prd/"}})
