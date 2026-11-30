@@ -562,6 +562,76 @@ CREATE TABLE shipments
 
 
 class FormsTest(HubCase):
+    def test_feature_cycle_only_suppresses_unstarted_feature_warnings(self):
+        self.project(cycle="feature")
+        self.write(self.repo / "docs/02-prd/requirements.md", """\
+| Feature | Name | Status |
+| --- | --- | --- |
+| `ordering` | Ordering | in_progress |
+| `refunds` | Refunds | Planned |
+| ID | Requirement | Type | Priority | Feature |
+| --- | --- | --- | --- | --- |
+| REQ-001 | Order | functional | Must | `ordering` |
+| REQ-002 | Refund | functional | Must | `refunds` |
+| REQ-003 | Unknown | functional | Must | `missing` |
+| REQ-004 | Shared | functional | Must | `all` |
+""")
+        self.write(self.repo / "docs/04-functional-spec/spec.md", "# Spec\n")
+        self.assertEqual(self.refs(self.snapshot(), "req-without-spec"), ["REQ-001", "REQ-003", "REQ-004"])
+        self.project(cycle="project")
+        self.assertEqual(self.refs(self.snapshot(), "req-without-spec"), ["REQ-001", "REQ-002", "REQ-003", "REQ-004"])
+        self.project(cycle="wrong")
+        snap = self.snapshot()
+        self.assertEqual(len(self.found(snap, "cycle-invalid")), 1)
+        self.assertEqual(self.refs(snap, "req-without-spec"), ["REQ-001", "REQ-002", "REQ-003", "REQ-004"])
+
+    def test_conflicting_feature_rows_do_not_hide_a_warning(self):
+        self.project(cycle="feature")
+        self.write(self.repo / "docs/02-prd/requirements.md", """\
+| Feature | Name | Status |
+| --- | --- | --- |
+| refund | Refund | planned |
+| refund | Refund | in_progress |
+| ID | Requirement | Type | Priority | Feature |
+| --- | --- | --- | --- | --- |
+| REQ-001 | Refund | functional | Must | refund |
+""")
+        self.write(self.repo / "docs/04-functional-spec/spec.md", "# Spec\n")
+        self.assertEqual(self.refs(self.snapshot(), "req-without-spec"), ["REQ-001"])
+
+    def test_feature_requirements_can_come_from_a_csv_export(self):
+        self.project(cycle="feature", stages={"02-prd": {"source": "docs/02-prd/"}})
+        self.write(self.repo / "docs/02-prd/features.md", "| Feature | Name | Status |\n| --- | --- | --- |\n| refund | Refund | planned |\n")
+        self.write(self.repo / "docs/02-prd/requirements.csv", "ID,Requirement,Type,Priority,Feature\nREQ-001,Refund,functional,Must,refund\n")
+        self.write(self.repo / "docs/04-functional-spec/spec.md", "# Spec\n")
+        self.assertEqual(self.refs(self.snapshot(), "req-without-spec"), [])
+
+    def test_a_duplicate_definition_with_no_feature_still_warns(self):
+        self.project(cycle="feature", stages={"02-prd": {"source": "docs/02-prd/"}})
+        self.write(self.repo / "docs/02-prd/a.md", "| Feature | Name | Status |\n| --- | --- | --- |\n| refund | Refund | planned |\n| ID | Requirement | Type | Priority | Feature |\n| --- | --- | --- | --- | --- |\n| REQ-001 | Refund | functional | Must | refund |\n")
+        self.write(self.repo / "docs/02-prd/b.md", "| ID | Requirement | Type | Priority |\n| --- | --- | --- | --- |\n| REQ-001 | Refund | functional | Must |\n")
+        self.write(self.repo / "docs/04-functional-spec/spec.md", "# Spec\n")
+        self.assertEqual(self.refs(self.snapshot(), "req-without-spec"), ["REQ-001"])
+
+    def test_a_trace_row_does_not_assign_a_feature_to_a_heading_definition(self):
+        self.project(cycle="feature")
+        self.write(self.repo / "docs/02-prd/requirements.md", """\
+| Feature | Name | Status |
+| --- | --- | --- |
+| refund | Refund | planned |
+
+## REQ-001 Refund
+
+| Type | functional |
+| Priority | Must |
+
+| ID | Feature |
+| --- | --- |
+| REQ-001 | refund |
+""")
+        self.write(self.repo / "docs/04-functional-spec/spec.md", "# Spec\n")
+        self.assertEqual(self.refs(self.snapshot(), "req-without-spec"), ["REQ-001"])
+
     def test_item_files_and_listings(self):
         self.project(ids={"requirement": {"prefix": "REQ", "digits": 2}}, stages={"02-prd": {"human": "notion", "source": "prd/", "truth": "human"}})
         self.write(self.repo / "prd/REQ-01.md", "---\nid: REQ-01\ntitle: Sign up\nexported_at: 2026-01-10T09:00\n---\n# REQ-01 Sign up (draft)\n\nLeads to ~~SPEC-009~~ SPEC-001.\n")

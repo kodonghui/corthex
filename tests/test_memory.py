@@ -10,6 +10,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from _common import PLUGINS, load_json, read_text
 
@@ -340,6 +341,135 @@ class SessionStartTest(unittest.TestCase):
         self.assertNotIn("Team database", text)
         self.assertNotIn("left out", text)
         self.assertNotIn(session_start.NO_PROJECT, text)
+
+    def test_session_start_shows_active_feature_and_recorded_stage(self):
+        self.write_project(cycle="feature")
+        self.write(self.repo / "docs/02-prd/requirements.md", """\
+| Feature | Name | Status |
+| --- | --- | --- |
+| `checkout` | Checkout | in_progress |
+| `refund` | Refund | planned |
+""")
+        self.write(self.repo / ".corthex/stages.json", {"project": "shop", "format": 1, "stages": {
+            "09-mockup": {"state": "in_progress", "next": "checkout: review mockup"},
+            "10-wbs": {"state": "done", "next": "checkout: plan"},
+        }})
+        text = self.context()
+        self.assertIn('"Checkout" (checkout): 09-mockup', text)
+        self.assertNotIn('"Refund" (refund)', text)
+
+    def test_feature_context_does_not_invent_a_stage_and_quotes_the_name(self):
+        self.write_project(cycle="feature")
+        self.write(self.repo / "docs/02-prd/requirements.md", """\
+| Feature | Name | Status |
+| --- | --- | --- |
+| checkout | Say "yes" | in_progress |
+""")
+        self.write(self.repo / ".corthex/stages.json", {"project": "other", "stages": {
+            "09-mockup": {"state": "in_progress", "next": "checkout: review"}}})
+        text = self.context()
+        self.assertIn('"Say \\"yes\\"" (checkout): stage unknown', text)
+
+    def test_feature_context_never_reads_a_source_outside_the_checkout(self):
+        self.write_project(cycle="feature", stages={"02-prd": {"source": "../private.md"}})
+        self.write(self.work / "private.md", "| Feature | Name | Status |\n| checkout | Secret | in_progress |\n")
+        text = self.context()
+        self.assertIn("feature source unavailable", text)
+        self.assertNotIn("Secret", text)
+
+    def test_feature_context_uses_per_part_records(self):
+        self.write_project(cycle="feature", parts=["orders"])
+        self.write(self.repo / "docs/02-prd/requirements.md", "| Feature | Name | Status |\n| --- | --- | --- |\n| checkout | Checkout | in_progress |\n")
+        self.write(self.repo / ".corthex/stages/orders.json", {"format": 1, "project": "shop", "part": "orders",
+                   "stages": {"03-user-flow": {"state": "in_progress", "next": "checkout: draft"}}})
+        self.assertIn('"Checkout" (checkout): orders/03-user-flow', self.context())
+
+    def test_feature_context_reads_a_folder_and_skips_translations(self):
+        self.write_project(cycle="feature", stages={"02-prd": {"source": "docs/02-prd/"}})
+        source = "| Feature | Name | Status |\n| --- | --- | --- |\n| checkout | Checkout | in_progress |\n"
+        self.write(self.repo / "docs/02-prd/requirements.md", source)
+        self.write(self.repo / "docs/02-prd/requirements.ko.md", source)
+        text = self.context()
+        self.assertEqual(text.count('"Checkout" (checkout)'), 1)
+
+    def test_feature_context_omits_sensitive_names_and_sources(self):
+        self.write_project(cycle="feature", stages={"02-prd": {"source": "docs/02-prd/"}})
+        address = "sample" + chr(64) + "example.invalid"
+        self.write(self.repo / "docs/02-prd/requirements.md", "| Feature | Name | Status |\n| --- | --- | --- |\n| checkout | " + address + " | in_progress |\n")
+        self.write(self.repo / "docs/02-prd/secrets.md", "| Feature | Name | Status |\n| --- | --- | --- |\n| leaked | Confidential | in_progress |\n")
+        text = self.context()
+        self.assertIn('"name omitted" (checkout)', text)
+        self.assertNotIn(address, text)
+        self.assertNotIn("Confidential", text)
+        self.assertIn("list may be incomplete", text)
+
+    def test_feature_context_keeps_approval_categories_before_long_names(self):
+        self.write_project(cycle="feature", ask_before=["payments"])
+        rows = "".join("| feature-%d | %s | in_progress |\n" % (i, "결제" * 35) for i in range(30))
+        self.write(self.repo / "docs/02-prd/requirements.md", "| Feature | Name | Status |\n| --- | --- | --- |\n" + rows)
+        text = self.context()
+        self.assertIn('replaces the profile\'s list): ["payments"]', text)
+        self.assertIn("결제", text)
+        self.assertLessEqual(len(text.encode("utf-8")), session_start.MAX_BYTES)
+        self.assertEqual(text.count("More in-progress features are in the PRD."), 1)
+
+    def test_feature_context_does_not_scan_a_huge_name_for_secrets(self):
+        self.write_project(cycle="feature")
+        source = "| Feature | Name | Status |\n| --- | --- | --- |\n| checkout | " + ("a" * 100000) + " | in_progress |\n"
+        self.write(self.repo / "docs/02-prd/requirements.md", source)
+        self.assertIn('"name omitted" (checkout)', self.context())
+
+    def test_feature_context_reads_records_for_more_than_twenty_parts(self):
+        parts = ["part-%d" % i for i in range(25)]
+        self.write_project(cycle="feature", parts=parts)
+        self.write(self.repo / "docs/02-prd/requirements.md", "| Feature | Name | Status |\n| --- | --- | --- |\n| checkout | Checkout | in_progress |\n")
+        self.write(self.repo / ".corthex/stages/part-24.json", {"format": 1, "project": "shop", "part": "part-24", "stages": {"09-mockup": {"state": "in_progress", "next": "checkout: review"}}})
+        self.assertIn('"Checkout" (checkout): part-24/09-mockup', self.context())
+
+    @unittest.skipUnless(hasattr(os, "mkfifo"), "named pipes are unavailable")
+    def test_feature_context_refuses_a_fifo_without_blocking(self):
+        self.write_project(cycle="feature", stages={"02-prd": {"source": "docs/02-prd/"}})
+        folder = self.repo / "docs/02-prd"
+        folder.mkdir(parents=True)
+        os.mkfifo(folder / "notes.md")
+        self.assertIn("feature source unavailable", self.context())
+
+    def test_null_cycle_is_reported_invalid(self):
+        self.write_project(cycle=None)
+        self.assertIn("Cycle invalid", self.context())
+
+    def test_feature_context_ignores_requirement_tables_and_mismatched_fences(self):
+        self.write_project(cycle="feature")
+        self.write(self.repo / "docs/02-prd/requirements.md", """\
+~~~
+```
+| Feature | Name | Status |
+| --- | --- | --- |
+| hidden | Hidden | in_progress |
+~~~
+| ID | Feature | Name | Status |
+| --- | --- | --- | --- |
+| REQ-001 | fake | Fake | in_progress |
+| Feature | Name | Status |
+| --- | --- | --- |
+| checkout | Checkout | In progress |
+""")
+        text = self.context()
+        self.assertNotIn('"Hidden" (hidden)', text)
+        self.assertNotIn('"Fake" (fake)', text)
+        self.assertIn('"Checkout" (checkout)', text)
+
+    def test_feature_context_reads_markup_and_an_escaped_separator(self):
+        self.write_project(cycle="feature", stages={"02-prd": {"source": " docs/02-prd/ "}})
+        self.write(self.repo / "docs/02-prd/requirements.md", "| **Feature** | **Name** | **Status** |\n| --- | --- | --- |\n| checkout | Order \\| confirmation | in_progress |\n")
+        self.assertIn('"Order | confirmation" (checkout)', self.context())
+
+    def test_feature_context_reports_an_unreadable_source_folder(self):
+        self.write_project(cycle="feature", stages={"02-prd": {"source": "docs/02-prd/"}})
+        (self.repo / "docs/02-prd").mkdir(parents=True)
+        with mock.patch.object(session_start.os, "walk", side_effect=PermissionError("fixture")):
+            lines = session_start.feature_cycle_lines(self.repo / ".corthex/project.json", {"name": "shop", "cycle": "feature", "stages": {"02-prd": {"source": "docs/02-prd/"}}}, self.home)
+        self.assertIn("feature source unavailable", " ".join(lines))
 
     def test_search_stops_at_the_repository_root(self):
         self.write_project(folder=self.work)

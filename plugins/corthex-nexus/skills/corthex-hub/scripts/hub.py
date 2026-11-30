@@ -502,6 +502,25 @@ class Scan:
         self.states = {}
         self.screen_docs = {}
         self.copied = {}
+        # Internal only: do not change the snapshot contract. Conflicts stay
+        # ambiguous rather than hiding a requirement's warning.
+        self.features = {}
+        self.requirement_features = {}
+        self.feature_cycle = False
+
+    def feature_row(self, src, row, header):
+        if src.stage != "02-prd" or not header:
+            return
+        column = id_column(header)
+        found = self.ids.whole(plain(row[column], 200)) if column is not None and column < len(row) else None
+        index = header.index("feature") if "feature" in header else None
+        key = plain(row[index], 60) if index is not None and index < len(row) else ""
+        if found and found[1] == "requirement":
+            self.requirement_features.setdefault(found[0], []).append(key if NAME.fullmatch(key) else None)
+        elif column is None and NAME.fullmatch(key) and "status" in header and "name" in header:
+            status_index = header.index("status")
+            if status_index < len(row) and key != "all":
+                self.features.setdefault(key, []).append(plain(row[status_index], 60).lower())
 
     def claim(self, ident, kind, src, line, fields, parent=None):
         """Define ident when the file's stage creates its kind. Returns the entry or None."""
@@ -731,6 +750,7 @@ def scan_row(scan, src, number, row, header, sections):
         found = scan.ids.whole(plain(row[0], 200))
         column = 0
     if found is None:
+        scan.feature_row(src, row, header)
         if entry is not None and len(row) == 2:
             field = field_of(norm(plain(row[0], 60)))
             if field and not entry.get(field):
@@ -741,6 +761,7 @@ def scan_row(scan, src, number, row, header, sections):
     scan.mention(ident, src, number)
     scan.add_state(ident, state, src)
     if claimable and ident != subject:
+        scan.feature_row(src, row, header)
         scan.claim(ident, kind, src, number, row_fields(scan.ids, row, header, column))
     others = " | ".join(cell for index, cell in enumerate(row) if index != column)
     scan.refer(others, src, number, ident)
@@ -1129,6 +1150,7 @@ def scan_table_file(scan, src, text, delimiter):
     header = [norm(plain(cell, 60)) for cell in rows[0][1]]
     column = id_column(header)
     for number, row in rows[1:]:
+        scan.feature_row(src, row, header)
         found = scan.ids.whole(plain(row[column], 200)) if column is not None and column < len(row) else None
         if found is None:
             scan.refer(" | ".join(row), src, number)
@@ -1666,6 +1688,13 @@ def requirement_checks(scan, items, near, scanned):
     in_scope = [r for r in requirements if not is_inactive(r) and norm(r.get("type", "")) not in OUT_OF_SCOPE]
     if "04-functional-spec" in scanned:
         for req in in_scope:
+            features = scan.requirement_features.get(req["id"], [])
+            if (scan.feature_cycle and features and None not in features and
+                    len(features) == len(scan.defs[req["id"]]) and len(set(features)) == 1):
+                key = features[0]
+                statuses = scan.features.get(key, [])
+                if len(statuses) == 1 and statuses[0] in ("planned", "deferred", "removed"):
+                    continue
             if norm(req.get("priority", "")) not in MUST or norm(req.get("type", "")) in NON_FUNCTIONAL:
                 continue
             # The stage was read, so a spec that is not defined there, or is removed or deferred, covers nothing.
@@ -1733,7 +1762,11 @@ def make_snapshot(project, status=None, now=None, home=None, schema=SCHEMA):
     settings = project.settings
     ids = IdFormat(settings.get("ids"))
     scan = Scan(ids)
+    cycle = settings.get("cycle")
+    scan.feature_cycle = cycle == "feature"
     problems = []
+    if "cycle" in settings and cycle not in ("feature", "project"):
+        problems.append(check("cycle-invalid", "warn", "Invalid cycle; treating the project as a project cycle"))
     stages = read_stages(project, scan, problems)
     items = build_items(scan)
     for key, stage in stages.items():
