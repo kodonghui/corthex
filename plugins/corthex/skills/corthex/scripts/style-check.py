@@ -7,7 +7,7 @@ from pathlib import Path
 
 SPAN = re.compile(r'(`+)(?!`)(?:[^`\n]|`(?!\1))*?\1(?!`)|\([^()\n]*\)')
 NUMBER_UNIT = re.compile(r'(?<!\S)(\d+(?:[.,]\d+)?)\s+(%|kg|km|cm|mm|ms|GB|MB|KB|초|분|시간|일|개|명|원|어절|번|회|줄|단계)(?:에서|까지|으로|씩|은|는|이|가|을|를|에|로|의|도|만)?(?=\s|[.,!?]|$)')
-CONNECTIVE = re.compile(r'(?<![가-힣])(?!(?:참고|최고|경고|창고|광고|재고|사고|신고|그리고|[가-힣]*(?:다고|라고))\b)[가-힣]+(?:고|며|면서|어서|아서|해서|한\s*(?:뒤|후|다음))[,，]?\s+.+(?:세요|십시오|해라|하라)(?:\([^)]*\))?[.!?。！？:：]*["”]?$')
+CONNECTIVE = re.compile(r'(?<![가-힣])(?!(?:참고|최고|경고|창고|광고|재고|사고|신고|그리고|위해서|대해서|통해서|의해서|[가-힣]*(?:다고|라고))\b)[가-힣]+(?:고|며|면서|어서|아서|해서|[한은ㄴ]\s*(?:뒤|후|다음)(?:에)?)[,，]?\s+(?!있[는다면]).+(?:세요|십시오|해라|하라)(?:\([^)]*\))?[.!?。！？:：]*["”]?$')
 PASSIVE = re.compile(r'에\s*의해|(?:되어지|돼어지|되어진|쓰여진|보여진)')
 
 
@@ -60,7 +60,7 @@ def check(text, mode):
     lines = text.splitlines()
     for number, raw in enumerate(lines, 1):
         line = raw.strip()
-        if number == 1 and line == '---':
+        if number == 1 and line == '---' and any(row.strip() in ('---', '...') for row in lines[1:]):
             frontmatter = True
             continue
         if frontmatter:
@@ -89,7 +89,8 @@ def check(text, mode):
         if is_quote != quoted:
             flush()
         quoted = is_quote
-        if marker and (is_quote or list_item or len(raw) - len(raw.lstrip()) < 4):
+        indent = len(raw.expandtabs(4)) - len(raw.expandtabs(4).lstrip())
+        if marker and (is_quote or list_item or indent < 4):
             flush()
             fence = marker.group(1)
             fence_quote = is_quote
@@ -123,16 +124,20 @@ def main():
     parser.add_argument('--mode', choices=('procedure', 'narrative'), required=True)
     parser.add_argument('files', nargs='+')
     args = parser.parse_args()
+    failed = False
     for filename in args.files:
         try:
-            content = Path(filename).read_text(encoding='utf-8-sig')
+            content = sys.stdin.read() if filename == '-' else Path(filename).read_text(encoding='utf-8-sig')
         except (OSError, UnicodeError) as exc:
-            parser.error(str(exc))
+            print('{}: {}'.format(filename, exc), file=sys.stderr)
+            failed = True
+            continue
         warnings = check(content, args.mode)
         for line, kind, detail in warnings:
             print('{}:{}: {}: {}'.format(filename, line, kind, detail))
         print('{}: {} warning(s)'.format(filename, len(warnings)))
+    return 2 if failed else 0
 
 
 if __name__ == '__main__':
-    main()
+    sys.exit(main())

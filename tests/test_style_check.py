@@ -97,6 +97,28 @@ class StyleCheckTests(unittest.TestCase):
         for sentence in ('창을 닫고, 다시 여세요.', '명령을 실행하고 결과를 확인하세요:', '"파일을 열고 저장하세요."'):
             self.assertIn('connected-instructions', [item[1] for item in style.check(sentence, 'procedure')])
 
+    def test_stdin_and_continue_after_missing_file(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'later.md'
+            path.write_text('짧아요.', encoding='utf-8')
+            result = subprocess.run([sys.executable, str(SCRIPT), '--mode', 'procedure', '--', str(path.parent / 'missing'), str(path)], capture_output=True, text=True)
+            self.assertEqual(result.returncode, 2)
+            self.assertIn(str(path) + ': 0 warning(s)', result.stdout)
+            result = subprocess.run([sys.executable, str(SCRIPT), '--mode', 'procedure', '--', '-'], input=' '.join(['파일'] * 17) + '.', capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0)
+            self.assertIn('length: 17', result.stdout)
+
+    def test_unclosed_frontmatter_and_tab_fence_do_not_hide_prose(self):
+        long_text = ' '.join(['파일'] * 20) + '.'
+        for text in ('---\n' + long_text, '\t```\n\n' + long_text):
+            self.assertIn('length', [item[1] for item in style.check(text, 'procedure')])
+
+    def test_purpose_and_sequential_connectives(self):
+        for sentence in ('테스트를 위해서 서버를 실행하세요.', '서버가 실행되고 있는지 확인하세요.'):
+            self.assertNotIn('connected-instructions', [item[1] for item in style.check(sentence, 'procedure')])
+        for sentence in ('파일을 저장한 후에 창을 닫으세요.', '창을 닫은 뒤 다시 여세요.'):
+            self.assertIn('connected-instructions', [item[1] for item in style.check(sentence, 'procedure')])
+
     def test_output_with_legacy_pipe_encoding(self):
         import os
         with tempfile.TemporaryDirectory() as directory:
