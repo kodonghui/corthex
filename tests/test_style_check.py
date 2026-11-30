@@ -145,10 +145,13 @@ class StyleCheckTests(unittest.TestCase):
         self.assertEqual(style.check(text, 'procedure')[0][1], 'length')
 
     def test_long_non_instruction_finishes(self):
-        for text in ('세요(' * 5000, '읽고 ' * 5000 + '.'):
+        for text in ('세요(' * 5000, '읽고 ' * 5000 + '.', '읽고 ' * 5000 + '하세요.'):
             result = subprocess.run([sys.executable, str(SCRIPT), '--mode', 'procedure', '--', '-'], input=text.encode('utf-8'), capture_output=True, timeout=10)
             self.assertEqual(result.returncode, 0)
             self.assertIn(b'warning(s)', result.stdout)
+
+    def test_connective_requires_text_between_actions(self):
+        self.assertNotIn('connected-instructions', [item[1] for item in style.check('읽고  세요.', 'procedure')])
 
     def test_double_passive_conjugations(self):
         for sentence in ('파일이 처리되어졌다.', '값이 저장되어져야 합니다.'):
