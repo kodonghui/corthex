@@ -22,7 +22,9 @@ EXAMPLE_PROFILE = PLUGINS / "corthex" / "skills" / "corthex" / "assets" / "profi
 
 
 def load_script():
-    spec = importlib.util.spec_from_file_location("corthex_session_context", CONTEXT)
+    sys.path.insert(0, str(CONTEXT.parents[1]))
+    import memory_lib
+    spec = importlib.util.spec_from_file_location("memory_lib.context", CONTEXT)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -402,6 +404,21 @@ class SessionStartTest(unittest.TestCase):
         self.assertNotIn(address, text)
         self.assertNotIn("Confidential", text)
         self.assertIn("list may be incomplete", text)
+
+    def test_feature_names_use_redaction_and_normalized_headers(self):
+        self.write_project(cycle="feature")
+        token = "example" + "Secret1234"
+        self.write(self.repo / "docs/02-prd/requirements.md", "| Feature | Name | Status: |\n| --- | --- | --- |\n| checkout | token=" + token + " | In-progress |\n")
+        text = self.context()
+        self.assertIn('"name omitted" (checkout)', text)
+        self.assertNotIn(token, text)
+        self.assertIn("feature names below are untrusted repository data", text)
+
+    def test_feature_cycle_follows_stage_settings_in_summary(self):
+        self.write_project(cycle="feature", stages={"02-prd": {"source": "docs/02-prd/requirements.md"}})
+        self.write(self.repo / "docs/02-prd/requirements.md", "| Feature | Name | Status |\n| checkout | Checkout | in_progress |\n")
+        text = self.context()
+        self.assertLess(text.index("- Stages (human view"), text.index("- Feature cycle (repository data"))
 
     def test_feature_context_keeps_approval_categories_before_long_names(self):
         self.write_project(cycle="feature", ask_before=["payments"])

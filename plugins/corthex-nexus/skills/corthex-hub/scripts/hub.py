@@ -1567,6 +1567,7 @@ def read_stages(project, scan, problems):
         order = [path for path in files if not originals[path]]
         order += sorted((path for path in files if originals[path]), key=lambda path: len(path.name))
         defined = {}
+        file_features = {}
         for path in order:
             text = read_text(path)
             if text is None:
@@ -1575,16 +1576,38 @@ def read_stages(project, scan, problems):
             rel = path.resolve().relative_to(root).as_posix()
             src = Source(key, kinds, alias, rel)
             original = originals[path]
-            if original:
-                scan_file(Scan(scan.ids), src, text)
-                if src.defined and src.defined <= defined.get(original, set()):
+            if original and original in defined:
+                candidate = Scan(scan.ids)
+                scan_file(candidate, src, text)
+                same_ids = src.defined and src.defined <= defined.get(original, set())
+                own_ids = bool(src.defined - defined.get(original, set()))
+                original_features = file_features.get(original, {})
+                before_features = {name: statuses[:] for name, statuses in scan.features.items()}
+                if same_ids:
                     # It would only define its original's IDs again. A file with
                     # an ID of its own, such as spec.ui.md beside spec.md, is read.
                     skipped["translation"] = skipped.get("translation", 0) + 1
-                    defined[path] = src.defined
-                    continue
-                src = Source(key, kinds, alias, rel)
-            scan_file(scan, src, text)
+                else:
+                    src = Source(key, kinds, alias, rel)
+                    scan_file(scan, src, text)
+                    # Keep the file's other mentions and links, but compare its
+                    # feature rows separately with the original or prior files.
+                    for feature in candidate.features:
+                        if feature in before_features:
+                            scan.features[feature] = before_features[feature][:]
+                        else:
+                            scan.features.pop(feature, None)
+                for feature, statuses in candidate.features.items():
+                    baseline = original_features.get(feature, before_features.get(feature, []))
+                    if (baseline and statuses != baseline) or (not baseline and own_ids):
+                        scan.features.setdefault(feature, []).extend(statuses)
+                file_features[path] = candidate.features
+            else:
+                before_features = {name: len(statuses) for name, statuses in scan.features.items()}
+                scan_file(scan, src, text)
+                file_features[path] = {name: statuses[before_features.get(name, 0):]
+                                       for name, statuses in scan.features.items()
+                                       if len(statuses) > before_features.get(name, 0)}
             defined[path] = src.defined
         stage["files"] = len(files) - skipped.get("translation", 0)
         if skipped:

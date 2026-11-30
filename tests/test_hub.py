@@ -606,6 +606,71 @@ class FormsTest(HubCase):
         self.write(self.repo / "docs/04-functional-spec/spec.md", "# Spec\n")
         self.assertEqual(self.refs(self.snapshot(), "req-without-spec"), [])
 
+    def test_translated_feature_only_list_does_not_duplicate_planned_feature(self):
+        self.project(cycle="feature", stages={"02-prd": {"source": "docs/02-prd/"}})
+        head = "| Feature | Name | Status |\n| --- | --- | --- |\n"
+        self.write(self.repo / "docs/02-prd/features.md", head + "| refund | Refund | planned |\n")
+        translated = self.repo / "docs/02-prd/features.ko.md"
+        self.write(translated, head + "| refund | 환불 | planned |\n")
+        self.write(self.repo / "docs/02-prd/requirements.md", "| ID | Requirement | Type | Priority | Feature |\n| --- | --- | --- | --- | --- |\n| REQ-001 | Refund | functional | Must | refund |\n")
+        self.write(self.repo / "docs/04-functional-spec/spec.md", "# Spec\n")
+        self.assertEqual(self.refs(self.snapshot(), "req-without-spec"), [])
+        self.write(translated, head + "| refund | 환불 | in_progress |\n")
+        self.assertEqual(self.refs(self.snapshot(), "req-without-spec"), ["REQ-001"])
+
+    def test_translation_with_ids_and_stale_feature_keeps_ids_unique(self):
+        self.project(cycle="feature", stages={"02-prd": {"source": "docs/02-prd/"}})
+        head = "| Feature | Name | Status |\n| --- | --- | --- |\n"
+        requirement = "| ID | Requirement | Type | Priority | Feature |\n| --- | --- | --- | --- | --- |\n| REQ-001 | Refund | functional | Must | refund |\n"
+        self.write(self.repo / "docs/02-prd/prd.md", head + "| refund | Refund | planned |\n" + requirement)
+        self.write(self.repo / "docs/02-prd/prd.ko.md", head + "| refund | 환불 | in_progress |\n" + requirement)
+        self.write(self.repo / "docs/04-functional-spec/spec.md", "# Spec\n")
+        snapshot = self.snapshot()
+        self.assertEqual(self.refs(snapshot, "duplicate-id"), [])
+        self.assertEqual(self.refs(snapshot, "req-without-spec"), ["REQ-001"])
+
+    def test_translation_only_feature_does_not_hide_requirement_warning(self):
+        self.project(cycle="feature", stages={"02-prd": {"source": "docs/02-prd/"}})
+        requirement = "| ID | Requirement | Type | Priority | Feature |\n| --- | --- | --- | --- | --- |\n| REQ-001 | Refund | functional | Must | refund |\n"
+        self.write(self.repo / "docs/02-prd/prd.md", requirement)
+        self.write(self.repo / "docs/02-prd/prd.ko.md", "| Feature | Name | Status |\n| --- | --- | --- |\n| refund | 환불 | deferred |\n" + requirement)
+        self.write(self.repo / "docs/04-functional-spec/spec.md", "# Spec\n")
+        snapshot = self.snapshot()
+        self.assertEqual(self.refs(snapshot, "duplicate-id"), [])
+        self.assertEqual(self.refs(snapshot, "req-without-spec"), ["REQ-001"])
+        self.write(self.repo / "docs/02-prd/prd.ko.md", "| Feature | Name | Status |\n| --- | --- | --- |\n| refund | 환불 | deferred |\n")
+        self.assertEqual(self.refs(self.snapshot(), "req-without-spec"), ["REQ-001"])
+
+    def test_feature_only_translation_compares_each_key_and_preserves_other_reads(self):
+        self.project(cycle="feature", stages={"02-prd": {"source": "docs/02-prd/"}})
+        head = "| Feature | Name | Status |\n| --- | --- | --- |\n"
+        self.write(self.repo / "docs/02-prd/features.md", head + "| refund | Refund | planned |\n| checkout | Checkout | in_progress |\n")
+        self.write(self.repo / "docs/02-prd/features.ko.md", head + "| refund | 환불 | planned |\n| checkout | 주문 | done |\n| extra | 추가 | deferred |\n\nSee SPEC-999.\n")
+        self.write(self.repo / "docs/02-prd/requirements.md", "| ID | Requirement | Type | Priority | Feature |\n| --- | --- | --- | --- | --- |\n| REQ-001 | Refund | functional | Must | refund |\n| REQ-002 | Extra | functional | Must | extra |\n")
+        self.write(self.repo / "docs/04-functional-spec/spec.md", "# Spec\n")
+        snapshot = self.snapshot()
+        self.assertEqual(self.refs(snapshot, "req-without-spec"), ["REQ-002"])
+        self.assertEqual(snapshot["stages"]["02-prd"]["files"], 3)
+
+    def test_skipped_translation_conflicts_with_feature_from_another_file(self):
+        self.project(cycle="feature", stages={"02-prd": {"source": "docs/02-prd/"}})
+        requirement = "| ID | Requirement | Type | Priority | Feature |\n| --- | --- | --- | --- | --- |\n| REQ-001 | Refund | functional | Must | refund |\n"
+        self.write(self.repo / "docs/02-prd/features.md", "| Feature | Name | Status |\n| --- | --- | --- |\n| refund | Refund | planned |\n")
+        self.write(self.repo / "docs/02-prd/prd.md", requirement)
+        self.write(self.repo / "docs/02-prd/prd.ko.md", "| Feature | Name | Status |\n| --- | --- | --- |\n| refund | 환불 | in_progress |\n" + requirement)
+        self.write(self.repo / "docs/04-functional-spec/spec.md", "# Spec\n")
+        snapshot = self.snapshot()
+        self.assertEqual(self.refs(snapshot, "duplicate-id"), [])
+        self.assertEqual(self.refs(snapshot, "req-without-spec"), ["REQ-001"])
+
+    def test_translation_with_own_ids_keeps_its_own_feature(self):
+        self.project(cycle="feature", stages={"02-prd": {"source": "docs/02-prd/"}})
+        head = "| ID | Requirement | Type | Priority | Feature |\n| --- | --- | --- | --- | --- |\n"
+        self.write(self.repo / "docs/02-prd/prd.md", head + "| REQ-001 | Refund | functional | Must | refund |\n")
+        self.write(self.repo / "docs/02-prd/prd.ko.md", "| Feature | Name | Status |\n| --- | --- | --- |\n| extra | 추가 | deferred |\n" + head + "| REQ-002 | Extra | functional | Must | extra |\n")
+        self.write(self.repo / "docs/04-functional-spec/spec.md", "# Spec\n")
+        self.assertEqual(self.refs(self.snapshot(), "req-without-spec"), ["REQ-001"])
+
     def test_a_duplicate_definition_with_no_feature_still_warns(self):
         self.project(cycle="feature", stages={"02-prd": {"source": "docs/02-prd/"}})
         self.write(self.repo / "docs/02-prd/a.md", "| Feature | Name | Status |\n| --- | --- | --- |\n| refund | Refund | planned |\n| ID | Requirement | Type | Priority | Feature |\n| --- | --- | --- | --- | --- |\n| REQ-001 | Refund | functional | Must | refund |\n")
