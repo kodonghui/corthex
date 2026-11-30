@@ -31,6 +31,36 @@ class StyleCheckTests(unittest.TestCase):
         text = "파일 `one. two` (하나. 둘)을 저장하세요."
         self.assertEqual(style.check(text, 'procedure'), [])
 
+    def test_wrapped_list_and_source_line(self):
+        text = '짧아요.\n1. ' + ' '.join(['파일'] * 10) + '\n   ' + ' '.join(['파일'] * 7) + ' 저장하세요.'
+        self.assertIn((2, 'length', '18'), style.check(text, 'procedure'))
+
+    def test_fences_indented_code_and_bom(self):
+        code = ' '.join(['파일'] * 30) + '.'
+        text = '~~~\n```\n' + code + '\n~~~\n    ' + code + '\n짧아요.'
+        self.assertEqual(style.check(text, 'procedure'), [])
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'input.md'
+            path.write_bytes(('\ufeff```\n' + code + '\n```\n짧아요.').encode('utf-8'))
+            result = subprocess.run([sys.executable, str(SCRIPT), '--mode', 'procedure', '--', str(path)], capture_output=True, text=True)
+            self.assertIn('0 warning(s)', result.stdout)
+
+    def test_connected_instructions_are_advisory(self):
+        for sentence in ('창을 닫고 다시 여세요.', '파일을 열며 저장하세요.', '파일을 열고 실행해 주세요.'):
+            self.assertIn('connected-instructions', [item[1] for item in style.check(sentence, 'procedure')])
+        for sentence in ('참고 문서를 확인하세요.', '최고 설정을 선택하세요.'):
+            self.assertNotIn('connected-instructions', [item[1] for item in style.check(sentence, 'procedure')])
+
+    def test_output_with_legacy_pipe_encoding(self):
+        import os
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'input.md'
+            path.write_text('파일에 의해 처리돼요.', encoding='utf-8')
+            env = dict(os.environ, PYTHONIOENCODING='ascii')
+            result = subprocess.run([sys.executable, str(SCRIPT), '--mode', 'procedure', '--', str(path)], capture_output=True, env=env)
+            self.assertEqual(result.returncode, 0)
+            self.assertIn('파일에 의해'.encode('utf-8'), result.stdout)
+
     def test_heuristics_and_markdown(self):
         text = '파일을 열고 저장하세요. 파일에 의해 처리되어진 결과.\n\n' + ' '.join(['문장입니다.'] * 7) + '\n\n```\n' + ' '.join(['파일'] * 30) + '.\n```'
         kinds = [warning[1] for warning in style.check(text, 'procedure')]

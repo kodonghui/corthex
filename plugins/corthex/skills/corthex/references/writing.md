@@ -10,13 +10,13 @@ Use this pilot for HOWTOs, verification runbooks, next actions in handoffs, comm
 6. Before an irreversible command, state the risk level, the condition and the reason or consequence.
 7. For descriptive writing, recommend one topic per paragraph, at most six sentences and an explicit actor when known. A 20-eojeol sentence is a pilot review threshold, not a limit. Prefer active voice when an actor is known; natural passive constructions remain useful. Revise Korean `에 의해` and double passives when appropriate.
 
-Run `scripts/style-check.py --mode procedure -- <file>` from this skill's directory on Korean procedure text before it goes out. For narrative text use `--mode narrative` as an optional review. The script only warns; it does not block sending. It uses heuristics, misses some cases and can flag correct text. Review every warning in context; never shorten away meaning to satisfy a number. Run the separate term check as well. Reassess thresholds after the pilot.
+Before Korean procedure text goes out, run `python3 '<absolute corthex skill directory>/scripts/style-check.py' --mode procedure -- '<file>'` (Windows: `py -3`). Resolve the script in the installed `corthex` skill, not the project. Quote every path as in the term-check instructions in SKILL.md, including paths with spaces or shell metacharacters. For narrative text use `--mode narrative` as an optional review. The script only warns; it does not block sending. It uses heuristics, misses some cases and can flag correct text. Review every warning in context; never shorten away meaning to satisfy a number. Run the separate term check as well. Reassess thresholds after the pilot.
 
 These independently written guidelines draw on [ASD-STE100 Issue 9](https://zenodo.org/records/23666006) and [Korean public language guidance](https://www.korean.go.kr/front/etcData/etcDataView.do?mn_id=&etc_seq=700&pageIndex=1). The English specification and its dictionary are not reproduced.
 
 ## Consistent terms
 
-Choose the term by meaning, not by mechanical substitution. A project glossary may define a different standard term. These are consistency choices within the same meaning, not claims that adjacent concepts are synonyms.
+Choose the term by meaning, not by mechanical substitution. A project glossary may define a different standard term. These are consistency choices within the same meaning, not claims that adjacent concepts are synonyms. This table is advisory and independent of the coined-word candidates detected by `term-check.py`; neither table is an exhaustive dictionary.
 
 | Meaning | Preferred term | Avoid mixing with |
 | --- | --- | --- |
@@ -31,7 +31,7 @@ Choose the term by meaning, not by mechanical substitution. A project glossary m
 | Code repository | 저장소 | 보관소 |
 | Source-code revision | 커밋 | 저장본 |
 | Proposed code change | 풀 리퀘스트 | 병합 요청 |
-| Code branch | 브랜치 | 갈래 |
+| Code branch | 브랜치 | 분기 |
 | Controlled software deployment | 배포 | 내보내기 |
 | Reversal of a deployment | 롤백 | 되돌리기 |
 | Automated execution | 워크플로 | 작업 흐름 |

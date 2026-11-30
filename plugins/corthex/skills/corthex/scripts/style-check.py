@@ -2,12 +2,13 @@
 """Advisory Korean prose checks; no morphology or Markdown parser required."""
 import argparse
 import re
+import sys
 from pathlib import Path
 
 SPAN = re.compile(r'`+[^`\n]*`+|\([^()\n]*\)')
 NUMBER_UNIT = re.compile(r'(?<!\S)(\d+(?:[.,]\d+)?)\s+(%|kg|km|cm|mm|ms|GB|MB|초|분|시간|일|개|명|원|어절)(?=\s|[.,!?]|$)')
 SENTENCE = re.compile(r'(?<=[.!?。！？])(?:\s+|$)')
-CONNECTIVE = re.compile(r'[가-힣]+(?:고|으며|면서|한\s*뒤)\s+.+(?:하세요|하십시오|해라|하라)[.!?。！？]?$')
+CONNECTIVE = re.compile(r'(?<![가-힣])(?!(?:참고|최고)\b)[가-힣]+(?:고|며|면서|한\s*뒤)\s+.+(?:세요|십시오|해라|하라)[.!?。！？]?$')
 PASSIVE = re.compile(r'에\s*의해|(?:되어지|돼어지|되어진|쓰여진|보여진)')
 
 
@@ -21,20 +22,27 @@ def check(text, mode):
     """Return line-numbered warnings. Markdown code, tables and headings are excluded."""
     warnings = []
     paragraph = []
-    in_fence = False
+    fence = None
+    list_item = False
 
     def flush():
         if not paragraph:
             return
         joined = ' '.join(value for _, value in paragraph)
         protected = SPAN.sub(lambda match: re.sub(r'[.!?。！？]', '·', match.group()), joined)
-        sentences = [s.strip() for s in SENTENCE.split(protected) if s.strip()]
+        matches = list(re.finditer(r'\S.*?(?:[.!?。！？](?=\s|$)|$)', protected))
+        sentences = [(match.start(), match.group().strip()) for match in matches]
         line = paragraph[0][0]
         if len(sentences) > 6:
             warnings.append((line, 'paragraph', str(len(sentences))))
-        for sentence in sentences:
-            # Sentences are mapped to the first matching source line where possible.
-            loc = next((n for n, value in paragraph if sentence[:12] in value), line)
+        for offset, sentence in sentences:
+            position = 0
+            loc = line
+            for number, value in paragraph:
+                if offset < position + len(value):
+                    loc = number
+                    break
+                position += len(value) + 1
             if not re.search(r'[가-힣]', sentence):
                 continue
             count = count_eojeol(sentence)
@@ -48,16 +56,23 @@ def check(text, mode):
 
     for number, raw in enumerate(text.splitlines(), 1):
         line = raw.strip()
-        if line.startswith(('```', '~~~')):
-            flush()
-            in_fence = not in_fence
-        elif in_fence:
+        marker = re.match(r'^(`{3,}|~{3,})', line)
+        if fence:
+            if marker and marker.group(1)[0] == fence[0] and len(marker.group(1)) >= len(fence):
+                fence = None
             continue
+        if marker and len(raw) - len(raw.lstrip()) < 4:
+            flush()
+            fence = marker.group(1)
+            list_item = False
         elif not line or line.startswith(('#', '|', '>')):
             flush()
+            list_item = False
         elif re.match(r'^(?:[-*+]\s|\d+[.)]\s)', line):
             flush()
             paragraph.append((number, re.sub(r'^(?:[-*+]\s|\d+[.)]\s)', '', line)))
+            list_item = True
+        elif raw.startswith(('    ', '\t')) and not list_item:
             flush()
         else:
             paragraph.append((number, line))
@@ -66,13 +81,15 @@ def check(text, mode):
 
 
 def main():
+    if hasattr(sys.stdout, 'reconfigure'):
+        sys.stdout.reconfigure(encoding='utf-8', errors='replace')
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--mode', choices=('procedure', 'narrative'), required=True)
     parser.add_argument('files', nargs='+')
     args = parser.parse_args()
     for filename in args.files:
         try:
-            content = Path(filename).read_text(encoding='utf-8')
+            content = Path(filename).read_text(encoding='utf-8-sig')
         except (OSError, UnicodeError) as exc:
             parser.error(str(exc))
         warnings = check(content, args.mode)
