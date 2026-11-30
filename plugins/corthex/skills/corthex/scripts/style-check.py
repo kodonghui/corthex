@@ -7,7 +7,7 @@ from pathlib import Path
 
 SPAN = re.compile(r'(`+)(?!`)(?:[^`\n]|`(?!\1))*?\1(?!`)|\([^()\n]*\)')
 NUMBER_UNIT = re.compile(r'(?<!\S)(\d+(?:[.,]\d+)?)\s+(%|kg|km|cm|mm|ms|GB|MB|KB|초|분|시간|일|개|명|원|어절|번|회|줄|단계)(?:에서|까지|으로|씩|은|는|이|가|을|를|에|로|의|도|만)?(?=\s|[.,!?]|$)')
-CONNECTIVE = re.compile(r'(?<![가-힣])(?!(?:참고|최고|경고|창고|광고|재고|사고|신고|그리고|위해서|대해서|통해서|의해서|[가-힣]*(?:다고|라고))\b)[가-힣]+(?:고|며|면서|어서|아서|해서|[한은ㄴ]\s*(?:뒤|후|다음)(?:에)?)[,，]?\s+(?!있[는다면]).+(?:세요|십시오|해라|하라)(?:\([^)]*\))?[.!?。！？:：]*["”]?$')
+CONNECTIVE = re.compile(r'(?<![가-힣])(?!(?:참고|최고|경고|창고|광고|재고|사고|신고|그리고|위해서|대해서|통해서|의해서|[가-힣]*(?:다고|라고))\b)[가-힣]+(?:고|며|면서|어서|아서|해서|[한은난든른문분순운진킨튼푼]\s*(?:뒤|후|다음)(?:에)?)[,，]?\s+(?!있[는다면]).+(?:세요|십시오|해라|하라)(?:\([^)]*\))?[.!?。！？:：]*["”]?$')
 PASSIVE = re.compile(r'에\s*의해|(?:되어지|돼어지|되어진|쓰여진|보여진)')
 
 
@@ -33,7 +33,7 @@ def check(text, mode):
             return
         joined = ' '.join(value for _, value in paragraph)
         protected = SPAN.sub(lambda match: re.sub(r'[.!?。！？]', '·', match.group()), joined)
-        matches = list(re.finditer(r'\S.*?(?:[.!?。！？]["”’)]*(?=\s|$)|$)', protected))
+        matches = list(re.finditer(r'\S.*?(?:[.!?。！？]["”’)*_]*(?=\s|$)|$)', protected))
         sentences = [(match.start(), joined[match.start():match.end()].strip()) for match in matches]
         line = paragraph[0][0]
         if len(sentences) > 6 and re.search(r'[가-힣]', joined):
@@ -60,7 +60,7 @@ def check(text, mode):
     lines = text.splitlines()
     for number, raw in enumerate(lines, 1):
         line = raw.strip()
-        if number == 1 and line == '---' and any(row.strip() in ('---', '...') for row in lines[1:]):
+        if number == 1 and line == '---' and len(lines) > 1 and re.match(r'^[\w-]+\s*:', lines[1]) and any(row.strip() in ('---', '...') for row in lines[1:]):
             frontmatter = True
             continue
         if frontmatter:
@@ -82,15 +82,19 @@ def check(text, mode):
             continue
         if line.startswith('<!--'):
             flush()
-            comment = '-->' not in line
-            continue
+            if '-->' not in line:
+                comment = True
+                continue
+            line = line.split('-->', 1)[1].strip()
+            if not line:
+                continue
         if is_quote:
             line = fence_line
         if is_quote != quoted:
             flush()
         quoted = is_quote
         indent = len(raw.expandtabs(4)) - len(raw.expandtabs(4).lstrip())
-        if marker and (is_quote or list_item or indent < 4):
+        if marker and (is_quote or list_item or indent < 4) and not (marker.group(1)[0] == '`' and '`' in line[len(marker.group(1)) :]):
             flush()
             fence = marker.group(1)
             fence_quote = is_quote
@@ -98,7 +102,7 @@ def check(text, mode):
             flush()
         elif re.fullmatch(r'(?:[-=*]\s*){3,}', line):
             flush()
-        elif number < len(lines) and re.fullmatch(r'\s*(?:={3,}|-{3,})\s*', lines[number]):
+        elif number < len(lines) and not is_quote and not re.match(r'^(?:[-*+]\s|\d+[.)]\s)', line) and re.fullmatch(r'\s*(?:={3,}|-{3,})\s*', lines[number]):
             flush()
         elif line.startswith(('#', '|')):
             flush()
@@ -120,6 +124,8 @@ def check(text, mode):
 def main():
     if hasattr(sys.stdout, 'reconfigure'):
         sys.stdout.reconfigure(encoding='utf-8', errors='replace')
+    if hasattr(sys.stderr, 'reconfigure'):
+        sys.stderr.reconfigure(encoding='utf-8', errors='replace')
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--mode', choices=('procedure', 'narrative'), required=True)
     parser.add_argument('files', nargs='+')
@@ -127,7 +133,7 @@ def main():
     failed = False
     for filename in args.files:
         try:
-            content = sys.stdin.read() if filename == '-' else Path(filename).read_text(encoding='utf-8-sig')
+            content = sys.stdin.buffer.read().decode('utf-8-sig') if filename == '-' else Path(filename).read_text(encoding='utf-8-sig')
         except (OSError, UnicodeError) as exc:
             print('{}: {}'.format(filename, exc), file=sys.stderr)
             failed = True

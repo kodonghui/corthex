@@ -119,6 +119,23 @@ class StyleCheckTests(unittest.TestCase):
         for sentence in ('파일을 저장한 후에 창을 닫으세요.', '창을 닫은 뒤 다시 여세요.'):
             self.assertIn('connected-instructions', [item[1] for item in style.check(sentence, 'procedure')])
 
+    def test_source_boundaries_do_not_hide_steps(self):
+        long_text = ' '.join(['파일'] * 20) + ' 저장하세요.'
+        for text in ('```npm test``` 명령.\n' + long_text,
+                     '1. ' + long_text + '\n---',
+                     '<!-- note --> ' + long_text,
+                     '---\n' + long_text + '\n\n---'):
+            self.assertIn('length', [item[1] for item in style.check(text, 'procedure')])
+        self.assertIn('paragraph', [item[1] for item in style.check(' '.join(['**서버를 끄세요.**'] * 7), 'procedure')])
+
+    def test_utf8_bom_on_stdin_with_legacy_locale(self):
+        import os
+        env = dict(os.environ, PYTHONIOENCODING='ascii')
+        input_bytes = ('\ufeff' + ' '.join(['파일'] * 17) + '.').encode('utf-8')
+        result = subprocess.run([sys.executable, str(SCRIPT), '--mode', 'procedure', '--', '-'], input=input_bytes, capture_output=True, env=env)
+        self.assertEqual(result.returncode, 0)
+        self.assertIn(b'length: 17', result.stdout)
+
     def test_output_with_legacy_pipe_encoding(self):
         import os
         with tempfile.TemporaryDirectory() as directory:
