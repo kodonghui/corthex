@@ -6,6 +6,7 @@ import sys
 from pathlib import Path
 
 SPAN = re.compile(r'(`+)(?!`)(?:[^`\n]|`(?!\1))*?\1(?!`)|\([^()\n]*\)')
+INLINE_CODE = re.compile(r'(`+)(?!`)(?:[^`\n]|`(?!\1))*?\1(?!`)')
 NUMBER_UNIT = re.compile(r'(?<!\S)(\d+(?:[.,]\d+)?)\s+(%|kg|km|cm|mm|ms|GB|MB|KB|초|분|시간|일|개|명|원|어절|번|회|줄|단계)(?:에서|까지|으로|씩|은|는|이|가|을|를|에|로|의|도|만)?(?=\s|[.,!?]|$)')
 CONNECTIVE = re.compile(r'(?<![가-힣])(?!(?:참고|최고|경고|창고|광고|재고|사고|신고|그리고|위해서|대해서|통해서|의해서|[가-힣]*(?:다고|라고))\b)[가-힣]+(?:고|며|면서|어서|아서|해서|[한은난든른문분순운진킨튼푼]\s*(?:뒤|후|다음)(?:에)?)[,，]?\s+(?!있[는다면]).+(?:세요|십시오|해라|하라)(?:\([^)]*\))?[.!?。！？:：]*["”]?$')
 PASSIVE = re.compile(r'에\s*의해|(?:되어지|돼어지|되어진|쓰여진|보여진)')
@@ -23,6 +24,7 @@ def check(text, mode):
     paragraph = []
     fence = None
     fence_quote = False
+    fence_list_indent = None
     list_item = False
     quoted = False
     comment = False
@@ -50,9 +52,10 @@ def check(text, mode):
             count = count_eojeol(sentence)
             if count > (16 if mode == 'procedure' else 20):
                 warnings.append((loc, 'length', str(count)))
-            if mode == 'procedure' and CONNECTIVE.search(sentence):
+            prose = INLINE_CODE.sub('X', sentence)
+            if mode == 'procedure' and CONNECTIVE.search(prose):
                 warnings.append((loc, 'connected-instructions', sentence))
-            if PASSIVE.search(sentence):
+            if PASSIVE.search(prose):
                 warnings.append((loc, 'passive', sentence))
         paragraph.clear()
 
@@ -60,13 +63,18 @@ def check(text, mode):
     for number, raw in enumerate(lines, 1):
         line = raw.strip()
         is_quote = line.startswith('>')
+        indent = len(raw.expandtabs(4)) - len(raw.expandtabs(4).lstrip())
         if fence and fence_quote and not is_quote:
+            fence = None
+        if fence and fence_list_indent is not None and line and indent < fence_list_indent:
             fence = None
         fence_line = re.sub(r'^>+\s?', '', line).strip() if is_quote else line
         marker = re.match(r'^(`{3,}|~{3,})', fence_line)
         if fence:
-            if marker and marker.group(1)[0] == fence[0] and len(marker.group(1)) >= len(fence) and not fence_line[len(marker.group(1)):].strip():
+            if marker and is_quote == fence_quote and indent < (fence_list_indent or 0) + 4 and marker.group(1)[0] == fence[0] and len(marker.group(1)) >= len(fence) and not fence_line[len(marker.group(1)):].strip():
                 fence = None
+            continue
+        if indent >= 4 and not list_item and not quoted and not paragraph:
             continue
         if comment:
             if '-->' not in line:
@@ -88,11 +96,11 @@ def check(text, mode):
         if is_quote != quoted:
             flush()
         quoted = is_quote
-        indent = len(raw.expandtabs(4)) - len(raw.expandtabs(4).lstrip())
         if marker and (is_quote or list_item or indent < 4) and not (marker.group(1)[0] == '`' and '`' in line[len(marker.group(1)) :]):
             flush()
             fence = marker.group(1)
             fence_quote = is_quote
+            fence_list_indent = indent if list_item and not is_quote else None
         elif not line:
             flush()
         elif re.fullmatch(r'(?:[-=*]\s*){3,}', line):

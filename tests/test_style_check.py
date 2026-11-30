@@ -140,6 +140,15 @@ class StyleCheckTests(unittest.TestCase):
         text = '<!--\ncomment\n--> ' + ' '.join(['파일'] * 20) + '.'
         self.assertEqual(style.check(text, 'procedure')[0][1], 'length')
 
+    def test_indented_comments_and_fenced_containers_keep_later_prose(self):
+        long_text = ' '.join(['파일'] * 20) + '.'
+        for prefix in ('    <!-- header\n\n', '```markdown\n> ```\n```\n', '- 항목\n  ```\n  code\n'):
+            self.assertIn('length', [item[1] for item in style.check(prefix + long_text, 'procedure')])
+
+    def test_inline_code_does_not_trigger_form_warnings(self):
+        for text in ('`에 의해` 표현을 고치세요.', '`닫고 여세요`를 입력하세요.'):
+            self.assertEqual(style.check(text, 'procedure'), [])
+
     def test_leading_rule_and_label_do_not_hide_prose(self):
         text = '---\n참고: 단계 안내\n' + ' '.join(['파일'] * 20) + '.\n\n---'
         self.assertEqual(style.check(text, 'procedure')[0][1], 'length')

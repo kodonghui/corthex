@@ -30,7 +30,7 @@ CORTHEX가 어떻게 짜여 있고 왜 그렇게 했는지 설명합니다. 파�
 │   │   ├── LICENSE, NOTICE
 │   │   └── skills/
 │   │       ├── corthex/                 진입점 스킬
-│   │       │   ├── references/          원칙, 프로필, 프로젝트, 단계 계약, 기능 단위 반복, 시작 대화, 승인된 작업의 변경, 긴 세션, 작업자 규칙
+│   │       │   ├── references/          원칙, 프로필, 프로젝트, 단계 계약, 쓰기 기준, 설명 순서와 출처 라이선스, 기능 단위 반복, 시작 대화, 승인된 작업의 변경, 긴 세션, 작업자 규칙
 │   │       │   ├── assets/              profile.json과 project.json 예시
 │   │       │   └── scripts/             term-check.py: 한국어 순화어 검사; style-check.py: 한국어 쓰기 경고 검사
 │   │       ├── corthex-diagram/         다이어그램을 시각 문법 하나로 그리고 내보내기 전에 점검
