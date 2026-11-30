@@ -75,6 +75,24 @@ class StyleCheckTests(unittest.TestCase):
         reference = (SCRIPT.parent.parent / 'references' / 'writing.md').read_text(encoding='utf-8')
         self.assertIn("python3 '<absolute corthex skill directory>/scripts/style-check.py' --mode procedure -- '<file>'", reference)
 
+    def test_fence_comments_container_and_indented_prose(self):
+        long_text = ' '.join(['파일'] * 20) + ' 저장하세요.'
+        text = '```html\n<!-- open\n```\n' + long_text + '\n\n> ```\n> code\n\n' + long_text
+        warnings = [item for item in style.check(text, 'procedure') if item[1] == 'length']
+        self.assertEqual([item[0] for item in warnings], [4, 9])
+        text = ' '.join(['파일'] * 10) + '\n    ' + ' '.join(['파일'] * 10) + ' 저장하세요.'
+        self.assertEqual(style.check(text, 'procedure')[0][1], 'length')
+
+    def test_preserves_warning_text_and_splits_quoted_sentences(self):
+        text = '`a.b` 파일을 열고 저장하세요.'
+        warnings = style.check(text, 'procedure')
+        self.assertEqual(warnings[0][2], text)
+        self.assertIn('paragraph', [item[1] for item in style.check(' '.join(['"창을 닫으세요."'] * 7), 'procedure')])
+
+    def test_setext_heading_and_separator_are_skipped(self):
+        text = ' '.join(['제목'] * 25) + '\n---\n* * *\n짧아요.'
+        self.assertEqual(style.check(text, 'procedure'), [])
+
     def test_connective_punctuation(self):
         for sentence in ('창을 닫고, 다시 여세요.', '명령을 실행하고 결과를 확인하세요:', '"파일을 열고 저장하세요."'):
             self.assertIn('connected-instructions', [item[1] for item in style.check(sentence, 'procedure')])

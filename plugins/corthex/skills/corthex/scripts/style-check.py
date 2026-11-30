@@ -22,6 +22,7 @@ def check(text, mode):
     warnings = []
     paragraph = []
     fence = None
+    fence_quote = False
     list_item = False
     quoted = False
     frontmatter = False
@@ -32,8 +33,8 @@ def check(text, mode):
             return
         joined = ' '.join(value for _, value in paragraph)
         protected = SPAN.sub(lambda match: re.sub(r'[.!?。！？]', '·', match.group()), joined)
-        matches = list(re.finditer(r'\S.*?(?:[.!?。！？](?=\s|$)|$)', protected))
-        sentences = [(match.start(), match.group().strip()) for match in matches]
+        matches = list(re.finditer(r'\S.*?(?:[.!?。！？]["”’)]*(?=\s|$)|$)', protected))
+        sentences = [(match.start(), joined[match.start():match.end()].strip()) for match in matches]
         line = paragraph[0][0]
         if len(sentences) > 6 and re.search(r'[가-힣]', joined):
             warnings.append((line, 'paragraph', str(len(sentences))))
@@ -56,7 +57,8 @@ def check(text, mode):
                 warnings.append((loc, 'passive', sentence))
         paragraph.clear()
 
-    for number, raw in enumerate(text.splitlines(), 1):
+    lines = text.splitlines()
+    for number, raw in enumerate(lines, 1):
         line = raw.strip()
         if number == 1 and line == '---':
             frontmatter = True
@@ -64,6 +66,15 @@ def check(text, mode):
         if frontmatter:
             if line in ('---', '...'):
                 frontmatter = False
+            continue
+        is_quote = line.startswith('>')
+        if fence and fence_quote and not is_quote:
+            fence = None
+        fence_line = re.sub(r'^>+\s?', '', line).strip() if is_quote else line
+        marker = re.match(r'^(`{3,}|~{3,})', fence_line)
+        if fence:
+            if marker and marker.group(1)[0] == fence[0] and len(marker.group(1)) >= len(fence) and not fence_line[len(marker.group(1)):].strip():
+                fence = None
             continue
         if comment:
             if '-->' in line:
@@ -73,21 +84,20 @@ def check(text, mode):
             flush()
             comment = '-->' not in line
             continue
-        is_quote = line.startswith('>')
         if is_quote:
-            line = re.sub(r'^>+\s?', '', line).strip()
+            line = fence_line
         if is_quote != quoted:
             flush()
         quoted = is_quote
-        marker = re.match(r'^(`{3,}|~{3,})', line)
-        if fence:
-            if marker and marker.group(1)[0] == fence[0] and len(marker.group(1)) >= len(fence) and not line[len(marker.group(1)):].strip():
-                fence = None
-            continue
         if marker and (is_quote or list_item or len(raw) - len(raw.lstrip()) < 4):
             flush()
             fence = marker.group(1)
+            fence_quote = is_quote
         elif not line:
+            flush()
+        elif re.fullmatch(r'(?:[-=*]\s*){3,}', line):
+            flush()
+        elif number < len(lines) and re.fullmatch(r'\s*(?:={3,}|-{3,})\s*', lines[number]):
             flush()
         elif line.startswith(('#', '|')):
             flush()
@@ -96,7 +106,7 @@ def check(text, mode):
             flush()
             paragraph.append((number, re.sub(r'^(?:[-*+]\s|\d+[.)]\s)', '', line)))
             list_item = True
-        elif raw.startswith(('    ', '\t')) and not list_item and not is_quote:
+        elif raw.startswith(('    ', '\t')) and not list_item and not is_quote and not paragraph:
             flush()
         else:
             if not is_quote and not raw.startswith((' ', '\t')):
