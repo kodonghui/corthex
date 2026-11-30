@@ -25,7 +25,6 @@ def check(text, mode):
     fence_quote = False
     list_item = False
     quoted = False
-    frontmatter = False
     comment = False
 
     def flush():
@@ -60,13 +59,6 @@ def check(text, mode):
     lines = text.splitlines()
     for number, raw in enumerate(lines, 1):
         line = raw.strip()
-        if number == 1 and line == '---' and len(lines) > 1 and re.match(r'^[\w-]+\s*:', lines[1]) and any(row.strip() in ('---', '...') for row in lines[1:]):
-            frontmatter = True
-            continue
-        if frontmatter:
-            if line in ('---', '...'):
-                frontmatter = False
-            continue
         is_quote = line.startswith('>')
         if fence and fence_quote and not is_quote:
             fence = None
@@ -77,9 +69,12 @@ def check(text, mode):
                 fence = None
             continue
         if comment:
-            if '-->' in line:
-                comment = False
-            continue
+            if '-->' not in line:
+                continue
+            comment = False
+            line = line.split('-->', 1)[1].strip()
+            if not line:
+                continue
         if line.startswith('<!--'):
             flush()
             if '-->' not in line:

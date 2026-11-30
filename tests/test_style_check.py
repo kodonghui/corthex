@@ -136,6 +136,14 @@ class StyleCheckTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0)
         self.assertIn(b'length: 17', result.stdout)
 
+    def test_multiline_comment_closing_line_keeps_prose(self):
+        text = '<!--\ncomment\n--> ' + ' '.join(['파일'] * 20) + '.'
+        self.assertEqual(style.check(text, 'procedure')[0][1], 'length')
+
+    def test_leading_rule_and_label_do_not_hide_prose(self):
+        text = '---\n참고: 단계 안내\n' + ' '.join(['파일'] * 20) + '.\n\n---'
+        self.assertEqual(style.check(text, 'procedure')[0][1], 'length')
+
     def test_output_with_legacy_pipe_encoding(self):
         import os
         with tempfile.TemporaryDirectory() as directory:
