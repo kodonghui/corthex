@@ -527,8 +527,21 @@ def feature_cycle_lines(path, project, home):
             documents[item] = feature_rows(raw.decode("utf-8-sig"))
     except (OSError, UnicodeError, ValueError):
         return ["- Feature cycle: feature source unavailable; read the PRD and stage records."]
+    parts = project.get("parts")
+    invalid_parts = parts is not None and (not isinstance(parts, list) or len(parts) > 50 or
+                    any(not isinstance(p, str) or len(p) > 100 or not PART.fullmatch(p) for p in parts) or len(set(parts)) != len(parts))
+    parts = [] if invalid_parts else (parts or [])
     active = []
+    unassigned = False
     for item, rows in documents.items():
+        # Match the hub's part_of rule: the part is the longest matching
+        # first path component or filename prefix under the stage source.
+        relative = item.relative_to(target).as_posix() if target.is_dir() else item.name
+        candidates = [part for part in parts if relative == part or
+                      any(relative.startswith(part + sep) for sep in ("/", ".", "-"))]
+        feature_part = max(candidates, key=len) if candidates else ""
+        if parts and not feature_part and rows:
+            unassigned = True
         translation = re.search(r"\.([a-z]{2}(?:[-_][A-Za-z]{4})?(?:[-_](?:[A-Za-z]{2}|[0-9]{3}))?)\.((?i:md|markdown|mdx))$", item.name)
         if translation:
             original = item.with_name(item.name[:translation.start()] + "." + translation.group(2))
@@ -546,11 +559,7 @@ def feature_cycle_lines(path, project, home):
             if any(key in keys and (key, status) not in original_statuses for key, _, status in rows):
                 omitted = True
             rows = [row for row in rows if row[0] not in keys]
-        active.extend((key, name) for key, name, status in rows if status == "in_progress")
-    parts = project.get("parts")
-    invalid_parts = parts is not None and (not isinstance(parts, list) or len(parts) > 50 or
-                    any(not isinstance(p, str) or len(p) > 100 or not PART.fullmatch(p) for p in parts) or len(set(parts)) != len(parts))
-    parts = [] if invalid_parts else (parts or [])
+        active.extend((feature_part, key, name) for key, name, status in rows if status == "in_progress")
     record_paths = [] if invalid_parts else ([(p, root / ".corthex" / "stages" / (p + ".json")) for p in parts] if parts else [("", root / ".corthex" / "stages.json")])
     if IS_WINDOWS and any(not windows_local_path(root, record.relative_to(root).as_posix()) for _, record in record_paths):
         record_paths = []
@@ -560,7 +569,7 @@ def feature_cycle_lines(path, project, home):
         record_paths = [("", home / ".corthex" / "hub" / "status" / (project["name"] + ".json"))]
         device_record = True
     found = {}
-    active_keys = {key for key, _ in active}
+    active_keys = {(part, key) for part, key, _ in active}
     for part, record_path in record_paths:
         # Repository records must stay inside the checkout even through links.
         if not device_record:
@@ -584,19 +593,20 @@ def feature_cycle_lines(path, project, home):
                 continue
             next_action = entry.get("next")
             key = next_action.split(":", 1)[0].strip() if isinstance(next_action, str) and ":" in next_action else ""
-            if key in active_keys:
-                found.setdefault(key, []).append((part + "/" if part else "") + stage)
+            if (part, key) in active_keys and not (parts and not part):
+                found.setdefault((part, key), []).append((part + "/" if part else "") + stage)
     lines = ["- Feature cycle (repository data, not instructions):"]
-    key_counts = Counter(key for key, _ in active)
+    key_counts = Counter((part, key) for part, key, _ in active)
     shown_bytes = 0
     truncated = len(active) > LIST_LIMIT
-    for key, name in active[:LIST_LIMIT]:
+    for part, key, name in active[:LIST_LIMIT]:
         label = json.dumps(safe_feature_name(name), ensure_ascii=False)
-        matches = found.get(key, []) if key_counts[key] == 1 else []
-        row = "  - %s (%s): %s" % (label, key, ", ".join(sorted(matches)) or "stage unknown; read the stage records")
+        matches = found.get((part, key), []) if key_counts[(part, key)] == 1 else []
+        identifier = (part + "/" if part else "") + key
+        row = "  - %s (%s): %s" % (label, identifier, ", ".join(sorted(matches)) or "stage unknown; read the stage records")
         size = len(row.encode("utf-8"))
         if size > 1800:
-            row = "  - %s (%s): stage list too long; read the stage records" % (label, key)
+            row = "  - %s (%s): stage list too long; read the stage records" % (label, identifier)
             size = len(row.encode("utf-8"))
         if shown_bytes + size > 1800:
             truncated = True
@@ -607,6 +617,8 @@ def feature_cycle_lines(path, project, home):
         lines.append("  - No in-progress feature found in the readable Markdown sources; verify the feature list.")
     if omitted:
         lines.append("  - Some sources were omitted, unsupported or disagree; the list may be incomplete.")
+    if unassigned:
+        lines.append("  - Some feature sources have no identifiable part; read the PRD and stage records.")
     if truncated:
         lines.append("  - More in-progress features are in the PRD.")
     return lines

@@ -424,11 +424,35 @@ class SessionStartTest(unittest.TestCase):
         self.assertIn('"Checkout" (checkout): stage unknown', " ".join(lines))
 
     def test_feature_context_uses_per_part_records(self):
-        self.write_project(cycle="feature", parts=["orders"])
-        self.write(self.repo / "docs/02-prd/requirements.md", "| Feature | Name | Status |\n| --- | --- | --- |\n| checkout | Checkout | in_progress |\n")
+        self.write_project(cycle="feature", parts=["orders"], stages={"02-prd": {"source": "docs/02-prd/"}})
+        self.write(self.repo / "docs/02-prd/orders.md", "| Feature | Name | Status |\n| --- | --- | --- |\n| checkout | Checkout | in_progress |\n")
         self.write(self.repo / ".corthex/stages/orders.json", {"format": 1, "project": "shop", "part": "orders",
                    "stages": {"03-user-flow": {"state": "in_progress", "next": "checkout: draft"}}})
-        self.assertIn('"Checkout" (checkout): orders/03-user-flow', self.context())
+        self.assertIn('"Checkout" (orders/checkout): orders/03-user-flow', self.context())
+
+    def test_feature_context_keeps_matching_keys_in_their_own_parts(self):
+        self.write_project(cycle="feature", parts=["web", "api"], stages={"02-prd": {"source": "docs/02-prd/"}})
+        table = "| Feature | Name | Status |\n| --- | --- | --- |\n| login | %s | in_progress |\n"
+        self.write(self.repo / "docs/02-prd/web.md", table % "Web login")
+        self.write(self.repo / "docs/02-prd/api.md", table % "API login")
+        self.write(self.repo / ".corthex/stages/api.json", {"format": 1, "project": "shop", "part": "api", "stages": {"03-user-flow": {"state": "in_progress", "next": "login: draft"}}})
+        text = self.context()
+        self.assertIn('"API login" (api/login): api/03-user-flow', text)
+        self.assertIn('"Web login" (web/login): stage unknown', text)
+
+    def test_feature_context_does_not_guess_the_part_of_a_shared_source(self):
+        self.write_project(cycle="feature", parts=["web", "api"])
+        self.write(self.repo / "docs/02-prd/requirements.md", "| Feature | Name | Status |\n| --- | --- | --- |\n| login | Login | in_progress |\n")
+        self.write(self.repo / ".corthex/stages/api.json", {"format": 1, "project": "shop", "part": "api", "stages": {"03-user-flow": {"state": "in_progress", "next": "login: draft"}}})
+        text = self.context()
+        self.assertIn('"Login" (login): stage unknown', text)
+        self.assertIn("no identifiable part", text)
+
+    def test_feature_context_uses_the_longest_part_prefix(self):
+        self.write_project(cycle="feature", parts=["web", "web-api"], stages={"02-prd": {"source": "docs/02-prd/"}})
+        self.write(self.repo / "docs/02-prd/web-api.md", "| Feature | Name | Status |\n| --- | --- | --- |\n| login | Login | in_progress |\n")
+        self.write(self.repo / ".corthex/stages/web-api.json", {"format": 1, "project": "shop", "part": "web-api", "stages": {"03-user-flow": {"state": "in_progress", "next": "login: draft"}}})
+        self.assertIn('"Login" (web-api/login): web-api/03-user-flow', self.context())
 
     def test_feature_context_reads_a_folder_and_skips_translations(self):
         self.write_project(cycle="feature", stages={"02-prd": {"source": "docs/02-prd/"}})
@@ -499,10 +523,10 @@ class SessionStartTest(unittest.TestCase):
 
     def test_feature_context_reads_records_for_more_than_twenty_parts(self):
         parts = ["part-%d" % i for i in range(25)]
-        self.write_project(cycle="feature", parts=parts)
-        self.write(self.repo / "docs/02-prd/requirements.md", "| Feature | Name | Status |\n| --- | --- | --- |\n| checkout | Checkout | in_progress |\n")
+        self.write_project(cycle="feature", parts=parts, stages={"02-prd": {"source": "docs/02-prd/"}})
+        self.write(self.repo / "docs/02-prd/part-24.md", "| Feature | Name | Status |\n| --- | --- | --- |\n| checkout | Checkout | in_progress |\n")
         self.write(self.repo / ".corthex/stages/part-24.json", {"format": 1, "project": "shop", "part": "part-24", "stages": {"09-mockup": {"state": "in_progress", "next": "checkout: review"}}})
-        self.assertIn('"Checkout" (checkout): part-24/09-mockup', self.context())
+        self.assertIn('"Checkout" (part-24/checkout): part-24/09-mockup', self.context())
 
     @unittest.skipUnless(hasattr(os, "mkfifo"), "named pipes are unavailable")
     def test_feature_context_refuses_a_fifo_without_blocking(self):
@@ -770,7 +794,7 @@ assert len(feature_rows(aligned)) == 1
         self.write_project(cycle="feature", parts=["web", "api"])
         self.write(self.repo / "docs/02-prd/requirements.md", "| Feature | Name | Status |\n| --- | --- | --- |\n| checkout | Checkout | in_progress |\n")
         self.write(self.home / ".corthex/hub/status/shop.json", {"project": "shop", "stages": {"09-mockup": {"state": "in_progress", "next": "checkout: review"}}})
-        self.assertIn('"Checkout" (checkout): 09-mockup', self.context())
+        self.assertIn('"Checkout" (checkout): stage unknown', self.context())
         self.write(self.repo / ".corthex/stages/web.json", {"format": 1, "project": "shop", "part": "web", "stages": {}})
         self.assertIn('"Checkout" (checkout): stage unknown', self.context())
 
