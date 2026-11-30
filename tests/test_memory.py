@@ -473,6 +473,28 @@ class SessionStartTest(unittest.TestCase):
         self.assertNotIn("Confidential", text)
         self.assertIn("list may be incomplete", text)
 
+    @unittest.skipUnless(hasattr(os, "symlink"), "symbolic links are unavailable")
+    def test_feature_context_reports_omitted_linked_folders_and_outside_files(self):
+        self.write_project(cycle="feature", stages={"02-prd": {"source": "docs/02-prd/"}})
+        folder = self.repo / "docs/02-prd"
+        self.write(folder / "requirements.md", "| Feature | Name | Status |\n| --- | --- | --- |\n| checkout | Checkout | in_progress |\n")
+        outside = self.work / "outside.md"
+        self.write(outside, "| Feature | Name | Status |\n| --- | --- | --- |\n| hidden | Hidden | in_progress |\n")
+        for target, name, is_directory in ((outside, "outside.md", False), (self.work, "archive", True)):
+            with self.subTest(name=name):
+                link = folder / name
+                try:
+                    os.symlink(target, link, target_is_directory=is_directory)
+                except OSError as error:
+                    self.skipTest("symbolic link unavailable: " + str(error))
+                try:
+                    text = self.context()
+                    self.assertIn('"Checkout" (checkout)', text)
+                    self.assertNotIn('"Hidden"', text)
+                    self.assertIn("list may be incomplete", text)
+                finally:
+                    link.unlink()
+
     def test_feature_names_use_redaction_and_normalized_headers(self):
         self.write_project(cycle="feature")
         token = "example" + "Secret1234"

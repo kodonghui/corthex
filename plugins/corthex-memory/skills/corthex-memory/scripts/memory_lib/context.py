@@ -501,6 +501,7 @@ def feature_cycle_lines(path, project, home):
                             else:
                                 folders.append(Path(directory) / name)
                         elif entry.is_symlink() and entry.is_dir():
+                            omitted = True
                             continue
                         else:
                             names.append(name)
@@ -514,6 +515,8 @@ def feature_cycle_lines(path, project, home):
                     resolved = resolve(str(candidate))
                     if resolved is not None and root in resolved.parents and not any(SECRET_NAME.search(p) for p in resolved.relative_to(root).parts):
                         files.append((candidate, resolved))
+                    else:
+                        omitted = True
                     if len(files) > 100:
                         raise ValueError("too many sources")
                 folders.sort(reverse=True)
