@@ -10,6 +10,7 @@ Standard library only.
 
 import json
 import html
+import locale
 import os
 import re
 import stat
@@ -303,6 +304,36 @@ def markdown_cell(value):
     return re.sub(r"\*\*|__|~~|`", "", html.unescape(value)).strip()
 
 
+def feature_rows(text):
+    """Read feature rows from Markdown; retain keys and statuses for translation comparison."""
+    rows, header, fence = [], None, None
+    for line in text.splitlines():
+        marker = re.match(r"^\s*(`{3,}|~{3,})", line)
+        if marker:
+            chars = marker.group(1)
+            if fence is None:
+                fence = chars
+            elif chars[0] == fence[0] and len(chars) >= len(fence):
+                fence = None
+            continue
+        if fence or not line.lstrip().startswith("|"):
+            header = None
+            continue
+        row = [markdown_cell(cell) for cell in re.split(r"(?<!\\)\|", line.strip().strip("|"))]
+        lowered = [cell.lower() for cell in row]
+        if all(x in lowered for x in ("feature", "name", "status")):
+            header = None if any(x in ("id", "key", "아이디", "번호", "키") or x.endswith(" id") for x in lowered) else lowered
+            continue
+        if header is None or len(row) < len(header):
+            continue
+        key, name, status = (row[header.index(field)] for field in ("feature", "name", "status"))
+        status = status.lower().replace(" ", "_")
+        if len(key) <= 60 and PART.fullmatch(key) and key != "all" and clean(name, 80):
+            unsafe = len(name) > 80 or SECRET_TEXT.search(name) or any(unicodedata.category(char) in ("Cc", "Cf", "Cs") for char in name)
+            rows.append((key, "name omitted" if unsafe else clean(name, 80), status))
+    return rows
+
+
 def feature_cycle_lines(path, project, home):
     """Report only stage records that explicitly name an in-progress feature.
 
@@ -329,88 +360,83 @@ def feature_cycle_lines(path, project, home):
     try:
         files = []
         if target.is_file() and target.suffix.lower() in (".md", ".markdown"):
-            files = [target]
+            files = [(target, target)]
         elif target.is_dir():
-            visited = 0
-            entries_seen = 0
-            def walk_error(error):
-                raise error
-            for directory, folders, names in os.walk(target, followlinks=False, onerror=walk_error):
+            visited = entries_seen = 0
+            folders = [target]
+            while folders:
+                directory = folders.pop()
                 visited += 1
-                entries_seen += len(folders) + len(names)
-                if visited > 100 or entries_seen > 1000:
+                if visited > 100:
                     raise ValueError("too many source folders")
-                omitted = omitted or any(SECRET_NAME.search(name) for name in folders)
-                folders[:] = sorted(name for name in folders if not name.startswith(".") and not SECRET_NAME.search(name) and name not in ("node_modules", "__pycache__", "venv"))
-                names = sorted(names)
-                for name in names:
+                with os.scandir(str(directory)) as entries:
+                    names = []
+                    for entry in entries:
+                        entries_seen += 1
+                        if entries_seen > 1000:
+                            raise ValueError("too many source entries")
+                        name = entry.name
+                        if SECRET_NAME.search(name):
+                            omitted = True
+                            continue
+                        if name.startswith(".") or name in ("node_modules", "__pycache__", "venv"):
+                            continue
+                        if entry.is_dir(follow_symlinks=False):
+                            folders.append(Path(directory) / name)
+                        elif entry.is_symlink() and entry.is_dir():
+                            continue
+                        else:
+                            names.append(name)
+                for name in sorted(names):
                     candidate = Path(directory) / name
-                    if SECRET_NAME.search(name):
-                        omitted = True
-                        continue
                     if candidate.suffix.lower() in (".csv", ".tsv", ".yaml", ".yml", ".json"):
                         omitted = True
                         continue
                     if name.startswith(".") or candidate.suffix.lower() not in (".md", ".markdown"):
                         continue
-                    # A translation next to its original repeats the feature rows.
-                    if re.search(r"\.ko\.(?:md|markdown)$", name) and (candidate.parent / re.sub(r"\.ko\.(md|markdown)$", r".\1", name)).is_file():
-                        continue
                     resolved = resolve(str(candidate))
                     if resolved is not None and root in resolved.parents and not any(SECRET_NAME.search(p) for p in resolved.relative_to(root).parts):
-                        files.append(resolved)
+                        files.append((candidate, resolved))
                     if len(files) > 100:
                         raise ValueError("too many sources")
+                folders.sort(reverse=True)
         if not files:
             raise ValueError("missing source")
-        texts = []
+        documents = {}
         remaining = 1024 * 1024
-        for item in files:
-            raw = bounded_regular_file(item, remaining)
+        for item, resolved in files:
+            raw = bounded_regular_file(resolved, remaining)
             remaining -= len(raw)
-            texts.append(raw.decode("utf-8-sig"))
-        text = "\n\n".join(texts)
+            documents[item] = feature_rows(raw.decode("utf-8-sig"))
     except (OSError, UnicodeError, ValueError):
         return ["- Feature cycle: feature source unavailable; read the PRD and stage records."]
     active = []
-    header = None
-    fence = None
-    for line in text.splitlines():
-        marker = re.match(r"^\s*(`{3,}|~{3,})", line)
-        if marker:
-            chars = marker.group(1)
-            if fence is None:
-                fence = chars
-            elif chars[0] == fence[0] and len(chars) >= len(fence):
-                fence = None
-            continue
-        if fence or not line.lstrip().startswith("|"):
-            header = None
-            continue
-        row = [markdown_cell(cell) for cell in re.split(r"(?<!\\)\|", line.strip().strip("|"))]
-        lowered = [cell.lower() for cell in row]
-        if all(x in lowered for x in ("feature", "name", "status")):
-            header = None if any(x in ("id", "key", "아이디", "번호", "키") or x.endswith(" id") for x in lowered) else lowered
-            continue
-        if header is None or len(row) < len(header):
-            continue
-        key, name, status = (row[header.index(field)] for field in ("feature", "name", "status"))
-        if status.lower().replace(" ", "_") == "in_progress" and NAME.fullmatch(key) and key != "all" and clean(name, 80):
-            unsafe = len(name) > 80 or SECRET_TEXT.search(name) or any(unicodedata.category(char) in ("Cc", "Cf", "Cs") for char in name)
-            active.append((key, "name omitted" if unsafe else clean(name, 80)))
+    for item, rows in documents.items():
+        translation = re.search(r"\.([a-z]{2}(?:[-_][A-Za-z]{4})?(?:[-_](?:[A-Za-z]{2}|[0-9]{3}))?)\.(md|markdown)$", item.name)
+        if translation and translation.group(1)[:2] in locale.locale_alias:
+            original = item.with_name(item.name[:translation.start()] + "." + translation.group(2))
+            original_rows = documents.get(original, [])
+            original_statuses = {(key, status) for key, _, status in original_rows}
+            keys = {key for key, _, _ in original_rows}
+            if any(key in keys and (key, status) not in original_statuses for key, _, status in rows):
+                omitted = True
+            rows = [row for row in rows if row[0] not in keys]
+        active.extend((key, name) for key, name, status in rows if status == "in_progress")
     parts = project.get("parts")
     invalid_parts = parts is not None and (not isinstance(parts, list) or len(parts) > 50 or
                     any(not isinstance(p, str) or len(p) > 100 or not PART.fullmatch(p) for p in parts) or len(set(parts)) != len(parts))
     parts = [] if invalid_parts else (parts or [])
     record_paths = [] if invalid_parts else ([(p, root / ".corthex" / "stages" / (p + ".json")) for p in parts] if parts else [("", root / ".corthex" / "stages.json")])
     project_name = project.get("name")
+    device_record = False
     if record_paths and not parts and not is_file(record_paths[0][1]) and isinstance(project_name, str) and NAME.fullmatch(project_name):
         record_paths = [("", home / ".corthex" / "hub" / "status" / (project["name"] + ".json"))]
+        device_record = True
     found = {}
     active_keys = {key for key, _ in active}
     for part, record_path in record_paths:
         # Repository records must stay inside the checkout even through links.
-        if record_path != home / ".corthex" / "hub" / "status" / (str(project_name) + ".json"):
+        if not device_record:
             resolved = resolve(str(record_path))
             if resolved is None or root not in resolved.parents:
                 continue
@@ -421,7 +447,7 @@ def feature_cycle_lines(path, project, home):
             continue
         if not isinstance(record, dict) or record.get("project") != project.get("name") or record.get("part", "") != part:
             continue
-        if root in record_path.parents and (type(record.get("format")) is not int or record["format"] != 1):
+        if not device_record and (type(record.get("format")) is not int or record["format"] != 1):
             continue
         entries = record.get("stages")
         if not isinstance(entries, dict):
@@ -438,11 +464,7 @@ def feature_cycle_lines(path, project, home):
     shown_bytes = 0
     truncated = len(active) > LIST_LIMIT
     for key, name in active[:LIST_LIMIT]:
-        try:
-            label = json.dumps(name, ensure_ascii=False)
-            size = len(label.encode("utf-8"))
-        except UnicodeEncodeError:
-            label, size = '"name omitted"', 14
+        label = json.dumps(name, ensure_ascii=False)
         matches = found.get(key, []) if key_counts[key] == 1 else []
         row = "  - %s (%s): %s" % (label, key, ", ".join(sorted(matches)) or "stage unknown; read the stage records")
         size = len(row.encode("utf-8"))

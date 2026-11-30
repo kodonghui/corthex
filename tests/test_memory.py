@@ -467,7 +467,96 @@ class SessionStartTest(unittest.TestCase):
     def test_feature_context_reports_an_unreadable_source_folder(self):
         self.write_project(cycle="feature", stages={"02-prd": {"source": "docs/02-prd/"}})
         (self.repo / "docs/02-prd").mkdir(parents=True)
-        with mock.patch.object(session_start.os, "walk", side_effect=PermissionError("fixture")):
+        with mock.patch.object(session_start.os, "scandir", side_effect=PermissionError("fixture")):
+            lines = session_start.feature_cycle_lines(self.repo / ".corthex/project.json", {"name": "shop", "cycle": "feature", "stages": {"02-prd": {"source": "docs/02-prd/"}}}, self.home)
+        self.assertIn("feature source unavailable", " ".join(lines))
+
+    def test_feature_context_skips_known_translations_but_keeps_other_files(self):
+        self.write_project(cycle="feature", stages={"02-prd": {"source": "docs/02-prd/"}})
+        source = "| Feature | Name | Status |\n| --- | --- | --- |\n| checkout | Checkout | in_progress |\n"
+        self.write(self.repo / "docs/02-prd/requirements.md", source)
+        self.write(self.repo / "docs/02-prd/requirements.ja.md", source)
+        self.write(self.repo / "docs/02-prd/requirements.zh-Hant-TW.md", source)
+        self.write(self.repo / "docs/02-prd/requirements.pt_BR.md", source)
+        self.write(self.repo / "docs/02-prd/requirements.ux.md", "| Feature | Name | Status |\n| --- | --- | --- |\n| review | Review | in_progress |\n")
+        self.write(self.repo / "docs/02-prd/requirements.be.md", "| Feature | Name | Status |\n| --- | --- | --- |\n| refund | Refund | in_progress |\n")
+        text = self.context()
+        self.assertEqual(text.count('"Checkout" (checkout)'), 1)
+        self.assertIn('"Review" (review)', text)
+        self.assertIn('"Refund" (refund)', text)
+
+    def test_stale_translation_does_not_start_a_planned_feature(self):
+        self.write_project(cycle="feature", stages={"02-prd": {"source": "docs/02-prd/"}})
+        head = "| Feature | Name | Status |\n| --- | --- | --- |\n"
+        self.write(self.repo / "docs/02-prd/requirements.md", head + "| refund | Refund | planned |\n")
+        self.write(self.repo / "docs/02-prd/requirements.ko.md", head + "| refund | Refund | in_progress |\n")
+        self.assertNotIn('"Refund" (refund)', self.context())
+
+    def test_translation_with_an_extra_feature_keeps_original_stage_and_extra(self):
+        self.write_project(cycle="feature", stages={"02-prd": {"source": "docs/02-prd/"}})
+        head = "| Feature | Name | Status |\n| --- | --- | --- |\n"
+        self.write(self.repo / "docs/02-prd/requirements.md", head + "| checkout | Checkout | in_progress |\n")
+        self.write(self.repo / "docs/02-prd/requirements.ko.md", head + "| checkout | Checkout | in_progress |\n| refund | Refund | in_progress |\n")
+        self.write(self.repo / ".corthex/stages.json", {"format": 1, "project": "shop", "stages": {"09-mockup": {"state": "in_progress", "next": "checkout: review"}}})
+        text = self.context()
+        self.assertIn('"Checkout" (checkout): 09-mockup', text)
+        self.assertEqual(text.count('"Checkout" (checkout)'), 1)
+        self.assertIn('"Refund" (refund)', text)
+
+    @unittest.skipUnless(hasattr(os, "symlink"), "symbolic links are unavailable")
+    def test_feature_context_recognizes_translation_when_original_is_a_symlink(self):
+        self.write_project(cycle="feature", stages={"02-prd": {"source": "docs/02-prd/"}})
+        folder = self.repo / "docs/02-prd"
+        folder.mkdir(parents=True)
+        head = "| Feature | Name | Status |\n| --- | --- | --- |\n| checkout | Checkout | in_progress |\n"
+        original = self.repo / "original.txt"
+        self.write(original, head)
+        self.write(folder / "requirements.ko.md", head)
+        try:
+            os.symlink(original, folder / "requirements.md")
+        except OSError as error:
+            self.skipTest("symbolic link unavailable: " + str(error))
+        self.assertEqual(self.context().count('"Checkout" (checkout)'), 1)
+
+    @unittest.skipUnless(hasattr(os, "symlink"), "symbolic links are unavailable")
+    def test_feature_context_does_not_hide_a_translation_when_original_is_outside(self):
+        self.write_project(cycle="feature", stages={"02-prd": {"source": "docs/02-prd/"}})
+        folder = self.repo / "docs/02-prd"
+        folder.mkdir(parents=True)
+        outside = self.work / "outside.md"
+        self.write(outside, "outside")
+        try:
+            os.symlink(outside, folder / "requirements.md")
+            os.symlink(folder, folder / "archive.md", target_is_directory=True)
+        except OSError as error:
+            self.skipTest("symbolic link unavailable: " + str(error))
+        self.write(folder / "requirements.ko.md", "| Feature | Name | Status |\n| --- | --- | --- |\n| checkout | Checkout | in_progress |\n")
+        self.assertIn('"Checkout" (checkout)', self.context())
+
+    def test_device_status_inside_checkout_is_not_treated_as_repository_record(self):
+        self.write_project(cycle="feature")
+        self.write(self.repo / "docs/02-prd/requirements.md", "| Feature | Name | Status |\n| --- | --- | --- |\n| checkout | Checkout | in_progress |\n")
+        home = self.repo / "nested-home"
+        self.write(home / ".corthex/hub/status/shop.json", {"project": "shop", "stages": {"09-mockup": {"state": "in_progress", "next": "checkout: review"}}})
+        lines = session_start.feature_cycle_lines(self.repo / ".corthex/project.json", {"name": "shop", "cycle": "feature"}, home)
+        self.assertIn('"Checkout" (checkout): 09-mockup', " ".join(lines))
+
+    def test_feature_context_rejects_malformed_keys(self):
+        self.write_project(cycle="feature")
+        self.write(self.repo / "docs/02-prd/requirements.md", "| Feature | Name | Status |\n| --- | --- | --- |\n| bad--key | Bad | in_progress |\n| good-key | Good | in_progress |\n")
+        text = self.context()
+        self.assertNotIn('"Bad" (bad--key)', text)
+        self.assertIn('"Good" (good-key)', text)
+
+    def test_feature_context_caps_directory_entries_before_collecting_them(self):
+        self.write_project(cycle="feature", stages={"02-prd": {"source": "docs/02-prd/"}})
+        (self.repo / "docs/02-prd").mkdir(parents=True)
+        entry = mock.Mock(name="entry")
+        entry.name = "image.png"
+        entry.is_dir.return_value = False
+        iterator = mock.MagicMock()
+        iterator.__enter__.return_value = iter([entry] * 1001)
+        with mock.patch.object(session_start.os, "scandir", return_value=iterator):
             lines = session_start.feature_cycle_lines(self.repo / ".corthex/project.json", {"name": "shop", "cycle": "feature", "stages": {"02-prd": {"source": "docs/02-prd/"}}}, self.home)
         self.assertIn("feature source unavailable", " ".join(lines))
 
