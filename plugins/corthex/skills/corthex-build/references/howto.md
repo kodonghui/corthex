@@ -1,5 +1,7 @@
 # Writing and checking a guide
 
+For procedure text and next actions, read `corthex/references/writing.md` in the installed `corthex` skill.
+
 Use this when the user asks for a learning guide, onboarding material or a task HOWTO. Match the reader and their goal; the guide is optional, not a new stage or mandatory PR artifact.
 
 ## Choose the path
