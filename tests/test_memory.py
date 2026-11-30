@@ -690,7 +690,8 @@ assert len(feature_rows(aligned)) == 1
         self.write_project(cycle="feature", stages={"02-prd": {"source": "docs/02-prd/"}})
         self.write(self.repo / "docs/02-prd/features.md", "| Feature | Name | Status |\n| --- | --- | --- |\n| checkout | Checkout | in_progress |\n")
         self.write(self.repo / "docs/02-prd/archive/features.md", "| Feature | Name | Status |\n| --- | --- | --- |\n| hidden | Hidden | in_progress |\n")
-        with mock.patch.object(session_start, "reparse_directory", return_value=True):
+        with mock.patch.object(session_start, "IS_WINDOWS", True), \
+             mock.patch.object(session_start, "reparse_directory", side_effect=lambda item: item.name == "archive"):
             lines = session_start.feature_cycle_lines(self.repo / ".corthex/project.json", {"name": "shop", "cycle": "feature", "stages": {"02-prd": {"source": "docs/02-prd/"}}}, self.home)
         text = "\n".join(lines)
         self.assertIn('"Checkout" (checkout)', text)
