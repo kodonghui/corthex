@@ -1,5 +1,7 @@
 # Progress records
 
+For procedure text and next actions, read `corthex/references/writing.md` in the installed `corthex` skill.
+
 Write a progress record when a unit of work ends, when a decision is made and when work is blocked. Continue the record of the same work instead of starting a new one.
 
 ## Template

@@ -23,7 +23,7 @@ Run [settings.py](scripts/settings.py) `check`; review changes before use. Read 
 
 ## 2. Find the project
 
-Look for `.corthex/project.json` from the current directory up to the repository root. The fields are in [references/project.md](references/project.md).
+Look for `.corthex/project.json` up to the repository root; see [references/project.md](references/project.md).
 
 - If there is none and the work is project work, offer to register the project: create `.corthex/project.json` in the product repository, proposing a [cycle](references/feature-cycle.md), and add an entry to `~/.corthex/projects.json` with the script above.
 - When you register a project or set up a stage, propose each stage's default human view from [references/stage-contract.md](references/stage-contract.md). When the user picks another tool, record that as a decision and say it in the stage's `note`.
@@ -49,6 +49,8 @@ Follow [references/principles.md](references/principles.md) for the whole task. 
 
 Before a document, record, prompt or handoff written in Korean goes out, run [scripts/term-check.py](scripts/term-check.py) on it. Resolve the script relative to this SKILL.md and invoke its absolute path, never a `scripts/term-check.py` of the project or the working folder: `python3 '<absolute skill directory>/scripts/term-check.py' -- '<file>'`, on Windows `py -3`. Put every path in single quotes and write a `'` inside one as `'\''` (in PowerShell as `''`): a file name can hold shell syntax such as `$(...)`, which double quotes still run, and `--` keeps a name that starts with `-` from being read as an option. Replace each word it finds with the standard term it names, or keep one that is right in its sentence, such as 길 for a road, and say why.
 
+See [writing](references/writing.md) for instructions and [explanation order](references/explanation-order.md) for quick explanations.
+
 In long sessions, before and after a compaction and when work moves to another session or agent, follow [references/long-sessions.md](references/long-sessions.md).
 
 When you start another agent or session for part of the work, begin its brief with `Read '<absolute skill directory>/references/worker.md' before anything else.`, or with that file's lines where it cannot read this machine's files ([references/worker.md](references/worker.md)). State its bar in the brief, with the stage reference whose steps and checks apply, and name its stops, the `ask_before` list in force among them.
@@ -73,7 +75,7 @@ When the work needs a desktop app, or a web page that the web search and fetch t
 | Study documents that teach one learning question in depth, at any stage or on its own | `corthex-study` |
 | Diagrams that explain a flow, a structure, a comparison or a change, at any stage or on its own | `corthex-diagram` |
 
-Every stage follows one six-slot contract: inputs, outputs, human view, sync, human checkpoints and trace IDs. See [references/stage-contract.md](references/stage-contract.md). A project may skip stages or start in the middle; say which inputs are then missing. This does not hold for a feature change or a bug fix once a stage's checkpoint has been passed: follow section 5.
+Every stage follows the six-slot [contract](references/stage-contract.md): inputs, outputs, human view, sync, checkpoints and trace IDs. A project may skip stages or start in the middle; say which inputs are then missing. This does not hold for a feature change or a bug fix once a stage's checkpoint has been passed: follow section 5.
 
 ## 5. Change approved work
 

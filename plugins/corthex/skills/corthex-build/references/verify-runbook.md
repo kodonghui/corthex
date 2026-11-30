@@ -1,5 +1,7 @@
 # Verification runbook
 
+For procedure text and next actions, read `corthex/references/writing.md` in the installed `corthex` skill.
+
 A verification runbook says how any session starts the product, checks that the instance is fit to test, drives it as a user would, keeps the evidence and cleans up. It lives in the product repository, by default in `docs/12-qa/verify/`: a `README.md` with the five sections below, and the scripts it names. Without one, every QA run works out the environment again.
 
 Write it from the repository, not from memory: the documented start command, the seed script and test accounts of [12-qa.md](12-qa.md), and the tools of [browser-agents.md](browser-agents.md) or [device-agents.md](device-agents.md). Ask the user only for what the repository cannot show.
