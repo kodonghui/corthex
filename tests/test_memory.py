@@ -379,6 +379,50 @@ class SessionStartTest(unittest.TestCase):
         self.assertIn("feature source unavailable", text)
         self.assertNotIn("Secret", text)
 
+    def test_network_source_is_rejected_before_path_resolution(self):
+        project = {"name": "shop", "cycle": "feature", "stages": {"02-prd": {"source": "//example.invalid/share/prd.md"}}}
+        with mock.patch.object(session_start, "resolve", side_effect=AssertionError("must not resolve")):
+            lines = session_start.feature_cycle_lines(self.repo / ".corthex/project.json", project, self.home)
+        self.assertIn("feature source unavailable", " ".join(lines))
+
+    def test_windows_junction_attribute_stops_before_its_child(self):
+        checked = []
+        def fake_lstat(path):
+            checked.append(path.name)
+            return mock.Mock(st_mode=0o040000, st_file_attributes=0x400 if path.name == "linked" else 0)
+        with mock.patch.object(Path, "lstat", autospec=True, side_effect=fake_lstat):
+            self.assertFalse(session_start.windows_local_path(self.repo, "docs/linked/prd.md"))
+        self.assertEqual(checked, ["docs", "linked"])
+
+    @unittest.skipUnless(hasattr(os, "symlink"), "symbolic links are unavailable")
+    def test_windows_source_link_is_rejected_before_path_resolution(self):
+        folder = self.repo / "docs/02-prd"
+        folder.mkdir(parents=True)
+        outside = self.work / "outside"
+        outside.mkdir()
+        try:
+            os.symlink(outside, folder / "linked", target_is_directory=True)
+        except OSError as error:
+            self.skipTest("symbolic link unavailable: " + str(error))
+        project = {"name": "shop", "cycle": "feature", "stages": {"02-prd": {"source": "docs/02-prd/linked/prd.md"}}}
+        with mock.patch.object(session_start, "IS_WINDOWS", True), mock.patch.object(session_start, "resolve", side_effect=AssertionError("must not resolve")):
+            lines = session_start.feature_cycle_lines(self.repo / ".corthex/project.json", project, self.home)
+        self.assertIn("feature source unavailable", " ".join(lines))
+
+    @unittest.skipUnless(hasattr(os, "symlink"), "symbolic links are unavailable")
+    def test_windows_repository_record_link_is_not_opened(self):
+        self.write_project(cycle="feature")
+        self.write(self.repo / "docs/02-prd/requirements.md", "| Feature | Name | Status |\n| --- | --- | --- |\n| checkout | Checkout | in_progress |\n")
+        outside = self.work / "outside.json"
+        self.write(outside, {"format": 1, "project": "shop", "stages": {"09-mockup": {"state": "in_progress", "next": "checkout: review"}}})
+        try:
+            os.symlink(outside, self.repo / ".corthex/stages.json")
+        except OSError as error:
+            self.skipTest("symbolic link unavailable: " + str(error))
+        with mock.patch.object(session_start, "IS_WINDOWS", True):
+            lines = session_start.feature_cycle_lines(self.repo / ".corthex/project.json", {"name": "shop", "cycle": "feature"}, self.home)
+        self.assertIn('"Checkout" (checkout): stage unknown', " ".join(lines))
+
     def test_feature_context_uses_per_part_records(self):
         self.write_project(cycle="feature", parts=["orders"])
         self.write(self.repo / "docs/02-prd/requirements.md", "| Feature | Name | Status |\n| --- | --- | --- |\n| checkout | Checkout | in_progress |\n")
@@ -617,6 +661,15 @@ assert len(feature_rows(aligned)) == 1
         with mock.patch.object(session_start.os, "scandir", side_effect=PermissionError("fixture")):
             lines = session_start.feature_cycle_lines(self.repo / ".corthex/project.json", {"name": "shop", "cycle": "feature", "stages": {"02-prd": {"source": "docs/02-prd/"}}}, self.home)
         self.assertIn("feature source unavailable", " ".join(lines))
+
+    def test_feature_scan_error_keeps_the_rest_of_session_context(self):
+        self.write_project(cycle="feature", stages={"02-prd": {"source": "docs/02-prd/requirements.md"}})
+        with mock.patch.object(session_start, "feature_cycle_lines", side_effect=RuntimeError("private fixture")):
+            text = "\n".join(session_start.project_lines(self.repo / ".corthex/project.json", {"name": "shop", "cycle": "feature", "stages": {"02-prd": {"source": "docs/02-prd/requirements.md"}}}, None, self.home))
+        self.assertIn("- shop", text)
+        self.assertIn("02-prd:", text)
+        self.assertIn("feature source unavailable", text)
+        self.assertNotIn("private fixture", text)
 
     def test_feature_context_skips_known_translations_but_keeps_other_files(self):
         self.write_project(cycle="feature", stages={"02-prd": {"source": "docs/02-prd/"}})

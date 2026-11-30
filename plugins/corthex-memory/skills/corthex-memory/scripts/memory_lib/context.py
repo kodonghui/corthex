@@ -25,6 +25,7 @@ PRINCIPLES = Path(__file__).resolve().parents[4] / "context" / "principles.md"
 # UTF-8 stay under both limits.
 MAX_BYTES = 8000
 LIST_LIMIT = 20
+IS_WINDOWS = os.name == "nt"
 
 # The profile's default for ask_before, the list in the entry skill's profile.example.json.
 ASK_BEFORE = ["external messages", "deploys", "payments", "deletions", "publishing"]
@@ -360,6 +361,27 @@ def reparse_directory(entry):
     return bool(attributes & getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400))
 
 
+def windows_local_path(root, relative):
+    """Reject links before resolving a checkout path, including UNC junctions."""
+    current = root
+    for part in relative.split("/"):
+        if part in ("", "."):
+            continue
+        if part == "..":
+            return False
+        current = current / part
+        try:
+            info = current.lstat()
+        except FileNotFoundError:
+            return True  # the missing local path cannot have later components
+        except OSError:
+            return False
+        if (stat.S_ISLNK(info.st_mode) or
+                getattr(info, "st_file_attributes", 0) & getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400)):
+            return False
+    return True
+
+
 def feature_rows(text):
     """Read feature rows from Markdown; retain keys and statuses for translation comparison."""
     rows, header, pending, fence, lists = [], None, None, None, []
@@ -438,7 +460,9 @@ def feature_cycle_lines(path, project, home):
         return ["- Feature cycle: feature source unavailable; read the PRD and stage records."]
     source = prd.get("source") if isinstance(prd, dict) else "docs/02-prd/requirements.md"
     source = source.strip() if isinstance(source, str) else source
-    if not isinstance(source, str) or not source or ":" in source or "\\" in source:
+    if not isinstance(source, str) or not source or source.startswith("/") or ":" in source or "\\" in source:
+        return ["- Feature cycle: feature source unavailable; read the PRD and stage records."]
+    if IS_WINDOWS and not windows_local_path(root, source):
         return ["- Feature cycle: feature source unavailable; read the PRD and stage records."]
     target = resolve(str(root / source))
     if target is None or root not in target.parents or any(SECRET_NAME.search(p) for p in target.relative_to(root).parts):
@@ -467,6 +491,9 @@ def feature_cycle_lines(path, project, home):
                             omitted = True
                             continue
                         if name.startswith(".") or name in ("node_modules", "__pycache__", "venv"):
+                            continue
+                        if IS_WINDOWS and (entry.is_symlink() or reparse_directory(entry)):
+                            omitted = True
                             continue
                         if entry.is_dir(follow_symlinks=False):
                             if reparse_directory(entry):
@@ -525,6 +552,8 @@ def feature_cycle_lines(path, project, home):
                     any(not isinstance(p, str) or len(p) > 100 or not PART.fullmatch(p) for p in parts) or len(set(parts)) != len(parts))
     parts = [] if invalid_parts else (parts or [])
     record_paths = [] if invalid_parts else ([(p, root / ".corthex" / "stages" / (p + ".json")) for p in parts] if parts else [("", root / ".corthex" / "stages.json")])
+    if IS_WINDOWS and any(not windows_local_path(root, record.relative_to(root).as_posix()) for _, record in record_paths):
+        record_paths = []
     project_name = project.get("name")
     device_record = False
     if record_paths and not any(is_file(record) for _, record in record_paths) and isinstance(project_name, str) and NAME.fullmatch(project_name):
@@ -645,7 +674,13 @@ def project_lines(path, project, alias, home=None):
         lines.append("- Stages not listed use the defaults in the `corthex` skill's stage contract.")
     else:
         lines.append("- No stage settings: every stage uses the defaults in the `corthex` skill's stage contract.")
-    lines.extend(feature_cycle_lines(path, project, home) if home is not None else [])
+    if home is not None:
+        try:
+            lines.extend(feature_cycle_lines(path, project, home))
+        except Exception:
+            # A malformed or unavailable feature source must not discard the
+            # rest of the session context or echo repository data in an error.
+            lines.append("- Feature cycle: feature source unavailable; read the PRD and stage records.")
     if values.left_out:
         lines.append("- Values not in the expected format are left out. Read the file when the work needs them.")
     return lines
