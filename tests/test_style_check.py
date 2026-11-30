@@ -4,7 +4,6 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from unittest.mock import patch
 
 SCRIPT = Path(__file__).resolve().parents[1] / 'plugins/corthex/skills/corthex/scripts/style-check.py'
 spec = importlib.util.spec_from_file_location('style_check', SCRIPT)
@@ -145,10 +144,10 @@ class StyleCheckTests(unittest.TestCase):
         text = '<!--\n    --> ' + ' '.join(['파일'] * 20) + '.'
         self.assertEqual(style.check(text, 'procedure')[0][1], 'length')
 
-    def test_non_instruction_skips_connective_scan(self):
-        with patch.object(style, 'CONNECTIVE') as connective:
-            style.check(' '.join(['읽고'] * 100) + '.', 'procedure')
-            connective.search.assert_not_called()
+    def test_long_non_instruction_finishes(self):
+        text = '세요(' * 5000
+        result = subprocess.run([sys.executable, str(SCRIPT), '--mode', 'procedure', '--', '-'], input=text.encode('utf-8'), capture_output=True, timeout=10)
+        self.assertEqual(result.returncode, 0)
 
     def test_double_passive_conjugations(self):
         for sentence in ('파일이 처리되어졌다.', '값이 저장되어져야 합니다.'):
@@ -166,6 +165,10 @@ class StyleCheckTests(unittest.TestCase):
     def test_leading_rule_and_label_do_not_hide_prose(self):
         text = '---\n참고: 단계 안내\n' + ' '.join(['파일'] * 20) + '.\n\n---'
         self.assertEqual(style.check(text, 'procedure')[0][1], 'length')
+
+    def test_indented_code_after_quote_is_not_prose(self):
+        text = '> 인용\n>\n    ' + ' '.join(['파일'] * 20) + '.'
+        self.assertEqual(style.check(text, 'procedure'), [])
 
     def test_output_with_legacy_pipe_encoding(self):
         import os
