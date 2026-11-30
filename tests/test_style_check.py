@@ -15,6 +15,7 @@ class StyleCheckTests(unittest.TestCase):
     def test_count_special_spans(self):
         self.assertEqual(style.count_eojeol('파일 `a b` (가 나) 10 kg 저장하세요.'), 5)
         self.assertEqual(style.count_eojeol('`a b`를 (가 나)에서 10 파일 저장하세요.'), 5)
+        self.assertEqual(style.count_eojeol('10 초가 지나면 3 개를 선택하세요.'), 4)
 
     def test_thresholds_and_warning_only(self):
         sentence = ' '.join(['파일'] * 17) + '.'
@@ -46,10 +47,16 @@ class StyleCheckTests(unittest.TestCase):
             self.assertIn('0 warning(s)', result.stdout)
 
     def test_connected_instructions_are_advisory(self):
-        for sentence in ('창을 닫고 다시 여세요.', '파일을 열며 저장하세요.', '파일을 열고 실행해 주세요.'):
+        for sentence in ('창을 닫고 다시 여세요.', '파일을 열며 저장하세요.', '파일을 열고 실행해 주세요.', '파일을 저장한 후 창을 닫으세요.', '설정을 열어서 값을 바꾸세요.'):
             self.assertIn('connected-instructions', [item[1] for item in style.check(sentence, 'procedure')])
-        for sentence in ('참고 문서를 확인하세요.', '최고 설정을 선택하세요.'):
+        for sentence in ('참고 문서를 확인하세요.', '최고 설정을 선택하세요.', '경고 메시지를 확인하세요.', '`yes`라고 입력하세요.'):
             self.assertNotIn('connected-instructions', [item[1] for item in style.check(sentence, 'procedure')])
+
+    def test_nested_fence_and_blockquote(self):
+        code = ' '.join(['파일'] * 30) + '.'
+        text = '- 단계\n    ```bash\n    ```python\n    ' + code + '\n    ```\n\n> ' + code
+        warnings = style.check(text, 'procedure')
+        self.assertEqual([(item[0], item[1]) for item in warnings], [(7, 'length')])
 
     def test_output_with_legacy_pipe_encoding(self):
         import os

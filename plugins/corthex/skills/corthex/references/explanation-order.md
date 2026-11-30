@@ -17,4 +17,4 @@ Choose a row when a user asks for a quick explanation of an actual source. Read 
 | Curriculum | Goal and prerequisites; learning sequence; practice and assessment |
 | Other document or answer | Main point; supporting details; evidence; unresolved questions |
 
-The source-type table structure is adapted from [skills_repo's into skill](https://github.com/jha0313/skills_repo/tree/main/into), by jha0313, under the MIT License. The accompanying [license](into-license.txt) retains its notice. The wording here is new.
+The source-type table structure is adapted from [skills_repo's into skill](https://github.com/jha0313/skills_repo/tree/main/into), under the MIT License. The accompanying [license](into-license.txt) retains its notice. The wording here is new.
