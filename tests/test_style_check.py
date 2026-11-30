@@ -145,9 +145,10 @@ class StyleCheckTests(unittest.TestCase):
         self.assertEqual(style.check(text, 'procedure')[0][1], 'length')
 
     def test_long_non_instruction_finishes(self):
-        text = '세요(' * 5000
-        result = subprocess.run([sys.executable, str(SCRIPT), '--mode', 'procedure', '--', '-'], input=text.encode('utf-8'), capture_output=True, timeout=10)
-        self.assertEqual(result.returncode, 0)
+        for text in ('세요(' * 5000, '읽고 ' * 5000 + '.'):
+            result = subprocess.run([sys.executable, str(SCRIPT), '--mode', 'procedure', '--', '-'], input=text.encode('utf-8'), capture_output=True, timeout=10)
+            self.assertEqual(result.returncode, 0)
+            self.assertIn(b'warning(s)', result.stdout)
 
     def test_double_passive_conjugations(self):
         for sentence in ('파일이 처리되어졌다.', '값이 저장되어져야 합니다.'):
@@ -168,6 +169,8 @@ class StyleCheckTests(unittest.TestCase):
 
     def test_indented_code_after_quote_is_not_prose(self):
         text = '> 인용\n>\n    ' + ' '.join(['파일'] * 20) + '.'
+        self.assertEqual(style.check(text, 'procedure'), [])
+        text = '설명.\n\n    > 예시 출력\n    ' + ' '.join(['파일'] * 20) + '.'
         self.assertEqual(style.check(text, 'procedure'), [])
 
     def test_output_with_legacy_pipe_encoding(self):

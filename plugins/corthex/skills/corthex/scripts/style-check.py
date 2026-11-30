@@ -9,7 +9,7 @@ SPAN = re.compile(r'(`+)(?!`)(?:[^`\n]|`(?!\1))*?\1(?!`)|\([^()\n]*\)')
 INLINE_CODE = re.compile(r'(`+)(?!`)(?:[^`\n]|`(?!\1))*?\1(?!`)')
 NUMBER_UNIT = re.compile(r'(?<!\S)(\d+(?:[.,]\d+)?)\s+(%|kg|km|cm|mm|ms|GB|MB|KB|초|분|시간|일|개|명|원|어절|번|회|줄|단계)(?:에서|까지|으로|씩|은|는|이|가|을|를|에|로|의|도|만)?(?=\s|[.,!?]|$)')
 ENDING = r'(?:세요|십시오|해라|하라)(?:\([^()]*\))?[.!?。！？:：]*["”]?$'
-CONNECTIVE = re.compile(r'(?<![가-힣])(?!(?:참고|최고|경고|창고|광고|재고|사고|신고|그리고|위해서|대해서|통해서|의해서|[가-힣]*(?:다고|라고))\b)[가-힣]+(?:고|며|면서|어서|아서|해서|[한은난든른문분순운진킨튼푼]\s*(?:뒤|후|다음)(?:에)?)[,，]?\s+(?!있[는다면]).+' + ENDING)
+CONNECTIVE = re.compile(r'(?<![가-힣])(?!(?:참고|최고|경고|창고|광고|재고|사고|신고|그리고|위해서|대해서|통해서|의해서|[가-힣]*(?:다고|라고))\b)[가-힣]+(?:고|며|면서|어서|아서|해서|[한은난든른문분순운진킨튼푼]\s*(?:뒤|후|다음)(?:에)?)[,，]?\s+(?!있[는다면])\S')
 INSTRUCTION_END = re.compile(ENDING)
 PASSIVE = re.compile(r'에\s*의해|(?:되어지|돼어지|되어진|되어져|되어졌|쓰여진|쓰여졌|보여진|보여졌)')
 
@@ -55,7 +55,8 @@ def check(text, mode):
             if count > (16 if mode == 'procedure' else 20):
                 warnings.append((loc, 'length', str(count)))
             prose = INLINE_CODE.sub('X', sentence)
-            if mode == 'procedure' and INSTRUCTION_END.search(prose) and CONNECTIVE.search(prose):
+            ending = INSTRUCTION_END.search(prose) if mode == 'procedure' else None
+            if ending and CONNECTIVE.search(prose[:ending.start()]):
                 warnings.append((loc, 'connected-instructions', sentence))
             if PASSIVE.search(prose):
                 warnings.append((loc, 'passive', sentence))
@@ -64,8 +65,8 @@ def check(text, mode):
     lines = text.splitlines()
     for number, raw in enumerate(lines, 1):
         line = raw.strip()
-        is_quote = line.startswith('>')
         indent = len(raw.expandtabs(4)) - len(raw.expandtabs(4).lstrip())
+        is_quote = line.startswith('>') and (indent < 4 or list_item or bool(paragraph))
         if fence and fence_quote and not is_quote:
             fence = None
         if fence and fence_list_indent is not None and line and indent < fence_list_indent:
