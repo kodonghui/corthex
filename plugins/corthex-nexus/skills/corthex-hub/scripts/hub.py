@@ -519,7 +519,10 @@ class Scan:
         key = plain(row[index], 60) if index is not None and index < len(row) else ""
         feature = (getattr(src, "feature_part", ""), key)
         if found and found[1] == "requirement":
-            self.requirement_features.setdefault(found[0], []).append(feature if NAME.fullmatch(key) else None)
+            # A table without the column, such as one in a translation with its
+            # headers translated, says nothing about the feature.
+            if index is not None:
+                self.requirement_features.setdefault(found[0], []).append(feature if NAME.fullmatch(key) else None)
         elif column is None and NAME.fullmatch(key) and "status" in header and "name" in header:
             status_index = header.index("status")
             if status_index < len(row) and key != "all":
@@ -791,8 +794,6 @@ def scan_sections(scan, src, lines, body):
         leading = line[:len(line) - len(line.lstrip(" \t"))]
         src.feature_row_allowed = not (feature_ambiguous or had_comment or feature_code or
                                        len(leading.expandtabs(4)) >= 4)
-        if not src.feature_row_allowed:
-            feature_header = False
         subject = sections[-1][1] if sections else None
         if FENCE.match(line):
             in_fence = not in_fence
@@ -818,11 +819,13 @@ def scan_sections(scan, src, lines, body):
                 continue
             if is_table(line):
                 if SEPARATOR.match(line):
+                    # A commented or indented header or separator heads no live
+                    # table. A data row that is left out affects only itself.
+                    feature_header = feature_header and src.feature_row_allowed
                     continue
                 if number < len(lines) and SEPARATOR.match(lines[number]):
                     header = [norm(plain(cell, 60)) for cell in cells(line)]
-                    next_leading = lines[number][:len(lines[number]) - len(lines[number].lstrip(" \t"))]
-                    feature_header = src.feature_row_allowed and len(next_leading.expandtabs(4)) < 4
+                    feature_header = src.feature_row_allowed
                     continue
                 src.feature_row_allowed = src.feature_row_allowed and feature_header
                 scan_row(scan, src, number, cells(line), header, sections)

@@ -590,6 +590,58 @@ class FormsTest(HubCase):
         self.write(self.repo / "docs/04-functional-spec/spec.md", "# Spec\n")
         self.assertEqual(self.refs(self.snapshot(), "req-without-spec"), ["REQ-001"])
 
+    def test_a_commented_data_row_does_not_discard_the_rows_after_it(self):
+        self.project(cycle="feature")
+        self.write(self.repo / "docs/02-prd/requirements.md", """\
+| Feature | Name | Status |
+| --- | --- | --- |
+| ordering | Ordering <!-- first release --> | in_progress |
+| refunds | Refunds | planned |
+| ID | Requirement | Type | Priority | Feature |
+| --- | --- | --- | --- | --- |
+| REQ-001 | Refund <!-- note --> | functional | Must | refunds |
+| REQ-002 | Partial refund | functional | Must | refunds |
+""")
+        self.write(self.repo / "docs/04-functional-spec/spec.md", "# Spec\n")
+        self.assertEqual(self.refs(self.snapshot(), "req-without-spec"), ["REQ-001"])
+
+    def test_a_commented_separator_still_leaves_its_table_unread(self):
+        self.project(cycle="feature")
+        self.write(self.repo / "docs/02-prd/requirements.md", """\
+| Feature | Name | Status |
+| --- | --- | --- | <!-- old -->
+| refund | Refund | planned |
+
+| ID | Requirement | Type | Priority | Feature |
+| --- | --- | --- | --- | --- |
+| REQ-001 | Refund | functional | Must | refund |
+""")
+        self.write(self.repo / "docs/04-functional-spec/spec.md", "# Spec\n")
+        self.assertEqual(self.refs(self.snapshot(), "req-without-spec"), ["REQ-001"])
+
+    def test_a_translation_with_translated_headers_does_not_dispute_a_feature(self):
+        self.project(cycle="feature", stages={"02-prd": {"source": "docs/02-prd/"}})
+        self.write(self.repo / "docs/02-prd/requirements.md", """\
+| Feature | Name | Status |
+| --- | --- | --- |
+| refund | Refund | planned |
+
+| ID | Requirement | Type | Priority | Feature |
+| --- | --- | --- | --- | --- |
+| REQ-001 | Refund | functional | Must | refund |
+""")
+        self.write(self.repo / "docs/02-prd/requirements.ko.md", """\
+| 기능 | 이름 | 상태 |
+| --- | --- | --- |
+| refund | 환불 | 예정 |
+
+| ID | 요구사항 | 유형 | 우선순위 | 기능 |
+| --- | --- | --- | --- | --- |
+| REQ-001 | 환불 | functional | Must | refund |
+""")
+        self.write(self.repo / "docs/04-functional-spec/spec.md", "# Spec\n")
+        self.assertEqual(self.refs(self.snapshot(), "req-without-spec"), [])
+
     def test_long_feature_key_is_consistent_with_session_context(self):
         self.project(cycle="feature")
         key = "customer-account-settings-and-profile-editing"

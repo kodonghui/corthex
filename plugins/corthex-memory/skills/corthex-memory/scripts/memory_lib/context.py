@@ -440,8 +440,11 @@ def strip_html_comments(line, inside):
     return "".join(result), inside
 
 
-def feature_rows(text):
-    """Read feature rows from Markdown; retain keys and statuses for translation comparison."""
+def feature_rows(text, skipped=None):
+    """Read feature rows from Markdown; retain keys and statuses for translation comparison.
+
+    A row of the feature list that cannot be read is added to skipped, when given.
+    """
     rows, header, pending, fence, lists = [], None, None, None, []
     comment = False
     for line in text.splitlines():
@@ -495,12 +498,19 @@ def feature_rows(text):
             header = None
             pending = None if any(x in ("id", "key", "아이디", "번호", "키") or x.endswith(" id") for x in lowered) else lowered
             continue
-        if header is None or len(row) < len(header):
+        if header is None:
             continue
-        key, name, status = (row[header.index(field)] for field in ("feature", "name", "status"))
+        columns = [header.index(field) for field in ("feature", "name", "status")]
+        if len(row) <= max(columns):
+            if skipped is not None:
+                skipped.append(True)
+            continue
+        key, name, status = (row[column] for column in columns)
         status = re.sub(r"[-\s]+", "_", status.lower())
         if len(key) <= 60 and PART.fullmatch(key) and key != "all":
             rows.append((key, name if clean(name) else "name omitted", status))
+        elif status == "in_progress" and skipped is not None:
+            skipped.append(True)
     return rows
 
 
@@ -594,10 +604,12 @@ def feature_cycle_lines(path, project, home):
             raise ValueError("missing source")
         documents = {}
         remaining = 1024 * 1024
+        skipped = []
         for item, resolved in files:
             raw = bounded_regular_file(resolved, remaining)
             remaining -= len(raw)
-            documents[item] = feature_rows(raw.decode("utf-8-sig"))
+            documents[item] = feature_rows(raw.decode("utf-8-sig"), skipped)
+        omitted = omitted or bool(skipped)
     except (OSError, UnicodeError, ValueError):
         return ["- Feature cycle: feature source unavailable; read the PRD and stage records."]
     parts = project.get("parts")

@@ -720,6 +720,20 @@ code
         rows = session_start.feature_rows(source)
         self.assertEqual([(key, name) for key, name, _ in rows], [("checkout", "Checkout"), ("refund", "Refund")])
 
+    def test_an_unreadable_in_progress_row_marks_the_feature_list_incomplete(self):
+        self.write_project(cycle="feature")
+        source = self.repo / "docs/02-prd/requirements.md"
+        head = "| Feature | Name | Status | Notes |\n| --- | --- | --- | --- |\n"
+        self.write(source, head + "| checkout | Checkout | in_progress |\n| Planned_Later | Later | planned |\n")
+        context = self.context()
+        self.assertIn('"Checkout" (checkout)', context)
+        self.assertNotIn("may be incomplete", context)
+        for row in ("| order_flow | Order flow | in_progress |\n", "| refunds | Refunds |\n"):
+            self.write(source, head + "| checkout | Checkout | in_progress |\n" + row)
+            context = self.context()
+            self.assertIn('"Checkout" (checkout)', context)
+            self.assertIn("may be incomplete", context)
+
     def test_list_item_can_open_a_fence_or_start_a_table(self):
         source = """\
 - ```markdown
