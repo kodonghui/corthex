@@ -450,8 +450,9 @@ def feature_rows(text, skipped=None):
     A row of the feature list that cannot be read is added to skipped, when given.
     """
     rows, header, pending, fence, lists = [], None, None, None, []
-    comment = False
+    comment = split = False
     for line in text.splitlines():
+        comment_only = False
         # Struck-through text is deleted text, as the hub reads it.
         line = STRUCK.sub(" ", line)
         if line.strip():
@@ -472,7 +473,9 @@ def feature_rows(text, skipped=None):
             prefix = probe[:len(probe) - len(probe.lstrip(" \t"))]
             indented = len(prefix.expandtabs(4)) >= 4
             if comment or not (opens_fence or indented):
+                commented = comment or bool(line.strip())
                 line, comment = strip_html_comments(line, comment)
+                comment_only = commented and not line.strip()
         if not fence:
             item = re.match(r"^ {0,3}(?:[-+*]|[0-9]{1,9}[.)])[ \t]{1,4}(?=\S)", line)
             if item:
@@ -491,8 +494,15 @@ def feature_rows(text, skipped=None):
             continue
         leading = line[:len(line) - len(line.lstrip(" \t"))]
         if len(leading.expandtabs(4)) >= 4 or not line.lstrip().startswith("|"):
+            # A comment inside the list ends its table, as the hub reads it.
+            split = comment_only and (split or header is not None)
             header = pending = None
             continue
+        if split:
+            # Rows after it are not read, so say that the list may be incomplete.
+            split = False
+            if skipped is not None:
+                skipped.append(True)
         if pending is not None:
             if table_separator(line):
                 header = pending
@@ -627,6 +637,7 @@ def feature_cycle_lines(path, project, home):
     parts = [] if invalid_parts else (parts or [])
     active = []
     unassigned = False
+    listed = {}
     for item, rows in documents.items():
         # Match the hub's part_of rule: the part is the longest matching
         # first path component or filename prefix under the stage source.
@@ -653,7 +664,10 @@ def feature_cycle_lines(path, project, home):
             if any(key in keys and (key, status) not in original_statuses for key, _, status in rows):
                 omitted = True
             rows = [row for row in rows if row[0] not in keys]
+        for key, _, status in rows:
+            listed.setdefault((feature_part, key), set()).add(status)
         active.extend((feature_part, key, name) for key, name, status in rows if status == "in_progress")
+    omitted = omitted or any(len(statuses) > 1 for statuses in listed.values())
     # An index file may repeat the list; the same row is one feature.
     active = list(dict.fromkeys(active))
     record_paths = [] if invalid_parts else ([(p, root / ".corthex" / "stages" / (p + ".json")) for p in parts] if parts else [("", root / ".corthex" / "stages.json")])

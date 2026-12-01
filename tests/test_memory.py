@@ -784,6 +784,28 @@ code
         self.assertEqual(context.count("(checkout)"), 1)
         self.assertIn('"Checkout" (checkout): 03-user-flow', context)
 
+    def test_rows_after_a_commented_row_are_reported_as_unread(self):
+        head = "| Feature | Name | Status |\n| --- | --- | --- |\n| a | A | in_progress |\n"
+        later = "| c | C | in_progress |\n"
+        for comment in ("<!-- | b | B | planned | -->\n", "<!--\n| b | B | planned |\n\n-->\n", "<!-- x -->\n<!-- y -->\n"):
+            skipped = []
+            self.assertEqual([row[0] for row in session_start.feature_rows(head + comment + later, skipped)], ["a"])
+            self.assertTrue(skipped, comment)
+        for rest in ("<!-- end -->\n\n| ID | Requirement |\n", "<!-- end -->\nText\n| ID | Requirement |\n",
+                     "\n<!-- next -->\n| ID | Requirement |\n"):
+            skipped = []
+            session_start.feature_rows(head + rest, skipped)
+            self.assertEqual(skipped, [], rest)
+
+    def test_files_that_disagree_on_a_status_mark_the_feature_list_incomplete(self):
+        self.write_project(cycle="feature", stages={"02-prd": {"source": "docs/02-prd/"}})
+        table = "| Feature | Name | Status |\n| --- | --- | --- |\n| refund | Refund | %s |\n"
+        self.write(self.repo / "docs/02-prd/requirements.md", table % "planned")
+        self.write(self.repo / "docs/02-prd/README.md", table % "in_progress")
+        context = self.context()
+        self.assertIn('"Refund" (refund)', context)
+        self.assertIn("may be incomplete", context)
+
     def test_list_item_can_open_a_fence_or_start_a_table(self):
         source = """\
 - ```markdown
