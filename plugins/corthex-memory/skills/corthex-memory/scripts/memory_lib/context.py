@@ -40,6 +40,9 @@ PART = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 STRUCK = re.compile(r"~~[^~\n]+~~")
 ALIAS = re.compile(r"[a-z0-9][a-z0-9-]{0,39}")
 STAGE = re.compile(r"[0-9]{2}-[a-z0-9-]{1,40}")
+# The hub's stage keys. A stage record may name anything, so only these are shown.
+STAGE_KEYS = ("01-domain", "02-prd", "03-user-flow", "04-functional-spec", "05-erd", "06-api", "07-sitemap",
+              "08-screen-states", "09-mockup", "10-wbs", "11-development", "12-qa", "13-presentation")
 LANGUAGE = re.compile(r"[A-Za-z]{2,8}(-[A-Za-z0-9]{1,8}){0,3}")
 TOOL = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,39}")
 TRUTH = re.compile(r"source|human")
@@ -334,7 +337,7 @@ def table_separator(line):
         line = line[1:]
     if line.endswith("|"):
         line = line[:-1]
-    return all(re.fullmatch(r":?-{2,}:?", cell.strip()) for cell in line.split("|"))
+    return all(re.fullmatch(r":?-+:?", cell.strip()) for cell in line.split("|"))
 
 
 def strip_columns(line, columns):
@@ -651,6 +654,8 @@ def feature_cycle_lines(path, project, home):
                 omitted = True
             rows = [row for row in rows if row[0] not in keys]
         active.extend((feature_part, key, name) for key, name, status in rows if status == "in_progress")
+    # An index file may repeat the list; the same row is one feature.
+    active = list(dict.fromkeys(active))
     record_paths = [] if invalid_parts else ([(p, root / ".corthex" / "stages" / (p + ".json")) for p in parts] if parts else [("", root / ".corthex" / "stages.json")])
     if IS_WINDOWS and any(not windows_local_path(root, record.relative_to(root).as_posix()) for _, record in record_paths):
         record_paths = []
@@ -680,7 +685,7 @@ def feature_cycle_lines(path, project, home):
         if not isinstance(entries, dict):
             continue
         for stage, entry in entries.items():
-            if not isinstance(stage, str) or not STAGE.fullmatch(stage) or not isinstance(entry, dict) or entry.get("state") != "in_progress":
+            if stage not in STAGE_KEYS or not isinstance(entry, dict) or entry.get("state") != "in_progress":
                 continue
             next_action = entry.get("next")
             key = next_action.split(":", 1)[0].strip() if isinstance(next_action, str) and ":" in next_action else ""

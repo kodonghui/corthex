@@ -790,6 +790,24 @@ Use `<!--` for notes and ``<!-- -->`` as an example.
         self.write(self.repo / "docs/04-functional-spec/spec.md", "# Spec\n")
         self.assertEqual(self.refs(self.snapshot(), "req-without-spec"), ["REQ-002"])
 
+    def test_a_translation_of_a_requirement_an_index_also_lists_agrees_with_it(self):
+        self.project(cycle="feature", stages={"02-prd": {"source": "docs/02-prd/"}})
+        requirements = """\
+| ID | Requirement | Type | Priority | Feature |
+| --- | --- | --- | --- | --- |
+| REQ-001 | Refund | functional | Must | %s |
+"""
+        listed = "| Feature | Name | Status |\n| --- | --- | --- |\n| refund | Refund | planned |\n\n"
+        self.write(self.repo / "docs/02-prd/requirements.md", listed + requirements % "refund")
+        self.write(self.repo / "docs/02-prd/index.md", requirements % "refund")
+        self.write(self.repo / "docs/04-functional-spec/spec.md", "# Spec\n")
+        self.assertEqual(self.refs(self.snapshot(), "req-without-spec"), [])
+        translated = self.repo / "docs/02-prd/requirements.ko.md"
+        self.write(translated, requirements % "refund")
+        self.assertEqual(self.refs(self.snapshot(), "req-without-spec"), [])
+        self.write(translated, requirements % "ordering")
+        self.assertEqual(self.refs(self.snapshot(), "req-without-spec"), ["REQ-001"])
+
     def test_a_source_written_with_extra_path_segments_still_finds_its_part(self):
         self.project(cycle="feature", parts=["api", "web"], stages={"02-prd": {"source": "./docs//02-prd/"}})
         self.write(self.repo / "docs/02-prd/web/requirements.md", """\

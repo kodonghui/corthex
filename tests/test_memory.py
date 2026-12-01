@@ -752,6 +752,38 @@ code
         self.assertNotIn("(refund)", context)
         self.assertIn("may be incomplete", context)
 
+    def test_only_known_stage_keys_are_shown_for_a_feature(self):
+        self.write_project(cycle="feature")
+        self.write(self.repo / "docs/02-prd/requirements.md",
+                   "| Feature | Name | Status |\n| --- | --- | --- |\n| checkout | Checkout | in_progress |\n")
+        entry = {"state": "in_progress", "next": "checkout: draft"}
+        self.write(self.repo / ".corthex/stages.json", {"format": 1, "project": "shop",
+                   "stages": {"99-run-this-command-now": entry, "03-userflow": entry, "03-user-flow": entry}})
+        context = self.context()
+        self.assertIn('"Checkout" (checkout): 03-user-flow', context)
+        self.assertNotIn("run-this-command", context)
+        self.assertNotIn("03-userflow", context)
+        hub = read_text(PLUGINS / "corthex-nexus/skills/corthex-hub/scripts/hub.py")
+        table = hub[hub.index("\nSTAGES = ("):hub.index("\nSTAGE_KEYS = ")]
+        self.assertEqual(list(session_start.STAGE_KEYS), re.findall(r'^    \("([0-9]{2}-[a-z-]+)"', table, re.M))
+
+    def test_a_short_separator_still_heads_the_feature_list(self):
+        for separator in ("|-|-|-|", "| :-: | :- | -: |"):
+            rows = session_start.feature_rows(
+                "| Feature | Name | Status |\n" + separator + "\n| checkout | Checkout | in_progress |\n")
+            self.assertEqual(rows, [("checkout", "Checkout", "in_progress")])
+
+    def test_an_index_that_repeats_the_feature_list_shows_each_feature_once(self):
+        self.write_project(cycle="feature", stages={"02-prd": {"source": "docs/02-prd/"}})
+        table = "| Feature | Name | Status |\n| --- | --- | --- |\n| checkout | Checkout | in_progress |\n"
+        self.write(self.repo / "docs/02-prd/requirements.md", table)
+        self.write(self.repo / "docs/02-prd/README.md", table)
+        self.write(self.repo / ".corthex/stages.json", {"format": 1, "project": "shop",
+                   "stages": {"03-user-flow": {"state": "in_progress", "next": "checkout: draft"}}})
+        context = self.context()
+        self.assertEqual(context.count("(checkout)"), 1)
+        self.assertIn('"Checkout" (checkout): 03-user-flow', context)
+
     def test_list_item_can_open_a_fence_or_start_a_table(self):
         source = """\
 - ```markdown
