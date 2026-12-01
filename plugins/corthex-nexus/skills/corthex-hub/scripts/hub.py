@@ -1672,7 +1672,7 @@ def read_stages(project, scan, problems):
             rel = path.resolve().relative_to(root).as_posix()
             src = Source(key, kinds, alias, rel)
             if key == "02-prd" and scan.feature_parts:
-                src.feature_part = companion("snapshot02").part_of(rel, split_source(source.strip())[1], scan.feature_parts)
+                src.feature_part = companion("snapshot02").part_of(rel, target.relative_to(root).as_posix(), scan.feature_parts)
             original = originals[path]
             if original and original in defined:
                 candidate = Scan(scan.ids)
@@ -1693,7 +1693,7 @@ def read_stages(project, scan, problems):
                 else:
                     src = Source(key, kinds, alias, rel)
                     if key == "02-prd" and scan.feature_parts:
-                        src.feature_part = companion("snapshot02").part_of(rel, split_source(source.strip())[1], scan.feature_parts)
+                        src.feature_part = companion("snapshot02").part_of(rel, target.relative_to(root).as_posix(), scan.feature_parts)
                     scan_file(scan, src, text)
                     # Keep the file's other mentions and links, but compare its
                     # feature rows separately with the original or prior files.

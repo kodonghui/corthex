@@ -790,6 +790,19 @@ Use `<!--` for notes and ``<!-- -->`` as an example.
         self.write(self.repo / "docs/04-functional-spec/spec.md", "# Spec\n")
         self.assertEqual(self.refs(self.snapshot(), "req-without-spec"), ["REQ-002"])
 
+    def test_a_source_written_with_extra_path_segments_still_finds_its_part(self):
+        self.project(cycle="feature", parts=["api", "web"], stages={"02-prd": {"source": "./docs//02-prd/"}})
+        self.write(self.repo / "docs/02-prd/web/requirements.md", """\
+| Feature | Name | Status |
+| --- | --- | --- |
+| search | Web search | planned |
+| ID | Requirement | Type | Priority | Feature |
+| --- | --- | --- | --- | --- |
+| REQ-001 | Web search | functional | Must | search |
+""")
+        self.write(self.repo / "docs/04-functional-spec/spec.md", "# Spec\n")
+        self.assertEqual(self.refs(self.snapshot(), "req-without-spec"), [])
+
     def test_a_literal_comment_marker_does_not_turn_code_into_requirements(self):
         self.project(cycle="feature")
         self.write(self.repo / "docs/02-prd/requirements.md", """\

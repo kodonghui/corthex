@@ -37,6 +37,7 @@ ASK_BEFORE = ["external messages", "deploys", "payments", "deletions", "publishi
 # bounded, filtered and explicitly labelled as untrusted repository data.
 NAME = re.compile(r"[a-z0-9][a-z0-9-]{0,59}")
 PART = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
+STRUCK = re.compile(r"~~[^~\n]+~~")
 ALIAS = re.compile(r"[a-z0-9][a-z0-9-]{0,39}")
 STAGE = re.compile(r"[0-9]{2}-[a-z0-9-]{1,40}")
 LANGUAGE = re.compile(r"[A-Za-z]{2,8}(-[A-Za-z0-9]{1,8}){0,3}")
@@ -448,6 +449,8 @@ def feature_rows(text, skipped=None):
     rows, header, pending, fence, lists = [], None, None, None, []
     comment = False
     for line in text.splitlines():
+        # Struck-through text is deleted text, as the hub reads it.
+        line = STRUCK.sub(" ", line)
         if line.strip():
             prefix = line[:len(line) - len(line.lstrip(" \t"))]
             indentation = len(prefix.expandtabs(4))
@@ -511,6 +514,9 @@ def feature_rows(text, skipped=None):
             rows.append((key, name if clean(name) else "name omitted", status))
         elif status == "in_progress" and skipped is not None:
             skipped.append(True)
+    # A comment that nothing closes may have hidden rows of the list.
+    if comment and skipped is not None:
+        skipped.append(True)
     return rows
 
 

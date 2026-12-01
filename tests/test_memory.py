@@ -734,6 +734,24 @@ code
             self.assertIn('"Checkout" (checkout)', context)
             self.assertIn("may be incomplete", context)
 
+    def test_struck_through_feature_text_is_read_as_deleted(self):
+        rows = session_start.feature_rows(
+            "| Feature | Name | Status |\n| --- | --- | --- |\n"
+            "| ~~cart~~ | ~~Cart~~ | ~~in_progress~~ |\n"
+            "| refund | ~~Money back~~ Refund | ~~planned~~ in_progress |\n"
+            "| checkout | Checkout | ~~in_progress~~ planned |\n")
+        self.assertEqual(rows, [("refund", "Refund", "in_progress"), ("checkout", "Checkout", "planned")])
+
+    def test_a_comment_that_nothing_closes_marks_the_feature_list_incomplete(self):
+        self.write_project(cycle="feature")
+        table = "| Feature | Name | Status |\n| --- | --- | --- |\n| %s | %s | in_progress |\n"
+        self.write(self.repo / "docs/02-prd/requirements.md",
+                   table % ("checkout", "Checkout") + "\nOpen with <!-- to hide.\n\n" + table % ("refund", "Refund"))
+        context = self.context()
+        self.assertIn('"Checkout" (checkout)', context)
+        self.assertNotIn("(refund)", context)
+        self.assertIn("may be incomplete", context)
+
     def test_list_item_can_open_a_fence_or_start_a_table(self):
         source = """\
 - ```markdown
