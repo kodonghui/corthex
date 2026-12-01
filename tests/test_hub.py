@@ -562,6 +562,18 @@ CREATE TABLE shipments
 
 
 class FormsTest(HubCase):
+    def test_translated_requirement_feature_conflicts_keep_the_warning(self):
+        self.project(cycle="feature", stages={"02-prd": {"source": "docs/02-prd/"}})
+        head = "| Feature | Name | Status |\n| --- | --- | --- |\n| checkout | Checkout | planned |\n| search | Search | in_progress |\n"
+        requirements = "| ID | Requirement | Type | Priority | Feature |\n| --- | --- | --- | --- | --- |\n"
+        self.write(self.repo / "docs/02-prd/requirements.md", head + requirements + "| REQ-001 | Order | functional | Must | checkout |\n")
+        translated = self.repo / "docs/02-prd/requirements.ko.md"
+        self.write(translated, head + requirements + "| REQ-001 | 주문 | functional | Must | search |\n")
+        self.write(self.repo / "docs/04-functional-spec/spec.md", "# Spec\n")
+        self.assertEqual(self.refs(self.snapshot(), "req-without-spec"), ["REQ-001"])
+        self.write(translated, head + requirements + "| REQ-001 | 주문 | functional | Must | checkout |\n")
+        self.assertEqual(self.refs(self.snapshot(), "req-without-spec"), [])
+
     def test_feature_statuses_do_not_cross_project_parts(self):
         self.project(cycle="feature", parts=["api", "web"], stages={"02-prd": {"source": "docs/02-prd/"}})
         self.write(self.repo / "docs/02-prd/api/requirements.md", """\

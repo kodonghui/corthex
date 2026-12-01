@@ -383,19 +383,47 @@ def windows_local_path(root, relative):
 
 
 def strip_html_comments(line, inside):
-    """Remove Markdown HTML comments without treating their content as rows."""
+    """Remove HTML comments, retaining literal markers in inline code spans."""
+    runs = []
+    for match in re.finditer(r"`+", line):
+        if len(runs) >= 10000:
+            raise ValueError("too many inline code markers")
+        runs.append((match.start(), match.end()))
+    next_run = [None] * len(runs)
+    last = {}
+    for index in range(len(runs) - 1, -1, -1):
+        length = runs[index][1] - runs[index][0]
+        next_run[index] = last.get(length)
+        last[length] = index
     result = []
     offset = 0
+    run = 0
+    opener = line.find("<!--")
     while offset < len(line):
-        marker = line.find("-->" if inside else "<!--", offset)
-        if marker < 0:
-            if not inside:
-                result.append(line[offset:])
+        if inside:
+            end = line.find("-->", offset)
+            if end < 0:
+                break
+            offset = end + 3
+            inside = False
+            continue
+        if opener >= 0 and opener < offset:
+            opener = line.find("<!--", offset)
+        while run < len(runs) and runs[run][0] < offset:
+            run += 1
+        if run < len(runs) and (opener < 0 or runs[run][0] < opener):
+            close = next_run[run]
+            end = runs[close][1] if close is not None else runs[run][1]
+            result.append(line[offset:end])
+            offset = end
+            run = close + 1 if close is not None else run + 1
+        elif opener >= 0:
+            result.append(line[offset:opener])
+            offset = opener + 4
+            inside = True
+        else:
+            result.append(line[offset:])
             break
-        if not inside:
-            result.append(line[offset:marker])
-        offset = marker + (3 if inside else 4)
-        inside = not inside
     return "".join(result), inside
 
 

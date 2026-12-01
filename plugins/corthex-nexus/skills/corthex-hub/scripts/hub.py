@@ -1604,6 +1604,11 @@ def read_stages(project, scan, problems):
                     # It would only define its original's IDs again. A file with
                     # an ID of its own, such as spec.ui.md beside spec.md, is read.
                     skipped["translation"] = skipped.get("translation", 0) + 1
+                    for ident, assignments in candidate.requirement_features.items():
+                        if assignments != scan.requirement_features.get(ident, []):
+                            # A translation disagrees about the requirement's
+                            # feature: keep the warning rather than choosing one.
+                            scan.requirement_features.setdefault(ident, []).append(None)
                 else:
                     src = Source(key, kinds, alias, rel)
                     if key == "02-prd" and scan.feature_parts:

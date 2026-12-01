@@ -548,6 +548,24 @@ class SessionStartTest(unittest.TestCase):
         self.assertEqual(cleaned, "visible")
         self.assertFalse(inside)
 
+    def test_inline_code_keeps_literal_comment_markers_out_of_comment_state(self):
+        self.write_project(cycle="feature")
+        self.write(self.repo / "docs/02-prd/requirements.md", """\
+Use `<!--` for notes and ``<!-- -->`` as an example.
+| Feature | Name | Status |
+| --- | --- | --- |
+| checkout | Checkout | in_progress |
+""")
+        self.assertIn('"Checkout" (checkout)', self.context())
+        cleaned, inside = session_start.strip_html_comments("<!-- `hidden` --> visible", False)
+        self.assertEqual(cleaned, " visible")
+        self.assertFalse(inside)
+
+    def test_excessive_inline_code_markers_report_an_unavailable_source(self):
+        self.write_project(cycle="feature")
+        self.write(self.repo / "docs/02-prd/requirements.md", "`x" * 10001)
+        self.assertIn("feature source unavailable", self.context())
+
     def test_feature_context_keeps_approval_categories_before_long_names(self):
         self.write_project(cycle="feature", ask_before=["payments"])
         rows = "".join("| feature-%d | %s | in_progress |\n" % (i, "결제" * 35) for i in range(30))
