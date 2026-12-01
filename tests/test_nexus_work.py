@@ -17,6 +17,16 @@ def workflow():
 
 
 class NexusWorkTest(unittest.TestCase):
+    def test_session_answer_keeps_evidence_and_confirms_closure(self):
+        take = section(workflow(), "## Take up a pass or a withdrawal")
+        for rule in ("--session SESSION", "--evidence-source-kind KIND", "--evidence-location LOCATION",
+                     "--evidence-text-file ANSWER", "--evidence-at TIME", "Read the returned thread state",
+                     "ask the owner to close that request in NEXUS",
+                     "Verify it is closed before a later checkpoint request",
+                     "no agent reports a pass as a user press"):
+            with self.subTest(rule=rule):
+                self.assertIn(rule, take)
+
     def test_every_skill_carries_the_same_workflow(self):
         copies = sorted(path.parent.parent.name for path in SKILLS.glob("*/references/nexus-work.md"))
         self.assertEqual(copies, sorted(OWNERS))

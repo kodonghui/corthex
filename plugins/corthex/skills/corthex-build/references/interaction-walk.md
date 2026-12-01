@@ -1,11 +1,11 @@
 # Using every screen, not capturing it
 
-A walk that opens each screen with a script and saves a capture proves that the screen draws. It does not show what the screen does when a hand uses it: a panel that covers what is beside it, a picture that does not zoom, a close button that scrolls away, a scroll box that drags the page along. Stage 11 reads this file before it reworks a screen that exists, and stage 12 reads it for every walk of a screen. The behaviours themselves, with their sources, are in the `corthex-uxui` skill's `references/interaction.md`.
+A walk that opens each screen with a script and saves a capture proves that the screen draws. It does not show what the screen does when a hand uses it: a panel that covers what is beside it, a picture that does not zoom, a close button that scrolls away, a scroll box that drags the page along. Stage 11 reads this file before it reworks a screen and for each pull request that changes a screen; stage 12 reads it for every walk of a screen. The behaviours themselves, with their sources, are in the `corthex-uxui` skill's `references/interaction.md`.
 
 ## Who walks
 
 - **Never the one who built it.** The session, agent or person that built or changed a screen does not walk it: they know where to press and what it was meant to do. The orchestrator gives the walk to a tester in a session of its own, and names in the report who built the screen and who walked it.
-- **The tester gets** the address, the roles, the tasks from the user flows and the screen definitions. It does not get the maker's plan, notes, pull request description or reasoning.
+- **The tester gets** the address, the roles, the tasks from the user flows and the screen definitions. It does not get the maker's plan, notes, pull request, code or reasoning.
 - **A person's try stays.** Before a checkpoint that shows a screen, the report says plainly that an agent used it and no person has, when that is so.
 
 ## What a walk of a screen is
