@@ -580,21 +580,23 @@ class FormsTest(HubCase):
         self.write(self.repo / "docs/04-functional-spec/spec.md", "# Spec\n")
         self.assertEqual(self.refs(self.snapshot(), "req-without-spec"), ["REQ-002"])
 
-    def test_a_fence_inside_a_comment_does_not_hide_a_live_feature(self):
+    def test_a_literal_comment_marker_does_not_turn_code_into_requirements(self):
         self.project(cycle="feature")
         self.write(self.repo / "docs/02-prd/requirements.md", """\
-<!--
+Use `<!--` for notes.
 ```
--->
-| Feature | Name | Status |
-| --- | --- | --- |
-| checkout | Checkout | planned |
+| ID | Requirement | Type | Priority | Feature |
+| --- | --- | --- | --- | --- |
+| REQ-099 | Example | functional | Must | checkout |
+```
 | ID | Requirement | Type | Priority | Feature |
 | --- | --- | --- | --- | --- |
 | REQ-001 | Checkout | functional | Must | checkout |
 """)
         self.write(self.repo / "docs/04-functional-spec/spec.md", "# Spec\n")
-        self.assertEqual(self.refs(self.snapshot(), "req-without-spec"), [])
+        snapshot = self.snapshot()
+        self.assertNotIn("REQ-099", self.items(snapshot))
+        self.assertEqual(self.refs(snapshot, "req-without-spec"), ["REQ-001"])
 
     def test_unassigned_source_in_a_project_with_parts_stays_checked(self):
         self.project(cycle="feature", parts=["api", "web"])

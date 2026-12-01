@@ -722,7 +722,7 @@ def scan_sections(scan, src, lines, body):
                 offset = marker + (3 if feature_comment else 4)
                 feature_comment = not feature_comment
         subject = sections[-1][1] if sections else None
-        if FENCE.match(line) and src.feature_row_allowed:
+        if FENCE.match(line):
             in_fence = not in_fence
         elif not in_fence and number > body:
             heading = HEADING.match(line)
