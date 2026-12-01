@@ -507,6 +507,8 @@ class Scan:
         self.features = {}
         self.requirement_features = {}
         self.feature_cycle = False
+        self.feature_parts = []
+        self.feature_parts_declared = False
 
     def feature_row(self, src, row, header):
         if src.stage != "02-prd" or not header or not getattr(src, "feature_row_allowed", True):
@@ -515,12 +517,13 @@ class Scan:
         found = self.ids.whole(plain(row[column], 200)) if column is not None and column < len(row) else None
         index = header.index("feature") if "feature" in header else None
         key = plain(row[index], 60) if index is not None and index < len(row) else ""
+        feature = (getattr(src, "feature_part", ""), key)
         if found and found[1] == "requirement":
-            self.requirement_features.setdefault(found[0], []).append(key if NAME.fullmatch(key) else None)
+            self.requirement_features.setdefault(found[0], []).append(feature if NAME.fullmatch(key) else None)
         elif column is None and NAME.fullmatch(key) and "status" in header and "name" in header:
             status_index = header.index("status")
             if status_index < len(row) and key != "all":
-                self.features.setdefault(key, []).append(plain(row[status_index], 60).lower())
+                self.features.setdefault(feature, []).append(plain(row[status_index], 60).lower())
 
     def claim(self, ident, kind, src, line, fields, parent=None):
         """Define ident when the file's stage creates its kind. Returns the entry or None."""
@@ -719,7 +722,7 @@ def scan_sections(scan, src, lines, body):
                 offset = marker + (3 if feature_comment else 4)
                 feature_comment = not feature_comment
         subject = sections[-1][1] if sections else None
-        if FENCE.match(line):
+        if FENCE.match(line) and src.feature_row_allowed:
             in_fence = not in_fence
         elif not in_fence and number > body:
             heading = HEADING.match(line)
@@ -1587,6 +1590,8 @@ def read_stages(project, scan, problems):
                 continue
             rel = path.resolve().relative_to(root).as_posix()
             src = Source(key, kinds, alias, rel)
+            if key == "02-prd" and scan.feature_parts:
+                src.feature_part = companion("snapshot02").part_of(rel, split_source(source.strip())[1], scan.feature_parts)
             original = originals[path]
             if original and original in defined:
                 candidate = Scan(scan.ids)
@@ -1601,6 +1606,8 @@ def read_stages(project, scan, problems):
                     skipped["translation"] = skipped.get("translation", 0) + 1
                 else:
                     src = Source(key, kinds, alias, rel)
+                    if key == "02-prd" and scan.feature_parts:
+                        src.feature_part = companion("snapshot02").part_of(rel, split_source(source.strip())[1], scan.feature_parts)
                     scan_file(scan, src, text)
                     # Keep the file's other mentions and links, but compare its
                     # feature rows separately with the original or prior files.
@@ -1725,7 +1732,8 @@ def requirement_checks(scan, items, near, scanned):
         for req in in_scope:
             features = scan.requirement_features.get(req["id"], [])
             if (scan.feature_cycle and features and None not in features and
-                    len(features) == len(scan.defs[req["id"]]) and len(set(features)) == 1):
+                    len(features) == len(scan.defs[req["id"]]) and len(set(features)) == 1 and
+                    (not scan.feature_parts_declared or features[0][0])):
                 key = features[0]
                 statuses = scan.features.get(key, [])
                 if len(statuses) == 1 and statuses[0] in ("planned", "deferred", "removed"):
@@ -1799,6 +1807,9 @@ def make_snapshot(project, status=None, now=None, home=None, schema=SCHEMA):
     scan = Scan(ids)
     cycle = settings.get("cycle")
     scan.feature_cycle = cycle == "feature"
+    scan.feature_parts_declared = settings.get("parts") is not None
+    if scan.feature_parts_declared:
+        scan.feature_parts = companion("snapshot02").parts_of(settings, [], SimpleNamespace(check=check))
     problems = []
     if "cycle" in settings and cycle not in ("feature", "project"):
         problems.append(check("cycle-invalid", "warn", "Invalid cycle; treating the project as a project cycle"))

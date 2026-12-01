@@ -562,6 +562,53 @@ CREATE TABLE shipments
 
 
 class FormsTest(HubCase):
+    def test_feature_statuses_do_not_cross_project_parts(self):
+        self.project(cycle="feature", parts=["api", "web"], stages={"02-prd": {"source": "docs/02-prd/"}})
+        self.write(self.repo / "docs/02-prd/api/requirements.md", """\
+| Feature | Name | Status |
+| --- | --- | --- |
+| search | API search | planned |
+| ID | Requirement | Type | Priority | Feature |
+| --- | --- | --- | --- | --- |
+| REQ-001 | API search | functional | Must | search |
+""")
+        self.write(self.repo / "docs/02-prd/web/requirements.md", """\
+| ID | Requirement | Type | Priority | Feature |
+| --- | --- | --- | --- | --- |
+| REQ-002 | Web search | functional | Must | search |
+""")
+        self.write(self.repo / "docs/04-functional-spec/spec.md", "# Spec\n")
+        self.assertEqual(self.refs(self.snapshot(), "req-without-spec"), ["REQ-002"])
+
+    def test_a_fence_inside_a_comment_does_not_hide_a_live_feature(self):
+        self.project(cycle="feature")
+        self.write(self.repo / "docs/02-prd/requirements.md", """\
+<!--
+```
+-->
+| Feature | Name | Status |
+| --- | --- | --- |
+| checkout | Checkout | planned |
+| ID | Requirement | Type | Priority | Feature |
+| --- | --- | --- | --- | --- |
+| REQ-001 | Checkout | functional | Must | checkout |
+""")
+        self.write(self.repo / "docs/04-functional-spec/spec.md", "# Spec\n")
+        self.assertEqual(self.refs(self.snapshot(), "req-without-spec"), [])
+
+    def test_unassigned_source_in_a_project_with_parts_stays_checked(self):
+        self.project(cycle="feature", parts=["api", "web"])
+        self.write(self.repo / "docs/02-prd/requirements.md", """\
+| Feature | Name | Status |
+| --- | --- | --- |
+| checkout | Checkout | planned |
+| ID | Requirement | Type | Priority | Feature |
+| --- | --- | --- | --- | --- |
+| REQ-001 | Checkout | functional | Must | checkout |
+""")
+        self.write(self.repo / "docs/04-functional-spec/spec.md", "# Spec\n")
+        self.assertEqual(self.refs(self.snapshot(), "req-without-spec"), ["REQ-001"])
+
     def test_many_comments_do_not_hide_a_later_active_feature(self):
         self.project(cycle="feature")
         self.write(self.repo / "docs/02-prd/requirements.md", "<!---->" * 100000 + "\n" + """\
