@@ -412,6 +412,16 @@ def strip_html_comments(line, inside):
         while run < len(runs) and runs[run][0] < offset:
             run += 1
         if run < len(runs) and (opener < 0 or runs[run][0] < opener):
+            slash = runs[run][0]
+            while slash > 0 and line[slash - 1] == "\\":
+                slash -= 1
+            if (runs[run][0] - slash) % 2:
+                # An escaped backtick cannot open a code span. Once a span is
+                # open, its matching run closes it even after a backslash.
+                result.append(line[offset:runs[run][1]])
+                offset = runs[run][1]
+                run += 1
+                continue
             close = next_run[run]
             end = runs[close][1] if close is not None else runs[run][1]
             result.append(line[offset:end])

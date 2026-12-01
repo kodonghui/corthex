@@ -703,6 +703,56 @@ def scan_item_file(scan, src, lines, meta, body, subject):
     scan.claim(ident, kind, src, 1, fields)
 
 
+def feature_comment_line(line, inside):
+    """Track real comments while leaving Markdown inline code examples literal."""
+    runs = []
+    for match in re.finditer(r"`+", line):
+        if len(runs) >= 10000:
+            # Ambiguous input must not suppress a missing-spec warning.
+            return True, True
+        runs.append((match.start(), match.end()))
+    next_run = [None] * len(runs)
+    last = {}
+    for index in range(len(runs) - 1, -1, -1):
+        length = runs[index][1] - runs[index][0]
+        next_run[index] = last.get(length)
+        last[length] = index
+    offset = 0
+    run = 0
+    had_comment = inside
+    opener = line.find("<!--")
+    while offset < len(line):
+        if inside:
+            end = line.find("-->", offset)
+            if end < 0:
+                break
+            offset = end + 3
+            inside = False
+            continue
+        if opener >= 0 and opener < offset:
+            opener = line.find("<!--", offset)
+        while run < len(runs) and runs[run][0] < offset:
+            run += 1
+        if run < len(runs) and (opener < 0 or runs[run][0] < opener):
+            slash = runs[run][0]
+            while slash > 0 and line[slash - 1] == "\\":
+                slash -= 1
+            if (runs[run][0] - slash) % 2:
+                offset = runs[run][1]
+                run += 1
+                continue
+            close = next_run[run]
+            offset = runs[close][1] if close is not None else runs[run][1]
+            run = close + 1 if close is not None else run + 1
+        elif opener >= 0:
+            offset = opener + 4
+            inside = True
+            had_comment = True
+        else:
+            break
+    return inside, had_comment
+
+
 def scan_sections(scan, src, lines, body):
     """Headings and table rows that start with an ID define items; the rest links."""
     sections = []
@@ -712,15 +762,10 @@ def scan_sections(scan, src, lines, body):
     for number, line in enumerate(lines, 1):
         # Feature status must not come from a commented-out Markdown table.
         # A row with an inline comment is left unassigned, so its warning stays.
-        src.feature_row_allowed = not feature_comment and "<!--" not in line
-        offset = 0
+        had_comment = feature_comment
         if not in_fence:
-            while offset < len(line):
-                marker = line.find("-->" if feature_comment else "<!--", offset)
-                if marker < 0:
-                    break
-                offset = marker + (3 if feature_comment else 4)
-                feature_comment = not feature_comment
+            feature_comment, had_comment = feature_comment_line(line, feature_comment)
+        src.feature_row_allowed = not had_comment
         subject = sections[-1][1] if sections else None
         if FENCE.match(line):
             in_fence = not in_fence

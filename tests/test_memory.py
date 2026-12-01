@@ -560,6 +560,12 @@ Use `<!--` for notes and ``<!-- -->`` as an example.
         cleaned, inside = session_start.strip_html_comments("<!-- `hidden` --> visible", False)
         self.assertEqual(cleaned, " visible")
         self.assertFalse(inside)
+        cleaned, inside = session_start.strip_html_comments(r"\` <!-- \`", False)
+        self.assertEqual(cleaned, r"\` ")
+        self.assertTrue(inside)
+        cleaned, inside = session_start.strip_html_comments(r"\\`<!--`", False)
+        self.assertEqual(cleaned, r"\\`<!--`")
+        self.assertFalse(inside)
 
     def test_excessive_inline_code_markers_report_an_unavailable_source(self):
         self.write_project(cycle="feature")

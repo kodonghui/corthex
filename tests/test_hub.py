@@ -562,6 +562,42 @@ CREATE TABLE shipments
 
 
 class FormsTest(HubCase):
+    def test_inline_code_comment_markers_do_not_hide_feature_assignments(self):
+        self.project(cycle="feature")
+        self.write(self.repo / "docs/02-prd/requirements.md", """\
+Use `<!--` for notes and ``<!-- -->`` as an example.
+<!-- `An actual comment` -->
+| Feature | Name | Status |
+| --- | --- | --- |
+| refund | `<!--` | planned |
+| checkout | Checkout | in_progress |
+| ID | Requirement | Type | Priority | Feature |
+| --- | --- | --- | --- | --- |
+| REQ-001 | Refund | functional | Must | refund |
+| REQ-002 | Checkout | functional | Must | checkout |
+""")
+        self.write(self.repo / "docs/04-functional-spec/spec.md", "# Spec\n")
+        self.assertEqual(self.refs(self.snapshot(), "req-without-spec"), ["REQ-002"])
+        self.assertEqual(hub.feature_comment_line("<!-- `hidden` --> visible", False), (False, True))
+        self.assertEqual(hub.feature_comment_line(r"\` <!-- \`", False), (True, True))
+        self.assertEqual(hub.feature_comment_line(r"\\`<!--`", False), (False, False))
+        self.assertEqual(hub.feature_comment_line("`x" * 10001, False), (True, True))
+
+    def test_escaped_backticks_do_not_hide_a_real_feature_comment(self):
+        self.project(cycle="feature")
+        self.write(self.repo / "docs/02-prd/requirements.md", r"""
+\` <!-- \`
+| Feature | Name | Status |
+| --- | --- | --- |
+| refund | Refund | planned |
+-->
+| ID | Requirement | Type | Priority | Feature |
+| --- | --- | --- | --- | --- |
+| REQ-001 | Refund | functional | Must | refund |
+""")
+        self.write(self.repo / "docs/04-functional-spec/spec.md", "# Spec\n")
+        self.assertEqual(self.refs(self.snapshot(), "req-without-spec"), ["REQ-001"])
+
     def test_translated_requirement_feature_conflicts_keep_the_warning(self):
         self.project(cycle="feature", stages={"02-prd": {"source": "docs/02-prd/"}})
         head = "| Feature | Name | Status |\n| --- | --- | --- |\n| checkout | Checkout | planned |\n| search | Search | in_progress |\n"
