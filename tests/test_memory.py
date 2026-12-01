@@ -527,6 +527,27 @@ class SessionStartTest(unittest.TestCase):
         self.write(self.repo / "docs/02-prd/requirements.md", "| Feature | Name | Status |\n| checkout | Checkout | in_progress |\n")
         self.assertIn("No in-progress feature found", self.context())
 
+    def test_feature_context_ignores_commented_tables_and_keeps_live_rows(self):
+        self.write_project(cycle="feature")
+        self.write(self.repo / "docs/02-prd/requirements.md", """\
+<!--
+| Feature | Name | Status |
+| --- | --- | --- |
+| old-cart | Old cart | in_progress |
+-->
+| Feature | Name | Status |
+| --- | --- | --- |
+| checkout | Checkout <!-- private note --> | in_progress |
+""")
+        text = self.context()
+        self.assertNotIn('"Old cart"', text)
+        self.assertIn('"Checkout" (checkout)', text)
+
+    def test_feature_comment_removal_handles_many_markers(self):
+        cleaned, inside = session_start.strip_html_comments("<!---->" * 100000 + "visible", False)
+        self.assertEqual(cleaned, "visible")
+        self.assertFalse(inside)
+
     def test_feature_context_keeps_approval_categories_before_long_names(self):
         self.write_project(cycle="feature", ask_before=["payments"])
         rows = "".join("| feature-%d | %s | in_progress |\n" % (i, "결제" * 35) for i in range(30))

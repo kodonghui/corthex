@@ -562,6 +562,40 @@ CREATE TABLE shipments
 
 
 class FormsTest(HubCase):
+    def test_many_comments_do_not_hide_a_later_active_feature(self):
+        self.project(cycle="feature")
+        self.write(self.repo / "docs/02-prd/requirements.md", "<!---->" * 100000 + "\n" + """\
+| Feature | Name | Status |
+| --- | --- | --- |
+| checkout | Checkout | planned |
+| ID | Requirement | Type | Priority | Feature |
+| --- | --- | --- | --- | --- |
+| REQ-001 | Checkout | functional | Must | checkout |
+""")
+        self.write(self.repo / "docs/04-functional-spec/spec.md", "# Spec\n")
+        self.assertEqual(self.refs(self.snapshot(), "req-without-spec"), [])
+
+    def test_commented_feature_rows_do_not_hide_missing_spec_warnings(self):
+        self.project(cycle="feature")
+        self.write(self.repo / "docs/02-prd/requirements.md", """\
+<!--
+| Feature | Name | Status |
+| --- | --- | --- |
+| refund | Refund | planned |
+-->
+| Feature | Name | Status |
+| --- | --- | --- |
+| checkout | Checkout | planned |
+| delivery | Delivery | planned | <!-- review later -->
+| ID | Requirement | Type | Priority | Feature |
+| --- | --- | --- | --- | --- |
+| REQ-001 | Refund | functional | Must | refund |
+| REQ-002 | Checkout | functional | Must | checkout |
+| REQ-003 | Delivery | functional | Must | delivery |
+""")
+        self.write(self.repo / "docs/04-functional-spec/spec.md", "# Spec\n")
+        self.assertEqual(self.refs(self.snapshot(), "req-without-spec"), ["REQ-001", "REQ-003"])
+
     def test_feature_cycle_only_suppresses_unstarted_feature_warnings(self):
         self.project(cycle="feature")
         self.write(self.repo / "docs/02-prd/requirements.md", """\

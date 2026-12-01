@@ -509,7 +509,7 @@ class Scan:
         self.feature_cycle = False
 
     def feature_row(self, src, row, header):
-        if src.stage != "02-prd" or not header:
+        if src.stage != "02-prd" or not header or not getattr(src, "feature_row_allowed", True):
             return
         column = id_column(header)
         found = self.ids.whole(plain(row[column], 200)) if column is not None and column < len(row) else None
@@ -705,7 +705,19 @@ def scan_sections(scan, src, lines, body):
     sections = []
     header = None
     in_fence = False
+    feature_comment = False
     for number, line in enumerate(lines, 1):
+        # Feature status must not come from a commented-out Markdown table.
+        # A row with an inline comment is left unassigned, so its warning stays.
+        src.feature_row_allowed = not feature_comment and "<!--" not in line
+        offset = 0
+        if not in_fence:
+            while offset < len(line):
+                marker = line.find("-->" if feature_comment else "<!--", offset)
+                if marker < 0:
+                    break
+                offset = marker + (3 if feature_comment else 4)
+                feature_comment = not feature_comment
         subject = sections[-1][1] if sections else None
         if FENCE.match(line):
             in_fence = not in_fence

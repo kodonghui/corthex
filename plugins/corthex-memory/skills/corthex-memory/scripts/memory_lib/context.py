@@ -382,10 +382,30 @@ def windows_local_path(root, relative):
     return True
 
 
+def strip_html_comments(line, inside):
+    """Remove Markdown HTML comments without treating their content as rows."""
+    result = []
+    offset = 0
+    while offset < len(line):
+        marker = line.find("-->" if inside else "<!--", offset)
+        if marker < 0:
+            if not inside:
+                result.append(line[offset:])
+            break
+        if not inside:
+            result.append(line[offset:marker])
+        offset = marker + (3 if inside else 4)
+        inside = not inside
+    return "".join(result), inside
+
+
 def feature_rows(text):
     """Read feature rows from Markdown; retain keys and statuses for translation comparison."""
     rows, header, pending, fence, lists = [], None, None, None, []
+    comment = False
     for line in text.splitlines():
+        if not fence:
+            line, comment = strip_html_comments(line, comment)
         if line.strip():
             prefix = line[:len(line) - len(line.lstrip(" \t"))]
             indentation = len(prefix.expandtabs(4))
