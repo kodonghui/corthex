@@ -581,7 +581,74 @@ Use `<!--` for notes and ``<!-- -->`` as an example.
         self.assertEqual(hub.feature_comment_line("<!-- `hidden` --> visible", False), (False, True))
         self.assertEqual(hub.feature_comment_line(r"\` <!-- \`", False), (True, True))
         self.assertEqual(hub.feature_comment_line(r"\\`<!--`", False), (False, False))
-        self.assertEqual(hub.feature_comment_line("`x" * 10001, False), (True, True))
+        self.assertEqual(hub.feature_comment_line(r"\``a` <!-- `b`", False), (True, True))
+        self.assertEqual(hub.feature_comment_line(r"\``<!--` x`", False), (False, False))
+        self.assertEqual(hub.feature_comment_line("<!-->", False), (False, True))
+        self.assertEqual(hub.feature_comment_line("<!--->", False), (False, True))
+        self.assertEqual(hub.feature_comment_line("`x" * 10001, False), (False, True))
+        self.assertEqual(hub.feature_comment_line("`x" * 10001 + "<!--", False), (True, True))
+
+    def test_short_comments_and_long_literal_lines_preserve_later_features(self):
+        self.project(cycle="feature")
+        self.write(self.repo / "docs/02-prd/requirements.md", "<!-->\n<!--->\n" + "`x" * 10001 + "\n" + """\
+| Feature | Name | Status |
+| --- | --- | --- |
+| refund | Refund | planned |
+| ID | Requirement | Type | Priority | Feature |
+| --- | --- | --- | --- | --- |
+| REQ-001 | Refund | functional | Must | refund |
+""")
+        self.write(self.repo / "docs/04-functional-spec/spec.md", "# Spec\n")
+        self.assertEqual(self.refs(self.snapshot(), "req-without-spec"), [])
+
+    def test_fenced_examples_cannot_hide_commented_feature_rows(self):
+        self.project(cycle="feature")
+        self.write(self.repo / "docs/02-prd/requirements.md", """\
+```a``` and ```b``` are commands
+<!--
+```c``` too
+| Feature | Name | Status |
+| --- | --- | --- |
+| refund | Refund | planned |
+-->
+| ID | Requirement | Type | Priority | Feature |
+| --- | --- | --- | --- | --- |
+| REQ-001 | Refund | functional | Must | refund |
+""")
+        self.write(self.repo / "docs/04-functional-spec/spec.md", "# Spec\n")
+        self.assertEqual(self.refs(self.snapshot(), "req-without-spec"), ["REQ-001"])
+
+    def test_indented_fences_keep_feature_coverage_conservative(self):
+        self.project(cycle="feature")
+        self.write(self.repo / "docs/02-prd/requirements.md", """\
+    ```
+| Feature | Name | Status |
+| --- | --- | --- |
+| refund | Refund | planned |
+    ```
+| ID | Requirement | Type | Priority | Feature |
+| --- | --- | --- | --- | --- |
+| REQ-001 | Refund | functional | Must | refund |
+""")
+        self.write(self.repo / "docs/04-functional-spec/spec.md", "# Spec\n")
+        self.assertEqual(self.refs(self.snapshot(), "req-without-spec"), ["REQ-001"])
+
+    def test_a_shorter_or_different_fence_cannot_expose_example_rows(self):
+        self.project(cycle="feature")
+        self.write(self.repo / "docs/02-prd/requirements.md", """\
+````markdown
+```
+| Feature | Name | Status |
+| --- | --- | --- |
+| refund | Refund | planned |
+~~~
+````
+| ID | Requirement | Type | Priority | Feature |
+| --- | --- | --- | --- | --- |
+| REQ-001 | Refund | functional | Must | refund |
+""")
+        self.write(self.repo / "docs/04-functional-spec/spec.md", "# Spec\n")
+        self.assertEqual(self.refs(self.snapshot(), "req-without-spec"), ["REQ-001"])
 
     def test_escaped_backticks_do_not_hide_a_real_feature_comment(self):
         self.project(cycle="feature")

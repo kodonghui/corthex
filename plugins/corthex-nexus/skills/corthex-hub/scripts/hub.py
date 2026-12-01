@@ -708,14 +708,16 @@ def feature_comment_line(line, inside):
     runs = []
     for match in re.finditer(r"`+", line):
         if len(runs) >= 10000:
-            # Ambiguous input must not suppress a missing-spec warning.
-            return True, True
+            # If an opener might have been missed, keep later rows ambiguous.
+            return inside or "<!--" in line, True
         runs.append((match.start(), match.end()))
     next_run = [None] * len(runs)
+    next_short = [None] * len(runs)
     last = {}
     for index in range(len(runs) - 1, -1, -1):
         length = runs[index][1] - runs[index][0]
         next_run[index] = last.get(length)
+        next_short[index] = last.get(length - 1)
         last[length] = index
     offset = 0
     run = 0
@@ -737,17 +739,19 @@ def feature_comment_line(line, inside):
             slash = runs[run][0]
             while slash > 0 and line[slash - 1] == "\\":
                 slash -= 1
-            if (runs[run][0] - slash) % 2:
-                offset = runs[run][1]
-                run += 1
-                continue
-            close = next_run[run]
+            escaped = (runs[run][0] - slash) % 2
+            close = next_short[run] if escaped else next_run[run]
             offset = runs[close][1] if close is not None else runs[run][1]
             run = close + 1 if close is not None else run + 1
         elif opener >= 0:
             offset = opener + 4
-            inside = True
             had_comment = True
+            if line.startswith("->", offset):
+                offset += 2
+            elif line.startswith(">", offset):
+                offset += 1
+            else:
+                inside = True
         else:
             break
     return inside, had_comment
@@ -759,13 +763,31 @@ def scan_sections(scan, src, lines, body):
     header = None
     in_fence = False
     feature_comment = False
+    feature_fence = None
+    # Nested/indented fences need container parsing that this scanner lacks.
+    # Refuse feature assignments from that file rather than trusting code rows.
+    feature_ambiguous = src.stage == "02-prd" and any(
+        (FENCE.match(line) and not re.match(r"^ {0,3}(?:`{3,}|~{3,})", line))
+        or re.match(r"^ {0,3}(?:[-+*]|[0-9]{1,9}[.)])[ \t]+(?:`{3,}|~{3,})", line)
+        for line in lines
+    )
     for number, line in enumerate(lines, 1):
         # Feature status must not come from a commented-out Markdown table.
         # A row with an inline comment is left unassigned, so its warning stays.
         had_comment = feature_comment
-        if not in_fence:
+        feature_code = feature_fence is not None
+        marker = re.match(r"^ {0,3}(`{3,}|~{3,})(.*)$", line)
+        if feature_fence:
+            if (marker and marker.group(1)[0] == feature_fence[0] and
+                    len(marker.group(1)) >= len(feature_fence) and not marker.group(2).strip()):
+                feature_fence = None
+        elif (not feature_comment and marker and
+              (marker.group(1)[0] != "`" or "`" not in marker.group(2))):
+            feature_fence = marker.group(1)
+            feature_code = True
+        else:
             feature_comment, had_comment = feature_comment_line(line, feature_comment)
-        src.feature_row_allowed = not had_comment
+        src.feature_row_allowed = not (feature_ambiguous or had_comment or feature_code)
         subject = sections[-1][1] if sections else None
         if FENCE.match(line):
             in_fence = not in_fence

@@ -566,11 +566,35 @@ Use `<!--` for notes and ``<!-- -->`` as an example.
         cleaned, inside = session_start.strip_html_comments(r"\\`<!--`", False)
         self.assertEqual(cleaned, r"\\`<!--`")
         self.assertFalse(inside)
+        cleaned, inside = session_start.strip_html_comments(r"\``a` <!-- `b`", False)
+        self.assertEqual(cleaned, r"\``a` ")
+        self.assertTrue(inside)
+        cleaned, inside = session_start.strip_html_comments(r"\``<!--` x`", False)
+        self.assertEqual(cleaned, r"\``<!--` x`")
+        self.assertFalse(inside)
+        for comment in ("<!-->", "<!--->"):
+            self.assertEqual(session_start.strip_html_comments(comment + "visible", False), ("visible", False))
 
     def test_excessive_inline_code_markers_report_an_unavailable_source(self):
         self.write_project(cycle="feature")
         self.write(self.repo / "docs/02-prd/requirements.md", "`x" * 10001)
         self.assertIn("feature source unavailable", self.context())
+
+    def test_escaped_backtick_run_does_not_expose_commented_feature(self):
+        self.write_project(cycle="feature")
+        self.write(self.repo / "docs/02-prd/requirements.md", r"""
+\``a` <!-- `b`
+| Feature | Name | Status |
+| --- | --- | --- |
+| hidden | Hidden | in_progress |
+-->
+| Feature | Name | Status |
+| --- | --- | --- |
+| checkout | Checkout | in_progress |
+""")
+        context = self.context()
+        self.assertNotIn('"Hidden" (hidden)', context)
+        self.assertIn('"Checkout" (checkout)', context)
 
     def test_feature_context_keeps_approval_categories_before_long_names(self):
         self.write_project(cycle="feature", ask_before=["payments"])

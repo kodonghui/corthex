@@ -390,10 +390,12 @@ def strip_html_comments(line, inside):
             raise ValueError("too many inline code markers")
         runs.append((match.start(), match.end()))
     next_run = [None] * len(runs)
+    next_short = [None] * len(runs)
     last = {}
     for index in range(len(runs) - 1, -1, -1):
         length = runs[index][1] - runs[index][0]
         next_run[index] = last.get(length)
+        next_short[index] = last.get(length - 1)
         last[length] = index
     result = []
     offset = 0
@@ -415,14 +417,10 @@ def strip_html_comments(line, inside):
             slash = runs[run][0]
             while slash > 0 and line[slash - 1] == "\\":
                 slash -= 1
-            if (runs[run][0] - slash) % 2:
-                # An escaped backtick cannot open a code span. Once a span is
-                # open, its matching run closes it even after a backslash.
-                result.append(line[offset:runs[run][1]])
-                offset = runs[run][1]
-                run += 1
-                continue
-            close = next_run[run]
+            escaped = (runs[run][0] - slash) % 2
+            # Only the first backtick is escaped; the rest of the run can
+            # open a span. Closers inside a span are never escaped.
+            close = next_short[run] if escaped else next_run[run]
             end = runs[close][1] if close is not None else runs[run][1]
             result.append(line[offset:end])
             offset = end
@@ -430,7 +428,12 @@ def strip_html_comments(line, inside):
         elif opener >= 0:
             result.append(line[offset:opener])
             offset = opener + 4
-            inside = True
+            if line.startswith("->", offset):
+                offset += 2
+            elif line.startswith(">", offset):
+                offset += 1
+            else:
+                inside = True
         else:
             result.append(line[offset:])
             break
