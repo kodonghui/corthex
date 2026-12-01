@@ -445,8 +445,6 @@ def feature_rows(text):
     rows, header, pending, fence, lists = [], None, None, None, []
     comment = False
     for line in text.splitlines():
-        if not fence:
-            line, comment = strip_html_comments(line, comment)
         if line.strip():
             prefix = line[:len(line) - len(line.lstrip(" \t"))]
             indentation = len(prefix.expandtabs(4))
@@ -455,6 +453,17 @@ def feature_rows(text):
                 fence = None
             if lists:
                 line = strip_columns(line, lists[-1])
+        if not fence:
+            # A comment already open takes precedence over Markdown blocks.
+            # Otherwise, fence info and indented code are literal, not HTML.
+            item = re.match(r"^ {0,3}(?:[-+*]|[0-9]{1,9}[.)])[ \t]{1,4}(?=\S)", line)
+            probe = line[item.end():] if item else line
+            marker = re.match(r"^ {0,3}(`{3,}|~{3,})(.*)$", probe)
+            opens_fence = marker and (marker.group(1)[0] != "`" or "`" not in marker.group(2))
+            prefix = probe[:len(probe) - len(probe.lstrip(" \t"))]
+            indented = len(prefix.expandtabs(4)) >= 4
+            if comment or not (opens_fence or indented):
+                line, comment = strip_html_comments(line, comment)
         if not fence:
             item = re.match(r"^ {0,3}(?:[-+*]|[0-9]{1,9}[.)])[ \t]{1,4}(?=\S)", line)
             if item:

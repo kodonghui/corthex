@@ -764,6 +764,7 @@ def scan_sections(scan, src, lines, body):
     in_fence = False
     feature_comment = False
     feature_fence = None
+    feature_header = False
     # Nested/indented fences need container parsing that this scanner lacks.
     # Refuse feature assignments from that file rather than trusting code rows.
     feature_ambiguous = src.stage == "02-prd" and any(
@@ -787,10 +788,15 @@ def scan_sections(scan, src, lines, body):
             feature_code = True
         else:
             feature_comment, had_comment = feature_comment_line(line, feature_comment)
-        src.feature_row_allowed = not (feature_ambiguous or had_comment or feature_code)
+        leading = line[:len(line) - len(line.lstrip(" \t"))]
+        src.feature_row_allowed = not (feature_ambiguous or had_comment or feature_code or
+                                       len(leading.expandtabs(4)) >= 4)
+        if not src.feature_row_allowed:
+            feature_header = False
         subject = sections[-1][1] if sections else None
         if FENCE.match(line):
             in_fence = not in_fence
+            feature_header = False
         elif not in_fence and number > body:
             heading = HEADING.match(line)
             if heading:
@@ -800,6 +806,7 @@ def scan_sections(scan, src, lines, body):
                 # The heading ends the sections it closes, so its IDs link from what is left.
                 subject = sections[-1][1] if sections else None
                 header = None
+                feature_header = False
                 lead = scan.ids.lead(plain(heading.group(2), 400))
                 if lead:
                     ident, kind, state, rest = lead
@@ -814,10 +821,14 @@ def scan_sections(scan, src, lines, body):
                     continue
                 if number < len(lines) and SEPARATOR.match(lines[number]):
                     header = [norm(plain(cell, 60)) for cell in cells(line)]
+                    next_leading = lines[number][:len(lines[number]) - len(lines[number].lstrip(" \t"))]
+                    feature_header = src.feature_row_allowed and len(next_leading.expandtabs(4)) < 4
                     continue
+                src.feature_row_allowed = src.feature_row_allowed and feature_header
                 scan_row(scan, src, number, cells(line), header, sections)
                 continue
             header = None
+            feature_header = False
         scan.refer(line, src, number, subject)
 
 

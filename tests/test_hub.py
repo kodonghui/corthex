@@ -562,6 +562,49 @@ CREATE TABLE shipments
 
 
 class FormsTest(HubCase):
+    def test_indented_feature_table_is_code_not_coverage(self):
+        self.project(cycle="feature")
+        self.write(self.repo / "docs/02-prd/requirements.md", """\
+    | Feature | Name | Status |
+    | --- | --- | --- |
+    | checkout | Checkout | planned |
+| ID | Requirement | Type | Priority | Feature |
+| --- | --- | --- | --- | --- |
+| REQ-001 | Checkout | functional | Must | checkout |
+""")
+        self.write(self.repo / "docs/04-functional-spec/spec.md", "# Spec\n")
+        self.assertEqual(self.refs(self.snapshot(), "req-without-spec"), ["REQ-001"])
+
+    def test_commented_header_cannot_claim_a_later_feature_row(self):
+        self.project(cycle="feature")
+        self.write(self.repo / "docs/02-prd/requirements.md", """\
+<!-- old table
+| Feature | Name | Status |
+| --- | --- | --- |
+| x | y | z | -->
+| checkout | Checkout | deferred |
+| ID | Requirement | Type | Priority | Feature |
+| --- | --- | --- | --- | --- |
+| REQ-001 | Checkout | functional | Must | checkout |
+""")
+        self.write(self.repo / "docs/04-functional-spec/spec.md", "# Spec\n")
+        self.assertEqual(self.refs(self.snapshot(), "req-without-spec"), ["REQ-001"])
+
+    def test_long_feature_key_is_consistent_with_session_context(self):
+        self.project(cycle="feature")
+        key = "customer-account-settings-and-profile-editing"
+        self.write(self.repo / "docs/02-prd/requirements.md", """\
+| Feature | Name | Status |
+| --- | --- | --- |
+| %s | Profile | planned |
+| ID | Requirement | Type | Priority | Feature |
+| --- | --- | --- | --- | --- |
+| REQ-001 | Profile | functional | Must | %s |
+""" % (key, key))
+        self.write(self.repo / "docs/04-functional-spec/spec.md", "# Spec\n")
+        self.assertEqual(self.refs(self.snapshot(), "req-without-spec"), [])
+        self.assertFalse(hub.NAME.fullmatch("checkout-"))
+
     def test_inline_code_comment_markers_do_not_hide_feature_assignments(self):
         self.project(cycle="feature")
         self.write(self.repo / "docs/02-prd/requirements.md", """\

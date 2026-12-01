@@ -596,6 +596,29 @@ Use `<!--` for notes and ``<!-- -->`` as an example.
         self.assertNotIn('"Hidden" (hidden)', context)
         self.assertIn('"Checkout" (checkout)', context)
 
+    def test_code_comments_and_list_dedent_do_not_hide_or_invent_features(self):
+        self.write_project(cycle="feature")
+        self.write(self.repo / "docs/02-prd/requirements.md", """\
+```html <!-- example in the fence info
+code
+```
+    <!-- an indented code example
+- item
+  ```
+  code
+<!--
+| Feature | Name | Status |
+| --- | --- | --- |
+| hidden | Hidden | in_progress |
+-->
+| Feature | Name | Status |
+| --- | --- | --- |
+| checkout | Checkout | in_progress |
+""")
+        context = self.context()
+        self.assertNotIn('"Hidden" (hidden)', context)
+        self.assertIn('"Checkout" (checkout)', context)
+
     def test_feature_context_keeps_approval_categories_before_long_names(self):
         self.write_project(cycle="feature", ask_before=["payments"])
         rows = "".join("| feature-%d | %s | in_progress |\n" % (i, "결제" * 35) for i in range(30))
