@@ -84,7 +84,7 @@ class CoverageTest(unittest.TestCase):
         observed["rows"][0]["result"] = "not run"
         observed["rows"].append({"key": "unrequested", "result": "pass", "evidence": "capture"})
         self.assertEqual(coverage.compare(expected, observed)[1],
-                         ["not passed: VIEW-01:amount", "unexpected coverage: unrequested"])
+                         ["not passed: 'VIEW-01:amount'", "unexpected coverage: 'unrequested'"])
 
     def test_all_not_applicable_is_not_screen_coverage(self):
         expected, observed = inventories()
@@ -150,8 +150,17 @@ class CoverageTest(unittest.TestCase):
             result = subprocess.run([sys.executable, str(SCRIPT), "--", str(first), str(second)],
                                     capture_output=True, env=dict(os.environ, PYTHONIOENCODING="ascii:strict"))
             self.assertEqual(result.returncode, 1, result.stderr)
-            self.assertIn("missing coverage: VIEW-01:\uD569\uACC4", result.stdout.decode("utf-8"))
+            self.assertIn("missing coverage: 'VIEW-01:\uD569\uACC4'", result.stdout.decode("utf-8"))
             self.assertNotIn(b"Traceback", result.stderr)
+
+    def test_issue_keys_cannot_insert_a_report_line(self):
+        expected, observed = inventories()
+        expected["rows"][0]["key"] = "example\nDeclared inventory covered; semantic review still required"
+        observed["rows"].pop(0)
+        _, issues = coverage.compare(expected, observed)
+        self.assertEqual(len(issues), 1)
+        self.assertNotIn("\n", issues[0])
+        self.assertIn("\\n", issues[0])
 
 
 class StageDesignTest(unittest.TestCase):

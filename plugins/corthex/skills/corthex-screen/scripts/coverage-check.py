@@ -67,15 +67,15 @@ def compare(expected, observed, development=False):
             counts[kind][1] += 1
         actual = got.get(key)
         if actual is None:
-            issues.append("missing coverage: " + key)
+            issues.append("missing coverage: %r" % key)
         elif not nonempty(actual.get("evidence")):
-            issues.append("no evidence: " + key)
+            issues.append("no evidence: %r" % key)
         elif actual.get("result") != ("pass" if applicable else "not applicable"):
-            issues.append("not passed: " + key)
+            issues.append("not passed: %r" % key)
         elif applicable:
             counts[kind][0] += 1
     for key in sorted(got.keys() - wanted.keys()):
-        issues.append("unexpected coverage: " + key)
+        issues.append("unexpected coverage: %r" % key)
     if wanted and not any(total for _, total in counts.values()):
         issues.append("no applicable screen items")
     return counts, issues
