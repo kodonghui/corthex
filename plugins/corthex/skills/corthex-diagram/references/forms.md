@@ -60,7 +60,7 @@ The script needs Python 3.8 or later, uses only the standard library, sends noth
 
 | Rule | Level | What it checks |
 | --- | --- | --- |
-| T1 | error (unknown fields: warn) | Spec shape, required fields, valid kinds and values |
+| T1 | error (unknown fields: warn) | Spec shape, required fields, valid kinds and values; layer links touching a store must use read or write, in the correct direction |
 | T2 | error | References to stations, nodes and layers, and unique IDs |
 | T3 | error | The budget for the form; split a large picture into a series |
 | T4 | error | No more than three key marks |

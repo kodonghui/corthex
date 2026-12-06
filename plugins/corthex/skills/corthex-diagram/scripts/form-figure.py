@@ -331,7 +331,9 @@ def semantics(data, findings):
                     numbers.append(link["n"])
             elif "n" in link or "note" in link:
                 error(findings, "T1", loc, "number only boundary crossings")
-            if ((link["kind"] == "write" and b["kind"] != "store") or
+            if link["kind"] in ("main", "aux") and (a["kind"] == "store" or b["kind"] == "store"):
+                error(findings, "T1", loc, "use read or write for a link touching a store")
+            elif ((link["kind"] == "write" and b["kind"] != "store") or
                     (link["kind"] == "read" and a["kind"] != "store")):
                 error(findings, "T1", loc, "write into a store; read out of a store")
         unique(numbers, findings, "links.n")

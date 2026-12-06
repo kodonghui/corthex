@@ -168,14 +168,14 @@ class RenderTest(unittest.TestCase):
     def test_layer_links_can_cross_more_than_one_band_or_stay_in_a_band(self):
         data = example("layers-runtime")
         data["links"] = [
-            {"from": "question", "to": "vectors", "kind": "main", "n": 1, "note": "Cross two bands."},
+            {"from": "question", "to": "vectors", "kind": "write", "n": 1, "note": "Write across two bands."},
             {"from": "similarity", "to": "merge", "kind": "main", "label": "Merge"},
             {"from": "vectors", "to": "answer", "kind": "read", "n": 2, "note": "Return candidates."},
         ]
         errors, fig = figure.evaluate(data)
         self.assertEqual(errors, [])
         self.assertTrue(fig.segments)
-        self.assertIn("Cross two bands.", fig.svg())
+        self.assertIn("Write across two bands.", fig.svg())
 
     def test_layer_diamond_ports_do_not_hide_each_other(self):
         data = example("layers-runtime")
@@ -361,6 +361,30 @@ class CheckTest(unittest.TestCase):
         data = example("layers-runtime")
         data["links"][0].pop("n")
         self.assertIn("T1", codes(data))
+
+    def test_layer_links_touching_stores_need_read_or_write_kind(self):
+        for kind in ("main", "aux"):
+            for source, target in (("vectors", "similarity"), ("similarity", "vectors")):
+                with self.subTest(kind=kind, source=source, target=target):
+                    data = example("layers-runtime")
+                    data["links"][1].update({"from": source, "to": target, "kind": kind})
+                    errors, fig = figure.evaluate(data)
+                    self.assertTrue(any(code == "T1" and level == "error"
+                                        and "links[1]" in message
+                                        for code, level, message in errors), errors)
+                    self.assertIsNone(fig)
+
+    def test_read_and_write_keep_their_store_direction(self):
+        for kind, source, target in (("read", "similarity", "vectors"),
+                                     ("write", "vectors", "similarity")):
+            with self.subTest(kind=kind):
+                data = example("layers-runtime")
+                data["links"][1].update({"from": source, "to": target, "kind": kind})
+                errors, fig = figure.evaluate(data)
+                self.assertTrue(any(code == "T1" and level == "error"
+                                    and "links[1]" in message
+                                    for code, level, message in errors), errors)
+                self.assertIsNone(fig)
 
     def test_evidence_applies_to_links_and_nodes(self):
         data = example("layers-runtime")
