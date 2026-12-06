@@ -139,7 +139,10 @@ class StartingConversationTest(unittest.TestCase):
                      "In a voice conversation, ask one question at a time",
                      "marked as a recommendation, not a decision",
                      "count a decision only for a question whose number the user names",
-                     'A short answer such as "all fine" answers one question at most, and none if it replies to several'):
+                     'A short answer such as "all fine" answers one question at most, and none if it replies to several',
+                     "quote the user's words beside the matching question numbers",
+                     "instead of repeating the questions",
+                     "Keep them open until the user names the numbers"):
             with self.subTest(rule=rule):
                 self.assertIn(rule, how)
 
@@ -173,6 +176,12 @@ class StartingConversationTest(unittest.TestCase):
             with self.subTest(step=step.split("**")[1]):
                 self.assertIn('"How to ask" section of the `corthex` skill\'s starting conversation reference', step)
         self.assertIn("Even without a stage 0 transcript", prepare)
+        purpose = prepare.index("Establish the user's purpose from their words first")
+        existing = prepare.index("Only then read the existing code and documents")
+        self.assertLess(purpose, existing)
+        self.assertIn("do not use the existing code or documents to answer that question", prepare)
+        self.assertIn("at checkpoint 1 ask only questions whose dependencies are settled, within its question limits", prepare)
+        self.assertIn("Keep the dependent questions open for a later round or checkpoint", prepare)
         self.assertIn("one question per hotspot", hotspots)
         self.assertIn("the stage that can settle it where it needs later work", hotspots)
         self.assertIn("Mark them; do not solve them now", hotspots)
@@ -184,7 +193,9 @@ class StartingConversationTest(unittest.TestCase):
                      "Where the summary and the transcript differ, follow the transcript",
                      "Where a passage could be a decision or could be talk", "ask the user",
                      "Quote the passage with its turn, one question each, using the rounds in How to ask above", "nothing is built on it",
-                     "Ask about it rather than fill it in"):
+                     "Look up facts as How to ask says", "ask about it rather than fill it in", "the stage that needs an input asks for it now, before relying on it",
+                     "Only defer questions that need later work to answer, naming that stage",
+                     "do not treat a deferred question as a settled input"):
             with self.subTest(rule=rule):
                 self.assertIn(rule, reading)
         for path in (SKILLS / "corthex-discover" / "references" / "01-domain.md",
