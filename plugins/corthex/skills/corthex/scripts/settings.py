@@ -374,7 +374,7 @@ def run(args, folder):
 
         def valid_host(host):
             if valid_alias(host):
-                return True
+                return host == 'local' or host.lower() != 'local'
             return (
                 isinstance(host, dict) and set(host) == {'ssh_alias', 'jump_alias'}
                 and all(valid_alias(alias) and alias.lower() != 'local' for alias in host.values())

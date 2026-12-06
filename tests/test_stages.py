@@ -483,6 +483,9 @@ class CaseKindsTest(unittest.TestCase):
                      "adb devices -l", "pgrep -af qemu", "xcrun simctl list devices booted",
                      "xcrun simctl shutdown <UDID>", "ProxyJump", "Expo Go",
                      "split-tc.py", "one CLI worker per assigned device",
+                     "Your device is <SERIAL>", "120 seconds",
+                     "ordinary test runs never save their test state", "mark it invalid",
+                     "if throughput falls or contention adds blocked cases",
                      "Use subscription login only, not API keys", "OPENAI_API_KEY",
                      "Only the coordinator writes the shared test plan"):
             self.assertIn(rule.lower(), device.lower())

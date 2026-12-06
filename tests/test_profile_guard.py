@@ -50,6 +50,7 @@ class GuardTest(unittest.TestCase):
         before = self.profile.read_bytes()
         for value in (None, [], {'ios': '-o'}, {'android': 'host; command'},
                       {'ios': {'password': 'private'}}, {'other': 'local'}, {'ios': ''},
+                      {'ios': 'Local'}, {'android': 'LOCAL'},
                       {'ios': {'ssh_alias': 'target'}},
                       {'ios': {'ssh_alias': 'target', 'jump_alias': '-o'}},
                       {'ios': {'ssh_alias': 'local', 'jump_alias': 'gateway'}},
