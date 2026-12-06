@@ -1,0 +1,261 @@
+{
+  "title": "A request grows into a cached service",
+  "caption": "An invented service and illustrative read times: 20 ms for a database read and 1 ms for a cache hit. The numbers are assumptions, not a benchmark.",
+  "lang": "en",
+  "size": {
+    "stage_width": 880,
+    "stage_height": 480,
+    "column_width": 340
+  },
+  "nodes": [
+    {
+      "id": "client",
+      "label": "Client",
+      "sub": "one request",
+      "kind": "term",
+      "x": 0,
+      "y": 50
+    },
+    {
+      "id": "balancer",
+      "label": "Load balancer",
+      "kind": "proc",
+      "x": 26,
+      "y": 50
+    },
+    {
+      "id": "app",
+      "label": "App server",
+      "kind": "proc",
+      "x": 54,
+      "y": 50
+    },
+    {
+      "id": "cache",
+      "label": "Cache",
+      "sub": "memory",
+      "kind": "store",
+      "x": 100,
+      "y": 0
+    },
+    {
+      "id": "database",
+      "label": "Database",
+      "sub": "disk",
+      "kind": "store",
+      "x": 100,
+      "y": 100
+    }
+  ],
+  "links": [
+    {
+      "id": "direct",
+      "from": "client",
+      "to": "app",
+      "steps": [
+        1,
+        4
+      ]
+    },
+    {
+      "id": "db",
+      "from": "app",
+      "to": "database"
+    },
+    {
+      "id": "memory",
+      "from": "app",
+      "to": "cache"
+    },
+    {
+      "id": "entry",
+      "from": "client",
+      "to": "balancer"
+    },
+    {
+      "id": "dispatch",
+      "from": "balancer",
+      "to": "app"
+    }
+  ],
+  "metrics": [
+    {
+      "id": "read-time",
+      "label": "Read time"
+    }
+  ],
+  "steps": [
+    {
+      "title": "Start with one server",
+      "kind": "setup",
+      "note": "The client asks the app for a value. The app reads the database before returning it.",
+      "show": [
+        "client",
+        "app",
+        "database"
+      ],
+      "flows": [
+        {
+          "via": [
+            "client",
+            "app"
+          ],
+          "label": "request"
+        },
+        {
+          "via": [
+            "database",
+            "app"
+          ],
+          "line": "read",
+          "label": "20 ms"
+        }
+      ],
+      "metrics": {
+        "read-time": "20 ms"
+      }
+    },
+    {
+      "title": "The database stops",
+      "kind": "problem",
+      "note": "Every repeated read depends on the database. If it stops, the app cannot complete this request.",
+      "flows": [
+        {
+          "via": [
+            "app",
+            "database"
+          ],
+          "label": "request"
+        }
+      ],
+      "key": [
+        "database"
+      ],
+      "down": [
+        "database"
+      ],
+      "metrics": {
+        "read-time": "unavailable"
+      },
+      "changes": [
+        "~ Database: unavailable"
+      ]
+    },
+    {
+      "title": "Add a cache",
+      "kind": "solution",
+      "note": "After recovery, the app reads the database on a miss and writes the copy to memory.",
+      "add": [
+        "cache"
+      ],
+      "flows": [
+        {
+          "via": [
+            "database",
+            "app"
+          ],
+          "line": "read",
+          "label": "miss"
+        },
+        {
+          "via": [
+            "app",
+            "cache"
+          ],
+          "line": "write",
+          "label": "fill"
+        }
+      ],
+      "metrics": {
+        "read-time": "20 ms"
+      },
+      "changes": [
+        "+ Cache and connection",
+        "~ Database: restored"
+      ],
+      "changed": [
+        "database"
+      ]
+    },
+    {
+      "title": "Read the cached copy",
+      "kind": "technique",
+      "note": "The next read finds the value in memory. The database does not handle this read.",
+      "flows": [
+        {
+          "via": [
+            "cache",
+            "app"
+          ],
+          "line": "read",
+          "label": "hit"
+        }
+      ],
+      "dim": [
+        "database"
+      ],
+      "metrics": {
+        "read-time": "1 ms"
+      },
+      "changes": [
+        "~ Read time: cache hit"
+      ]
+    },
+    {
+      "title": "Route through a balancer",
+      "kind": "solution",
+      "note": "A stable entry point can route requests to app servers as the service grows.",
+      "add": [
+        "balancer"
+      ],
+      "flows": [
+        {
+          "via": [
+            "client",
+            "balancer",
+            "app"
+          ],
+          "labels": [
+            "request",
+            "route"
+          ]
+        }
+      ],
+      "changes": [
+        "+ Load balancer and links",
+        "- Direct client-to-app link"
+      ]
+    },
+    {
+      "title": "Keep the fast path",
+      "kind": "recap",
+      "note": "The balancer routes requests; the app reads memory first and the database on a miss. The cached copy can be stale.",
+      "flows": [
+        {
+          "via": [
+            "client",
+            "balancer",
+            "app"
+          ]
+        },
+        {
+          "via": [
+            "cache",
+            "app"
+          ],
+          "line": "read",
+          "label": "hit"
+        }
+      ],
+      "dim": [
+        "database"
+      ],
+      "key": [
+        "cache"
+      ],
+      "changes": [
+        "~ Cache: fast read, possible staleness"
+      ]
+    }
+  ]
+}

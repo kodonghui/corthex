@@ -20,12 +20,14 @@ Write the one sentence the reader should see first, then pick the type that show
 | What changed? | Before and after, side by side | Two lanes in one `flowchart`, the changed boxes marked key |
 | Where does the project stand? | Stage map | `flowchart LR` of the stages, the current one marked key |
 | How does it work inside, layer by layer or step by step? | Concept figure, every node in a fixed place | Not Mermaid: SVG from `scripts/concept-figure.py`, as [concept.md](concept.md) says |
+| How does a system grow, or what happens to one request step by step across parts? | Stepped figure, boxes appear as the steps need them and keep their positions | Not Mermaid: SVG from `scripts/stepped-figure.py`, as [stepped.md](stepped.md) says |
 | What is near what? | Points in one plane, with the question as a point | Not Mermaid: the same script with `view: flat` |
 
 - The grammar's shapes and lines apply in full to flowcharts of a flow: a pipeline, a request, a user flow. A flowchart of a structure, such as a context map or a screen tree, says `%% grammar: structure` and keeps the rest, as [grammar.md](grammar.md) section 1 says. Other types keep its colours, its legend, its captions and the rule of real names; the lint checks flowcharts only.
 - A table shows many criteria side by side better than a diagram, and a list shows unordered items better.
 - If a three-column table tells the same story as a matrix, prefer the table.
 - A diagram for a slide or a screen belongs to `corthex-uxui`, which picks a diagram from each slide's message.
+- For an algorithm walking over points, choose a concept figure; for a system gaining or changing boxes over time, choose a stepped figure.
 
 ## 2. Draw or not
 

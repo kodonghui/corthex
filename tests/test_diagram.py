@@ -373,7 +373,7 @@ class CommandTest(unittest.TestCase):
         result = run(good, svg, plain, sequence)
         self.assertEqual(result.returncode, 0)
         out = result.stdout.decode("utf-8")
-        self.assertIn("figure.svg: not checked: an SVG figure; check its spec with form-figure.py --check or concept-figure.py --check", out)
+        self.assertIn("figure.svg: not checked: an SVG figure; check its spec with form-figure.py --check, concept-figure.py --check or stepped-figure.py --check", out)
         self.assertIn("plain.md: not checked: no Mermaid block", out)
         self.assertIn("sequence.mmd:1: sequenceDiagram block, not checked", out)
         self.assertIn("4 files: 1 checked, 3 not checked", out)

@@ -14,6 +14,8 @@ Use the flowchart grammar in [grammar.md](grammar.md) for pipelines and the flow
 | What does it hold? An array, table rows with pointers, a tree of pages | Boxes drawn by hand | Section 6 |
 | How much, and how does it change? | A chart drawn from the data | Not a concept figure |
 
+For a system explanation in which boxes appear, change or disappear across steps, use a [stepped figure](stepped.md).
+
 ## 2. What makes a concept figure teach
 
 These rules come from the maintainer's retrospective of 2026-11-19, where HNSW was learned from pictures.
