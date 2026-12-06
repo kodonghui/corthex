@@ -234,6 +234,15 @@ class ReadPathBudgetTest(unittest.TestCase):
         self.assertLessEqual(words(*self.BASE, BUILD / "references" / "12-qa.md", BUILD / "references" / "browser-agents.md"),
                              BUDGET_12, self.GROWN % "12")
 
+    def test_formal_verification_is_read_on_demand(self):
+        reference = BUILD / "references" / "formal-verification.md"
+        self.assertNotIn(reference, self.BASE)
+        self.assertIn("[references/formal-verification.md](references/formal-verification.md)", read_text(BUILD / "SKILL.md"))
+        for stage in ("11-development.md", "12-qa.md"):
+            with self.subTest(stage=stage):
+                self.assertIn("[formal verification](formal-verification.md)",
+                              section(read_text(BUILD / "references" / stage), "## Steps"))
+
     def test_ai_material_is_read_only_when_the_product_calls_a_model(self):
         development = read_text(BUILD / "references" / "11-development.md")
         self.assertNotIn("## Keys for AI model APIs", development)
