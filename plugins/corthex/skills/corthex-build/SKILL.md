@@ -1,10 +1,10 @@
 ---
 name: corthex-build
-description: CORTHEX stages 10 to 12, building and testing. Use when breaking the spec into tasks (WBS, TASK IDs), planning or reviewing development work and pull requests, writing QA plans, API tests, end-to-end tests and bug files (TC and BUG IDs), fixing a bug with a failing regression test or handling a production incident, or preparing a requested learning guide or task HOWTO. Use for every QA run with browser, desktop and device walks, for the release gate and after-release checks, and for a verification runbook.
+description: CORTHEX stages 10 to 12, building and testing. Use when breaking the spec into tasks (WBS, TASK IDs), planning or reviewing development work and pull requests, writing QA plans, API tests, end-to-end tests and bug files (TC and BUG IDs), fixing a bug with a failing regression test or handling a production incident, or preparing a requested learning guide or task HOWTO. Use for every QA run with browser, desktop and device walks, for formal verification of risky behaviour, for the release gate and after-release checks, and for a verification runbook.
 license: Apache-2.0
 metadata:
   author: kodonghui
-  version: "0.18.0"
+  version: "0.19.0"
 ---
 
 # Building and testing
