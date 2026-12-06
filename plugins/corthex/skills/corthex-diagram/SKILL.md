@@ -4,7 +4,7 @@ description: Diagrams that explain a flow, a structure, a comparison or a change
 license: Apache-2.0
 metadata:
   author: kodonghui
-  version: "0.18.0"
+  version: "0.19.0"
 ---
 
 # Diagrams
@@ -19,7 +19,7 @@ A diagram earns its place when it shows a mechanism faster than text. This skill
 | Draw | Do not draw |
 | --- | --- |
 | How something flows: a pipeline, a request, a user flow, a build or a release | A one-sentence answer, one number or a small edit |
-| What holds what: an architecture, contexts, a schema, a folder tree | A list with no order or relation; use a list |
+| What holds what: an architecture, contexts, a schema, a folder tree; forms such as a layer stack or a write-read matrix | A list with no order or relation; use a list |
 | Who sends what to whom and when, and how a state changes | Many criteria compared side by side; use a table |
 | What changed: before and after a pull request, a design or a decision | Screens, motion and slides; use `corthex-uxui` |
 | How something works inside, layer by layer or step by step: a search index, a data structure, an algorithm | Numbers and how they change; draw a chart from the data |
@@ -32,6 +32,8 @@ When a reply or a document explains a flow, a structure, a comparison or a chang
 
 - Write the one sentence the reader should see in the diagram first. Pick the diagram type for it with [references/choose.md](references/choose.md).
 - When the reader asks how something works inside, such as a search index, a data structure or an algorithm, draw a concept figure by [references/concept.md](references/concept.md): SVG with every node in a fixed place, layer by layer and step by step. Mermaid places boxes by itself, so it cannot keep a node in one place across layers or steps.
+- When the reader asks about a request's route, runtime layers or who writes and reads files, draw a form figure by [references/forms.md](references/forms.md).
+- Before drawing, state in one line the form, what belongs in it and what is left out.
 - When one picture would hold more than about 15 boxes, plan a series: the whole map first, then one lane enlarged, then before and after.
 - Keep one example through a series: the same names, numbers and positions in every picture.
 
@@ -47,6 +49,7 @@ Follow [references/grammar.md](references/grammar.md):
 - One box, one action. Two things that run apart are two branches side by side, never one chain.
 - Put trace IDs such as REQ-, FL-, TBL- and API- in a box's label when it shows a stage item. Draw a diagram of code or data from the code or data, such as an ERD from the DDL, never from memory.
 - A concept figure follows [references/concept.md](references/concept.md) instead of the box kinds: layers drawn as layers, one example through the series, one frame per step with a step column, and distances measured from the question. Run the algorithm on the example first and copy each frame from the run.
+- A form figure keeps the kinds and colours of the grammar; its form assigns meaning to each position.
 
 ### 3. Fit the target
 
@@ -58,7 +61,11 @@ Follow [references/grammar.md](references/grammar.md):
 ### 4. Check
 
 - Run [scripts/diagram-check.py](scripts/diagram-check.py) on the file. Resolve it relative to this SKILL.md and call its absolute path, with every path in single quotes: `python3 '<absolute skill directory>/scripts/diagram-check.py' -- '<file>'`, on Windows `py -3`. It reads `.mmd` and `.mermaid` files and the `mermaid` blocks of Markdown files, and `-` reads standard input. Fix every error; fix each warning or say why it stays.
+- "Not checked" is not a pass. Use `--require-check` to fail when a file cannot be fully checked by the Mermaid lint.
 - For a concept figure, run [scripts/concept-figure.py](scripts/concept-figure.py) with `--check` on its spec the same way, then render every frame.
+- For a form figure, check its spec first: `python3 '<absolute skill directory>/scripts/form-figure.py' '<spec.json>' --check`, then draw it with `-o '<out.svg>'`.
+- Ask whether a node, a pair of nodes, a line or a label can be removed or combined without losing the answer.
+- Render the form as a PNG and inspect it: no line over text, readable line labels, visible marks, group names beside their groups and no content outside its group.
 - Where you can render the diagram, look at it once: words broken mid-word, labels under lines, a crossing that reordering removes. Say what you looked at and what you did not.
 - The lint checks the grammar, not the truth. Compare every box and line with the source.
 
@@ -79,6 +86,11 @@ The grammar has a version. A new kind of box, line or rule comes from a real dia
 | [references/choose.md](references/choose.md) | Which diagram answers which question, series, examples and captions |
 | [references/targets.md](references/targets.md) | Mermaid versions in Notion and GitHub, Korean line breaks, dark mode, images and other tools |
 | [references/concept.md](references/concept.md) | Concept figures: layers, spaces of points and walks step by step, drawn with fixed positions |
+| [references/forms.md](references/forms.md) | Route maps, layer stacks and write-read matrices, their specs and checks |
 | [scripts/diagram-check.py](scripts/diagram-check.py) | The grammar lint for Mermaid flowcharts |
 | [scripts/concept-figure.py](scripts/concept-figure.py) | Draws and checks a concept figure from a JSON spec, as SVG |
+| [scripts/form-figure.py](scripts/form-figure.py) | Draws and checks form figures from JSON specs, as SVG |
 | [assets/hnsw-search.json](assets/hnsw-search.json) | A worked concept figure: an HNSW search over three layers |
+| [assets/route-request.json](assets/route-request.json) | A route map for one search request |
+| [assets/layers-runtime.json](assets/layers-runtime.json) | A layer stack for the same search |
+| [assets/matrix-files.json](assets/matrix-files.json) | A write-read matrix for its files and stores |

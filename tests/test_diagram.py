@@ -110,6 +110,7 @@ class GrammarTest(unittest.TestCase):
         self.assertNotIn("G7", [rule for rule, _ in rules("flowchart TB\n" + "\n".join(block))])
 
     def test_the_version_matches(self):
+        self.assertEqual(diagram_check.GRAMMAR_VERSION, "2")
         self.assertIn("Version %s." % diagram_check.GRAMMAR_VERSION, read_text(GRAMMAR))
 
 
@@ -348,11 +349,18 @@ class CommandTest(unittest.TestCase):
         page = self.base / "page.md"
         page.write_text("# Page\n\n```mermaid\nsequenceDiagram\n  A->>B: hi\n```\n\nText\n\n```mermaid\n" + HEADER
                         + '  A@{ shape: rect, label: "Embed" }:::proc\n```\n', encoding="utf-8")
+        svg = self.base / "figure.svg"
+        svg.write_text('<svg xmlns="http://www.w3.org/2000/svg"/>', encoding="utf-8")
+        plain = self.base / "plain.md"
+        plain.write_text("# No diagram", encoding="utf-8")
+        sequence = self.base / "sequence.mmd"
+        sequence.write_text("sequenceDiagram\n  A->>B: hi\n", encoding="utf-8")
         before = sorted(path.name for path in self.base.iterdir())
 
         result = run(good)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("good.mmd:1: 17 boxes, 18 lines, 0 findings", result.stdout.decode("utf-8"))
+        self.assertIn("1 files: 1 checked, 0 not checked", result.stdout.decode("utf-8"))
 
         result = run(good, page)
         self.assertEqual(result.returncode, 1, result.stderr)
@@ -360,6 +368,20 @@ class CommandTest(unittest.TestCase):
         self.assertIn("page.md:4: sequenceDiagram block, not checked", out)
         self.assertIn("page.md:11: 1 boxes, 0 lines, 2 findings", out)
         self.assertIn("page.md:17: G0 error:", out)
+        self.assertIn("2 files: 1 checked, 1 not checked", out)
+
+        result = run(good, svg, plain, sequence)
+        self.assertEqual(result.returncode, 0)
+        out = result.stdout.decode("utf-8")
+        self.assertIn("figure.svg: not checked: an SVG figure; check its spec with form-figure.py --check or concept-figure.py --check", out)
+        self.assertIn("plain.md: not checked: no Mermaid block", out)
+        self.assertIn("sequence.mmd:1: sequenceDiagram block, not checked", out)
+        self.assertIn("4 files: 1 checked, 3 not checked", out)
+        self.assertEqual(run("--require-check", good).returncode, 0)
+        self.assertEqual(run("--require-check", svg).returncode, 1)
+        self.assertEqual(run("--require-check", plain).returncode, 1)
+        self.assertEqual(run("--require-check", sequence).returncode, 1)
+        self.assertEqual(run("--require-check", self.base / "missing.svg").returncode, 2)
 
         result = run("-", stdin="﻿".encode("utf-8") + example().encode("utf-8"),
                      environment={key: value for key, value in os.environ.items() if key != "PYTHONIOENCODING"})
