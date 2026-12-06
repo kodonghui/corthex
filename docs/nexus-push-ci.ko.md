@@ -5,14 +5,14 @@
 세션 환경 변수에 다음 값을 설정한 뒤 설치된 허브의 `hub.py setup-ci PROJECT`를 사용합니다.
 
 - `CORTHEX_NEXUS_URL`: 기존 NEXUS의 비루프백 HTTPS origin입니다.
-- `CORTHEX_NEXUS_CLIENT_ID`: Cloudflare Access 서비스 클라이언트 ID입니다.
+- `CORTHEX_NEXUS_CLIENT_ID`: NEXUS가 발급한 에이전트 클라이언트 ID(또는 v2의 Cloudflare Access 서비스 클라이언트 ID)입니다.
 - `CORTHEX_NEXUS_CLIENT_SECRET`: 대응하는 서비스 시크릿입니다.
 
 명시적인 명령은 `gh secret set`의 표준 입력으로 암호화된 레포 Actions 시크릿을 설정합니다. 값은 출력하거나 인수에 넣거나 로컬에 저장하지 않습니다. 프로젝트의 GitHub 원격 주소로 레포를 확인하므로 프로젝트 ID `marong`을 레포 `marong2`에 연결할 수 있습니다. `gh`가 없거나 로그인하지 않았으면 한 줄로 알리고 건너뜁니다. GitHub 권한·전송 실패는 원본 CLI 출력을 노출하지 않고 보고합니다.
 
 기존 default branch 워크플로는 유지합니다. 워크플로가 없으면 액션·허브 고정 커밋, 읽기 권한, 전체 프로젝트 이력, 순차 실행을 사용하는 재사용 가능한 PR 하나를 엽니다. 명령이 PR을 병합하거나 로컬 작업 디렉터리를 변경하지 않습니다. `setup-ci PROJECT --dry-run`은 시크릿 설정·PR 생성 없이 미리 확인합니다. 성공한 `push PROJECT --first`는 업로드 뒤 이 설정을 자동 실행하지만 최초 업로드 동의는 여전히 필요하며, 설정 실패가 업로드를 반복하거나 취소하지 않습니다. 실제 업로드 주소가 환경 변수의 `CORTHEX_NEXUS_URL`과 다르면 시크릿을 쓰기 전에 자동 설정을 건너뛰고 두 주소를 출력하지 않는 한 줄 안내를 남깁니다. 일반 push·dry-run·CI 작업은 시크릿을 설정하지 않습니다.
 
-워크플로가 BUG-006의 헤더 선택 기능이 있는 허브를 사용하고 서버가 Cloudflare Access 뒤의 v2라면, 레포 워크플로의 **Push the snapshot** 단계 환경에 `CORTHEX_NEXUS_AUTH_HEADERS: cf-access`를 추가합니다. 새 CI 실행기에는 로컬 서버 기록이 없습니다. 이 설정은 시크릿이 아니며 `setup-ci`가 설정하거나 기존 워크플로를 변경하지 않습니다. NEXUS v3의 기본값은 `nexus-agent`입니다. 인증이 거부되면 토큰과 Access 설정뿐 아니라 선택된 헤더 쌍도 확인합니다.
+NEXUS v3에서는 BUG-006의 헤더 선택 기능이 있는 허브를 사용하고 헤더를 별도로 설정하지 않습니다. 새 CI 실행기는 기본값인 `nexus-agent`를 사용합니다. Cloudflare Access 뒤의 기존 v2 서버를 대상으로 한다면, 레포 워크플로의 **Push the snapshot** 단계 환경에 `CORTHEX_NEXUS_AUTH_HEADERS: cf-access`를 추가합니다. 새 CI 실행기에는 로컬 서버 기록이 없습니다. 이 설정은 시크릿이 아니며 `setup-ci`가 설정하거나 기존 워크플로를 변경하지 않습니다. 인증이 거부되면 토큰과 Access 설정뿐 아니라 선택된 헤더 쌍도 확인합니다.
 
 ## CI의 새 스냅샷 전송 확인
 

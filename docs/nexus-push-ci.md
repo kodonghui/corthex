@@ -5,14 +5,14 @@ After a commit reaches the default branch, `NEXUS push` runs the immutable compa
 Use the installed hub's `hub.py setup-ci PROJECT` after setting these values in the session environment:
 
 - `CORTHEX_NEXUS_URL`: the existing non-loopback HTTPS NEXUS origin.
-- `CORTHEX_NEXUS_CLIENT_ID`: the Cloudflare Access service client ID.
+- `CORTHEX_NEXUS_CLIENT_ID`: the NEXUS-issued agent client ID (or Cloudflare Access service client ID for v2).
 - `CORTHEX_NEXUS_CLIENT_SECRET`: the matching service secret.
 
 The explicit command configures encrypted repository Actions secrets through `gh secret set` stdin. It never prints the values, puts them in arguments or stores them locally. It resolves the repository from the project's GitHub origin; the project ID `marong` can map to repository `marong2`. If `gh` is missing or not logged in, it skips setup with one line. GitHub permission or transport failures are reported without raw CLI output.
 
 An existing default-branch workflow stays unchanged. A missing workflow gets one reusable PR with immutable action/hub pins, read-only permissions, full project history and serial execution. The command does not merge it or change the local worktree. `setup-ci PROJECT --dry-run` previews without setting secrets or creating a PR. A successful `push PROJECT --first` performs this setup automatically after its upload; it still requires first-upload consent, and a setup failure does not repeat or undo that upload. If the effective upload address differs from the environment's `CORTHEX_NEXUS_URL`, automatic setup skips before any secret write and names the mismatch without printing either address. Ordinary pushes, dry runs and CI jobs do not configure secrets.
 
-When the workflow uses a hub with BUG-006's header selection and the server is v2 behind Cloudflare Access, add `CORTHEX_NEXUS_AUTH_HEADERS: cf-access` to the environment of the **Push the snapshot** step in the repository's workflow. Fresh CI runners have no local server record. This setting is not a secret; `setup-ci` does not set it or change an existing workflow. NEXUS v3 uses `nexus-agent` by default. If authentication is refused, check the selected pair as well as the token and Access configuration.
+For NEXUS v3, use a hub with BUG-006's header selection and leave the header override unset: fresh CI runners default to `nexus-agent`. When targeting a legacy v2 server behind Cloudflare Access instead, add `CORTHEX_NEXUS_AUTH_HEADERS: cf-access` to the environment of the **Push the snapshot** step in the repository's workflow. Fresh CI runners have no local server record. This setting is not a secret; `setup-ci` does not set it or change an existing workflow. If authentication is refused, check the selected pair as well as the token and Access configuration.
 
 ## Verify a new CI delivery
 
