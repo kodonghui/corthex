@@ -408,6 +408,24 @@ class CliTest(unittest.TestCase):
             self.assertIn(b"T1 error", result.stdout)
             self.assertNotIn(private.encode("utf-8"), result.stdout + result.stderr)
 
+    def test_cli_privacy_uses_canonical_paths_and_never_echoes_secrets(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            data = example("route-request")
+            private_key = "private." + "net"
+            private_value = "abc012_" * 6
+            data["stations"][0][private_key] = private_value
+            data["stations"][0]["sub"] = private_value
+            spec = Path(tmp) / "input.json"
+            spec.write_text(json.dumps(data), encoding="utf-8")
+            result = run(spec, "--check")
+            self.assertEqual(result.returncode, 1)
+            output = result.stdout + result.stderr
+            self.assertIn(b"spec.stations[0].sub", output)
+            self.assertIn(b"field name", output)
+            self.assertIn(b"possible token", output)
+            self.assertNotIn(private_key.encode("utf-8"), output)
+            self.assertNotIn(private_value.encode("utf-8"), output)
+
     def test_utf8_output_does_not_depend_on_console_encoding(self):
         with tempfile.TemporaryDirectory() as tmp:
             data = example("route-request")

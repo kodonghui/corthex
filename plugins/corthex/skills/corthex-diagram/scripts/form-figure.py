@@ -150,7 +150,10 @@ def privacy(data, findings):
                 "n", "gate", "note", "counts", "groups", "rows", "writers", "item", "readers",
             }
             for i, (key, item) in enumerate(value.items()):
-                pos = where + ("." + key if key in fields else ".field[{}]".format(i))
+                # Take a recognised name from our schema vocabulary, not
+                # from the input key, even when the strings compare equal.
+                field = next((known for known in fields if known == key), None)
+                pos = where + ("." + field if field is not None else ".field[{}]".format(i))
                 scan(key, pos + " (field name)")
                 scan(item, pos)
         elif isinstance(value, list):
