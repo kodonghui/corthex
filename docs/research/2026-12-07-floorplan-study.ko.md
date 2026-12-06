@@ -19,7 +19,7 @@
 
 - 조사 대상은 `https://github.com/haydenschmitty/floorplan`의 커밋 `94f81b463b7617e06d873ac71323ce71644c8399`이다. 태그 `floorplan--v0.11.0`과 같은 커밋이다.
 - 시험 대상은 공개 저장소 `kodonghui/corthex-nexus`의 커밋 `6032f01ad69942e0e00913dc37bc25bed50ed272`(2026-12-06 18:18 KST)이고, 이 작업공간 밖의 임시 폴더에 받은 사본에서 돌렸다. 가짜 비밀값을 심은 10개 파일짜리 시험용 앱도 따로 만들어 돌렸다.
-- Floorplan 파일 경로는 `skills/floorplan/`을 기준으로 적는다. CORTHEX 파일 경로는 `plugins/`를 기준으로 적는다.
+- Floorplan 파일 경로는 `skills/floorplan/`을 기준으로 적는다. CORTHEX 파일 경로는 `plugins/`를 기준으로 적는다. 스킬 이름으로 시작하는 경로(`corthex-contract/…`, `corthex-screen/…`, `corthex-diagram/…`, `corthex-build/…`)는 `plugins/corthex/skills/`가 기준이고, 한 번 적은 파일은 그다음부터 파일 이름만 적는다.
 - 숫자는 실행한 명령의 출력에서 옮겼다. 근거가 없는 판단은 [추정]으로 표시한다. 시각은 한국 표준시다.
 - 플러그인을 이 세션에 설치하지 않고 Node 스크립트를 직접 실행했다(Node 22.23.4). 설치하면 스킬이 세션의 지시문으로 들어오므로, 읽기 전에는 설치하지 않는 쪽을 골랐다.
 

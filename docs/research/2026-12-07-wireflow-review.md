@@ -376,7 +376,7 @@ flowchart TB
   class FL,SM,SD,RPT,PLAN doc
   class TR store
   class GEN,CHK,WF,TC,PIN,PR proc
-  class WF,PR key
+  class WF,CHK key
   class f04 write
   class f05,f06,f07 read
   class f01,f02,f03,f08,f09,f10,f11,f12 pass
@@ -388,10 +388,10 @@ flowchart TB
 | Cylinder | New intermediate data (the transition list) |
 | Rectangle | An action to build (checks included) |
 | Rounded ends | The end of the flow |
-| Thick red border | The two things to build first |
+| Thick red border | The two things to build first (the first piece in section 8) |
 | Thick orange line / thick blue line / grey line | Write / read / pass on |
 
-Figure 3. A proposal (none of this exists yet). The difference from that tool is that the AI does not write a new flow JSON; the **transition list is drawn from the FL, SCR and screen definitions that already exist**. That keeps one source and keeps the trace IDs connected.
+Figure 3. A proposal (none of this exists yet). The difference from that tool is that the AI does not write a new flow JSON; the **transition list is drawn from the FL, SCR and screen definitions that already exist**. That keeps one source and keeps the trace IDs connected. The thick red border marks what section 8 names as the first piece: the walkable wireframes and the graph check. The [plan document](../external-skills-plan.md) takes the transition list and the graph check as its first pull request candidate and keeps the walkable wireframes as a plan after it.
 
 ## 7. Ideas for use
 

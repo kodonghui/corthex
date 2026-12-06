@@ -19,7 +19,7 @@ Requested 2026-12-07 01:43: "Look into the thing called floor plan too." This pa
 
 - The subject is `https://github.com/haydenschmitty/floorplan` at commit `94f81b463b7617e06d873ac71323ce71644c8399`, the same commit as the tag `floorplan--v0.11.0`.
 - The trial target is the public repository `kodonghui/corthex-nexus` at commit `6032f01ad69942e0e00913dc37bc25bed50ed272` (2026-12-06 18:18 KST), run on a copy cloned into a temporary folder outside this workspace. A throwaway 10-file app with planted fake secrets was also made and run.
-- Floorplan file paths are relative to `skills/floorplan/`. CORTHEX file paths are relative to `plugins/`.
+- Floorplan file paths are relative to `skills/floorplan/`. CORTHEX file paths are relative to `plugins/`. A path that starts with a skill name (`corthex-contract/…`, `corthex-screen/…`, `corthex-diagram/…`, `corthex-build/…`) is relative to `plugins/corthex/skills/`, and a file already cited is named by its file name alone after that.
 - Numbers are copied from the output of the commands that were run. A judgement without evidence is marked [estimate]. Times are Korea Standard Time.
 - The plugin was not installed into this session; the Node scripts were run directly (Node 22.23.4). An installed skill becomes part of the session's instructions, so the choice was not to install before reading it.
 
