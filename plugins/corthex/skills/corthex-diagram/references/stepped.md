@@ -67,7 +67,7 @@ With no step or sheet selector, `-o figure.svg` writes `figure-1.svg`, `figure-2
 | Nodes | Six grammar box kinds, position and size constant |
 | Connections | Inactive light grey lines; active numbered flows in pass, write or read style |
 | Marks | Added (+), removed (−), changed (~), key border, stopped (✕), faded |
-| Zones | Dotted group boundary with label, enclosing only members drawn in this step |
+| Zones | Dotted group boundary with label, enclosing only members drawn in this step and their tags |
 | Metrics | Value chips above the stage, reserved widths throughout |
 | Column | Current step number, kind, title, reason, list of changes |
 | Legend | Same used items along the series, below the stage |
@@ -92,7 +92,7 @@ With no step or sheet selector, `-o figure.svg` writes `figure-1.svg`, `figure-2
 | S14 | warn | Known step kind |
 | S15 | error | Add only absent nodes, remove only present nodes; no conflicting visibility operations |
 | S16 | error | Only declared metrics |
-| S17 | warn | Move label/number fit, line crossing another box, overlapping number pills, tags, group outlines and metrics/legend outside the stage |
+| S17 | warn | Move label/number fit, line crossing another box, overlapping pills or tags, group outline and label fit, and metrics/legend outside the stage |
 | S18 | warn | A step should not repeat the same picture |
 | S19 | warn | Each declared node appears at least once |
 

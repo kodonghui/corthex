@@ -258,6 +258,28 @@ class SpecTest(unittest.TestCase):
         for phrase in ("chip leaves", "encloses a nonmember", "tag leaves"):
             self.assertTrue(any(code == "S17" and phrase in msg for code, _, msg in messages), messages)
 
+    def test_zone_includes_member_tags_and_warns_for_wide_group_label(self):
+        data = small()
+        data["zones"] = [{"label": "Long group title "*20, "nodes": ["a"]}]
+        data["steps"][0]["tags"] = {"a": "Note"}
+        findings, model = figure.evaluate(data)
+        box = model.zone_box(data["zones"][0], 0)
+        self.assertGreater(box[3], model.tag_boxes(0)["a"][3])
+        self.assertTrue(any(code == "S17" and "group label does not fit" in msg
+                            for code, _, msg in findings))
+
+    def test_tag_near_added_box_badge_reports_node_position(self):
+        data = small()
+        data["nodes"][0].update(x=50, y=20)
+        data["nodes"][1].update(x=100, y=0)
+        data["nodes"][2].update(x=50, y=52, kind="proc")
+        data["steps"][1]["tags"] = {"a": "A tag extends across the box"}
+        findings, model = figure.evaluate(data)
+        tag = model.tag_boxes(1)["a"]
+        self.assertFalse(figure.overlap(tag, model.box["c"], 2))
+        self.assertTrue(any(figure.overlap(tag, badge) for badge in model.badge_boxes(1)))
+        self.assertTrue(any(code == "S17" and "nodes[0].tag" in msg for code, _, msg in findings))
+
     def test_first_specific_label_takes_precedence_with_a_warning(self):
         data = small()
         data["steps"][0]["flows"][0].update(label="general", labels=["specific"])

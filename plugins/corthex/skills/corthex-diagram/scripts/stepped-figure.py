@@ -434,9 +434,16 @@ class Model:
 
     def zone_box(self, zone, i):
         drawn = self.states[i]["vis"] | self.states[i]["removed"]
-        boxes = [self.box[n] for n in zone["nodes"] if n in drawn]
+        members = drawn.intersection(zone["nodes"])
+        boxes = [self.box[n] for n in members]
+        boxes += [box for n, box in self.tag_boxes(i).items() if n in members]
         return (min(b[0] for b in boxes)-12, min(b[1] for b in boxes)-24,
                 max(b[2] for b in boxes)+12, max(b[3] for b in boxes)+12)
+
+    def zone_label_box(self, zone, i):
+        box = self.zone_box(zone, i)
+        return (box[0]+6, box[1]+2,
+                box[0]+10+text_width(zone["label"], 12), box[1]+19)
 
     def tag_boxes(self, i):
         result = {}
@@ -447,18 +454,20 @@ class Model:
             result[nid] = (cx-w/2, box[3]+5, cx+w/2, box[3]+25)
         return result
 
+    def badge_boxes(self, i):
+        drawn = self.states[i]["vis"] | self.states[i]["removed"]
+        return [(x-10, y-10, x+10, y+10) for nid in drawn
+                for x, y, _, _ in node_badges(self, i, nid)]
+
     def frame_geometry(self, i):
         state = self.states[i]
         drawn = state["vis"] | state["removed"]
         occupied = [self.box[n] for n in drawn]
-        occupied += [(x-10, y-10, x+10, y+10) for nid in drawn
-                     for x, y, _, _ in node_badges(self, i, nid)]
+        occupied += self.badge_boxes(i)
         occupied += [b for _, b in self.chips]
         for z in state["zones"]:
             zone = self.data["zones"][z]
-            box = self.zone_box(zone, i)
-            occupied.append((box[0]+6, box[1]+2,
-                             box[0]+10+text_width(zone["label"], 12), box[1]+19))
+            occupied.append(self.zone_label_box(zone, i))
         occupied += list(self.tag_boxes(i).values())
         segments = []
         moves = state["moves"]
@@ -551,20 +560,33 @@ def lint_model(model, out):
         previous = sig
         segments, pills, occupied = model.frame_geometry(i)
         drawn = state["vis"] | state["removed"]
+        zone_rects, zone_labels = [], []
         for z in state["zones"]:
             zone = model.data["zones"][z]
             box = model.zone_box(zone, i)
+            label = model.zone_label_box(zone, i)
+            zone_rects.append(box)
+            zone_labels.append(label)
             if not inside(box, model.sw, model.sh) or any(overlap(box, model.box[n]) for n in drawn-set(zone["nodes"])):
                 finding(out, "S17", where+".zones[{}]".format(z),
                         "group outline leaves the stage or encloses a nonmember", "warn")
+            if not inside(label, model.sw, model.sh) or label[2] > box[2]-4:
+                finding(out, "S17", where+".zones[{}]".format(z),
+                        "group label does not fit its outline; shorten the label or enlarge the group", "warn")
+        zone_edges = []
+        for x, y, r, b in zone_rects:
+            corners = [(x, y), (r, y), (r, b), (x, b), (x, y)]
+            zone_edges.extend(zip(corners, corners[1:]))
         tags = model.tag_boxes(i)
         for nid, box in tags.items():
             if (not inside(box, model.sw, model.sh)
                     or any(overlap(box, model.box[n], 2) for n in drawn-{nid})
                     or any(overlap(box, tag, 2) for n, tag in tags.items() if n != nid)
-                    or any(crosses(s[2], s[3], box, 1) for s in segments)):
-                finding(out, "S17", where+".tags[{}]".format(model.index[nid]),
-                        "tag leaves the stage or overlaps a box, tag or connection", "warn")
+                    or any(overlap(box, other, 2) for other in model.badge_boxes(i)+zone_labels)
+                    or any(crosses(s[2], s[3], box, 1) for s in segments)
+                    or any(crosses(a, b, box, 1) for a, b in zone_edges)):
+                finding(out, "S17", where+".nodes[{}].tag".format(model.index[nid]),
+                        "tag leaves the stage or overlaps another drawing element", "warn")
         for j, (a, b, p, q, _, _, _) in enumerate(segments):
             if any(crosses(p, q, model.box[n], 1) for n in drawn-{a, b}):
                 finding(out, "S17", where, "line {} crosses another box".format(j+1), "warn")
