@@ -23,11 +23,26 @@ The list below is a guide, not a form. Write what the conversation said, mark wh
 - **Choices weighed.** Other directions talked about, and why the user left them.
 - **Open questions.** What the conversation left open or unclear, with the passages that may be a decision or may be talk. 01 takes them up as hotspots.
 
+## How to ask
+
+Use this method to help the user explore the idea, not to turn the conversation into an interview form.
+
+- **Decision tree.** Use the summary's product and users, problem, goals and non-goals, first features and constraints as starting branches. Under each, note the decisions that depend on it. Follow the user's interests; none of these branches is required. Keep a skipped branch as an open question.
+- **Rounds.** Only ask a question once the decisions it depends on have been settled. In writing, put all relevant questions that can be answered independently of one another in one numbered message. Wait for the answers and work out the next round from them. A question that needs an answer from this round waits until a later one. In a voice conversation, ask one question at a time.
+- **Recommendations and answers.** Give a recommended answer for each question, marked as a recommendation, not a decision. When asking several numbered questions, count a decision only for a question whose number the user names. A short answer such as "all fine" answers one question at most, and none if it replies to several; clarify unanswered questions rather than treating them as settled, unless the user leaves them open.
+- **Facts and decisions.** Look up what can be found in the repository, documents or primary sources instead of asking the user for it. Tell the user what you found, and put the findings with their sources in the summary's Evidence, apart from guesses. Use a subagent for research only if the host provides one and the work permits it. Leave decisions to the user, not the research or the AI's recommendations.
+- **Questions better answered by seeing or trying something.** When an answer needs something to look at or try, do not press the user for words alone, as with the appearance or feel of a screen. Keep the question open and name the stage that can settle it, such as "decide from the mockup candidates in stage 09".
+- **Ending the questions.** When there are no more useful questions to ask now, say so and show the remaining open questions, including what was skipped or left to a later stage. The user still ends stage 0 by ending the conversation or saying to go on to 01, even if questions remain. The method adds no checkpoint or required parts.
+
+Keep the existing records: every round, including the AI's recommendations and the user's answers, belongs in the whole transcript. Only the user's deciding words, quoted with their turns, enter the summary's Decisions.
+
+The method draws on [grill-me](https://github.com/mattpocock/skills/blob/c31e1691f9d22911b0819d8bf8e4624fdf190a9f/skills/productivity/grill-me/SKILL.md) and [grilling](https://github.com/mattpocock/skills/blob/c31e1691f9d22911b0819d8bf8e4624fdf190a9f/skills/productivity/grilling/SKILL.md) at commit `c31e1691f9d22911b0819d8bf8e4624fdf190a9f` (2026-12-06, checked 2026-12-06 UTC), MIT ([LICENSE](https://github.com/mattpocock/skills/blob/c31e1691f9d22911b0819d8bf8e4624fdf190a9f/LICENSE), Copyright (c) 2026 Matt Pocock). The method is rewritten for CORTHEX's conversation and records; no upstream skill text or code is bundled.
+
 ## Reading it in 01 and 02
 
 1. The transcript is the source, and the summary is a map to it. Read the transcript, and use the summary to find your way in it.
 2. Where the summary and the transcript differ, follow the transcript. Correct the summary in the records location, refresh its copy and say what you corrected.
-3. Where a passage could be a decision or could be talk, such as an idea raised and dropped, an option weighed or a guess said aloud, ask the user. Quote the passage with its turn, one question each, in one numbered message, with a recommendation where you have one. Until the user answers, it is an open question, and nothing is built on it.
+3. Where a passage could be a decision or could be talk, such as an idea raised and dropped, an option weighed or a guess said aloud, ask the user. Quote the passage with its turn, one question each, using the rounds in How to ask above. Until the user answers, it is an open question, and nothing is built on it.
 4. Name the turns of the transcript as the source of what comes from them: a requirement's source in 02, a context's or a hotspot's in 01.
-5. What the conversation did not cover is a missing input of the stage that needs it, listed as every stage lists one. Ask about it rather than fill it in.
+5. What the conversation did not cover is a missing input of the stage that needs it, listed as every stage lists one. Ask about it rather than fill it in, at the stage that can settle it.
 6. Record that stage 0 has ended with `corthex-record`: the links to the transcript and the summary, the time of the copy, and the user's words to go on, with where they said them.

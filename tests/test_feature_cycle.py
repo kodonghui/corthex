@@ -127,12 +127,63 @@ class StartingConversationTest(unittest.TestCase):
             with self.subTest(gate=gate):
                 self.assertNotIn(gate, self.text)
 
+    def test_question_rounds_follow_decision_dependencies_not_a_required_form(self):
+        how = section(self.text, "## How to ask")
+        for rule in ("product and users, problem, goals and non-goals, first features and constraints",
+                     "note the decisions that depend on it", "none of these branches is required",
+                     "Keep a skipped branch as an open question",
+                     "Only ask a question once the decisions it depends on have been settled",
+                     "all relevant questions that can be answered independently of one another in one numbered message",
+                     "Wait for the answers and work out the next round from them",
+                     "A question that needs an answer from this round waits until a later one",
+                     "In a voice conversation, ask one question at a time",
+                     "marked as a recommendation, not a decision",
+                     "count a decision only for a question whose number the user names",
+                     'A short answer such as "all fine" answers one question at most, and none if it replies to several'):
+            with self.subTest(rule=rule):
+                self.assertIn(rule, how)
+
+    def test_the_ai_finds_facts_and_defers_questions_that_need_later_evidence(self):
+        how = section(self.text, "## How to ask")
+        for rule in ("Look up what can be found in the repository, documents or primary sources instead of asking the user",
+                     "put the findings with their sources in the summary's Evidence, apart from guesses",
+                     "only if the host provides one and the work permits it",
+                     "Leave decisions to the user",
+                     "Keep the question open and name the stage that can settle it",
+                     "decide from the mockup candidates in stage 09"):
+            with self.subTest(rule=rule):
+                self.assertIn(rule, how)
+
+    def test_questions_end_without_an_extra_gate_and_keep_the_existing_records(self):
+        how = section(self.text, "## How to ask")
+        for rule in ("When there are no more useful questions to ask now, say so and show the remaining open questions",
+                     "The user still ends stage 0 by ending the conversation or saying to go on to 01, even if questions remain",
+                     "The method adds no checkpoint or required parts",
+                     "every round, including the AI's recommendations and the user's answers, belongs in the whole transcript",
+                     "Only the user's deciding words, quoted with their turns, enter the summary's Decisions"):
+            with self.subTest(rule=rule):
+                self.assertIn(rule, how)
+
+    def test_domain_preparation_and_hotspots_use_the_question_method(self):
+        domain = read_text(SKILLS / "corthex-discover" / "references" / "01-domain.md")
+        steps = section(domain, "## Steps")
+        prepare = next(line for line in steps.splitlines() if line.startswith("- **Step 0 "))
+        hotspots = next(line for line in steps.splitlines() if line.startswith("- **Step 4 "))
+        for step in (prepare, hotspots):
+            with self.subTest(step=step.split("**")[1]):
+                self.assertIn('"How to ask" section of the `corthex` skill\'s starting conversation reference', step)
+        self.assertIn("Even without a stage 0 transcript", prepare)
+        self.assertIn("one question per hotspot", hotspots)
+        self.assertIn("the stage that can settle it where it needs later work", hotspots)
+        self.assertIn("Mark them; do not solve them now", hotspots)
+        self.assertIn("keeping the question limits, owners and timing of this stage's checkpoints; do not add or bypass a checkpoint", hotspots)
+
     def test_01_and_02_follow_the_transcript_and_ask_about_unclear_passages(self):
         reading = section(self.text, "## Reading it in 01 and 02")
         for rule in ("The transcript is the source, and the summary is a map to it",
                      "Where the summary and the transcript differ, follow the transcript",
                      "Where a passage could be a decision or could be talk", "ask the user",
-                     "Quote the passage with its turn, one question each", "nothing is built on it",
+                     "Quote the passage with its turn, one question each, using the rounds in How to ask above", "nothing is built on it",
                      "Ask about it rather than fill it in"):
             with self.subTest(rule=rule):
                 self.assertIn(rule, reading)
