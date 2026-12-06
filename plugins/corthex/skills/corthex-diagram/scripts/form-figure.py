@@ -26,14 +26,14 @@ LINES = {
     "write": ("#e8590c", 3, ""), "read": ("#1971c2", 3, ""),
 }
 CJK = re.compile("[ᄀ-ᇿ぀-ヿ㄰-㆏㐀-鿿가-힣①-⑳]")
-SECRET_RULES = [
-    ("ip", re.compile(r"\b\d{1,3}(?:\.\d{1,3}){3}\b")),
-    ("url", re.compile(r"\b[A-Za-z][A-Za-z0-9+.-]*://[^\s\"')]+")),
-    ("email", re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+")),
-    ("home", re.compile(r"(?:/home/|/Users/|[A-Z]:[\\/]Users[\\/])[^\s\"']+", re.I)),
-    ("token", re.compile(r"\b[A-Za-z0-9_-]{32,}\b")),
-    ("host", re.compile(r"\b[\w-]+(?:\.[\w-]+)*\.(?:net|com|io|dev|app)\b", re.I)),
-]
+SECRET_RULES = {
+    "ip": re.compile(r"\b\d{1,3}(?:\.\d{1,3}){3}\b"),
+    "url": re.compile(r"\b[A-Za-z][A-Za-z0-9+.-]*://[^\s\"')]+"),
+    "email": re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+"),
+    "home": re.compile(r"(?:/home/|/Users/|[A-Z]:[\\/]Users[\\/])[^\s\"']+", re.I),
+    "token": re.compile(r"\b[A-Za-z0-9_-]{32,}\b"),
+    "host": re.compile(r"\b[\w-]+(?:\.[\w-]+)*\.(?:net|com|io|dev|app)\b", re.I),
+}
 EVIDENCE = {"document": ("from a document", "문서 기준"),
             "assumed": ("assumed", "추정")}
 
@@ -127,7 +127,10 @@ def privacy(data, findings):
 
     def scan(value, where):
         if isinstance(value, str):
-            for name, pattern in SECRET_RULES:
+            # Diagnostic categories are fixed public labels. The matching
+            # table and match objects only decide whether to report one.
+            for name in ("ip", "url", "email", "home", "token", "host"):
+                pattern = SECRET_RULES[name]
                 if name == "host" and value in public and pattern.fullmatch(value):
                     continue
                 if pattern.search(value):
