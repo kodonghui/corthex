@@ -138,18 +138,26 @@ class StartingConversationTest(unittest.TestCase):
                      "A question that needs an answer from this round waits until a later one",
                      "In a voice conversation, ask one question at a time",
                      "marked as a recommendation, not a decision",
+                     "When asking several numbered questions in conversation",
                      "count a decision only for a question whose number the user names",
+                     'a named range, such as "1 to 3", identifies every number in it',
                      'A short answer such as "all fine" answers one question at most, and none if it replies to several',
                      "quote the user's words beside the matching question numbers",
                      "instead of repeating the questions",
-                     "Keep them open until the user names the numbers"):
+                     "Keep them open until the user names the numbers",
+                     "in 01, a person's answer on the board still counts as its checkpoint procedure says",
+                     "Do not keep asking in stage 0 about questions the user leaves open",
+                     "A later stage asks again when it needs that input"):
             with self.subTest(rule=rule):
                 self.assertIn(rule, how)
 
     def test_the_ai_finds_facts_and_defers_questions_that_need_later_evidence(self):
         how = section(self.text, "## How to ask")
-        for rule in ("Look up what can be found in the repository, documents or primary sources instead of asking the user",
-                     "put the findings with their sources in the summary's Evidence, apart from guesses",
+        for rule in ("The intended purpose, users and goals of the product come from the user's words, not from what already exists in code or documents",
+                     "For facts, look up what can be found in the repository, documents or primary sources instead of asking the user",
+                     "keeping stage 01's rule about when to read existing code and documents",
+                     "In stage 0, put the findings with their sources in the summary's Evidence, apart from guesses",
+                     "in 01, cite them on the board as the domain reference says",
                      "only if the host provides one and the work permits it",
                      "Leave decisions to the user",
                      "Keep the question open and name the stage that can settle it",
@@ -180,12 +188,13 @@ class StartingConversationTest(unittest.TestCase):
         existing = prepare.index("Only then read the existing code and documents")
         self.assertLess(purpose, existing)
         self.assertIn("do not use the existing code or documents to answer that question", prepare)
-        self.assertIn("at checkpoint 1 ask only questions whose dependencies are settled, within its question limits", prepare)
-        self.assertIn("Keep the dependent questions open for a later round or checkpoint", prepare)
+        self.assertIn("At the chosen way of working's first checkpoint (checkpoint 1 by default), ask only questions whose dependencies are settled, within its question limits", prepare)
+        self.assertIn("Keep the dependent checkpoint questions open for a later scheduled checkpoint", prepare)
+        self.assertIn("do not add or move a checkpoint", prepare)
         self.assertIn("one question per hotspot", hotspots)
         self.assertIn("the stage that can settle it where it needs later work", hotspots)
         self.assertIn("Mark them; do not solve them now", hotspots)
-        self.assertIn("keeping the question limits, owners and timing of this stage's checkpoints; do not add or bypass a checkpoint", hotspots)
+        self.assertIn("keeping the question limits, owners and timing of this stage's checkpoints and its rule for answers on the board; do not add or bypass a checkpoint", hotspots)
 
     def test_01_and_02_follow_the_transcript_and_ask_about_unclear_passages(self):
         reading = section(self.text, "## Reading it in 01 and 02")
@@ -193,6 +202,7 @@ class StartingConversationTest(unittest.TestCase):
                      "Where the summary and the transcript differ, follow the transcript",
                      "Where a passage could be a decision or could be talk", "ask the user",
                      "Quote the passage with its turn, one question each, using the rounds in How to ask above", "nothing is built on it",
+                     "Keep the stage's own checkpoint timing, owner and question limits; the rounds do not change those",
                      "Look up facts as How to ask says", "ask about it rather than fill it in", "the stage that needs an input asks for it now, before relying on it",
                      "Only defer questions that need later work to answer, naming that stage",
                      "do not treat a deferred question as a settled input"):
