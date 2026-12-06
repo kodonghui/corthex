@@ -33,6 +33,28 @@ class GuardTest(unittest.TestCase):
         self.assertEqual(data['nexus']['push'], ['a', 'b'])
         self.assertIn(before, [p.read_text() for p in self.profile.parent.glob('profile.json.*.bak')])
 
+    def test_device_hosts_merge_without_exposing_aliases(self):
+        before = self.profile.read_text()
+        result = self.run_guard('set', 'device_hosts', '{"android":"local","ios":"private-mac"}')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertNotIn('private-mac', result.stdout)
+        result = self.run_guard('set', 'device_hosts.android', '"private-linux"')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertNotIn('private-linux', result.stdout)
+        data = json.loads(self.profile.read_text())
+        self.assertEqual(data.pop('device_hosts'), {'android': 'private-linux', 'ios': 'private-mac'})
+        self.assertEqual(data, json.loads(before))
+        self.assertIn(before, [p.read_text() for p in self.profile.parent.glob('profile.json.*.bak')])
+
+    def test_invalid_device_hosts_are_rejected_without_rewrite(self):
+        before = self.profile.read_bytes()
+        for value in (None, [], {'ios': '-o'}, {'android': 'host; command'},
+                      {'ios': {'password': 'private'}}, {'other': 'local'}, {'ios': ''}):
+            result = self.run_guard('set', 'device_hosts', json.dumps(value))
+            self.assertNotEqual(result.returncode, 0)
+            self.assertEqual(self.profile.read_bytes(), before)
+            self.assertNotIn('private', result.stderr)
+
     def test_protected_reductions(self):
         for args in [('set', 'nexus.push', '["a"]'), ('set', 'ask_before', '["deploys"]'), ('set', 'nexus.url', '"v2"'), ('project', 'remove', 'a')]:
             self.assertNotEqual(self.run_guard(*args).returncode, 0, args)

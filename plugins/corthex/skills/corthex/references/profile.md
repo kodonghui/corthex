@@ -19,8 +19,11 @@ Claude Code and Codex read the same file. The file never holds secrets.
 | `checkpoints` | object | unset | Who answers each stage's human checkpoint: `user`, the stage keys that the user answers in person; `delegate`, who answers the others; and `decision`, the record of the user's own words that set this. Unset, or in any other form, the user answers every checkpoint. See Delegating checkpoints below |
 | `ask_before` | array of strings | the list in the example | Kinds of actions to ask about first, in addition to anything that cannot be undone. A project's own valid `ask_before` replaces this list for that project |
 | `nexus` | object | unset | Settings of the optional `corthex-nexus` plugin: `url`, the address of your own NEXUS server, and `push`, the projects that may be sent there. With a `url`, NEXUS is the default human view of the projects on it, and the entry skill asks once for each new project whether to put it there. Optional `auth_headers` selects `cf-access` or `nexus-agent`; `CORTHEX_NEXUS_AUTH_HEADERS` overrides it. The service token stays in environment variables |
+| `device_hosts` | object | unset | Hosts for stage 12's on-demand device pool: optional `android` and `ios` strings, each `local` for this machine or a configured SSH alias for the device host. No other keys. This setting tells the agent where to ask for devices, not permission to use another person's device, a production target or an occupied host |
 
 Unknown fields are kept and ignored, so a newer version can add fields without breaking an older one.
+
+For mobile QA, put the actual device hosts only in the private profile. For example, `"device_hosts": {"android": "android-qa", "ios": "ios-qa"}` names two illustrative SSH aliases. An alias must start with an ASCII letter or digit and contain only letters, digits, periods, underscores or hyphens. Use `local` only in a profile for that execution host. Keep addresses, SSH accounts, jump hosts and key paths in private SSH configuration, never in a product runbook or the public plugin. If the field is missing, invalid or a named alias is not configured, ask before choosing a host. Update it with `settings.py set device_hosts JSON_OBJECT` or set just one platform with `settings.py set device_hosts.android JSON_STRING`. Do not copy this setting into public records; a command report hides its values.
 
 Aside's agent may sign in to the sites a task needs, and sign up for the accounts it needs, through Aside Vault without asking first, as [computer-and-web.md](computer-and-web.md) says. Add `sign-ins` or `sign-ups` to `ask_before` to be asked first instead.
 
@@ -33,6 +36,7 @@ The same file is in this skill's folder at `assets/profile.example.json`:
   "address_as": "사용자님",
   "language": "ko",
   "records": { "default": "notion", "hub": "<link to your records database or folder>" },
+  "device_hosts": {},
   "ask_before": ["external messages", "deploys", "payments", "deletions", "publishing"]
 }
 ```

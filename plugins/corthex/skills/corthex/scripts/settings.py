@@ -365,6 +365,16 @@ def run(args, folder):
         value = new['ask_before']
         if not isinstance(value, list) or any(not isinstance(item, str) or not item.strip() for item in value):
             raise ValueError('ask_before must be a list of nonempty strings')
+    if path.name == 'profile.json' and 'device_hosts' in new and (
+        'device_hosts' not in old or old['device_hosts'] != new['device_hosts']
+    ):
+        hosts = new['device_hosts']
+        if not isinstance(hosts, dict) or any(
+            key not in ('android', 'ios') or not isinstance(alias, str)
+            or not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9._-]*', alias)
+            for key, alias in hosts.items()
+        ):
+            raise ValueError('device_hosts must contain only android and ios SSH aliases or local')
     old_push, new_push = get(old, 'nexus', 'push'), get(new, 'nexus', 'push')
     if old_push != new_push and new_push is not None:
         if not isinstance(new_push, list) or any(not isinstance(item, str) or not item.strip() for item in new_push):
