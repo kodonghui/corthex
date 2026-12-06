@@ -44,12 +44,18 @@ class DevicePlanTest(unittest.TestCase):
     def test_idle_devices_do_not_get_workers(self):
         self.assertEqual(len(split_tc.split_cases([row(1)], ["one", "two"])), 1)
 
+    def test_custom_trace_prefixes_and_digit_counts_are_preserved(self):
+        cases = [dict(row(1), id="QA-01"), dict(row(2), id="AUTH2-0002")]
+        plan = split_tc.split_cases(cases, ["one", "two"])
+        self.assertEqual([e["cases"][0]["id"] for e in plan], ["QA-01", "AUTH2-0002"])
+
     def test_invalid_inputs_do_not_create_assignments(self):
         for cases, devices in [
             ([], ["one"]), ([row(1)], []), ([row(1)], ["one", "one"]),
             ([row(1)], ["--option"]), ([row(1), row(1)], ["one"]),
             ([{"id": "TC-001"}], ["one"]), ([dict(row(1), expected=" ")], ["one"]),
-            ([dict(row(1), setup=42)], ["one"]),
+            ([dict(row(1), setup=42)], ["one"]), ([dict(row(1), id="TC-١")], ["one"]),
+            ([dict(row(1), id="../TC-001")], ["one"]),
         ]:
             with self.subTest(cases=cases, devices=devices):
                 with self.assertRaises(ValueError):
@@ -65,6 +71,10 @@ class DevicePlanTest(unittest.TestCase):
             self.assertEqual(completed.returncode, 0, completed.stderr)
             self.assertEqual(len(json.loads(completed.stdout)[0]["cases"]), 2)
             self.assertEqual(path.read_text(encoding="utf-8"), original)
+            path.write_text(original, encoding="utf-8-sig")
+            with_bom = subprocess.run(command, capture_output=True, text=True)
+            self.assertEqual(with_bom.returncode, 0, with_bom.stderr)
+            self.assertEqual(json.loads(with_bom.stdout), json.loads(completed.stdout))
             path.write_text('[{"id":"private","id":"duplicate"}]', encoding="utf-8")
             completed = subprocess.run(command, capture_output=True, text=True)
             self.assertEqual(completed.returncode, 2)

@@ -37,7 +37,8 @@ def split_cases(rows, devices):
             for key in REQUIRED
         ):
             raise ValueError("each row needs nonempty id, case, steps and expected text")
-        if not re.fullmatch(r"TC-\d+", row["id"]) or row["id"] in seen:
+        # Projects may choose their own trace prefixes and digit counts.
+        if not re.fullmatch(r"[A-Z][A-Z0-9]*-[0-9]+", row["id"]) or row["id"] in seen:
             raise ValueError("TC IDs must be valid and unique within this environment")
         seen.add(row["id"])
         if any(key in row and not isinstance(row[key], str) for key in OPTIONAL):
@@ -54,7 +55,7 @@ def main():
     parser.add_argument("--device", action="append", required=True, help="reserved serial or UUID")
     args = parser.parse_args()
     try:
-        rows = json.loads(args.cases.read_text(encoding="utf-8"), object_pairs_hook=unique_object)
+        rows = json.loads(args.cases.read_text(encoding="utf-8-sig"), object_pairs_hook=unique_object)
         plan = split_cases(rows, args.device)
     except (OSError, UnicodeError, ValueError):
         # Do not repeat arbitrary input (a case, path or device ID) in an error.
