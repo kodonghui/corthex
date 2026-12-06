@@ -560,6 +560,8 @@ def lint_model(model, out):
         previous = sig
         segments, pills, occupied = model.frame_geometry(i)
         drawn = state["vis"] | state["removed"]
+        tags = model.tag_boxes(i)
+        badges = model.badge_boxes(i)
         zone_rects, zone_labels = [], []
         for z in state["zones"]:
             zone = model.data["zones"][z]
@@ -567,26 +569,29 @@ def lint_model(model, out):
             label = model.zone_label_box(zone, i)
             zone_rects.append(box)
             zone_labels.append(label)
-            if not inside(box, model.sw, model.sh) or any(overlap(box, model.box[n]) for n in drawn-set(zone["nodes"])):
+            nonmembers = drawn-set(zone["nodes"])
+            if (not inside(box, model.sw, model.sh)
+                    or any(overlap(box, model.box[n]) for n in nonmembers)
+                    or any(overlap(box, tag) for n, tag in tags.items() if n in nonmembers)):
                 finding(out, "S17", where+".zones[{}]".format(z),
                         "group outline leaves the stage or encloses a nonmember", "warn")
-            if not inside(label, model.sw, model.sh) or label[2] > box[2]-4:
+            if (not inside(label, model.sw, model.sh) or label[2] > box[2]-4
+                    or any(overlap(label, badge) for badge in badges)):
                 finding(out, "S17", where+".zones[{}]".format(z),
                         "group label does not fit its outline; shorten the label or enlarge the group", "warn")
         zone_edges = []
         for x, y, r, b in zone_rects:
             corners = [(x, y), (r, y), (r, b), (x, b), (x, y)]
             zone_edges.extend(zip(corners, corners[1:]))
-        tags = model.tag_boxes(i)
         for nid, box in tags.items():
             if (not inside(box, model.sw, model.sh)
                     or any(overlap(box, model.box[n], 2) for n in drawn-{nid})
                     or any(overlap(box, tag, 2) for n, tag in tags.items() if n != nid)
-                    or any(overlap(box, other, 2) for other in model.badge_boxes(i)+zone_labels)
+                    or any(overlap(box, other, 2) for other in badges+zone_labels)
                     or any(crosses(s[2], s[3], box, 1) for s in segments)
                     or any(crosses(a, b, box, 1) for a, b in zone_edges)):
-                finding(out, "S17", where+".nodes[{}].tag".format(model.index[nid]),
-                        "tag leaves the stage or overlaps another drawing element", "warn")
+                finding(out, "S17", where+".tags",
+                        "tag for nodes[{}] leaves the stage or overlaps another drawing element".format(model.index[nid]), "warn")
         for j, (a, b, p, q, _, _, _) in enumerate(segments):
             if any(crosses(p, q, model.box[n], 1) for n in drawn-{a, b}):
                 finding(out, "S17", where, "line {} crosses another box".format(j+1), "warn")

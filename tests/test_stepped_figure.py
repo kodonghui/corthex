@@ -255,7 +255,7 @@ class SpecTest(unittest.TestCase):
         data["steps"][0]["metrics"] = {"count": "Long value "*40}
         data["steps"][0]["tags"] = {"b": "Long tag "*50}
         messages = figure.check(data)
-        for phrase in ("chip leaves", "encloses a nonmember", "tag leaves"):
+        for phrase in ("chip leaves", "encloses a nonmember", "leaves the stage or overlaps another drawing element"):
             self.assertTrue(any(code == "S17" and phrase in msg for code, _, msg in messages), messages)
 
     def test_zone_includes_member_tags_and_warns_for_wide_group_label(self):
@@ -265,6 +265,30 @@ class SpecTest(unittest.TestCase):
         findings, model = figure.evaluate(data)
         box = model.zone_box(data["zones"][0], 0)
         self.assertGreater(box[3], model.tag_boxes(0)["a"][3])
+        self.assertTrue(any(code == "S17" and "group label does not fit" in msg
+                            for code, _, msg in findings))
+
+    def test_zone_warns_for_nonmember_tag_even_when_box_is_outside(self):
+        data = small()
+        data["nodes"][0].update(x=50, y=50)
+        data["nodes"][1].update(x=50, y=15)
+        data["zones"] = [{"label": "Zone", "nodes": ["a"]}]
+        data["steps"][0]["tags"] = {"b": "B note"}
+        findings, model = figure.evaluate(data)
+        box = model.zone_box(data["zones"][0], 0)
+        self.assertFalse(figure.overlap(box, model.box["b"]))
+        self.assertTrue(figure.overlap(box, model.tag_boxes(0)["b"]))
+        self.assertTrue(any(code == "S17" and "step 1.zones[0]" in msg
+                            and "encloses a nonmember" in msg for code, _, msg in findings))
+
+    def test_group_label_warns_if_it_overlaps_a_badge_inside_the_outline(self):
+        data = small()
+        data["zones"] = [{"label": "A"*14, "nodes": ["c"]}]
+        findings, model = figure.evaluate(data)
+        zone = data["zones"][0]
+        label = model.zone_label_box(zone, 1)
+        self.assertLessEqual(label[2], model.zone_box(zone, 1)[2]-4)
+        self.assertTrue(any(figure.overlap(label, badge) for badge in model.badge_boxes(1)))
         self.assertTrue(any(code == "S17" and "group label does not fit" in msg
                             for code, _, msg in findings))
 
@@ -278,7 +302,7 @@ class SpecTest(unittest.TestCase):
         tag = model.tag_boxes(1)["a"]
         self.assertFalse(figure.overlap(tag, model.box["c"], 2))
         self.assertTrue(any(figure.overlap(tag, badge) for badge in model.badge_boxes(1)))
-        self.assertTrue(any(code == "S17" and "nodes[0].tag" in msg for code, _, msg in findings))
+        self.assertTrue(any(code == "S17" and "step 2.tags: tag for nodes[0]" in msg for code, _, msg in findings))
 
     def test_first_specific_label_takes_precedence_with_a_warning(self):
         data = small()
