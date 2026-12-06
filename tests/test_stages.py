@@ -478,6 +478,8 @@ class CaseKindsTest(unittest.TestCase):
         device = read_text(build / "device-agents.md")
         self.assertIn("[on-demand device pool](device-agents.md)", section(qa, "## Steps"))
         for rule in ("device_hosts.android", "Start one.", "try/finally", "trap",
+                     "check-device-hosts android", "read_device_hosts(path, platforms)",
+                     "Treat any nonzero exit as blocked",
                      "partially booted device", "measured cores per pair",
                      "measured memory per pair", "measured disk per pair",
                      "adb devices -l", "pgrep -af qemu", "xcrun simctl list devices booted",

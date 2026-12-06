@@ -54,6 +54,55 @@ def lost(old, new):
     return profile_guard.reduction(old, new)
 
 
+def validate_device_hosts(hosts, *, legacy_restore=False):
+    """Validate alias-only settings without resolving hosts or repeating values."""
+    # Restoring a previous profile may need to recover its other settings even
+    # when its old host alias is no longer allowed for a device launch.
+    pattern = r'[A-Za-z0-9][A-Za-z0-9._-]*' if legacy_restore else r'[A-Za-z][A-Za-z0-9_-]*'
+    reserved = ('local',) if legacy_restore else ('local', 'localhost')
+
+    def valid_alias(alias):
+        return isinstance(alias, str) and bool(re.fullmatch(pattern, alias))
+
+    def valid_host(host):
+        if valid_alias(host):
+            return host == 'local' or host.lower() not in reserved
+        return (
+            isinstance(host, dict) and set(host) == {'ssh_alias', 'jump_alias'}
+            and all(valid_alias(alias) and alias.lower() not in reserved for alias in host.values())
+        )
+
+    if not isinstance(hosts, dict) or any(
+        key not in ('android', 'ios') or not valid_host(host)
+        for key, host in hosts.items()
+    ):
+        raise ValueError('device_hosts must contain only android and ios: local, SSH alias, or ssh_alias and jump_alias')
+
+
+def read_device_hosts(path, platforms):
+    """Read and validate the exact profile values a device runner may use."""
+    platforms = tuple(platforms)
+    if not platforms or len(set(platforms)) != len(platforms) or any(
+        platform not in ('android', 'ios') for platform in platforms
+    ):
+        raise ValueError('request android, ios, or both once')
+    path = Path(path)
+    try:
+        if path.is_symlink():
+            raise ValueError('symlink')
+        state = profile_guard.read(path)
+        profile = state.get('value')
+    except (OSError, ValueError, RecursionError):
+        profile = None
+    if not isinstance(profile, dict):
+        raise ValueError('device profile is unavailable or invalid; do not start devices')
+    hosts = profile.get('device_hosts', {})
+    validate_device_hosts(hosts)
+    if any(platform not in hosts for platform in platforms):
+        raise ValueError('a requested device host is not configured; do not start devices')
+    return {platform: copy.deepcopy(hosts[platform]) for platform in platforms}
+
+
 def report_value(field, value):
     """Report useful changes without echoing unknown fields or URL credentials."""
     if value is None: return None
@@ -154,6 +203,8 @@ def main():
     unset = sub.add_parser('unset', help='remove a profile field'); unset.add_argument('key')
     pu = sub.add_parser('project-unset', help='remove a field from one project'); pu.add_argument('name'); pu.add_argument('key')
     sub.add_parser('check', help='show external changes and their digest')
+    device_check = sub.add_parser('check-device-hosts', help='validate device host settings read-only')
+    device_check.add_argument('platforms', nargs='+', choices=['android', 'ios'])
     accept = sub.add_parser('accept-external', help='accept reviewed external changes as the new baseline')
     accept.add_argument('digest', help='digest from check or session warning')
     restore = sub.add_parser('restore', help='restore a last-seen settings file'); restore.add_argument('target', choices=['profile', 'projects']); restore.add_argument('digest')
@@ -162,6 +213,11 @@ def main():
     folder = Path.home() / '.corthex'
     if args.command == 'check':
         print(profile_guard.observe(folder) or 'No external changes')
+        return
+    if args.command == 'check-device-hosts':
+        hosts = read_device_hosts(folder / 'profile.json', args.platforms)
+        # Only platform names, never private host aliases or routes.
+        print(json.dumps({'device_hosts_valid': list(hosts)}))
         return
     folder.mkdir(mode=0o700, parents=True, exist_ok=True)
     lock = folder / 'profile-guard.lock'
@@ -368,23 +424,7 @@ def run(args, folder):
     if path.name == 'profile.json' and 'device_hosts' in new and (
         'device_hosts' not in old or old['device_hosts'] != new['device_hosts']
     ):
-        hosts = new['device_hosts']
-        def valid_alias(alias):
-            return isinstance(alias, str) and bool(re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9._-]*', alias))
-
-        def valid_host(host):
-            if valid_alias(host):
-                return host == 'local' or host.lower() != 'local'
-            return (
-                isinstance(host, dict) and set(host) == {'ssh_alias', 'jump_alias'}
-                and all(valid_alias(alias) and alias.lower() != 'local' for alias in host.values())
-            )
-
-        if not isinstance(hosts, dict) or any(
-            key not in ('android', 'ios') or not valid_host(host)
-            for key, host in hosts.items()
-        ):
-            raise ValueError('device_hosts must contain only android and ios: local, SSH alias, or ssh_alias and jump_alias')
+        validate_device_hosts(new['device_hosts'], legacy_restore=args.command == 'restore')
     old_push, new_push = get(old, 'nexus', 'push'), get(new, 'nexus', 'push')
     if old_push != new_push and new_push is not None:
         if not isinstance(new_push, list) or any(not isinstance(item, str) or not item.strip() for item in new_push):

@@ -51,6 +51,8 @@ class GuardTest(unittest.TestCase):
         for value in (None, [], {'ios': '-o'}, {'android': 'host; command'},
                       {'ios': {'password': 'private'}}, {'other': 'local'}, {'ios': ''},
                       {'ios': 'Local'}, {'android': 'LOCAL'},
+                      {'ios': '127.0.0.1'}, {'ios': '19216801'}, {'ios': 'mac.example.com'},
+                      {'ios': 'localhost'}, {'ios': '[::1]'}, {'ios': 'account@host'},
                       {'ios': {'ssh_alias': 'target'}},
                       {'ios': {'ssh_alias': 'target', 'jump_alias': '-o'}},
                       {'ios': {'ssh_alias': 'local', 'jump_alias': 'gateway'}},
@@ -72,6 +74,47 @@ class GuardTest(unittest.TestCase):
         data = json.loads(self.profile.read_text())
         self.assertEqual(data.pop('device_hosts'), {'android': 'local', 'ios': route})
         self.assertEqual(data, before)
+
+    def test_device_host_read_check_validates_without_writes_or_alias_output(self):
+        data = json.loads(self.profile.read_text())
+        data['device_hosts'] = {'android': 'local', 'ios': {
+            'ssh_alias': 'private-target', 'jump_alias': 'private-gateway'}}
+        self.profile.write_text(json.dumps(data), encoding='utf-8')
+        before = {p.relative_to(self.home): p.read_bytes()
+                  for p in self.home.rglob('*') if p.is_file()}
+        result = self.run_guard('check-device-hosts', 'android', 'ios')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(json.loads(result.stdout), {'device_hosts_valid': ['android', 'ios']})
+        self.assertNotIn('private', result.stdout)
+        after = {p.relative_to(self.home): p.read_bytes()
+                 for p in self.home.rglob('*') if p.is_file()}
+        self.assertEqual(after, before)
+
+    def test_device_host_read_check_rejects_external_invalid_or_missing_values(self):
+        data = json.loads(self.profile.read_text())
+        for value in (None, [], {}, {'android': 'local'}, {'ios': ''}, {'ios': ' '},
+                      {'ios': '-oProxyCommand=private'}, {'ios': '192.0.2.1'},
+                      {'ios': '123456'}, {'ios': 'host.example.com'}, {'ios': 'localhost'},
+                      {'ios': 'account@host'}, {'ios': 'LOCAL'}, {'ios': '/private/path'},
+                      {'ios': {'ssh_alias': 'target', 'jump_alias': '::1'}},
+                      {'ios': {'ssh_alias': 'target'}}, {'ios': 'target', 'other': 'local'}):
+            data['device_hosts'] = value
+            self.profile.write_text(json.dumps(data), encoding='utf-8')
+            before = self.profile.read_bytes()
+            result = self.run_guard('check-device-hosts', 'ios')
+            self.assertNotEqual(result.returncode, 0)
+            self.assertEqual(result.stdout, '')
+            self.assertNotIn('private', result.stderr)
+            self.assertEqual(self.profile.read_bytes(), before)
+        for invalid in (b'not-json', b'{"device_hosts":{"ios":"one","ios":"private"}}'):
+            self.profile.write_bytes(invalid)
+            result = self.run_guard('check-device-hosts', 'ios')
+            self.assertNotEqual(result.returncode, 0)
+            self.assertNotIn('private', result.stderr)
+            self.assertEqual(self.profile.read_bytes(), invalid)
+        self.profile.unlink()
+        self.assertNotEqual(self.run_guard('check-device-hosts', 'ios').returncode, 0)
+        self.assertFalse(self.profile.exists())
 
     def test_protected_reductions(self):
         for args in [('set', 'nexus.push', '["a"]'), ('set', 'ask_before', '["deploys"]'), ('set', 'nexus.url', '"v2"'), ('project', 'remove', 'a')]:
@@ -498,6 +541,36 @@ class ExternalChangeTest(GuardTest):
         result = self.run_guard('--words', 'accept', '--place', 'chat', '--time', 'today', 'accept-external', digest)
         self.assertNotEqual(result.returncode, 0)
         self.assertIn('ask-before-words', result.stderr)
+
+    def test_accepted_external_invalid_device_hosts_still_block_launch_check(self):
+        self.hook()
+        data = json.loads(self.profile.read_text())
+        data['device_hosts'] = {'ios': '-oProxyCommand=private'}
+        self.profile.write_text(json.dumps(data), encoding='utf-8')
+        warning = self.hook()
+        digest = warning.rsplit('digest: ', 1)[1]
+        accepted = self.run_guard('--words', 'accept', '--place', 'chat', '--time', 'today',
+                                  'accept-external', digest)
+        self.assertEqual(accepted.returncode, 0, accepted.stderr)
+        before = self.profile.read_bytes()
+        result = self.run_guard('check-device-hosts', 'ios')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertNotIn('private', result.stderr)
+        self.assertEqual(self.profile.read_bytes(), before)
+
+    def test_restore_legacy_host_does_not_block_other_settings_recovery(self):
+        saved = json.loads(self.profile.read_text())
+        saved['device_hosts'] = {'ios': 'mac.example.com'}
+        self.profile.write_text(json.dumps(saved), encoding='utf-8')
+        self.hook()
+        changed = dict(saved, device_hosts={'ios': '-oProxyCommand=private'}, ask_before=[])
+        self.profile.write_text(json.dumps(changed), encoding='utf-8')
+        digest = self.hook().rsplit('digest: ', 1)[1]
+        restored = self.run_guard('--words', 'restore', '--place', 'chat', '--time', 'today',
+                                  'restore', 'profile', digest)
+        self.assertEqual(restored.returncode, 0, restored.stderr)
+        self.assertEqual(json.loads(self.profile.read_text()), saved)
+        self.assertNotEqual(self.run_guard('check-device-hosts', 'ios').returncode, 0)
 
     def test_restore_repairs_changed_field_type(self):
         self.hook()

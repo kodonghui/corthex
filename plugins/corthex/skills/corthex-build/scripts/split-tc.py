@@ -22,10 +22,19 @@ def unique_object(pairs):
 
 
 def split_cases(rows, devices):
-    if not devices or len(devices) != len(set(devices)) or any(
+    if not devices or any(
         not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._:-]*", device)
         for device in devices
     ):
+        raise ValueError("give distinct reserved device IDs")
+    # Simulator UUIDs are case-insensitive identifiers of the same device.
+    identities = [
+        device.lower() if re.fullmatch(
+            r"[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}", device
+        ) else device
+        for device in devices
+    ]
+    if len(identities) != len(set(identities)):
         raise ValueError("give distinct reserved device IDs")
     if not isinstance(rows, list) or not rows:
         raise ValueError("give a nonempty JSON array of TC rows")

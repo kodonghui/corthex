@@ -44,6 +44,11 @@ class DevicePlanTest(unittest.TestCase):
     def test_idle_devices_do_not_get_workers(self):
         self.assertEqual(len(split_tc.split_cases([row(1)], ["one", "two"])), 1)
 
+    def test_same_simulator_uuid_in_different_case_is_not_two_devices(self):
+        simulator = "ABCD1234-ABCD-1234-ABCD-123456789ABC"
+        with self.assertRaises(ValueError):
+            split_tc.split_cases([row(1), row(2)], [simulator, simulator.lower()])
+
     def test_custom_trace_prefixes_and_digit_counts_are_preserved(self):
         cases = [dict(row(1), id="QA-01"), dict(row(2), id="AUTH2-0002")]
         plan = split_tc.split_cases(cases, ["one", "two"])
