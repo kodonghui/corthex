@@ -49,11 +49,28 @@ class GuardTest(unittest.TestCase):
     def test_invalid_device_hosts_are_rejected_without_rewrite(self):
         before = self.profile.read_bytes()
         for value in (None, [], {'ios': '-o'}, {'android': 'host; command'},
-                      {'ios': {'password': 'private'}}, {'other': 'local'}, {'ios': ''}):
+                      {'ios': {'password': 'private'}}, {'other': 'local'}, {'ios': ''},
+                      {'ios': {'ssh_alias': 'target'}},
+                      {'ios': {'ssh_alias': 'target', 'jump_alias': '-o'}},
+                      {'ios': {'ssh_alias': 'local', 'jump_alias': 'gateway'}},
+                      {'ios': {'ssh_alias': 'target', 'jump_alias': 'LOCAL'}},
+                      {'ios': {'ssh_alias': 'target', 'jump_alias': 'gateway', 'password': 'private'}}):
             result = self.run_guard('set', 'device_hosts', json.dumps(value))
             self.assertNotEqual(result.returncode, 0)
             self.assertEqual(self.profile.read_bytes(), before)
             self.assertNotIn('private', result.stderr)
+
+    def test_device_hosts_nested_ssh_aliases_are_private_and_merge(self):
+        before = json.loads(self.profile.read_text())
+        self.assertEqual(self.run_guard('set', 'device_hosts.android', '"local"').returncode, 0)
+        route = {'ssh_alias': 'private-target', 'jump_alias': 'private-gateway'}
+        result = self.run_guard('set', 'device_hosts.ios', json.dumps(route))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertNotIn('private-target', result.stdout)
+        self.assertNotIn('private-gateway', result.stdout)
+        data = json.loads(self.profile.read_text())
+        self.assertEqual(data.pop('device_hosts'), {'android': 'local', 'ios': route})
+        self.assertEqual(data, before)
 
     def test_protected_reductions(self):
         for args in [('set', 'nexus.push', '["a"]'), ('set', 'ask_before', '["deploys"]'), ('set', 'nexus.url', '"v2"'), ('project', 'remove', 'a')]:

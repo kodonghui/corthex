@@ -369,12 +369,22 @@ def run(args, folder):
         'device_hosts' not in old or old['device_hosts'] != new['device_hosts']
     ):
         hosts = new['device_hosts']
+        def valid_alias(alias):
+            return isinstance(alias, str) and bool(re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9._-]*', alias))
+
+        def valid_host(host):
+            if valid_alias(host):
+                return True
+            return (
+                isinstance(host, dict) and set(host) == {'ssh_alias', 'jump_alias'}
+                and all(valid_alias(alias) and alias.lower() != 'local' for alias in host.values())
+            )
+
         if not isinstance(hosts, dict) or any(
-            key not in ('android', 'ios') or not isinstance(alias, str)
-            or not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9._-]*', alias)
-            for key, alias in hosts.items()
+            key not in ('android', 'ios') or not valid_host(host)
+            for key, host in hosts.items()
         ):
-            raise ValueError('device_hosts must contain only android and ios SSH aliases or local')
+            raise ValueError('device_hosts must contain only android and ios: local, SSH alias, or ssh_alias and jump_alias')
     old_push, new_push = get(old, 'nexus', 'push'), get(new, 'nexus', 'push')
     if old_push != new_push and new_push is not None:
         if not isinstance(new_push, list) or any(not isinstance(item, str) or not item.strip() for item in new_push):

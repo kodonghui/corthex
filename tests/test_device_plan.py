@@ -81,3 +81,13 @@ class DevicePlanTest(unittest.TestCase):
             self.assertEqual(completed.stdout, "")
             self.assertNotIn("private", completed.stderr)
             self.assertEqual(list(Path(folder).iterdir()), [path])
+
+    def test_pathologically_deep_json_is_a_clean_rejection(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "cases.json"
+            path.write_text("[" * 10000 + "]" * 10000, encoding="utf-8")
+            command = [sys.executable, str(SCRIPT), str(path), "--device", "sim-1"]
+            completed = subprocess.run(command, capture_output=True, text=True)
+            self.assertEqual(completed.returncode, 2)
+            self.assertEqual(completed.stdout, "")
+            self.assertNotIn("Traceback", completed.stderr)

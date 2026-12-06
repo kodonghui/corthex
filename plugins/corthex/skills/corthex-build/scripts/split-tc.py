@@ -57,7 +57,7 @@ def main():
     try:
         rows = json.loads(args.cases.read_text(encoding="utf-8-sig"), object_pairs_hook=unique_object)
         plan = split_cases(rows, args.device)
-    except (OSError, UnicodeError, ValueError):
+    except (OSError, UnicodeError, ValueError, RecursionError):
         # Do not repeat arbitrary input (a case, path or device ID) in an error.
         parser.exit(2, "Invalid case file or device assignment; see --help.\n")
     # ASCII JSON also works on hosts whose stdout is not configured for UTF-8.
