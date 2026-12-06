@@ -237,7 +237,7 @@ class TemplateTest(HubCase):
         screen = items["SCR-002"]
         self.assertEqual(screen["parent"], "SCR-001")
         self.assertEqual(screen["screen_doc"], "docs/08-screens/SCR-002.md:1")
-        self.assertEqual(screen["states"], ["error", "loading", "permission"])
+        self.assertEqual(screen["states"], ["error", "loading", "normal", "permission", "stale"])
         self.assertEqual(screen.get("status"), "active", "the YAML lifecycle status must not be replaced by a screen-state table header")
         self.assertEqual(items["FL-001"]["where"], "docs/03-user-flow/FL-001.md:1")
 

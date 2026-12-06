@@ -2,7 +2,7 @@
 
 | Slot | This stage |
 | --- | --- |
-| Inputs | The sitemap (SCR), the functional spec (SPEC) and the API contract (API) |
+| Inputs | The sitemap (SCR), user flows (FL), the functional spec (SPEC) and the API contract (API) |
 | Outputs | One screen definition per screen in the stage's `source` folder, by default `docs/08-screens/SCR-001.md`: its purpose, the data it shows and the API it comes from, its states, the state each API response leads to, its actions, what each of its regions does when used, and its rules |
 | Human view | On a project on NEXUS, by default NEXUS's list of the screens and their states, with the wireframes or built screens to press; otherwise by default grayscale wireframes drawn from the screen definitions, as set in `human`. See Wireframes below |
 | Sync | The definition is written or updated before the screen's code changes |
@@ -57,7 +57,7 @@ Give each main task the number of presses it may take from the screen's entry, a
 ## Steps
 
 1. Write the screen's purpose in one sentence, from the flows that pass through it.
-2. List the data it shows and the API operation each piece comes from.
+2. List each piece of data it shows, the API operation and exact schema property path it comes from, and the SPEC rule when applicable. Name derived values and their source fields; do not add storage-only fields to the client.
 3. List the actions, each with its result and its failure.
 4. Describe each state: what the user sees and what they can do, and which responses lead to it, such as `API-002#404`, starting from the defaults above.
 5. Name each region's kind and what it does when used, as Interactions above says.
@@ -113,7 +113,9 @@ Purpose: the customer checks one order and can cancel it while it is unpaid. (FL
 
 | Data | Source |
 | --- | --- |
-| Order items, total, status | API-002 |
+| Order items | API-002#200 `items[]` (SPEC-005) |
+| Total | API-002#200 `total` (SPEC-005) |
+| Status | API-002#200 `status` (SPEC-005) |
 
 | Action | Result | Failure |
 | --- | --- | --- |
@@ -121,9 +123,11 @@ Purpose: the customer checks one order and can cancel it while it is unpaid. (FL
 
 | State | What the user sees and can do | From responses |
 | --- | --- | --- |
+| SCR-002#normal | Items and total; cancel only when unpaid | API-002#200 |
 | SCR-002#loading | Placeholder rows; no actions | |
 | SCR-002#error | "This order no longer exists" and a link to the orders (404); otherwise a message and a retry button | API-002#404, API-002#default |
 | SCR-002#permission | A sign-in prompt, then back here (401); "This order belongs to another account" and a link home (403) | API-002#401, API-002#403 |
+| SCR-002#stale | Reload before trying the action again | API-002#409 |
 
 | Region | Kind | When used |
 | --- | --- | --- |
@@ -131,4 +135,8 @@ Purpose: the customer checks one order and can cancel it while it is unpaid. (FL
 | Receipt | Side panel | From 840 px it pushes the list; under that it covers it over a scrim. Its title and close button stay while it scrolls; Escape closes it |
 
 Main task: cancel an unpaid order, in 2 presses from this screen.
+
+Empty state: not applicable; a successful detail has an order, and a missing order has the error state.
+
+Chosen mockup (stage 09, once approved): [pressable link or export and its revision]
 ```

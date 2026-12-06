@@ -66,6 +66,8 @@ When the request uses a feeling word, show two candidates made of names and numb
 
 **Target size**: WCAG 2.5.8 (AA) sets 24×24 CSS px as the floor, with exceptions such as enough spacing around the target or a link inside a sentence; 2.5.5 (AAA) asks for 44×44. Apple asks for 44×44 pt, and Material for 48×48 dp (about 9 mm) with 8 dp between targets. Aim for the platform's convention.
 
+**Surface separation** [proposal]: choose a border or a surface colour difference to distinguish ordinary cards/rows; don't pile decorative border, different fill, glow and shadow on each repeated item. Reserve elevation/shadow for an actually overlapping layer such as a menu or dialog. A product-specific reason is an exception for review, not a failure of accessibility by itself.
+
 **Alignment by eye**: the eye judges letters and edges, not boxes.
 
 - A line box leaves room below the letters, so capitals beside an icon, in a pill or in a button look low. Centre the capital height instead: `text-box: trim-both cap alphabetic`, where the browser supports it.
@@ -91,6 +93,7 @@ When the request uses a feeling word, show two candidates made of names and numb
 
 ### Korean text
 
+- Start ordinary Korean body text at 16 px (at a 16 px root); use at least 13 px for readable compact labels and small secondary text, and measure after the actual font loads. The 13 px floor is a design default for Korean screens, not a WCAG threshold; [KRDS typography](https://www.krds.go.kr/html/site/style/style_03.html) recommends body sizes of at least 16 px and supplies a 13 px small scale. Do not shrink required content to fit the box.
 - Korean blocks: `word-break: keep-all` with `overflow-wrap: break-word`. Headings `text-wrap: balance`, body `text-wrap: pretty`, code and URLs `overflow-wrap: anywhere`.
 - When a narrow box (a table cell, a badge, a button, a tag) overflows, keep `keep-all`: widen the box, clamp the text, or shorten the copy. Give `nowrap` only to short chunks that must not break.
 - Do not: put `word-break: break-all` on Korean, put `nowrap` on large areas, put `keep-all` on text mixed with Chinese or Japanese, or call it done after looking at one width.
@@ -108,6 +111,8 @@ When the request uses a feeling word, show two candidates made of names and numb
 
 ### Buttons and choices
 
+For web screens, start primary button height at 44 CSS px and secondary at 40 CSS px [proposal]; the hit region must still meet the applicable target-size rule and platform convention. A secondary action is not an excuse to shrink its text or focus area.
+
 | Name | What it is | Instruct like this |
 | --- | --- | --- |
 | Primary, secondary button | The most wanted action is filled; the next one is outlined | "'Pay' primary, 'Add to cart' secondary. One primary per screen" |
@@ -124,6 +129,8 @@ When the request uses a feeling word, show two candidates made of names and numb
 | Switch | Turns something on or off at once | "'Email notifications' switch, applied at once with no save button" |
 
 **Eight states to decide together** for each control: default; hover (none on touch devices); pressed (`:active`, such as `scale(0.97)` over 160 ms); focus (`:focus-visible`, a 2 px outline at 3:1 against the background); disabled (with the reason in words); loading (no second submit); selected; and error (a red border and the cause). Before disabling a control, consider letting it be pressed and saying what is missing [proposal]. These are the states of a control; the states of a whole screen (normal, loading, empty, error, permission, stale) come from its screen definition, stage 08 in CORTHEX.
+
+Unselected does not mean disabled. Keep ordinary text on unselected rows, diagram nodes and tabs at least 4.5:1 against the actual background (large text 3:1); use the selected indicator, not heavy dimming of other items, to signal selection. Check [WCAG text contrast](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html) on both states.
 
 ### Forms
 

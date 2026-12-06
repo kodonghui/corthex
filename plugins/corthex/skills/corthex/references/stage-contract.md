@@ -32,6 +32,8 @@ The human view can change from team to team, but the text source stays in one pl
 | `13-presentation` | Presentation | `corthex-present` | SCENE | `docs/13-presentation/script.md` |
 | `record` | Meetings, decisions, progress | `corthex-record` | DEC | the project's records location |
 
+09's optional policy and vote/coverage records are linked evidence, not changes to its source or IDs.
+
 In the `feature` cycle, 01 and 02 run once, after stage 0's starting conversation, and 03 to 13 once per feature, which is no feature change while it changes no approved item ([feature-cycle.md](feature-cycle.md)).
 
 ## Trace IDs

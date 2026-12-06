@@ -4,12 +4,12 @@ description: CORTHEX stages 10 to 12, building and testing. Use when breaking th
 license: Apache-2.0
 metadata:
   author: kodonghui
-  version: "0.18.0"
+  version: "0.19.0"
 ---
 
 # Building and testing
 
-This skill covers three stages. Each stage's contract, steps, checks and output template are in its reference file. Read only the file for the stage at hand. How to keep the tasks on GitHub Projects or in a Notion database is in [references/task-board.md](references/task-board.md).
+Read the current stage reference and its actual product Inputs, not other stages' procedural references. For tasks in GitHub Projects or Notion use [references/task-board.md](references/task-board.md).
 
 | Key | Stage | Contract |
 | --- | --- | --- |

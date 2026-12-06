@@ -2,7 +2,7 @@
 
 | Slot | This stage |
 | --- | --- |
-| Inputs | User flows (FL) and the functional spec (SPEC) |
+| Inputs | User flows (FL), the functional spec (SPEC), domain contexts and glossary (CTX, TERM) |
 | Outputs | `sitemap.yaml`, by default `docs/07-sitemap/sitemap.yaml`: the screen tree, one SCR ID per screen with its parent, path, who can see it and the flows that pass through it |
 | Human view | On a project on NEXUS, by default the sitemap that NEXUS draws from the YAML; otherwise by default three views drawn from the YAML: a board, a list and slides, as set in `human`. See Views below |
 | Sync | The YAML is the data and the views are drawn from it, so the default `truth` is `source`. Draw the views again after every change |
@@ -12,7 +12,7 @@
 ## Steps
 
 1. Collect every flow step that shows the user something; each distinct view is a screen candidate.
-2. Merge candidates that are the same screen in different states. States belong to stage 08, not to the sitemap.
+2. Merge candidates that show the same screen with different data or states. An API operation is not a screen; shared controls and the common shell are not pages. States belong to stage 08.
 3. Arrange the screens in a tree with paths and access rules.
 4. Add the SCR IDs back to the user flows.
 5. For each screen, name the context and glossary terms of the aggregates/read models it represents in `terms: [CTX-001, TERM-001]`, or `terms: none`. List the part's terms without a screen in `# without a screen: TERM-002`. Keep an intentionally absent screen explicit rather than adding one to clear a check.
@@ -28,6 +28,7 @@
 - Every screen in the YAML appears once in each view.
 - The shell is named, and every active screen wears it or is listed outside it with a reason.
 - Every route the product answers belongs to a screen: once the product is built, compare the YAML's paths and other addresses with the router's own list, and open each one. A route that still wears an older layout is found by opening every route, never by looking at the screens that were just changed. The `corthex-uxui` skill's `scripts/interaction-check.py` compares the shell across the routes of its plan.
+- Count active screen types (SCR), routes, applicable states and distinct API operations separately. At 07 mark states and API coverage not yet defined; at 08 and 09 report their own totals and gaps, never a count of operations as a count of screens.
 
 ## Views
 

@@ -46,6 +46,8 @@ Interaction: what the screen does when it is used. The rules are in [interaction
 | Used by hand | Someone who did not build the screen walks it with a real pointer and keyboard | By hand: interaction.md section 8 |
 | A newcomer's reading | A reader with no knowledge of the product says what the screen is for, where to press first and what each main control does | The label test: interaction.md section 9 |
 
+Record screen critique in this form: **location (screen/state/width) · observation (capture or interaction) · effect on the task · proposed fix**. Add severity P0 (blocks a task or requirement), P1 (material usability problem), or P2 (polish), and distinguish a reproducible defect from a taste preference. Fix blocking defects and recheck; a taste proposal requires a choice, not a claim that the other style is broken.
+
 Text spacing test (1.4.12): paste this into the console and run page-check again. Reloading the page undoes it.
 
 ```js
@@ -191,8 +193,16 @@ Made: [screen or video name, file or address]
 References used: [name, link] · likeness [50]% · what was taken (layout, rhythm, curves)
 Defaults used: widths 390, 768, 1440 + 320, sound −14 LUFS … (the person asking did not set them)
 Check results: page-check at 320, 390, 768, 1440: 0 errors, 2 warnings (reasons) / interaction-check, 6 scenes at 1440 and 390: 0 errors, 1 warning (reason) / flashes at most 1 a second / −14.1 LUFS, −1.6 dBTP
+Code/format evidence: [contract/schema, tokens and static check results]
+Real render review: [widths/states, captures and observations]
+Behaviour evidence: [task/response assertions and observed inputs]
+Automated accessibility evidence: [tool, rules and results; limits of page-check, or not run]
+Actual user observation: [who by role tried which task; or not run; agent trials are not user research]
 Used by hand: [who walked it, on which browser and widths, what surprised them]
 Not measured: [keyboard order, contrast of text over images, Safari, touch …]
 Measured only: [the sound was measured, not listened to …]
 Review notes (video): t=4.2s · title · gone before it can be read → hold 0.8 s longer · keep the entrance curve (P0)
+Review notes (screen): [screen/state/width] · [observation] · [effect] → [fix] · [P0/P1/P2, defect or taste]
 ```
+
+These five kinds of evidence are separate; one cannot substitute for another. Record a kind as not run or not applicable with its reason instead of claiming a pass from the other four.

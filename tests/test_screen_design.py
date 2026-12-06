@@ -1,0 +1,158 @@
+"""Checks the stage 09/11 screen handoff and declared coverage comparator."""
+import copy
+import importlib.util
+import json
+import re
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+from _common import PLUGINS, read_text, section
+
+
+SKILLS = PLUGINS / "corthex" / "skills"
+SCREEN = SKILLS / "corthex-screen"
+BUILD = SKILLS / "corthex-build"
+SCRIPT = SCREEN / "scripts" / "coverage-check.py"
+spec = importlib.util.spec_from_file_location("coverage_check", SCRIPT)
+coverage = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(coverage)
+
+
+def inventories(development=False):
+    stages = coverage.STAGES + (("09-mockup", "10-wbs") if development else ())
+    sources = {key: {"status": "read", "where": "part-a/" + key,
+                     "revision": "commit-a", "checkpoint": "approved-a"} for key in stages}
+    expected = {"sources": sources, "rows": [
+        {"key": "VIEW-01:amount", "kind": "field", "source": "API-001#200",
+         "expected": "amount shown at both widths"},
+        {"key": "VIEW-01:permission", "kind": "response", "source": "API-001#403",
+         "expected": "permission state, no data change"},
+        {"key": "VIEW-01#empty", "kind": "state", "source": "VIEW-01#empty",
+         "expected": "not applicable: detail has no empty state", "applicable": False},
+        {"key": "VIEW-01:/items/:id?view=print", "kind": "route", "source": "VIEW-01",
+         "expected": "alternate path has same shell"},
+    ]}
+    observed = {"sources": copy.deepcopy(sources), "rows": [
+        {"key": row["key"], "result": "pass" if row.get("applicable", True) else "not applicable",
+         "evidence": "synthetic assertion on commit B"}
+        for row in expected["rows"]
+    ]}
+    return expected, observed
+
+
+class CoverageTest(unittest.TestCase):
+    def test_covered_declared_expectations_and_custom_prefix(self):
+        expected, observed = inventories()
+        counts, issues = coverage.compare(expected, observed)
+        self.assertEqual(issues, [])
+        self.assertEqual(counts["field"], [1, 1])
+        self.assertEqual(counts["state"], [0, 0])
+
+    def test_clean_subset_of_render_checks_is_not_complete(self):
+        expected, observed = inventories()
+        observed["rows"] = [row for row in observed["rows"] if row["result"] == "not applicable"]
+        counts, issues = coverage.compare(expected, observed)
+        self.assertEqual(len(issues), 3)
+        for key in ("field", "response", "route"):
+            self.assertEqual(counts[key], [0, 1])
+        self.assertTrue(all(issue.startswith("missing coverage:") for issue in issues))
+
+    def test_development_needs_current_approved_design_and_task(self):
+        expected, observed = inventories(development=True)
+        self.assertEqual(coverage.compare(expected, observed, True)[1], [])
+        observed["sources"]["09-mockup"]["revision"] = "old-token-and-artifact"
+        self.assertIn("input evidence differs or is stale: 09-mockup",
+                      coverage.compare(expected, observed, True)[1])
+        expected, observed = inventories()
+        self.assertIn("missing input: 10-wbs", coverage.compare(expected, observed, True)[1])
+
+    def test_explicit_skip_is_not_a_missing_or_unapproved_input(self):
+        expected, observed = inventories()
+        skipped = {"status": "skipped", "reason": "project uses no database"}
+        expected["sources"]["05-erd"] = skipped
+        observed["sources"]["05-erd"] = copy.deepcopy(skipped)
+        self.assertEqual(coverage.compare(expected, observed)[1], [])
+        expected["sources"]["05-erd"] = {"status": "unapproved"}
+        self.assertIn("input not established: 05-erd", coverage.compare(expected, observed)[1])
+
+    def test_unknown_or_not_run_row_is_not_passed(self):
+        expected, observed = inventories()
+        observed["rows"][0]["result"] = "not run"
+        observed["rows"].append({"key": "unrequested", "result": "pass", "evidence": "capture"})
+        self.assertEqual(coverage.compare(expected, observed)[1],
+                         ["not passed: VIEW-01:amount", "unexpected coverage: unrequested"])
+
+    def test_all_not_applicable_is_not_screen_coverage(self):
+        expected, observed = inventories()
+        for row in expected["rows"]:
+            row["applicable"] = False
+        for row in observed["rows"]:
+            row["result"] = "not applicable"
+        self.assertIn("no applicable screen items", coverage.compare(expected, observed)[1])
+
+    def test_cli_read_only_and_malformed_input(self):
+        expected, observed = inventories()
+        with tempfile.TemporaryDirectory() as folder:
+            paths = [Path(folder) / name for name in ("expected.json", "observed.json")]
+            for path, value in zip(paths, (expected, observed)):
+                path.write_text(json.dumps(value), encoding="utf-8")
+            before = [path.read_bytes() for path in paths]
+            command = [sys.executable, str(SCRIPT), "--"] + [str(path) for path in paths]
+            result = subprocess.run(command, capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn("semantic review still required", result.stdout)
+            self.assertEqual([path.read_bytes() for path in paths], before)
+            observed["rows"].pop(0)
+            paths[1].write_text(json.dumps(observed), encoding="utf-8")
+            self.assertEqual(subprocess.run(command, capture_output=True).returncode, 1)
+            paths[1].write_text('{"rows":[],"rows":[]}', encoding="utf-8")
+            self.assertEqual(subprocess.run(command, capture_output=True).returncode, 2)
+
+
+class StageDesignTest(unittest.TestCase):
+    def test_stage_09_and_front_end_explicitly_name_upstream_kinds(self):
+        for skill, reference in ((SCREEN, "09-mockup"), (BUILD, "11-development")):
+            text = read_text(skill / "references" / (reference + ".md"))
+            inputs = next(line for line in text.splitlines() if line.startswith("| Inputs |"))
+            for ident in ("CTX", "TERM", "REQ", "FL", "SPEC", "TBL", "API", "SCR"):
+                with self.subTest(stage=reference, ident=ident):
+                    self.assertRegex(inputs, r"\b" + ident + r"\b")
+            self.assertIn("coverage", section(text, "## Checks"))
+        inputs_11 = next(line for line in read_text(BUILD / "references/11-development.md").splitlines()
+                         if line.startswith("| Inputs |"))
+        self.assertIn("TASK", inputs_11)
+        self.assertIn("approved stage 09 interactive mockups", inputs_11)
+        self.assertIn("frozen tokens/resolver", inputs_11)
+
+    def test_ballot_example_matches_schema_and_compared_candidates(self):
+        schema = json.loads(read_text(SCREEN / "assets/taste-log.schema.json"))
+        text = read_text(SCREEN / "references/taste-log.md")
+        manifest, vote = [json.loads(value) for value in re.findall(r"```json\n(.*?)\n```", text, re.S)]
+        self.assertEqual(set(vote) - {"voter"}, set(schema["required"]))
+        self.assertFalse(schema["additionalProperties"])
+        for key in ("screen", "vote_id", "reason"):
+            self.assertRegex(vote[key], schema["properties"][key]["pattern"])
+        self.assertRegex("VIEW-01#empty", schema["properties"]["screen"]["pattern"])
+        candidates = {item["id"]: item for item in manifest["candidates"]}
+        self.assertIn(vote["chosen"], candidates)
+        self.assertNotIn(vote["chosen"], vote["rejected"])
+        self.assertLessEqual(set(vote["rejected"]), set(candidates))
+        self.assertEqual(vote["tags"], candidates[vote["chosen"]]["tags"])
+        self.assertEqual(len(vote["tags"]), len(set(vote["tags"])))
+        self.assertTrue(schema["properties"]["rejected"]["uniqueItems"])
+
+    def test_stage_09_does_not_replace_token_source_or_approval(self):
+        stage = read_text(SCREEN / "references/09-mockup.md")
+        self.assertIn("`design/base.tokens.json`", stage)
+        self.assertIn("freeze the chosen revision", section(stage, "## Steps"))
+        self.assertIn("No failed contract check or missing approval is cleared by a vote", stage)
+        self.assertIn("at most three finalists", stage)
+        self.assertIn("one pair where only one method or design axis changes", stage)
+        self.assertIn("Never update a project with approved tokens", stage)
+
+
+if __name__ == "__main__":
+    unittest.main()

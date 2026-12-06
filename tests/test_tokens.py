@@ -303,7 +303,7 @@ class ResolveTest(unittest.TestCase):
                         self.assertEqual(found.css(name), value)
                 with self.subTest(mode=mode, token="radius"):
                     self.assertEqual(found.css("corthex.radius.box"), "0.5rem")
-                    self.assertEqual(found.css("corthex.radius.panel"), "1rem")
+                    self.assertEqual(found.css("corthex.radius.panel"), "0.75rem")
                     self.assertEqual(found.css("corthex.radius.pill"), "999999px")
 
     def test_css_names_values_and_a_project_override(self):
@@ -313,8 +313,10 @@ class ResolveTest(unittest.TestCase):
             self.assertIn("  --spacing-05: 1rem;\n", text)
             self.assertIn("  --gray-10: #f4f4f4;\n", text)
             self.assertIn("  --border-radius-08: 0.5rem;\n", text)
-            self.assertIn('  --corthex-type-body-01: 400 0.875rem/1.42857 "IBM Plex Sans KR", system-ui', text)
-            self.assertIn("  --corthex-type-body-01-letter-spacing: 0.16px;\n", text)
+            self.assertIn('  --corthex-type-body-01: 400 1rem/1.5 "Pretendard Variable", Pretendard, "IBM Plex Sans KR", system-ui', text)
+            self.assertIn("  --corthex-type-body-01-letter-spacing: 0px;\n", text)
+            self.assertIn('  --corthex-type-body-02: 400 1rem/1.6 "Pretendard Variable", Pretendard', text)
+            self.assertIn('  --corthex-type-label-01: 400 0.8125rem/1.5 "Pretendard Variable", Pretendard', text)
             self.assertIn("rgba(141, 141, 141, 0.4)", text)
             self.assertNotIn("Not written", text)
             (project.design / "base.tokens.json").write_text(json.dumps({"corthex": {"radius": {"box": {
@@ -323,7 +325,7 @@ class ResolveTest(unittest.TestCase):
                 prefixed = tokens.css_text(project.resolver, {}, prefix=prefix, only=["corthex-radius"])
                 with self.subTest(prefix=prefix):
                     self.assertIn("  --cds-corthex-radius-box: 4px;\n", prefixed)
-                    self.assertIn("  --cds-corthex-radius-panel: 1rem;\n", prefixed)
+                    self.assertIn("  --cds-corthex-radius-panel: 0.75rem;\n", prefixed)
                     self.assertNotIn("--cds-background", prefixed)
 
     def test_a_later_layer_wins_a_shared_css_name(self):
