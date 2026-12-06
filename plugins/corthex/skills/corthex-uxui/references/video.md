@@ -130,14 +130,16 @@ Build each scene as "a function that, given t, draws the screen at that moment".
 - Turn off elements that should vanish at a scene boundary with `tl.set()`.
 - An iframe cannot be seeked in time; replace it with a captured image.
 
-**With HyperFrames** (from its documentation in October 2026; it changes often, so check with `npx hyperframes docs`)
+**With HyperFrames**
+
+Use the pinned project-local CLI and set all three environment variables specified in [tools.md](tools.md) section 2 **before any command**, including help or preview. Recheck the pinned engine's instructions with `npx --no-install hyperframes docs`; never install/update or enable telemetry as a side effect of rendering. Use that same local CLI prefix for each subcommand below.
 
 - Each scene builds one paused GSAP timeline, attaches all its tweens, and then registers it: `window.__timelines["<data-composition-id>"] = tl`. The scene's `data-composition-id` and the registered name match.
 - Timed elements have `class="clip"` with `data-start` and `data-duration` in seconds, and show over [start, start + duration), so land an end state just before the end. The video's length is the root's `data-duration`.
 - Never tween `display`, `visibility` or `autoAlpha` on a `.clip`; animate a child. Give no CSS `transform` to an element GSAP transforms. Never call `play()`.
 - **No Korean font is bundled.** Put a font file (such as Pretendard, under the SIL Open Font License) in `assets/fonts/` and connect it with `@font-face`.
-- New videos default to 1920×1080 at 30 fps. The loop: `npx hyperframes lint` while writing → `check --json` with no errors → `snapshot` to look at stills → `preview` → `render --quality draft` while fixing, `delivery` for the final, with `--output out.mp4`.
-- When the sound is not decided, the HyperFrames skill adds music and sound effects to story videos longer than about 15 s. Write the sound decision into the request.
+- New videos default to 1920×1080 at 30 fps. The loop: `npx --no-install hyperframes lint` while writing → `check --json` with no errors → `snapshot` to look at stills → `preview` → `render --quality draft` while fixing, `delivery` for the final, with `--output out.mp4`.
+- Write the sound decision into the request before invoking the HyperFrames skill. If no approved local sound is available, request a silent render rather than allowing automatic music or sound generation using an external provider.
 
 **Capturing it yourself, without an engine**
 
@@ -162,7 +164,7 @@ ffmpeg -framerate 30 -i frames/%05d.png -c:v libx264 -pix_fmt yuv420p -crf 18 -m
 
 - **First pick one**: ① no sound (safe when the venue's speakers are unknown), ② music and sound effects, ③ narration first. Write the choice once, in layer 3 of the brief. Whichever you pick, the video is understandable without sound, with captions (Korean at no more than 12 characters per second).
 - Music the person gave you, or music with a clear license, comes first. Use sound synthesised in code only after a person has listened and approved `[default]`. Record each file's source, license and how it was made.
-- With the HyperFrames skill, its own sound defaults apply (music and sound effects in story videos over about 15 s). Write your sound choice into the request.
+- With the HyperFrames skill, write the approved local sound or a silent render into the request rather than relying on its sound defaults; see section 5.
 - Beats: one beat = 60 ÷ BPM seconds. Put cuts and sound effects on the beat grid ([motion-values.md](motion-values.md) section 7).
 - Music sits about 6 dB under the sound effects, and dips about 3 dB more while an effect plays (ducking). Lower the music under narration too.
 - Sound effects only where something on screen causes them, 3–6 dB above the music bed, peaking one frame after the picture. Rotate two or three variants of the same effect.

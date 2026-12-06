@@ -100,7 +100,7 @@ Measure on a real render before showing anything. Always measure these five wher
 | Names and instructions for motion, camera and transitions; turning them into HTML | [motion-terms.md](references/motion-terms.md) |
 | Time, curves and springs of UI motion, and its continuity; speed, frames and beats of video | [motion-values.md](references/motion-values.md) |
 | The video brief, gates, scene table, same t same frame, sound, output, slides | [video.md](references/video.md) |
-| Engines, libraries, an optional skill for promotional demos, version pinning and licenses | [tools.md](references/tools.md) |
+| Video and presentation engines, libraries, optional promotional demo skill, version pins, licenses, fees, data leaving the device and tools not adopted | [tools.md](references/tools.md) |
 | What each kind of surface does when used, scrolling, zoom and pan, cut text, one shell, mockups to press, the hand walk, the label test | [interaction.md](references/interaction.md) |
 | Every check, and how to run the three scripts | [checklist.md](references/checklist.md) |
 | Sources, where they disagree, and why each default was chosen | [sources.md](references/sources.md) |

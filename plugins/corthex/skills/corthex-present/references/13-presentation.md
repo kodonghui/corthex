@@ -4,7 +4,7 @@
 | --- | --- |
 | Inputs | The records and decision log, test results, the working product or a demo recording, and the audience and time limit from the user |
 | Outputs | `script.md`, by default `docs/13-presentation/script.md`, and a scene table: one SCENE per row with what is shown, the narration and the time |
-| Human view | On a project on NEXUS, by default NEXUS's list of the scenes beside the presentation files; otherwise by default presentation files built from the scene table (slides, interactive HTML or video), or another approved tool, as set in `human`. See Slides below |
+| Human view | On a project on NEXUS, by default NEXUS's list of the scenes beside the presentation files; otherwise by default presentation files built from the scene table (slides, interactive HTML or video), or another approved tool, as set in `human`. See Presentation files below |
 | Sync | All chosen presentation deliverables follow the scene table. Change the table first, then rebuild the affected deliverables |
 | Human checkpoints | The script is approved, then one rehearsal at full length |
 | Trace IDs | SCENE-001… |
@@ -14,7 +14,7 @@
 1. Ask for the audience, the time limit and the one thing they should remember.
 2. Draft the story from the records: problem, users, what was built, evidence, what comes next.
 3. Turn the story into scenes, each with one message, one thing on screen and a time.
-4. Choose the presentation path and build from the scene table (see Slides below).
+4. Choose the presentation path and build from the scene table (see Presentation files below).
 
 ## Checks
 
@@ -23,7 +23,7 @@
 - Each scene has one message.
 - Every scene is in the chosen deliverable, in the table's order; the fallback preserves the main story and its evidence. Optional detail does not interrupt the main story.
 
-## Slides
+## Presentation files
 
 Build from the scene table, never the other way round. Each scene becomes one or more slides, steps or video scenes in the table's order; keep its SCENE ID and narration in the speaker notes where the tool supports them.
 
@@ -35,13 +35,13 @@ Build from the scene table, never the other way round. Each scene becomes one or
 | Interactive HTML presentation | The presenter needs click-by-click reveals, branching to detail in Q&A, interactive comparisons or spatial explanation that a static slide cannot show as well | Local browser deck, with PDF or PPTX of the same story and, for motion essential to the message, an MP4 fallback |
 | Video | The audience should see an exact timed sequence, such as a product walkthrough, opening sequence or a talk without a live presenter | Source scenes, MP4, captions and a poster frame; use a static fallback for essential information |
 
-- The agent chooses the simplest path that fits the audience, time limit, venue's hardware and file requirements, accessibility, editing time and available tools. Record why, the tool and pinned version, license, cost, data leaving the device and fallback in the script or its accompanying record. Respect the project settings and checkpoint owner. With NEXUS or the default `human: presentation-files` view, the three paths are deliverables within that view; the agent chooses without a separate tool-choice checkpoint. If the project fixed the human view to a particular tool or output, keep it and ask its owner before switching away from it. An older `human: slides` entry is the legacy default only when the project's setting or history establishes that it was set as the default, and no decision fixes the tool or output. In that case choose as for `presentation-files`, without rewriting the settings. Otherwise keep the approved slide view (a video may supplement it, not replace it without approval). A changed human view, spending or sending material to a new service still follows the project's approval rules.
+- The agent chooses the simplest path that fits the audience, time limit, venue's hardware and file requirements, accessibility, editing time and available tools. Record why, the tool and pinned version, license, cost, data leaving the device and fallback in the script or its accompanying record. Respect the project settings and checkpoint owner. With NEXUS or the default `human: presentation-files` view, the three paths are deliverables within that view; the agent chooses without a separate tool-choice checkpoint. If the project fixed the human view to a particular tool or output, keep it and ask its owner before switching away from it. An older `human: slides` entry with no recorded decision, note or current user instruction fixing slides or a particular tool is the legacy default; choose as for `presentation-files`, without rewriting the settings. If the user or team fixed the slide view, keep it (a video may supplement it, not replace it without approval). A changed human view, spending or sending material to a new service still follows the project's approval rules.
 - Use the `corthex-uxui` skill's tools and video references before selecting a tool. They record the checked terms and local versus hosted paths. Prefer local, project-scoped tools; do not install a new global skill or send files, enable telemetry, create an account or spend money without the applicable permission.
 - If combining a live deck and an opening or demo video, make both from the same scene table and count the video's length in the talk. Rehearse the whole sequence and the fallback, not only the individual files.
 
 ### Marp slides
 
-- Write Markdown for Marp, by default `docs/13-presentation/slides.md`. If not installed, add Marp CLI to the project with `npm install --save-dev @marp-team/marp-cli@<exact-version>` (replace the placeholder after checking the release); then `npx --no-install marp slides.md` writes HTML; add `--pdf` or `--pptx` for those. Marp CLI needs Node.js 18 or later; PDF and PPTX also need Chrome, Edge or Firefox. Its ordinary PPTX is rendered slide images with notes; editable PPTX (`--pptx --pptx-editable`) is experimental, needs LibreOffice and does not retain the notes. If the required runtime is missing, name it and use the Markdown source or another already available, approved path until it is installed.
+- Write Markdown for Marp, by default `docs/13-presentation/slides.md`. If not installed, add Marp CLI to the project with `npm install --save-dev @marp-team/marp-cli@<exact-version>` (replace the placeholder after checking the release); then `npx --no-install marp docs/13-presentation/slides.md` from the project root writes HTML; use the actual path if the project chose another location. Add `--pdf` or `--pptx` for those. Marp CLI needs Node.js 18 or later; PDF and PPTX also need Chrome, Edge or Firefox. Its ordinary PPTX is rendered slide images with notes; editable PPTX (`--pptx --pptx-editable`) is experimental, needs LibreOffice and does not retain the notes. If the required runtime is missing, name it and use the Markdown source or another already available, approved path until it is installed.
 - If the project already uses a hosted human view and sending the material there is allowed, Claude Slides (`/slides <brief>` where available) or Claude Design can build the deck from that scene table and export PPTX or PDF. Do not assume that a hosted artifact is a local file.
 
 ### Interactive HTML presentation

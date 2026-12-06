@@ -73,7 +73,7 @@ Most of these are `[default]`: when the person asking sets a value, theirs wins.
 
 ## 3. What to check again, and the limits of this check
 
-- Tools change often. Check the current version and its documentation before relying on a command, especially HyperFrames (`npx hyperframes docs`).
+- Tools change often. Check the current version and its documentation before relying on a command, especially HyperFrames (use the pinned local CLI and environment settings in [tools.md](tools.md) section 2 before `npx --no-install hyperframes docs`).
 - The Korean TV figure's tolerance of ±2 and ATSC A/85's ±2 (described as acceptable measurement variation) come from secondary sources; the texts themselves were not read.
 - Some official pages (Netflix, Apple, Android, EBU, Spotify) could not be opened from the working environment and were checked through search results that quote them.
 - Licenses are summaries of published terms, not legal advice. Read them again before a commercial use.

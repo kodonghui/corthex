@@ -18,7 +18,7 @@ def rows(text):
 class PresentationPathsTest(unittest.TestCase):
     def test_paths_have_selection_criteria_and_outputs(self):
         text = read_text(PRESENT)
-        paths = rows(section(text, "## Slides"))
+        paths = rows(section(text, "## Presentation files"))
         self.assertEqual(paths[0], ["Path", "Choose when", "Build and hand over"])
         self.assertEqual([row[0] for row in paths[2:]],
                          ["Marp slides (default)", "Interactive HTML presentation", "Video"])
@@ -32,8 +32,8 @@ class PresentationPathsTest(unittest.TestCase):
         self.assertIn("Presentation files from the scene table", contract)
         example = load_json(SKILLS / "corthex" / "assets" / "project.example.json")
         self.assertEqual(example["stages"]["13-presentation"]["human"], "presentation-files")
-        self.assertIn("`human: slides` entry is the legacy default only when", text)
-        self.assertIn("Otherwise keep the approved slide view", text)
+        self.assertIn("`human: slides` entry with no recorded decision, note or current user instruction", text)
+        self.assertIn("If the user or team fixed the slide view, keep it", text)
 
     def test_tool_tables_record_license_cost_transfer_and_date(self):
         text = read_text(UXUI / "tools.md")
@@ -61,6 +61,20 @@ class PresentationPathsTest(unittest.TestCase):
         stage = read_text(PRESENT)
         self.assertIn("separately installed tool", stage)
         self.assertIn("may render only the first slide", stage)
+        self.assertIn("npx --no-install marp docs/13-presentation/slides.md", stage)
+
+    def test_video_commands_use_the_pinned_local_cli(self):
+        tools = read_text(UXUI / "tools.md")
+        for variable in ("HYPERFRAMES_NO_TELEMETRY=1",
+                         "HYPERFRAMES_NO_UPDATE_CHECK=1", "HYPERFRAMES_SKIP_SKILLS=1"):
+            self.assertIn(variable, tools)
+        for file in ("tools.md", "video.md", "sources.md", "checklist.md"):
+            with self.subTest(file=file):
+                self.assertNotIn("npx hyperframes ", read_text(UXUI / file))
+        self.assertIn("npx --no-install hyperframes lint", read_text(UXUI / "video.md"))
+        self.assertIn("before any command", read_text(UXUI / "video.md"))
+        self.assertIn("pinned local CLI and all three environment settings",
+                      read_text(UXUI / "checklist.md"))
 
     def test_scene_patterns_are_a_reference_not_a_prompt_install(self):
         video = read_text(UXUI / "video.md")
