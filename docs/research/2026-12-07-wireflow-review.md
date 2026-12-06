@@ -285,7 +285,7 @@ The Korean pottery studio booking example, headless Chromium, real click and inp
 | After applying a proposal, the list → **Copy the development request prompt** → **I sent it to the development chat** | A second prompt and a status change | 473 characters on the clipboard, and the item became "development request delivered" | 25, 26, 27 |
 | **Save the flow JSON** | Download the changed JSON | `…-reviewed.json`: the applied proposal is recorded in `changeRequests` and the action is replaced; 2 proposals remain | - |
 | The situation to try, "payment failure · retry" | Step guidance | "Step 1 of 3 … press 'Reproduce a payment failure'" | 28 |
-| **Test mode** (switched on with one proposal, the search reset, applied) | The prepared errors are detected | 3 problems: retry the payment, cancel the booking, close the booking cancellation. "Cancel the booking" is an error planted by the test mode | 29 |
+| **Test mode** (switched on with one proposal, the search reset, applied) | The prepared errors are detected | 3 problems: retry the payment, cancel the booking, close the booking cancellation. Test mode changes two actions of the cancel pop-up, close and cancel (`audit.testMode` in the example's flow JSON). "Close the booking cancellation" was already a problem in the list taken before the proposal was applied, and the count went from 2 before test mode to 3 after. So the one newly caught by test mode is taken to be "cancel the booking" `[estimate: the run record does not name the 2 problems just before]` | 29 |
 | Device size, tablet landscape | The frame changes | A 1024 × 768 frame | 30 |
 | A 390 × 844 window | Whether it can be read | No sideways overflow, overview at 11%, 45% when a screen is selected | 31, 32 |
 

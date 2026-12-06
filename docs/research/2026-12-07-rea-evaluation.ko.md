@@ -29,7 +29,7 @@
 
 **가짜 저장소 경고.** README, 한국어 README, SECURITY.md에서 가짜·사칭을 직접 말하는 문장은 찾지 못했습니다. README에 있는 것은 공식 출처 세 곳을 적은 한 문장입니다: "Get REA only from this repository, rea.tools or the rea-agents npm package."
 
-**이름이 비슷한 저장소.** 검색 결과 위쪽은 `aicodeking/leanrea`(별 5,394), `JoasASantos/REA-Prompts`(4,602), `AIshihzong/awesome-reverse-engineer-anything`(1,143)처럼 REA를 다루는 다른 사람의 저장소입니다. 하나씩 열어 보지는 않았습니다. 설치는 위 세 출처에서만 받으면 됩니다.
+**이름이 비슷한 저장소.** 검색 결과 위쪽은 REA를 다루는 다른 계정의 저장소 셋입니다(별 5,394개, 4,602개, 1,143개). 하나씩 열어 보지는 않았습니다. 설치는 위 세 출처에서만 받으면 됩니다.
 
 **별 수를 어떻게 읽을지.** 숫자는 GitHub API가 돌려준 값입니다. 생성 여덟 달 만의 49만이 자연스러운 증가인지는 이 확인으로 알 수 없습니다. 공식 여부의 근거로는 별 수가 아니라 출처 증명과 해시 대조를 썼습니다.
 
@@ -85,7 +85,7 @@
 | 같은 근거 | `inspect-analysis-view` | 위 200MB 파일 | 기본 힙에서는 실패, 힙 12GB에서 33~52초 | 한 쪽에 12KB 안팎 |
 | 같은 근거, 경로 목록 | `javascript-routes` 뷰 | | 33초 | 후보 2건, 둘 다 테스트 파일. `src`에는 경로 템플릿이 44개 있음(`grep`) |
 | 같은 대상 | `audit-release-exposure` | | 2.9초 | 점검 10개 중 `unknown` 7, `not_observed` 2, `not_assessed` 1 |
-| MIT 도구 `haydenschmitty/floorplan`의 `skills/floorplan`(커밋 `94f81b46`) | `analyze-javascript-application --semantic-analysis structure-only` | 파일 39개, 2,675,189바이트 | 104초 | 근거 830,105바이트. 노드 117개(모듈 67, 에셋 37, 엔드포인트 8), 간선 166개(`imports` 113, `contains` 40, `calls` 9) |
+| MIT 도구 `haydenschmitty/floorplan`의 `skills/floorplan`(커밋 `94f81b46`) | `analyze-javascript-application --semantic-analysis structure-only` | 파일 39개, 2,675,189바이트 | 104초 | 근거 830,105바이트. 노드 117개(그 가운데 모듈 67, 에셋 37, 엔드포인트 8), 간선 166개(그 가운데 `imports` 113, `contains` 40, `calls` 9). 나머지 노드 5개와 간선 4개의 종류는 평가 기록에 없습니다 |
 | 우리 음성 MCP 소스 | `analyze-javascript-application` | 파일 11개, 67,286바이트 | 11초 | 근거 15,147,689바이트. 모듈 노드 82개, `imports` 간선 109개 |
 | 우리 로컬 시험 화면(헤드리스 Chromium, 루프백) | `inspect-web-page`, `capture-web-screenshot` | 화면 1개 | 0.6초, 0.2초 | DOM 노드 39개(이름과 속성 이름), 접근성 노드 17개, 스크립트 1개, PNG 1440×757. CSS 값 없음 |
 
@@ -110,7 +110,7 @@
 
 **디자인 연구에는 쓸 수 없습니다.** 도구 목록 274개의 설명에 computed style, stylesheet, font, contrast라는 말이 한 번도 없고, 실제 실행 결과에도 글자 크기, 색, 여백 값이 없었습니다. 웹 도구가 주는 것은 DOM 구조, 접근성 트리, 스크립트, 네트워크 기록, 캡처와 캡처 사이의 픽셀 차이입니다. 공개 화면의 CSS를 측정하는 일은 `corthex-uxui`의 `page-check.js` 방식이 맞습니다.
 
-**속도.** 작은 대상은 초 단위, 수 MB의 JavaScript는 2~3분입니다. 전체 근거가 원본의 39배(NEXUS)에서 225배(음성 MCP)까지 커져서, 큰 근거를 다시 읽는 데 30초 이상과 큰 힙이 필요했습니다.
+**속도.** 작은 대상은 초 단위, 수 MB의 JavaScript는 2~3분입니다. 기본 설정으로 돌린 두 실행에서는 전체 근거가 원본의 39배(NEXUS)와 225배(음성 MCP)로 커져서, 큰 근거를 다시 읽는 데 30초 이상과 큰 힙이 필요했습니다. `--semantic-analysis structure-only`로 돌린 실행(Floorplan의 스킬 폴더)은 근거가 원본의 약 0.31배였습니다.
 
 **비용.** REA 자체는 모델을 부르지 않습니다. REA 코드에서 모델 API 주소, API 키 이름, 원격 측정 라이브러리 이름을 찾지 못했습니다. 드는 것은 에이전트의 토큰입니다.
 
