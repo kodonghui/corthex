@@ -143,8 +143,10 @@ class StartingConversationTest(unittest.TestCase):
                      'a named range, such as "1 to 3", identifies every number in it',
                      'A short answer such as "all fine" answers one question at most, and none if it replies to several',
                      "quote the user's words beside the matching question numbers",
+                     "ask once which numbers the reply settles",
                      "instead of repeating the questions",
                      "Keep them open until the user names the numbers",
+                     "if the clarification does not settle them, leave them open without asking again in the same round",
                      "in 01, a person's answer on the board still counts as its checkpoint procedure says",
                      "Do not keep asking in stage 0 about questions the user leaves open",
                      "A later stage asks again when it needs that input"):
@@ -153,9 +155,11 @@ class StartingConversationTest(unittest.TestCase):
 
     def test_the_ai_finds_facts_and_defers_questions_that_need_later_evidence(self):
         how = section(self.text, "## How to ask")
-        for rule in ("The intended purpose, users and goals of the product come from the user's words, not from what already exists in code or documents",
+        for rule in ("Take the intended purpose, users and goals of the product from the user's words",
+                     "ask about that intent or read the user's earlier words before using existing product code or documents as material",
+                     "Stage 0 can still leave any skipped branch open",
+                     "These are decisions, not facts to infer from what is built",
                      "For facts, look up what can be found in the repository, documents or primary sources instead of asking the user",
-                     "keeping stage 01's rule about when to read existing code and documents",
                      "In stage 0, put the findings with their sources in the summary's Evidence, apart from guesses",
                      "in 01, cite them on the board as the domain reference says",
                      "only if the host provides one and the work permits it",
@@ -188,9 +192,11 @@ class StartingConversationTest(unittest.TestCase):
         existing = prepare.index("Only then read the existing code and documents")
         self.assertLess(purpose, existing)
         self.assertIn("do not use the existing code or documents to answer that question", prepare)
-        self.assertIn("At the chosen way of working's first checkpoint (checkpoint 1 by default), ask only questions whose dependencies are settled, within its question limits", prepare)
-        self.assertIn("Keep the dependent checkpoint questions open for a later scheduled checkpoint", prepare)
-        self.assertIn("do not add or move a checkpoint", prepare)
+        self.assertIn("Set the way of working before the board work, defaulting to draft and correct unless the user chooses another", prepare)
+        self.assertIn("At the first stop for the user in the Ways of working table, ask only questions whose dependencies are settled", prepare)
+        self.assertIn("keeping that stop's checks and any checkpoint question limits below", prepare)
+        self.assertIn("Keep every unasked or unanswered question, including those over a question limit, as an open hotspot", prepare)
+        self.assertIn("do not add or move a stop or checkpoint", prepare)
         self.assertIn("one question per hotspot", hotspots)
         self.assertIn("the stage that can settle it where it needs later work", hotspots)
         self.assertIn("Mark them; do not solve them now", hotspots)
