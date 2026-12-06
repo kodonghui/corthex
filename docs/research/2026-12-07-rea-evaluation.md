@@ -19,7 +19,7 @@ Checked on 2026-12-06 (UTC). Subject: `rea-agents` 7.0.0. No code changes; this 
 | Repository | `github.com/morluto/rea`, MIT, created 2026-04-14, homepage field `https://rea.tools` | `gh api repos/morluto/rea` |
 | Stars | 491,151 (not the 480 thousand that was passed on). Forks 118,573, watchers 1,825, commits 12,779, open issues 650, open pull requests 628 | `gh api repos/morluto/rea`, `gh api graphql`, the `Link` header of the commit list |
 | Sample of starring accounts | Not checked. The list request returned 404 for this repository and for a control (`facebook/react`) | `gh api repos/<owner>/<repo>/stargazers` |
-| LICENSE | MIT, `Copyright (c) 2026 morluto`. One commit touches the file: the first commit `729d3e927c` (2026-04-14) | `gh api 'repos/morluto/rea/commits?path=LICENSE'` |
+| LICENSE | MIT, the copyright notice names the repository owner's account. One commit touches the file: the first commit `729d3e927c` (2026-04-14) | `gh api 'repos/morluto/rea/commits?path=LICENSE'` |
 | npm package | `rea-agents`, latest 7.0.0 (2026-11-30), 37 versions, first published 2026-07-12, `repository` is `git+https://github.com/morluto/rea.git`, one maintainer account | `https://registry.npmjs.org/rea-agents` |
 | npm publisher | GitHub Actions trusted publisher (OIDC). SLSA v1 provenance: `.github/workflows/release.yml` of `morluto/rea`, commit `fc6867c5…`, GitHub-hosted runner | `https://registry.npmjs.org/-/npm/v1/attestations/rea-agents@7.0.0` |
 | Tag and commit | The tag `rea-agents-7.0.0` points at the same commit `fc6867c514` | `gh api repos/morluto/rea/tags` |

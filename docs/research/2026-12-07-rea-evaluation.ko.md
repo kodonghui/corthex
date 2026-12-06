@@ -19,7 +19,7 @@
 | 저장소 | `github.com/morluto/rea`, MIT, 2026-04-14 생성, 홈페이지 필드 `https://rea.tools` | `gh api repos/morluto/rea` |
 | 별 수 | 491,151 (전달받은 48만과 다름). 포크 118,573, 지켜보는 계정 1,825, 커밋 12,779, 열린 이슈 650, 열린 PR 628 | `gh api repos/morluto/rea`, `gh api graphql`, 커밋 목록의 `Link` 헤더 |
 | 별을 누른 계정 표본 | 확인하지 못함. 목록 요청이 이 저장소와 대조군(`facebook/react`) 모두 404 | `gh api repos/<owner>/<repo>/stargazers` |
-| LICENSE | MIT, `Copyright (c) 2026 morluto`. 이 파일을 건드린 커밋은 첫 커밋 `729d3e927c`(2026-04-14) 하나 | `gh api 'repos/morluto/rea/commits?path=LICENSE'` |
+| LICENSE | MIT, 저작권 표기는 저장소 주인의 계정 이름. 이 파일을 건드린 커밋은 첫 커밋 `729d3e927c`(2026-04-14) 하나 | `gh api 'repos/morluto/rea/commits?path=LICENSE'` |
 | npm 패키지 | `rea-agents` 최신 7.0.0(2026-11-30), 버전 37개, 첫 게시 2026-07-12, `repository`는 `git+https://github.com/morluto/rea.git`, 관리 계정 1개 | `https://registry.npmjs.org/rea-agents` |
 | npm 게시자 | GitHub Actions 신뢰 게시자(OIDC). SLSA v1 출처 증명: `morluto/rea`의 `.github/workflows/release.yml`, 커밋 `fc6867c5…`, GitHub 호스팅 러너 | `https://registry.npmjs.org/-/npm/v1/attestations/rea-agents@7.0.0` |
 | 태그와 커밋 | `rea-agents-7.0.0` 태그가 같은 커밋 `fc6867c514`를 가리킴 | `gh api repos/morluto/rea/tags` |

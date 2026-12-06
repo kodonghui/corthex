@@ -391,7 +391,7 @@ flowchart TB
 | Thick red border | The two things to build first (the first piece in section 8) |
 | Thick orange line / thick blue line / grey line | Write / read / pass on |
 
-Figure 3. A proposal (none of this exists yet). The difference from that tool is that the AI does not write a new flow JSON; the **transition list is drawn from the FL, SCR and screen definitions that already exist**. That keeps one source and keeps the trace IDs connected. The thick red border marks what section 8 names as the first piece: the walkable wireframes and the graph check. The [plan document](../external-skills-plan.md) takes the transition list and the graph check as its first pull request candidate and keeps the walkable wireframes as a plan after it.
+Figure 3. A proposal (none of this exists yet). The difference from that tool is that the AI does not write a new flow JSON; the **transition list is drawn from the FL, SCR and screen definitions that already exist**. That keeps one source and keeps the trace IDs connected. The thick red border marks what section 8 names as the first piece: the walkable wireframes and the graph check. The [plan document](../external-skills-plan.md) takes the transition list and the graph check as its new pull request candidate 5 and keeps the walkable wireframes as a plan after it.
 
 ## 7. Ideas for use
 
