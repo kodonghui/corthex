@@ -2,6 +2,8 @@
 
 The method here builds each scene as a web page (HTML), has a headless browser capture it frame by frame, and joins the frames into an MP4 with FFmpeg. Whatever the engine, the rule is **the same time t always gives the same frame**. For UI motion such as buttons and menus, see sections 1–5 of [motion-values.md](motion-values.md).
 
+For a live talk, choose a static deck, presenter-controlled HTML or a timed video in stage 13. Choose the engine and version before building; [tools.md](tools.md) sections 2 and 7 give the license, cost, transfer boundary and date checked (2026-12-06). HyperFrames is the default local video engine; Remotion is conditional on its company-size and use terms. OpenMontage is only a separate installed tool, never code in this plugin. Prefer local assets and narration; do not send scenes to cloud rendering, generation or media search services or spend money without permission. A deck's interactive beats are not video frames: make a separate timed composition from the same scene table rather than passing a live HyperFrames deck to its render command.
+
 ## 1. The brief: what to write before making anything
 
 | Layer | What to decide |
@@ -94,6 +96,22 @@ The method here builds each scene as a web page (HTML), has a headless browser c
 | One word should land | Only the key word, filling the screen | Punch in |
 | A is compared with B | The screen split in two, side by side | Split screen |
 | The video sums up | Each line ticked, with a stamp at the end | Line draw, pop-in |
+
+**Additional scene patterns**
+
+The public video catalog listed in [sources.md](sources.md) is a reference for scene grammar only. These are CORTHEX's own descriptions of patterns found in several of its entries; use the project's actual story, not an imported prompt or copied video.
+
+| When | Scene pattern | Check |
+| --- | --- | --- |
+| A workflow transforms an input into a result | Keep a visible workpiece on screen, add each verified input or change in turn and show the completed result | Each change corresponds to a real step, and any amounts have a source |
+| Several states belong to the same control or object | Keep its position and identity legible while its outline and contents change; show the cause before its response | The audience can follow which object changed and why; a staged UI is labelled as an illustration |
+| A list of claims needs proof | Move from a claim to one concrete fact or screen for each item, then return to the list with the corresponding result | No decorative ticks imply unverified success |
+| A sequence has to read as a whole | Lay out a few settled views with a visible progress indicator, then move through them in order | The final view includes the result and the stills alone explain the progression |
+| An introduction and ending should feel connected | Establish a visual motif at the start, change its role as the explanation unfolds, and bring it back in the closing scene | The return adds meaning, not just a transition effect |
+
+- Start with a plain storyboard: one still for every significant beat, one clear reading order, and the durations. Fix order and layout before applying the project's design system and motion, then inspect the finished frames beside the storyboard. This is also useful for presenter-controlled HTML.
+- For music-led motion, use the measured rhythm of the licensed track to locate important changes; keep information still long enough to read. Mark the intended quiet holds and check frames in the middle of changes, not just their start and end. Keep the sound approval and measurement rules in section 6.
+- For a scripted product illustration, Stageshow can supply a small local scene; capture it as an MP4/transparent WebM or poster before adding it to the main composition. Do not mix incompatible animation clocks or treat faux UI as evidence.
 
 ## 5. The same t gives the same frame
 
@@ -222,4 +240,4 @@ When slides go with the video, decide what each slide draws before designing it.
 - Write titles as conclusions. Check that the titles alone tell the story and that each slide's point reads within 3 s. Close the last slide with the conclusion in one sentence and the next action.
 - One emphasis per slide. On a comparison slide, mark the one option you recommend, and put the meaning beside each result number.
 - Avoid: 3D charts, dual Y axes, bars that do not start at zero, pies with more than six slices, rainbow colours for ordered data, heavy grid lines, Venn diagrams for things that do not overlap, titles that only name a framework ("SWOT analysis"), and the same layout on every slide.
-- In a CORTHEX project, the slides follow stage 13: the scene table first, then the slides.
+- In a CORTHEX project, follow stage 13: the scene table first, then the chosen presentation deliverables and their fallbacks.
