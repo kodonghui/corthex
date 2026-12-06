@@ -6,18 +6,20 @@
 
 - **확인한 날:** 2026-12-06 (UTC, 한국 시간으로 2026-12-07 새벽). 라이선스는 저장소마다 LICENSE 파일을 GitHub API로 읽어서 확인했고, 표에 확인한 커밋을 적었어요.
 - **결정 권한:** 도구별 결정은 사용자가 이 조사에 맡겼어요(조율 세션이 전한 지시, 한국 시간 2026-12-07 01:49). 그래서 결정 칸은 추천이 아니라 결정이에요. 측정이나 다른 조사를 기다리는 행은 그렇게 적었어요.
-- **하지 않은 것:** 어떤 후보도 설치하거나 실행하지 않았어요. 유료 가입도 하지 않았어요. 이 문서로 PR을 열지 않았어요.
+- **하지 않은 것:** 이 문서를 쓴 조사에서는 어떤 후보도 설치하지 않았고 후보의 스크립트를 실행하지 않았어요. 실제로 돌려 본 것은 별도 조사 셋뿐이고 모두 격리된 환경이었어요: wireflow-review의 예제 HTML 한 파일(외부 통신을 막은 헤드리스 브라우저), Floorplan의 스크립트(네트워크가 없는 네임스페이스, 임시 폴더의 사본), REA(네트워크를 끊은 컨테이너와 가짜 홈 폴더). 사용자의 실제 설정은 바꾸지 않았고 유료 가입도 하지 않았어요.
+- **고친 내용:** 처음 쓴 뒤에 별도 조사 셋(wireflow-review, Floorplan, REA)의 결과(2.7절, 3.1절, 3.4절, 4.3~4.5절), 출처 확인 규칙(3절), 새 PR 후보의 진행 상태(6절)를 더했어요.
 - **표기:** [추정]이 없는 문장은 원문이나 명령 출력에서 확인한 것이에요. 법 조항의 풀이는 [해석]으로 표시했고 법률 자문이 아니에요.
 
 ## 1. 결론
 
 - **포크해서 합치기(b)는 하나도 없어요.** 핵심 플러그인은 스킬 문서와 Python 표준 라이브러리 스크립트만 담기 때문에 Node로 만든 도구를 합칠 수 없어요. 포크는 원본을 계속 따라가야 하는 비용도 만들어요. 후보들에서 필요한 것은 규칙과 절차였고, 그것은 우리 문장으로 다시 쓰면 돼요.
-- **그대로 의존(a):** Hallmark의 검사 도구(고정 커밋, 보조 검사), Stageshow, Astryx와 Montage(제품의 npm 의존), HyperFrames, Remotion(회사 규모 조건), agent-device, mobile-agent-testers, mobile-mcp(측정 뒤), agent-desktop(이미 반영), OpenMontage(따로 설치하는 도구로만).
-- **우리 것으로 다시 만들기(c):** grill-me의 질문 방법, Emil Kowalski 스킬의 네 가지, Impeccable의 검사 보고 방식, Taste Skill의 검사 방식과 취향 축, Huashu Design의 자산 규칙, 도식 후보 네 개의 형식과 아이디어, 영상 프롬프트 목록의 장면 패턴.
+- **그대로 의존(a):** Hallmark의 검사 도구(고정 커밋, 보조 검사), Stageshow, Astryx와 Montage(제품의 npm 의존), HyperFrames, Remotion(회사 규모 조건), agent-device, mobile-agent-testers, mobile-mcp(측정 뒤), agent-desktop(이미 반영), OpenMontage(따로 설치하는 도구로만), Floorplan(개인 기기의 선택 도구로만).
+- **우리 것으로 다시 만들기(c):** grill-me의 질문 방법, Emil Kowalski 스킬의 네 가지, Impeccable의 검사 보고 방식, Taste Skill의 검사 방식과 취향 축, Huashu Design의 자산 규칙, 도식 후보 네 개의 형식과 아이디어, 영상 프롬프트 목록의 장면 패턴, wireflow-review의 아이디어(흐름 그래프 검사, 눌러 걷는 와이어프레임, TC 초안), Floorplan의 아이디어(계약과 코드의 차이 검사, 화면별 의존 보드, 호출자나 테스트가 없는 API 찾기), REA의 아이디어(근거 기록 방식, 출처 확인 절차, 설치·제거 왕복 시험).
 - **넣지 않기(d):** UI UX Pro Max, Open Design, React Bits(하네스에는), html-video, openmotion, phone-harness, mcpfs(보류).
-- **다른 작업이 정해요:** auto-ontology(연구 담당), create-formal-verification-skill(형식 검증 작업), wireflow-review·floorplan·REA(별도 분석 중, 행 자리만 둠).
+- **다른 작업이 정해요:** auto-ontology(연구 담당), create-formal-verification-skill(형식 검증 작업).
 - **라이선스 게이트에 걸린 것:** LICENSE 파일이 어디에도 없는 저장소 둘(excalidraw-diagram-skill, wireflow-review)은 코드와 문장을 복사하지 않아요. AGPL-3.0인 OpenMontage는 코드를 섞지 않아요. React Bits와 Remotion은 상용 조건이 붙어 있어서 3.2절에 원문을 옮겼어요.
-- **새 PR 후보는 넷이에요**(6절). 가치가 큰 순서로: 0단계·01단계의 질문 방법, 13단계의 발표·영상 경로, 화면 최악 조건 검사, 개인 플러그인의 외부 도구 목록. 형식 검증 PR은 따로 진행 중이에요.
+- **설치하거나 실행하기 전에 출처를 확인해요.** REA 평가에서 나온 절차를 게이트의 다섯째 규칙으로 넣었어요(3절). 결정표의 공통 칸으로는 넣지 않았고, 이유와 반론은 3.4절에 있어요.
+- **새 PR 후보는 여덟이에요**(6절). 1(0단계·01단계의 질문 방법)은 PR 초안이 열렸어요. 2(13단계의 발표·영상 경로)와 4(개인 플러그인의 외부 도구 목록)는 다른 작업자가 PR 초안을 만들고 있어요. 3(화면 최악 조건 검사)은 디자인 09단계 PR 뒤로 미룬 계획이에요. 5(흐름 전환 목록과 그래프 검사), 6(외부 도구를 들이기 전의 출처 확인 절차), 7(스터디 문서의 근거 기록 칸과 '모르는 것' 절), 8(계약과 코드의 차이 검사)은 별도 조사 셋에서 나온 새 후보이고 아직 맡기지 않았어요. 형식 검증 PR은 따로 진행 중이에요.
 
 ## 2. 결정표
 
@@ -37,10 +39,10 @@
 | 후보 | 결정 | 이유 | 넣을 곳 | 단계 | 가치 | 비용 | 위험 | 어느 PR에 넣나 | PR 링크 |
 |---|---|---|---|---|---|---|---|---|---|
 | [Nutlope/hallmark](https://github.com/Nutlope/hallmark) | a + c | AI가 만든 티를 찾는 검사(sloplint)는 Node 스크립트라서, Python 표준 라이브러리만 쓰는 핵심 플러그인에 넣을 수 없어요. 고정 커밋으로 받아 보조 검사로만 돌리고, 한국어 화면에 맞는 규칙은 우리 검사에 다시 만들어요. | 공용 corthex (corthex-uxui 도구 표, corthex-screen 09) | 09, uxui | 높음. 시안 13개에 같은 검사를 돌린 결과가 이미 있어요. | 무료. Node와 Chromium이 필요해요. 8개 폭을 렌더링해서 검사 시간이 늘어요. | 한국어 문장 속 영문 약어를 대문자 남용으로 잘못 잡아요(Hallmark 시안 두 개에서 5건씩). Hallmark 고유 형식(서명, 토큰 표기)을 강제하면 다른 방법론이 불리해요. | 디자인 09단계 PR에 포함 |  |
-| [emilkowalski/skills](https://github.com/emilkowalski/skills) | c (+ a 개인) | 스킬 21개 가운데 우리에게 없는 것은 넷이에요. 시안을 실제 크기로 바꿔 보기(prototype), 승인된 취향만 규칙으로 올리기(learn-taste), 최악 자료 주입(break-ui), 레이아웃 이동 재현(fix-layout-shift)이에요. 곡선과 시간 규칙은 corthex-uxui와 겹치거나 부딪혀서 우리 기준을 유지해요. | 공용 corthex (규칙을 우리 문장으로 다시 씀), 개인 비공개 플러그인 (apple-design 같은 스킬의 선택 설치 목록) | 08, 09, 11, 12, uxui | 높음. 평가 시안에서 200% 확대 시 깨짐 38곳과 1,000개 목록 문제를 찾았어요. | 무료. | 투표 한 번을 전체 규칙으로 일반화할 수 있어요(learn-taste). 시안 수 기본값(3~5개)과 선택 뒤 시안 삭제는 우리 기록 규칙과 부딪혀요. | 디자인 09단계 PR에 포함, 새 PR 후보 3 (화면 최악 조건 검사) |  |
+| [emilkowalski/skills](https://github.com/emilkowalski/skills) | c (+ a 개인) | 스킬 21개 가운데 우리에게 없는 것은 넷이에요. 시안을 실제 크기로 바꿔 보기(prototype), 승인된 취향만 규칙으로 올리기(learn-taste), 최악 자료 주입(break-ui), 레이아웃 이동 재현(fix-layout-shift)이에요. 곡선과 시간 규칙은 corthex-uxui와 겹치거나 부딪혀서 우리 기준을 유지해요. | 공용 corthex (규칙을 우리 문장으로 다시 씀), 개인 비공개 플러그인 (apple-design 같은 스킬의 선택 설치 목록) | 08, 09, 11, 12, uxui | 높음. 평가 시안에서 200% 확대 시 깨짐 38곳과 1,000개 목록 문제를 찾았어요. | 무료. | 투표 한 번을 전체 규칙으로 일반화할 수 있어요(learn-taste). 시안 수 기본값(3~5개)과 선택 뒤 시안 삭제는 우리 기록 규칙과 부딪혀요. | 디자인 09단계 PR에 포함, 새 PR 후보 3 (화면 최악 조건 검사, 계획으로 둠) |  |
 | [benjitaylor/skills (Stageshow)](https://github.com/benjitaylor/skills) | a (등재됨) + c | corthex-uxui 도구 표에 선택 도구로 이미 있어요. 촬영 스크립트(film.mjs)는 Stageshow 전용 요소만 찍어서 일반 화면에는 못 써요. 같은 방식을 Python으로 다시 쓴 '촬영 후 자기 검토' 도구가 디자인 비교 작업에서 만들어지는 중이에요. | 공용 corthex (corthex-uxui) | 09, 13, uxui | 중간. | 무료. React 18 이상, Node, 로컬 Chrome이 필요해요. `skills` CLI는 끄지 않으면 익명 사용 통계를 보내요. | 스킬 설명이 모든 가짜 UI 요청에 켜지게 쓰여 있어서 09단계 목업과 섞일 수 있어요. | 디자인 09단계 PR에 포함 |  |
 | [nextlevelbuilder/ui-ux-pro-max-skill](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill) | d | 업종·스타일·색·글꼴을 표에서 골라 주는 추천 도구예요. 우리 09단계는 프로젝트 토큰과 08 화면 정의가 먼저라서 추천 표가 기준을 대신할 수 없어요. 비교 시안 하나를 만드는 중이라 그 결과만 받아요. | 넣지 않음 (비교 시안은 디자인 비교 작업에 있음) | 09 | 낮음. | 무료. | 추천 표의 항목 수가 품질 근거처럼 보일 수 있어요. | 없음 |  |
-| [Leonxlnx/taste-skill (Taste Skill)](https://github.com/Leonxlnx/taste-skill) | c (일부), 설치는 d | 현재 버전(2.5.1)은 회사 소개 웹사이트만 만드는 스킬이에요. '한 화면에 한 섹션', 히어로, 반복 연출은 자료가 많은 업무 화면과 부딪혀요. 검사 방식 셋(예외를 이유와 함께 기록, 한 줄 판정, 겹침·빈 영역 검사)과 이전 버전의 취향 축 3개만 우리 문장으로 다시 써요. 자세한 내용은 4절에 있어요. | 공용 corthex (corthex-uxui 검사 보고, corthex-screen 09의 취향 기록) | 09, 12, uxui | 중간. | 무료. Node 22 이상과 Chrome 계열 브라우저가 필요해요. 저장소 파일이 1,665개예요. | 스킬 frontmatter에 Stop 훅이 있어서 설치하면 작업을 끝낼 때마다 게이트 스크립트가 돌아요. 스킬 설명이 모든 랜딩 페이지 요청에 켜지게 쓰여 있어요. 묶여 있는 사진의 권리가 스킬 라이선스와 달라요. | 디자인 09단계 PR에 포함, 새 PR 후보 3 (화면 최악 조건 검사) |  |
+| [Leonxlnx/taste-skill (Taste Skill)](https://github.com/Leonxlnx/taste-skill) | c (일부), 설치는 d | 현재 버전(2.5.1)은 회사 소개 웹사이트만 만드는 스킬이에요. '한 화면에 한 섹션', 히어로, 반복 연출은 자료가 많은 업무 화면과 부딪혀요. 검사 방식 셋(예외를 이유와 함께 기록, 한 줄 판정, 겹침·빈 영역 검사)과 이전 버전의 취향 축 3개만 우리 문장으로 다시 써요. 자세한 내용은 4절에 있어요. | 공용 corthex (corthex-uxui 검사 보고, corthex-screen 09의 취향 기록) | 09, 12, uxui | 중간. | 무료. Node 22 이상과 Chrome 계열 브라우저가 필요해요. 저장소 파일이 1,665개예요. | 스킬 frontmatter에 Stop 훅이 있어서 설치하면 작업을 끝낼 때마다 게이트 스크립트가 돌아요. 스킬 설명이 모든 랜딩 페이지 요청에 켜지게 쓰여 있어요. 묶여 있는 사진의 권리가 스킬 라이선스와 달라요. | 디자인 09단계 PR에 포함, 새 PR 후보 3 (화면 최악 조건 검사, 계획으로 둠) |  |
 | [pbakaus/impeccable](https://github.com/pbakaus/impeccable) | c (+ a 개인) | 검사 결과를 규칙별 근거와 함께 남기고, 새로 생긴 지적만 막고, 오래된 예외를 찾아내는 방식이 우리 검사에 없어요. 그 방식만 우리 검사 보고에 다시 만들어요. 스킬 전체를 넣으면 corthex-uxui와 역할이 겹쳐요. | 공용 corthex (corthex-uxui 검사 보고), 개인 비공개 플러그인 (선택 설치 목록) | 09, 12, uxui | 높음. Hallmark 검토가 참고 목록 8개 가운데 첫째로 꼽았어요. | 무료. | 브라우저 확장 부분에 MPL-2.0 파일과 OFL 글꼴이 있어요. 그 부분을 복사하면 조건이 달라져요. | 디자인 09단계 PR에 포함 |  |
 | [nexu-io/open-design](https://github.com/nexu-io/open-design) | d | 스킬이 아니라 협업 디자인 작업 공간(앱)이에요. 하네스는 자체 서비스나 앱을 더하지 않아요. 필요하면 사용자가 따로 쓰는 도구로 남겨요. | 넣지 않음 | 09 | 낮음. | 로컬 사용은 무료. README에 유료 클라우드 요금제 안내(첫 달 8달러)가 있어요. | 클라우드 경로를 쓰면 자료가 기기 밖으로 나가요. | 없음 |  |
 | [alchaincyf/huashu-design](https://github.com/alchaincyf/huashu-design) | c | 자산(로고·사진)의 출처와 라이선스를 먼저 확인하는 규칙과, 디자인 방향 후보를 실제로 렌더링해 비교하는 절차만 가져와요. 스킬 본문이 중국어라서 그대로 넣으면 '스킬 글은 영어' 규칙에 어긋나요. | 공용 corthex (corthex-screen 09) | 09, 13 | 중간. | 무료. 핵심 경로는 로컬에서 돌고, 클라우드 기능은 선택이에요(README). | 사진을 외부 사이트에서 받아 와요. 사진마다 조건이 달라요. | 디자인 09단계 PR에 포함 |  |
@@ -92,22 +94,23 @@
 | [NVIDIA/auto-ontology](https://github.com/NVIDIA/auto-ontology) | 연구 담당에게 | 메모리·온톨로지 연구 담당이 조사 중이고 보고서를 쓰는 단계예요. 이 표에서는 결정하지 않아요. | 연구 결과에 따름 | 해당 없음 (메모리 연구) | 연구 결과에 따름. | 확인하지 않았어요. | 확인하지 않았어요. | 없음 |  |
 | [cursor/plugins (create-formal-verification-skill)](https://github.com/cursor/plugins) | 형식 검증 작업에서 결정 | 별도 작업자가 형식 검증 안과 PR을 만드는 중이에요. 이 표에는 라이선스만 적어요. | 형식 검증 작업의 결정에 따름 | 형식 검증 작업의 결정에 따름 | 형식 검증 작업의 결정에 따름. | 확인하지 않았어요. | 확인하지 않았어요. | 형식 검증 PR (별도 진행) |  |
 
-### 2.7 별도 분석 중인 추가 후보
+### 2.7 별도 조사로 정한 추가 후보
 
 | 후보 | 결정 | 이유 | 넣을 곳 | 단계 | 가치 | 비용 | 위험 | 어느 PR에 넣나 | PR 링크 |
 |---|---|---|---|---|---|---|---|---|---|
-| [JeongK7998/wireflow-review](https://github.com/JeongK7998/wireflow-review) | 별도 분석 중 (행 자리) | 눌러 볼 수 있는 와이어프레임으로 제품 기획을 검토하는 스킬이에요(저장소 설명). 깊은 분석은 별도 작업자가 하는 중이라 결정과 활용 아이디어는 그 결과를 받아 채워요. | 분석 결과에 따름 | 분석 결과에 따름 (07~09로 보임 [추정]) | 분석 결과에 따름. | 확인하지 않았어요. | LICENSE 파일이 없어요. 라이선스가 정해지기 전에는 코드와 문장을 복사하거나 포크를 배포할 수 없어요. | 분석 결과에 따름 |  |
-| [haydenschmitty/floorplan](https://github.com/haydenschmitty/floorplan) | 별도 분석 중 (행 자리) | 코드베이스가 어떻게 맞물리는지를 쉬운 말의 대화형 지도로 그려 주는 플러그인이에요(저장소 설명). 실제 시험과 분석은 별도 작업자가 하는 중이에요. | 분석 결과에 따름 | 분석 결과에 따름 | 분석 결과에 따름. | 확인하지 않았어요. | 확인하지 않았어요. | 분석 결과에 따름 |  |
-| [morluto/rea (REA)](https://github.com/morluto/rea) | 별도 분석 중 (행 자리) | 앱의 동작부터 네이티브 바이너리까지 역공학하는 도구예요(저장소 설명). 평가는 별도 작업자가 하는 중이에요. | 분석 결과에 따름 | 분석 결과에 따름 | 분석 결과에 따름. | 확인하지 않았어요. | 확인하지 않았어요. | 분석 결과에 따름 |  |
+| [JeongK7998/wireflow-review](https://github.com/JeongK7998/wireflow-review) | c | 누를 수 있는 회색 와이어프레임 지도로 기획의 놓치기 쉬운 경로(뒤로 가기, 취소, 실패 뒤 재시도)를 검토하고, 고칠 점을 프롬프트로 복사하는 스킬이에요. LICENSE가 없고 Node, Playwright, XState, Codex CLI에 기대서 핵심 플러그인에 넣을 수 없어요. 자체 ID 체계라 우리 추적 ID(REQ, FL, SCR, TC)와 이어지지 않아요. 그래서 아이디어만 우리 원본(03단계 흐름, 07단계 사이트맵, 08단계 화면 정의)에서 다시 만들어요. 자세한 내용은 [조사 보고서](research/2026-12-07-wireflow-review.ko.md)와 4.3절에 있어요. | 공용 corthex (corthex-define 03, corthex-screen 08, corthex-build 12), 그다음 NEXUS 제품 저장소. 개인 비공개 플러그인에는 템플릿 하나 정도 | 03, 07, 08, 12 | 높음. 08단계와 09단계 사이의 '눌러 보는 검토'와 12단계의 TC 초안이 지금 비어 있어요. 가치가 큰 다섯은 08단계 와이어프레임을 눌러 이어 보기, 흐름 그래프 정적 검사(끊긴 연결, 도달 불가, 출구 없음), NEXUS 핀 여러 개를 개발 요청 프롬프트 하나로, 전환 목록에서 12단계 TC 초안 뽑기, 화면마다 '기획 원문 / AI 추정' 표식과 미정 질문이에요. | 무료. 다시 만드는 비용은 중간 [추정]. 첫 조각(전환 목록 추출과 그래프 검사)은 Python 스크립트 하나와 테스트예요. NEXUS 쪽은 제품 저장소 작업이 따로예요. | LICENSE 파일이 없어서 코드, CSS, 예제, 문구를 옮기면 안 돼요. 다시 만들 때는 조사 보고서의 동작 설명만 보고 작업해요. 09단계 목업과 일이 겹쳐 도구가 둘이 될 수 있고, NEXUS 핀과 기능이 겹쳐요. 2026-11-21에 만들어진 1인 저장소라 형식이 계속 바뀌어요. | 새 PR 후보 5 (흐름 전환 목록과 그래프 검사). 나머지는 계획 (6절 '계획으로 둘 것') |  |
+| [haydenschmitty/floorplan](https://github.com/haydenschmitty/floorplan) | c (+ a 개인) | 코드에서 파일, import, 요청과 엔드포인트의 연결을 읽어 대화형 지도 한 장으로 그리는 플러그인이에요(0.11.0). 별도 조사가 네트워크 없는 환경에서 여덟 번 돌렸고 인터넷 소켓과 `connect`는 0건이었어요. corthex-nexus에서는 API 계약의 operation 61개 중 40개를 엔드포인트로 찾았고(틀리게 찾은 것 0개), 화면은 0개였고, 로그인 없는 엔드포인트 검사는 '검사하지 못함'이었어요. 우리 추적 ID, 계약, 체크포인트를 모르고 Node 스크립트라서 공용 플러그인에는 넣지 않아요. 계약, 사이트맵, 추적 링크처럼 우리가 이미 가진 자료로 할 수 있는 검사와 화면만 다시 만들어요. 코드 지도 자체가 필요하면 개인 기기에서 선택 도구로 써요. 포크는 하지 않아요. 자세한 내용은 [조사 보고서](research/2026-12-07-floorplan-study.ko.md)와 4.4절에 있어요. | 공용 corthex (corthex-contract 06, corthex-build 12), 이 저장소의 hub, NEXUS 제품 저장소. 개인 비공개 플러그인에는 선택 도구 한 줄 | 06, 07, 08, 11, 12 | 높음. 계약(06)·사이트맵(07)과 실제 코드의 차이를 검사하는 곳이 지금 어디에도 없어요(조사 보고서). 가치가 큰 다섯은 계약과 코드의 차이 검사, NEXUS의 화면별 의존 보드(화면에서 API, 테이블까지), 호출자가 없는 API 검사, 테스트가 없는 API 목록, 릴리스 게이트의 1차 보안 점검 목록이에요. | 무료. 다시 만드는 비용은 아이디어마다 낮음에서 중간 [추정, 조사 보고서]. 개인 기기에서 쓰는 비용은 설치 한 번과 환경 변수 `FLOORPLAN_NO_PROMPTS=1`이에요. | 약 3주 동안 minor 버전이 11개 나온 유지보수자 1명의 저장소라서 의존하면 변화를 따라가야 해요. 마켓플레이스 설치본의 자동 갱신과 버전 고정은 확인하지 않았어요. 이름과 설명을 쓰는 단계에서 저장소 내용이 그 세션의 모델 제공자에게 가요. 로컬 지도 파일에는 저장소의 절대 경로와 Git 원격 주소가 들어가요. 코드에 적힌 외부 주소는 대기자 명단 하나이고 'Notify me'를 누를 때만 보내요(스킬 폴더의 `assets/serve.mjs` 246행, 274행). 정적 분석을 흉내 내서 다시 만들면 같은 누락(61개 중 21개)이 생겨요. | 새 PR 후보 8 (계약과 코드의 차이 검사), 새 PR 후보 4 (개인 플러그인 도구 목록). 나머지는 계획 (6절 '계획으로 둘 것') |  |
+| [morluto/rea (REA)](https://github.com/morluto/rea) | c | JavaScript 앱, 웹 화면, 네이티브 바이너리 같은 대상을 분석해 근거 기록으로 돌려주는 도구예요(npm 패키지 `rea-agents` 7.0.0, 도구 274개). 별도 평가가 공식 출처를 확인했어요: 저장소, npm 패키지, 도메인이 서로를 가리키고, npm 패키지에 저장소의 릴리스 워크플로가 만들었다는 출처 증명이 있고, 받은 파일의 SHA-512가 같아요. 넣지 않는 이유는 적합성이에요. Node.js와 풀면 225MB인 패키지가 필요해서, 스킬과 Python 표준 라이브러리 스크립트만 담는 핵심 플러그인 규칙과 맞지 않아요. 설치(`rea setup`)가 사용자 단위의 전역 설정을 바꿔요. 시험한 대상에서는 얻은 것이 적었어요: NEXUS 서버의 경로를 2건 찾았는데 같은 폴더를 `grep`하면 44건이고, 웹 도구는 CSS 값을 주지 않았어요. 그래서 근거 기록 방식과 설치 프로그램 설계에서 배울 점만 다시 만들어요. 자세한 내용은 [평가 문서](research/2026-12-07-rea-evaluation.ko.md)와 4.5절에 있어요. | 공용 corthex (corthex-study, corthex-build 12, corthex-uxui). REA를 직접 돌리는 방법은 필요해지면 개인 비공개 플러그인에 | 12, study, uxui | 아이디어는 중간, 직접 사용은 낮음(평가 문서). 가치가 큰 다섯은 corthex-uxui의 레퍼런스 측정 스크립트, corthex-study의 근거 기록 칸과 '모르는 것' 절, 설치·제거 왕복 시험, 외부 도구를 들이기 전의 출처 확인 절차, 배포물 노출 점검이에요. | 무료. 다시 만드는 비용은 아이디어마다 반나절 안팎 [추정, 평가 문서]. 직접 쓰면 에이전트의 토큰이 들어요: 도구 정의 전체가 412,392바이트로 약 13.7만 토큰이에요 [추정, 평가 문서]. | 전역으로 설치하면 그 프로필을 쓰는 모든 세션에 도구 274개가 생기고, 그중 42개는 파괴적일 수 있다고 표시돼 있어요. 분석 대상의 문자열이 에이전트에게 지시처럼 읽힐 수 있어요. 남의 프로그램을 리버스 엔지니어링하는 일은 약관이나 법으로 막혀 있을 수 있어요. 약 다섯 달 동안 37개 버전이 나와서 쓸 때는 버전을 고정해야 해요. 강점으로 내세우는 네이티브 바이너리 디컴파일은 시험하지 않았어요. | 새 PR 후보 6 (출처 확인 절차), 새 PR 후보 7 (스터디 문서의 근거 기록). 나머지는 계획 (6절 '계획으로 둘 것') |  |
 
 ## 3. 라이선스 게이트
 
-게이트의 규칙은 넷이에요.
+게이트의 규칙은 다섯이에요.
 
 1. MIT와 Apache-2.0은 복사할 수 있어요. 복사하면 저작권 고지와 라이선스 사본을 함께 두고, Apache-2.0은 NOTICE와 변경 표시도 지켜요. 이 저장소에서는 루트의 `NOTICE`와 스킬의 출처 문서에 적어요.
 2. 라이선스가 없거나 불분명하면 포크(b)와 코드·문장 복사를 하지 않아요. 아이디어만 참고해서 다시 만들어요(c).
 3. 상용 조건이 붙은 것은 조건 원문을 그대로 옮기고, 코드를 우리 저장소에 넣지 않아요.
 4. 포크는 비공개 저장소에서만 해요. 이번 결정에는 포크가 없어요.
+5. 설치하거나 실행하기 전에 출처를 확인해요. 저장소, 패키지, 공식 사이트가 서로를 가리키는지, 패키지의 출처 증명이나 체크섬이 맞는지, 설치가 무엇을 바꾸는지(설치할 때 도는 스크립트, 전역 설정)를 보고, 첫 실행은 네트워크를 끊은 격리 환경에서 해요. 결과는 3.4절에 적어요. 이 규칙은 REA 평가에서 나왔어요.
 
 ### 3.1 후보별 라이선스
 
@@ -150,9 +153,9 @@
 | [vercel-labs/agent-desktop](https://github.com/vercel-labs/agent-desktop) | Apache-2.0. 저작권자 줄은 양식 그대로 비어 있어요 | [`0cb38a8`](https://github.com/vercel-labs/agent-desktop/tree/0cb38a8aa9f52837420cd891da51698d7fea81e4) · 2026-12-05 · [라이선스 파일](https://github.com/vercel-labs/agent-desktop/blob/0cb38a8aa9f52837420cd891da51698d7fea81e4/LICENSE) | Apache-2.0 조건. | 해당 없음. |
 | [NVIDIA/auto-ontology](https://github.com/NVIDIA/auto-ontology) | Apache-2.0. Copyright (c) 2026, NVIDIA CORPORATION & AFFILIATES. THIRD_PARTY_NOTICES.md 있음 | [`63383ad`](https://github.com/NVIDIA/auto-ontology/tree/63383ad84f660c3e5ca8bf85d6df22cc46c7312e) · 2026-12-06 · [라이선스 파일](https://github.com/NVIDIA/auto-ontology/blob/63383ad84f660c3e5ca8bf85d6df22cc46c7312e/LICENSE) | Apache-2.0 조건. | THIRD_PARTY_NOTICES.md가 있어요(내용은 연구 담당이 확인). |
 | [cursor/plugins (create-formal-verification-skill)](https://github.com/cursor/plugins) | 저장소 루트에 LICENSE 없음(README는 MIT라고 적음). 스킬이 있는 `pstack/LICENSE`는 MIT, Copyright (c) 2026 Lauren Tan | [`ab87fbc`](https://github.com/cursor/plugins/tree/ab87fbc2134ca71833bfb23e44ac4cb398960053) · 2026-12-05 · [라이선스 파일](https://github.com/cursor/plugins/blob/ab87fbc2134ca71833bfb23e44ac4cb398960053/pstack/LICENSE) | MIT 고지 유지. | `third_party/` 아래 플러그인들은 각자의 LICENSE를 따로 가져요. |
-| [JeongK7998/wireflow-review](https://github.com/JeongK7998/wireflow-review) | LICENSE 파일 없음. 저장소 파일 83개의 목록과 README 두 개(영어·한국어)를 확인했고 라이선스 언급이 없어요 | [`094b1c6`](https://github.com/JeongK7998/wireflow-review/tree/094b1c6f12b0368d8e38e511cb66190bc9587eaf) · 2026-11-30 · LICENSE 파일 없음 | 복사·수정·배포 허가가 없어요. 저자가 라이선스를 밝히기 전에는 아이디어만 참고해요. | 글꼴 4종(Gaegu, Inter, Noto Sans KR, Patrick Hand)이 OFL 문서와 함께 들어 있어요. |
-| [haydenschmitty/floorplan](https://github.com/haydenschmitty/floorplan) | MIT. Copyright (c) 2026 Hayden Smith | [`94f81b4`](https://github.com/haydenschmitty/floorplan/tree/94f81b463b7617e06d873ac71323ce71644c8399) · 2026-11-16 · [라이선스 파일](https://github.com/haydenschmitty/floorplan/blob/94f81b463b7617e06d873ac71323ce71644c8399/LICENSE) | MIT 고지 유지. | 확인하지 않았어요. |
-| [morluto/rea (REA)](https://github.com/morluto/rea) | MIT. Copyright (c) 2026 morluto. THIRD_PARTY_NOTICES.md 있음 | [`67bc13b`](https://github.com/morluto/rea/tree/67bc13b79f9e3899bb3adcb9aa27a8d6bb835aeb) · 2026-12-06 · [라이선스 파일](https://github.com/morluto/rea/blob/67bc13b79f9e3899bb3adcb9aa27a8d6bb835aeb/LICENSE) | MIT 고지 유지. | `third_party/` 아래 두 패키지(evmole, pwndbg)가 각자의 LICENSE를 가져요. 내용은 확인하지 않았어요. |
+| [JeongK7998/wireflow-review](https://github.com/JeongK7998/wireflow-review) | LICENSE 파일 없음. 추적 파일 83개에 LICENSE, COPYING, NOTICE가 없어요. GitHub API의 `license`가 `null`이고 라이선스 조회는 404예요. 제작자의 `release/README.ko.md` 84행은 공개 재배포 라이선스를 '제작자가 정할 항목'이라고 적어요 | [`094b1c6`](https://github.com/JeongK7998/wireflow-review/tree/094b1c6f12b0368d8e38e511cb66190bc9587eaf) · 2026-11-30 · LICENSE 파일 없음 | 복사·수정·배포 허가가 없어요. 제작자가 라이선스를 정하기 전에는 아이디어만 참고해요. 제작자에게 묻는 일(외부 이슈 등록)은 하지 않았고 사용자가 정할 일이에요. | 글꼴 4종(Gaegu, Inter, Noto Sans KR, Patrick Hand)이 OFL 고지와 함께 들어 있어요. 예제 화면의 캡처는 이 공개 저장소에 넣지 않았어요. |
+| [haydenschmitty/floorplan](https://github.com/haydenschmitty/floorplan) | MIT. Copyright (c) 2026 Hayden Smith. LICENSE는 커밋 `d50103f`(2026-10-27)에 들어온 뒤 바뀌지 않았어요(조사 보고서) | [`94f81b4`](https://github.com/haydenschmitty/floorplan/tree/94f81b463b7617e06d873ac71323ce71644c8399) · 2026-11-16 · [라이선스 파일](https://github.com/haydenschmitty/floorplan/blob/94f81b463b7617e06d873ac71323ce71644c8399/LICENSE) | MIT 고지 유지. 코드를 옮기지 않고 아이디어만 다시 만들어요. | 레이아웃 엔진 elkjs 0.9.3(EPL-2.0)과 글꼴 Inter, JetBrains Mono(SIL OFL 1.1)가 각자의 라이선스 파일과 함께 `assets/vendor/`에 들어 있고, 만든 지도 파일에도 들어가요. 지도 파일을 남에게 줄 때 고지 의무가 따라오는지는 확인하지 않았어요(조사 보고서). |
+| [morluto/rea (REA)](https://github.com/morluto/rea) | MIT. Copyright (c) 2026 morluto. THIRD_PARTY_NOTICES.md 있음. LICENSE를 건드린 커밋은 첫 커밋 `729d3e9`(2026-04-14) 하나예요. 평가한 버전은 태그 `rea-agents-7.0.0`(커밋 `fc6867c`)이에요(평가 문서) | [`67bc13b`](https://github.com/morluto/rea/tree/67bc13b79f9e3899bb3adcb9aa27a8d6bb835aeb) · 2026-12-06 · [라이선스 파일](https://github.com/morluto/rea/blob/67bc13b79f9e3899bb3adcb9aa27a8d6bb835aeb/LICENSE) | MIT 고지 유지. 코드를 옮기지 않고 아이디어만 다시 만들어요. | `third_party/` 아래 두 패키지(evmole, pwndbg)가 각자의 LICENSE를 가져요. 내용은 확인하지 않았어요. 함께 쓰는 분석 엔진 Hopper, IDA, JEB는 각자의 사용권 계약을 따르는 상용 프로그램이고 REA가 그 사용권을 주지 않아요(평가 문서가 읽은 THIRD_PARTY_NOTICES). |
 
 ### 3.2 상용 조건의 원문
 
@@ -184,6 +187,24 @@ OpenMontage의 [LICENSE](https://github.com/OpenMontageInc/OpenMontage/blob/ba0f
 | 한 저장 매체에 우리 플러그인과 나란히 둠 | §5: "Inclusion of a covered work in an aggregate does not cause this License to apply to the other parts of the aggregate." | 합치지 않고 나란히 두는 것만으로는 우리 쪽에 라이선스가 번지지 않아요 | 허용. 그래도 폴더를 나눠요 |
 
 기법이 필요하면 OpenMontage의 코드와 프롬프트 문장을 옮기지 않고, 공개된 설명에서 방법만 읽어 우리 문장으로 다시 써요.
+
+### 3.4 설치하거나 실행하는 후보의 출처 확인
+
+게이트의 다섯째 규칙을 적용한 기록이에요. 문서만 읽고 (c)나 (d)로 정한 후보는 설치도 실행도 하지 않아서 이 표에 없어요.
+
+| 후보 | 확인한 것 | 확인하지 않은 것 | 근거 |
+|---|---|---|---|
+| REA (`rea-agents` 7.0.0) | 저장소의 홈페이지 필드, npm 패키지의 `repository` 필드, 도메인 `rea.tools`의 첫 화면이 서로를 가리켜요. npm 패키지에 `morluto/rea`의 릴리스 워크플로가 만들었다는 SLSA v1 출처 증명이 있고, 태그 `rea-agents-7.0.0`이 그 커밋을 가리켜요. 받은 파일(49,411,442바이트)의 SHA-512가 레지스트리의 값, 출처 증명의 대상 해시와 같아요. 설치할 때 자동으로 도는 스크립트(`preinstall`, `install`, `postinstall`)가 없어요. `rea setup`이 무엇을 바꾸는지는 가짜 홈에서 돌려서 봤어요 | 별 수와 내려받기 수가 자연스러운 값인지. 이름이 비슷한 다른 저장소들의 성격 | [REA 평가 문서](research/2026-12-07-rea-evaluation.ko.md)의 1절, 2절 |
+| Floorplan 0.11.0 | 태그 `floorplan--v0.11.0`이 조사한 커밋 `94f81b4`와 같아요. `CHECKSUMS.txt`의 61개 파일이 모두 일치해요. 의존 패키지, 훅, MCP 서버가 없어요. 네트워크가 없는 네임스페이스에서 여덟 번 돌렸고 인터넷 소켓과 `connect`가 0건이었어요 | 마켓플레이스 설치 흐름, 설치본의 자동 갱신과 버전 고정. 함께 들어 있는 `elk.bundled.js`가 npm의 elkjs 0.9.3과 같은지 | [Floorplan 조사 보고서](research/2026-12-07-floorplan-study.ko.md)의 1절~3절, 9절 |
+| wireflow-review | 설치하지 않았고 저장소의 스크립트를 실행하지 않았어요. 예제 HTML 한 파일만 외부 통신을 막은 헤드리스 브라우저에서 열었고 외부 호스트 요청이 0건이었어요 | 스크립트를 실행했을 때의 동작 | [wireflow-review 조사 보고서](research/2026-12-07-wireflow-review.ko.md) |
+| 그 밖에 (a)가 들어간 행: Hallmark, Emil Kowalski 스킬, Stageshow, Impeccable, React Bits(제품에서만), Astryx, Montage, diagram-design, HyperFrames, Remotion, OpenMontage, agent-device, mobile-agent-testers, mobile-mcp, agent-desktop, grill-me | 이 조사에서는 LICENSE 파일과 기본 브랜치의 맨 위 커밋만 읽었어요 | 저장소와 패키지의 교차 확인, 출처 증명, 체크섬, 설치가 바꾸는 것. 설치하는 PR이나 기기에서 설치하기 전에 확인해요 | 3.1절 |
+
+**결정표의 공통 칸으로 넣지 않은 이유 (결정).** 조율 세션이 '외부 도구 도입 전 출처 확인'을 2절 결정표의 공통 칸으로 넣을지 판단해 달라고 했고, 넣지 않기로 했어요.
+
+- 출처 확인은 설치하거나 실행할 때만 뜻이 있어요. 2절의 33행 가운데 (a)가 들어가지 않은 16행은 칸을 '해당 없음'으로만 채우게 돼요.
+- 2절 표는 이미 열이 열 개예요.
+- 그래서 게이트 규칙 하나와 이 표로 넣었어요. (a)가 들어간 행은 설치하기 전에 이 표에 한 줄이 생겨야 해요.
+- **반론:** 공통 칸이면 새 후보를 적을 때마다 이 질문을 빠뜨릴 수 없어요. 따로 둔 표는 잊히기 쉽고, (c)로 정한 후보가 나중에 (a)로 바뀔 때 확인 없이 넘어갈 수 있어요. 새 PR 후보 6의 절차 문서가 확인 시점을 '처음 설치하거나 실행하기 전, 그리고 결정을 (a)로 바꾸기 전'으로 적어서 이 위험을 줄여요.
 
 ## 4. 자세히 본 후보
 
@@ -277,19 +298,94 @@ OpenMontage의 [LICENSE](https://github.com/OpenMontageInc/OpenMontage/blob/ba0f
 
 CORTHEX 밖의 일(글, 사업 판단)에 원본을 쓰고 싶으면 개인 기기에 설치할 수 있어요. 설치 명령은 원본 README를 따르고, grilling 스킬도 함께 설치해요. 이 선택지는 새 PR 후보 4의 목록에 한 줄로 넣어요.
 
+### 4.3 wireflow-review
+
+별도 작업자가 설계를 분석하고 예제를 눌러 본 결과예요. 전체 내용은 [wireflow-review 설계 분석과 CORTHEX 활용 아이디어](research/2026-12-07-wireflow-review.ko.md)에 있어요.
+
+- **무엇인가.** AI가 기획 메모나 기존 화면을 '흐름 JSON' 한 파일로 옮기면, 그 파일에서 누를 수 있는 회색 더미 화면 지도가 HTML 한 파일로 만들어져요. 디자인을 정하기 전에 뒤로 가기, 취소, 실패 뒤 재시도 같은 경로를 눌러서 확인하고, 고칠 점을 AI에게 붙여 넣을 프롬프트로 복사해요.
+- **확인한 방법.** 커밋 `094b1c6`의 스킬 문서와 스크립트를 읽었어요. 한국어 예제 HTML 한 파일은 외부 통신을 막은 헤드리스 Chromium에서 열어 실제 클릭·입력 이벤트로 눌러 봤고, 외부 호스트 요청은 0건이었어요. 저장소의 Node 스크립트는 실행하지 않았어요.
+- **결정: (c) 아이디어만 다시 만들기.** 이유는 셋이에요. LICENSE가 없어요(3.1절). Node, Playwright, XState, Codex CLI에 기대서 핵심 플러그인 규칙과 맞지 않아요. AI가 흐름 JSON을 새로 손으로 쓰는 구조라 우리 추적 ID(REQ, FL, SCR, TC)와 이어지지 않아요. 우리는 이미 있는 03단계 흐름, 07단계 사이트맵, 08단계 화면 정의에서 전환 목록을 뽑아서 원본을 하나로 유지해요.
+- **고르지 않은 선택지.** 그대로 의존(a)은 라이선스가 정해지기 전에는 플러그인에 넣어 나눠 줄 수 없어요. 포크(b)는 고친 버전을 배포할 권리가 없어요. 넣지 않기(d)는 우리에게 없는 것 네 가지가 아까워요: 조작으로 이어진 와이어프레임, 현재 흐름과 개선안을 켜고 끄는 비교, 요청을 프롬프트로 모아 건네는 두 단계 전달, 결함 주입이에요.
+- **가장 강한 반론.** 다시 만들면 며칠이 들고 그 사이 원본은 계속 좋아져요. 제작자가 MIT나 Apache-2.0 같은 라이선스를 붙이면 뷰어를 그대로 쓰고 변환기만 만드는 편이 싸요. 제작자에게 라이선스를 묻는 일은 외부 이슈 등록이라 하지 않았고, 사용자가 정할 일이에요.
+
+가치가 큰 다섯 가지와 가는 곳이에요. 조사 보고서 7장의 나머지 스무 개는 보고서에 남겨 두고 계획에 넣지 않았어요.
+
+| 아이디어 | 단계 | 넣을 곳 | 어디로 가나 |
+|---|---|---|---|
+| 08단계 와이어프레임을 조작으로 이어서 눌러 걷기 | 08 | 공용 corthex (corthex-screen) | 계획 (6절 '계획으로 둘 것') |
+| 흐름 그래프 정적 검사: 끊긴 연결, 도달 불가, 출구 없음 | 03, 07 | 공용 corthex (corthex-define) | 새 PR 후보 5 |
+| NEXUS 핀 여러 개를 개발 요청 프롬프트 하나로 복사하고 상태를 두 단계로 나누기 | 09에서 11로 넘어갈 때 | NEXUS 제품 저장소, hub | 계획 (6절 '계획으로 둘 것') |
+| 전환 목록에서 12단계 TC 초안 뽑기 | 12 | 공용 corthex (corthex-build) | 계획 (6절 '계획으로 둘 것') |
+| 화면마다 '기획 원문 / AI 추정' 표식과 미정 질문 붙이기 | 03, 08, 체크포인트 | 공용 corthex, NEXUS | 계획 (6절 '계획으로 둘 것') |
+
+### 4.4 Floorplan
+
+별도 작업자가 코드를 읽고 격리된 환경에서 실제로 돌려 본 결과예요. 전체 내용은 [Floorplan 실제 시험과 CORTHEX 활용](research/2026-12-07-floorplan-study.ko.md)에 있어요.
+
+- **무엇인가.** 저장소를 스캔해서 파일, import, 요청과 엔드포인트의 연결을 확대되는 지도 HTML 한 장으로 그리는 Claude Code·Codex 플러그인이에요. 건강 검사(코드 속 비밀값, 로그인 없는 엔드포인트 등)와, 계획 문서에서 설계도를 그리는 blueprint 기능이 있어요. 모델 API를 직접 부르지 않고, 이름과 설명은 사용자가 쓰고 있는 세션의 모델이 써요.
+- **확인한 방법.** 태그 `floorplan--v0.11.0`(커밋 `94f81b4`)의 스크립트를 읽어 네트워크 호출과 외부 전송이 될 수 있는 곳을 찾았어요. 그다음 플러그인으로 설치하지 않고 Node 스크립트를 네트워크가 없는 네임스페이스에서 직접 돌리면서 네트워크 시스템 호출을 기록했어요(`unshare -U -n`, `strace`). 대상은 임시 폴더에 받은 공개 저장소 corthex-nexus의 사본과, 가짜 비밀값을 심은 시험용 앱이에요.
+- **관찰.** 여덟 실행이 모두 네트워크 없이 끝났고 인터넷 소켓과 `connect`는 0건이었어요. 지도 서버는 `127.0.0.1`에서만 들어요. 코드에 적힌 외부 주소는 대기자 명단 하나이고 사용자가 지도에서 'Notify me'를 누를 때만 보내요. corthex-nexus에서는 API 계약의 operation 61개 중 40개를 엔드포인트로 찾았고 틀리게 찾은 것은 0개였어요. 화면은 0개를 찾았고, 로그인 없는 엔드포인트 검사는 '검사하지 못함'으로 나왔어요.
+- **결정: 공용 corthex와 NEXUS는 (c) 아이디어만 다시 만들기, 개인 기기에서는 (a) 선택 도구로 허용, 포크(b)는 하지 않음.** 라이선스가 MIT라서 넷 다 할 수 있고, 적합성으로 정했어요. Floorplan은 코드가 지금 어떻게 생겼는지를 그리고 CORTHEX는 무엇을 만들기로 했고 어디까지 이어졌는지를 그려서 겹치는 곳이 작아요. Floorplan은 우리 추적 ID, 계약, 체크포인트를 모르고, Node 스크립트라서 핵심 플러그인 규칙과 맞지 않아요. 약 3주 동안 minor 버전이 11개 나온 유지보수자 1명의 저장소라서 의존하면 변화를 따라가야 해요.
+- **개인 기기에서 쓸 때 지킬 것.** 환경 변수 `FLOORPLAN_NO_PROMPTS=1`을 설정해요. 대기자 명단에 가입하지 않아요. 로컬 지도 파일(`index.html`)에는 저장소의 절대 경로와 Git 원격 주소가 들어 있어서 공유하지 않고, 내보내기 사본만 공유해요. 비공개 저장소에서는 이름과 설명을 쓰는 단계가 평소 세션과 같은 범위로 내용을 모델 제공자에게 보낸다는 점을 알고 써요.
+- **가장 강한 반론.** 그대로 쓰는 (a)가 가장 싸요. 네트워크 없이 동작하고 코드 지도가 오늘 생겨요. 여러 언어의 스캐너를 다시 만드는 것은 가치가 없어요. 그래서 다시 만드는 것은 지도가 아니에요. 우리가 이미 가진 자료(계약, 사이트맵, 추적 링크)로 할 수 있는 검사와 화면만 다시 만들어요.
+
+가치가 큰 다섯 가지와 가는 곳이에요. 조사 보고서 7절의 나머지 열여섯 개는 보고서에 남겨 두고 계획에 넣지 않았어요.
+
+| 아이디어 | 단계 | 넣을 곳 | 어디로 가나 |
+|---|---|---|---|
+| 계약과 코드의 차이 검사: 제품 라우터가 내놓는 실제 경로 목록을 API 계약의 operation과 비교 | 06, 11, 12 | NEXUS 제품 저장소부터, 그다음 공용 corthex (corthex-contract 06, corthex-build 12) | 새 PR 후보 8 |
+| NEXUS의 화면별 의존 보드: 화면 하나를 고르면 그 화면이 부르는 API와 그 API가 쓰는 테이블을 한 보드에 | 07, 08 | NEXUS 제품 저장소 | 계획 (6절 '계획으로 둘 것') |
+| 호출자가 없는 API 검사: 화면, 화면 상태, 흐름 어디에서도 가리키지 않는 API 항목을 경고 | 06, 08 | 이 저장소의 hub | 계획 (6절 '계획으로 둘 것') |
+| 테스트가 없는 API 목록 | 12 | 이 저장소의 hub, 공용 corthex (corthex-build 12) | 계획 (6절 '계획으로 둘 것') |
+| 릴리스 게이트의 1차 보안 점검 목록: 코드 속 키, Git에 올라간 `.env`, 브라우저로 나가는 비밀 환경 변수, CORS `*`, RLS 없는 테이블 | 12 | 공용 corthex (corthex-build 12) | 계획 (6절 '계획으로 둘 것') |
+
+### 4.5 REA
+
+별도 작업자가 공식 출처를 확인하고 격리된 컨테이너에서 설치와 시험을 해 본 결과예요. 전체 내용은 [REA 평가: 공부와 도구 분석에 쓸 수 있는가](research/2026-12-07-rea-evaluation.ko.md)에 있어요.
+
+- **무엇인가.** Reverse Engineer Anything의 줄임말이에요. JavaScript 앱, 웹 화면, 네이티브 바이너리 같은 대상에서 사실을 뽑아 근거 기록(Evidence)으로 돌려주는 MCP 서버와 명령줄 도구예요(npm 패키지 `rea-agents` 7.0.0, 도구 274개). 설명은 REA가 아니라 REA를 쓰는 에이전트가 해요.
+- **공식 출처 (확인).** 저장소 `morluto/rea`, npm 패키지 `rea-agents`, 도메인 `rea.tools`가 서로를 가리켜요. npm 패키지에 저장소의 릴리스 워크플로가 만들었다는 출처 증명이 붙어 있고, 받은 파일의 SHA-512가 레지스트리의 값과 같아요. LICENSE는 MIT이고 첫 커밋 뒤로 바뀌지 않았어요. 별 수(GitHub API 값 491,151)가 자연스러운 증가인지는 알 수 없어서 공식 여부의 근거로 쓰지 않았어요.
+- **설치가 바꾸는 것.** `rea setup`은 사용자 단위로 등록해요: `~/.claude.json`의 `mcpServers.rea`, `~/.codex/config.toml`의 `[mcp_servers.rea]`, 스킬 폴더 두 곳이에요. 그 프로필을 쓰는 모든 프로젝트와 세션에 도구가 보여요. 평가는 네트워크를 끊은 Docker 컨테이너와 가짜 홈 폴더에서만 했고 실제 설정은 바꾸지 않았어요.
+- **시험 결과.** 읽을 수 있는 소스에는 맞지 않았어요. NEXUS 서버의 경로를 물었을 때 2건을 찾았는데 같은 폴더를 `grep`하면 44건이에요. 디자인 연구에도 쓸 수 없었어요. 웹 도구는 DOM 구조, 접근성 트리, 캡처를 주지만 글자 크기, 색, 여백 같은 CSS 값은 주지 않아요. 강점으로 내세우는 네이티브 바이너리 디컴파일은 분석 엔진이 그 컴퓨터에 없어서 시험하지 않았어요.
+- **결정: (c) 아이디어만 다시 만들기.** MIT라서 라이선스는 걸림돌이 아니에요. 넣지 않는 이유는 적합성이에요. Node.js와 큰 패키지가 필요해서 스킬만 담는 핵심 플러그인 규칙과 맞지 않고, 설치가 전역 설정을 바꾸고, 시험한 대상에서 얻은 것이 적었어요. 포크는 커밋 12,779개를 따라갈 이유가 없어서 하지 않아요.
+- **가장 강한 반론.** 시험하지 않은 네이티브 바이너리와 Electron 앱이 REA의 강점이에요. 공부 목표가 바이너리 리버스 엔지니어링 자체라면, 오픈소스 엔진인 Ghidra와 함께 컨테이너 안에서 버전을 고정해 직접 쓰는 (a)가 개인 용도로는 맞을 수 있어요. 그때도 CORTHEX 플러그인의 의존성으로 넣지는 않아요.
+
+가치가 큰 다섯 가지와 가는 곳이에요. 평가 문서 6절의 나머지 여덟 개는 문서에 남겨 두고 계획에 넣지 않았어요.
+
+| 아이디어 | 단계 | 넣을 곳 | 어디로 가나 |
+|---|---|---|---|
+| 레퍼런스 측정 스크립트: 공개 화면의 글자 크기 단계, 줄 간격, 여백 단위, 색 수를 읽기 전용으로 집계 | 09, uxui | 공용 corthex (corthex-uxui) | 계획 (6절 '계획으로 둘 것') |
+| 근거 기록 칸(출처 종류, 확신도, 본 범위)과 문서 끝의 '모르는 것' 절 | study | 공용 corthex (corthex-study) | 새 PR 후보 7 |
+| 설치·제거 왕복 시험: 가짜 홈에서 설치, 차이 기록, 제거, 원본과 바이트 비교 | 12 | 이 저장소의 테스트(corthex-memory, corthex-nexus), 공용 corthex (corthex-build 12) | 계획 (6절 '계획으로 둘 것') |
+| 외부 도구를 들이기 전의 출처 확인 절차 | 모든 단계 | 공용 corthex (corthex 스킬의 참조 문서), 이 문서의 3.4절 | 새 PR 후보 6 |
+| 배포물 노출 점검: 소스 맵, 디버그 파일, 자격 증명 표지가 배포물에 들어갔는지 | 12 | 공용 corthex (corthex-build 12) | 계획 (6절 '계획으로 둘 것') |
+
 ## 5. 진행 중인 PR에 넣을 것
 
 아래 후보는 새 PR을 만들지 않고 이미 진행 중인 작업에 넣어요.
 
 | PR | 상태 (2026-12-06 확인) | 넣을 후보와 내용 |
 |---|---|---|
-| 디자인 09단계 PR | 준비 중이고 아직 열리지 않았어요. 비공개 디자인 비교 저장소에서 시안과 조사가 진행 중이에요 | Hallmark: 검사 도구를 보고만 하는 보조 검사로 두고 재현된 결함만 막기. Emil Kowalski 스킬: 실제 크기 시안 전환기, 승인된 취향만 규칙으로 올리기. Stageshow: 촬영 후 자기 검토 도구(Python으로 다시 씀). Impeccable: 규칙별 근거, 새 지적만 막기, 오래된 예외 찾기. Taste Skill: 예외 기록, 한 줄 판정, 취향 축 세 개, 사진 출처 규칙. Huashu Design: 자산의 출처와 라이선스를 먼저 확인하기. Astryx와 Montage: 방법론 후보 |
+| 디자인 09단계 PR | 초안으로 열려 있어요: [Propose source-checked mockups, blind design comparison and front-end handoff](https://github.com/kodonghui/corthex/pull/241). 이 PR이 이 표가 가리키는 디자인 09단계 PR이라는 것은 제목과 바뀐 파일로 판단했어요 [추정]. 오른쪽 칸의 내용이 그 PR에 실제로 들어갔는지는 확인하지 않았어요 | Hallmark: 검사 도구를 보고만 하는 보조 검사로 두고 재현된 결함만 막기. Emil Kowalski 스킬: 실제 크기 시안 전환기, 승인된 취향만 규칙으로 올리기. Stageshow: 촬영 후 자기 검토 도구(Python으로 다시 씀). Impeccable: 규칙별 근거, 새 지적만 막기, 오래된 예외 찾기. Taste Skill: 예외 기록, 한 줄 판정, 취향 축 세 개, 사진 출처 규칙. Huashu Design: 자산의 출처와 라이선스를 먼저 확인하기. Astryx와 Montage: 방법론 후보 |
 | 도식 새 형식 PR | 조사 중이고 아직 열리지 않았어요. 조사 폴더에 견본만 있고 분석 글은 아직 없어요 | diagram-design: 유형 목록과 유형별 절차. stack-diagram: 로고 타일 형식. architecture-diagram-generator: 어두운 HTML 한 파일 형식. excalidraw-diagram-skill: 아이디어만 |
 | 모바일 QA 기기 절차 PR | 열려 있어요: [Start mobile QA device pools on demand](https://github.com/kodonghui/corthex/pull/240) | agent-device: 비교 측정 뒤 도구 순서에 넣기. mobile-agent-testers: 이미 선택지로 있음. mobile-mcp: 측정 결과에 따라 |
 
 ## 6. 새 PR 후보
 
-가치가 큰 순서예요. 형식 검증 PR은 별도 작업자가 만들고 있어서 여기에 넣지 않았어요.
+후보 1~4는 가치가 큰 순서이고, 후보 5~8은 별도 조사 셋(wireflow-review, REA, Floorplan)의 결과를 받은 뒤에 더했어요. 형식 검증 PR은 별도 작업자가 만들었고 초안으로 열려 있어서([개발·QA 단계에 선택적 형식 검증 안내 추가](https://github.com/kodonghui/corthex/pull/242)) 여기에 넣지 않았어요.
+
+진행 상태는 조율 세션이 2026-12-07에 전한 내용이고, 후보 1의 PR은 GitHub에서 확인했어요. PR이 열리면 2절의 'PR 링크' 칸을 채워요.
+
+| 후보 | 상태 |
+|---|---|
+| 1. 0단계·01단계의 질문 방법 | PR 초안이 열려 있어요: [시작 대화와 도메인 발견 단계의 질문 방법 추가](https://github.com/kodonghui/corthex/pull/243). 바뀐 파일 목록에 시작 대화 참조 문서와 01단계 참조 문서가 있어요. 내용은 읽지 않았어요 |
+| 2. 13단계의 발표·영상 경로 | 다른 작업자(Codex)가 PR 초안을 만드는 중 |
+| 3. 화면 최악 조건 검사 | 계획으로 둠. 디자인 09단계 PR이 합쳐진 뒤에 시작 |
+| 4. 개인 플러그인의 외부 도구 목록 | 다른 작업자(Codex)가 PR 초안을 만드는 중. Floorplan 한 줄은 조율 세션이 그 작업자에게 넘겨요 |
+| 5. 흐름 전환 목록과 그래프 검사 | 새 후보. 아직 맡기지 않음 |
+| 6. 외부 도구를 들이기 전의 출처 확인 절차 | 새 후보. 아직 맡기지 않음 |
+| 7. 스터디 문서의 근거 기록 칸과 '모르는 것' 절 | 새 후보. 아직 맡기지 않음 |
+| 8. 계약과 코드의 차이 검사 | 새 후보. 아직 맡기지 않음 |
 
 ### 새 PR 후보 1. 0단계 시작 대화와 01단계에 질문 방법 넣기
 
@@ -317,15 +413,72 @@ CORTHEX 밖의 일(글, 사업 판단)에 원본을 쓰고 싶으면 개인 기�
 - **완료 기준:** 다음 조건의 검사나 절차가 있어요: 최악 자료 주입(긴 글, 빈 값, 1,000개 목록), 200% 확대, 레이아웃 이동 기록, 요소끼리 겹쳐 놓임, 빈 영역, 5초 넘는 움직임의 일시정지, 투명도 줄이기와 대비 높이기 설정. 검사마다 결함을 재현하는 시험 자료가 테스트에 있어요. `page-check.js`가 페이지를 읽기만 하는 규칙이 그대로예요. 세 운영체제 CI가 통과해요.
 - **예상 작업량 [추정]:** 하루에서 이틀
 - **반론:** 디자인 09단계 PR과 같은 파일을 고쳐서 충돌해요. 그 PR이 합쳐진 뒤에 시작해야 해요. 정적 검사로는 긴 목록의 성능 문제를 잡지 못하고, 검사 시간이 늘어요.
+- **상태:** 계획으로 둬요. 디자인 09단계 PR이 합쳐진 뒤에 시작해요.
 
 ### 새 PR 후보 4. 개인 플러그인에 외부 도구 목록과 설치 규칙
 
 - **저장소:** 개인 비공개 플러그인
 - **바뀌는 파일:** 개인 설정 스킬의 새 참조 문서 한 개(외부 도구 목록), SKILL.md의 안내 한 줄, 매니페스트 버전과 `metadata.version`, 플러그인 목록 검사 파일
 - **단계:** 해당 없음 (개인 규칙)
-- **완료 기준:** 기기별 선택 설치 목록이 있어요(apple-design 등 Emil Kowalski 스킬, Impeccable, diagram-design, HyperFrames, grill-me와 grilling, OpenMontage). 규칙이 적혀 있어요: 프로젝트 안에만 설치, 고정 커밋, 사용 통계 끄기, AGPL 도구는 별도 폴더. 물어보고 결제하는 유료 경계가 적혀 있어요: HyperFrames Studio Pro, Open Design 클라우드, phone-harness, Remotion 회사 라이선스. 그 플러그인의 테스트가 통과해요.
+- **완료 기준:** 기기별 선택 설치 목록이 있어요(apple-design 등 Emil Kowalski 스킬, Impeccable, diagram-design, HyperFrames, grill-me와 grilling, OpenMontage, Floorplan). 규칙이 적혀 있어요: 프로젝트 안에만 설치, 고정 커밋, 사용 통계 끄기, AGPL 도구는 별도 폴더, 설치하기 전에 출처 확인(3절의 다섯째 규칙). Floorplan 줄에는 4.4절의 지킬 것 네 가지가 적혀 있어요. 물어보고 결제하는 유료 경계가 적혀 있어요: HyperFrames Studio Pro, Open Design 클라우드, phone-harness, Remotion 회사 라이선스. 그 플러그인의 테스트가 통과해요.
 - **예상 작업량 [추정]:** 두세 시간
 - **반론:** 목록은 금방 낡아요. 그 플러그인에 열려 있는 PR이 있어서 버전 번호를 맞춰야 해요.
+
+### 새 PR 후보 5. 흐름 전환 목록과 그래프 정적 검사
+
+- **저장소:** 공용 corthex
+- **바뀌는 파일:** `plugins/corthex/skills/corthex-define/scripts/`의 새 Python 스크립트 한 개(03단계 흐름의 Mermaid 그림에서 전환 목록을 뽑고 그래프를 검사), `plugins/corthex/skills/corthex-define/references/03-user-flow.md`(검사 단계, 여정마다 복귀 점검 한 줄), `corthex-define/SKILL.md`의 안내 한 줄, 새 테스트 파일, 버전과 문서 쌍
+- **단계:** 03 (07단계 화면 ID와 대조)
+- **완료 기준:** 스크립트가 흐름 파일에서 전환 목록(흐름 ID, 출발 단계, 도착 단계, 화살표의 글)을 출력해요. 끊긴 연결, 시작에서 닿지 못하는 단계, 끝으로 나가지 못하는 단계를 하나씩 재현하는 시험 자료에서 그 문제를 보고하고 종료 코드 1로 끝나요. 문제가 없는 흐름은 0으로 끝나요. 읽지 못하는 문법은 '검사하지 못함'으로 보고해요. Python 3.8 표준 라이브러리만 쓰고 세 운영체제 CI가 통과해요. wireflow-review의 코드, 예제, 문구를 옮기지 않았어요.
+- **예상 작업량 [추정]:** 하루
+- **반론:** 03단계 흐름은 사람이 읽는 Mermaid 그림이라 쓰는 방식이 여러 가지예요. 스크립트가 읽지 못한 그림을 통과로 보이게 하면 검사가 없는 것보다 나빠요. Mermaid를 읽는 코드가 corthex-diagram의 검사 스크립트와 이 스크립트 둘로 늘어요. 스킬의 링크는 자기 폴더 안에 머물러야 해서 한 파일을 함께 쓸 수 없어요.
+- **근거:** [wireflow-review 조사 보고서](research/2026-12-07-wireflow-review.ko.md)의 아이디어 2와 6. 03단계 문서에는 이미 '모든 흐름에 끝이 있다'는 검사 항목이 있고, 12단계는 03단계의 화살표 하나를 전환 하나로 세요.
+
+### 새 PR 후보 6. 외부 도구를 들이기 전의 출처 확인 절차
+
+- **저장소:** 공용 corthex
+- **바뀌는 파일:** `plugins/corthex/skills/corthex/references/`의 새 참조 문서 한 개(파일 이름은 PR에서 정해요), `corthex/SKILL.md`의 안내 한 줄, 버전과 문서 쌍, 스킬 본문을 읽는 테스트
+- **단계:** 모든 단계 (외부 도구를 설치하거나 실행하기 전)
+- **완료 기준:** 참조 문서에 확인 순서가 있어요: 저장소·패키지·공식 사이트가 서로를 가리키는지, 패키지의 출처 증명이나 체크섬, LICENSE와 그 파일의 변경 기록, 설치할 때 자동으로 도는 스크립트, 설치가 바꾸는 것(전역 설정 포함), 네트워크를 끊은 격리 환경에서의 첫 실행, 버전 고정, 확인하지 못한 것을 적는 칸. 별 수나 내려받기 수를 공식 여부의 근거로 쓰지 않는다는 문장이 있어요. 확인 시점이 '처음 설치하거나 실행하기 전, 그리고 결정을 (a)로 바꾸기 전'으로 적혀 있어요. 이 문서의 3.4절이 그 절차를 따른 첫 기록으로 이어져 있어요. 저장소 검사 다섯 개가 통과해요.
+- **예상 작업량 [추정]:** 반나절
+- **반론:** 절차가 길면 건너뛰게 돼요. 이 표에서 출처 증명까지 확인한 후보는 REA 하나라서, 다른 도구에서는 대부분의 칸이 '확인하지 못함'으로 남을 수 있어요. 공식 출처라는 것이 안전하다는 뜻도 아니에요.
+- **근거:** [REA 평가 문서](research/2026-12-07-rea-evaluation.ko.md)의 1절, 2절과 아이디어 5. [Floorplan 조사 보고서](research/2026-12-07-floorplan-study.ko.md) 3절의 네트워크 없는 실행 방법.
+
+### 새 PR 후보 7. 스터디 문서의 근거 기록 칸과 '모르는 것' 절
+
+- **저장소:** 공용 corthex
+- **바뀌는 파일:** `plugins/corthex/skills/corthex-study/references/structure.md`(근거 기록 칸), `plugins/corthex/skills/corthex-study/references/writing.md`('모르는 것' 절), 필요하면 `corthex-study/SKILL.md`의 안내 한 줄, 버전과 문서 쌍, 스킬 본문을 읽는 테스트
+- **단계:** study
+- **완료 기준:** 스터디 문서의 주장마다 출처 종류, 확신도, 본 범위(몇 개 중 몇 개)를 적는 방법이 구조 참조 문서에 있어요. 문서 끝에 '모르는 것' 절을 두고 '찾지 못함'과 '없음'을 구분해서 쓰는 규칙이 작성 참조 문서에 있어요. 같은 한계 문장을 결과마다 되풀이하지 않는다는 규칙이 있어요. 참조 문서 안에 짧은 예가 하나 있어요. 저장소 검사 다섯 개가 통과해요.
+- **예상 작업량 [추정]:** 반나절
+- **반론:** 칸이 늘면 문서가 길어지고, 고등학생도 읽을 수 있게 쓴다는 스킬의 목표와 부딪힐 수 있어요. 지금 원칙(사실, 관찰, 가설을 나눠 쓰기, [추정] 표시)과 겹치는 부분은 새로 쓰지 않고 가리켜야 해요.
+- **근거:** [REA 평가 문서](research/2026-12-07-rea-evaluation.ko.md)의 4절(근거와 한계 표시)과 아이디어 2, 3. REA는 한계 문장 19개가 결과마다 통째로 되풀이돼서 12KB 응답에서 실제 값이 한 줄이었어요.
+
+### 새 PR 후보 8. 계약과 코드의 차이 검사
+
+- **저장소:** NEXUS 제품 저장소(`kodonghui/corthex-nexus`)부터. 공용 corthex의 문구는 그 뒤예요
+- **바뀌는 파일:** 제품 저장소에서는 라우터가 등록한 경로 목록을 내놓는 방법과, 그 목록을 `api/openapi.yaml`의 operation과 비교하는 테스트. 공용 corthex에서는 `plugins/corthex/skills/corthex-contract/references/06-api.md`와 `plugins/corthex/skills/corthex-build/references/12-qa.md`의 계약 테스트 설명에 한 줄씩(12단계 문서는 모바일 QA 기기 절차 PR이 합쳐진 뒤)
+- **단계:** 06, 11, 12
+- **완료 기준:** 제품 저장소의 테스트가 계약에만 있는 operation과 코드에만 있는 경로를 하나씩 이름으로 보고하고, 차이가 있으면 실패해요. 라우터 표를 거치지 않는 경로(조사 보고서가 본 `POST /mcp` 같은 직접 분기)는 예외 목록에 이유와 함께 적어요. 정적 추출을 흉내 내지 않고 제품의 라우터에게 목록을 받아요. 그 테스트가 제품 저장소의 CI에서 돌아요.
+- **예상 작업량 [추정]:** 하루
+- **반론:** 제품마다 라우터가 달라서 공용 스크립트로 만들기 어렵고, 첫 PR은 NEXUS 한 제품에만 쓸모가 있어요. 12단계 문서는 이미 계약 테스트를 저장소에 두라고 해서, 제품의 기존 테스트가 같은 차이를 이미 잡고 있을 수 있어요. 이 조사에서는 제품 저장소의 테스트를 읽지 않았어요.
+- **근거:** [Floorplan 조사 보고서](research/2026-12-07-floorplan-study.ko.md)의 3절(계약의 operation 61개 중 40개를 찾았고, 놓친 21개의 이유)과 아이디어 1.
+
+### 계획으로 둘 것
+
+지금 PR로 만들지 않고 앞선 일이 끝난 뒤에 시작하는 것들이에요.
+
+| 계획 | 넣을 곳 | 기다리는 것 | 반론과 위험 |
+|---|---|---|---|
+| 화면 최악 조건 검사 (새 PR 후보 3) | 공용 corthex (corthex-uxui, 08, 12) | 디자인 09단계 PR이 합쳐지는 것. 같은 파일을 고쳐요 | 후보 3의 반론과 같아요 |
+| 08단계 와이어프레임을 조작으로 이어서 눌러 걷기. 화면마다 '기획 원문 / AI 추정' 표식과 미정 질문 | 공용 corthex (corthex-screen 08) | 새 PR 후보 5의 전환 목록, 그리고 디자인 09단계 PR이 08단계와 09단계의 경계를 정하는 것 | 09단계 목업도 누르는 것이라 도구가 둘이 될 수 있어요. 08단계의 출력 템플릿은 hub가 읽어서, 형식을 바꾸면 hub와 테스트를 함께 고쳐야 해요 |
+| 전환 목록에서 12단계 TC 초안 뽑기. 모바일 QA 비교 실험에서 같은 전환 목록을 공통 분모로 쓰기 | 공용 corthex (corthex-build 12) | 새 PR 후보 5, 그리고 모바일 QA 기기 절차 PR이 합쳐지는 것(같은 12단계 문서를 고쳐요) | `test-plan.md` 형식은 hub가 읽으므로 형식은 그대로 두고 행만 채워야 해요. 초안 TC가 검토 없이 계획에 남으면 커버리지 숫자만 커져요 |
+| NEXUS 핀에 화면 ID, 조작 ID, 화면 크기, 그 순간의 상태값을 함께 저장하기. 핀 여러 개를 개발 요청 프롬프트 하나로 복사하기. 상태를 '원본에 반영됨'과 '개발에 전달됨'으로 나누기. 사이트맵 위에 흐름 하나의 경로를 겹쳐 보기 | NEXUS 제품 저장소, 이 저장소의 hub | 핀이 지금 저장하는 필드를 제품 저장소에서 확인하는 것. hub에는 아직 핀 명령이 없어요 | hub의 스냅샷 형식이나 페이지 템플릿이 바뀌면 제품 PR 연결과 호환성 검사가 필요해요 |
+| hub의 아래쪽 방향 검사: 화면, 화면 상태, 흐름 어디에서도 가리키지 않는 API 항목을 경고하고, TC가 가리키지 않는 API를 목록으로 내기 | 이 저장소의 hub (corthex-nexus 플러그인) | 06단계 계약에 호출 주체(에이전트, 커넥터)를 적는 방법을 정하는 것 | 호출 주체를 적지 않으면 에이전트와 hub가 부르는 API가 오탐으로 나와요(Floorplan의 blueprint 시험에서 11건). hub의 스냅샷 형식이 바뀌면 제품 PR 연결과 호환성 검사가 필요해요. 테스트 코드의 요청을 엔드포인트와 맞추는 방식은 언어마다 분석이 달라서 뒤로 둬요 |
+| NEXUS의 화면별 의존 보드: 화면 하나를 고르면 그 화면이 부르는 API와 그 API가 쓰는 테이블을 한 보드에 | NEXUS 제품 저장소 | 제품 저장소의 작업 순서를 정하는 것 | 자료는 추적 링크에 이미 있어요(조사 보고서). 추적 링크가 비어 있는 프로젝트에서는 빈 보드가 돼요 |
+| 12단계 릴리스 게이트의 점검 목록: 1차 보안 점검(코드 속 키, Git에 올라간 `.env`, 브라우저로 나가는 비밀 환경 변수, CORS `*`, RLS 없는 테이블)과 배포물 노출 점검(소스 맵, 디버그 파일, 자격 증명 표지) | 공용 corthex (corthex-build 12) | 모바일 QA 기기 절차 PR이 합쳐지는 것(같은 12단계 문서를 고쳐요) | 목록만 있고 스캐너가 없으면 사람이 건너뛰어요. 스캐너를 만드는 것은 난이도가 높아요(조사 보고서). 목록을 통과했다는 것이 안전하다는 뜻은 아니에요 |
+| 설치·제거 왕복 시험: 가짜 홈에서 설치하고, 차이를 기록하고, 제거한 뒤 원본과 바이트를 비교 | 이 저장소의 테스트(corthex-memory, corthex-nexus), 공용 corthex (corthex-build 12) | 우리 플러그인이 설정 파일에 무엇을 쓰는지 목록으로 만드는 것. 이 조사에서는 만들지 않았어요 | 12단계 문서의 문구는 위 릴리스 게이트 항목과 같은 파일이라 함께 가야 해요 |
+| corthex-uxui의 레퍼런스 측정 스크립트: 공개 화면의 글자 크기 단계, 줄 간격, 여백 단위, 색 수, 모서리 반경, 그림자를 읽기 전용으로 집계 | 공용 corthex (corthex-uxui) | 디자인 09단계 PR이 합쳐지는 것(같은 스킬을 고쳐요) | 남의 화면을 측정하는 일이라, 값만 세고 화면의 글, 그림, 코드는 가져오지 않는다는 선을 지켜야 해요. 측정한 값을 그대로 따라 하면 베끼기가 돼요 |
 
 **후보에서 뺀 것.** 이 표를 등록부 문서로 유지하고 스킬의 외부 링크마다 등록부 행이 있는지 테스트로 확인하는 안은 뺐어요. 확인 날짜가 낡아도 '확인됨'으로 보이고, 지금도 스킬마다 출처 문서가 그 일을 해요.
 
@@ -338,12 +491,20 @@ CORTHEX 밖의 일(글, 사업 판단)에 원본을 쓰고 싶으면 개인 기�
 - Taste Skill은 SKILL.md(381줄), CHANGELOG, 예시의 CREDITS.md, 이전 버전의 SKILL.md를 읽었어요. grill-me는 스킬 파일 셋과 설명 문서 둘을 읽었어요.
 - 우리 쪽은 이 저장소 `main`(커밋 `cb9b1d1`)의 스킬 문서와 검사 스크립트를 읽었어요.
 - 디자인 후보는 비공개 디자인 비교 저장소의 조사 글 세 편(Emil Kowalski 스킬, Hallmark, 디자인 스킬 비교)을 받아 썼어요.
+- wireflow-review는 별도 작업자가 스킬 문서와 스크립트를 읽고 예제를 눌러 본 [조사 보고서](research/2026-12-07-wireflow-review.ko.md)를 받아 썼어요. 라이선스 사실 셋(GitHub API의 `license: null`, 라이선스 조회 404, 제작자 문서 84행의 문장)은 이 문서를 고치면서 GitHub API로 다시 확인했어요.
+- Floorplan은 별도 작업자가 스크립트를 읽고 네트워크가 없는 네임스페이스에서 돌려 본 [조사 보고서](research/2026-12-07-floorplan-study.ko.md)를 받아 썼어요. 보고서의 캡처 11장은 이 문서를 고치면서 하나씩 열어 비밀값과 개인 경로가 없는지 봤어요. LICENSE의 첫머리와, 시험 대상 저장소가 공개 저장소라는 것은 GitHub API로 다시 확인했어요.
+- REA는 별도 작업자가 공식 출처를 확인하고 네트워크를 끊은 컨테이너에서 설치와 시험을 해 본 [평가 문서](research/2026-12-07-rea-evaluation.ko.md)를 받아 썼어요. 그 문서의 숫자는 이 문서에서 다시 측정하지 않았어요.
 
 **확인하지 못한 것**
 
-- 어떤 후보도 설치하거나 실행하지 않았어요. 가치와 위험 칸은 문서를 읽고 판단한 것이에요.
+- 이 문서를 쓴 조사에서는 어떤 후보도 설치하지 않았고 후보의 스크립트를 실행하지 않았어요. 격리된 환경에서 돌려 본 것은 별도 조사 셋뿐이에요(wireflow-review의 예제 HTML 한 파일, Floorplan의 스크립트, REA의 명령줄 도구). 나머지 후보의 가치와 위험 칸은 문서를 읽고 판단한 것이에요.
 - 도식 조사, 모바일 QA 비교 측정, 발표 연구의 영상 도구 부분, auto-ontology 보고서, 형식 검증 안은 진행 중이라 결과를 반영하지 못했어요. 그 결과가 나오면 해당 행을 고쳐요.
-- wireflow-review, floorplan, REA는 라이선스와 맨 위 커밋만 확인했어요.
+- Floorplan은 마켓플레이스 설치 흐름, 설치본의 자동 갱신과 버전 고정, 지도에 질문하는 기능, 실제 비밀값이 있는 비공개 저장소, Windows와 macOS에서 확인하지 않았어요.
+- REA는 네이티브 디컴파일, Electron 앱, 안드로이드, 에이전트 세션에 MCP 서버를 붙인 사용을 시험하지 않았어요.
+- (a)가 들어간 나머지 행의 출처 확인(3.4절)은 하지 않았어요.
+- 새 PR 후보 8이 말하는 NEXUS 제품 저장소의 기존 테스트는 읽지 않았어요.
+- wireflow-review 제작자에게 라이선스를 묻지 않았어요.
+- 새 PR 후보 1의 PR 초안은 제목과 바뀐 파일 목록만 봤어요. 후보 2와 4의 PR 초안은 아직 보지 못했어요.
 - Remotion의 가격 페이지와 자주 묻는 질문, React Bits Pro의 조건, phone-harness의 서비스 약관과 직접 설치 문서는 읽지 않았어요.
 - npm 패키지의 라이선스 표기가 저장소와 같은지는 따로 확인하지 않았어요.
 - Astryx 자체의 글꼴·아이콘 조건, Open Design과 html-video에 묶인 템플릿 하나하나의 출처는 확인하지 않았어요.
@@ -358,6 +519,7 @@ CORTHEX 밖의 일(글, 사업 판단)에 원본을 쓰고 싶으면 개인 기�
 - [09단계 목업 참조 문서](../plugins/corthex/skills/corthex-screen/references/09-mockup.md), [08단계 화면 상태 참조 문서](../plugins/corthex/skills/corthex-screen/references/08-screen-states.md)
 - [12단계 QA 참조 문서](../plugins/corthex/skills/corthex-build/references/12-qa.md), [기기 에이전트 참조 문서](../plugins/corthex/skills/corthex-build/references/device-agents.md)
 - [도식 대상 참조 문서](../plugins/corthex/skills/corthex-diagram/references/targets.md), [13단계 발표 참조 문서](../plugins/corthex/skills/corthex-present/references/13-presentation.md), [컴퓨터와 웹 조작 참조 문서](../plugins/corthex/skills/corthex/references/computer-and-web.md)
+- [corthex-study 구조 참조 문서](../plugins/corthex/skills/corthex-study/references/structure.md), [corthex-study 작성 참조 문서](../plugins/corthex/skills/corthex-study/references/writing.md), [06단계 API 참조 문서](../plugins/corthex/skills/corthex-contract/references/06-api.md)
 - [NOTICE](../NOTICE)
 
 **자세히 읽은 원문**
@@ -365,6 +527,9 @@ CORTHEX 밖의 일(글, 사업 판단)에 원본을 쓰고 싶으면 개인 기�
 - Taste Skill: [SKILL.md](https://github.com/Leonxlnx/taste-skill/blob/952435f63acece7d2fcb4b4d3c1786c1c43603e0/skills/taste-skill/SKILL.md), [CHANGELOG.md](https://github.com/Leonxlnx/taste-skill/blob/952435f63acece7d2fcb4b4d3c1786c1c43603e0/CHANGELOG.md), [이전 버전 v1의 SKILL.md](https://github.com/Leonxlnx/taste-skill/blob/f6831c5df8ad546c2567535442f1691a823868e3/skills/taste-skill-v1/SKILL.md), [예시의 CREDITS.md](https://github.com/Leonxlnx/taste-skill/blob/952435f63acece7d2fcb4b4d3c1786c1c43603e0/examples/v2/CREDITS.md)
 - grill-me: [grilling 스킬](https://github.com/mattpocock/skills/blob/c31e1691f9d22911b0819d8bf8e4624fdf190a9f/skills/productivity/grilling/SKILL.md), [grill-me 스킬](https://github.com/mattpocock/skills/blob/c31e1691f9d22911b0819d8bf8e4624fdf190a9f/skills/productivity/grill-me/SKILL.md), [grill-me 설명 문서](https://github.com/mattpocock/skills/blob/c31e1691f9d22911b0819d8bf8e4624fdf190a9f/docs/productivity/grill-me.md), [grilling 설명 문서](https://github.com/mattpocock/skills/blob/c31e1691f9d22911b0819d8bf8e4624fdf190a9f/docs/productivity/grilling.md)
 - 고지 파일: [Stageshow NOTICE.md](https://github.com/benjitaylor/skills/blob/299140fafd08df55a9c234e610c3f64af3f45531/stageshow/NOTICE.md), [Impeccable NOTICE.md](https://github.com/pbakaus/impeccable/blob/2c8eadfe116fd49e53ac8bc7e0b90495758335e5/NOTICE.md), [HyperFrames CREDITS.md](https://github.com/heygen-com/hyperframes/blob/8e8333e8b9a30104a4af0efac7178f1766ef3eff/CREDITS.md), [diagram-design THIRD_PARTY_LICENSES.md](https://github.com/cathrynlavery/diagram-design/blob/d493a68c765801dc4dd656f023d30534df41f51a/THIRD_PARTY_LICENSES.md), [agent-device THIRD_PARTY_NOTICES.md](https://github.com/callstack/agent-device/blob/202d135063638f128e23cebb018da527110cd6c6/THIRD_PARTY_NOTICES.md)
+- wireflow-review: [조사 보고서](research/2026-12-07-wireflow-review.ko.md), [제작자의 release/README.ko.md](https://github.com/JeongK7998/wireflow-review/blob/094b1c6f12b0368d8e38e511cb66190bc9587eaf/release/README.ko.md)(84행의 라이선스 문장)
+- Floorplan: [조사 보고서](research/2026-12-07-floorplan-study.ko.md)
+- REA: [평가 문서](research/2026-12-07-rea-evaluation.ko.md)
 
 **후보 저장소 (확인한 커밋)**
 
