@@ -13,15 +13,15 @@ def nonempty(value):
     return isinstance(value, str) and bool(value.strip())
 
 
-def keyed(rows):
+def keyed(rows, label):
     if not isinstance(rows, list):
-        raise ValueError("rows must be a list")
+        raise ValueError("%s rows must be a list" % label)
     result = {}
     for number, row in enumerate(rows, 1):
         if not isinstance(row, dict) or not nonempty(row.get("key")):
-            raise ValueError("row %d needs a nonempty key" % number)
+            raise ValueError("%s row %d needs a nonempty key" % (label, number))
         if row["key"] in result:
-            raise ValueError("duplicate row key at row %d" % number)
+            raise ValueError("duplicate row key at %s row %d" % (label, number))
         result[row["key"]] = row
     return result
 
@@ -51,8 +51,8 @@ def compare(expected, observed, development=False):
             issues.append("input not established: " + stage)
         if actual_sources.get(stage) != record:
             issues.append("input evidence differs or is stale: " + stage)
-    wanted = keyed(expected.get("rows"))
-    got = keyed(observed.get("rows"))
+    wanted = keyed(expected.get("rows"), "expected")
+    got = keyed(observed.get("rows"), "observed")
     if not wanted:
         issues.append("no expected screen items")
     counts = {kind: [0, 0] for kind in KINDS}
@@ -93,6 +93,9 @@ def read(path):
 
 
 def main(argv=None):
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--development", action="store_true", help="also require stages 09 and 10")
     parser.add_argument("expected", help="source inventory and expected rows JSON")
@@ -109,6 +112,7 @@ def main(argv=None):
         return 2
     for kind, (passed, total) in counts.items():
         print("%s: %d/%d applicable rows passed" % (kind, passed, total))
+    print("Row totals are not distinct screen-type or API-operation counts; count those from the source inventory.")
     for issue in issues:
         print(issue)
     print("Incomplete" if issues else "Declared inventory covered; semantic review still required")

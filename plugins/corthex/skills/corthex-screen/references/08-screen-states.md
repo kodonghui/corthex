@@ -119,15 +119,15 @@ Purpose: the customer checks one order and can cancel it while it is unpaid. (FL
 
 | Action | Result | Failure |
 | --- | --- | --- |
-| Cancel order | Status becomes cancelled (SPEC-005) | Already paid → explain and keep the order |
+| Cancel order (API-003) | Status becomes cancelled (SPEC-005, API-003#200) | Already paid → explain and keep the order (API-003#422); stale version → reload (API-003#409) |
 
 | State | What the user sees and can do | From responses |
 | --- | --- | --- |
-| SCR-002#normal | Items and total; cancel only when unpaid | API-002#200 |
+| SCR-002#normal | Items and total; cancel only when unpaid; show cancelled status after cancellation | API-002#200, API-003#200 |
 | SCR-002#loading | Placeholder rows; no actions | |
-| SCR-002#error | "This order no longer exists" and a link to the orders (404); otherwise a message and a retry button | API-002#404, API-002#default |
-| SCR-002#permission | A sign-in prompt, then back here (401); "This order belongs to another account" and a link home (403) | API-002#401, API-002#403 |
-| SCR-002#stale | Reload before trying the action again | API-002#409 |
+| SCR-002#error | "This order no longer exists" and a link to the orders (404); "This order has already been paid" (422); otherwise a message and a retry button | API-002#404, API-003#404, API-003#422, API-002#default, API-003#default |
+| SCR-002#permission | A sign-in prompt, then back here (401); "This order belongs to another account" and a link home (403) | API-002#401, API-002#403, API-003#401, API-003#403 |
+| SCR-002#stale | Reload before trying the cancel action again | API-003#409 |
 
 | Region | Kind | When used |
 | --- | --- | --- |

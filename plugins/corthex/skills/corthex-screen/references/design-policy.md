@@ -4,6 +4,8 @@ If the user wants a persistent design policy, write one in the project (for exam
 
 Each rule has a scope, instruction, source link, reason/check and status (proposed or approved, with decision and revision). Link directly to primary standards, official documentation or the project's approved evidence, not a gallery's design as if it were a standard. If evidence is missing, or a value goes beyond the linked evidence, mark the statement **[inference]** (in Korean **[추정]**) and say what would test it. Distinguish normative requirements from proposed defaults and exceptions. Do not present an observation of preference as a universal rule.
 
+Use the project's domain glossary (stage 01 TERM) for product labels and its approved UI-pattern glossary, if any, for component and interaction terminology and the glossary's linked measurement sources. Resolve a conflict in the owning glossary; a glossary's value is not a standard without its underlying evidence. Keep private glossary links in the project's authorized private records or user-specific extension, never in the public core or a published policy.
+
 ## Template
 
 Use these sections; the examples are starting points, not mandated design values. Add only rules that help the project. The source and method belong on each line rather than in a detached bibliography.

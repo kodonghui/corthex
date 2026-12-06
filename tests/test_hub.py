@@ -243,9 +243,9 @@ class TemplateTest(HubCase):
 
     def test_checks_on_the_templates(self):
         snapshot = self.snapshot()
-        self.assertEqual(self.refs(snapshot, "unknown-ref"), ["API-002", "FL-002", "REQ-004", "SPEC-002", "SPEC-005", "TC-004"])
+        self.assertEqual(self.refs(snapshot, "unknown-ref"), ["API-002", "API-003", "FL-002", "REQ-004", "SPEC-002", "SPEC-005", "TC-004"])
         self.assertEqual(self.refs(snapshot, "screen-without-states"), ["SCR-001"])
-        self.assertEqual(snapshot["summary"]["checks"], {"error": 0, "warn": 7, "info": 2})
+        self.assertEqual(snapshot["summary"]["checks"], {"error": 0, "warn": 8, "info": 2})
         stages = snapshot["stages"]
         self.assertEqual(stages["01-domain"]["copied"]["newest"], "2026-01-12T10:00+09:00", "the board's read time")
         self.assertTrue(stages["02-prd"]["default_source"])

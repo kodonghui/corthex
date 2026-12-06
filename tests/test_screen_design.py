@@ -2,6 +2,7 @@
 import copy
 import importlib.util
 import json
+import os
 import re
 import subprocess
 import sys
@@ -104,6 +105,7 @@ class CoverageTest(unittest.TestCase):
             result = subprocess.run(command, capture_output=True, text=True)
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertIn("semantic review still required", result.stdout)
+            self.assertIn("Row totals are not distinct screen-type or API-operation counts", result.stdout)
             self.assertEqual([path.read_bytes() for path in paths], before)
             observed["rows"].pop(0)
             paths[1].write_text(json.dumps(observed), encoding="utf-8")
@@ -126,10 +128,30 @@ class CoverageTest(unittest.TestCase):
             invalid = subprocess.run(command, capture_output=True, text=True)
             self.assertEqual(invalid.returncode, 2)
             self.assertIn("expected row 1 has invalid kind or applicability", invalid.stderr)
+            first.write_text(json.dumps(inventories()[0]), encoding="utf-8")
+            del observed["rows"][0]["key"]
+            second.write_text(json.dumps(observed), encoding="utf-8")
+            invalid = subprocess.run(command, capture_output=True, text=True)
+            self.assertEqual(invalid.returncode, 2)
+            self.assertIn("observed row 1 needs a nonempty key", invalid.stderr)
             first.write_text("[" * 10000 + "]" * 10000, encoding="utf-8")
             invalid = subprocess.run(command, capture_output=True, text=True)
             self.assertEqual(invalid.returncode, 2)
             self.assertNotIn("Traceback", invalid.stderr)
+
+    def test_cli_prints_korean_issue_even_with_ascii_host_encoding(self):
+        expected, observed = inventories()
+        expected["rows"][0]["key"] = "VIEW-01:\uD569\uACC4"
+        observed["rows"].pop(0)
+        with tempfile.TemporaryDirectory() as folder:
+            first, second = [Path(folder) / name for name in ("expected.json", "observed.json")]
+            first.write_text(json.dumps(expected), encoding="utf-8")
+            second.write_text(json.dumps(observed), encoding="utf-8")
+            result = subprocess.run([sys.executable, str(SCRIPT), "--", str(first), str(second)],
+                                    capture_output=True, env=dict(os.environ, PYTHONIOENCODING="ascii:strict"))
+            self.assertEqual(result.returncode, 1, result.stderr)
+            self.assertIn("missing coverage: VIEW-01:\uD569\uACC4", result.stdout.decode("utf-8"))
+            self.assertNotIn(b"Traceback", result.stderr)
 
 
 class StageDesignTest(unittest.TestCase):
@@ -160,6 +182,8 @@ class StageDesignTest(unittest.TestCase):
         self.assertNotRegex("yesterday", date)
         self.assertNotRegex("2026-01-05T10:30:00", date)
         self.assertRegex("VIEW-01#empty", schema["properties"]["screen"]["pattern"])
+        self.assertNotRegex("VIEW-01#Normal", schema["properties"]["screen"]["pattern"])
+        self.assertNotRegex("VIEW-01#1.wide", schema["properties"]["screen"]["pattern"])
         candidates = {item["id"]: item for item in manifest["candidates"]}
         self.assertIn(vote["chosen"], candidates)
         self.assertNotIn(vote["chosen"], vote["rejected"])

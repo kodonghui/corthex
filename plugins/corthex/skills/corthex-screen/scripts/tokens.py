@@ -26,6 +26,11 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ASSETS = HERE.parent / "assets"
+# Normalized SHA-256 of the previously shipped CORTHEX base. A theme change
+# must not migrate this recognized copy's approved typography and radii.
+OLDER_CORTHEX_BASES = {
+    "159b18da2de58f4afce455aa3136ca44fc1df0922572f02ec2d11e06c4b4653b",  # 0.18.0
+}
 THEMES = ("white", "g10", "g90", "g100")
 DEFAULT_LIGHT, DEFAULT_DARK = "g10", "g100"
 LIGHT_THEMES = ("white", "g10")
@@ -755,15 +760,21 @@ def init(dest, light, dark, update, out):
         shipped = set()
         for source in sorted((ASSETS / kind).rglob("*")):
             if source.is_file():
-                shipped.add(source.relative_to(ASSETS / kind).as_posix())
-                target = dest / kind / source.relative_to(ASSETS / kind)
+                relative = source.relative_to(ASSETS / kind)
+                shipped.add(relative.as_posix())
+                target = dest / kind / relative
                 data = source.read_bytes()
                 if not target.exists():
                     plan.append((target, data, "copied", ""))
-                elif target.read_bytes().replace(b"\r\n", b"\n") == data.replace(b"\r\n", b"\n"):
+                    continue
+                current = target.read_bytes().replace(b"\r\n", b"\n")
+                if current == data.replace(b"\r\n", b"\n"):
                     plan.append((target, None, "same", ""))
                 elif update:
                     plan.append((target, data, "updated", ""))
+                elif (kind == "corthex" and relative.as_posix() == "base.tokens.json"
+                      and hashlib.sha256(current).hexdigest() in OLDER_CORTHEX_BASES):
+                    plan.append((target, None, "kept", "earlier shipped layer; --update only after approval"))
                 else:
                     conflicts.append(target)
         if (dest / kind).is_dir():
@@ -773,8 +784,9 @@ def init(dest, light, dark, update, out):
         for target in conflicts:
             out.write("differs: %s\n" % target)
         out.write("Nothing written. These files differ from this version's. "
-                  "Use --update only after approval to replace the copied layers. "
-                  "For a theme-only change with an older layer, keep that layer and edit the resolver's theme lists.\n")
+                  "Use --update only after approval to replace the copied layers.\n")
+        if (light or dark) and all(dest / "corthex" in target.parents for target in conflicts):
+            out.write("For an approved theme-only change, keep the existing layer and edit the resolver's theme lists.\n")
         return 1
     resolver = dest / "tokens.resolver.json"
     data, resolver_state, note = resolver_plan(resolver, light, dark)
@@ -798,7 +810,7 @@ def init(dest, light, dark, update, out):
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(data)
         counts[state] = counts.get(state, 0) + 1
-        if target.parent == dest:
+        if target.parent == dest or (state == "kept" and note):
             out.write("%s %s%s\n" % (state, target, ": " + note if note else ""))
     for path in stale:
         out.write("not in this version: %s; the resolver init writes does not use it\n" % path)

@@ -9,7 +9,7 @@ metadata:
 
 # Screens
 
-This skill covers three stages. Read the reference for the stage at hand and the product sources in its Inputs slot, not the other stages' procedural references. Stage 09 also uses [design-tools.md](references/design-tools.md) when working in Figma or Claude Design.
+This skill covers three stages. Read the current stage reference, its required linked references and the product sources in its Inputs slot; skip unrelated procedures. Stage 09 also uses [design-tools.md](references/design-tools.md) when working in Figma or Claude Design.
 
 | Key | Stage | Contract |
 | --- | --- | --- |

@@ -9,7 +9,7 @@ metadata:
 
 # Building and testing
 
-Read the current stage reference and its actual product Inputs, not other stages' procedural references. For tasks in GitHub Projects or Notion use [references/task-board.md](references/task-board.md).
+Read the current stage reference, required linked references and actual product Inputs; skip unrelated procedures. For tasks in GitHub Projects or Notion use [references/task-board.md](references/task-board.md).
 
 | Key | Stage | Contract |
 | --- | --- | --- |

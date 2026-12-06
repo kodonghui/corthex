@@ -281,6 +281,43 @@ class InitTest(unittest.TestCase):
             self.assertNotIn("Pretendard", css)
             self.assertEqual(layer.read_bytes(), before)
 
+    def test_recognized_shipped_018_layer_survives_init_and_theme_change(self):
+        old = (Path(__file__).resolve().parent / "fixtures/tokens-0.18.0/base.tokens.json").read_bytes()
+        old = old.replace(b"\r\n", b"\n")
+        self.assertIn(hashlib.sha256(old).hexdigest(), tokens.OLDER_CORTHEX_BASES)
+        for data in (old, old.replace(b"\n", b"\r\n")):
+            with self.subTest(newline=b"\r\n" in data), tempfile.TemporaryDirectory() as temp:
+                design = Path(temp) / "design"
+                tokens.init(design, None, None, False, io.StringIO())
+                layer = design / "corthex/base.tokens.json"
+                layer.write_bytes(data)
+                out = io.StringIO()
+                self.assertEqual(tokens.init(design, "g90", None, False, out), 0)
+                self.assertIn("earlier shipped layer", out.getvalue())
+                self.assertEqual(layer.read_bytes(), data)
+                resolver = design / "tokens.resolver.json"
+                self.assertEqual(load_json(resolver), tokens.resolver_document("g90", "g100"))
+                css = tokens.css_text(resolver, {"theme": "light"})
+                self.assertIn("--corthex-radius-panel: 1rem;", css)
+                self.assertNotIn("Pretendard", css)
+                self.assertEqual(tokens.init(design, None, None, False, io.StringIO()), 0)
+                self.assertEqual(layer.read_bytes(), data)
+                # Explicit migration is still possible; the skill asks before applying it.
+                self.assertEqual(tokens.init(design, None, None, True, io.StringIO()), 0)
+                self.assertEqual(layer.read_bytes(), (LAYER / "base.tokens.json").read_bytes())
+
+    def test_carbon_conflict_does_not_suggest_theme_only_workaround(self):
+        with tempfile.TemporaryDirectory() as temp:
+            design = Path(temp) / "design"
+            tokens.init(design, None, None, False, io.StringIO())
+            altered = design / "carbon/layout.tokens.json"
+            altered.write_text("{}", encoding="utf-8")
+            for theme in (None, "g90"):
+                out = io.StringIO()
+                self.assertEqual(tokens.init(design, theme, None, False, out), 1)
+                self.assertNotIn("theme-only change", out.getvalue())
+                self.assertEqual(read_text(altered), "{}")
+
     def test_themes_that_cannot_be_applied_stop_init_before_it_writes(self):
         with tempfile.TemporaryDirectory() as temp:
             design = Path(temp) / "design"
