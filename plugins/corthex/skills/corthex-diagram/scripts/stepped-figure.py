@@ -225,7 +225,8 @@ def states(data, out):
             "fresh": visible-shown, "links": active, "new_links": active-previous_links,
             "removed_links": previous_links-active, "moves": moves, "metrics": metrics.copy(),
             "metric_changed": {k for k in metrics if metrics[k] != old_metrics.get(k)},
-            "zones": [j for j, z in enumerate(data.get("zones", [])) if within(z, i) and visible.intersection(z["nodes"])],
+            "zones": [j for j, z in enumerate(data.get("zones", []))
+                      if within(z, i) and (visible | (before-visible)).intersection(z["nodes"])],
         })
         previous_links = active
         shown |= visible
@@ -437,6 +438,15 @@ class Model:
         return (min(b[0] for b in boxes)-12, min(b[1] for b in boxes)-24,
                 max(b[2] for b in boxes)+12, max(b[3] for b in boxes)+12)
 
+    def tag_boxes(self, i):
+        result = {}
+        for nid, tag in self.steps[i].get("tags", {}).items():
+            box = self.box[nid]
+            cx, _ = center(box)
+            w = text_width(tag, 12)*1.05+16
+            result[nid] = (cx-w/2, box[3]+5, cx+w/2, box[3]+25)
+        return result
+
     def frame_geometry(self, i):
         state = self.states[i]
         drawn = state["vis"] | state["removed"]
@@ -449,11 +459,7 @@ class Model:
             box = self.zone_box(zone, i)
             occupied.append((box[0]+6, box[1]+2,
                              box[0]+10+text_width(zone["label"], 12), box[1]+19))
-        for nid, tag in self.steps[i].get("tags", {}).items():
-            box = self.box[nid]
-            cx, _ = center(box)
-            w = text_width(tag, 12)*1.05+16
-            occupied.append((cx-w/2, box[3]+5, cx+w/2, box[3]+25))
+        occupied += list(self.tag_boxes(i).values())
         segments = []
         moves = state["moves"]
         counts = Counter(m[2] for m in moves)
@@ -493,6 +499,12 @@ class Model:
 def lint_model(model, out):
     steps, resolved = model.steps, model.states
     boxes = list(model.box.items())
+    for i, (_, chip) in enumerate(model.chips):
+        if not inside(chip, model.sw, model.sh):
+            finding(out, "S17", "metrics[{}]".format(i), "chip leaves the stage; shorten text or enlarge stage", "warn")
+    for _, box in model.legend:
+        if not inside(box, model.sw, model.height):
+            finding(out, "S17", "legend", "legend entry leaves the stage; shorten text or enlarge stage", "warn")
     for i, (nid, box) in enumerate(boxes):
         if not inside(box, model.sw, model.sh):
             finding(out, "S4", "nodes[{}]".format(i), "box outside stage; increase the stage size", "warn")
@@ -539,6 +551,20 @@ def lint_model(model, out):
         previous = sig
         segments, pills, occupied = model.frame_geometry(i)
         drawn = state["vis"] | state["removed"]
+        for z in state["zones"]:
+            zone = model.data["zones"][z]
+            box = model.zone_box(zone, i)
+            if not inside(box, model.sw, model.sh) or any(overlap(box, model.box[n]) for n in drawn-set(zone["nodes"])):
+                finding(out, "S17", where+".zones[{}]".format(z),
+                        "group outline leaves the stage or encloses a nonmember", "warn")
+        tags = model.tag_boxes(i)
+        for nid, box in tags.items():
+            if (not inside(box, model.sw, model.sh)
+                    or any(overlap(box, model.box[n], 2) for n in drawn-{nid})
+                    or any(overlap(box, tag, 2) for n, tag in tags.items() if n != nid)
+                    or any(crosses(s[2], s[3], box, 1) for s in segments)):
+                finding(out, "S17", where+".tags[{}]".format(model.index[nid]),
+                        "tag leaves the stage or overlaps a box, tag or connection", "warn")
         for j, (a, b, p, q, _, _, _) in enumerate(segments):
             if any(crosses(p, q, model.box[n], 1) for n in drawn-{a, b}):
                 finding(out, "S17", where, "line {} crosses another box".format(j+1), "warn")
@@ -663,8 +689,7 @@ def draw_node(root, m, i, nid):
     if not ghost:
         if nid in step.get("tags", {}):
             tag = step["tags"][nid]
-            width = text_width(tag, 12)*1.05+16
-            rect(group, (cx-width/2, b+5, cx+width/2, b+25), WHITE, MUTED, rx=4)
+            rect(group, m.tag_boxes(i)[nid], WHITE, MUTED, rx=4)
             text(group, cx, b+19, tag, 12, anchor="middle")
 
 

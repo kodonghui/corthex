@@ -242,6 +242,22 @@ class SpecTest(unittest.TestCase):
         self.assertTrue(any(code == "S4" and level == "warn" for code, level, _ in findings))
         self.assertFalse(any(figure.overlap(box, chip) for box in model.box.values() for _, chip in model.chips))
 
+    def test_annotation_bounds_warn_for_wide_metric_tag_and_nonmember_zone(self):
+        data = small()
+        data["nodes"][0].update(x=0, y=50)
+        data["nodes"][1].update(x=100, y=50)
+        data["nodes"][2].update(x=50, y=50)
+        data["steps"][0]["show"] += ["c"]
+        data["steps"][1].pop("add")
+        data["steps"][1]["changes"] = []
+        data["zones"] = [{"label": "Only outer nodes", "nodes": ["a", "b"]}]
+        data["metrics"] = [{"id": "count", "label": "Long metric label "*20}]
+        data["steps"][0]["metrics"] = {"count": "Long value "*40}
+        data["steps"][0]["tags"] = {"b": "Long tag "*50}
+        messages = figure.check(data)
+        for phrase in ("chip leaves", "encloses a nonmember", "tag leaves"):
+            self.assertTrue(any(code == "S17" and phrase in msg for code, _, msg in messages), messages)
+
     def test_first_specific_label_takes_precedence_with_a_warning(self):
         data = small()
         data["steps"][0]["flows"][0].update(label="general", labels=["specific"])
@@ -347,6 +363,20 @@ class SvgTest(unittest.TestCase):
         self.assertTrue({"Dashed connection", "Group", "Decision", "LLM"} <= set(labels))
         self.assertIn("Idle", [t.text for t in roots[1].iter(SVG+"text")])
         self.assertTrue(any(line.get("stroke-dasharray") == "5 4" for line in roots[1].iter(SVG+"line")))
+
+    def test_zone_lasts_through_removed_outline_then_disappears(self):
+        data = small()
+        data["zones"] = [{"label": "Store group", "nodes": ["c"]}]
+        data["steps"] += [
+            {"title": "Remove", "kind": "technique", "note": "Remove store.", "remove": ["c"], "changes": ["- Store"]},
+            {"title": "Recap", "kind": "recap", "note": "Store is absent."},
+        ]
+        data["steps"][1]["kind"] = "solution"
+        findings, model = figure.evaluate(data)
+        self.assertFalse(any(level == "error" for _, level, _ in findings))
+        has_zone = [any(r.get("data-zone-index") == "0" for r in parse(model, i).iter(SVG+"rect"))
+                    for i in range(4)]
+        self.assertEqual(has_zone, [False, True, True, False])
 
     def test_all_free_text_fields_remain_xml_text(self):
         data = small()

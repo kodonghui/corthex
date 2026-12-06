@@ -92,7 +92,7 @@ With no step or sheet selector, `-o figure.svg` writes `figure-1.svg`, `figure-2
 | S14 | warn | Known step kind |
 | S15 | error | Add only absent nodes, remove only present nodes; no conflicting visibility operations |
 | S16 | error | Only declared metrics |
-| S17 | warn | Move label/number fit, line crossing another box, and number pills overlapping boxes or each other |
+| S17 | warn | Move label/number fit, line crossing another box, overlapping number pills, tags, group outlines and metrics/legend outside the stage |
 | S18 | warn | A step should not repeat the same picture |
 | S19 | warn | Each declared node appears at least once |
 
