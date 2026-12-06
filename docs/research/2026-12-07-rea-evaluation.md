@@ -81,12 +81,12 @@ Everything ran through the CLI in a container started with `--network none`. Eve
 
 | Target | Command | Input | Time | Result |
 | --- | --- | --- | --- | --- |
-| Our NEXUS server files (taken from the image `nexus-v3`, without `node_modules`) | `analyze-javascript-application` | 213 files, 5,156,011 bytes, 195 JavaScript files | 158 s | Complete evidence 200,390,988 bytes, summary given to the conversation 16,319 bytes, 54,872 unknowns in the semantic graph |
+| A copy of the NEXUS server source (without `node_modules`) | `analyze-javascript-application` | 213 files, 5,156,011 bytes, 195 JavaScript files | 158 s | Complete evidence 200,390,988 bytes, summary given to the conversation 16,319 bytes, 54,872 unknowns in the semantic graph |
 | The same evidence | `inspect-analysis-view` | The 200 MB file above | Failed with the default heap; 33 to 52 s with a 12 GB heap | About 12 KB per page |
 | The same evidence, route list | `javascript-routes` view | | 33 s | 2 candidates, both in a test file. `src` holds 44 path templates (`grep`) |
 | The same target | `audit-release-exposure` | | 2.9 s | Of 10 checks: `unknown` 7, `not_observed` 2, `not_assessed` 1 |
 | `skills/floorplan` of the MIT tool `haydenschmitty/floorplan` (commit `94f81b46`) | `analyze-javascript-application --semantic-analysis structure-only` | 39 files, 2,675,189 bytes | 104 s | Evidence 830,105 bytes. 117 nodes (among them 67 modules, 37 assets, 8 endpoints), 166 edges (among them `imports` 113, `contains` 40, `calls` 9). The evaluation's record does not name the kinds of the other 5 nodes and 4 edges |
-| Our voice MCP source | `analyze-javascript-application` | 11 files, 67,286 bytes | 11 s | Evidence 15,147,689 bytes. 82 module nodes, 109 `imports` edges |
+| A small private MCP project | `analyze-javascript-application` | 11 files, 67,286 bytes | 11 s | Evidence 15,147,689 bytes. 82 module nodes, 109 `imports` edges |
 | A local test screen of ours (headless Chromium, loopback) | `inspect-web-page`, `capture-web-screenshot` | 1 screen | 0.6 s, 0.2 s | 39 DOM nodes (names and attribute names), 17 accessibility nodes, 1 script, a 1440×757 PNG. No CSS values |
 
 The first run failed because the container had no `ps`. The error carried a code (`capability_unavailable`), the cause, how to fix it and where the evidence gathered so far was kept. It passed once `procps` was added.
@@ -110,7 +110,7 @@ Its weak point is volume. The same 19 limitation sentences come back whole with 
 
 **It cannot be used for design research.** The descriptions of the 274 tools never say computed style, stylesheet, font or contrast, and the actual results held no font size, colour or spacing value. What the web tools give is DOM structure, the accessibility tree, scripts, network records, captures and the pixel difference between two captures. Measuring the CSS of a public screen belongs to the approach of `corthex-uxui`'s `page-check.js`.
 
-**Speed.** Seconds for a small target, two to three minutes for a few megabytes of JavaScript. In the two runs with default settings the complete evidence grew to 39 times (NEXUS) and 225 times (voice MCP) the size of the source, so reading a large evidence file again took over 30 seconds and a large heap. The run with `--semantic-analysis structure-only` (Floorplan's skill folder) gave evidence about 0.31 times the size of its source.
+**Speed.** Seconds for a small target, two to three minutes for a few megabytes of JavaScript. In the two runs with default settings the complete evidence grew to 39 times (NEXUS) and 225 times (the small private MCP project) the size of the source, so reading a large evidence file again took over 30 seconds and a large heap. The run with `--semantic-analysis structure-only` (Floorplan's skill folder) gave evidence about 0.31 times the size of its source.
 
 **Cost.** REA itself calls no model. No model API address, API key name or telemetry library name was found in REA's code. What it costs is the agent's tokens.
 

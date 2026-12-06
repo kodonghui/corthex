@@ -10,7 +10,7 @@
 
 - **What it is.** An AI skill. The AI turns a planning memo or existing screens into one "flow JSON" file, and from that file a **clickable map of grey dummy screens (a wireflow)** is built as a single HTML file. A wireflow is a set of wireframes, which are screens drawn in a simple way, joined by arrows that show movement.
 - **What it is for.** Before the design is decided, you press through the **paths that are easy to miss**, such as back, cancel and retry after a failure. Then you copy what needs fixing as **a prompt to paste to the AI as it is**.
-- **Recommendation: (c) rebuild only the ideas as our own.** The repository has no license, so there is no right to copy its code, screens or font files, or to fork and distribute it (section 3). The way it works is simple enough to rebuild from CORTHEX's FL and SCR sources, and only then does it connect to our trace IDs.
+- **Recommendation: (c) rebuild only the ideas as our own.** The repository has no license, so no right to copy and distribute its author-created code or screens was established (section 3). The four bundled fonts have separate OFL terms. The way it works is simple enough to rebuild from CORTHEX's FL and SCR sources, and only then does it connect to our trace IDs.
 - **Where.** First in the public `corthex` plugin at stage 08 (screen-state wireframes) and stage 12 (draft TCs), then in NEXUS (path overlay, several pins → one development prompt). Almost nothing goes into the personal plugin.
 - **The five most valuable** (numbers from section 7):
   1. Join the stage 08 wireframes by their actions so that they can be pressed through (idea 1)
@@ -55,7 +55,7 @@ The captures and logs are not in this repository. They are in a research folder 
 | The author's own words | `release/README.ko.md`, line 84, says in Korean that the license for public redistribution of the skill's code and promotional material is "an item for the author to decide" |
 | Descriptions of the 4 GitHub releases (v0.5.0 to v0.5.4) | No mention of a license |
 
-What this means: GitHub's document "Licensing a repository" says that without a license the default copyright laws apply and "no one may reproduce, distribute, or create derivative works from your work". Section D.5 of the GitHub Terms of Service allows viewing and forking a public repository inside GitHub and nothing more. So **its code, CSS, example JSON, pictures and font files cannot be copied into our plugins, and a changed version cannot be distributed.** A fork is possible inside GitHub, but changing the fork and handing it out as our plugin meets the same problem. Whether a person may download it and try it in their own project is not settled in writing `[estimate: the author's README recommends installing it, but does not set the scope of the rights]`.
+What this means: GitHub's document "Licensing a repository" says that without a license the default copyright laws apply and "no one may reproduce, distribute, or create derivative works from your work". Section D.5 of the GitHub Terms of Service allows viewing and forking a public repository inside GitHub and nothing more. So **no right to copy its author-created code, CSS, example JSON or pictures into our plugins, or distribute a modified version, was established.** The four fonts covered by their own OFL notices may be obtained from their upstream font projects under those terms. A fork is possible inside GitHub, but changing the fork and handing it out as our plugin meets the same problem. Whether a person may download it and try it in their own project is not settled in writing `[estimate: the author's README recommends installing it, but does not set the scope of the rights]`.
 
 ## 4. Design analysis
 
@@ -200,7 +200,7 @@ All 16 screens of this example are `origin: inferred`, and its requirement list 
 | In-page check | A script inside the open HTML | Presses the buttons that were really drawn to check journeys, recovery and representative states, and counts each action as pass, problem, unverified or needs a planning decision. With `explore: true` it walks up to 256 states | A browser only |
 | Independent verification `verify` | Node + Playwright + XState | Builds a state graph from a planning baseline `*.plan.json` that is **written apart from** the dummy, and compares it in a real Chromium. At most 256 states and 4,096 transitions | Node.js 20 or later, `playwright` 1.65.1, `xstate` 5.33.4 |
 
-One sentence of the independent verification document shows the intent of the design. In translation from the Korean: "If the expected behaviour is generated from the implementation, the difference between the implementation and the plan is hard to find." That is why the file of expected behaviour is kept apart from the dummy.
+Independent verification compares actual behaviour to a planning baseline written separately from the implementation, so the expected-behaviour file stays apart from the dummy.
 
 ### 4.5 How a change request becomes a reproducible prompt
 
@@ -212,26 +212,12 @@ A request changes state in this order. The words in bold and in quotation marks 
    - **The state values at that moment** (the class, date, number of people, search term and so on that were chosen)
    - The source mark (whether the screen is an AI guess)
    - For a request made with **Add to the AI change request** from a problem item in the verification panel: the action ID, the steps to reproduce, and the dummy's check criterion with the actual result
-2. **Copy pending requests to the chat** turns these into one prompt. Its first line is the instruction to the agent: apply the requests, write each Request ID with the original text and what was applied in `review.changeRequests`, and build the same HTML again.
+2. **Copy pending requests to the chat** turns these into one prompt. It includes work information about resolving requests, updating `review.changeRequests` records and regenerating HTML.
 3. When the agent changes the JSON by the fixed IDs and builds again, the open page reloads itself and the request becomes "applied to the wireflow". The viewer matches the requests stored in the browser with the JSON's records by the same Request ID. (Step 3 is what the documents and `viewer.js` say; it was not run with an agent attached. That applying a proposal inside the dummy leads to the same state was confirmed by pressing.)
-4. Choosing applied items and pressing **Copy the development request prompt** gives a second prompt. Its first line asks to apply the changes below to the real app's code and to test the related behaviour, and each item carries its original text and "what was applied to the wireflow".
+4. Choosing applied items and pressing **Copy the development request prompt** gives a second prompt. It covers implementation and testing in the real application, with each item retaining the original request and the result of the wireflow update.
 5. After sending it to the development chat, the person presses **I sent it to the development chat**, and the item becomes "development request delivered". This tool does not check whether the real app was changed.
 
-This is the skeleton of a development request prompt that was really copied (read from the clipboard after applying one proposal; the original is in Korean and 473 characters long, and is translated here).
-
-```text
-Apply the changes below to the real app's code and test the related behaviour.
-<flow title> · screen change requests
-Flow file: <repository path of the flow JSON>
-Flow ID: <flow ID>
-
-1. [02.03] <screen title> (<screen ID>)
-Request ID: <request ID>
-Action ID: <action ID>
-Change request: <the person's original words, or the proposal's title and reason>
-Applied to the wireflow: <action name> → <number and title of the target screen>
-<JSON of the changed action: id, label, to, set>
-```
+The prompt copied from the clipboard after applying one proposal was 473 characters long (in Korean). It carried the flow identifier and source JSON path; identifiers for the screen, request and action; the user request and the resulting dummy change; and JSON fields describing the changed action. Only the components are summarized here, not the original wording or layout.
 
 There are four reasons it is "reproducible".
 
@@ -321,7 +307,7 @@ There are also things it lacks and we have.
 | `corthex-uxui` | The behaviour of the walkable wireframe page itself (zoom and pan of the canvas, the side panel, showing the frame size) is already in sections 2, 3 and 6 of `references/interaction.md` (scrolling, zoom and pan of pictures, preview frames). What is new is little more than a rule for dummy rendering that shows "this is not the design yet" | The in-page check stays one JavaScript file with no dependencies that only reads |
 | `corthex-build` (12) | Draft TCs from the transition list, and the steps to reproduce a failed walk in the BUG file format | The hub reads the `test-plan.md` format, so the format stays and only rows are filled |
 | NEXUS (product repository) | Path overlay on the stage 07 view, context attached to pins automatically, several pins → copy as a prompt, a two-step status | If the hub's snapshot format or page template changes, a linked product pull request and a compatibility check are needed |
-| Personal plugin | No more than a personal template that writes Orca work orders on the same skeleton | Not content for the public plugin |
+| Personal plugin | No more than a personal template that writes Orca work orders with the fields summarized in section 4.5 | Not content for the public plugin |
 
 ```mermaid
 ---
@@ -417,7 +403,7 @@ The real screens of the product projects under way were not read in this work, s
 | --- | --- | --- | --- | --- |
 | 9 | When a pin is left, store the screen ID, the action ID, the screen size and the state values of that moment with it automatically | Reviews at 08 and 09 | Medium | NEXUS |
 | 10 | Copy several chosen pins as one development prompt. Split the status into "applied to the source" and "delivered to development" | 09 → 11 | Medium | NEXUS, hub |
-| 11 | A template that writes Orca work orders on the same skeleton (source file, IDs, original words, confirmed result) | Every stage | Low | Personal plugin |
+| 11 | A template that writes Orca work orders with the fields summarized in section 4.5 (source file, IDs, original words, confirmed result) | Every stage | Low | Personal plugin |
 | 12 | Fill the Steps, Expected and Actual of a BUG file automatically from the steps to reproduce a failed walk | 12 | Low to medium | Public `corthex-build` |
 
 ### C. Reviewing the plan of each project

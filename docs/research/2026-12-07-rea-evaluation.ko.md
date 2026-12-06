@@ -81,12 +81,12 @@
 
 | 대상 | 명령 | 입력 | 시간 | 결과 |
 | --- | --- | --- | --- | --- |
-| 우리 NEXUS 서버 파일(이미지 `nexus-v3`에서 꺼냄, `node_modules` 제외) | `analyze-javascript-application` | 파일 213개, 5,156,011바이트, JavaScript 195개 | 158초 | 전체 근거 200,390,988바이트, 대화에 주는 요약 16,319바이트, 의미 그래프의 모르는 것 54,872건 |
+| NEXUS 서버 소스 복사본(`node_modules` 제외) | `analyze-javascript-application` | 파일 213개, 5,156,011바이트, JavaScript 195개 | 158초 | 전체 근거 200,390,988바이트, 대화에 주는 요약 16,319바이트, 의미 그래프의 모르는 것 54,872건 |
 | 같은 근거 | `inspect-analysis-view` | 위 200MB 파일 | 기본 힙에서는 실패, 힙 12GB에서 33~52초 | 한 쪽에 12KB 안팎 |
 | 같은 근거, 경로 목록 | `javascript-routes` 뷰 | | 33초 | 후보 2건, 둘 다 테스트 파일. `src`에는 경로 템플릿이 44개 있음(`grep`) |
 | 같은 대상 | `audit-release-exposure` | | 2.9초 | 점검 10개 중 `unknown` 7, `not_observed` 2, `not_assessed` 1 |
 | MIT 도구 `haydenschmitty/floorplan`의 `skills/floorplan`(커밋 `94f81b46`) | `analyze-javascript-application --semantic-analysis structure-only` | 파일 39개, 2,675,189바이트 | 104초 | 근거 830,105바이트. 노드 117개(그 가운데 모듈 67, 에셋 37, 엔드포인트 8), 간선 166개(그 가운데 `imports` 113, `contains` 40, `calls` 9). 나머지 노드 5개와 간선 4개의 종류는 평가 기록에 없습니다 |
-| 우리 음성 MCP 소스 | `analyze-javascript-application` | 파일 11개, 67,286바이트 | 11초 | 근거 15,147,689바이트. 모듈 노드 82개, `imports` 간선 109개 |
+| 소규모 비공개 MCP 프로젝트 | `analyze-javascript-application` | 파일 11개, 67,286바이트 | 11초 | 근거 15,147,689바이트. 모듈 노드 82개, `imports` 간선 109개 |
 | 우리 로컬 시험 화면(헤드리스 Chromium, 루프백) | `inspect-web-page`, `capture-web-screenshot` | 화면 1개 | 0.6초, 0.2초 | DOM 노드 39개(이름과 속성 이름), 접근성 노드 17개, 스크립트 1개, PNG 1440×757. CSS 값 없음 |
 
 첫 실행은 컨테이너에 `ps`가 없어서 실패했습니다. 오류에는 코드(`capability_unavailable`), 원인, 고치는 방법, 그때까지 모은 근거의 위치가 들어 있었습니다. `procps`를 넣은 뒤 통과했습니다.
@@ -110,7 +110,7 @@
 
 **디자인 연구에는 쓸 수 없습니다.** 도구 목록 274개의 설명에 computed style, stylesheet, font, contrast라는 말이 한 번도 없고, 실제 실행 결과에도 글자 크기, 색, 여백 값이 없었습니다. 웹 도구가 주는 것은 DOM 구조, 접근성 트리, 스크립트, 네트워크 기록, 캡처와 캡처 사이의 픽셀 차이입니다. 공개 화면의 CSS를 측정하는 일은 `corthex-uxui`의 `page-check.js` 방식이 맞습니다.
 
-**속도.** 작은 대상은 초 단위, 수 MB의 JavaScript는 2~3분입니다. 기본 설정으로 돌린 두 실행에서는 전체 근거가 원본의 39배(NEXUS)와 225배(음성 MCP)로 커져서, 큰 근거를 다시 읽는 데 30초 이상과 큰 힙이 필요했습니다. `--semantic-analysis structure-only`로 돌린 실행(Floorplan의 스킬 폴더)은 근거가 원본의 약 0.31배였습니다.
+**속도.** 작은 대상은 초 단위, 수 MB의 JavaScript는 2~3분입니다. 기본 설정으로 돌린 두 실행에서는 전체 근거가 원본의 39배(NEXUS)와 225배(소규모 비공개 MCP 프로젝트)로 커져서, 큰 근거를 다시 읽는 데 30초 이상과 큰 힙이 필요했습니다. `--semantic-analysis structure-only`로 돌린 실행(Floorplan의 스킬 폴더)은 근거가 원본의 약 0.31배였습니다.
 
 **비용.** REA 자체는 모델을 부르지 않습니다. REA 코드에서 모델 API 주소, API 키 이름, 원격 측정 라이브러리 이름을 찾지 못했습니다. 드는 것은 에이전트의 토큰입니다.
 
