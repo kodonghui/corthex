@@ -106,6 +106,8 @@ Wireframes show structure and states, not looks, so the review stays on what eac
 
 ## Output template
 
+The operation and other trace IDs in this order-detail example are illustrative, not a complete set of the other stages' templates; use the project's actual stage 06 operations and responses.
+
 ```markdown
 # SCR-002 Order detail
 
@@ -119,7 +121,7 @@ Purpose: the customer checks one order and can cancel it while it is unpaid. (FL
 
 | Action | Result | Failure |
 | --- | --- | --- |
-| Cancel order (API-003) | Status becomes cancelled (SPEC-005, API-003#200) | Already paid → explain and keep the order (API-003#422); stale version → reload (API-003#409) |
+| Cancel order (API-003) | Status becomes cancelled (SPEC-005, API-003#200) | Already paid → explain and keep the order (API-003#422); stale version → reload (API-003#409); sign in (API-003#401); explain and link home (API-003#403); missing order → link to orders (API-003#404); other failure → message/retry (API-003#default) |
 
 | State | What the user sees and can do | From responses |
 | --- | --- | --- |

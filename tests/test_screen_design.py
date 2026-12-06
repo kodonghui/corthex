@@ -94,6 +94,13 @@ class CoverageTest(unittest.TestCase):
             row["result"] = "not applicable"
         self.assertIn("no applicable screen items", coverage.compare(expected, observed)[1])
 
+    def test_applicability_mismatch_is_not_a_failure_of_the_checked_scene(self):
+        expected, observed = inventories()
+        observed["rows"][0]["result"] = "not applicable"
+        observed["rows"][2]["result"] = "pass"
+        self.assertEqual(coverage.compare(expected, observed)[1],
+                         ["applicability differs: 'VIEW-01:amount'", "applicability differs: 'VIEW-01#empty'"])
+
     def test_cli_read_only_and_malformed_input(self):
         expected, observed = inventories()
         with tempfile.TemporaryDirectory() as folder:
@@ -209,6 +216,15 @@ class StageDesignTest(unittest.TestCase):
         self.assertIn("at most three finalists", stage)
         self.assertIn("one pair where only one method or design axis changes", stage)
         self.assertIn("Never update a project with approved tokens", stage)
+
+    def test_screen_example_maps_all_action_responses(self):
+        stage = read_text(SCREEN / "references/08-screen-states.md")
+        template = section(stage, "## Output template")
+        action = next(line for line in template.splitlines() if line.startswith("| Cancel order"))
+        action_responses = set(re.findall(r"API-003#(?:\d{3}|default)", action))
+        state_lines = "\n".join(line for line in template.splitlines() if line.startswith("| SCR-002#"))
+        self.assertEqual(action_responses, set(re.findall(r"API-003#(?:\d{3}|default)", state_lines)))
+        self.assertIn("illustrative", template)
 
 
 if __name__ == "__main__":

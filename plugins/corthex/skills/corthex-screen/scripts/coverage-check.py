@@ -70,6 +70,8 @@ def compare(expected, observed, development=False):
             issues.append("missing coverage: %r" % key)
         elif not nonempty(actual.get("evidence")):
             issues.append("no evidence: %r" % key)
+        elif actual.get("result") == ("not applicable" if applicable else "pass"):
+            issues.append("applicability differs: %r" % key)
         elif actual.get("result") != ("pass" if applicable else "not applicable"):
             issues.append("not passed: %r" % key)
         elif applicable:

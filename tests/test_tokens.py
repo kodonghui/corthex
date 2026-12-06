@@ -379,6 +379,8 @@ class ResolveTest(unittest.TestCase):
             self.assertIn("  --corthex-type-body-01-letter-spacing: 0px;\n", text)
             self.assertIn('  --corthex-type-body-02: 400 1rem/1.6 "Pretendard Variable", Pretendard', text)
             self.assertIn('  --corthex-type-label-01: 400 0.8125rem/1.5 "Pretendard Variable", Pretendard', text)
+            self.assertIn("  --corthex-type-code-01: 400 0.8125rem/", text)
+            self.assertIn("  --corthex-type-heading-03: 400 1.25rem/", text)
             self.assertIn("rgba(141, 141, 141, 0.4)", text)
             self.assertNotIn("Not written", text)
             (project.design / "base.tokens.json").write_text(json.dumps({"corthex": {"radius": {"box": {
