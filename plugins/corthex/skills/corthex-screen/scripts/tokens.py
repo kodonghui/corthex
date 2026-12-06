@@ -772,7 +772,9 @@ def init(dest, light, dark, update, out):
     if conflicts:
         for target in conflicts:
             out.write("differs: %s\n" % target)
-        out.write("Nothing written. These files differ from this version's; run again with --update to replace them.\n")
+        out.write("Nothing written. These files differ from this version's. "
+                  "Use --update only after approval to replace the copied layers. "
+                  "For a theme-only change with an older layer, keep that layer and edit the resolver's theme lists.\n")
         return 1
     resolver = dest / "tokens.resolver.json"
     data, resolver_state, note = resolver_plan(resolver, light, dark)

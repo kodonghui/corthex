@@ -109,7 +109,27 @@ class CoverageTest(unittest.TestCase):
             paths[1].write_text(json.dumps(observed), encoding="utf-8")
             self.assertEqual(subprocess.run(command, capture_output=True).returncode, 1)
             paths[1].write_text('{"rows":[],"rows":[]}', encoding="utf-8")
-            self.assertEqual(subprocess.run(command, capture_output=True).returncode, 2)
+            invalid = subprocess.run(command, capture_output=True, text=True)
+            self.assertEqual(invalid.returncode, 2)
+            self.assertIn("duplicate JSON key", invalid.stderr)
+
+    def test_cli_bom_and_clear_invalid_row_diagnostic(self):
+        expected, observed = inventories()
+        with tempfile.TemporaryDirectory() as folder:
+            first, second = [Path(folder) / name for name in ("expected.json", "observed.json")]
+            first.write_text(json.dumps(expected), encoding="utf-8-sig")
+            second.write_text(json.dumps(observed), encoding="utf-8-sig")
+            command = [sys.executable, str(SCRIPT), "--", str(first), str(second)]
+            self.assertEqual(subprocess.run(command, capture_output=True).returncode, 0)
+            expected["rows"][0]["kind"] = "example"
+            first.write_text(json.dumps(expected), encoding="utf-8")
+            invalid = subprocess.run(command, capture_output=True, text=True)
+            self.assertEqual(invalid.returncode, 2)
+            self.assertIn("expected row 1 has invalid kind or applicability", invalid.stderr)
+            first.write_text("[" * 10000 + "]" * 10000, encoding="utf-8")
+            invalid = subprocess.run(command, capture_output=True, text=True)
+            self.assertEqual(invalid.returncode, 2)
+            self.assertNotIn("Traceback", invalid.stderr)
 
 
 class StageDesignTest(unittest.TestCase):
@@ -133,8 +153,12 @@ class StageDesignTest(unittest.TestCase):
         manifest, vote = [json.loads(value) for value in re.findall(r"```json\n(.*?)\n```", text, re.S)]
         self.assertEqual(set(vote) - {"voter"}, set(schema["required"]))
         self.assertFalse(schema["additionalProperties"])
-        for key in ("screen", "vote_id", "reason"):
+        for key in ("date", "screen", "vote_id", "reason"):
             self.assertRegex(vote[key], schema["properties"][key]["pattern"])
+        date = schema["properties"]["date"]["pattern"]
+        self.assertRegex("2026-01-05T10:30:00+09:00", date)
+        self.assertNotRegex("yesterday", date)
+        self.assertNotRegex("2026-01-05T10:30:00", date)
         self.assertRegex("VIEW-01#empty", schema["properties"]["screen"]["pattern"])
         candidates = {item["id"]: item for item in manifest["candidates"]}
         self.assertIn(vote["chosen"], candidates)

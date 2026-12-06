@@ -17,11 +17,11 @@ def keyed(rows):
     if not isinstance(rows, list):
         raise ValueError("rows must be a list")
     result = {}
-    for row in rows:
+    for number, row in enumerate(rows, 1):
         if not isinstance(row, dict) or not nonempty(row.get("key")):
-            raise ValueError("every row needs a nonempty key")
+            raise ValueError("row %d needs a nonempty key" % number)
         if row["key"] in result:
-            raise ValueError("duplicate row key")
+            raise ValueError("duplicate row key at row %d" % number)
         result[row["key"]] = row
     return result
 
@@ -56,13 +56,13 @@ def compare(expected, observed, development=False):
     if not wanted:
         issues.append("no expected screen items")
     counts = {kind: [0, 0] for kind in KINDS}
-    for key, row in wanted.items():
+    for number, (key, row) in enumerate(wanted.items(), 1):
         kind = row.get("kind")
         applicable = row.get("applicable", True)
         if kind not in KINDS or not isinstance(applicable, bool):
-            raise ValueError("invalid kind or applicability")
+            raise ValueError("expected row %d has invalid kind or applicability" % number)
         if not nonempty(row.get("source")) or not nonempty(row.get("expected")):
-            raise ValueError("expected row needs a source and expectation")
+            raise ValueError("expected row %d needs a source and expectation" % number)
         if applicable:
             counts[kind][1] += 1
         actual = got.get(key)
@@ -89,7 +89,7 @@ def read(path):
                 raise ValueError("duplicate JSON key")
             result[key] = value
         return result
-    return json.loads(Path(path).read_text(encoding="utf-8"), object_pairs_hook=unique)
+    return json.loads(Path(path).read_text(encoding="utf-8-sig"), object_pairs_hook=unique)
 
 
 def main(argv=None):
@@ -100,8 +100,12 @@ def main(argv=None):
     opts = parser.parse_args(argv)
     try:
         counts, issues = compare(read(opts.expected), read(opts.observed), opts.development)
-    except (OSError, UnicodeError, ValueError, TypeError) as error:
+    except (OSError, UnicodeError, RecursionError, TypeError) as error:
         print("Could not check inventories: %s" % type(error).__name__, file=sys.stderr)
+        return 2
+    except ValueError as error:
+        # Structural errors above give row positions, not user-supplied values.
+        print("Invalid inventories: %s" % error, file=sys.stderr)
         return 2
     for kind, (passed, total) in counts.items():
         print("%s: %d/%d applicable rows passed" % (kind, passed, total))

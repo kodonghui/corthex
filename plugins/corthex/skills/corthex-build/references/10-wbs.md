@@ -2,7 +2,7 @@
 
 | Slot | This stage |
 | --- | --- |
-| Inputs | The functional spec (SPEC), the API contract (API) and the screen definitions (SCR); for screen tasks, user flows, requirements, sitemap and the approved stage 09 mockups, resolver and coverage evidence |
+| Inputs | The functional spec (SPEC), the API contract (API) and the screen definitions (SCR); for screen tasks, user flows (FL), requirements (REQ), sitemap (SCR) and the approved stage 09 mockups, resolver and coverage evidence |
 | Outputs | `wbs.md`, by default `docs/10-wbs/wbs.md`, or issues in the tracker: one TASK per small, testable slice, such as one create, read, update or delete operation of one SPEC row, with its dependencies, owner and estimate |
 | Human view | On a project on NEXUS, by default NEXUS's list of the tasks; otherwise by default a GitHub Projects board, or a Notion database, as set in `human`. See [task-board.md](task-board.md) |
 | Sync | When the tracker is the truth, the file is a refreshed list. Every task links back to its SPEC IDs |

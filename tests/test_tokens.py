@@ -256,6 +256,31 @@ class InitTest(unittest.TestCase):
             self.assertEqual(tokens.init(design, None, None, True, io.StringIO()), 0)
             self.assertEqual(changed.read_bytes(), (LAYER / "light.tokens.json").read_bytes())
 
+    def test_theme_only_change_does_not_migrate_an_approved_older_layer(self):
+        with tempfile.TemporaryDirectory() as temp:
+            design = Path(temp) / "design"
+            tokens.init(design, None, None, False, io.StringIO())
+            layer = design / "corthex/base.tokens.json"
+            old = load_json(layer)
+            old["corthex"]["radius"]["panel"]["$value"] = "{border-radius.border-radius-16}"
+            old["corthex"]["font-family"]["sans"]["$value"] = ["IBM Plex Sans KR", "system-ui"]
+            layer.write_text(json.dumps(old), encoding="utf-8")
+            before = layer.read_bytes()
+            resolver = design / "tokens.resolver.json"
+            old_resolver = resolver.read_bytes()
+            out = io.StringIO()
+            self.assertEqual(tokens.init(design, "g90", None, False, out), 1)
+            self.assertIn("Use --update only after approval", out.getvalue())
+            self.assertEqual(layer.read_bytes(), before)
+            self.assertEqual(resolver.read_bytes(), old_resolver)
+            # An approved theme-only change edits the resolver, not the old layer.
+            resolver.write_text(json.dumps(tokens.resolver_document("g90", "g100")), encoding="utf-8")
+            css = tokens.css_text(resolver, {"theme": "light"})
+            self.assertIn("--corthex-radius-panel: 1rem;", css)
+            self.assertIn('"IBM Plex Sans KR", system-ui', css)
+            self.assertNotIn("Pretendard", css)
+            self.assertEqual(layer.read_bytes(), before)
+
     def test_themes_that_cannot_be_applied_stop_init_before_it_writes(self):
         with tempfile.TemporaryDirectory() as temp:
             design = Path(temp) / "design"
