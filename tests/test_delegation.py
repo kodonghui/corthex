@@ -236,7 +236,13 @@ class ReadPathBudgetTest(unittest.TestCase):
 
     def test_formal_verification_is_read_on_demand(self):
         reference = BUILD / "references" / "formal-verification.md"
-        self.assertNotIn(reference, self.BASE)
+        default_paths = self.BASE + [BUILD / "references" / path for path in
+                                     ("11-development.md", "12-qa.md", "browser-agents.md")]
+        self.assertNotIn(reference, default_paths)
+        for path in default_paths:
+            if path not in (BUILD / "SKILL.md", BUILD / "references" / "11-development.md",
+                            BUILD / "references" / "12-qa.md"):
+                self.assertNotIn("formal-verification.md", read_text(path))
         self.assertIn("[references/formal-verification.md](references/formal-verification.md)", read_text(BUILD / "SKILL.md"))
         for stage in ("11-development.md", "12-qa.md"):
             with self.subTest(stage=stage):
