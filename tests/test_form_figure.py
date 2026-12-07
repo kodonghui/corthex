@@ -1,0 +1,492 @@
+"""Tests the three form figures and their schema, privacy and geometry checks."""
+import ast
+import importlib.util
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+import xml.etree.ElementTree as ET
+
+from _common import PLUGINS, read_text
+
+SKILL = PLUGINS / "corthex" / "skills" / "corthex-diagram"
+SCRIPT = SKILL / "scripts" / "form-figure.py"
+GUIDE = SKILL / "references" / "forms.md"
+SVG = "{http://www.w3.org/2000/svg}"
+EXAMPLES = ("route-request", "layers-runtime", "matrix-files")
+
+
+def load():
+    spec = importlib.util.spec_from_file_location("corthex_form_figure", SCRIPT)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+figure = load()
+
+
+def example(name):
+    return json.loads(read_text(SKILL / "assets" / (name + ".json")))
+
+
+def findings(data):
+    return figure.evaluate(data)[0]
+
+
+def codes(data):
+    return {code for code, _, _ in findings(data)}
+
+
+def run(*args, env=None):
+    return subprocess.run([sys.executable, str(SCRIPT), *map(str, args)],
+                          capture_output=True, timeout=30, env=env)
+
+
+class ScriptShapeTest(unittest.TestCase):
+    def test_parses_as_python_3_8_and_imports_only_the_standard_library(self):
+        tree = ast.parse(read_text(SCRIPT), feature_version=(3, 8))
+        allowed = {"argparse", "collections", "datetime", "ipaddress", "json", "math", "re", "sys", "xml"}
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                names = [alias.name.split(".")[0] for alias in node.names]
+            elif isinstance(node, ast.ImportFrom):
+                names = [node.module.split(".")[0]]
+            else:
+                continue
+            self.assertTrue(set(names) <= allowed, names)
+
+    def test_guide_is_linked_and_names_every_check(self):
+        guide = read_text(GUIDE)
+        skill = read_text(SKILL / "SKILL.md")
+        self.assertIn("references/forms.md", skill)
+        self.assertIn("[forms.md](forms.md)", read_text(SKILL / "references" / "choose.md"))
+        for n in range(1, 13):
+            self.assertIn("| T{} |".format(n), guide)
+        for name in EXAMPLES:
+            self.assertIn("../assets/" + name + ".json", guide)
+        for text in (skill, guide):
+            self.assertIn("python3 '<absolute skill directory>/scripts/form-figure.py' --check -- '<spec.json>'", text)
+            self.assertIn("-o '<out.svg>' -- '<spec.json>'", text)
+            self.assertIn("argument array", text)
+            self.assertIn(r"`'\''`", text)
+            self.assertIn("`''`", text)
+
+
+class RenderTest(unittest.TestCase):
+    def test_examples_pass_and_render_accessible_svg(self):
+        for name in EXAMPLES:
+            with self.subTest(name=name):
+                data = example(name)
+                errors, fig = figure.evaluate(data)
+                self.assertEqual(errors, [])
+                svg = ET.fromstring(fig.svg())
+                self.assertEqual(svg.find(SVG + "title").text, data["title"])
+                self.assertEqual(svg.find(SVG + "desc").text, data["caption"])
+                self.assertEqual(svg.get("role"), "img")
+                self.assertTrue(svg.get("aria-labelledby"))
+                self.assertTrue(all(int(t.get("font-size")) in figure.RAMP for t in svg.iter(SVG + "text")))
+                self.assertEqual(figure.RAMP, (11, 12, 14, 20))
+                self.assertIn("Key step", fig.svg())
+                self.assertIn("Missing evidence", fig.svg())
+
+    def test_legend_names_only_what_was_used(self):
+        data = example("route-request")
+        _, fig = figure.evaluate(data)
+        svg = ET.fromstring(fig.svg())
+        labels = [node.text for node in svg.iter(SVG + "text")]
+        self.assertIn("Main / pass", labels)
+        self.assertIn("Branch", labels)
+        self.assertNotIn("Fallback", labels)
+        self.assertNotIn("Document", labels)
+        self.assertNotIn("Write", labels)
+        self.assertNotIn("Read", labels)
+        self.assertNotIn("Outside service", labels)
+        self.assertFalse(any("unverified" in label for label in labels))
+
+    def test_fallback_and_document_verified_line_have_distinct_marks(self):
+        data = example("route-request")
+        data["lines"][1].update(kind="fallback", label="from a document", verified="document")
+        errors, fig = figure.evaluate(data)
+        self.assertEqual(errors, [])
+        self.assertIn("Fallback (unverified)", fig.svg())
+        self.assertNotIn("Fallback</text>", fig.svg())
+        self.assertNotIn("Branch</text>", fig.svg())
+        self.assertIn('stroke-dasharray="4 2 1 2"', fig.svg())
+
+    def test_nested_branches_are_placed_in_separate_rows(self):
+        data = example("route-request")
+        data["lines"][0]["label"] = "Main path"
+        data["stations"].append({"id": "retry", "label": "Retry", "sub": "retry()", "kind": "proc"})
+        data["lines"].append({"id": "retry-route", "kind": "fallback", "from": "embed",
+                              "to": "top", "stations": ["retry"], "label": "Fallback route"})
+        errors, fig = figure.evaluate(data)
+        self.assertEqual(errors, [])
+        self.assertIn("Fallback", fig.svg())
+
+    def test_short_main_label_fits_beside_an_outside_boundary(self):
+        data = example("route-request")
+        data["lines"][0]["label"] = "Main path"
+        data["lines"][1].update({"from": "similarity", "to": "top"})
+        data["stations"][2].update(outside=True, label="Cosine similarity (outside)")
+        self.assertEqual(findings(data), [])
+
+    def test_overlapping_branch_spans_make_room_for_lower_risers(self):
+        data = example("route-request")
+        data["lines"][0].pop("label")
+        data["lines"][1].update({"from": "embed", "to": "hint"})
+        data["stations"].append({"id": "retry", "label": "Retry", "sub": "retry()", "kind": "proc"})
+        data["lines"].append({"id": "retry-route", "kind": "fallback", "from": "similarity",
+                              "to": "merge", "stations": ["retry"], "label": "Retry"})
+        errors, fig = figure.evaluate(data)
+        self.assertEqual(errors, [])
+        self.assertIn("Fallback", fig.svg())
+        self.assertIn("Crossing, not a junction", fig.svg())
+        self.assertTrue(any(line.startswith("<line ") and 'stroke="#ffffff"' in line for line in fig.lines))
+
+    def test_branches_at_the_same_station_use_distinct_risers(self):
+        data = example("route-request")
+        data["lines"][0].pop("label")
+        data["stations"].append({"id": "retry", "label": "Retry", "sub": "retry()", "kind": "proc"})
+        data["lines"].append({"id": "retry-route", "kind": "fallback", "from": "hint",
+                              "to": "top", "stations": ["retry"], "label": "Retry"})
+        errors, fig = figure.evaluate(data)
+        self.assertEqual(errors, [])
+        risers = [a[0] for a, b, where, _ in fig.segments
+                  if where in ("lines[1]", "lines[2]") and a[0] == b[0] and a[1] < 220 < b[1]]
+        self.assertEqual(len(risers), 2)
+        self.assertEqual(len(set(risers)), 2)
+        self.assertNotIn("Crossing, not a junction", fig.svg())
+
+    def test_outside_boundary_keeps_kind(self):
+        data = example("layers-runtime")
+        data["nodes"][0].update(outside=True, label="Question (outside)")
+        errors, fig = figure.evaluate(data)
+        self.assertEqual(errors, [])
+        self.assertIn("Outside service", fig.svg())
+        self.assertIn("Start or end", fig.svg())
+
+    def test_layer_links_can_cross_more_than_one_band_or_stay_in_a_band(self):
+        data = example("layers-runtime")
+        data["links"] = [
+            {"from": "question", "to": "vectors", "kind": "write", "n": 1, "note": "Write across two bands."},
+            {"from": "similarity", "to": "merge", "kind": "main", "label": "Merge"},
+            {"from": "vectors", "to": "answer", "kind": "read", "n": 2, "note": "Return candidates."},
+        ]
+        errors, fig = figure.evaluate(data)
+        self.assertEqual(errors, [])
+        self.assertTrue(fig.segments)
+        self.assertIn("Write across two bands.", fig.svg())
+
+    def test_layer_diamond_ports_do_not_hide_each_other(self):
+        data = example("layers-runtime")
+        node = data["nodes"][2]
+        node.update(kind="decide", label="Rank?", sub="rank", role="Choose")
+        node.pop("chips")
+        data["links"].append({"from": "answer", "to": "similarity", "kind": "main",
+                              "n": 5, "note": "Rank again."})
+        errors, fig = figure.evaluate(data)
+        self.assertEqual(errors, [])
+        ends = [b for a, b, where, _ in fig.segments
+                if where in ("links[0]", "links[4]") and a[0] == b[0] and b[1] > a[1] and b[1] > 370]
+        self.assertEqual(len(ends), 2)
+        self.assertNotEqual(ends[0][0], ends[1][0])
+
+    def test_aligned_layer_ports_separate_interleaving_links(self):
+        data = {
+            "form": "layers", "title": "Stack", "caption": "Crossing is not a junction.",
+            "asof": "2026-12-06",
+            "layers": [{"id": key, "label": key, "sub": "runtime"} for key in ("first", "second")],
+            "nodes": [{"id": key, "label": key, "sub": key, "kind": "proc", "layer": layer, "role": "Process"}
+                      for key, layer in (("a", "first"), ("b", "first"), ("c", "second"), ("d", "second"))],
+            "links": [{"from": "a", "to": "d", "kind": "main", "n": 1, "note": "First link."},
+                      {"from": "b", "to": "c", "kind": "main", "n": 2, "note": "Second link."}],
+        }
+        errors, fig = figure.evaluate(data)
+        self.assertEqual(errors, [])
+        self.assertIn("Crossing, not a junction", fig.svg())
+        risers = [a[0] for a, b, _, _ in fig.segments if a[0] == b[0]]
+        self.assertEqual(len(risers), len(set(risers)))
+
+    def test_matrix_counts_match_and_are_drawn_from_rows(self):
+        data = example("matrix-files")
+        data["counts"][0]["n"] += 1
+        self.assertIn("T1", codes(data))
+        data["counts"][0]["n"] -= 1
+        errors, fig = figure.evaluate(data)
+        self.assertEqual(errors, [])
+        self.assertIn("Pages and chunks", fig.svg())
+
+    def test_xml_escaping_and_korean(self):
+        data = example("matrix-files")
+        data["title"] = "파일 & 저장소 <예시>"
+        data["caption"] = "검색 결과를 읽는다 & 쓴다."
+        data["groups"][0]["rows"][0]["item"]["label"] = "문서 <예시>"
+        errors, fig = figure.evaluate(data)
+        self.assertEqual(errors, [])
+        svg = ET.fromstring(fig.svg())
+        self.assertEqual(svg.find(SVG + "title").text, data["title"])
+        self.assertIn("문서 <예시>", [text.text for text in svg.iter(SVG + "text")])
+
+
+class CheckTest(unittest.TestCase):
+    def test_each_mistake_is_named(self):
+        route = example("route-request")
+        route["stations"][0].pop("sub")
+        self.assertIn("T1", codes(route))
+        route = example("route-request")
+        route["lines"][0]["stations"][0] = "missing"
+        self.assertIn("T2", codes(route))
+        route = example("route-request")
+        for i in range(6):
+            route["stations"].append({"id": "extra-{}".format(i), "label": "Step", "sub": "step", "kind": "proc"})
+            route["lines"][0]["stations"].append("extra-{}".format(i))
+        self.assertIn("T3", codes(route))
+        route = example("route-request")
+        for node in route["stations"][:4]:
+            node["key"] = True
+        self.assertIn("T4", codes(route))
+        matrix = example("matrix-files")
+        matrix["groups"][0]["rows"][0]["writers"] = []
+        self.assertIn("T5", codes(matrix))
+        route = example("route-request")
+        route["stations"][0]["verified"] = "document"
+        self.assertIn("T6", codes(route))
+        route["stations"][0]["sub"] = "10.21.32.43"
+        self.assertIn("T7", codes(route))
+        matrix = example("matrix-files")
+        matrix["groups"][0]["rows"][0]["item"]["label"] = "A long name " * 10
+        self.assertIn("T8", codes(matrix))
+        matrix["title"] = "A long name " * 40
+        self.assertIn("T9", codes(matrix))
+        matrix = example("matrix-files")
+        row = matrix["groups"][0]["rows"][0]
+        row["writers"] = ["A long name " * 10]
+        row["item"]["label"] = "Another long name " * 10
+        self.assertIn("T10", codes(matrix))
+        matrix = example("matrix-files")
+        matrix["groups"][0]["rows"][0]["writers"] = ["A long name " * 10]
+        lint = findings(matrix)
+        self.assertIn("T11", {code for code, _, _ in lint})
+        self.assertTrue(any("line crosses" in message and "writers[0]" in message
+                            for code, _, message in lint if code == "T11"))
+        matrix = example("matrix-files")
+        del matrix["asof"]
+        self.assertIn("T12", codes(matrix))
+        self.assertIn("warn", [level for code, level, _ in findings(matrix) if code == "T12"])
+
+    def test_privacy_shows_rule_and_location_without_matching_value(self):
+        secrets = {
+            "ip": "10.21.32.43",
+            "url": "https:" + "//" + "example.com",
+            "email": "private" + "@" + "example.org",
+            "home": "/home/" + "sample/" + "folder",
+            "token": "abc012_" * 6,
+            "host": "private." + "net",
+        }
+        for kind, value in secrets.items():
+            with self.subTest(kind=kind):
+                data = example("route-request")
+                data["stations"][0]["sub"] = value
+                output = str(findings(data))
+                self.assertIn("T7", output)
+                self.assertIn("possible " + kind, output)
+                self.assertIn("spec.stations[0].sub", output)
+                self.assertNotIn(value, output)
+        data = example("route-request")
+        data["stations"][0]["sub"] = "monday.com"
+        data["public_names"] = ["monday.com"]
+        self.assertEqual(findings(data), [])
+        data["stations"][0]["sub"] = "monday.com is useful"
+        self.assertIn("T7", codes(data))
+        data["stations"][0]["sub"] = "settings.json"
+        self.assertEqual(findings(data), [])
+        data["public_names"].append(secrets["token"])
+        self.assertIn("T7", codes(data))
+        data = example("route-request")
+        data["stations"][0]["sub"] = "2001:db8::1"
+        self.assertIn("T7", codes(data))
+        data["stations"][0]["sub"] = "12:30"
+        self.assertEqual(findings(data), [])
+        data["stations"][0]["sub"] = "sftp:" + "//" + "private"
+        self.assertIn("T7", codes(data))
+
+    def test_privacy_in_unknown_keys_and_malformed_specs(self):
+        value = "private." + "net"
+        data = example("matrix-files")
+        data[value] = value
+        lint = str(findings(data))
+        self.assertIn("T7", lint)
+        self.assertIn("field name", lint)
+        self.assertNotIn(value, lint)
+        for data in (None, 12, [], {"form": []}, {"form": "unknown"}, {"form": "matrix", "groups": [None]}):
+            self.assertIn("T1", codes(data))
+        data = example("layers-runtime")
+        data["nodes"][0]["role"] = {"unexpected": 1}
+        self.assertIn("T1", codes(data))
+        data = example("matrix-files")
+        data["groups"][0]["rows"][0]["writers"] = [{"gap": True}]
+        self.assertIn("T1", codes(data))
+
+    def test_unknown_field_warns_without_masking_other_errors(self):
+        data = example("matrix-files")
+        data["extra"] = "unused"
+        self.assertEqual([(c, level) for c, level, _ in findings(data)], [("T1", "warn")])
+        data["groups"][1]["rows"][0]["readers"] = []
+        self.assertIn("T5", codes(data))
+
+    def test_unknown_layer_fields_are_not_drawn_in_other_forms(self):
+        for name in ("route-request", "matrix-files"):
+            data = example(name)
+            node = data["stations"][0] if name == "route-request" else data["groups"][0]["rows"][0]["item"]
+            node.update(role=5, chips=7)
+            errors, fig = figure.evaluate(data)
+            self.assertEqual([(code, level) for code, level, _ in errors], [("T1", "warn"), ("T1", "warn")])
+            self.assertIsNotNone(fig)
+
+    def test_line_label_backing_must_not_hide_node_outlines(self):
+        data = example("route-request")
+        data["stations"] = data["stations"][:-1]
+        data["lines"] = data["lines"][:1]
+        data["lines"][0]["label"] = "Request without a named page"
+        self.assertTrue(any(code == "T8" and "line label covers" in message
+                            for code, _, message in findings(data)))
+
+    def test_bad_layer_reference_and_number_are_found(self):
+        data = example("layers-runtime")
+        data["nodes"][0]["layer"] = "missing"
+        self.assertIn("T2", codes(data))
+        data = example("layers-runtime")
+        data["links"][1]["n"] = data["links"][0]["n"]
+        self.assertIn("T2", codes(data))
+        data = example("layers-runtime")
+        data["links"][0].pop("n")
+        self.assertIn("T1", codes(data))
+
+    def test_layer_links_touching_stores_need_read_or_write_kind(self):
+        for kind in ("main", "aux"):
+            for source, target in (("vectors", "similarity"), ("similarity", "vectors")):
+                with self.subTest(kind=kind, source=source, target=target):
+                    data = example("layers-runtime")
+                    data["links"][1].update({"from": source, "to": target, "kind": kind})
+                    errors, fig = figure.evaluate(data)
+                    self.assertTrue(any(code == "T1" and level == "error"
+                                        and "links[1]" in message
+                                        for code, level, message in errors), errors)
+                    self.assertIsNone(fig)
+
+    def test_read_and_write_keep_their_store_direction(self):
+        for kind, source, target in (("read", "similarity", "vectors"),
+                                     ("write", "vectors", "similarity")):
+            with self.subTest(kind=kind):
+                data = example("layers-runtime")
+                data["links"][1].update({"from": source, "to": target, "kind": kind})
+                errors, fig = figure.evaluate(data)
+                self.assertTrue(any(code == "T1" and level == "error"
+                                    and "links[1]" in message
+                                    for code, level, message in errors), errors)
+                self.assertIsNone(fig)
+
+    def test_evidence_applies_to_links_and_nodes(self):
+        data = example("layers-runtime")
+        data["links"][0]["verified"] = "assumed"
+        self.assertIn("T6", codes(data))
+        data["links"][0]["label"] = "추정"
+        self.assertNotIn("T6", codes(data))
+
+
+class CliTest(unittest.TestCase):
+    def test_check_is_read_only_and_output_only_writes_the_given_path(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            spec, out = base / "input file.json", base / "output file.svg"
+            spec.write_text(json.dumps(example("route-request")), encoding="utf-8")
+            original = spec.read_bytes()
+            result = run(spec, "--check")
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn(b"0 findings", result.stdout)
+            self.assertEqual(set(base.iterdir()), {spec})
+            self.assertEqual(spec.read_bytes(), original)
+            result = run(spec, "-o", out)
+            self.assertEqual(result.returncode, 0, result.stdout)
+            self.assertEqual(set(base.iterdir()), {spec, out})
+            self.assertEqual(spec.read_bytes(), original)
+            self.assertEqual(ET.parse(out).getroot().tag, SVG + "svg")
+            data = example("route-request")
+            data["form"] = "unknown"
+            spec.write_text(json.dumps(data), encoding="utf-8")
+            svg = out.read_bytes()
+            result = run(spec, "-o", out)
+            self.assertEqual(result.returncode, 1)
+            self.assertEqual(out.read_bytes(), svg)
+            spec.write_text("{", encoding="utf-8")
+            self.assertEqual(run(spec, "--check").returncode, 2)
+            self.assertEqual(run(base / "missing.json", "--check").returncode, 2)
+
+    def test_argument_array_preserves_quoted_paths(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            script = base / "skill's script.py"
+            script.write_bytes(SCRIPT.read_bytes())
+            spec, out = base / "reader's notes & data.json", base / "reader's picture & labels.svg"
+            spec.write_text(json.dumps(example("layers-runtime")), encoding="utf-8")
+            original = spec.read_bytes()
+            result = subprocess.run([sys.executable, str(script), "--check", "--", str(spec)],
+                                    shell=False, capture_output=True, timeout=30)
+            self.assertEqual(result.returncode, 0, result.stdout)
+            self.assertIn(b"0 findings", result.stdout)
+            self.assertEqual(set(base.iterdir()), {script, spec})
+            result = subprocess.run([sys.executable, str(script), "-o", str(out), "--", str(spec)],
+                                    shell=False, capture_output=True, timeout=30)
+            self.assertEqual(result.returncode, 0, result.stdout)
+            self.assertEqual(ET.parse(out).getroot().tag, SVG + "svg")
+            self.assertEqual(spec.read_bytes(), original)
+            self.assertEqual(set(base.iterdir()), {script, spec, out})
+
+    def test_duplicate_json_field_cannot_hide_a_value(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            spec = Path(tmp) / "input.json"
+            private = "private." + "net"
+            spec.write_text('{"sub":"%s","sub":"safe"}' % private, encoding="utf-8")
+            result = run(spec, "--check")
+            self.assertEqual(result.returncode, 1)
+            self.assertIn(b"T1 error", result.stdout)
+            self.assertNotIn(private.encode("utf-8"), result.stdout + result.stderr)
+
+    def test_cli_privacy_uses_canonical_paths_and_never_echoes_secrets(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            data = example("route-request")
+            private_key = "private." + "net"
+            private_value = "abc012_" * 6
+            data["stations"][0][private_key] = private_value
+            data["stations"][0]["sub"] = private_value
+            spec = Path(tmp) / "input.json"
+            spec.write_text(json.dumps(data), encoding="utf-8")
+            result = run(spec, "--check")
+            self.assertEqual(result.returncode, 1)
+            output = result.stdout + result.stderr
+            self.assertIn(b"spec.stations[0].sub", output)
+            self.assertIn(b"field name", output)
+            self.assertIn(b"possible token", output)
+            self.assertNotIn(private_key.encode("utf-8"), output)
+            self.assertNotIn(private_value.encode("utf-8"), output)
+
+    def test_utf8_output_does_not_depend_on_console_encoding(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            data = example("route-request")
+            data["stations"][0]["label"] = "질문"
+            data["stations"][0]["verified"] = "document"
+            spec = Path(tmp) / "spec.json"
+            spec.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+            env = {k: v for k, v in os.environ.items() if k != "PYTHONIOENCODING"}
+            env.update(PYTHONUTF8="0", PYTHONCOERCECLOCALE="0", LC_ALL="C")
+            result = run(spec, "--check", env=env)
+            self.assertEqual(result.returncode, 1, result.stderr)
+            self.assertIn("문서 기준", result.stdout.decode("utf-8"))
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -19,7 +19,7 @@ import argparse
 import re
 import sys
 
-GRAMMAR_VERSION = "1"
+GRAMMAR_VERSION = "2"
 
 KINDS = {  # box kind -> Mermaid shapes that draw it
     "term": {"stadium", "terminal", "pill"},
@@ -519,9 +519,11 @@ def main(argv=None):
         description="Check Mermaid flowcharts against the corthex-diagram visual grammar.")
     parser.add_argument("files", nargs="+", help=".mmd or .mermaid files, files with ```mermaid blocks, or - for standard input")
     parser.add_argument("--wrap", type=int, help="width in px at which the target breaks Korean label lines (default {})".format(WRAP_DEFAULT))
+    parser.add_argument("--require-check", action="store_true",
+                        help="fail if any file has no checked flowchart or contains an unchecked diagram")
     parser.add_argument("--version", action="version", version="diagram-check, grammar version " + GRAMMAR_VERSION)
     args = parser.parse_args(argv)
-    status = 0
+    status = checked = 0
     for path in args.files:
         try:
             text = read(path)
@@ -529,13 +531,18 @@ def main(argv=None):
             print("{}: cannot read: {}".format(path, exc), file=sys.stderr)
             status = 2
             continue
+        if path.lower().endswith(".svg"):
+            print("{}: not checked: an SVG figure; check its spec with form-figure.py --check or concept-figure.py --check".format(path))
+            continue
         blocks = read_blocks(path, text)
         if not blocks:
-            print("{}: no Mermaid block".format(path))
+            print("{}: not checked: no Mermaid block".format(path))
+        fully_checked = bool(blocks)
         for start, src in blocks:
             kind = kind_name(src)
             if kind not in ("flowchart", "graph"):
                 print("{}:{}: {} block, not checked: the grammar checks flowcharts".format(path, start, kind))
+                fully_checked = False
                 continue
             findings, boxes, lines = check(src, args.wrap)
             print("{}:{}: {} boxes, {} lines, {} findings".format(path, start, boxes, lines, len(findings)))
@@ -543,6 +550,11 @@ def main(argv=None):
                 print("{}:{}: {} {}: {}".format(path, start + no - 1, rule, severity, message))
                 if severity == "error" and status == 0:
                     status = 1
+        checked += int(fully_checked)
+    skipped = len(args.files) - checked
+    print("{} files: {} checked, {} not checked".format(len(args.files), checked, skipped))
+    if skipped and args.require_check and status == 0:
+        status = 1
     return status
 
 

@@ -1,6 +1,6 @@
 # Visual grammar
 
-Version 1. The shapes and lines come from a retrospective of 2026-11-19, in which six pipeline diagrams were redrawn because every box and line had been the same grey; the colours and the Mermaid forms were rendered in Mermaid 12.1 (light theme) and 12.3 (dark theme) on 2026-11-20. `scripts/diagram-check.py` checks this version.
+Version 2. The shapes and lines come from a retrospective of 2026-11-19, in which six pipeline diagrams were redrawn because every box and line had been the same grey; the colours and the Mermaid forms were rendered in Mermaid 12.1 (light theme) and 12.3 (dark theme) on 2026-11-20. Version 2 adds forms, evidence levels (`verified`) and an outside boundary mark without changing the existing Mermaid shapes, lines or colours. `scripts/diagram-check.py` checks the Mermaid grammar and `scripts/form-figure.py` checks forms.
 
 A diagram in this grammar answers two questions at a glance: **what each box is**, from its shape, and **what each line does to data**, from its style.
 
@@ -30,6 +30,7 @@ Two marks go on top of a kind:
 - `ghost` is a third class used only inside the legend, for the empty ends of a line sample and for tag samples.
 - Write the shape with `@{ shape: ... }` (Mermaid 11.3 and later) or with the brackets above. A document box has no bracket form.
 - A flowchart that draws a structure rather than a flow, such as a context map or a screen tree, has no box kinds: its boxes are contexts or screens. Write `%% grammar: structure` in its source. It keeps the colours, a legend for any colour it uses, the caption and the rule of real names, and the lint checks only its syntax, its Korean line breaks and its colours.
+- Form figures keep the same kinds; [forms.md](forms.md) defines what their positions mean.
 
 ## 2. Lines: the style says what happens to data
 
@@ -59,6 +60,7 @@ The four lines follow CRUD, the four things a program does to stored data (creat
 - A diagram that uses three or more kinds, any line other than pass, a mark or a tag has a legend. The legend shows only what the diagram uses.
 - In Mermaid, the legend is a `subgraph` titled "Legend" (in Korean "범례") that links to nothing outside it. Put the shapes in one row joined by invisible links (`~~~`), each line kind as a short sample between two empty `ghost` boxes, and each tag as a `ghost` box with its meaning.
 - When the legend inside the diagram makes the layout worse, put a legend table directly under the diagram and write `%% legend: below` in the source, so that the lint does not ask for one.
+- A form figure always puts its legend below the drawing, outside its boundaries.
 
 ## 5. Tags (optional)
 
@@ -219,12 +221,16 @@ classes: {
 
 D2 draws the LLM's double border exactly. For a key step add `style.stroke: "#e03131"` and `style.stroke-width: 4` to the box.
 
-## 9. Open questions in version 1
+## 9. Questions from version 1
 
 These come from the same retrospective and stay open until a real diagram answers them; each answer is a decision:
 
 - Fix a few tag axes in the grammar, or choose one per diagram (version 1 chooses per diagram).
 - Keep seven kinds and two marks, or merge some, such as the key step and the LLM.
 - Give delete and update lines of their own, apart from write.
-- Mark calls to an outside API, such as an embedding API.
+- Outside services keep their box kind and use a dashed boundary labelled "outside" ("바깥"), without a new colour. This is the proposed answer from the form studies of 2026-12-06; the decision is pending.
 - Show a path with a label beside the line or with a line style.
+
+## 10. Forms
+
+A form uses the positions of a familiar arrangement to answer a question that a free layout cannot show as clearly. Route maps follow a request, layer stacks show what runs on what, and write-read matrices show who writes and reads each file or store. See [forms.md](forms.md) for their budgets, JSON specs and checks.
