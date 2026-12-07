@@ -1,6 +1,6 @@
 ---
 name: corthex-build
-description: CORTHEX stages 10 to 12, building and testing. Use when breaking the spec into tasks (WBS, TASK IDs), planning or reviewing development work and pull requests, writing QA plans, API tests, end-to-end tests and bug files (TC and BUG IDs), fixing a bug with a failing regression test or handling a production incident, or preparing a requested learning guide or task HOWTO. Use for every QA run with browser, desktop and device walks, for the release gate and after-release checks, and for a verification runbook.
+description: CORTHEX stages 10 to 12, building and testing. Use when breaking the spec into tasks (WBS, TASK IDs), planning or reviewing development work and pull requests, writing QA plans, API tests, end-to-end tests and bug files (TC and BUG IDs), fixing a bug with a failing regression test or handling a production incident, or preparing a requested learning guide or task HOWTO. Use for every QA run with browser, desktop and device walks, for formal verification of risky behaviour, for the release gate and after-release checks, and for a verification runbook.
 license: Apache-2.0
 metadata:
   author: kodonghui
@@ -30,6 +30,7 @@ This skill covers three stages. Each stage's contract, steps, checks and output 
 ## Notes for these stages
 
 - For a requested guide, read [references/howto.md](references/howto.md). For async AI server implementation, the worked product example is in [references/fastapi-example.md](references/fastapi-example.md).
+- For formal verification, read [references/formal-verification.md](references/formal-verification.md).
 - The product repository's own rules for branches, reviews and merges come first. CORTHEX only adds the trace IDs and the checks.
 - A test plan comes from the user flows and the acceptance criteria, not from the code, so it can find what the code forgot.
 - QA starts and cleans up the product by its verification runbook ([how to write one](references/verify-runbook.md)).
