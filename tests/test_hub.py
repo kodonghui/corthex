@@ -179,6 +179,9 @@ class TemplateTest(HubCase):
         self.assertGreater(lines.index("## 6. Hotspots"), end)
         self.assertGreater(lines.index("## 7. Glossary"), end)
         self.assertIn("| TERM-002 | Payment |", domain)
+        self.assertIn("- Aggregate rules:\n  - Order:", domain)
+        self.assertIn("| Customer, Store staff | not needed |", domain)
+        self.assertIn("Step 7-b Context view", domain)
         self.assertNotIn("````", domain, "the outer fence is removed, not copied into the document")
 
     def test_every_template_defines_its_items(self):

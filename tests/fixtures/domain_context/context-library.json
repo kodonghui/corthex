@@ -1,0 +1,585 @@
+{
+  "picture": {
+    "format": 1,
+    "contexts": [
+      {
+        "id": "CTX-001",
+        "name": "Lending",
+        "type": "core",
+        "purpose": "lend books.",
+        "removed": false,
+        "external": "none",
+        "rows": [
+          {
+            "given_by": "Member",
+            "policy": false,
+            "read_model": "Loan list",
+            "command": "Borrow",
+            "aggregate": "Loan",
+            "events": [
+              "Book borrowed",
+              "Borrow refused"
+            ],
+            "where": "context-library.md:36",
+            "read_model_state": "named",
+            "outcome": "one_of"
+          },
+          {
+            "given_by": "Member",
+            "policy": false,
+            "read_model": "not needed",
+            "command": "Reserve",
+            "aggregate": "Reservation",
+            "events": [
+              "Book reserved"
+            ],
+            "where": "context-library.md:37",
+            "read_model_state": "not_needed"
+          },
+          {
+            "given_by": "Policy: when Title withdrawn (CTX-002), if a copy is lent, one transaction",
+            "policy": true,
+            "read_model": "",
+            "command": "Recall",
+            "aggregate": "Loan",
+            "events": [
+              "Loan recalled",
+              "Member notified"
+            ],
+            "where": "context-library.md:38",
+            "read_model_state": "open",
+            "outcome": "together",
+            "trigger": {
+              "kind": "event",
+              "event": "Title withdrawn",
+              "contexts": [
+                "CTX-002"
+              ],
+              "condition": "a copy is lent",
+              "note": "one transaction"
+            }
+          },
+          {
+            "given_by": "Policy: at closing time",
+            "policy": true,
+            "read_model": "",
+            "command": "Close desk",
+            "aggregate": "Loan",
+            "events": [
+              "Desk closed"
+            ],
+            "where": "context-library.md:39",
+            "read_model_state": "open",
+            "trigger": {
+              "kind": "time",
+              "event": "",
+              "contexts": [],
+              "condition": "",
+              "note": "closing time"
+            }
+          },
+          {
+            "given_by": "Policy: when Missing event",
+            "policy": true,
+            "read_model": "",
+            "command": "Audit",
+            "aggregate": "Loan",
+            "events": [
+              "Audit recorded"
+            ],
+            "where": "context-library.md:40",
+            "read_model_state": "open",
+            "trigger": {
+              "kind": "event",
+              "event": "Missing event",
+              "contexts": [],
+              "condition": "",
+              "note": ""
+            }
+          },
+          {
+            "given_by": "Policy: an old unspecific note",
+            "policy": true,
+            "read_model": "",
+            "command": "Check",
+            "aggregate": "Loan",
+            "events": [
+              "Check recorded"
+            ],
+            "where": "context-library.md:41",
+            "read_model_state": "open",
+            "trigger": {
+              "kind": "text",
+              "event": "",
+              "contexts": [],
+              "condition": "",
+              "note": "Policy: an old unspecific note"
+            }
+          },
+          {
+            "given_by": "Librarian",
+            "policy": false,
+            "read_model": "",
+            "command": "Inspect",
+            "aggregate": "Loan",
+            "events": [
+              "Inspected",
+              "Skipped",
+              "Report made"
+            ],
+            "where": "context-library.md:42",
+            "read_model_state": "open"
+          }
+        ],
+        "rules": [
+          {
+            "aggregate": "Loan",
+            "text": "one active loan per copy",
+            "source": "inferred",
+            "where": "context-library.md:45"
+          },
+          {
+            "aggregate": "Loan",
+            "text": "A returned copy cannot be recalled [sure]",
+            "source": "team note",
+            "where": "context-library.md:45"
+          },
+          {
+            "aggregate": "Reservation",
+            "text": "one reservation per member",
+            "source": "workshop",
+            "where": "context-library.md:46"
+          }
+        ],
+        "where": "context-library.md:30"
+      },
+      {
+        "id": "CTX-002",
+        "name": "Catalog",
+        "type": "supporting",
+        "purpose": "",
+        "removed": false,
+        "external": "Book supplier",
+        "rows": [
+          {
+            "given_by": "사서",
+            "policy": false,
+            "read_model": "필요 없음",
+            "command": "Withdraw title",
+            "aggregate": "Title",
+            "events": [
+              "Title withdrawn"
+            ],
+            "where": "context-library.md:53",
+            "read_model_state": "not_needed"
+          },
+          {
+            "given_by": "정책: Book reserved이면 (CTX-001), 조건: 재고 있음, 한 트랜잭션",
+            "policy": true,
+            "read_model": "",
+            "command": "Mark available",
+            "aggregate": "Title",
+            "events": [
+              "Available marked",
+              "Unavailable marked"
+            ],
+            "where": "context-library.md:54",
+            "read_model_state": "open",
+            "outcome": "one_of",
+            "trigger": {
+              "kind": "event",
+              "event": "Book reserved",
+              "contexts": [
+                "CTX-001"
+              ],
+              "condition": "재고 있음",
+              "note": "한 트랜잭션"
+            }
+          }
+        ],
+        "rules": [
+          {
+            "aggregate": "Title",
+            "text": "title has an identifier",
+            "source": "team note",
+            "where": "context-library.md:56"
+          }
+        ],
+        "where": "context-library.md:49"
+      },
+      {
+        "id": "CTX-003",
+        "name": "Directory",
+        "type": "generic",
+        "purpose": "look up members.",
+        "removed": false,
+        "external": "",
+        "rows": [],
+        "rules": [],
+        "where": "context-library.md:59"
+      },
+      {
+        "id": "CTX-004",
+        "name": "Returns",
+        "type": "core",
+        "purpose": "",
+        "removed": false,
+        "external": "",
+        "rows": [
+          {
+            "given_by": "Member",
+            "policy": false,
+            "read_model": "",
+            "command": "Return",
+            "aggregate": "",
+            "events": [
+              "Loan returned"
+            ],
+            "where": "context-library.md:67",
+            "read_model_state": "open"
+          }
+        ],
+        "rules": [],
+        "where": "context-library.md:63"
+      },
+      {
+        "id": "CTX-005",
+        "name": "Inventory",
+        "type": "supporting",
+        "purpose": "",
+        "removed": false,
+        "external": "",
+        "rows": [
+          {
+            "given_by": "Librarian",
+            "policy": false,
+            "read_model": "",
+            "command": "Count",
+            "aggregate": "Count",
+            "events": [
+              "Copy counted"
+            ],
+            "where": "context-library.md:73",
+            "read_model_state": "open"
+          }
+        ],
+        "rules": [],
+        "where": "context-library.md:69"
+      },
+      {
+        "id": "CTX-006",
+        "name": "Holds",
+        "type": "core",
+        "purpose": "maintain waiting lists.",
+        "removed": false,
+        "external": "",
+        "rows": [
+          {
+            "given_by": "Member",
+            "policy": false,
+            "read_model": "",
+            "command": "Join",
+            "aggregate": "Queue",
+            "events": [
+              "Joined"
+            ],
+            "where": "context-library.md:79",
+            "read_model_state": "open"
+          }
+        ],
+        "rules": [],
+        "where": "context-library.md:75"
+      },
+      {
+        "id": "CTX-007",
+        "name": "Printing",
+        "type": "generic",
+        "purpose": "print notices.",
+        "removed": false,
+        "external": "",
+        "rows": [],
+        "rules": [],
+        "where": "context-library.md:83"
+      },
+      {
+        "id": "CTX-008",
+        "name": "Removed branch",
+        "type": "",
+        "purpose": "old branch.",
+        "removed": true,
+        "external": "",
+        "rows": [],
+        "rules": [],
+        "where": "context-library.md:87"
+      }
+    ],
+    "aggregates": [
+      {
+        "name": "Loan",
+        "context": "CTX-001",
+        "removed": false,
+        "where": "context-library.md:21",
+        "term": "TERM-001"
+      },
+      {
+        "name": "Reservation",
+        "context": "CTX-001",
+        "removed": false,
+        "where": "context-library.md:21",
+        "term": "TERM-002"
+      },
+      {
+        "name": "Title",
+        "context": "CTX-002",
+        "removed": false,
+        "where": "context-library.md:22",
+        "term": "TERM-004"
+      },
+      {
+        "name": "Count",
+        "context": "CTX-005",
+        "removed": false,
+        "where": "context-library.md:24",
+        "term": "TERM-005"
+      },
+      {
+        "name": "Queue",
+        "context": "CTX-006",
+        "removed": false,
+        "where": "context-library.md:79",
+        "term": "TERM-009"
+      }
+    ],
+    "read_models": [
+      {
+        "name": "Loan list",
+        "context": "CTX-001",
+        "removed": false,
+        "where": "context-library.md:36",
+        "term": "TERM-003"
+      }
+    ],
+    "dependencies": [
+      {
+        "from": "CTX-002",
+        "to": "CTX-001",
+        "kind": "event",
+        "why": "Recall unavailable titles",
+        "data": "Title withdrawn",
+        "where": "context-library.md:95",
+        "pattern": "published language"
+      },
+      {
+        "from": "CTX-002",
+        "to": "Book supplier",
+        "kind": "call",
+        "why": "Look up edition",
+        "data": "Edition number",
+        "where": "context-library.md:96",
+        "pattern": "anticorruption layer"
+      }
+    ],
+    "hotspots": [
+      {
+        "text": "1. How long can a loan last?",
+        "contexts": [
+          "CTX-001",
+          "CTX-002"
+        ],
+        "state": "open",
+        "answer": "Discuss",
+        "where": "context-library.md:102",
+        "number": 1
+      },
+      {
+        "text": "2. Is a title unique?",
+        "contexts": [
+          "CTX-002"
+        ],
+        "state": "answered",
+        "answer": "Yes (team note)",
+        "where": "context-library.md:103",
+        "number": 2
+      },
+      {
+        "text": "3. Count rules unknown",
+        "contexts": [
+          "CTX-005"
+        ],
+        "state": "open",
+        "answer": "Ask librarian",
+        "where": "context-library.md:104",
+        "number": 3
+      }
+    ],
+    "glossary": [
+      {
+        "id": "TERM-001",
+        "term": "Loan",
+        "definition": "A borrowed copy",
+        "context": "CTX-001",
+        "removed": false,
+        "where": "context-library.md:110"
+      },
+      {
+        "id": "TERM-002",
+        "term": "Reservation",
+        "definition": "A request for a copy",
+        "context": "CTX-001",
+        "removed": false,
+        "where": "context-library.md:111"
+      },
+      {
+        "id": "TERM-003",
+        "term": "Loan list",
+        "definition": "Active loans",
+        "context": "CTX-001",
+        "removed": false,
+        "where": "context-library.md:112"
+      },
+      {
+        "id": "TERM-004",
+        "term": "Title",
+        "definition": "Catalog entry",
+        "context": "CTX-002",
+        "removed": false,
+        "where": "context-library.md:113"
+      },
+      {
+        "id": "TERM-005",
+        "term": "Count",
+        "definition": "Physical inventory count",
+        "context": "CTX-005",
+        "removed": false,
+        "where": "context-library.md:114"
+      },
+      {
+        "id": "TERM-006",
+        "term": "Member (lending)",
+        "definition": "Person who borrows",
+        "context": "CTX-001",
+        "removed": false,
+        "where": "context-library.md:115"
+      },
+      {
+        "id": "TERM-007",
+        "term": "Member (directory)",
+        "definition": "Directory entry",
+        "context": "CTX-003",
+        "removed": false,
+        "where": "context-library.md:116"
+      },
+      {
+        "id": "TERM-009",
+        "term": "Queue",
+        "definition": "Waiting list",
+        "context": "CTX-006",
+        "removed": false,
+        "where": "context-library.md:117"
+      },
+      {
+        "id": "TERM-008",
+        "term": "Branch",
+        "definition": "A closed library building",
+        "context": "CTX-008",
+        "removed": true,
+        "where": "context-library.md:118"
+      }
+    ],
+    "status": "provisional context cards; decisions still open.",
+    "timeline": [
+      {
+        "lane": "Borrow",
+        "places": [
+          [
+            "Book borrowed",
+            "Borrow refused"
+          ],
+          [
+            "Loan returned"
+          ]
+        ],
+        "where": "context-library.md:11"
+      },
+      {
+        "lane": "Reserve",
+        "places": [
+          [
+            "Book reserved"
+          ]
+        ],
+        "where": "context-library.md:12"
+      },
+      {
+        "lane": "Withdraw",
+        "places": [
+          [
+            "Title withdrawn"
+          ],
+          [
+            "Loan recalled"
+          ],
+          [
+            "Member notified"
+          ]
+        ],
+        "where": "context-library.md:13"
+      },
+      {
+        "lane": "Check",
+        "places": [
+          [
+            "Copy counted"
+          ],
+          [
+            "Unknown event"
+          ]
+        ],
+        "where": "context-library.md:14"
+      }
+    ]
+  },
+  "checks": [
+    {
+      "rule": "board-events-mixed",
+      "level": "warn",
+      "message": "context-library.md:42: event cell mixes together and alternative events",
+      "by": "scan",
+      "stage": "01-domain",
+      "refs": [
+        "CTX-001"
+      ],
+      "part": "demo"
+    },
+    {
+      "rule": "board-trigger-unmatched",
+      "level": "warn",
+      "message": "context-library.md:40: policy trigger has no matching event: Missing event",
+      "by": "scan",
+      "stage": "01-domain",
+      "refs": [
+        "CTX-001"
+      ],
+      "part": "demo"
+    },
+    {
+      "rule": "board-rule-missing",
+      "level": "warn",
+      "message": "context-library.md:79: Queue has no aggregate rule or rules-unknown hotspot",
+      "by": "scan",
+      "stage": "01-domain",
+      "refs": [
+        "CTX-006"
+      ],
+      "part": "demo"
+    },
+    {
+      "rule": "board-event-unmatched",
+      "level": "warn",
+      "message": "context-library.md:14: timeline event has no command row: Unknown event",
+      "by": "scan",
+      "stage": "01-domain",
+      "part": "demo"
+    }
+  ]
+}
