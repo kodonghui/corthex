@@ -91,3 +91,11 @@ class RuntimeVersionPinTest(unittest.TestCase):
         path.write_text(source.replace('choose(held.get("answer"))', 'NEW', 1), encoding='utf-8')
         with self.assertRaisesRegex(ValueError, 'runtime differs'):
             fixture.verify_runtime(self.root)
+
+    def test_an_unreviewed_feature_check_change_is_still_refused(self):
+        path = self.scripts / 'hub.py'
+        source = path.read_text(encoding='utf-8')
+        self.assertIn('("planned", "deferred", "removed")', source)
+        path.write_text(source.replace('("planned", "deferred", "removed")', '("planned", "in_progress")', 1), encoding='utf-8')
+        with self.assertRaisesRegex(ValueError, 'runtime differs'):
+            fixture.verify_runtime(self.root)

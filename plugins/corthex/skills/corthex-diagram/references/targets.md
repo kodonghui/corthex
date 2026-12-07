@@ -53,6 +53,7 @@ Where a diagram will be shown decides which Mermaid it meets. The facts below we
 - Notion shows the diagram from the source each time, so a fix in the source needs only the block replaced.
 - In the maintainer's check on 2026-11-20, Notion drew a frontmatter `flowchart.wrappingWidth` and the theme of a `%%{init}%%` directive as the library does, but ignored a theme set in the frontmatter. Set colours in classes, as the grammar does, and never rely on a theme.
 - A concept figure ([concept.md](concept.md)) goes into Notion as a PNG rendered at scale 2, with its spec and SVG kept next to the document.
+- A stepped figure ([stepped.md](stepped.md)) goes into Notion as a sheet PNG rendered at scale 2, or into GitHub as individual SVG steps. Keep the JSON spec beside the document; interactive HTML is deferred.
 - For a figure that must look the same in every theme and in exports, such as a study page's main figure, also attach an image rendered locally at twice the size (scale 2), and keep the source block beside it.
 
 ## 6. Images

@@ -532,7 +532,7 @@ def main(argv=None):
             status = 2
             continue
         if path.lower().endswith(".svg"):
-            print("{}: not checked: an SVG figure; check its spec with form-figure.py --check or concept-figure.py --check".format(path))
+            print("{}: not checked: an SVG figure; check its spec with form-figure.py --check, concept-figure.py --check or stepped-figure.py --check".format(path))
             continue
         blocks = read_blocks(path, text)
         if not blocks:

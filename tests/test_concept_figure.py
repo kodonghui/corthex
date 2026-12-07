@@ -199,7 +199,7 @@ def run(*args, stdin=None, cwd=None, environment=None):
 class CommandTest(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
-        self.base = Path(self.temp.name)
+        self.base = Path(self.temp.name).resolve()
 
     def tearDown(self):
         self.temp.cleanup()
@@ -264,7 +264,7 @@ class SourceTest(unittest.TestCase):
                 imported |= {alias.name.split(".")[0] for alias in node.names}
             elif isinstance(node, ast.ImportFrom):
                 imported.add(node.module.split(".")[0])
-        self.assertLessEqual(imported, {"argparse", "json", "math", "re", "sys", "xml"})
+        self.assertLessEqual(imported, {"argparse", "json", "math", "os", "pathlib", "re", "stat", "sys", "tempfile", "xml"})
 
     def test_the_guide_is_linked_and_names_every_check(self):
         guide = read_text(GUIDE)

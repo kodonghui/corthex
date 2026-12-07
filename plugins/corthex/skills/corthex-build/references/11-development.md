@@ -18,7 +18,9 @@
 5. When the product calls an AI model's API itself, such as OpenAI's or Anthropic's, follow [ai-calls.md](ai-calls.md): where the key lives, how the client is built and tested, how a response is read, and what a change to a live AI service needs.
 6. Front end: build each screen against the mock server first (stage 06), show each response the way the screen definition says, then switch to the real server. Before reworking a screen that exists, list what it does and pin what stays with end-to-end tests, as [interaction-walk.md](interaction-walk.md) says; a rework drops nothing by forgetting it.
 7. Write tests for each acceptance criterion the change touches. For a bug fix, write its regression test first and see it fail, as [bug-fix.md](bug-fix.md) says.
+   For risky concurrency, delivery, idempotency, state-machine or permission rules, consider [formal verification](formal-verification.md) alongside tests. Record the property, model scope and evidence in the PR.
 8. Open a pull request that names the TASK and SPEC IDs and says what was tested and what was not, and update the use, build and test documentation that the change affects; a new guide is written only when the user asks.
+   For every pull request that changes a screen, have someone other than its maker try the changed screens before it is ready to merge. Give the tester their addresses and only the other inputs in [interaction-walk.md](interaction-walk.md); record on the pull request what they tried, expected, observed and did not try. A missing result leaves the pull request not ready to merge.
 9. When a review finding or a bug is of a kind seen before, stop it at the strongest layer that can hold it and record that layer, as [bug-fix.md](bug-fix.md#a-mistake-seen-twice) says, instead of adding text.
 
 ## Checks
@@ -30,6 +32,7 @@
 - The diff holds only the intended files and no secrets.
 - When the product calls an AI model's API, Git ignores `.env` (`git check-ignore -q .env`), neither `.env` nor `.env.example` sets a key and no front-end variable holds one (look at the names only and never print the values), and the tests pass with no key in the environment.
 - Screen changes match their screen definitions, including the state each response leads to and what each region does when used. A reworked screen still does everything its list of behaviours marks as kept.
+- A screen-changing pull request has an independent try result recorded before it is ready to merge.
 - A change to a live AI service checked the live version first, and has its regression run and its record.
 - A bug fix has a regression test that failed before the fix and passes after it, each with its commit.
 

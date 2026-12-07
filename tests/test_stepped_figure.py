@@ -1,0 +1,617 @@
+"""Tests for stepped figures: state changes, routing, geometry, SVG and the CLI."""
+import ast
+import importlib.util
+import json
+import math
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+import xml.etree.ElementTree as ET
+
+from _common import PLUGINS, read_text
+
+SKILL = PLUGINS / "corthex" / "skills" / "corthex-diagram"
+SCRIPT = SKILL / "scripts" / "stepped-figure.py"
+EXAMPLE = SKILL / "assets" / "request-path.json"
+GUIDE = SKILL / "references" / "stepped.md"
+SVG = "{http://www.w3.org/2000/svg}"
+
+
+def load():
+    spec = importlib.util.spec_from_file_location("corthex_stepped_figure", SCRIPT)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+figure = load()
+
+
+def example():
+    return json.loads(read_text(EXAMPLE))
+
+
+def small():
+    return {
+        "title": "An invented service", "caption": "Numbers, if any, are invented.",
+        "nodes": [
+            {"id": "a", "label": "A", "kind": "term", "x": 0, "y": 30},
+            {"id": "b", "label": "B", "kind": "proc", "x": 60, "y": 30},
+            {"id": "c", "label": "C", "kind": "store", "x": 100, "y": 100},
+        ],
+        "links": [{"id": "ab", "from": "a", "to": "b"},
+                  {"id": "bc", "from": "b", "to": "c"}],
+        "steps": [
+            {"title": "Begin", "kind": "setup", "note": "Start with two nodes.",
+             "show": ["a", "b"], "flows": [{"via": ["a", "b"]}]},
+            {"title": "Read a store", "kind": "recap", "note": "Add the store.",
+             "add": ["c"], "flows": [{"via": ["c", "b"], "line": "read"}], "changes": ["+ C and link"]},
+        ],
+    }
+
+
+def codes(data):
+    return {(code, level) for code, level, _ in figure.check(data)}
+
+
+def parse(model, index):
+    return ET.fromstring(figure.serialize(figure.frame(model, index)))
+
+
+def node_positions(root):
+    return {g.get("data-node-index"): g.get("data-box") for g in root.iter(SVG+"g")
+            if g.get("data-state") == "visible"}
+
+
+def run(*args, env=None):
+    return subprocess.run([sys.executable, str(SCRIPT), *map(str, args)],
+                          capture_output=True, timeout=30, env=env)
+
+
+class SpecTest(unittest.TestCase):
+    def test_the_worked_example_has_no_findings(self):
+        self.assertEqual(figure.check(example()), [])
+
+    def test_missing_refs_kinds_and_invalid_coordinates(self):
+        for mutate, rule in (
+            (lambda d: d["links"][0].update({"to": "absent"}), "S2"),
+            (lambda d: d["nodes"][0].update(kind="unknown"), "S2"),
+            (lambda d: d["steps"][0]["flows"][0].update(line="unknown"), "S2"),
+            (lambda d: d["steps"][0].update(show=["absent"]), "S2"),
+            (lambda d: d.update(zones=[{"label": "Zone", "nodes": ["absent"]}]), "S2"),
+            (lambda d: d["links"][0].update(steps=[2, 1]), "S2"),
+            (lambda d: d["nodes"][0].update(x=101), "S3"),
+            (lambda d: d["nodes"][0].update(y="not a number"), "S3"),
+            (lambda d: d["nodes"][0].update(x=True), "S3"),
+            (lambda d: d["nodes"][0].update(x=float("nan")), "S3"),
+        ):
+            data = small()
+            mutate(data)
+            self.assertIn((rule, "error"), codes(data))
+
+    def test_flow_requires_existing_visible_link(self):
+        data = small()
+        data["steps"][0]["flows"] = [{"via": ["a", "c"]}]
+        self.assertIn(("S5", "error"), codes(data))
+        data = small()
+        data["steps"][0]["flows"] = [{"via": ["b", "c"]}]
+        self.assertIn(("S5", "error"), codes(data))
+        data = small()
+        data["links"][0]["steps"] = [2, 2]
+        self.assertIn(("S5", "error"), codes(data))
+        data = small()
+        data["steps"][0]["flows"] = [{"via": ["a"]}]
+        self.assertIn(("S5", "error"), codes(data))
+
+    def test_active_moves_touching_stores_require_the_correct_line_kind(self):
+        bad = [
+            {"via": ["b", "c"]}, {"via": ["c", "b"]},
+            {"via": ["b", "c"], "line": "pass"}, {"via": ["c", "b"], "line": "pass"},
+            {"via": ["b", "c"], "line": "read"}, {"via": ["c", "b"], "line": "write"},
+            {"via": ["a", "b"], "line": "read"}, {"via": ["a", "b"], "line": "write"},
+            {"via": ["a", "b", "c"], "line": "pass"},
+        ]
+        for flow in bad:
+            with self.subTest(flow=flow):
+                data = small()
+                data["steps"][1]["flows"] = [flow]
+                findings, model = figure.evaluate(data)
+                self.assertTrue(any(code == "S5" and level == "error"
+                                    and "step 2.flows[0]" in msg for code, level, msg in findings), findings)
+                self.assertIsNone(model)
+
+    def test_store_reads_and_writes_and_inactive_connections_are_valid(self):
+        for flow in ({"via": ["c", "b"], "line": "read"},
+                     {"via": ["b", "c"], "line": "write"},
+                     {"via": ["a", "b"]}):
+            with self.subTest(flow=flow):
+                data = small()
+                data["steps"][1]["flows"] = [flow]
+                findings, model = figure.evaluate(data)
+                self.assertFalse(any(level == "error" for _, level, _ in findings), findings)
+                self.assertIsNotNone(model)
+
+    def test_ambiguous_link_and_duplicate_ids_are_rejected(self):
+        data = small()
+        data["links"].append({"id": "second", "from": "a", "to": "b"})
+        self.assertIn(("S5", "error"), codes(data))
+        data["links"][-1]["id"] = "ab"
+        self.assertIn(("S2", "error"), codes(data))
+
+    def test_marks_and_tags_need_visible_nodes(self):
+        for field in ("key", "down", "dim", "changed", "tags"):
+            data = small()
+            data["steps"][0][field] = {"c": "tag"} if field == "tags" else ["c"]
+            self.assertIn(("S6", "error"), codes(data), field)
+
+    def test_visibility_operations(self):
+        for update in ({"add": ["a"]}, {"remove": ["c"]}, {"add": ["c"], "remove": ["c"]},
+                       {"show": ["a"], "add": ["c"]}):
+            data = small()
+            data["steps"][1].pop("add")
+            data["steps"][1].update(update)
+            self.assertIn(("S15", "error"), codes(data))
+        data = small()
+        data["steps"][0]["remove"] = ["b"]
+        self.assertIn(("S15", "error"), codes(data))
+
+    def test_change_prefix_and_add_remove_disagreements(self):
+        data = small()
+        data["steps"][1]["changes"] = ["wrong"]
+        self.assertIn(("S10", "error"), codes(data))
+        data = small()
+        data["steps"][1]["changes"] = []
+        self.assertIn(("S10", "warn"), codes(data))
+        data = small()
+        data["steps"][1].pop("add")
+        data["steps"][1]["flows"] = []
+        self.assertIn(("S10", "warn"), codes(data))  # plus without addition
+        data = small()
+        data["steps"][1].update(remove=["a"], changes=["+ C"])
+        self.assertIn(("S10", "warn"), codes(data))  # missing minus
+        data = small()
+        data["steps"][1]["changes"].append("- Nothing removed")
+        self.assertIn(("S10", "warn"), codes(data))  # extra minus
+
+    def test_link_only_change_needs_a_minus_and_plus(self):
+        data = example()
+        data["steps"][4]["changes"] = ["+ Load balancer"]
+        self.assertIn(("S10", "warn"), codes(data))
+        data = small()
+        data["links"][0]["steps"] = [1, 1]
+        data["steps"][1]["changes"] = ["+ C"]
+        self.assertIn(("S10", "warn"), codes(data))
+        data["steps"][1]["changes"].append("- Previous connection")
+        self.assertNotIn(("S10", "warn"), codes(data))
+
+    def test_undefined_metric_is_rejected_and_values_persist(self):
+        data = small()
+        data["steps"][0]["metrics"] = {"missing": "4"}
+        self.assertIn(("S16", "error"), codes(data))
+        data = example()
+        findings, model = figure.evaluate(data)
+        self.assertEqual(findings, [])
+        self.assertEqual(model.states[4]["metrics"]["read-time"], "1 ms")
+        self.assertEqual(model.states[5]["metrics"], model.states[4]["metrics"])
+        chips = [next(rect for rect in parse(model, i).iter(SVG+"rect") if rect.get("data-metric-index") == "0")
+                 for i in range(len(model.steps))]
+        positions = [tuple(rect.get(k) for k in ("x", "y", "width", "height")) for rect in chips]
+        self.assertEqual(len(set(positions)), 1)
+
+    def test_unknown_fields_are_warnings_and_not_echoed(self):
+        data = small()
+        data["ignored-"+"field"] = {"unrecognised": "not rendered"}
+        data["nodes"][0]["role"] = "ignored"
+        data["steps"][0]["unexpected"] = "ignored"
+        data["labels"] = {"not-a-label": "ignored"}
+        findings, model = figure.evaluate(data)
+        self.assertEqual(sum(code == "S1" and level == "warn" for code, level, _ in findings), 4)
+        self.assertNotIn("ignored-field", str(findings))
+        self.assertNotIn("not rendered", figure.serialize(figure.frame(model, 0)))
+
+    def test_all_advisory_rules_are_named(self):
+        data = small()
+        data["nodes"][1].update(x=0, y=30)
+        self.assertIn(("S4", "warn"), codes(data))
+        data = small()
+        data["steps"][0].update(title="", note="")
+        self.assertTrue({("S7", "warn"), ("S9", "warn")} <= codes(data))
+        data = small()
+        data["steps"][0]["note"] = "x"*221
+        self.assertIn(("S7", "warn"), codes(data))
+        data["steps"][0]["title"] = "One\nTwo"
+        self.assertIn(("S9", "warn"), codes(data))
+        data = small()
+        extra = ["n{}".format(i) for i in range(13)]
+        data["nodes"] += [{"id": n, "label": n, "kind": "proc", "x": i*7, "y": 0}
+                          for i, n in enumerate(extra)]
+        data["steps"][1]["add"] += extra
+        self.assertTrue({("S8", "warn"), ("S13", "warn")} <= codes(data))
+        data["steps"][0]["show"] += extra
+        data["steps"][1]["add"] = ["c"]
+        self.assertIn(("S12", "warn"), codes(data))
+        data = small()
+        data["steps"] = data["steps"][:1]
+        self.assertTrue({("S11", "warn"), ("S12", "warn"), ("S19", "warn")} <= codes(data))
+        data = small()
+        data["steps"][1]["kind"] = "wrong"
+        self.assertIn(("S14", "warn"), codes(data))
+        data = small()
+        data["steps"][1] = {"title": "Same picture", "note": "No visible change.",
+                            "kind": "recap", "flows": [{"via": ["a", "b"]}]}
+        self.assertIn(("S18", "warn"), codes(data))
+
+    def test_geometry_warns_on_crossing_and_crowded_pills(self):
+        data = small()
+        data["nodes"][0].update(x=0, y=50)
+        data["nodes"][1].update(x=100, y=50)
+        data["nodes"][2].update(x=50, y=50)
+        data["steps"][0]["show"] = ["a", "b", "c"]
+        data["steps"][1] = {"title": "Continue", "kind": "recap", "note": "Same connection.",
+                            "flows": [{"via": ["a", "b"], "label": "A very long label "*40},
+                                      {"via": ["b", "a"], "label": "Another long label "*40}]}
+        messages = figure.check(data)
+        self.assertTrue(any(code == "S17" and "crosses another box" in msg
+                            for code, _, msg in messages))
+        self.assertTrue(any(code == "S17" and "does not fit" in msg
+                            for code, _, msg in messages))
+        self.assertTrue(any(code == "S17" and "labels overlap" in msg
+                            for code, _, msg in messages))
+
+    def test_short_stage_warns_instead_of_placing_boxes_on_metric_chips(self):
+        data = small()
+        data["size"] = {"stage_height": 100}
+        data["metrics"] = [{"id": "time", "label": "Time"}]
+        data["steps"][0]["metrics"] = {"time": "20 ms"}
+        findings, model = figure.evaluate(data)
+        self.assertTrue(any(code == "S4" and level == "warn" for code, level, _ in findings))
+        self.assertFalse(any(figure.overlap(box, chip) for box in model.box.values() for _, chip in model.chips))
+
+    def test_annotation_bounds_warn_for_wide_metric_tag_and_nonmember_zone(self):
+        data = small()
+        data["nodes"][0].update(x=0, y=50)
+        data["nodes"][1].update(x=100, y=50)
+        data["nodes"][2].update(x=50, y=50)
+        data["steps"][0]["show"] += ["c"]
+        data["steps"][1].pop("add")
+        data["steps"][1]["changes"] = []
+        data["zones"] = [{"label": "Only outer nodes", "nodes": ["a", "b"]}]
+        data["metrics"] = [{"id": "count", "label": "Long metric label "*20}]
+        data["steps"][0]["metrics"] = {"count": "Long value "*40}
+        data["steps"][0]["tags"] = {"b": "Long tag "*50}
+        messages = figure.check(data)
+        for phrase in ("chip leaves", "encloses a nonmember", "leaves the stage or overlaps another drawing element"):
+            self.assertTrue(any(code == "S17" and phrase in msg for code, _, msg in messages), messages)
+
+    def test_zone_includes_member_tags_and_warns_for_wide_group_label(self):
+        data = small()
+        data["zones"] = [{"label": "Long group title "*20, "nodes": ["a"]}]
+        data["steps"][0]["tags"] = {"a": "Note"}
+        findings, model = figure.evaluate(data)
+        box = model.zone_box(data["zones"][0], 0)
+        self.assertGreater(box[3], model.tag_boxes(0)["a"][3])
+        self.assertTrue(any(code == "S17" and "group label does not fit" in msg
+                            for code, _, msg in findings))
+
+    def test_zone_warns_for_nonmember_tag_even_when_box_is_outside(self):
+        data = small()
+        data["nodes"][0].update(x=50, y=50)
+        data["nodes"][1].update(x=50, y=15)
+        data["zones"] = [{"label": "Zone", "nodes": ["a"]}]
+        data["steps"][0]["tags"] = {"b": "B note"}
+        findings, model = figure.evaluate(data)
+        box = model.zone_box(data["zones"][0], 0)
+        self.assertFalse(figure.overlap(box, model.box["b"]))
+        self.assertTrue(figure.overlap(box, model.tag_boxes(0)["b"]))
+        self.assertTrue(any(code == "S17" and "step 1.zones[0]" in msg
+                            and "encloses a nonmember" in msg for code, _, msg in findings))
+
+    def test_group_label_warns_if_it_overlaps_a_badge_inside_the_outline(self):
+        data = small()
+        data["zones"] = [{"label": "A"*14, "nodes": ["c"]}]
+        findings, model = figure.evaluate(data)
+        zone = data["zones"][0]
+        label = model.zone_label_box(zone, 1)
+        self.assertLessEqual(label[2], model.zone_box(zone, 1)[2]-4)
+        self.assertTrue(any(figure.overlap(label, badge) for badge in model.badge_boxes(1)))
+        self.assertTrue(any(code == "S17" and "group label does not fit" in msg
+                            for code, _, msg in findings))
+
+    def test_tag_near_added_box_badge_reports_node_position(self):
+        data = small()
+        data["nodes"][0].update(x=50, y=20)
+        data["nodes"][1].update(x=100, y=0)
+        data["nodes"][2].update(x=50, y=52, kind="proc")
+        data["steps"][1]["flows"][0]["line"] = "pass"
+        data["steps"][1]["tags"] = {"a": "A tag extends across the box"}
+        findings, model = figure.evaluate(data)
+        tag = model.tag_boxes(1)["a"]
+        self.assertFalse(figure.overlap(tag, model.box["c"], 2))
+        self.assertTrue(any(figure.overlap(tag, badge) for badge in model.badge_boxes(1)))
+        self.assertTrue(any(code == "S17" and "step 2.tags: tag for nodes[0]" in msg for code, _, msg in findings))
+
+    def test_first_specific_label_takes_precedence_with_a_warning(self):
+        data = small()
+        data["steps"][0]["flows"][0].update(label="general", labels=["specific"])
+        findings, model = figure.evaluate(data)
+        self.assertIn(("S1", "warn"), {(code, level) for code, level, _ in findings})
+        self.assertEqual(model.states[0]["moves"][0][-1], "specific")
+        data["steps"][0]["flows"][0]["labels"] = [""]
+        self.assertEqual(figure.evaluate(data)[1].states[0]["moves"][0][-1], "general")
+
+    def test_diagonal_arrow_ends_near_actual_diamond_and_stadium_outline(self):
+        a, b = (0, 0, 90, 50), (200, 100, 320, 160)
+        ax, ay = figure.center(a)
+        bx, by = figure.center(b)
+        length = math.hypot(bx-ax, by-ay)
+        dx, dy = (bx-ax)/length, (by-ay)/length
+        for kind in ("decide", "term"):
+            _, q = figure.connection(a, b, b_kind=kind)
+            self.assertFalse(figure.contains_outline(b, kind, q[0]+dx*3, q[1]+dy*3))
+            self.assertTrue(figure.contains_outline(b, kind, q[0]+dx*5, q[1]+dy*5))
+
+
+class SvgTest(unittest.TestCase):
+    def test_fixed_positions_hidden_nodes_and_same_legend(self):
+        data = example()
+        findings, model = figure.evaluate(data)
+        self.assertEqual(findings, [])
+        known = {}
+        legend = None
+        for i, step in enumerate(data["steps"]):
+            root = parse(model, i)
+            self.assertEqual(root.tag, SVG+"svg")
+            self.assertIn(step["title"], root.find(SVG+"title").text)
+            self.assertIn(step["note"], root.find(SVG+"desc").text)
+            current = node_positions(root)
+            self.assertEqual(set(current), {str(model.index[n]) for n in model.states[i]["vis"]})
+            for nid, box in current.items():
+                self.assertEqual(known.setdefault(nid, box), box)
+            group = next(g for g in root.iter(SVG+"g") if g.get("data-legend") == "series")
+            current_legend = ET.tostring(group)
+            self.assertEqual(current_legend, legend or current_legend)
+            legend = current_legend
+            self.assertNotIn("Decision", [e.text for e in group.iter(SVG+"text")])
+            column = next(g for g in root.iter(SVG+"g") if g.get("data-step-column") == "true")
+            words = " ".join(e.text or "" for e in column.iter(SVG+"text"))
+            self.assertIn(model.words[step["kind"]], words)
+            self.assertIn(step["title"], words)
+            self.assertIn("What changed", words)
+        root = parse(model, 0)
+        self.assertNotIn(str(model.index["cache"]), node_positions(root))
+
+    def test_removed_node_ghost_only_one_step_and_reappearance(self):
+        data = small()
+        data["steps"] += [
+            {"title": "Remove", "kind": "technique", "note": "Remove the store.",
+             "remove": ["c"], "changes": ["- Store and connection"]},
+            {"title": "Continue", "kind": "technique", "note": "Keep the starting path.",
+             "flows": [{"via": ["a", "b"]}]},
+            {"title": "Restore", "kind": "recap", "note": "Bring the store back.",
+             "add": ["c"], "changes": ["+ Store and connection"]},
+        ]
+        data["steps"][1]["kind"] = "solution"
+        findings, model = figure.evaluate(data)
+        self.assertFalse(any(level == "error" for _, level, _ in findings))
+        roots = [parse(model, i) for i in range(5)]
+        cid = str(model.index["c"])
+        ghosts = [[g for g in r.iter(SVG+"g") if g.get("data-node-index") == cid] for r in roots]
+        self.assertEqual(len(ghosts[0]), 0)
+        self.assertEqual(ghosts[2][0].get("data-state"), "removed")
+        self.assertEqual(len(ghosts[3]), 0)
+        self.assertEqual(ghosts[1][0].get("data-box"), ghosts[4][0].get("data-box"))
+        self.assertEqual(ghosts[4][0].get("data-state"), "visible")
+
+    def test_svg_escapes_labels_and_can_use_korean_words(self):
+        data = small()
+        data["lang"] = "ko"
+        data["title"] = "단계 & <그림>"
+        data["nodes"][0]["label"] = "요청 <예시>"
+        data["labels"] = {"changes": "변경 목록"}
+        errors, model = figure.evaluate(data)
+        self.assertFalse(any(level == "error" for _, level, _ in errors))
+        root = parse(model, 0)
+        labels = [e.text for e in root.iter(SVG+"text")]
+        self.assertIn("요청 <예시>", labels)
+        self.assertIn("준비", labels)
+        self.assertIn("변경 목록", labels)
+        self.assertIn("단계 & <그림>", root.find(SVG+"title").text)
+
+    def test_zone_uses_only_drawn_members_and_legend_dashed_link_and_kinds(self):
+        data = small()
+        data["nodes"][1]["kind"] = "decide"
+        data["nodes"].append({"id": "d", "label": "Model", "kind": "llm", "x": 0, "y": 100})
+        data["steps"][1]["add"].append("d")
+        data["zones"] = [{"label": "Data group", "nodes": ["b", "c"]}]
+        data["links"][0].update(dash=True, label="Idle")
+        findings, model = figure.evaluate(data)
+        self.assertFalse(any(level == "error" for _, level, _ in findings))
+        roots = [parse(model, i) for i in range(2)]
+        zone = [next(r for r in root.iter(SVG+"rect") if r.get("data-zone-index") == "0") for root in roots]
+        self.assertGreater(float(zone[1].get("height")), float(zone[0].get("height")))
+        self.assertLess(float(zone[0].get("y"))+float(zone[0].get("height")), model.box["c"][1])
+        legend = next(g for g in roots[0].iter(SVG+"g") if g.get("data-legend") == "series")
+        labels = [t.text for t in legend.iter(SVG+"text")]
+        self.assertTrue({"Dashed connection", "Group", "Decision", "LLM"} <= set(labels))
+        self.assertIn("Idle", [t.text for t in roots[1].iter(SVG+"text")])
+        self.assertTrue(any(line.get("stroke-dasharray") == "5 4" for line in roots[1].iter(SVG+"line")))
+
+    def test_zone_lasts_through_removed_outline_then_disappears(self):
+        data = small()
+        data["zones"] = [{"label": "Store group", "nodes": ["c"]}]
+        data["steps"] += [
+            {"title": "Remove", "kind": "technique", "note": "Remove store.", "remove": ["c"], "changes": ["- Store"]},
+            {"title": "Recap", "kind": "recap", "note": "Store is absent."},
+        ]
+        data["steps"][1]["kind"] = "solution"
+        findings, model = figure.evaluate(data)
+        self.assertFalse(any(level == "error" for _, level, _ in findings))
+        has_zone = [any(r.get("data-zone-index") == "0" for r in parse(model, i).iter(SVG+"rect"))
+                    for i in range(4)]
+        self.assertEqual(has_zone, [False, True, True, False])
+
+    def test_all_free_text_fields_remain_xml_text(self):
+        data = small()
+        value = '<&"]]>'
+        data.update(title=value, caption=value, zones=[{"label": value, "nodes": ["a"]}],
+                    metrics=[{"id": "count", "label": value}])
+        data["nodes"][0].update(label=value, sub=value)
+        data["steps"][0].update(title=value, note=value, tags={"a": value}, metrics={"count": value},
+                                changes=["~ "+value])
+        data["steps"][0]["flows"][0]["label"] = value
+        findings, model = figure.evaluate(data)
+        self.assertFalse(any(level == "error" for _, level, _ in findings))
+        root = parse(model, 0)
+        self.assertIn(value, root.find(SVG+"title").text)
+        self.assertIn(value, root.find(SVG+"desc").text)
+        self.assertGreaterEqual([t.text for t in root.iter(SVG+"text")].count(value), 9)
+
+    def test_unknown_step_kind_does_not_reuse_legend_word(self):
+        data = small()
+        data["steps"][0]["kind"] = "store"
+        _, model = figure.evaluate(data)
+        column = next(g for g in parse(model, 0).iter(SVG+"g") if g.get("data-step-column") == "true")
+        labels = [t.text for t in column.iter(SVG+"text")]
+        self.assertIn("store", labels)
+        self.assertNotIn("Store", labels)
+
+    def test_sheet_keeps_requested_order_and_valid_xml(self):
+        _, model = figure.evaluate(example())
+        root = ET.fromstring(figure.serialize(figure.sheet(model, [0, 2, 4], 2)))
+        nested = root.findall(SVG+"svg")
+        self.assertEqual(len(nested), 3)
+        self.assertIn("Step 1:", nested[0].find(SVG+"title").text)
+        self.assertIn("Step 3:", nested[1].find(SVG+"title").text)
+        self.assertIn("Step 5:", nested[2].find(SVG+"title").text)
+        self.assertEqual(nested[0].get("x"), nested[2].get("x"))
+        self.assertNotEqual(nested[0].get("y"), nested[2].get("y"))
+
+
+class CliTest(unittest.TestCase):
+    def test_output_paths_and_read_only_check(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp).resolve()
+            spec, out = base/"input file.json", base/"output file.svg"
+            spec.write_text(json.dumps(example()), encoding="utf-8")
+            before = spec.read_bytes()
+            result = run("--check", "--", spec)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn(b"5 nodes, 6 steps, 0 findings", result.stdout)
+            self.assertEqual(set(base.iterdir()), {spec})
+            result = run("-o", out, "--", spec)
+            self.assertEqual(result.returncode, 0, result.stdout+result.stderr)
+            expected = {base/"output file-{}.svg".format(i) for i in range(1, 7)}
+            self.assertEqual(set(base.iterdir()), expected | {spec})
+            self.assertEqual(spec.read_bytes(), before)
+            for path in expected:
+                self.assertEqual(ET.parse(path).getroot().tag, SVG+"svg")
+            self.assertEqual(run("--step", 3, "-o", out, "--", spec).returncode, 0)
+            self.assertIn("Step 3:", ET.parse(out).getroot().find(SVG+"title").text)
+            self.assertEqual(run("--sheet", "1,3,5", "--cols", 2, "-o", out, "--", spec).returncode, 0)
+            self.assertEqual(len(ET.parse(out).getroot().findall(SVG+"svg")), 3)
+            self.assertEqual(run("-o", out, "--sheet", "--", spec).returncode, 0)
+            self.assertEqual(len(ET.parse(out).getroot().findall(SVG+"svg")), 6)
+
+    def test_argument_array_preserves_quoted_paths(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp).resolve()
+            script = base / "skill's script.py"
+            script.write_bytes(SCRIPT.read_bytes())
+            spec, out = base / "reader's notes & data.json", base / "reader's picture & labels.svg"
+            spec.write_text(json.dumps(example()), encoding="utf-8")
+            original = spec.read_bytes()
+            result = subprocess.run([sys.executable, str(script), "--check", "--", str(spec)],
+                                    shell=False, capture_output=True, timeout=30)
+            self.assertEqual(result.returncode, 0, result.stdout)
+            self.assertIn(b"0 findings", result.stdout)
+            self.assertEqual(set(base.iterdir()), {script, spec})
+            result = subprocess.run([sys.executable, str(script), "--step", "2", "-o", str(out), "--", str(spec)],
+                                    shell=False, capture_output=True, timeout=30)
+            self.assertEqual(result.returncode, 0, result.stdout)
+            self.assertEqual(ET.parse(out).getroot().tag, SVG + "svg")
+            self.assertEqual(spec.read_bytes(), original)
+            self.assertEqual(set(base.iterdir()), {script, spec, out})
+
+    def test_errors_do_not_write_and_unreadable_or_malformed_is_two(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp).resolve()
+            spec, out = base/"input.json", base/"out.svg"
+            data = small()
+            data["steps"][0]["key"] = ["c"]
+            spec.write_text(json.dumps(data), encoding="utf-8")
+            self.assertEqual(run("--check", "--", spec).returncode, 1)
+            self.assertEqual(run("-o", out, "--", spec).returncode, 1)
+            self.assertEqual(set(base.iterdir()), {spec})
+            data = small()
+            data["steps"][1]["flows"][0]["line"] = "pass"
+            spec.write_text(json.dumps(data), encoding="utf-8")
+            result = run("--check", "--", spec)
+            self.assertEqual(result.returncode, 1)
+            self.assertIn(b"S5 error", result.stdout)
+            self.assertEqual(run("-o", out, "--", spec).returncode, 1)
+            self.assertEqual(set(base.iterdir()), {spec})
+            data = small()
+            data["steps"][0]["flows"][0]["labels"] = ["one", "two"]
+            spec.write_text(json.dumps(data), encoding="utf-8")
+            self.assertEqual(run("--check", "--", spec).returncode, 2)
+            for raw in ("{", "[]", '{"nodes":[],"steps":[]}', '{"nodes":1,"steps":[]}',
+                        '{"nodes":[],"nodes":[],"steps":[]}'):
+                spec.write_text(raw, encoding="utf-8")
+                result = run("--check", "--", spec)
+                self.assertEqual(result.returncode, 2, raw)
+                self.assertIn(b"S1 error", result.stdout+result.stderr)
+            self.assertEqual(run("--check", "--", base/"missing.json").returncode, 2)
+            spec.write_text(json.dumps(example()), encoding="utf-8")
+            for opts in (("--step", "0"), ("--sheet", "1,no"), ("--sheet", "100"),
+                         ("--sheet", "1", "--cols", "0"), ("--cols", "2")):
+                self.assertEqual(run(*opts, "-o", out, "--", spec).returncode, 2)
+            self.assertEqual(set(base.iterdir()), {spec})
+
+    def test_failed_series_write_reports_partial_output(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp).resolve()
+            spec, output = base/"spec.json", base/"out.svg"
+            spec.write_text(json.dumps(example()), encoding="utf-8")
+            (base/"out-2.svg").mkdir()
+            result = run("-o", output, "--", spec)
+            self.assertEqual(result.returncode, 2)
+            self.assertIn(b"1 of 6 outputs written", result.stdout)
+            self.assertEqual(set(base.iterdir()), {spec, base/"out-1.svg", base/"out-2.svg"})
+
+    def test_utf8_console_and_no_html_option(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            spec = Path(tmp)/"한글 명세.json"
+            spec.write_text(json.dumps(example()), encoding="utf-8")
+            env = dict(os.environ, PYTHONIOENCODING="ascii", PYTHONUTF8="1")
+            result = run("--check", "--", spec, env=env)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn("한글 명세.json", result.stdout.decode("utf-8"))
+            self.assertEqual(run("--html", str(spec.with_suffix(".html")), "--", spec).returncode, 2)
+
+
+class SourceTest(unittest.TestCase):
+    def test_python_38_standard_library_only_and_guide(self):
+        tree = ast.parse(read_text(SCRIPT), feature_version=(3, 8))
+        allowed = {"argparse", "collections", "json", "math", "os", "pathlib", "re", "stat", "sys", "tempfile", "xml"}
+        for item in ast.walk(tree):
+            if isinstance(item, ast.Import):
+                self.assertTrue(all(a.name.split(".")[0] in allowed for a in item.names))
+            elif isinstance(item, ast.ImportFrom):
+                self.assertIn(item.module.split(".")[0], allowed)
+        guide, skill = read_text(GUIDE), read_text(SKILL/"SKILL.md")
+        for i in range(1, 20):
+            self.assertIn("| S{} |".format(i), guide)
+        self.assertIn("references/stepped.md", skill)
+        self.assertIn("python3 '<absolute skill directory>/scripts/stepped-figure.py' --check -- '<spec.json>'", skill)
+        self.assertIn("../assets/request-path.json", guide)
+        for text in (guide, skill):
+            self.assertIn("argument array", text)
+            self.assertIn(r"`'\''`", text)
+            self.assertIn("`''`", text)
+
+
+if __name__ == "__main__":
+    unittest.main()
