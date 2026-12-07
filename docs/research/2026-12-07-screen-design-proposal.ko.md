@@ -2,9 +2,9 @@
 
 [English](2026-12-07-screen-design-proposal.md)
 
-날짜: 2026-12-07. 상태: **제안, 승인이나 릴리스가 아님.** [화면 입력 감사](2026-12-07-screen-input-audit.ko.md)의 후속 제안이다. 공개 기록에는 범용 절차, 공개 1차 자료와 파일럿 집계 관찰값만 담고 제품의 소스 데이터·비공개 조사 문서·시안 이미지는 넣지 않는다.
+날짜: 2026-12-07. 상태: **2026-12-07 사용자가 변경을 채택했으며, 릴리스나 개별 프로젝트의 최종 디자인 승인은 아니다.** [화면 입력 감사](2026-12-07-screen-input-audit.ko.md)의 후속 변경이다. 공개 기록에는 범용 절차, 공개 1차 자료와 파일럿 집계 관찰값만 담고 제품의 소스 데이터·비공개 조사 문서·시안 이미지는 넣지 않는다.
 
-## 사용자 검토를 받는 결정안
+## 사용자 검토를 거쳐 채택된 결정
 
 | 기존 규칙 | 추천하는 변경 결정 | 주요 반론과 보호 장치 |
 | --- | --- | --- |
@@ -21,7 +21,7 @@
 - [09 목업 계약](../../plugins/corthex/skills/corthex-screen/references/09-mockup.md), [입력과 커버리지](../../plugins/corthex/skills/corthex-screen/references/screen-inputs.md), [정책서 템플릿](../../plugins/corthex/skills/corthex-screen/references/design-policy.md), [취향 증거](../../plugins/corthex/skills/corthex-screen/references/taste-log.md), [검사 게이트와 모델 권고](../../plugins/corthex/skills/corthex-screen/references/design-review.md).
 - [11 프론트엔드 인수인계](../../plugins/corthex/skills/corthex-build/references/front-end.md)와 사이트맵·화면 정의·WBS 규칙 정렬. `coverage-check.py`는 명시된 소스 인벤토리와 항목 결과를 오프라인에서 읽기 전용으로 대조한다. 일부 검사 통과가 누락된 필드·응답·라우트나 이전 09 버전을 덮지 못함을 테스트한다.
 - [화면 조판·부품](../../plugins/corthex/skills/corthex-uxui/references/ui-terms.md), [트리·인터랙션 직접 사용](../../plugins/corthex/skills/corthex-uxui/references/interaction.md), [증거·비평](../../plugins/corthex/skills/corthex-uxui/references/checklist.md), [발표](../../plugins/corthex/skills/corthex-present/references/13-presentation.md). 지원되는 Claude Code 세션의 공식 `/design` 명령 안내는 유지한다.
-- 신규 프로젝트 CORTHEX 토큰 층, 테스트 픽스처, 두 코어 매니페스트 및 스킬 메타데이터에 제안 마이너 버전을 반영한다. 기본 단계 소스, 추적 ID 유형, 스냅샷 형식, 승인된 프로젝트 데이터는 변경하지 않는다. 릴리스 태그나 폰트 파일도 추가하지 않는다.
+- 신규 프로젝트 CORTHEX 토큰 층, 테스트 픽스처, 두 코어 매니페스트 및 스킬 메타데이터에 이번 변경의 마이너 버전을 반영한다. 기본 단계 소스, 추적 ID 유형, 스냅샷 형식, 승인된 프로젝트 데이터는 변경하지 않는다. 릴리스 태그나 폰트 파일도 추가하지 않는다.
 
 ## 파일럿 한계와 공개 근거
 
@@ -31,4 +31,4 @@
 
 ## 롤백과 다음 검증
 
-도입 전 브랜치의 회귀 테스트와 리뷰를 확인한다. 제안이 거부되면 기존 승인 규칙을 유지하고 제안을 닫는다. 도입하더라도 버전이 고정된 프로젝트의 복사본을 사용자 별도 승인 없이는 갱신하지 않는다. 다음 시안에서는 동일 계약·픽스처·디자인 축 비교를 반복하고 개별 커버리지와 관찰한 사용성을 보고해 추가 검사의 비용 대비 효과를 검토한다. CI 통과만으로 디자인 선호나 실제 사용자 사용성을 확인했다고 할 수 없다.
+병합 전 브랜치의 회귀 테스트와 리뷰를 확인한다. 버전이 고정된 프로젝트의 복사본을 사용자 별도 승인 없이는 갱신하지 않는다. 다음 시안에서는 동일 계약·픽스처·디자인 축 비교를 반복하고 개별 커버리지와 관찰한 사용성을 보고해 추가 검사의 비용 대비 효과를 검토한다. CI 통과만으로 디자인 선호나 실제 사용자 사용성을 확인했다고 할 수 없다.

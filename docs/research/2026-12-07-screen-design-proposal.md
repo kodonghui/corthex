@@ -2,9 +2,9 @@
 
 [한국어](2026-12-07-screen-design-proposal.ko.md)
 
-Date: 2026-12-07. Status: **proposed, not an approval or a released version**. This follows the [screen input audit](2026-12-07-screen-input-audit.md). The public record contains generalized procedures, public primary references and aggregate pilot observations, not a project's source data, private research documents or candidate images.
+Date: 2026-12-07. Status: **the change was adopted by the user on 2026-12-07; not a released version or approval of a particular project's final design**. This follows the [screen input audit](2026-12-07-screen-input-audit.md). The public record contains generalized procedures, public primary references and aggregate pilot observations, not a project's source data, private research documents or candidate images.
 
-## Decisions proposed for user review
+## Decisions presented and adopted
 
 | Earlier rule | Proposed decision and recommendation | Main counterargument and safeguard |
 | --- | --- | --- |
@@ -21,7 +21,7 @@ Date: 2026-12-07. Status: **proposed, not an approval or a released version**. T
 - [09 mockup contract](../../plugins/corthex/skills/corthex-screen/references/09-mockup.md), [source coverage](../../plugins/corthex/skills/corthex-screen/references/screen-inputs.md), [policy template](../../plugins/corthex/skills/corthex-screen/references/design-policy.md), [taste evidence](../../plugins/corthex/skills/corthex-screen/references/taste-log.md), [review layers and model advice](../../plugins/corthex/skills/corthex-screen/references/design-review.md).
 - [Stage 11 front-end handoff](../../plugins/corthex/skills/corthex-build/references/front-end.md), with the preceding sitemap, screen definition and WBS producer rules aligned. `coverage-check.py` compares explicit source inventories and item results, offline and read-only; its tests show that a passing subset does not cover missing fields/responses/routes or a stale 09 revision.
 - [Screen craft](../../plugins/corthex/skills/corthex-uxui/references/ui-terms.md), [tree and interaction walk](../../plugins/corthex/skills/corthex-uxui/references/interaction.md), [evidence and critique](../../plugins/corthex/skills/corthex-uxui/references/checklist.md), [presentation](../../plugins/corthex/skills/corthex-present/references/13-presentation.md). The official `/design` command remains documented for supported Claude Code sessions.
-- New-project CORTHEX token layer, test fixtures and the two core manifests and skill metadata use the proposed minor version. The default stage sources, trace ID kinds, snapshot format and approved project data remain unchanged. No release tag or font files are added.
+- New-project CORTHEX token layer, test fixtures, both core manifests and skill metadata reflect the minor version for this change. The default stage sources, trace ID kinds, snapshot format and approved project data remain unchanged. No release tag or font files are added.
 
 ## Pilot limits and public evidence
 
@@ -31,4 +31,4 @@ Public references: [KRDS typography](https://www.krds.go.kr/html/site/style/styl
 
 ## Rollback and next evidence
 
-Before adopting, verify the branch with regression tests and review. If rejected, retain the previous approved rules and close the proposal; after adoption, versioned project copies remain unchanged unless the user separately approves migration. Repeat the same contract, fixture and visual-axis comparisons for further design choices, report individual coverage and observed usability, and review whether extra checks are worth their cost. No successful CI run proves the design preference or real user usability.
+Before merging, verify the branch with regression tests and review. Versioned project copies remain unchanged unless the user separately approves migration. Repeat the same contract, fixture and visual-axis comparisons for further design choices, report individual coverage and observed usability, and review whether extra checks are worth their cost. No successful CI run proves the design preference or real user usability.

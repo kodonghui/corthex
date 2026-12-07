@@ -285,8 +285,9 @@ class InitTest(unittest.TestCase):
         old = (Path(__file__).resolve().parent / "fixtures/tokens-0.18.0/base.tokens.json").read_bytes()
         old = old.replace(b"\r\n", b"\n")
         self.assertIn(hashlib.sha256(old).hexdigest(), tokens.OLDER_CORTHEX_BASES)
-        for data in (old, old.replace(b"\n", b"\r\n")):
-            with self.subTest(newline=b"\r\n" in data), tempfile.TemporaryDirectory() as temp:
+        for data in (old, old.replace(b"\n", b"\r\n"), b"\xef\xbb\xbf" + old,
+                     b"\xef\xbb\xbf" + old.replace(b"\n", b"\r\n")):
+            with self.subTest(newline=b"\r\n" in data, bom=data.startswith(b"\xef\xbb\xbf")), tempfile.TemporaryDirectory() as temp:
                 design = Path(temp) / "design"
                 tokens.init(design, None, None, False, io.StringIO())
                 layer = design / "corthex/base.tokens.json"
@@ -305,6 +306,41 @@ class InitTest(unittest.TestCase):
                 # Explicit migration is still possible; the skill asks before applying it.
                 self.assertEqual(tokens.init(design, None, None, True, io.StringIO()), 0)
                 self.assertEqual(layer.read_bytes(), (LAYER / "base.tokens.json").read_bytes())
+
+    def test_selected_layer_refresh_leaves_other_layer_and_project_tokens_untouched(self):
+        old = (Path(__file__).resolve().parent / "fixtures/tokens-0.18.0/base.tokens.json").read_bytes()
+        with Project() as project:
+            design = project.design
+            old_layer = design / "corthex/base.tokens.json"
+            old_layer.write_bytes(old)
+            own_mode = design / "corthex/light.tokens.json"
+            own_mode.write_bytes(b"{}\n")
+            layout = design / "carbon/layout.tokens.json"
+            layout.write_bytes(b"{}\n")
+            resolver = project.resolver.read_bytes()
+            base = (design / "base.tokens.json").read_bytes()
+            result = run("init", "--update-layer", "carbon", "--", design)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn(b"outside requested layer update", result.stdout)
+            self.assertEqual(layout.read_bytes(), (CARBON / "layout.tokens.json").read_bytes())
+            self.assertEqual(old_layer.read_bytes(), old)
+            self.assertEqual(own_mode.read_bytes(), b"{}\n")
+            layout.write_bytes(b"{ \"kept\": true }\n")
+            result = run("init", "--update-layer", "corthex", "--", design)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(layout.read_bytes(), b"{ \"kept\": true }\n")
+            self.assertEqual(old_layer.read_bytes(), (LAYER / "base.tokens.json").read_bytes())
+            self.assertEqual(own_mode.read_bytes(), (LAYER / "light.tokens.json").read_bytes())
+            self.assertEqual(project.resolver.read_bytes(), resolver)
+            self.assertEqual((design / "base.tokens.json").read_bytes(), base)
+
+    def test_selected_layer_refresh_needs_initialized_project_and_is_exclusive(self):
+        with tempfile.TemporaryDirectory() as temp:
+            design = Path(temp) / "design"
+            for args in (("--update-layer", "carbon"), ("--update-layer", "carbon", "--update")):
+                result = run("init", *args, "--", design)
+                self.assertEqual(result.returncode, 2, result.stderr)
+                self.assertFalse(design.exists())
 
     def test_carbon_conflict_does_not_suggest_theme_only_workaround(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -677,7 +713,8 @@ class StageReferenceTest(unittest.TestCase):
         section = text[text.index("## Default base"):]
         section = section[:section.index("\n## ", 3)]
         for name in ("`carbon/`", "`corthex/`", "`base.tokens.json`", "Apache-2.0", "`corthex.radius.box`",
-                     "`corthex.radius.panel`", "`corthex.radius.pill`", "IBM Plex Sans KR", "`--update`"):
+                     "`corthex.radius.panel`", "`corthex.radius.pill`", "IBM Plex Sans KR", "`--update`",
+                     "`init --update-layer carbon`", "`init --update-layer corthex`"):
             with self.subTest(name=name):
                 self.assertIn(name, section)
         for theme in tokens.THEMES:
