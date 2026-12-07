@@ -1,0 +1,89 @@
+{
+  "form": "matrix",
+  "title": "Files written and read",
+  "caption": "Invented example: indexing writes the two indexes, while the source does not show who writes the page export.",
+  "asof": "2026-12-06",
+  "counts": [
+    {
+      "label": "Pages and chunks",
+      "n": 2
+    },
+    {
+      "label": "Indexes",
+      "n": 2
+    }
+  ],
+  "groups": [
+    {
+      "title": "Pages and chunks",
+      "rows": [
+        {
+          "writers": [
+            {
+              "label": "Writer unknown",
+              "gap": true
+            }
+          ],
+          "item": {
+            "id": "pages",
+            "label": "11 Notion pages",
+            "sub": "pages.json",
+            "kind": "doc"
+          },
+          "readers": [
+            "Split pages",
+            "Build graph"
+          ]
+        },
+        {
+          "writers": [
+            "Split pages"
+          ],
+          "item": {
+            "id": "chunks",
+            "label": "359 chunks",
+            "sub": "chunks.json",
+            "kind": "doc"
+          },
+          "readers": [
+            "Embed"
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Indexes",
+      "rows": [
+        {
+          "writers": [
+            "Embed"
+          ],
+          "item": {
+            "id": "vectors",
+            "label": "Vector index",
+            "sub": "vectors.idx",
+            "kind": "store",
+            "key": true
+          },
+          "readers": [
+            "Cosine similarity"
+          ]
+        },
+        {
+          "writers": [
+            "Build graph"
+          ],
+          "item": {
+            "id": "graph",
+            "label": "Page graph",
+            "sub": "pages.idx",
+            "kind": "store"
+          },
+          "readers": [
+            "Expand graph"
+          ]
+        }
+      ]
+    }
+  ]
+}
