@@ -38,7 +38,7 @@ codex plugin add corthex@corthex
 
 `corthex-memory` 0.2.0 adds session context and local conversation recording. Recording starts only after you accept the consent and turn it on for a registered project. It captures redacted prompts, final answers and session-end boundaries; tool calls, tool results and files are not recording inputs. C1 makes no model or network calls. Model curation, semantic search and recall are C2 work.
 
-For a feature cycle, session context shows the in-progress feature names in a local Markdown PRD and the stages named in their next actions. If those sources do not identify a stage, it says the stage is unknown.
+For a feature cycle, session context shows the validated keys of in-progress features in a local Markdown PRD and the stages named in their next actions. It does not include feature names or other document prose; read the PRD for names. If those sources do not identify a stage, it says the stage is unknown.
 
 The memory store is `~/.corthex/corthex-memory/`, or the absolute directory in `CORTHEX_MEMORY_HOME`. Raw recordings use 100 days of retention by default; `retention` changes the period and a later session-start worker applies it. The `on` command creates a missing store. Hooks create none. Missing model keys do not prevent C1 recording; the management skill checks key presence and never asks for a key in chat.
 
@@ -78,7 +78,7 @@ For an authorized server, the core entry and stage skills read agent work at a s
 | `corthex-contract` | 05–06 | keep the database schema and the API contract in line with the spec |
 | `corthex-screen` | 07–09 | sitemap, screen states, mockups and design tokens, starting from IBM Carbon's tokens |
 | `corthex-build` | 10–12 | work breakdown, development and QA with browser, desktop and Android walks, a release gate, after-release checks and one Markdown file per bug |
-| `corthex-present` | 13 | script, scene table and slides for the presentation |
+| `corthex-present` | 13 | script, scene table, slides, interactive HTML or video for the presentation |
 | `corthex-record` | any | minutes, decision log, progress records and retrospectives |
 | `corthex-uxui` | 08, 09, 13, or on its own | turn design words into named parts and numbers for screens, motion and video, and measure line breaks, contrast, target size, flashes and loudness before showing the result |
 | `corthex-study` | any, or on its own | turn one learning question into a study page and a record: read your material, check primary sources, run code or a measured experiment, and write it plainly enough for a high-school student |

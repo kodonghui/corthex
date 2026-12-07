@@ -2,6 +2,8 @@
 
 The method here builds each scene as a web page (HTML), has a headless browser capture it frame by frame, and joins the frames into an MP4 with FFmpeg. Whatever the engine, the rule is **the same time t always gives the same frame**. For UI motion such as buttons and menus, see sections 1–5 of [motion-values.md](motion-values.md).
 
+For a live talk, choose a static deck, presenter-controlled HTML or a timed video in stage 13. Choose the engine and version before building; [tools.md](tools.md) sections 2 and 7 give the license, cost, transfer boundary and date checked (2026-12-06). HyperFrames is the default local video engine; Remotion is conditional on its company-size and use terms. OpenMontage is only a separate installed tool, never code in this plugin. Prefer local assets and narration; do not send scenes to cloud rendering, generation or media search services or spend money without permission. A deck's interactive beats are not video frames: make a separate timed composition from the same scene table rather than passing a live HyperFrames deck to its render command.
+
 ## 1. The brief: what to write before making anything
 
 | Layer | What to decide |
@@ -95,6 +97,22 @@ The method here builds each scene as a web page (HTML), has a headless browser c
 | A is compared with B | The screen split in two, side by side | Split screen |
 | The video sums up | Each line ticked, with a stamp at the end | Line draw, pop-in |
 
+**Additional scene patterns**
+
+The public video catalog listed in [sources.md](sources.md) is a reference for scene grammar only. These are CORTHEX's own descriptions of patterns found in several of its entries; use the project's actual story, not an imported prompt or copied video.
+
+| When | Scene pattern | Check |
+| --- | --- | --- |
+| A workflow transforms an input into a result | Keep a visible workpiece on screen, add each verified input or change in turn and show the completed result | Each change corresponds to a real step, and any amounts have a source |
+| Several states belong to the same control or object | Keep its position and identity legible while its outline and contents change; show the cause before its response | The audience can follow which object changed and why; a staged UI is labelled as an illustration |
+| A list of claims needs proof | Move from a claim to one concrete fact or screen for each item, then return to the list with the corresponding result | No decorative ticks imply unverified success |
+| A sequence has to read as a whole | Lay out a few settled views with a visible progress indicator, then move through them in order | The final view includes the result and the stills alone explain the progression |
+| An introduction and ending should feel connected | Establish a visual motif at the start, change its role as the explanation unfolds, and bring it back in the closing scene | The return adds meaning, not just a transition effect |
+
+- Start with a plain storyboard: one still for every significant beat, one clear reading order, and the durations. Fix order and layout before applying the project's design system and motion, then inspect the finished frames beside the storyboard. This is also useful for presenter-controlled HTML.
+- For music-led motion, use the measured rhythm of the licensed track to locate important changes; keep information still long enough to read. Mark the intended quiet holds and check frames in the middle of changes, not just their start and end. Keep the sound approval and measurement rules in section 6.
+- For a scripted product illustration, Stageshow can supply a small local scene; capture it as an MP4/transparent WebM or poster before adding it to the main composition. Do not mix incompatible animation clocks or treat faux UI as evidence.
+
 ## 5. The same t gives the same frame
 
 Build each scene as "a function that, given t, draws the screen at that moment". Then one scene can be fixed and captured again, sound effects can sit on exact frames, and the last frame can match the first to the pixel.
@@ -112,14 +130,16 @@ Build each scene as "a function that, given t, draws the screen at that moment".
 - Turn off elements that should vanish at a scene boundary with `tl.set()`.
 - An iframe cannot be seeked in time; replace it with a captured image.
 
-**With HyperFrames** (from its documentation in October 2026; it changes often, so check with `npx hyperframes docs`)
+**With HyperFrames**
+
+Use the pinned project-local CLI and set all three environment variables specified in [tools.md](tools.md) section 2 **before any command**, including help or preview. Recheck the pinned engine's instructions with its verified local binary, for example `./.external-tools/npm/node_modules/.bin/hyperframes docs`; never install/update or enable telemetry as a side effect of rendering. Use that same verified local binary for each subcommand below; paths in examples may differ from an existing approved installation.
 
 - Each scene builds one paused GSAP timeline, attaches all its tweens, and then registers it: `window.__timelines["<data-composition-id>"] = tl`. The scene's `data-composition-id` and the registered name match.
 - Timed elements have `class="clip"` with `data-start` and `data-duration` in seconds, and show over [start, start + duration), so land an end state just before the end. The video's length is the root's `data-duration`.
 - Never tween `display`, `visibility` or `autoAlpha` on a `.clip`; animate a child. Give no CSS `transform` to an element GSAP transforms. Never call `play()`.
 - **No Korean font is bundled.** Put a font file (such as Pretendard, under the SIL Open Font License) in `assets/fonts/` and connect it with `@font-face`.
-- New videos default to 1920×1080 at 30 fps. The loop: `npx hyperframes lint` while writing → `check --json` with no errors → `snapshot` to look at stills → `preview` → `render --quality draft` while fixing, `delivery` for the final, with `--output out.mp4`.
-- When the sound is not decided, the HyperFrames skill adds music and sound effects to story videos longer than about 15 s. Write the sound decision into the request.
+- New videos default to 1920×1080 at 30 fps. The loop: `./.external-tools/npm/node_modules/.bin/hyperframes lint` while writing → `check --json` with no errors → `snapshot` to look at stills → `preview` → `render --quality draft` while fixing, `delivery` for the final, with `--output out.mp4`.
+- Write the sound decision into the request before invoking the HyperFrames skill. If no approved local sound is available, request a silent render rather than allowing automatic music or sound generation using an external provider.
 
 **Capturing it yourself, without an engine**
 
@@ -138,13 +158,13 @@ ffmpeg -framerate 30 -i frames/%05d.png -c:v libx264 -pix_fmt yuv420p -crf 18 -m
 ```
 
 - For fast motion, motion blur from several samples per frame (such as four, blended) is optional.
-- Pin the versions (engine, GSAP, browser) in `package.json`, and write the render command, the seed and how the sound was made in the README.
+- Pin engine and scene dependency versions such as GSAP in the approved tool-only manifest and lock (see [tools.md](tools.md) section 5); use the product manifest only for approved product dependencies. Record browser and encoder versions, the render command, the seed and sound method in the README. Recheck on the actual presentation machine using the recorded versions and reviewed lock through an approved transfer.
 
 ## 6. Sound
 
 - **First pick one**: ① no sound (safe when the venue's speakers are unknown), ② music and sound effects, ③ narration first. Write the choice once, in layer 3 of the brief. Whichever you pick, the video is understandable without sound, with captions (Korean at no more than 12 characters per second).
 - Music the person gave you, or music with a clear license, comes first. Use sound synthesised in code only after a person has listened and approved `[default]`. Record each file's source, license and how it was made.
-- With the HyperFrames skill, its own sound defaults apply (music and sound effects in story videos over about 15 s). Write your sound choice into the request.
+- With the HyperFrames skill, write the approved local sound or a silent render into the request rather than relying on its sound defaults; see section 5.
 - Beats: one beat = 60 ÷ BPM seconds. Put cuts and sound effects on the beat grid ([motion-values.md](motion-values.md) section 7).
 - Music sits about 6 dB under the sound effects, and dips about 3 dB more while an effect plays (ducking). Lower the music under narration too.
 - Sound effects only where something on screen causes them, 3–6 dB above the music bed, peaking one frame after the picture. Rotate two or three variants of the same effect.
@@ -222,4 +242,4 @@ When slides go with the video, decide what each slide draws before designing it.
 - Write titles as conclusions. Check that the titles alone tell the story and that each slide's point reads within 3 s. Close the last slide with the conclusion in one sentence and the next action.
 - One emphasis per slide. On a comparison slide, mark the one option you recommend, and put the meaning beside each result number.
 - Avoid: 3D charts, dual Y axes, bars that do not start at zero, pies with more than six slices, rainbow colours for ordered data, heavy grid lines, Venn diagrams for things that do not overlap, titles that only name a framework ("SWOT analysis"), and the same layout on every slide.
-- In a CORTHEX project, the slides follow stage 13: the scene table first, then the slides.
+- In a CORTHEX project, follow stage 13: the scene table first, then the chosen presentation deliverables and their fallbacks.

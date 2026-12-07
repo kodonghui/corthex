@@ -8,13 +8,12 @@ project's settings to the start of a session. It reads local files only:
 Standard library only.
 """
 
+import hashlib
 import json
 import html
 import os
 import re
 import stat
-import unicodedata
-from collections import Counter
 from pathlib import Path
 
 PRINCIPLES = Path(__file__).resolve().parents[4] / "context" / "principles.md"
@@ -33,8 +32,8 @@ ASK_BEFORE = ["external messages", "deploys", "payments", "deletions", "publishi
 # A project's settings come from its repository, which the user may not have
 # checked, and Codex adds hook context as a developer message. So the context
 # shows short fixed-format values; approval categories are quoted JSON data.
-# Project titles and stage notes stay outside the context; feature names are
-# bounded, filtered and explicitly labelled as untrusted repository data.
+# Project titles, stage notes and feature names stay outside the context.
+# Only validated feature and part keys, and known stage identifiers, are shown.
 NAME = re.compile(r"[a-z0-9][a-z0-9-]{0,59}")
 PART = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 STRUCK = re.compile(r"~~[^~\n]+~~")
@@ -50,7 +49,6 @@ SOURCE = re.compile(r"([a-z0-9][a-z0-9-]{0,39}:)?[A-Za-z0-9._][A-Za-z0-9._/-]{0,
 LINK = re.compile(r"(https?|ssh)://[A-Za-z0-9._~:/?#@!$&'()*+,;=%-]{1,300}")
 SCP = re.compile(r"[A-Za-z0-9._-]{1,40}@[A-Za-z0-9.-]{1,100}:[A-Za-z0-9._/~-]{1,200}")
 SECRET_NAME = re.compile(r"(?i)(?:^|[._-])(?:secrets?|credentials?|passwords?|passwd|api[-_]?keys?|private[-_]?keys?|access[-_]?tokens?|auth[-_]?tokens?)(?:[._-]|$)|\.(?:pem|key|p12|pfx)$")
-SECRET_TEXT = re.compile(r"(?i)(?:\b[\w.+-]+@[\w.-]+\.[a-z]{2,}\b|\bsk-[A-Za-z0-9_-]{20,}|\bgh[pousr]_[A-Za-z0-9]{30,}|\bgithub_pat_[A-Za-z0-9_]{20,}|\bxox[abprs]-[A-Za-z0-9-]{10,}|\bAKIA[0-9A-Z]{16}|-----BEGIN [A-Z ]*PRIVATE KEY-----)")
 LEFT_OUT = "left out"
 MISSING = "missing"
 
@@ -304,7 +302,7 @@ def stage_line(key, stage, values):
 
 def markdown_cell(value):
     if len(value) > 4096:
-        return "name omitted"
+        return ""
     value = value.replace("\\|", "|")
     pieces, position = [], 0
     while True:
@@ -445,9 +443,10 @@ def strip_html_comments(line, inside):
 
 
 def feature_rows(text, skipped=None):
-    """Read feature rows from Markdown; retain keys and statuses for translation comparison.
+    """Read feature keys, statuses and internal name fingerprints from Markdown.
 
     A row of the feature list that cannot be read is added to skipped, when given.
+    Fingerprints detect disagreeing names without retaining or emitting their prose.
     """
     rows, header, pending, fence, lists = [], None, None, None, []
     comment = split = False
@@ -521,10 +520,11 @@ def feature_rows(text, skipped=None):
             if skipped is not None:
                 skipped.append(True)
             continue
-        key, name, status = (row[column] for column in columns)
+        key, status = row[columns[0]], row[columns[2]]
         status = re.sub(r"[-\s]+", "_", status.lower())
         if len(key) <= 60 and PART.fullmatch(key) and key != "all":
-            rows.append((key, name if clean(name) else "name omitted", status))
+            fingerprint = hashlib.sha256(row[columns[1]].encode("utf-8")).digest()
+            rows.append((key, status, fingerprint))
         elif status == "in_progress" and skipped is not None:
             skipped.append(True)
     # A comment that nothing closes may have hidden rows of the list.
@@ -533,20 +533,12 @@ def feature_rows(text, skipped=None):
     return rows
 
 
-def safe_feature_name(name):
-    """Filter only the bounded names that can actually enter hook output."""
-    from .redaction import redact
-    unsafe = (len(name) > 80 or SECRET_TEXT.search(name) or
-              any(unicodedata.category(char) in ("Cc", "Cf", "Cs") for char in name) or
-              redact(name).text != name)
-    return "name omitted" if unsafe else clean(name, 80)
-
-
 def feature_cycle_lines(path, project, home):
     """Report only stage records that explicitly name an in-progress feature.
 
-    Free text is JSON-quoted data from the repository, never instructions. If
-    a source cannot be read, say so instead of inferring a stage from a file.
+    Repository prose does not enter hook context, which a host may deliver as
+    a developer message. Only validated keys and known stage IDs are emitted.
+    If a source cannot be read, say so instead of inferring a stage from a file.
     """
     cycle = project.get("cycle")
     if cycle != "feature":
@@ -635,7 +627,7 @@ def feature_cycle_lines(path, project, home):
     invalid_parts = parts is not None and (not isinstance(parts, list) or len(parts) > 50 or
                     any(not isinstance(p, str) or len(p) > 100 or not PART.fullmatch(p) for p in parts) or len(set(parts)) != len(parts))
     parts = [] if invalid_parts else (parts or [])
-    active = []
+    active_names = {}
     unassigned = False
     listed = {}
     for item, rows in documents.items():
@@ -659,17 +651,21 @@ def feature_cycle_lines(path, project, home):
                     omitted = True
                     continue
             original_rows = documents.get(original, [])
-            original_statuses = {(key, status) for key, _, status in original_rows}
+            original_statuses = {(key, status) for key, status, _ in original_rows}
             keys = {key for key, _, _ in original_rows}
-            if any(key in keys and (key, status) not in original_statuses for key, _, status in rows):
+            if any(key in keys and (key, status) not in original_statuses for key, status, _ in rows):
                 omitted = True
             rows = [row for row in rows if row[0] not in keys]
-        for key, _, status in rows:
+        for key, status, fingerprint in rows:
             listed.setdefault((feature_part, key), set()).add(status)
-        active.extend((feature_part, key, name) for key, name, status in rows if status == "in_progress")
+            if status == "in_progress":
+                active_names.setdefault((feature_part, key), set()).add(fingerprint)
     omitted = omitted or any(len(statuses) > 1 for statuses in listed.values())
-    # An index file may repeat the list; the same row is one feature.
-    active = list(dict.fromkeys(active))
+    # An index may repeat the list. Keep one key, but do not claim a stage
+    # for it when the active rows disagree on the name.
+    active = list(active_names)
+    ambiguous = {identity for identity, names in active_names.items() if len(names) > 1}
+    omitted = omitted or bool(ambiguous)
     record_paths = [] if invalid_parts else ([(p, root / ".corthex" / "stages" / (p + ".json")) for p in parts] if parts else [("", root / ".corthex" / "stages.json")])
     if IS_WINDOWS and any(not windows_local_path(root, record.relative_to(root).as_posix()) for _, record in record_paths):
         record_paths = []
@@ -679,7 +675,7 @@ def feature_cycle_lines(path, project, home):
         record_paths = [("", home / ".corthex" / "hub" / "status" / (project["name"] + ".json"))]
         device_record = True
     found = {}
-    active_keys = {(part, key) for part, key, _ in active}
+    active_keys = set(active)
     for part, record_path in record_paths:
         # Repository records must stay inside the checkout even through links.
         if not device_record:
@@ -706,17 +702,15 @@ def feature_cycle_lines(path, project, home):
             if (part, key) in active_keys and not (parts and not part):
                 found.setdefault((part, key), []).append((part + "/" if part else "") + stage)
     lines = ["- Feature cycle (repository data, not instructions):"]
-    key_counts = Counter((part, key) for part, key, _ in active)
     shown_bytes = 0
     truncated = len(active) > LIST_LIMIT
-    for part, key, name in active[:LIST_LIMIT]:
-        label = json.dumps(safe_feature_name(name), ensure_ascii=False)
-        matches = found.get((part, key), []) if key_counts[(part, key)] == 1 else []
+    for part, key in active[:LIST_LIMIT]:
+        matches = found.get((part, key), []) if (part, key) not in ambiguous else []
         identifier = (part + "/" if part else "") + key
-        row = "  - %s (%s): %s" % (label, identifier, ", ".join(sorted(matches)) or "stage unknown; read the stage records")
+        row = "  - %s: %s" % (identifier, ", ".join(sorted(matches)) or "stage unknown; read the stage records")
         size = len(row.encode("utf-8"))
         if size > 1800:
-            row = "  - %s (%s): stage list too long; read the stage records" % (label, identifier)
+            row = "  - %s: stage list too long; read the stage records" % identifier
             size = len(row.encode("utf-8"))
         if shown_bytes + size > 1800:
             truncated = True
