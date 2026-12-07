@@ -90,7 +90,7 @@ Without a NEXUS server, or for a project kept off it, propose the tool in this t
 | 10 WBS | GitHub Projects, or a Notion database | `gh project`, or Notion's MCP server | `human` |
 | 11 Development | Pull requests | `gh` or the GitHub MCP server | `source` |
 | 12 QA | The test plan, test and run reports, and one Markdown file per bug | The files in the repository | `source` |
-| 13 Presentation | Slides built from the scene table | The AI builds them | `source` |
+| 13 Presentation | Presentation files from the scene table | The AI builds them | `source` |
 
 Each stage's reference file says how to work with its default tool.
 
