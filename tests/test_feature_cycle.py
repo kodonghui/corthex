@@ -142,6 +142,9 @@ class StartingConversationTest(unittest.TestCase):
                      "count a decision only for a question whose number the user names",
                      'a named range, such as "1 to 3", identifies every number in it',
                      'A short answer such as "all fine" answers one question at most, and none if it replies to several',
+                     'identifying a number or saying "as recommended" does not settle the intent on its own',
+                     "apply Facts and decisions below before counting a decision",
+                     "In any round of several numbered questions, if a prose answer gives particular answers without numbers",
                      "quote the user's words beside the matching question numbers",
                      "ask once which numbers the reply settles",
                      "instead of repeating the questions",
@@ -156,6 +159,7 @@ class StartingConversationTest(unittest.TestCase):
     def test_the_ai_finds_facts_and_defers_questions_that_need_later_evidence(self):
         how = section(self.text, "## How to ask")
         for rule in ("Take the intended purpose, users and goals of the product from the user's words",
+                     "A bare assent to an AI-proposed intent does not supply those words",
                      "ask about that intent or read the user's earlier words before using existing product code or documents as material",
                      "Stage 0 can still leave any skipped branch open",
                      "These are decisions, not facts to infer from what is built",
@@ -195,7 +199,12 @@ class StartingConversationTest(unittest.TestCase):
         self.assertIn("Set the way of working before the board work, defaulting to draft and correct unless the user chooses another", prepare)
         self.assertIn("At the first stop for the user in the Ways of working table, ask only questions whose dependencies are settled", prepare)
         self.assertIn("keeping that stop's checks and any checkpoint question limits below", prepare)
-        self.assertIn("Keep every unasked or unanswered question, including those over a question limit, as an open hotspot", prepare)
+        self.assertIn("If the purpose is still open, wait for the user's words before reading existing material or drafting dependent work", prepare)
+        self.assertIn("not stops of steps 1 to 9 in the Ways of working table or checkpoint questions", prepare)
+        self.assertIn("the checkpoint question limits do not postpone a missing input needed now", prepare)
+        self.assertIn("continue only with work that does not need it", prepare)
+        self.assertIn("Keep that input open with its dependency noted, and ask again before beginning the work that needs it", prepare)
+        self.assertIn("Keep every non-blocking unasked or unanswered question, including those over a question limit, as an open hotspot", prepare)
         self.assertIn("do not add or move a stop or checkpoint", prepare)
         self.assertIn("one question per hotspot", hotspots)
         self.assertIn("the stage that can settle it where it needs later work", hotspots)
@@ -219,6 +228,7 @@ class StartingConversationTest(unittest.TestCase):
             inputs = next(line for line in read_text(path).splitlines() if line.startswith("| Inputs |"))
             with self.subTest(stage=path.stem):
                 self.assertIn("the transcript of stage 0", inputs.lower())
+                self.assertIn("read as the `corthex` skill's starting conversation reference says", inputs)
                 # A project without stage 0 has another input in its place.
                 self.assertTrue("or else the product idea" in inputs or "where there is one" in inputs)
         self.assertIn("that the user did not decide in their own words in the transcript is asked of the user",
@@ -345,6 +355,7 @@ class NumberedAnswerTest(unittest.TestCase):
     def test_a_question_the_answer_does_not_name_stays_open(self):
         domain = read_text(SKILLS / "corthex-discover" / "references" / "01-domain.md")
         self.assertIn("a question that the answer does not name stays open", domain)
+        self.assertIn("apply the starting conversation reference's Facts and decisions rule before counting an intent decision", domain)
         self.assertNotIn("name only the numbers to change", domain)
 
 
