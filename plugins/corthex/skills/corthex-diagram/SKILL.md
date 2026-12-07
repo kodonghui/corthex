@@ -68,6 +68,7 @@ Follow [references/grammar.md](references/grammar.md):
 - For a concept figure, run [scripts/concept-figure.py](scripts/concept-figure.py) with `--check` on its spec the same way, then render every frame.
 - For a form figure, check its spec first: `python3 '<absolute skill directory>/scripts/form-figure.py' --check -- '<spec.json>'`, then draw it with `-o '<out.svg>' -- '<spec.json>'`.
 - For a stepped figure, run `python3 '<absolute skill directory>/scripts/stepped-figure.py' --check -- '<spec.json>'`, then render every step and the sheet. Check the changes, fixed positions, metric sources and line labels.
+- SVG output paths, including numbered names and their directory components, must not be symbolic links or reparse points. Use a verified, non-linked output directory; a generator writes a temporary sibling and replaces the destination.
 - Ask whether a node, a pair of nodes, a line or a label can be removed or combined without losing the answer.
 - Render the form as a PNG and inspect it: no line over text, readable line labels, visible marks, group names beside their groups and no content outside its group.
 - Where you can render the diagram, look at it once: words broken mid-word, labels under lines, a crossing that reordering removes. Say what you looked at and what you did not.

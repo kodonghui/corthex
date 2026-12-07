@@ -4,8 +4,12 @@ import argparse
 from collections import Counter, defaultdict
 import json
 import math
+import os
+from pathlib import Path
 import re
+import stat
 import sys
+import tempfile
 import xml.etree.ElementTree as ET
 
 FONT = "'IBM Plex Sans KR', 'Noto Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans CJK KR', sans-serif"
@@ -859,6 +863,41 @@ def unique_object(pairs):
     return result
 
 
+class OutputPathError(OSError):
+    """A symbolic link or reparse point is not a writable SVG destination."""
+
+
+def checked_output(path):
+    # Do not resolve links: inspect each existing component, including the leaf.
+    target = Path(path).absolute()
+    for part in reversed((target, *target.parents)):
+        try:
+            info = part.lstat()
+        except FileNotFoundError:
+            continue
+        if (stat.S_ISLNK(info.st_mode) or
+                getattr(info, "st_file_attributes", 0) & getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0)):
+            raise OutputPathError("symbolic link or reparse point in SVG output path")
+    return target
+
+
+def write_svg(path, svg):
+    target = checked_output(path)
+    # Exclusive temporary sibling; replace the directory entry, never open the
+    # existing destination for writing. A late leaf symlink is not followed.
+    fd, tmp = tempfile.mkstemp(prefix=".corthex-svg-", dir=str(target.parent))
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as handle:
+            handle.write(svg)
+        checked_output(target)
+        os.replace(tmp, target)
+    finally:
+        try:
+            os.unlink(tmp)
+        except FileNotFoundError:
+            pass
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("spec")
@@ -916,11 +955,17 @@ def main(argv=None):
         outputs = [("{}-{}.svg".format(stem, i+1), frame(model, i)) for i in range(count)]
     written = 0
     try:
+        checked_output(a.output)
+        for path, _ in outputs:
+            checked_output(path)
         for path, svg in [(path, serialize(root)) for path, root in outputs]:
-            with open(path, "w", encoding="utf-8", newline="\n") as handle:
-                handle.write(svg)
+            write_svg(path, svg)
             written += 1
-    except OSError:
+    except OutputPathError:
+        print("S1 error: symbolic link or reparse point in SVG output path; {} of {} outputs written; discard an incomplete series".format(
+            written, len(outputs)))
+        return 2
+    except (OSError, ValueError):
         print("S1 error: cannot write requested SVG; {} of {} outputs written; discard an incomplete series".format(
             written, len(outputs)))
         return 2

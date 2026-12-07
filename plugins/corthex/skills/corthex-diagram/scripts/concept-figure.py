@@ -10,8 +10,12 @@ the output path it is given, or standard output.
 import argparse
 import json
 import math
+import os
+from pathlib import Path
 import re
+import stat
 import sys
+import tempfile
 from xml.sax.saxutils import escape
 
 FONT = "'IBM Plex Sans KR', 'Noto Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans CJK KR', sans-serif"
@@ -675,6 +679,41 @@ def sheet(spec, numbers):
 
 # ---------- command line ----------
 
+class OutputPathError(OSError):
+    """A symbolic link or reparse point is not a writable SVG destination."""
+
+
+def checked_output(path):
+    # Do not resolve links: inspect each existing component, including the leaf.
+    target = Path(path).absolute()
+    for part in reversed((target, *target.parents)):
+        try:
+            info = part.lstat()
+        except FileNotFoundError:
+            continue
+        if (stat.S_ISLNK(info.st_mode) or
+                getattr(info, "st_file_attributes", 0) & getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0)):
+            raise OutputPathError("symbolic link or reparse point in SVG output path")
+    return target
+
+
+def write_svg(path, svg):
+    target = checked_output(path)
+    # Exclusive temporary sibling; replace the directory entry, never open the
+    # existing destination for writing. A late leaf symlink is not followed.
+    fd, tmp = tempfile.mkstemp(prefix=".corthex-svg-", dir=str(target.parent))
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as handle:
+            handle.write(svg)
+        checked_output(target)
+        os.replace(tmp, target)
+    finally:
+        try:
+            os.unlink(tmp)
+        except FileNotFoundError:
+            pass
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Draw and check a concept figure from a JSON spec.")
     parser.add_argument("spec", help="the JSON spec, or - for standard input")
@@ -726,13 +765,27 @@ def main(argv=None):
             if args.out:
                 path = re.sub(r"(\.svg)?$", "-{}.svg".format(no), args.out, count=1)
             outputs.append((path, draw(spec, no)))
-    for path, svg in outputs:
-        if path:
-            with open(path, "w", encoding="utf-8") as handle:
-                handle.write(svg)
-            print("wrote {}".format(path))
-        else:
-            sys.stdout.write(svg)
+    written = 0
+    try:
+        if args.out:
+            checked_output(args.out)
+            for path, _ in outputs:
+                checked_output(path)
+        for path, svg in outputs:
+            if path:
+                write_svg(path, svg)
+                print("wrote {}".format(path))
+                written += 1
+            else:
+                sys.stdout.write(svg)
+    except OutputPathError:
+        print("Cannot write SVG: symbolic link or reparse point in output path; {} of {} outputs written.".format(
+            written, len(outputs)), file=sys.stderr)
+        return 2
+    except (OSError, ValueError):
+        print("Cannot write SVG; {} of {} outputs written; discard an incomplete series.".format(
+            written, len(outputs)), file=sys.stderr)
+        return 2
     return 0
 
 

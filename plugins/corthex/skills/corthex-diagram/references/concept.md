@@ -35,6 +35,8 @@ These rules come from the maintainer's retrospective of 2026-11-19, where HNSW w
 
 `scripts/concept-figure.py` reads a JSON spec, checks it, and writes SVG. Standard library only, Python 3.8 or later. It writes only the path given with `-o`, or standard output.
 
+Before writing, the SVG generators reject symbolic links and reparse points in the output path, including directory components and derived numbered names. Use a verified, non-linked output directory; do not blindly follow an unexpected link. They write each SVG to an exclusive temporary sibling, then replace its destination without opening that destination for writing, and remove the temporary file. A series can still be incomplete on a write error.
+
 ```text
 python3 '<skill>/scripts/concept-figure.py' --check -- '<spec.json>'
 python3 '<skill>/scripts/concept-figure.py' -o '<out.svg>' -- '<spec.json>'

@@ -493,7 +493,7 @@ class SvgTest(unittest.TestCase):
 class CliTest(unittest.TestCase):
     def test_output_paths_and_read_only_check(self):
         with tempfile.TemporaryDirectory() as tmp:
-            base = Path(tmp)
+            base = Path(tmp).resolve()
             spec, out = base/"input file.json", base/"output file.svg"
             spec.write_text(json.dumps(example()), encoding="utf-8")
             before = spec.read_bytes()
@@ -517,7 +517,7 @@ class CliTest(unittest.TestCase):
 
     def test_argument_array_preserves_quoted_paths(self):
         with tempfile.TemporaryDirectory() as tmp:
-            base = Path(tmp)
+            base = Path(tmp).resolve()
             script = base / "skill's script.py"
             script.write_bytes(SCRIPT.read_bytes())
             spec, out = base / "reader's notes & data.json", base / "reader's picture & labels.svg"
@@ -537,7 +537,7 @@ class CliTest(unittest.TestCase):
 
     def test_errors_do_not_write_and_unreadable_or_malformed_is_two(self):
         with tempfile.TemporaryDirectory() as tmp:
-            base = Path(tmp)
+            base = Path(tmp).resolve()
             spec, out = base/"input.json", base/"out.svg"
             data = small()
             data["steps"][0]["key"] = ["c"]
@@ -572,7 +572,7 @@ class CliTest(unittest.TestCase):
 
     def test_failed_series_write_reports_partial_output(self):
         with tempfile.TemporaryDirectory() as tmp:
-            base = Path(tmp)
+            base = Path(tmp).resolve()
             spec, output = base/"spec.json", base/"out.svg"
             spec.write_text(json.dumps(example()), encoding="utf-8")
             (base/"out-2.svg").mkdir()
@@ -595,7 +595,7 @@ class CliTest(unittest.TestCase):
 class SourceTest(unittest.TestCase):
     def test_python_38_standard_library_only_and_guide(self):
         tree = ast.parse(read_text(SCRIPT), feature_version=(3, 8))
-        allowed = {"argparse", "collections", "json", "math", "re", "sys", "xml"}
+        allowed = {"argparse", "collections", "json", "math", "os", "pathlib", "re", "stat", "sys", "tempfile", "xml"}
         for item in ast.walk(tree):
             if isinstance(item, ast.Import):
                 self.assertTrue(all(a.name.split(".")[0] in allowed for a in item.names))

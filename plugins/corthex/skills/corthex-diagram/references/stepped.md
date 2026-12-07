@@ -28,6 +28,8 @@ A metric chip keeps its size and place, even when the value changes. State the s
 
 Python 3.8 or later, standard library only. It reads one JSON spec and writes only the requested SVG path, or the numbered paths derived from it. It sends nothing. `--check` is read-only; warnings are advisory, errors prevent drawing. Exit codes: 0 no errors, 1 lint errors (including invalid coordinate values), 2 unreadable JSON or wrong field structure, bad output options or write failure. If a series write fails, discard the incomplete series; the message says how many outputs were written.
 
+Before writing, the SVG generators reject symbolic links and reparse points in the output path, including directory components and derived numbered names. Use a verified, non-linked output directory; do not blindly follow an unexpected link. They write each SVG to an exclusive temporary sibling, then replace its destination without opening that destination for writing, and remove the temporary file. A series can still be incomplete on a write error.
+
 Resolve the script in the skill, not the working folder. Use absolute paths and prefer an argument array with each path passed separately, without shell interpolation. In a POSIX shell or PowerShell, single-quote every path and encode an embedded single quote as `'\''` (in PowerShell as `''`); if unsure of the encoding, do not run the command. Put options before `--`, which ends option parsing for the spec path. This applies to the script, spec and output paths alike.
 
 ```text
