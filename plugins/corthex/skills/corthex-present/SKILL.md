@@ -1,6 +1,6 @@
 ---
 name: corthex-present
-description: "CORTHEX stage 13, the presentation. Use when preparing a project demo or final presentation: turning project records into a script, the script into a scene table (SCENE IDs) with screens, narration and timing, and the scene table into slides or a demo video plan."
+description: "CORTHEX stage 13, the presentation. Use when preparing a project demo or final presentation: turning project records into a script, the script into a scene table (SCENE IDs) with screens, narration and timing, and the scene table into Marp slides, an interactive HTML presentation or a timed demo video."
 license: Apache-2.0
 metadata:
   author: kodonghui
@@ -28,8 +28,8 @@ This skill covers one stage. Its contract, steps, checks and output template are
 ## Notes for this stage
 
 - Every claim on a slide comes from a record, a test result or a demo the audience can see. Mark plans as plans.
-- Pick one way to make the demo video and keep to it; switching tools late costs more than it saves.
-- For a video built as HTML and rendered to MP4, and for what each slide should draw, use the `corthex-uxui` skill. It adds motion, transitions and sound to this stage's scene table, keeps the SCENE IDs, and measures flashes and loudness before anyone is shown the video.
+- Choose Marp slides, an interactive HTML presentation or a timed video using the [path selection and checks](references/13-presentation.md#choose-the-path); keep the chosen path, engine and fallback tied to the scene table. Record the reason before any change; if the script has already been approved, ask its owner before changing the path or engine, wherever it was recorded. Rebuild and check the affected deliverables, and repeat the rehearsal if it already happened.
+- For an interactive HTML presentation, a video built as HTML and rendered to MP4, and what each slide should draw, use the `corthex-uxui` skill. It adds motion, transitions and sound to this stage's scene table, keeps the SCENE IDs, and measures flashes and loudness before anyone is shown the video.
 
 ## Work in NEXUS
 
