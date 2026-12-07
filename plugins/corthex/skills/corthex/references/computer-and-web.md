@@ -14,7 +14,7 @@ Take the most precise tool that can do the job, in this order:
 
 Say in the reply or the report which tool ran and why each tool above it did not.
 
-Android emulators and devices follow the `corthex-build` skill's `device-agents.md` reference.
+Android emulators, iOS Simulators and mobile devices follow the `corthex-build` skill's `device-agents.md` reference.
 
 ## agent-desktop
 
