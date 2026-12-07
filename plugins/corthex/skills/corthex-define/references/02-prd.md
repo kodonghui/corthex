@@ -55,7 +55,7 @@ Ask once what might be missing: compare the requirements with an independent lis
 | REQ-003 | The system shall work in the latest two versions of the major desktop and mobile browsers. | non-functional | Must | none | Kickoff meeting, 2026-01-05 | active |
 ```
 
-In a feature cycle, the feature list comes first, and the requirements table gains a `Feature` column after `Context`:
+In a feature cycle, the feature list comes first, and the requirements table gains a `Feature` column after `Context`. The hub and the session-start context read these two tables by their English headers: in any language, keep `Feature`, `Name` and `Status`, the feature keys and the status values as they are written here.
 
 ```markdown
 ## Features
