@@ -32,8 +32,18 @@ class PresentationPathsTest(unittest.TestCase):
         self.assertIn("Presentation files from the scene table", contract)
         example = load_json(SKILLS / "corthex" / "assets" / "project.example.json")
         self.assertEqual(example["stages"]["13-presentation"]["human"], "presentation-files")
-        self.assertIn("`human: slides` entry with no recorded decision, note or current user instruction", text)
-        self.assertIn("If the user or team fixed the slide view, keep it", text)
+        self.assertIn("An existing `human: slides` entry may reflect approval of the former default even without a separate decision or note", text)
+        self.assertIn("ask its owner before replacing slides or switching to `presentation-files`", text)
+        self.assertIn("This protection holds even on NEXUS", text)
+        self.assertIn("Do not rewrite the settings until approved", text)
+        stability = "Record the reason before any change; if the script has already been approved, ask its owner before changing the path or engine, wherever it was recorded"
+        self.assertIn(stability, text)
+        self.assertIn(stability, read_text(PRESENT.parent.parent / "SKILL.md"))
+        for path in (PRESENT, PRESENT.parent.parent / "SKILL.md"):
+            self.assertIn("repeat the rehearsal if it already happened", read_text(path))
+        uxui = read_text(UXUI.parent / "SKILL.md")
+        self.assertIn("making an interactive HTML presentation deck", uxui)
+        self.assertIn("obtain its script approval before building the deck or video", uxui)
 
     def test_tool_tables_record_license_cost_transfer_and_date(self):
         text = read_text(UXUI / "tools.md")
@@ -61,7 +71,7 @@ class PresentationPathsTest(unittest.TestCase):
         stage = read_text(PRESENT)
         self.assertIn("separately installed tool", stage)
         self.assertIn("may render only the first slide", stage)
-        self.assertIn("npx --no-install marp docs/13-presentation/slides.md", stage)
+        self.assertIn("./.external-tools/npm/node_modules/.bin/marp docs/13-presentation/slides.md", stage)
 
     def test_video_commands_use_the_pinned_local_cli(self):
         tools = read_text(UXUI / "tools.md")
@@ -71,8 +81,16 @@ class PresentationPathsTest(unittest.TestCase):
         for file in ("tools.md", "video.md", "sources.md", "checklist.md"):
             with self.subTest(file=file):
                 self.assertNotIn("npx hyperframes ", read_text(UXUI / file))
-        self.assertIn("npx --no-install hyperframes lint", read_text(UXUI / "video.md"))
+        self.assertIn("./.external-tools/npm/node_modules/.bin/hyperframes lint", read_text(UXUI / "video.md"))
         self.assertIn("before any command", read_text(UXUI / "video.md"))
+        for package in ("hyperframes@<exact-version>", "skills@1.10.1"):
+            self.assertIn("npm --prefix .external-tools/npm install --ignore-scripts --save-dev --save-exact " + package, tools)
+        self.assertIn("npm --prefix .external-tools/npm install --ignore-scripts --save-dev --save-exact @marp-team/marp-cli@<exact-version>", read_text(PRESENT))
+        self.assertIn("Check the resolved commit in the project root's `skills-lock.json` before using the skill", tools)
+        self.assertIn("Do not overwrite them or change a tracked/shared lock or skill folder without approval", tools)
+        for path in (PRESENT, UXUI / "tools.md", UXUI / "video.md", UXUI / "sources.md", UXUI / "checklist.md"):
+            for old in ("npm install --save-dev", "npx --no-install", "npx skills@", "in `package.json`"):
+                self.assertNotIn(old, read_text(path))
         self.assertIn("pinned local CLI and all three environment settings",
                       read_text(UXUI / "checklist.md"))
 

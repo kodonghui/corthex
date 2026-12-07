@@ -28,8 +28,8 @@ This skill covers one stage. Its contract, steps, checks and output template are
 ## Notes for this stage
 
 - Every claim on a slide comes from a record, a test result or a demo the audience can see. Mark plans as plans.
-- Choose Marp slides, an interactive HTML presentation or a timed video using the [path selection and checks](references/13-presentation.md#choose-the-path); keep the chosen engine and fallback tied to the scene table.
-- For a video built as HTML and rendered to MP4, and for what each slide should draw, use the `corthex-uxui` skill. It adds motion, transitions and sound to this stage's scene table, keeps the SCENE IDs, and measures flashes and loudness before anyone is shown the video.
+- Choose Marp slides, an interactive HTML presentation or a timed video using the [path selection and checks](references/13-presentation.md#choose-the-path); keep the chosen path, engine and fallback tied to the scene table. Record the reason before any change; if the script has already been approved, ask its owner before changing the path or engine, wherever it was recorded. Rebuild and check the affected deliverables, and repeat the rehearsal if it already happened.
+- For an interactive HTML presentation, a video built as HTML and rendered to MP4, and what each slide should draw, use the `corthex-uxui` skill. It adds motion, transitions and sound to this stage's scene table, keeps the SCENE IDs, and measures flashes and loudness before anyone is shown the video.
 
 ## Work in NEXUS
 

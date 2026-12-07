@@ -132,13 +132,13 @@ Build each scene as "a function that, given t, draws the screen at that moment".
 
 **With HyperFrames**
 
-Use the pinned project-local CLI and set all three environment variables specified in [tools.md](tools.md) section 2 **before any command**, including help or preview. Recheck the pinned engine's instructions with `npx --no-install hyperframes docs`; never install/update or enable telemetry as a side effect of rendering. Use that same local CLI prefix for each subcommand below.
+Use the pinned project-local CLI and set all three environment variables specified in [tools.md](tools.md) section 2 **before any command**, including help or preview. Recheck the pinned engine's instructions with its verified local binary, for example `./.external-tools/npm/node_modules/.bin/hyperframes docs`; never install/update or enable telemetry as a side effect of rendering. Use that same verified local binary for each subcommand below; paths in examples may differ from an existing approved installation.
 
 - Each scene builds one paused GSAP timeline, attaches all its tweens, and then registers it: `window.__timelines["<data-composition-id>"] = tl`. The scene's `data-composition-id` and the registered name match.
 - Timed elements have `class="clip"` with `data-start` and `data-duration` in seconds, and show over [start, start + duration), so land an end state just before the end. The video's length is the root's `data-duration`.
 - Never tween `display`, `visibility` or `autoAlpha` on a `.clip`; animate a child. Give no CSS `transform` to an element GSAP transforms. Never call `play()`.
 - **No Korean font is bundled.** Put a font file (such as Pretendard, under the SIL Open Font License) in `assets/fonts/` and connect it with `@font-face`.
-- New videos default to 1920×1080 at 30 fps. The loop: `npx --no-install hyperframes lint` while writing → `check --json` with no errors → `snapshot` to look at stills → `preview` → `render --quality draft` while fixing, `delivery` for the final, with `--output out.mp4`.
+- New videos default to 1920×1080 at 30 fps. The loop: `./.external-tools/npm/node_modules/.bin/hyperframes lint` while writing → `check --json` with no errors → `snapshot` to look at stills → `preview` → `render --quality draft` while fixing, `delivery` for the final, with `--output out.mp4`.
 - Write the sound decision into the request before invoking the HyperFrames skill. If no approved local sound is available, request a silent render rather than allowing automatic music or sound generation using an external provider.
 
 **Capturing it yourself, without an engine**
@@ -158,7 +158,7 @@ ffmpeg -framerate 30 -i frames/%05d.png -c:v libx264 -pix_fmt yuv420p -crf 18 -m
 ```
 
 - For fast motion, motion blur from several samples per frame (such as four, blended) is optional.
-- Pin the versions (engine, GSAP, browser) in `package.json`, and write the render command, the seed and how the sound was made in the README.
+- Pin engine and scene dependency versions such as GSAP in the approved tool-only manifest and lock (see [tools.md](tools.md) section 5); use the product manifest only for approved product dependencies. Record browser and encoder versions, the render command, the seed and sound method in the README. Recheck on the actual presentation machine using the recorded versions and reviewed lock through an approved transfer.
 
 ## 6. Sound
 
