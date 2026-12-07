@@ -4,7 +4,7 @@ description: Diagrams that explain a flow, a structure, a comparison or a change
 license: Apache-2.0
 metadata:
   author: kodonghui
-  version: "0.20.0"
+  version: "0.21.0"
 ---
 
 # Diagrams
@@ -23,6 +23,7 @@ A diagram earns its place when it shows a mechanism faster than text. This skill
 | Who sends what to whom and when, and how a state changes | Many criteria compared side by side; use a table |
 | What changed: before and after a pull request, a design or a decision | Screens, motion and slides; use `corthex-uxui` |
 | How something works inside, layer by layer or step by step: a search index, a data structure, an algorithm | Numbers and how they change; draw a chart from the data |
+| How a system grows or how one request travels, with boxes that appear step by step: a stepped figure | |
 
 When a reply or a document explains a flow, a structure, a comparison or a change with more than about three steps or parts, draw it without being asked `[default]`. Do not when the user asked for no pictures or the place it goes cannot show one; then say in one line that a diagram was left out.
 
@@ -33,6 +34,7 @@ When a reply or a document explains a flow, a structure, a comparison or a chang
 - Write the one sentence the reader should see in the diagram first. Pick the diagram type for it with [references/choose.md](references/choose.md).
 - When the reader asks how something works inside, such as a search index, a data structure or an algorithm, draw a concept figure by [references/concept.md](references/concept.md): SVG with every node in a fixed place, layer by layer and step by step. Mermaid places boxes by itself, so it cannot keep a node in one place across layers or steps.
 - When the reader asks about a request's route, runtime layers or who writes and reads files, draw a form figure by [references/forms.md](references/forms.md).
+- When boxes appear, change or disappear as a system grows or a request travels, draw a stepped figure by [references/stepped.md](references/stepped.md). Keep every box in one position and explain one change in each step.
 - Before drawing, state in one line the form, what belongs in it and what is left out.
 - When one picture would hold more than about 15 boxes, plan a series: the whole map first, then one lane enlarged, then before and after.
 - Keep one example through a series: the same names, numbers and positions in every picture.
@@ -65,6 +67,8 @@ Follow [references/grammar.md](references/grammar.md):
 - "Not checked" is not a pass. Use `--require-check` to fail when a file cannot be fully checked by the Mermaid lint.
 - For a concept figure, run [scripts/concept-figure.py](scripts/concept-figure.py) with `--check` on its spec the same way, then render every frame.
 - For a form figure, check its spec first: `python3 '<absolute skill directory>/scripts/form-figure.py' --check -- '<spec.json>'`, then draw it with `-o '<out.svg>' -- '<spec.json>'`.
+- For a stepped figure, run `python3 '<absolute skill directory>/scripts/stepped-figure.py' --check -- '<spec.json>'`, then render every step and the sheet. Check the changes, fixed positions, metric sources and line labels.
+- SVG output paths, including numbered names and their directory components, must not be symbolic links or reparse points. Use a verified, non-linked output directory; a generator writes a temporary sibling and replaces the destination.
 - Ask whether a node, a pair of nodes, a line or a label can be removed or combined without losing the answer.
 - Render the form as a PNG and inspect it: no line over text, readable line labels, visible marks, group names beside their groups and no content outside its group.
 - Where you can render the diagram, look at it once: words broken mid-word, labels under lines, a crossing that reordering removes. Say what you looked at and what you did not.
@@ -88,10 +92,13 @@ The grammar has a version. A new kind of box, line or rule comes from a real dia
 | [references/targets.md](references/targets.md) | Mermaid versions in Notion and GitHub, Korean line breaks, dark mode, images and other tools |
 | [references/concept.md](references/concept.md) | Concept figures: layers, spaces of points and walks step by step, drawn with fixed positions |
 | [references/forms.md](references/forms.md) | Route maps, layer stacks and write-read matrices, their specs and checks |
+| [references/stepped.md](references/stepped.md) | Step-by-step explanation of a system whose boxes appear or change |
 | [scripts/diagram-check.py](scripts/diagram-check.py) | The grammar lint for Mermaid flowcharts |
 | [scripts/concept-figure.py](scripts/concept-figure.py) | Draws and checks a concept figure from a JSON spec, as SVG |
 | [scripts/form-figure.py](scripts/form-figure.py) | Draws and checks form figures from JSON specs, as SVG |
+| [scripts/stepped-figure.py](scripts/stepped-figure.py) | Draws and checks stepped figures from JSON specs, as individual SVGs or a sheet |
 | [assets/hnsw-search.json](assets/hnsw-search.json) | A worked concept figure: an HNSW search over three layers |
 | [assets/route-request.json](assets/route-request.json) | A route map for one search request |
 | [assets/layers-runtime.json](assets/layers-runtime.json) | A layer stack for the same search |
 | [assets/matrix-files.json](assets/matrix-files.json) | A write-read matrix for its files and stores |
+| [assets/request-path.json](assets/request-path.json) | A six-step example of a request path growing into a cached service |

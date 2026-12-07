@@ -1,0 +1,111 @@
+# Stepped figures
+
+## 1. When a stepped figure fits
+
+Use a stepped figure when a system grows or when explaining how one request crosses parts of a system: setup, a problem, a solution and its consequences. Keep each box in one position as it appears, changes or disappears. For an algorithm walking over points, use [concept.md](concept.md); for a flow that the reader can understand from one picture, use [grammar.md](grammar.md). For a single map of a route, stack or matrix, use [forms.md](forms.md).
+
+## 2. How to split steps
+
+One step changes one thing and says why. Introduce zero or one new box by default, never more than three without a reason. Show the problem before the solution; finish with a recap that connects the choices to the original question. Use at most twelve steps; split a longer series into two.
+
+This is guidance, not a universal learning threshold. The segmenting effect (A Meta-analysis of the Segmenting Effect), signalling (To See or not to See), and spatial contiguity (Spatial Contiguity and Spatial Split-Attention Effects in Multimedia Learning Environments) motivate short steps, explicit changes and the nearby step column. Animation alone is not a guarantee of learning.
+
+## 3. What stays and what changes
+
+Keep positions and box sizes fixed throughout; blank space is intentional. A box that has not appeared is not drawn. A removed box appears as an outline with a minus mark for one step only, at its original position. A plus marks an added box, a tilde a changed box. The first step establishes the baseline, without plus marks. Name the changes in the step column too, including added or removed links.
+
+Use the kinds and existing palette of the visual grammar. Read and write use the grammar's blue and orange: a move into a store writes, a move out reads, and a pass touches no store. A flow uses one line kind for all its moves, so split it where the kind changes. A stopped store may have inactive structural connections, but do not draw an active arrow for data that did not move. The stepped-figure emphasis is a dark grey 2.2 px pass line for an active flow and a light grey 1.5 px connection when inactive; the numbers also identify the flow. A red cross badge marks a stopped part, distinct by its glyph from the red key border. Neither invents a colour.
+
+## 4. The step column
+
+Use a short title, one or two sentences of reason and a list of changes. Choose one step kind: `setup`, `problem`, `solution`, `technique`, `tradeoff`, `insight`, `recap`. Number moves across all flows in a step in reading order; labels say what moves. Keep the same legend in every frame, with only the kinds, line styles and marks used somewhere in the series.
+
+## 5. Numbers
+
+A metric chip keeps its size and place, even when the value changes. State the source of each number in the caption: a run of a script, the source document, or an invented value for explanation. The script does not calculate those values.
+
+## 6. The script
+
+Python 3.8 or later, standard library only. It reads one JSON spec and writes only the requested SVG path, or the numbered paths derived from it. It sends nothing. `--check` is read-only; warnings are advisory, errors prevent drawing. Exit codes: 0 no errors, 1 lint errors (including invalid coordinate values), 2 unreadable JSON or wrong field structure, bad output options or write failure. If a series write fails, discard the incomplete series; the message says how many outputs were written.
+
+Before writing, the SVG generators reject symbolic links and reparse points in the output path, including directory components and derived numbered names. Use a verified, non-linked output directory; do not blindly follow an unexpected link. They write each SVG to an exclusive temporary sibling, then replace its destination without opening that destination for writing, and remove the temporary file. A series can still be incomplete on a write error.
+
+Resolve the script in the skill, not the working folder. Use absolute paths and prefer an argument array with each path passed separately, without shell interpolation. In a POSIX shell or PowerShell, single-quote every path and encode an embedded single quote as `'\''` (in PowerShell as `''`); if unsure of the encoding, do not run the command. Put options before `--`, which ends option parsing for the spec path. This applies to the script, spec and output paths alike.
+
+```text
+python3 '<absolute skill directory>/scripts/stepped-figure.py' --check -- '<spec.json>'
+python3 '<absolute skill directory>/scripts/stepped-figure.py' -o '<out.svg>' -- '<spec.json>'
+python3 '<absolute skill directory>/scripts/stepped-figure.py' --step 3 -o '<out.svg>' -- '<spec.json>'
+python3 '<absolute skill directory>/scripts/stepped-figure.py' --sheet 1,3,5 --cols 2 -o '<out.svg>' -- '<spec.json>'
+```
+
+With no step or sheet selector, `-o figure.svg` writes `figure-1.svg`, `figure-2.svg`, and so on. `--sheet all` (or just `--sheet` before the `--` separator) combines every step. Select one-based step numbers; `--cols` sets the number of sheet columns, default 1. Neither this script nor its lint fetches anything. Keep [assets/request-path.json](../assets/request-path.json) as a worked example.
+
+### Spec
+
+| Field | Meaning |
+| --- | --- |
+| `title`, `caption` | Title and description, also in SVG metadata. Put the caption beside the figure. |
+| `lang`, `labels` | `en` or `ko`; optional overrides of words in the legend and step column |
+| `size` | `stage_width`, `stage_height`, `column_width` in pixels |
+| `nodes` | Objects with unique `id`, `label`, optional `sub`, `kind` (`term`, `doc`, `store`, `proc`, `decide`, `llm`), `x` and `y` in 0–100. Left to right, top to bottom. |
+| `links` | Objects with unique `id`, `from`, `to`, optional `label`, `dash` boolean, and `steps` inclusive range [first,last] of visibility. Structural links are undirected; flows supply the direction. |
+| `zones` | Optional objects with `label`, `nodes` list, optional `steps` inclusive range. Dotted rectangles around a group. |
+| `metrics` | Optional ordered objects with unique `id` and `label`. |
+| `steps` | Ordered step objects, below. |
+
+| Step field | Meaning |
+| --- | --- |
+| `title`, `kind`, `note` | One-line title, step kind, reason |
+| `show`, `add`, `remove` | `show` replaces the previous visible set; otherwise add/remove from the preceding step. Do not combine show with add/remove. |
+| `flows` | Objects with `via` list of at least two connected node ids, optional `line` (pass by default, write, read), `label` for first move, `labels` per move. A nonempty first entry in `labels` overrides `label` with a warning. |
+| `key`, `down`, `dim`, `changed` | Lists of visible node ids to mark, stop, fade or mark with tilde |
+| `tags` | Map from visible node id to a short tag below the box |
+| `metrics` | Map from metric id to displayed value; earlier values persist until replaced |
+| `changes` | List of strings starting with `+ `, `~ ` or `- `; match additions and removals of boxes and links, and explain other changes |
+
+### What it draws
+
+| Part | Appearance |
+| --- | --- |
+| Nodes | Six grammar box kinds, position and size constant |
+| Connections | Inactive light grey lines; active numbered flows in pass, write or read style |
+| Marks | Added (+), removed (−), changed (~), key border, stopped (✕), faded |
+| Zones | Dotted group boundary with label, enclosing only members drawn in this step and their tags |
+| Metrics | Value chips above the stage, reserved widths throughout |
+| Column | Current step number, kind, title, reason, list of changes |
+| Legend | Same used items along the series, below the stage |
+
+### What it checks
+
+| Rule | Level | Check |
+| --- | --- | --- |
+| S1 | error / warn | Readability and expected shape; unknown fields are warnings and ignored |
+| S2 | error | Existing references, unique ids, known node and flow line kinds, valid visibility ranges |
+| S3 | error | Node coordinates within 0–100 |
+| S4 | warn | Overlapping boxes or boxes outside the stage |
+| S5 | error | A flow only follows an existing visible connection between visible nodes; active moves touching stores use read or write in the correct direction |
+| S6 | error | Marks or tags only on visible nodes |
+| S7 | warn | A reason is present and at most 220 characters |
+| S8 | warn | At most three never-before-shown nodes added in a step after the first |
+| S9 | warn | A title fits one line |
+| S10 | error / warn | Change prefix syntax; additions and removals of nodes or links agree with the plus/minus list after the first step |
+| S11 | warn | Between two and twelve steps |
+| S12 | warn | First step shows at most five nodes; last step is a recap |
+| S13 | warn | At most twelve visible boxes |
+| S14 | warn | Known step kind |
+| S15 | error | Add only absent nodes, remove only present nodes; no conflicting visibility operations |
+| S16 | error | Only declared metrics |
+| S17 | warn | Move label/number fit, line crossing another box, overlapping pills or tags, group outline and label fit, and metrics/legend outside the stage |
+| S18 | warn | A step should not repeat the same picture |
+| S19 | warn | Each declared node appears at least once |
+
+The lint cannot judge truth, the best teaching order, the intended wording of a change, or whether every label avoids every line in a particular renderer. The limits are advisory, except input integrity and valid references/state transitions. Compare the description with the source.
+
+## 7. Fit the target
+
+For Notion, render a sheet PNG at scale 2. For GitHub, use the individual SVG frames. Keep the spec beside the document. Interactive HTML is deferred; the current script produces only static SVG.
+
+## 8. Check before showing
+
+Run the lint, resolve errors, and fix warnings or explain why they remain. Render every step and the sheet: positions remain fixed, labels and the changes column are readable, and the legend matches the series. Compare metric values with their source. Say which views were rendered and which were not checked.
