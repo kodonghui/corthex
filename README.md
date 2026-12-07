@@ -76,7 +76,7 @@ For an authorized server, the core entry and stage skills read agent work at a s
 | `corthex-contract` | 05–06 | keep the database schema and the API contract in line with the spec |
 | `corthex-screen` | 07–09 | sitemap, screen states, mockups and design tokens, starting from IBM Carbon's tokens |
 | `corthex-build` | 10–12 | work breakdown, development and QA with browser, desktop and Android walks, a release gate, after-release checks and one Markdown file per bug |
-| `corthex-present` | 13 | script, scene table and slides for the presentation |
+| `corthex-present` | 13 | script, scene table, slides, interactive HTML or video for the presentation |
 | `corthex-record` | any | minutes, decision log, progress records and retrospectives |
 | `corthex-uxui` | 08, 09, 13, or on its own | turn design words into named parts and numbers for screens, motion and video, and measure line breaks, contrast, target size, flashes and loudness before showing the result |
 | `corthex-study` | any, or on its own | turn one learning question into a study page and a record: read your material, check primary sources, run code or a measured experiment, and write it plainly enough for a high-school student |

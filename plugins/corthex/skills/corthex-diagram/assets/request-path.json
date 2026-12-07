@@ -118,12 +118,12 @@
     {
       "title": "The database stops",
       "kind": "problem",
-      "note": "Every repeated read depends on the database. If it stops, the app cannot complete this request.",
+      "note": "Every repeated read depends on the database. The request reaches the app, but no value comes back from the stopped database.",
       "flows": [
         {
           "via": [
-            "app",
-            "database"
+            "client",
+            "app"
           ],
           "label": "request"
         }

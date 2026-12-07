@@ -14,7 +14,7 @@ This is guidance, not a universal learning threshold. The segmenting effect (A M
 
 Keep positions and box sizes fixed throughout; blank space is intentional. A box that has not appeared is not drawn. A removed box appears as an outline with a minus mark for one step only, at its original position. A plus marks an added box, a tilde a changed box. The first step establishes the baseline, without plus marks. Name the changes in the step column too, including added or removed links.
 
-Use the kinds and existing palette of the visual grammar. Read and write use the grammar's blue and orange. The proposed stepped-figure emphasis is a dark grey 2.2 px pass line for an active flow and a light grey 1.5 px connection when inactive (decision pending); the numbers also identify the flow. A red cross badge marks a stopped part, distinct by its glyph from the red key border. Neither invents a colour.
+Use the kinds and existing palette of the visual grammar. Read and write use the grammar's blue and orange: a move into a store writes, a move out reads, and a pass touches no store. A flow uses one line kind for all its moves, so split it where the kind changes. A stopped store may have inactive structural connections, but do not draw an active arrow for data that did not move. The stepped-figure emphasis is a dark grey 2.2 px pass line for an active flow and a light grey 1.5 px connection when inactive; the numbers also identify the flow. A red cross badge marks a stopped part, distinct by its glyph from the red key border. Neither invents a colour.
 
 ## 4. The step column
 
@@ -27,6 +27,8 @@ A metric chip keeps its size and place, even when the value changes. State the s
 ## 6. The script
 
 Python 3.8 or later, standard library only. It reads one JSON spec and writes only the requested SVG path, or the numbered paths derived from it. It sends nothing. `--check` is read-only; warnings are advisory, errors prevent drawing. Exit codes: 0 no errors, 1 lint errors (including invalid coordinate values), 2 unreadable JSON or wrong field structure, bad output options or write failure. If a series write fails, discard the incomplete series; the message says how many outputs were written.
+
+Resolve the script in the skill, not the working folder. Use absolute paths and prefer an argument array with each path passed separately, without shell interpolation. In a POSIX shell or PowerShell, single-quote every path and encode an embedded single quote as `'\''` (in PowerShell as `''`); if unsure of the encoding, do not run the command. Put options before `--`, which ends option parsing for the spec path. This applies to the script, spec and output paths alike.
 
 ```text
 python3 '<absolute skill directory>/scripts/stepped-figure.py' --check -- '<spec.json>'
@@ -80,7 +82,7 @@ With no step or sheet selector, `-o figure.svg` writes `figure-1.svg`, `figure-2
 | S2 | error | Existing references, unique ids, known node and flow line kinds, valid visibility ranges |
 | S3 | error | Node coordinates within 0–100 |
 | S4 | warn | Overlapping boxes or boxes outside the stage |
-| S5 | error | A flow only follows an existing visible connection between visible nodes |
+| S5 | error | A flow only follows an existing visible connection between visible nodes; active moves touching stores use read or write in the correct direction |
 | S6 | error | Marks or tags only on visible nodes |
 | S7 | warn | A reason is present and at most 220 characters |
 | S8 | warn | At most three never-before-shown nodes added in a step after the first |

@@ -62,10 +62,11 @@ Follow [references/grammar.md](references/grammar.md):
 
 ### 4. Check
 
-- Run [scripts/diagram-check.py](scripts/diagram-check.py) on the file. Resolve it relative to this SKILL.md and call its absolute path, with every path in single quotes: `python3 '<absolute skill directory>/scripts/diagram-check.py' -- '<file>'`, on Windows `py -3`. It reads `.mmd` and `.mermaid` files and the `mermaid` blocks of Markdown files, and `-` reads standard input. Fix every error; fix each warning or say why it stays.
+- For every command below, resolve the script relative to this SKILL.md and use absolute paths. Prefer a tool that takes an argument array, passing each path as its own argument without shell interpolation. If using a POSIX shell or PowerShell, put every path in single quotes and encode an embedded single quote as `'\''` (in PowerShell as `''`). Never paste a path into a command without this encoding; if unsure, stop rather than run it. Put options before `--`, which ends option parsing for positional paths.
+- Run [scripts/diagram-check.py](scripts/diagram-check.py) on the file: `python3 '<absolute skill directory>/scripts/diagram-check.py' -- '<file>'`, on Windows `py -3`. It reads `.mmd` and `.mermaid` files and the `mermaid` blocks of Markdown files, and `-` reads standard input. Fix every error; fix each warning or say why it stays.
 - "Not checked" is not a pass. Use `--require-check` to fail when a file cannot be fully checked by the Mermaid lint.
 - For a concept figure, run [scripts/concept-figure.py](scripts/concept-figure.py) with `--check` on its spec the same way, then render every frame.
-- For a form figure, check its spec first: `python3 '<absolute skill directory>/scripts/form-figure.py' '<spec.json>' --check`, then draw it with `-o '<out.svg>'`.
+- For a form figure, check its spec first: `python3 '<absolute skill directory>/scripts/form-figure.py' --check -- '<spec.json>'`, then draw it with `-o '<out.svg>' -- '<spec.json>'`.
 - For a stepped figure, run `python3 '<absolute skill directory>/scripts/stepped-figure.py' --check -- '<spec.json>'`, then render every step and the sheet. Check the changes, fixed positions, metric sources and line labels.
 - Ask whether a node, a pair of nodes, a line or a label can be removed or combined without losing the answer.
 - Render the form as a PNG and inspect it: no line over text, readable line labels, visible marks, group names beside their groups and no content outside its group.

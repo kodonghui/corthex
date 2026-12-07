@@ -68,8 +68,12 @@ class ScriptShapeTest(unittest.TestCase):
             self.assertIn("| T{} |".format(n), guide)
         for name in EXAMPLES:
             self.assertIn("../assets/" + name + ".json", guide)
-        self.assertIn("python3 '<absolute skill directory>/scripts/form-figure.py' '<spec.json>' --check", skill)
-        self.assertIn("-o '<out.svg>'", skill)
+        for text in (skill, guide):
+            self.assertIn("python3 '<absolute skill directory>/scripts/form-figure.py' --check -- '<spec.json>'", text)
+            self.assertIn("-o '<out.svg>' -- '<spec.json>'", text)
+            self.assertIn("argument array", text)
+            self.assertIn(r"`'\''`", text)
+            self.assertIn("`''`", text)
 
 
 class RenderTest(unittest.TestCase):
@@ -421,6 +425,26 @@ class CliTest(unittest.TestCase):
             spec.write_text("{", encoding="utf-8")
             self.assertEqual(run(spec, "--check").returncode, 2)
             self.assertEqual(run(base / "missing.json", "--check").returncode, 2)
+
+    def test_argument_array_preserves_quoted_paths(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            script = base / "skill's script.py"
+            script.write_bytes(SCRIPT.read_bytes())
+            spec, out = base / "reader's notes & data.json", base / "reader's picture & labels.svg"
+            spec.write_text(json.dumps(example("layers-runtime")), encoding="utf-8")
+            original = spec.read_bytes()
+            result = subprocess.run([sys.executable, str(script), "--check", "--", str(spec)],
+                                    shell=False, capture_output=True, timeout=30)
+            self.assertEqual(result.returncode, 0, result.stdout)
+            self.assertIn(b"0 findings", result.stdout)
+            self.assertEqual(set(base.iterdir()), {script, spec})
+            result = subprocess.run([sys.executable, str(script), "-o", str(out), "--", str(spec)],
+                                    shell=False, capture_output=True, timeout=30)
+            self.assertEqual(result.returncode, 0, result.stdout)
+            self.assertEqual(ET.parse(out).getroot().tag, SVG + "svg")
+            self.assertEqual(spec.read_bytes(), original)
+            self.assertEqual(set(base.iterdir()), {script, spec, out})
 
     def test_duplicate_json_field_cannot_hide_a_value(self):
         with tempfile.TemporaryDirectory() as tmp:

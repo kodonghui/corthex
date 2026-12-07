@@ -190,6 +190,7 @@ def states(data, out):
     visible, shown, previous_links, metrics = set(), set(), set(), {}
     result = []
     links = data.get("links", [])
+    kinds = {node["id"]: node["kind"] for node in data["nodes"]}
     for i, step in enumerate(data["steps"]):
         where = "step {}".format(i+1)
         before = visible.copy()
@@ -205,6 +206,8 @@ def states(data, out):
         moves = []
         for j, flow in enumerate(step.get("flows", [])):
             via = flow["via"]
+            line_kind = flow.get("line", "pass")
+            place = where+".flows[{}]".format(j)
             for k, (a, b) in enumerate(zip(via, via[1:])):
                 matches = [q for q, link in enumerate(links) if {link["from"], link["to"]} == {a, b}]
                 available = [q for q in matches if q in active]
@@ -214,10 +217,15 @@ def states(data, out):
                     finding(out, "S5", where+".flows[{}]".format(j), "move {} uses a hidden node or link".format(k+1))
                 elif len(available) > 1:
                     finding(out, "S5", where+".flows[{}]".format(j), "move has more than one visible connection")
+                elif line_kind == "pass" and (kinds[a] == "store" or kinds[b] == "store"):
+                    finding(out, "S5", place, "move {} touching a store needs read or write".format(k+1))
+                elif ((line_kind == "write" and kinds[b] != "store") or
+                      (line_kind == "read" and kinds[a] != "store")):
+                    finding(out, "S5", place, "move {} must write into a store or read out of a store".format(k+1))
                 else:
                     labels = flow.get("labels", [])
                     label = labels[k] if k < len(labels) and labels[k] else flow.get("label", "") if k == 0 else ""
-                    moves.append((a, b, available[0], flow.get("line", "pass"), label))
+                    moves.append((a, b, available[0], line_kind, label))
         old_metrics = metrics.copy()
         metrics.update({k: str(v) for k, v in step.get("metrics", {}).items()})
         result.append({

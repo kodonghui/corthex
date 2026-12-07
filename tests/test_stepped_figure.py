@@ -106,6 +106,34 @@ class SpecTest(unittest.TestCase):
         data["steps"][0]["flows"] = [{"via": ["a"]}]
         self.assertIn(("S5", "error"), codes(data))
 
+    def test_active_moves_touching_stores_require_the_correct_line_kind(self):
+        bad = [
+            {"via": ["b", "c"]}, {"via": ["c", "b"]},
+            {"via": ["b", "c"], "line": "pass"}, {"via": ["c", "b"], "line": "pass"},
+            {"via": ["b", "c"], "line": "read"}, {"via": ["c", "b"], "line": "write"},
+            {"via": ["a", "b"], "line": "read"}, {"via": ["a", "b"], "line": "write"},
+            {"via": ["a", "b", "c"], "line": "pass"},
+        ]
+        for flow in bad:
+            with self.subTest(flow=flow):
+                data = small()
+                data["steps"][1]["flows"] = [flow]
+                findings, model = figure.evaluate(data)
+                self.assertTrue(any(code == "S5" and level == "error"
+                                    and "step 2.flows[0]" in msg for code, level, msg in findings), findings)
+                self.assertIsNone(model)
+
+    def test_store_reads_and_writes_and_inactive_connections_are_valid(self):
+        for flow in ({"via": ["c", "b"], "line": "read"},
+                     {"via": ["b", "c"], "line": "write"},
+                     {"via": ["a", "b"]}):
+            with self.subTest(flow=flow):
+                data = small()
+                data["steps"][1]["flows"] = [flow]
+                findings, model = figure.evaluate(data)
+                self.assertFalse(any(level == "error" for _, level, _ in findings), findings)
+                self.assertIsNotNone(model)
+
     def test_ambiguous_link_and_duplicate_ids_are_rejected(self):
         data = small()
         data["links"].append({"id": "second", "from": "a", "to": "b"})
@@ -297,6 +325,7 @@ class SpecTest(unittest.TestCase):
         data["nodes"][0].update(x=50, y=20)
         data["nodes"][1].update(x=100, y=0)
         data["nodes"][2].update(x=50, y=52, kind="proc")
+        data["steps"][1]["flows"][0]["line"] = "pass"
         data["steps"][1]["tags"] = {"a": "A tag extends across the box"}
         findings, model = figure.evaluate(data)
         tag = model.tag_boxes(1)["a"]
@@ -486,6 +515,26 @@ class CliTest(unittest.TestCase):
             self.assertEqual(run("-o", out, "--sheet", "--", spec).returncode, 0)
             self.assertEqual(len(ET.parse(out).getroot().findall(SVG+"svg")), 6)
 
+    def test_argument_array_preserves_quoted_paths(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            script = base / "skill's script.py"
+            script.write_bytes(SCRIPT.read_bytes())
+            spec, out = base / "reader's notes & data.json", base / "reader's picture & labels.svg"
+            spec.write_text(json.dumps(example()), encoding="utf-8")
+            original = spec.read_bytes()
+            result = subprocess.run([sys.executable, str(script), "--check", "--", str(spec)],
+                                    shell=False, capture_output=True, timeout=30)
+            self.assertEqual(result.returncode, 0, result.stdout)
+            self.assertIn(b"0 findings", result.stdout)
+            self.assertEqual(set(base.iterdir()), {script, spec})
+            result = subprocess.run([sys.executable, str(script), "--step", "2", "-o", str(out), "--", str(spec)],
+                                    shell=False, capture_output=True, timeout=30)
+            self.assertEqual(result.returncode, 0, result.stdout)
+            self.assertEqual(ET.parse(out).getroot().tag, SVG + "svg")
+            self.assertEqual(spec.read_bytes(), original)
+            self.assertEqual(set(base.iterdir()), {script, spec, out})
+
     def test_errors_do_not_write_and_unreadable_or_malformed_is_two(self):
         with tempfile.TemporaryDirectory() as tmp:
             base = Path(tmp)
@@ -494,6 +543,14 @@ class CliTest(unittest.TestCase):
             data["steps"][0]["key"] = ["c"]
             spec.write_text(json.dumps(data), encoding="utf-8")
             self.assertEqual(run("--check", "--", spec).returncode, 1)
+            self.assertEqual(run("-o", out, "--", spec).returncode, 1)
+            self.assertEqual(set(base.iterdir()), {spec})
+            data = small()
+            data["steps"][1]["flows"][0]["line"] = "pass"
+            spec.write_text(json.dumps(data), encoding="utf-8")
+            result = run("--check", "--", spec)
+            self.assertEqual(result.returncode, 1)
+            self.assertIn(b"S5 error", result.stdout)
             self.assertEqual(run("-o", out, "--", spec).returncode, 1)
             self.assertEqual(set(base.iterdir()), {spec})
             data = small()
@@ -550,6 +607,10 @@ class SourceTest(unittest.TestCase):
         self.assertIn("references/stepped.md", skill)
         self.assertIn("python3 '<absolute skill directory>/scripts/stepped-figure.py' --check -- '<spec.json>'", skill)
         self.assertIn("../assets/request-path.json", guide)
+        for text in (guide, skill):
+            self.assertIn("argument array", text)
+            self.assertIn(r"`'\''`", text)
+            self.assertIn("`''`", text)
 
 
 if __name__ == "__main__":
