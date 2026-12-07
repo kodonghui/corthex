@@ -10,7 +10,10 @@ Write the one sentence the reader should see first, then pick the type that show
 | Who sends what to whom, and when? | Sequence diagram | `sequenceDiagram` |
 | Which states does it pass through, and what moves it on? | State diagram | `stateDiagram-v2` |
 | What holds what, and how do the tables relate? | ERD or class diagram | `erDiagram`, `classDiagram` |
-| What is built from what, layer by layer? | Layers or contexts as lanes | `flowchart` with `subgraph` |
+| What is built from what, layer by layer? | Layers or contexts as lanes; use a layer stack when boundary crossings are the point | `flowchart` with `subgraph` |
+| Where does one request go, in what order, and where does it branch? | Route map | Not Mermaid: SVG from `scripts/form-figure.py`, as [forms.md](forms.md) says |
+| What runs on what, and what crosses a boundary? | Layer stack | Not Mermaid: the same script, `form: layers` |
+| Who writes each file, and who reads it? | Write-read matrix | Not Mermaid: the same script, `form: matrix` |
 | When, for how long, and what overlaps? | Timeline or Gantt chart | `timeline`, `gantt` |
 | How does a topic divide? | Tree or mind map | `flowchart TB`, `mindmap` |
 | How much, and how does it change? | A chart drawn from the data | `xychart-beta`, or a plot from the data |
@@ -21,6 +24,7 @@ Write the one sentence the reader should see first, then pick the type that show
 
 - The grammar's shapes and lines apply in full to flowcharts of a flow: a pipeline, a request, a user flow. A flowchart of a structure, such as a context map or a screen tree, says `%% grammar: structure` and keeps the rest, as [grammar.md](grammar.md) section 1 says. Other types keep its colours, its legend, its captions and the rule of real names; the lint checks flowcharts only.
 - A table shows many criteria side by side better than a diagram, and a list shows unordered items better.
+- If a three-column table tells the same story as a matrix, prefer the table.
 - A diagram for a slide or a screen belongs to `corthex-uxui`, which picks a diagram from each slide's message.
 
 ## 2. Draw or not
@@ -32,6 +36,7 @@ Write the one sentence the reader should see first, then pick the type that show
 ## 3. A series
 
 - When one picture would hold more than about 15 boxes, make a series: the whole map first, then one lane enlarged, then what changed.
+- To answer different questions about the same system, use one form per question and keep component names consistent across the series.
 - Number the steps of a walk-through in a column beside the picture, with one line of reason for each, such as why a candidate was dropped.
 - Show the comparison that makes a point next to it: for example a search that keeps one candidate beside one that keeps several, to show how one candidate can take a wrong turn.
 - Draw layers as layers. For a concept with levels, such as the layers of a search index, stack one plane per level from top to bottom, keep each node in the same place on every level, and join the same node across levels with dotted lines. A number such as "layer 2" on a box does not show the structure. Mermaid cannot keep a node in place, so draw these as a concept figure ([concept.md](concept.md)).
