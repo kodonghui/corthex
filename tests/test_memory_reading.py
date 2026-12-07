@@ -183,23 +183,42 @@ class MemoryReadingTest(unittest.TestCase):
                     path.unlink()
                 before = {p.name:p.read_bytes() for p in self.folder.iterdir() if p.is_file()}
                 counts = {"primary":0, "backup":0}
+                # The deadline belongs to the operation, not to each read.
+                # Spend 30ms on the first read, whatever else the real disk
+                # and lease take, leaving only 20ms for the blocked phase.
+                current = [0.0]
+                deadline = 0.05
+                blocked_at = []
                 original = Path.read_bytes
+                sleep = time.sleep
+
+                def wait(seconds):
+                    current[0] += seconds
+                    sleep(seconds)
+
                 def read(target):
+                    if target not in (path, backup):
+                        return original(target)
                     kind = "primary" if target == path else "backup"
                     counts[kind] += 1
+                    if kind == "primary" and counts[kind] == 1:
+                        current[0] += 0.03
                     blocked = (phase == kind or
                                phase == "locked-" + kind and counts[kind] >= 2 or
                                phase == "recheck" and kind == "primary" and counts[kind] >= 3)
                     if blocked:
+                        blocked_at.append(current[0])
                         raise PermissionError("made-up sharing failure")
                     return original(target)
                 notices = []
-                deadline = memory_clock.now() + 0.05
-                started = time.perf_counter()
                 with mock.patch.object(files, "_WINDOWS", True), \
-                        mock.patch.object(Path, "read_bytes", read):
+                        mock.patch.object(Path, "read_bytes", read), \
+                        mock.patch.object(memory_clock, "now", side_effect=lambda: current[0]), \
+                        mock.patch.object(time, "sleep", side_effect=wait):
                     with self.assertRaises(PermissionError):
                         reading.read_json(path, lease, deadline, lambda *n:notices.append(n))
-                self.assertLess(time.perf_counter() - started, 0.3)
+                self.assertGreaterEqual(len(blocked_at), 2)
+                self.assertAlmostEqual(blocked_at[0], 0.03)
+                self.assertAlmostEqual(blocked_at[-1], deadline)
                 self.assertEqual({p.name:p.read_bytes() for p in self.folder.iterdir() if p.is_file()}, before)
                 self.assertEqual(notices, [])
