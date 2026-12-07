@@ -50,9 +50,11 @@ Keep the JSON beside the figure. The script computes the placement; no hand-ente
 Examples from one invented search pipeline (using the names in the grammar's worked example):
 [route-request.json](../assets/route-request.json), [layers-runtime.json](../assets/layers-runtime.json), [matrix-files.json](../assets/matrix-files.json).
 
-`python3 '<absolute skill directory>/scripts/form-figure.py' '<spec.json>' --check`
+Resolve the script in the skill, not the working folder. Use absolute paths and prefer an argument array with each path passed separately, without shell interpolation. In a POSIX shell or PowerShell, single-quote every path and encode an embedded single quote as `'\''` (in PowerShell as `''`); if unsure of the encoding, do not run the command. Put options before `--`, which ends option parsing for the spec path. This applies to the script, spec and output paths alike.
 
-`python3 '<absolute skill directory>/scripts/form-figure.py' '<spec.json>' -o '<out.svg>'`
+`python3 '<absolute skill directory>/scripts/form-figure.py' --check -- '<spec.json>'`
+
+`python3 '<absolute skill directory>/scripts/form-figure.py' -o '<out.svg>' -- '<spec.json>'`
 
 ## 5. Checks
 
