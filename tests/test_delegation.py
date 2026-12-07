@@ -225,19 +225,19 @@ class ReadPathBudgetTest(unittest.TestCase):
     BASE = [SKILLS / "corthex" / "SKILL.md", SKILLS / "corthex" / "references" / "principles.md",
             SKILLS / "corthex" / "references" / "stage-contract.md", BUILD / "SKILL.md"]
 
+    STAGE_11 = BASE + [BUILD / "references" / "11-development.md"]
+    STAGE_12 = BASE + [BUILD / "references" / "12-qa.md", BUILD / "references" / "browser-agents.md"]
     GROWN = "the stage %s read path grew: take as many words away, or move text to a file that is read on demand"
 
     def test_stage_11(self):
-        self.assertLessEqual(words(*self.BASE, BUILD / "references" / "11-development.md"), BUDGET_11, self.GROWN % "11")
+        self.assertLessEqual(words(*self.STAGE_11), BUDGET_11, self.GROWN % "11")
 
     def test_stage_12(self):
-        self.assertLessEqual(words(*self.BASE, BUILD / "references" / "12-qa.md", BUILD / "references" / "browser-agents.md"),
-                             BUDGET_12, self.GROWN % "12")
+        self.assertLessEqual(words(*self.STAGE_12), BUDGET_12, self.GROWN % "12")
 
     def test_formal_verification_is_read_on_demand(self):
         reference = BUILD / "references" / "formal-verification.md"
-        default_paths = self.BASE + [BUILD / "references" / path for path in
-                                     ("11-development.md", "12-qa.md", "browser-agents.md")]
+        default_paths = self.STAGE_11 + self.STAGE_12
         self.assertNotIn(reference, default_paths)
         for path in default_paths:
             if path not in (BUILD / "SKILL.md", BUILD / "references" / "11-development.md",

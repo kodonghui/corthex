@@ -1,0 +1,83 @@
+{
+  "form": "route",
+  "title": "One search request",
+  "caption": "Invented example: the graph branch returns to the merge before the top four chunks reach the model.",
+  "stations": [
+    {
+      "id": "question",
+      "label": "Question",
+      "sub": "query",
+      "kind": "term"
+    },
+    {
+      "id": "embed",
+      "label": "Embed question",
+      "sub": "embed()",
+      "kind": "proc"
+    },
+    {
+      "id": "similarity",
+      "label": "Cosine similarity",
+      "sub": "vector index",
+      "kind": "proc"
+    },
+    {
+      "id": "hint",
+      "label": "Names a page?",
+      "sub": "page hint",
+      "kind": "decide"
+    },
+    {
+      "id": "merge",
+      "label": "Merge (assumed)",
+      "sub": "merge()",
+      "kind": "proc",
+      "verified": "assumed"
+    },
+    {
+      "id": "top",
+      "label": "Pick top 4",
+      "sub": "top-k",
+      "kind": "proc",
+      "key": true
+    },
+    {
+      "id": "answer",
+      "label": "Answer",
+      "sub": "model output",
+      "kind": "term"
+    },
+    {
+      "id": "expand",
+      "label": "Expand graph",
+      "sub": "page graph",
+      "kind": "proc"
+    }
+  ],
+  "lines": [
+    {
+      "id": "request",
+      "kind": "main",
+      "label": "No page named",
+      "stations": [
+        "question",
+        "embed",
+        "similarity",
+        "hint",
+        "merge",
+        "top",
+        "answer"
+      ]
+    },
+    {
+      "id": "graph",
+      "kind": "branch",
+      "from": "hint",
+      "to": "merge",
+      "stations": [
+        "expand"
+      ],
+      "label": "Page named"
+    }
+  ]
+}
