@@ -4,7 +4,7 @@
 
 CORTHEX가 어떻게 짜여 있고 왜 그렇게 했는지 설명합니다. 파일 형식은 진입점 스킬의 참고 문서에 한 번만 정의되어 있고, 이 문서는 그 내용을 되풀이하지 않고 링크합니다.
 
-상태: 핵심 `corthex`는 0.19.0, MEMORY 0.2.1은 프로젝트별 확인 목록을 반영하며 출시 결정과 알려진 한계는 MEMORY 작업·시험 계획에서 추적하고 NEXUS는 0.6.0입니다. 기억에는 세션 문맥·로컬 기록·관리 명령이 있으며 모델 정리·회상은 C2 작업입니다. NEXUS에는 로컬 프로젝트 허브와 직접 배포하는 서버가 있습니다. 남은 작업은 [앞으로](#앞으로)에 있습니다.
+상태: 핵심 `corthex`는 0.20.0, MEMORY 0.2.1은 프로젝트별 확인 목록을 반영하며 출시 결정과 알려진 한계는 MEMORY 작업·시험 계획에서 추적하고 NEXUS는 0.6.0입니다. 기억에는 세션 문맥·로컬 기록·관리 명령이 있으며 모델 정리·회상은 C2 작업입니다. NEXUS에는 로컬 프로젝트 허브와 직접 배포하는 서버가 있습니다. 남은 작업은 [앞으로](#앞으로)에 있습니다.
 
 리빌드 v2의 게시 미리 보기는 커밋한 원본 인덱스와 정확한 Git blob을 사용합니다. 게시 명령은 프로젝트 범위의 자격 증명을 사용하며 첫 게시에는 소유자가 기록한 다이제스트가 필요합니다. 기존 hub push와 Actions 자동 전송은 Access 기반 계약을 유지합니다.
 
@@ -34,9 +34,9 @@ CORTHEX가 어떻게 짜여 있고 왜 그렇게 했는지 설명합니다. 파�
 │   │       │   ├── assets/              profile.json과 project.json 예시
 │   │       │   └── scripts/             term-check.py: 한국어 순화어 검사; style-check.py: 한국어 쓰기 경고 검사
 │   │       ├── corthex-diagram/         다이어그램을 시각 문법 하나로 그리고 내보내기 전에 점검
-│   │       │   ├── references/          문법, 그림 고르기, 대상별 Mermaid 버전, 개념 그림
-│   │       │   ├── assets/              hnsw-search.json: 개념 그림 예시
-│   │       │   └── scripts/             diagram-check.py: Mermaid 순서도를 읽기만 하는 린트, concept-figure.py: 개념 그림을 SVG로 그리고 점검
+│   │       │   ├── references/          문법, 그림 고르기, 대상별 Mermaid 버전, 개념·형식 그림
+│   │       │   ├── assets/              hnsw-search.json과 형식 그림 명세 예시 세 개
+│   │       │   └── scripts/             diagram-check.py: Mermaid 순서도를 읽기만 하는 린트, concept-figure.py와 form-figure.py: SVG 그림을 그리고 점검
 │   │       ├── corthex-screen/          07–09단계
 │   │       │   ├── assets/              IBM Carbon의 디자인 토큰 원본 사본과 그 라이선스·source.json, 그 위의 CORTHEX 층
 │   │       │   └── scripts/             tokens.py: 그 바탕을 프로젝트에 복사하고, CSS를 만들고, 토큰 밖 색을 찾음
@@ -98,7 +98,7 @@ Claude Code는 플러그인 매니페스트를 `.claude-plugin/plugin.json`에�
 
 스킬만 담은 플러그인은 고치지 않고 그대로 Claude Code, Codex, OpenAI 플러그인 디렉터리, 다른 Agent Plugins 클라이언트에 갑니다. OpenAI 디렉터리는 훅이 든 플러그인을 받지 않고, Codex는 Claude Code의 `userConfig`를 실행하지 않습니다. 스킬 하나를 따로 쓸 수도 있습니다. 예를 들어 claude.ai에 올려 쓸 수 있습니다.
 
-그래서 핵심 플러그인에는 훅, 명령, 에이전트, MCP 서버, 사용자 설정을 넣지 않습니다. 이런 것이 필요한 기능은 별도 플러그인으로 만들고, `tests/test_manifests.py`가 이 규칙을 검사합니다. 스킬이 자기 `scripts/` 폴더에 스크립트를 두는 것은 Agent Skills 형식이 허용하는 일입니다. 진입점 스킬에는 읽기만 하는 용어 점검이 하나, `corthex-diagram`에는 읽기만 하는 다이어그램 린트와 지정한 경로에 개념 그림을 SVG로 그리는 스크립트가, `corthex-uxui`에는 읽기만 하는 점검이 둘 있고, 에이전트가 다른 명령처럼 실행합니다.
+그래서 핵심 플러그인에는 훅, 명령, 에이전트, MCP 서버, 사용자 설정을 넣지 않습니다. 이런 것이 필요한 기능은 별도 플러그인으로 만들고, `tests/test_manifests.py`가 이 규칙을 검사합니다. 스킬이 자기 `scripts/` 폴더에 스크립트를 두는 것은 Agent Skills 형식이 허용하는 일입니다. 진입점 스킬에는 읽기만 하는 용어 점검이 하나, `corthex-diagram`에는 검사하지 않은 파일을 알리는 읽기 전용 Mermaid 린트와 지정한 경로에만 개념·형식 그림을 SVG로 그리는 스크립트 두 개가, `corthex-uxui`에는 읽기만 하는 점검이 둘 있고, 에이전트가 다른 명령처럼 실행합니다.
 
 ## 스킬
 
@@ -302,7 +302,7 @@ Windows 폴더는 기본 생성 모드로 부모의 권한을 상속합니다. P
 
 | 검사 | 명령 | 범위 |
 | --- | --- | --- |
-| 저장소 검사 | `python -m unittest discover -s tests -v` | 매니페스트와 마켓플레이스, 스킬 형식, 단계 계약, 체크포인트에 답하는 쪽, 작업자 규칙, 검증 런북, 단계가 읽는 글의 양, 기억 훅과 그 스크립트, 허브 스크립트와 페이지와 보내기, `corthex-uxui`의 스크립트(미디어 점검은 FFmpeg가 있으면 만든 영상으로, 페이지 점검과 상호작용 점검은 Chromium 계열 브라우저가 있으면 만든 페이지로), 진입점 스킬의 용어 점검, `corthex-diagram`의 문법과 린트, 개념 그림 스크립트와 HNSW 검색을 실제로 돌려 맞춘 예시, `corthex-study`의 비밀값·자료·게시·예산·기록·표준 용어·주장 태그 규칙, `hub.py`, 설명서 링크와 번역 짝, 비밀값과 개인 정보 |
+| 저장소 검사 | `python -m unittest discover -s tests -v` | 매니페스트와 마켓플레이스, 스킬 형식, 단계 계약, 체크포인트에 답하는 쪽, 작업자 규칙, 검증 런북, 단계가 읽는 글의 양, 기억 훅과 그 스크립트, 허브 스크립트와 페이지와 보내기, `corthex-uxui`의 스크립트(미디어 점검은 FFmpeg가 있으면 만든 영상으로, 페이지 점검과 상호작용 점검은 Chromium 계열 브라우저가 있으면 만든 페이지로), 진입점 스킬의 용어 점검, `corthex-diagram`의 문법과 린트, 개념 그림 스크립트와 HNSW 검색을 실제로 돌려 맞춘 예시, 새 형식 그림 세 가지의 예시와 명세·비공개 정보·배치 검사, `corthex-study`의 비밀값·자료·게시·예산·기록·표준 용어·주장 태그 규칙, `hub.py`, 설명서 링크와 번역 짝, 비밀값과 개인 정보 |
 | Claude Code 검증 | `claude plugin validate --strict .` 다음 플러그인마다 `claude plugin validate --strict plugins/<플러그인>` | 마켓플레이스와 플러그인에 대한 Claude Code 자체 스키마 |
 
 CI는 리뷰 준비가 된 모든 풀 리퀘스트와 `main`에 올라오는 모든 push에서 저장소 검사와 허브 검사를 Linux, Windows, macOS에서, Claude Code 검증을 Linux에서 돌립니다. Windows Python 3.8에서 전체 시험이 작업당 한 시간 제한에 닿아서, 운영체제와 Python 조합마다 저장소 검사를 세 작업으로 나누고 시험을 세 개마다 하나씩 맡깁니다. Linux와 Windows에는 FFmpeg를 설치해 미디어 점검을 만든 영상으로 돌리고, macOS에서는 그 검사를 건너뜁니다. 페이지 점검과 상호작용 점검의 브라우저 시험은 모든 운영체제에서 러너에 있는 Chrome으로 돌리고, 브라우저가 없거나 뜨지 않으면 실패합니다. 기억 훅도 Claude Code와 Codex로 돌립니다. Linux와 macOS에서, 그리고 Windows에서 Git Bash가 있을 때, PowerShell 7만 있을 때, Windows PowerShell 5.1만 있을 때를 로컬 가짜 모델 API로 돌립니다. 초안 풀 리퀘스트는 push마다 결과를 더 빨리 받도록 Linux 작업만 돌립니다. 이때 마지막 작업은 `main`이 요구하는 `all-checks`가 아니라 `linux-checks`로 보고되며, 초안을 리뷰 준비로 바꾸면 전부 돌립니다.
