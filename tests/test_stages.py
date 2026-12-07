@@ -254,6 +254,7 @@ class StageContractTest(unittest.TestCase):
         for key in ("address_as", "language", "records", "ask_before"):
             self.assertIn(key, profile)
         self.assertIsInstance(profile["ask_before"], list)
+        self.assertEqual(profile["device_hosts"], {})
 
 
 class ContractFirstTest(unittest.TestCase):
@@ -478,6 +479,27 @@ class CaseKindsTest(unittest.TestCase):
         self.assertTrue((build / "references" / "device-agents.md").is_file())
         self.assertIn("(references/device-agents.md)", read_text(build / "SKILL.md"))
         self.assertIn("(device-agents.md)", section(self.reference("12-qa"), "## Steps"))
+
+    def test_mobile_qa_owns_on_demand_pool_lifecycle(self):
+        qa = self.reference("12-qa")
+        build = SKILLS / "corthex-build" / "references"
+        device = read_text(build / "device-agents.md")
+        self.assertIn("[on-demand device pool](device-agents.md)", section(qa, "## Steps"))
+        for rule in ("device_hosts.android", "Start one.", "try/finally", "trap",
+                     "check-device-hosts android", "read_device_hosts(path, platforms)",
+                     "Treat any nonzero exit as blocked",
+                     "partially booted device", "measured cores per pair",
+                     "measured memory per pair", "measured disk per pair",
+                     "adb devices -l", "pgrep -af qemu", "xcrun simctl list devices booted",
+                     "xcrun simctl shutdown <UDID>", "ProxyJump", "Expo Go",
+                     "split-tc.py", "one CLI worker per assigned device",
+                     "Your device is <SERIAL>", "120 seconds",
+                     "ordinary test runs never save their test state", "mark it invalid",
+                     "if throughput falls or contention adds blocked cases",
+                     "Use subscription login only, not API keys", "OPENAI_API_KEY",
+                     "Only the coordinator writes the shared test plan"):
+            self.assertIn(rule.lower(), device.lower())
+        self.assertIn("on-demand device pool", read_text(build / "verify-runbook.md"))
 
     def test_research_opens_signed_in_pages_in_an_agent_browser(self):
         judgement = section(read_text(SKILLS / "corthex" / "references" / "principles.md"), "## Judgement")
