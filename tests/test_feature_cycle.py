@@ -59,6 +59,7 @@ class CycleTest(unittest.TestCase):
         self.assertIn("and never `all`, which a requirement names when it holds for every feature", features)
         self.assertIn("`planned`, `in_progress`, `released`, `deferred` and `removed`", features)
         records = section(self.text, "## Records")
+        self.assertIn("Start the stage's next action with the feature key and a colon", records)
         for rule in ("set the stage's record back to `in_progress` with that feature in its next action",
                      "also record each pass with `corthex-record`", "the records of each pass",
                      "With parts, each part's 02 lists that part's features, and each part goes through its own list"):

@@ -38,6 +38,8 @@ codex plugin add corthex@corthex
 
 `corthex-memory` 0.2.0 adds session context and local conversation recording. Recording starts only after you accept the consent and turn it on for a registered project. It captures redacted prompts, final answers and session-end boundaries; tool calls, tool results and files are not recording inputs. C1 makes no model or network calls. Model curation, semantic search and recall are C2 work.
 
+For a feature cycle, session context shows the validated keys of in-progress features in a local Markdown PRD and the stages named in their next actions. It does not include feature names or other document prose; read the PRD for names. If those sources do not identify a stage, it says the stage is unknown.
+
 The memory store is `~/.corthex/corthex-memory/`, or the absolute directory in `CORTHEX_MEMORY_HOME`. Raw recordings use 100 days of retention by default; `retention` changes the period and a later session-start worker applies it. The `on` command creates a missing store. Hooks create none. Missing model keys do not prevent C1 recording; the management skill checks key presence and never asks for a key in chat.
 
 Ask the memory skill to enable or stop recording, show status, exclude folders or entry kinds, change retention, delete all local memory, or repair its store record. Its C1 commands are `on`, `off`, `status`, `leave-out`, `retention`, `purge` and `repair`. It shows a proposal and obtains your yes before a confirmation code is applied. Unverifiable purge metadata is shown as unknown alongside the exact folder. `off` keeps existing memory and retention continues; removing the plugin also keeps the store. Confirmed `purge` deletes only that local folder, while host transcripts and any outside copies remain.
