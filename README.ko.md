@@ -76,7 +76,7 @@ codex plugin add corthex-nexus@corthex        # Codex, corthex를 추가한 뒤
 | `corthex-contract` | 05–06 | DB 스키마와 API 계약을 명세에 맞출 때 |
 | `corthex-screen` | 07–09 | 사이트맵, 화면 상태, 앞 단계 산출물과 대조한 목업, 블라인드 디자인 비교와 승인된 디자인 토큰(IBM Carbon 토큰에서 시작) |
 | `corthex-build` | 10–12 | 작업 분해, 개발, QA. 브라우저·데스크톱·Android 화면을 점검하고 출시 게이트와 출시 후 확인을 거칩니다. 버그는 하나씩 Markdown 파일로 기록합니다 |
-| `corthex-present` | 13 | 발표 대본, 장면표, 슬라이드 |
+| `corthex-present` | 13 | 발표 대본, 장면표, 슬라이드·인터랙티브 HTML·영상 |
 | `corthex-record` | 상시 | 회의록, 결정 로그, 진행 기록, 회고 |
 | `corthex-uxui` | 08·09·13 또는 단독 | 화면·모션·영상의 막연한 디자인 표현을 부품 이름과 숫자로 바꾸고, 결과를 보이기 전에 줄바꿈·대비·터치 크기·번쩍임·음량을 잴 때 |
 | `corthex-study` | 상시 또는 단독 | 학습 질문 하나를 스터디 페이지와 기록으로 남길 때. 내 자료를 읽고, 1차 자료를 확인하고, 코드나 실험을 돌려 보고, 고등학생도 따라올 수 있게 씁니다 |

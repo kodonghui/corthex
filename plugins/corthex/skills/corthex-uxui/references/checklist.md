@@ -62,7 +62,7 @@ The last gate of [video.md](video.md) section 3. Never drop the human gates: the
 
 | Check | Pass | How |
 | --- | --- | --- |
-| Contact sheet | Each scene just after its start, in the middle and at the end, and the frames either side of each cut. No overlap, clipping or font swap; text readable at phone width (360 px) | HyperFrames `snapshot --review`, or frames from FFmpeg on one sheet (below) |
+| Contact sheet | Each scene just after its start, in the middle and at the end, and the frames either side of each cut. No overlap, clipping or font swap; text readable at phone width (360 px) | HyperFrames `snapshot --review` using the pinned local CLI and all three environment settings in [tools.md](tools.md) section 2 (also for the other HyperFrames checks below), or frames from FFmpeg on one sheet (below) |
 | Korean line breaks | No split words or overflow in the scene HTML | page-check with the window at the video's size |
 | Text size and time on screen | At least 28 px at 1080. A line to read holds 0.5 s plus 0.3 s per word; the last line at least 2 s; Korean captions at most 12 characters per second | Against the scene table. HyperFrames `check` warns with `line_unread` and `text_below_floor` |
 | Freezes | Any stretch of more than 3 s without change is an intended hold, written in the scene table | media-check: `freeze`. HyperFrames: `dead_stretch` |

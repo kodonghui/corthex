@@ -226,6 +226,18 @@ class StageDesignTest(unittest.TestCase):
         self.assertEqual(action_responses, set(re.findall(r"API-003#(?:\d{3}|default)", state_lines)))
         self.assertIn("illustrative", template)
 
+    def test_presentation_keeps_rehearsal_backup_and_accessible_narration(self):
+        stage = read_text(SKILLS / "corthex-present/references/13-presentation.md")
+        steps = section(stage, "## Steps")
+        checks = section(stage, "## Checks")
+        self.assertIn("Choose the presentation path", steps)
+        self.assertIn("Record a matching successful run on the rehearsed revision as a local backup", steps)
+        self.assertIn("test playback and switching to it during rehearsal", steps)
+        self.assertIn("Do not use production secrets or customer data", steps)
+        self.assertIn("keep accessible captions", checks)
+        self.assertIn("A live demo has a rehearsed script and a playable backup recording", checks)
+        self.assertIn("never remove captions needed when sound is off", section(stage, "## Presentation files"))
+
 
 if __name__ == "__main__":
     unittest.main()

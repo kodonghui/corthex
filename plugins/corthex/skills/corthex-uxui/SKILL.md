@@ -1,6 +1,6 @@
 ---
 name: corthex-uxui
-description: Craft for screens, motion and video. Use when making or reworking a web or app screen, a landing page, a dashboard or a mockup, when setting the timing and curves of UI motion such as a button, menu or modal, when making a motion graphic or explainer video built as HTML and rendered to MP4, or when deciding what each slide should draw. Also use when deciding or checking how a screen answers the wheel, a drag and the keyboard, such as scrolling, side panels, zoom and pan of diagrams, preview frames and cut text. Turns vague design words into named parts and numbers, and measures line breaks (including Korean), contrast, target size, interaction, flashes and loudness before showing the result. Not for code unrelated to screens or for diagrams inside a document.
+description: Craft for screens, motion and video. Use when making or reworking a web or app screen, a landing page, a dashboard or a mockup, when setting the timing and curves of UI motion such as a button, menu or modal, when making a motion graphic or explainer video built as HTML and rendered to MP4, when making an interactive HTML presentation deck (after stage 13 script approval in a CORTHEX project), or when deciding what each slide should draw. Also use when deciding or checking how a screen answers the wheel, a drag and the keyboard, such as scrolling, side panels, zoom and pan of diagrams, preview frames and cut text. Turns vague design words into named parts and numbers, and measures line breaks (including Korean), contrast, target size, interaction, flashes and loudness before showing the result. Not for code unrelated to screens or for diagrams inside a document.
 license: Apache-2.0
 metadata:
   author: kodonghui
@@ -22,12 +22,14 @@ Turn feeling words, such as "clean" or "make it pop", into the **names and numbe
 | Making or reworking web or app screens, dashboards, landing pages and mockups | Code unrelated to screens: servers, data, builds |
 | Setting the time and curve of UI motion: buttons, menus, modals | Diagrams inside a document, such as Mermaid; use `corthex-diagram` |
 | Making a motion graphic, an explainer or a product video in code | Cutting filmed footage |
-| Deciding what each slide of a talk should draw | |
+| Making an interactive HTML presentation or deciding what each slide should draw | |
 | Requests that come as "something like this", a reference link or capture, or vague design words | |
 
 ## Steps: purpose, references, name it, build, check
 
 ### 1. Purpose
+
+- For a CORTHEX project presentation, follow stage 13 in `corthex-present`: use its script and scene table and obtain its script approval before building the deck or video. This skill adds craft and checks, not a replacement for the stage.
 
 - Write it in one sentence. A screen: "[who] looks at this screen [where] to [do what]". A video: "This video tells [whom] [what]".
 - What to build comes from the request and the project's documents: requirements, user flows, screen definitions. Never add a feature, a screen or copy because a reference has it.
@@ -100,7 +102,7 @@ Measure on a real render before showing anything. Always measure these five wher
 | Names and instructions for motion, camera and transitions; turning them into HTML | [motion-terms.md](references/motion-terms.md) |
 | Time, curves and springs of UI motion, and its continuity; speed, frames and beats of video | [motion-values.md](references/motion-values.md) |
 | The video brief, gates, scene table, same t same frame, sound, output, slides | [video.md](references/video.md) |
-| Engines, libraries, an optional skill for promotional demos, version pinning and licenses | [tools.md](references/tools.md) |
+| Video and presentation engines, libraries, optional promotional demo skill, version pins, licenses, fees, data leaving the device and tools not adopted | [tools.md](references/tools.md) |
 | What each kind of surface does when used, scrolling, zoom and pan, cut text, one shell, mockups to press, the hand walk, the label test | [interaction.md](references/interaction.md) |
 | Every check, and how to run the three scripts | [checklist.md](references/checklist.md) |
 | Sources, where they disagree, and why each default was chosen | [sources.md](references/sources.md) |
