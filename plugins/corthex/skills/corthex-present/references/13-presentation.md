@@ -31,6 +31,7 @@
 Build from the scene table, never the other way round. Each scene becomes one or more slides, steps or video scenes in the table's order; keep its SCENE ID and narration in the speaker notes where the tool supports them.
 
 - While a speaker explains a diagram, show the diagram and key terms, not a second copy of the narrated paragraph; never remove captions needed when sound is off.
+- Use `corthex-diagram` for the diagram: horizontal/right-angle connectors with no crossings, named role stickers, and fixed-position focus frames (one directed arrow and its participants per beat, full map at the end). Check every rendered frame before the rehearsal.
 
 ### Choose the path
 

@@ -43,6 +43,11 @@ Put the three views on one page, by default `docs/07-sitemap/sitemap.html`, with
 A Mermaid flowchart draws the board in GitHub, Notion and most editors:
 
 ```mermaid
+---
+config:
+  flowchart:
+    curve: linear
+---
 flowchart TD
   %% grammar: structure
   SCR001["SCR-001 Home<br/>/ · everyone"] --> SCR002["SCR-002 Order detail<br/>/orders/:id · signed-in customer"]

@@ -75,7 +75,7 @@ Write each slide's one-sentence message first, then pick the one diagram that sh
 | What a user goes through | Customer journey map | Actions, thoughts and feelings at each step |
 | What belongs to what | Hierarchy, issue tree, pyramid | Organisation or menu / a problem broken into causes / the base carries the top, or there is less towards the top |
 | Layers that work together | Layered architecture, house (roof, pillars, foundation) | Technical layers / goal, strategies and foundations |
-| One centre joins many | Hub and spoke | One centre, many connections |
+| One system receives and sends | System context diagram | Aligned senders left, system center, receivers right; use `corthex-diagram` |
 | Value added step by step | Value chain | The order of activities and what each adds |
 | Comparing two or more | Comparison table, Harvey balls, radar chart, before and after | Many criteria / degree in each cell / the shape over 5–8 axes / before and after a change |
 | What to choose | Decision tree, trade-off, 2×2 matrix | Follow conditions down / what two options trade / four cells from two criteria (name both axes) |
@@ -86,6 +86,7 @@ Write each slide's one-sentence message first, then pick the one diagram that sh
 - Use a chart only with real data, and give its source. Without data, write "no data".
 - Instruct like this: "This slide's message is 'only the second of three steps has a person check it'. Three process chevrons, with the accent colour and a 'person checks' mark on the second only."
 - Chart types and slide rules are in [video.md](video.md) section 10.
+- Draw the connector diagram itself with `corthex-diagram`: no curves, diagonals or crossings, role stickers, short above-line labels, and fixed SVG focus beats with a complete recap. Motion easing is a separate rule.
 
 ## 7. What to open first, by task
 

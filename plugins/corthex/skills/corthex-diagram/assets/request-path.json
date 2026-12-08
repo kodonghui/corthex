@@ -3,7 +3,7 @@
   "caption": "An invented service and illustrative read times: 20 ms for a database read and 1 ms for a cache hit. The numbers are assumptions, not a benchmark.",
   "lang": "en",
   "size": {
-    "stage_width": 880,
+    "stage_width": 1000,
     "stage_height": 480,
     "column_width": 340
   },
@@ -14,21 +14,24 @@
       "sub": "one request",
       "kind": "term",
       "x": 0,
-      "y": 50
+      "y": 50,
+      "actor_role": "person"
     },
     {
       "id": "balancer",
       "label": "Load balancer",
       "kind": "proc",
       "x": 26,
-      "y": 50
+      "y": 50,
+      "actor_role": "automatic"
     },
     {
       "id": "app",
       "label": "App server",
       "kind": "proc",
       "x": 54,
-      "y": 50
+      "y": 50,
+      "actor_role": "system"
     },
     {
       "id": "cache",
@@ -36,7 +39,8 @@
       "sub": "memory",
       "kind": "store",
       "x": 100,
-      "y": 0
+      "y": 0,
+      "actor_role": "system"
     },
     {
       "id": "database",
@@ -44,7 +48,8 @@
       "sub": "disk",
       "kind": "store",
       "x": 100,
-      "y": 100
+      "y": 100,
+      "actor_role": "system"
     }
   ],
   "links": [

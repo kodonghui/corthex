@@ -20,7 +20,7 @@ Turn feeling words, such as "clean" or "make it pop", into the **names and numbe
 | Use it | Do not use it |
 | --- | --- |
 | Making or reworking web or app screens, dashboards, landing pages and mockups | Code unrelated to screens: servers, data, builds |
-| Setting the time and curve of UI motion: buttons, menus, modals | Diagrams inside a document, such as Mermaid; use `corthex-diagram` |
+| Setting the time and curve of UI motion: buttons, menus, modals | Connector diagrams inside documents or slides; use `corthex-diagram` for the figure and this skill for its motion and composition |
 | Making a motion graphic, an explainer or a product video in code | Cutting filmed footage |
 | Making an interactive HTML presentation or deciding what each slide should draw | |
 | Requests that come as "something like this", a reference link or capture, or vague design words | |

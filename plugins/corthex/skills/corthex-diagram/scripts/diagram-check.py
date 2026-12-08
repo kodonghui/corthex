@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check Mermaid flowcharts against the corthex-diagram visual grammar.
+"""Check Mermaid flowchart source and SVG connector geometry.
 
 Reads `.mmd` and `.mermaid` files whole, the ```mermaid blocks of other files
 such as Markdown, and standard input for `-`. Prints one summary line per
@@ -7,19 +7,24 @@ flowchart and one line per finding:
 
     <file>:<line>: <rule> <error|warn>: <message>
 
+Reads rendered .svg files as well: connector segments, node bounds and
+estimated text bounds. It is a geometry lint, not an SVG renderer.
 Exit status: 0 when no error was found, 1 when an error was found, 2 when a
 file could not be read. Other diagram types are named and skipped. A flowchart
 with `%% grammar: structure` draws a structure, not a flow: only its syntax,
-Korean line breaks and colours are checked.
+Korean line breaks, colours and routing settings are checked.
 
 It only reads: it changes no file and sends nothing.
 """
 
 import argparse
+import math
 import re
 import sys
+import xml.etree.ElementTree as ET
 
-GRAMMAR_VERSION = "2"
+GRAMMAR_VERSION = "3"
+ORTHOGONAL_CURVES = {"linear", "step", "stepBefore", "stepAfter"}
 
 KINDS = {  # box kind -> Mermaid shapes that draw it
     "term": {"stadium", "terminal", "pill"},
@@ -361,6 +366,59 @@ def tags_of(label):
     return re.findall(r"^\s*\[([^\]]+)\]", label or "")
 
 
+def routing_findings(src, edges):
+    """Source setting only: even linear/step can yield a bad target render."""
+    if not any(e["family"] != "invisible" for e in edges):
+        return []
+    out, global_curves = [], []
+    front = re.match(r"\s*---\s*\n(.*?)\n---\s*\n", src, re.S)
+
+    def values(body):
+        return re.findall(r"""\bcurve["']?\s*:\s*["']?([\w-]+)""", body)
+
+    if front:
+        # The documented YAML block (or inline map) for flowchart config.
+        lines = [re.sub(r"\s*#.*$", "", line) for line in front.group(1).splitlines()]
+        config_indent = None
+        for i, line in enumerate(lines):
+            config = re.match(r"(\s*)config\s*:\s*(.*)$", line)
+            if config:
+                config_indent = len(config[1])
+                for body in re.findall(r"""\bflowchart["']?\s*:\s*\{([^{}]*)\}""", config[2]):
+                    global_curves.extend(values(body))
+                continue
+            if not line.strip():
+                continue
+            if config_indent is not None and len(line)-len(line.lstrip()) <= config_indent:
+                config_indent = None
+            match = re.match(r"(\s*)flowchart\s*:\s*(.*)$", line)
+            if match and config_indent is not None:
+                indent = len(match[1])
+                global_curves.extend(values(match[2]))
+                for item in lines[i+1:]:
+                    if item.strip() and len(item)-len(item.lstrip()) <= indent:
+                        break
+                    global_curves.extend(values(item))
+    for directive in re.finditer(r"%%\{\s*init\s*:(.*?)\}%%", src, re.S):
+        for body in re.findall(r"""\bflowchart["']?\s*:\s*\{([^{}]*)\}""", directive[1]):
+            global_curves.extend(values(body))
+    if not global_curves:
+        out.append((1, "G13", "error", "set flowchart.curve to step, stepBefore, stepAfter or linear; check the rendered SVG"))
+    elif any(curve not in ORTHOGONAL_CURVES for curve in global_curves):
+        out.append((1, "G13", "error", "curved flowchart routing; use a straight or step curve setting"))
+    for no, statement in statements(src[front.end():] if front else src):
+        overrides = []
+        if statement.startswith("linkStyle "):
+            overrides += re.findall(r"\binterpolate\s*:?[ \t]*([\w-]+)", statement)
+        match = re.match(ID + r"\s*@\{(.*)\}\s*$", statement)
+        if match and not re.search(r"\b(?:shape|label)\s*:", match[1]):
+            overrides += values(match[1])
+        if any(curve not in ORTHOGONAL_CURVES for curve in overrides):
+            out.append((no+(src[:front.end()].count("\n") if front else 0), "G13", "error",
+                        "edge overrides the straight/step setting with a curve"))
+    return out
+
+
 def check(src, wrap=None):
     """Return (findings, boxes, lines); each finding is (line, rule, severity, message)."""
     d = parse(src)
@@ -369,6 +427,7 @@ def check(src, wrap=None):
     out = [(no, "G0", "error", msg) for no, msg in d["errors"]]
     out += [(no, "G0", "warn", msg) for no, msg in d["unread"]]
     nodes, classes, edges = d["nodes"], d["classes"], d["edges"]
+    out += routing_findings(src, edges)
     ghosts = {nid for nid in nodes if "ghost" in classes.get(nid, set()) or nid in d["legend"]}
     kind_of = {}
     for nid, node in nodes.items():
@@ -493,6 +552,304 @@ def colour_findings(d):
     return out
 
 
+# SVG checks operate on the actual line coordinates, not Mermaid's source
+# graph or its pre-routing points. Arrowhead triangles, box silhouettes,
+# chart axes and legend decorations are not graph connectors.
+EPS = 0.01
+NUM = r"[-+]?(?:\d*\.\d+|\d+\.?\d*)(?:[eE][-+]?\d+)?"
+
+
+def numbers(value):
+    result = [float(n) for n in re.findall(NUM, value)]
+    if not all(math.isfinite(n) for n in result) or re.sub(NUM + r"|[\s,]", "", value):
+        raise ValueError
+    return result
+
+
+def transform(value):
+    """Translate/scale (including diagonal SVG matrices); no silent rotation."""
+    result = (1., 1., 0., 0.)
+    for name, args in re.findall(r"(\w+)\s*\(([^)]*)\)", value):
+        v = numbers(args)
+        if name == "translate" and len(v) in (1, 2):
+            local = (1, 1, v[0], v[1] if len(v) == 2 else 0)
+        elif name == "scale" and len(v) in (1, 2):
+            local = (v[0], v[-1], 0, 0)
+        elif name == "matrix" and len(v) == 6 and not v[1] and not v[2]:
+            local = (v[0], v[3], v[4], v[5])
+        else:
+            raise ValueError
+        result = compose(result, local)
+    if re.sub(r"\w+\s*\([^)]*\)|[\s,]", "", value):
+        raise ValueError
+    return result
+
+
+def compose(a, b):
+    return (a[0]*b[0], a[1]*b[1], a[2]+a[0]*b[2], a[3]+a[1]*b[3])
+
+
+def point(p, tr):
+    return (p[0]*tr[0]+tr[2], p[1]*tr[1]+tr[3])
+
+
+def path_segments(value):
+    """SVG path commands M/L/H/V/Z, absolute or relative, including repeats.
+
+    Curves, arcs and unsupported syntax are separate findings; never flatten
+    a curve into sample points and mistakenly call it a straight edge.
+    """
+    tokens = re.findall(NUM + r"|[A-Za-z]", value)
+    if re.sub(NUM + r"|[A-Za-z\s,]", "", value):
+        raise ValueError
+    if any(len(t) == 1 and t in "CcSsQqTtAa" for t in tokens):
+        raise CurvedPath
+    i, command, here, start, result = 0, "", (0., 0.), None, []
+    while i < len(tokens):
+        if tokens[i].isalpha():
+            command = tokens[i]
+            i += 1
+        op = command.upper()
+        if op == "Z":
+            if start is None:
+                raise ValueError
+            result.append((here, start))
+            here, command = start, ""
+            continue
+        n = {"M": 2, "L": 2, "H": 1, "V": 1}.get(op)
+        if not n or i+n > len(tokens) or (start is None and op != "M"):
+            raise ValueError
+        v = [float(t) for t in tokens[i:i+n]]
+        if not all(math.isfinite(x) for x in v):
+            raise ValueError
+        i += n
+        rel = command.islower()
+        x, y = here
+        target = ((v[0]+(x if rel else 0), v[1]+(y if rel else 0)) if op in ("M", "L")
+                  else (v[0]+(x if rel else 0), y) if op == "H" else (x, v[0]+(y if rel else 0)))
+        if op == "M":
+            start, command = target, "l" if rel else "L"
+        else:
+            result.append((here, target))
+        here = target
+    return result
+
+
+class CurvedPath(ValueError):
+    pass
+
+
+def axis(a, b):
+    if abs(a[1]-b[1]) <= EPS:
+        return 0
+    if abs(a[0]-b[0]) <= EPS:
+        return 1
+    return None
+
+
+def interval(a, b, i):
+    return sorted((a[i], b[i]))
+
+
+def segments_cross(a, b, c, d):
+    """Axis-aligned intersections, including collinear overlap and T joins."""
+    i, j = axis(a, b), axis(c, d)
+    if i is None or j is None:
+        return False  # the diagonal was already rejected
+    lo, hi = interval(a, b, i)
+    low, high = interval(c, d, j)
+    if i == j:
+        return abs(a[1-i]-c[1-i]) <= EPS and min(hi, high)-max(lo, low) > EPS
+    v, w = c[i], a[j]
+    if lo-EPS <= v <= hi+EPS and low-EPS <= w <= high+EPS:
+        return (lo+EPS < v < hi-EPS or low+EPS < w < high-EPS)
+    return False
+
+
+def through(a, b, rect, pad=0):
+    i = axis(a, b)
+    if i is None:
+        return False
+    lo, hi = interval(a,b,i)
+    # Boundary contact at a port is allowed, traversing a box interior isn't.
+    k = 1-i
+    return (rect[k]-EPS-pad <= a[k] <= rect[k+2]+EPS+pad
+            and min(hi, rect[i+2]+pad)-max(lo, rect[i]-pad) > EPS)
+
+
+def svg_check(source):
+    """Return findings, obstacle count, connector count, fully checked.
+
+    For custom SVG use data-diagram-edge on connectors, data-diagram-box
+    (x1 y1 x2 y2) on nonrectangular node shapes, and
+    data-diagram-decoration on backgrounds, boundaries and legend samples.
+    Plain line/polyline, open stroked paths, rects and text also work.
+    """
+    out, edges, bounds = [], [], []
+    try:
+        root = ET.fromstring(source)
+    except (ET.ParseError, ValueError):
+        return [(1, "R1", "error", "unreadable SVG XML")], 0, 0, False
+    if root.tag.split("}")[-1] != "svg":
+        return [(1, "R1", "error", "not an SVG root")], 0, 0, False
+    complete = True
+    count = 0
+
+    def finding(code, level, msg):
+        out.append((1, code, level, msg))
+
+    def add_box(rect, tr, tag, element_no, is_text=False):
+        a, b = point(rect[:2], tr), point(rect[2:], tr)
+        x, r = sorted((a[0], b[0]))
+        y, bottom = sorted((a[1], b[1]))
+        if r-x > EPS and bottom-y > EPS:
+            bounds.append(((x,y,r,bottom), "{} {}".format(tag, element_no), is_text))
+
+    def walk(el, tr, font, anchor, in_node=False, top=False):
+        nonlocal complete, count
+        tag = el.tag.split("}")[-1]
+        if (tag in ("defs", "marker", "clipPath", "mask", "symbol", "title", "desc", "style",
+                    "metadata", "linearGradient", "radialGradient", "pattern", "filter")
+                or el.get("data-diagram-decoration") == "true"
+                or el.get("data-legend") or el.get("data-step-column") or el.get("data-zone-index") is not None):
+            return
+        count += 1
+        no = count
+        css = dict((k.strip(), v.strip()) for k, v in
+                   (s.split(":", 1) for s in el.get("style", "").split(";") if ":" in s))
+        if css.get("display", el.get("display")) == "none" or css.get("visibility", el.get("visibility")) == "hidden":
+            return
+        try:
+            if "transform" in css:
+                raise ValueError
+            tr = compose(tr, transform(el.get("transform", "")))
+
+            def n(key, default="0"):
+                value = css.get(key, el.get(key, default))
+                parsed = numbers(value[:-2] if value.endswith("px") else value)
+                if len(parsed) != 1:
+                    raise ValueError
+                return parsed[0]
+
+            if tag == "svg" and not top:
+                vb = numbers(el.get("viewBox", ""))
+                x, y = n("x"), n("y")
+                if vb:
+                    if len(vb) != 4 or vb[2] <= 0 or vb[3] <= 0:
+                        raise ValueError
+                    sx, sy = n("width")/vb[2], n("height")/vb[3]
+                    if abs(sx-sy) > EPS:
+                        raise ValueError  # preserveAspectRatio would affect geometry
+                    tr = compose(tr, (sx, sy, x-sx*vb[0], y-sy*vb[1]))
+                else:
+                    tr = compose(tr, (1, 1, x,y))
+            classes = set(el.get("class", "").split())
+            in_node = in_node or "node" in classes
+            if "font-size" in css or el.get("font-size"):
+                font = n("font-size")
+            anchor = css.get("text-anchor", el.get("text-anchor", anchor))
+            marked = el.get("data-diagram-box")
+            if marked:
+                box = numbers(marked)
+                if len(box) != 4:
+                    raise ValueError
+                add_box(box, tr, "text" if tag == "text" else "box", no, tag == "text")
+            explicit_edge = (el.get("data-diagram-edge") == "true" or el.get("data-edge") == "true" or
+                             "flowchart-link" in classes or bool(el.get("marker-end")))
+            open_path = (tag == "path" and not in_node and not marked and
+                         not re.search(r"[Zz]", el.get("d", "")))
+            connector = explicit_edge or (not in_node and not marked and (tag in ("line", "polyline") or open_path))
+            if connector:
+                if tag == "line":
+                    segments = [((n("x1"),n("y1")), (n("x2"),n("y2")))]
+                elif tag == "polyline":
+                    v = numbers(el.get("points",""))
+                    if len(v) < 4 or len(v)%2:
+                        raise ValueError
+                    pts = list(zip(v[::2], v[1::2]))
+                    segments = list(zip(pts, pts[1:]))
+                elif tag == "path":
+                    segments = path_segments(el.get("d", ""))
+                else:
+                    raise ValueError
+                if not segments:
+                    raise ValueError
+                if any(b != c for (_,b),(c,_) in zip(segments,segments[1:])):
+                    finding("R2","error","connector {} has disconnected subpaths; do not hide crossings with gaps".format(no))
+                sw = n("stroke-width", "1") * max(abs(tr[0]),abs(tr[1]))
+                edges.append((no, [(point(a,tr), point(b,tr)) for a,b in segments if a != b], sw))
+            elif not marked and tag in ("rect", "foreignObject"):
+                x,y,w,h = n("x"),n("y"),n("width"),n("height")
+                # Ignore an unmarked rectangle covering the entire drawing,
+                # but not a system box inside it.
+                canvas = numbers(root.get("viewBox",""))
+                if not (tag == "rect" and len(canvas) == 4 and
+                        (x,y,w,h) == tuple(canvas) and tr == (1,1,0,0)):
+                    add_box((x,y,x+w,y+h),tr, "text" if tag == "foreignObject" else "box",no,tag == "foreignObject")
+                if tag == "foreignObject":
+                    return  # the label rectangle is the rendered HTML extent
+            elif not marked and tag in ("circle", "ellipse"):
+                x,y = n("cx"),n("cy")
+                rx,ry = (n("r"),n("r")) if tag == "circle" else (n("rx"),n("ry"))
+                add_box((x-rx,y-ry,x+rx,y+ry),tr,"box",no)
+            elif not marked and tag == "polygon":
+                v = numbers(el.get("points",""))
+                if len(v)<6 or len(v)%2:
+                    raise ValueError
+                if not explicit_edge:
+                    add_box((min(v[::2]),min(v[1::2]),max(v[::2]),max(v[1::2])),tr,"box",no)
+            elif tag == "text":
+                if list(el):  # multi-span layout needs a renderer's text bounds
+                    if not marked:
+                        raise ValueError
+                    return
+                value = el.text or ""
+                x,y = n("x"),n("y")
+                width = sum(font*(1 if CJK_RE.match(ch) else .28 if ch == " " else .56) for ch in value)
+                if anchor in ("middle","end"):
+                    x -= width*(.5 if anchor == "middle" else 1)
+                if not marked:
+                    add_box((x,y-font,x+width,y+font*.22),tr,"text",no,True)
+            elif not marked and tag in ("path", "use", "image"):
+                # A solid SVG path could be a node outline; do not claim its
+                # bounds were checked without known geometry.
+                raise ValueError
+            elif tag not in ("svg", "g", "a", "rect", "text", "path", "polygon", "circle", "ellipse"):
+                raise ValueError
+            for child in el:
+                walk(child,tr,font,anchor,in_node)
+        except CurvedPath:
+            finding("R2","error","connector {} uses a curve or arc".format(no))
+        except (ValueError, OverflowError):
+            complete = False
+            finding("R1","warn","geometry of {} {} not checked; use supported fixed SVG or measure the rendered bounds".format(tag,no))
+
+    walk(root,(1,1,0,0),16,"start",top=True)
+    checked_segments = []
+    for no, segments, sw in edges:
+        terminals = {segments[0][0], segments[-1][1]} if segments else set()
+        for index,(a,b) in enumerate(segments):
+            if axis(a,b) is None:
+                finding("R2","error","connector {} contains a diagonal segment".format(no))
+                continue
+            for rect, name, is_text in bounds:
+                if through(a,b,rect,max(1,sw/2) if is_text else 0):
+                    finding("R3","error","connector {} crosses {}".format(no,name))
+            for c,d,other,other_index,other_terminals in checked_segments:
+                # Two bends touching are not a junction. Adjacent segments
+                # of one edge may of course share the point at the turn.
+                shared = {a,b} & {c,d}
+                touch = bool(shared - (terminals & other_terminals)) and not (
+                    no == other and abs(index-other_index) == 1)
+                if segments_cross(a,b,c,d) or touch:
+                    finding("R4","error","connector {} crosses or overlaps connector {}".format(no,other))
+            checked_segments.append((a,b,no,index,terminals))
+    if not edges and not any(rule == "R2" for _, rule, _, _ in out):
+        complete = False
+        finding("R1","warn","no connectors were checked")
+    return out,len(bounds),len(edges),complete
+
+
 def kind_name(src):
     body = re.sub(r"\A\s*---\s*\n.*?\n---\s*\n", "", src, flags=re.S)
     for line in body.splitlines():
@@ -516,11 +873,11 @@ def main(argv=None):
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     parser = argparse.ArgumentParser(
-        description="Check Mermaid flowcharts against the corthex-diagram visual grammar.")
-    parser.add_argument("files", nargs="+", help=".mmd or .mermaid files, files with ```mermaid blocks, or - for standard input")
+        description="Check Mermaid flowcharts and rendered SVG against the corthex-diagram visual grammar.")
+    parser.add_argument("files", nargs="+", help=".svg, .mmd or .mermaid files, files with ```mermaid blocks, or - for standard input")
     parser.add_argument("--wrap", type=int, help="width in px at which the target breaks Korean label lines (default {})".format(WRAP_DEFAULT))
     parser.add_argument("--require-check", action="store_true",
-                        help="fail if any file has no checked flowchart or contains an unchecked diagram")
+                        help="fail if any file has no checked diagram or contains unchecked geometry")
     parser.add_argument("--version", action="version", version="diagram-check, grammar version " + GRAMMAR_VERSION)
     args = parser.parse_args(argv)
     status = checked = 0
@@ -532,7 +889,14 @@ def main(argv=None):
             status = 2
             continue
         if path.lower().endswith(".svg"):
-            print("{}: not checked: an SVG figure; check its spec with form-figure.py --check, concept-figure.py --check or stepped-figure.py --check".format(path))
+            findings, boxes, lines, complete = svg_check(text)
+            print("{}: {} obstacle bounds, {} connectors, {} findings (SVG geometry; unmeasured text bounds are estimates)".format(
+                path, boxes, lines, len(findings)))
+            for no, rule, severity, message in findings:
+                print("{}:{}: {} {}: {}".format(path, no, rule, severity, message))
+                if severity == "error" and status == 0:
+                    status = 1
+            checked += int(complete)
             continue
         blocks = read_blocks(path, text)
         if not blocks:

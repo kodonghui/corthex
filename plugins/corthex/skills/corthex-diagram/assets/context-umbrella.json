@@ -1,0 +1,36 @@
+{
+  "form": "context",
+  "lang": "ko",
+  "title": "우산 대여 흐름",
+  "caption": "대여소는 이용자의 신청과 보관함의 반납 기록을 연결하고 재고를 관리한다.",
+  "summary": "대여부터 반납까지, 우산 재고를 한곳에서 관리",
+  "system": {
+    "label": "우산 대여소",
+    "sub": "공유 우산 관리",
+    "steps": [
+      {"id": "apply", "label": "대여 접수", "role": "system"},
+      {"id": "check", "label": "재고 갱신", "role": "automatic"},
+      {"id": "supply", "label": "수요 예측", "role": "ai"},
+      {"id": "approve", "label": "보충 승인", "role": "person"}
+    ]
+  },
+  "actors": [
+    {"id": "borrower", "label": "이용자", "sub": "우산 대여와 반납", "role": "person", "side": "in", "row": 1},
+    {"id": "weather", "label": "기상 정보", "sub": "지역별 강수 확률", "role": "system", "side": "in", "row": 2},
+    {"id": "inspector", "label": "시설 관리인", "sub": "우산 상태 점검", "role": "person", "side": "in", "row": 3},
+    {"id": "locker", "label": "우산 보관함", "sub": "잠금과 반납 감지", "role": "automatic", "side": "out", "row": 1},
+    {"id": "model", "label": "예측 모델", "sub": "시간대별 수요 계산", "role": "ai", "side": "out", "row": 2},
+    {"id": "supplier", "label": "배치 담당자", "sub": "부족한 우산 보충", "role": "person", "side": "out", "row": 3}
+  ],
+  "flows": [
+    {"id": "request", "actor": "borrower", "direction": "in", "label": "대여 신청", "step": "apply", "note": "이용자가 대여를 신청하면 보관함을 찾아준다"},
+    {"id": "unlock", "actor": "locker", "direction": "out", "label": "잠금 해제", "step": "apply", "note": "대여소가 보관함에 잠금 해제를 요청한다"},
+    {"id": "return", "actor": "locker", "direction": "in", "label": "반납 기록", "step": "check", "note": "반납 기록을 받아 남은 우산 수를 갱신한다"},
+    {"id": "receipt", "actor": "borrower", "direction": "out", "label": "대여 내역", "step": "apply", "note": "이용자는 대여와 반납 내역을 확인한다"},
+    {"id": "rain", "actor": "weather", "direction": "in", "label": "날씨 정보", "step": "supply"},
+    {"id": "predict", "actor": "model", "direction": "out", "label": "수요 분석 요청", "step": "supply"},
+    {"id": "prediction", "actor": "model", "direction": "in", "label": "예상 대여량", "step": "supply"},
+    {"id": "inspect", "actor": "inspector", "direction": "in", "label": "점검 결과", "step": "approve"},
+    {"id": "restock", "actor": "supplier", "direction": "out", "label": "보충 요청", "step": "approve", "async": true}
+  ]
+}
