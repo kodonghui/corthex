@@ -4,7 +4,7 @@ description: Entry point for CORTHEX project work. Use at the start of multi-ste
 license: Apache-2.0
 metadata:
   author: kodonghui
-  version: "0.23.1"
+  version: "0.24.0"
 ---
 
 # CORTHEX
@@ -71,8 +71,9 @@ When the work needs a desktop app, or a web page that the web search and fetch t
 | 10 WBS · 11 Development · 12 QA | `corthex-build` |
 | 13 Presentation | `corthex-present` |
 | Meetings, decisions and progress records, at any stage | `corthex-record` |
-| The craft of screens, motion and video, with its checks: in stages 08, 09 and 13, or on its own | `corthex-uxui` |
-| Study documents that teach one learning question in depth, at any stage or on its own | `corthex-study` |
+| Web/app and approved deck screens, UI motion/checks (08, 09, 13 or standalone) | `corthex-uxui` |
+| Video or MP4 production, at any stage or on its own | `corthex-video` |
+| Study documents on one learning question, at any stage or on its own | `corthex-study` |
 | Diagrams that explain a flow, a structure, a comparison or a change, at any stage or on its own | `corthex-diagram` |
 
 Every stage follows the six-slot [contract](references/stage-contract.md): inputs, outputs, human view, sync, human checkpoints and trace IDs. A project may skip stages or start in the middle; say which inputs are then missing. This does not hold for a feature change or a bug fix once a stage's checkpoint has been passed: follow section 5.

@@ -1,10 +1,10 @@
 ---
 name: corthex-diagram
-description: Diagrams that explain a flow, a structure, a comparison or a change, drawn in one visual grammar and checked before they go out. Use whenever a reply, a document, a record, a study page or a pull request explains how something flows, what holds what, how a state changes, how an index, data structure or algorithm works inside, or what changed, and when the user asks for a flowchart, a pipeline, a sequence, an architecture or a before-and-after picture. Draws Mermaid first so GitHub and Notion show the source, and fixed-position SVG for layers and step-by-step walks, and checks both before showing them. Not for screens, motion or slides.
+description: "Use when a reply, document, record, study page or pull request explains a flow, structure, comparison, state change, algorithm or mechanism with a diagram, using one visual grammar and checks for Mermaid or fixed-position SVG. Not for web/app screens or UI motion (corthex-uxui), slide content or presentation decisions (corthex-present), or video and MP4 production (corthex-video)."
 license: Apache-2.0
 metadata:
   author: kodonghui
-  version: "0.23.1"
+  version: "0.24.0"
 ---
 
 # Diagrams
@@ -21,7 +21,7 @@ A diagram earns its place when it shows a mechanism faster than text. This skill
 | How something flows: a pipeline, a request, a user flow, a build or a release | A one-sentence answer, one number or a small edit |
 | What holds what: an architecture, contexts, a schema, a folder tree; forms such as a layer stack or a write-read matrix | A list with no order or relation; use a list |
 | Who sends what to whom and when, and how a state changes | Many criteria compared side by side; use a table |
-| What changed: before and after a pull request, a design or a decision | Screens, motion and slides; use `corthex-uxui` |
+| What changed: before and after a pull request, a design or a decision | Screens and UI motion: `corthex-uxui`; slide visuals: `corthex-present`; video: `corthex-video` |
 | How something works inside, layer by layer or step by step: a search index, a data structure, an algorithm | Numbers and how they change; draw a chart from the data |
 | How a system grows or how one request travels, with boxes that appear step by step: a stepped figure | |
 

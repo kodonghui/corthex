@@ -1,4 +1,4 @@
-"""Checks the corthex-uxui skill's scripts: media-check.py on made-up clips, page-check.js as text and on a made-up page, interaction-check.py on made-up pages."""
+"""Checks the corthex-video media-check.py on synthetic clips, and corthex-uxui page/interaction checks as text and on made-up pages."""
 
 import ast
 import http.server
@@ -20,11 +20,13 @@ from unittest import mock
 from _common import PLUGINS, read_text
 
 SKILL = PLUGINS / "corthex" / "skills" / "corthex-uxui"
-MEDIA = SKILL / "scripts" / "media-check.py"
+VIDEO = SKILL.parent / "corthex-video"
+MEDIA = VIDEO / "scripts" / "media-check.py"
 PAGE = SKILL / "scripts" / "page-check.js"
 INTERACTION = SKILL / "scripts" / "interaction-check.py"
 PAGES = Path(__file__).resolve().parent / "fixtures" / "uxui"
 CHECKLIST = SKILL / "references" / "checklist.md"
+VIDEO_CHECKLIST = VIDEO / "references" / "checklist.md"
 FFMPEG, FFPROBE = shutil.which("ffmpeg"), shutil.which("ffprobe")
 WHITE, BLACK, RED, GREY = (255, 255, 255), (0, 0, 0), (255, 0, 0), (127, 127, 127)
 # What page-check.js must never call: anything that sends data or changes the page it measures.
@@ -73,9 +75,9 @@ def reported(text):
     return set(re.findall(r"""\.add\(\s*[^,\n]+,\s*"([a-z][a-z-]*)\"""", text))
 
 
-def documented(heading):
+def documented(heading, checklist=CHECKLIST):
     """The check names that checklist.md lists under one script's heading."""
-    text = read_text(CHECKLIST)
+    text = read_text(checklist)
     start = text.index(heading)
     end = text.find("\n### ", start + len(heading))
     part = text[start:] if end == -1 else text[start:end]
@@ -139,11 +141,11 @@ class ScriptTextTest(unittest.TestCase):
 
     def test_check_names_are_documented(self):
         self.assertEqual(emitted(read_text(PAGE)), documented("### page-check.js"))
-        self.assertEqual(emitted(read_text(MEDIA)), documented("### media-check.py"))
+        self.assertEqual(emitted(read_text(MEDIA)), documented("### media-check.py", VIDEO_CHECKLIST))
         self.assertEqual(reported(read_text(INTERACTION)), documented("### interaction-check.py"))
 
     def test_loudness_targets_are_documented(self):
-        text = read_text(CHECKLIST)
+        text = read_text(VIDEO_CHECKLIST)
         table = text[text.index("## 4. Loudness"):text.index("## 5.")]
         rows = [line.split("|")[2] for line in table.splitlines() if line.startswith("|")][2:]
         self.assertEqual(sorted(re.search(r"`([a-z-]+)`", row).group(1) for row in rows), sorted(load_media_check().TARGETS))

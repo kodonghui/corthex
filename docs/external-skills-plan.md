@@ -10,6 +10,8 @@ A table that decides how each of 33 outside skills and tools comes into CORTHEX,
 - **Changed since first written:** the results of the three separate studies (wireflow-review, Floorplan, REA; sections 2.7, 3.1, 3.4 and 4.3 to 4.5), the source check rule (section 3) and the state of the new pull request candidates (section 6) were added.
 - **Marks:** a sentence without [estimate] was confirmed in a source text or in command output. A reading of a legal clause is marked [reading] and is not legal advice.
 
+> **Superseding decision (2026-12-09 KST, core 0.24.0):** For video production, the [video skill](../plugins/corthex/skills/corthex-video/SKILL.md) supersedes the presentation/video tool decision below from 2026-12-06. After agreement on the storyboard and scene document, produce from generated images, footage and actual recordings; code composes exact copy, numbers, captions and timing over approved media or explicitly approved informational diagrams. HyperFrames is a composition option, not the default scene generator. The [presentation skill](../plugins/corthex/skills/corthex-present/SKILL.md) owns the overall talk and deck format; `corthex-uxui` owns screen implementation and UI motion. The original table below records the historical decision.
+
 ## 1. Conclusion
 
 - **Nothing is forked and merged (b).** The core plugin holds skill text and Python standard library scripts only, so a tool written for Node cannot be merged into it. A fork also brings the cost of following its origin. What the candidates offered was rules and procedures, and those can be rewritten in our own words.
@@ -532,7 +534,7 @@ These are not made into pull requests now; each starts after the work before it 
 **This repository**
 
 - [Starting conversation reference](../plugins/corthex/skills/corthex/references/starting-conversation.md), [stage 01 reference](../plugins/corthex/skills/corthex-discover/references/01-domain.md)
-- [corthex-uxui tool table](../plugins/corthex/skills/corthex-uxui/references/tools.md), [video reference](../plugins/corthex/skills/corthex-uxui/references/video.md), [checklist](../plugins/corthex/skills/corthex-uxui/references/checklist.md), [page check script](../plugins/corthex/skills/corthex-uxui/scripts/page-check.js)
+- [corthex-uxui tool table](../plugins/corthex/skills/corthex-uxui/references/tools.md), [video workflow](../plugins/corthex/skills/corthex-video/references/workflow.md), [video composition tools](../plugins/corthex/skills/corthex-video/references/compose.md), [video checklist](../plugins/corthex/skills/corthex-video/references/checklist.md), [deck tools](../plugins/corthex/skills/corthex-present/references/deck-tools.md), [checklist](../plugins/corthex/skills/corthex-uxui/references/checklist.md), [page check script](../plugins/corthex/skills/corthex-uxui/scripts/page-check.js)
 - [Stage 09 mockup reference](../plugins/corthex/skills/corthex-screen/references/09-mockup.md), [stage 08 screen states reference](../plugins/corthex/skills/corthex-screen/references/08-screen-states.md)
 - [Stage 12 QA reference](../plugins/corthex/skills/corthex-build/references/12-qa.md), [device agents reference](../plugins/corthex/skills/corthex-build/references/device-agents.md)
 - [Diagram targets reference](../plugins/corthex/skills/corthex-diagram/references/targets.md), [stage 13 presentation reference](../plugins/corthex/skills/corthex-present/references/13-presentation.md), [computer and web reference](../plugins/corthex/skills/corthex/references/computer-and-web.md)

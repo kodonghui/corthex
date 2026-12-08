@@ -26,7 +26,7 @@ Write the one sentence the reader should see first, then pick the type that show
 - The grammar's shapes and lines apply in full to flowcharts of a flow: a pipeline, a request, a user flow. A flowchart of a structure, such as a context map or a screen tree, says `%% grammar: structure` and keeps the rest, as [grammar.md](grammar.md) section 1 says. Other types keep its colours, its legend, its captions and the rule of real names; the lint checks flowcharts only.
 - A table shows many criteria side by side better than a diagram, and a list shows unordered items better.
 - If a three-column table tells the same story as a matrix, prefer the table.
-- A diagram for a slide or a screen belongs to `corthex-uxui`, which picks a diagram from each slide's message.
+- For a slide, `corthex-present` picks a diagram from the approved slide message; for screen implementation and UI motion use `corthex-uxui`; for a timed video use `corthex-video`, with its rules for exact sourced overlays and the explicitly approved code-scene exception.
 - For an algorithm walking over points, choose a concept figure; for a system gaining or changing boxes over time, choose a stepped figure.
 
 ## 2. Draw or not

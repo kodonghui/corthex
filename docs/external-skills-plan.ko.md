@@ -10,6 +10,8 @@
 - **고친 내용:** 처음 쓴 뒤에 별도 조사 셋(wireflow-review, Floorplan, REA)의 결과(2.7절, 3.1절, 3.4절, 4.3~4.5절), 출처 확인 규칙(3절), 새 PR 후보의 진행 상태(6절)를 더했어요.
 - **표기:** [추정]이 없는 문장은 원문이나 명령 출력에서 확인한 것이에요. 법 조항의 풀이는 [해석]으로 표시했고 법률 자문이 아니에요.
 
+> **대체 결정 (2026-12-09 KST, core 0.24.0):** 아래 2026-12-06 발표·영상 도구 결정은 영상 제작에 대해서는 새 [영상 스킬](../plugins/corthex/skills/corthex-video/SKILL.md)이 대체합니다. 콘티·장면 문서 합의 후 생성 이미지·촬영·실제 화면 녹화를 바탕으로 제작하고, 코드는 승인된 원본 위의 글자·숫자·자막·타이밍 합성 및 승인받은 정보 도식에만 씁니다. HyperFrames는 합성 선택지이며 기본 장면 생성 도구가 아닙니다. 발표 전체와 덱 형식 선택은 [발표 스킬](../plugins/corthex/skills/corthex-present/SKILL.md), 화면 구현·UI 모션은 `corthex-uxui`의 역할입니다. 아래 표는 당시 판단을 기록한 것입니다.
+
 ## 1. 결론
 
 - **포크해서 합치기(b)는 하나도 없어요.** 핵심 플러그인은 스킬 문서와 Python 표준 라이브러리 스크립트만 담기 때문에 Node로 만든 도구를 합칠 수 없어요. 포크는 원본을 계속 따라가야 하는 비용도 만들어요. 후보들에서 필요한 것은 규칙과 절차였고, 그것은 우리 문장으로 다시 쓰면 돼요.
@@ -532,7 +534,7 @@ CORTHEX 밖의 일(글, 사업 판단)에 원본을 쓰고 싶으면 개인 기�
 **우리 저장소**
 
 - [시작 대화 참조 문서](../plugins/corthex/skills/corthex/references/starting-conversation.md), [01단계 참조 문서](../plugins/corthex/skills/corthex-discover/references/01-domain.md)
-- [corthex-uxui 도구 표](../plugins/corthex/skills/corthex-uxui/references/tools.md), [영상 참조 문서](../plugins/corthex/skills/corthex-uxui/references/video.md), [검사 목록](../plugins/corthex/skills/corthex-uxui/references/checklist.md), [페이지 검사 스크립트](../plugins/corthex/skills/corthex-uxui/scripts/page-check.js)
+- [corthex-uxui 도구 표](../plugins/corthex/skills/corthex-uxui/references/tools.md), [영상 제작 절차](../plugins/corthex/skills/corthex-video/references/workflow.md), [영상 합성 도구](../plugins/corthex/skills/corthex-video/references/compose.md), [영상 검사 목록](../plugins/corthex/skills/corthex-video/references/checklist.md), [덱 도구](../plugins/corthex/skills/corthex-present/references/deck-tools.md), [검사 목록](../plugins/corthex/skills/corthex-uxui/references/checklist.md), [페이지 검사 스크립트](../plugins/corthex/skills/corthex-uxui/scripts/page-check.js)
 - [09단계 목업 참조 문서](../plugins/corthex/skills/corthex-screen/references/09-mockup.md), [08단계 화면 상태 참조 문서](../plugins/corthex/skills/corthex-screen/references/08-screen-states.md)
 - [12단계 QA 참조 문서](../plugins/corthex/skills/corthex-build/references/12-qa.md), [기기 에이전트 참조 문서](../plugins/corthex/skills/corthex-build/references/device-agents.md)
 - [도식 대상 참조 문서](../plugins/corthex/skills/corthex-diagram/references/targets.md), [13단계 발표 참조 문서](../plugins/corthex/skills/corthex-present/references/13-presentation.md), [컴퓨터와 웹 조작 참조 문서](../plugins/corthex/skills/corthex/references/computer-and-web.md)
