@@ -24,13 +24,13 @@ Before the page goes out:
 The record makes the study document findable later. Write it where the profile's `records.study` points, else `records.hub`, else ask once. Keep one row per study document, and reuse the row for the same question.
 
 - Attach the page as a standalone HTML file. When the host wraps the published page in its own document, add what the wrapper adds: `<!doctype html>`, `<meta charset="utf-8">`, the viewport tag and the host's base styles. Open the file in a browser before attaching it.
-- After each content change, update last changed and what changed, and uncheck read where the record has a read mark. Formatting fixes or moves alone are not a new version.
+- After each content change, update what changed and uncheck read where the record has a read mark; for non-Notion records, also update last changed. Formatting fixes or moves alone are not a new version. In Notion, last changed is the row-write timestamp, not the version marker.
 - If a write fails, tell the user that the record is missing and what is needed to write it.
 
 ### Notion
 
 - Read the database's schema before writing, and use its properties as they are. Do not add or rename properties without asking.
-- Common properties: title, date, last changed (with the time), what changed, a one-line summary, a one-line lesson, tags, the related project and a read checkbox. Fill them from the page, in the document's language.
+- Common properties: title, date, last changed (with the time), what changed, a one-line summary, a one-line lesson, tags, the related project and a read checkbox. Fill them from the page, in the document's language. Follow the last changed datetime rule in `corthex-record` (Records in Notion) on every row write, including formatting-only writes.
 - The body mirrors the page in native blocks and in the page's order: a callout that links the published page, the summary, each section with its tables as inline databases in their place, as `corthex-record` makes them, formulas as equation blocks, figures as uploaded images at twice their size, flows as Mermaid code blocks, code as code blocks, the source list and the study log in toggles, and the check question in a callout.
 - Upload the standalone HTML file and embed it in a toggle at the end, named for the original, so that the page itself stays with the record.
 - Escape `~` and `*` that should stay literal, write math only in equation blocks, and use backticks for code.

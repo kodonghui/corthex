@@ -4,7 +4,7 @@ description: CORTHEX records at any stage. Use when turning meeting notes, a rec
 license: Apache-2.0
 metadata:
   author: kodonghui
-  version: "0.23.0"
+  version: "0.23.1"
 ---
 
 # Records
@@ -34,6 +34,8 @@ Records let a later session, or another person, pick up the work without asking 
 ## Records in Notion
 
 Use one records database per project, one row per record: minutes, decisions, progress, retrospectives, research and reading copies. Its properties are title, kind, stage, status (draft, under discussion, confirmed or replaced), related IDs, source (the repository path), last changed and what changed.
+
+On every row creation or update, set any existing last changed date property to the time of the write, as a datetime with an explicit UTC offset (for example, `2026-01-05T14:20:00+09:00`). Use the profile's or project's time zone, or the user's stated time zone if neither specifies one; ask once if unknown, never assume the host's time zone. With the Notion MCP, set that property's `is_datetime` flag to 1, never a date alone. Apply the same rule to item and stage databases that have such a date property; leave the automatic `Last edited time` to Notion and do not add a custom property just for this rule.
 
 Items followed across several records, such as decisions (DEC) and action items, have their own databases: one row per item, related to the records they came from. Stage items keep their stage databases, including stages 02 to 04 in `corthex-define`.
 
