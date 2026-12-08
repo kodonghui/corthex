@@ -14,6 +14,8 @@ Use the flowchart grammar in [grammar.md](grammar.md) for pipelines and the flow
 | What does it hold? An array, table rows with pointers, a tree of pages | Boxes drawn by hand | Section 6 |
 | How much, and how does it change? | A chart drawn from the data | Not a concept figure |
 
+For a system explanation in which boxes appear, change or disappear across steps, use a [stepped figure](stepped.md).
+
 ## 2. What makes a concept figure teach
 
 These rules come from the maintainer's retrospective of 2026-11-19, where HNSW was learned from pictures.
@@ -32,6 +34,8 @@ These rules come from the maintainer's retrospective of 2026-11-19, where HNSW w
 ## 3. The script
 
 `scripts/concept-figure.py` reads a JSON spec, checks it, and writes SVG. Standard library only, Python 3.8 or later. It writes only the path given with `-o`, or standard output.
+
+Before writing, the SVG generators reject symbolic links and reparse points in the output path, including directory components and derived numbered names. Use a verified, non-linked output directory; do not blindly follow an unexpected link. They write each SVG to an exclusive temporary sibling, then replace its destination without opening that destination for writing, and remove the temporary file. A series can still be incomplete on a write error.
 
 ```text
 python3 '<skill>/scripts/concept-figure.py' --check -- '<spec.json>'

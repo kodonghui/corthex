@@ -70,6 +70,14 @@ class CoverageTest(unittest.TestCase):
         expected, observed = inventories()
         self.assertIn("missing input: 10-wbs", coverage.compare(expected, observed, True)[1])
 
+    def test_source_receipts_must_match_exactly(self):
+        expected, observed = inventories()
+        observed["sources"]["02-prd"]["note"] = "checked again"
+        self.assertIn("input evidence differs or is stale: 02-prd", coverage.compare(expected, observed)[1])
+        del observed["sources"]["02-prd"]["note"]
+        observed["notes"] = "checked again"
+        self.assertEqual(coverage.compare(expected, observed)[1], [])
+
     def test_explicit_skip_is_not_a_missing_or_unapproved_input(self):
         expected, observed = inventories()
         skipped = {"status": "skipped", "reason": "project uses no database"}
@@ -85,6 +93,15 @@ class CoverageTest(unittest.TestCase):
         observed["rows"].append({"key": "unrequested", "result": "pass", "evidence": "capture"})
         self.assertEqual(coverage.compare(expected, observed)[1],
                          ["not passed: 'VIEW-01:amount'", "unexpected coverage: 'unrequested'"])
+
+    def test_missing_evidence_does_not_mask_failed_result_or_applicability(self):
+        expected, observed = inventories()
+        observed["rows"][0].update(result="fail", evidence="")
+        observed["rows"][2].update(result="pass", evidence="")
+        counts, issues = coverage.compare(expected, observed)
+        self.assertEqual(issues, ["no evidence: 'VIEW-01:amount'", "not passed: 'VIEW-01:amount'",
+                                  "no evidence: 'VIEW-01#empty'", "applicability differs: 'VIEW-01#empty'"])
+        self.assertEqual(counts["field"], [0, 1])
 
     def test_all_not_applicable_is_not_screen_coverage(self):
         expected, observed = inventories()
@@ -207,6 +224,8 @@ class StageDesignTest(unittest.TestCase):
         self.assertEqual(vote["tags"], candidates[vote["chosen"]]["tags"])
         self.assertEqual(len(vote["tags"]), len(set(vote["tags"])))
         self.assertTrue(schema["properties"]["rejected"]["uniqueItems"])
+        self.assertIn("The ballot schema is for actual choices only", text)
+        self.assertIn("comparison record, not `taste-log.jsonl`", text)
 
     def test_stage_09_does_not_replace_token_source_or_approval(self):
         stage = read_text(SCREEN / "references/09-mockup.md")
@@ -216,6 +235,7 @@ class StageDesignTest(unittest.TestCase):
         self.assertIn("at most three finalists", stage)
         self.assertIn("one pair where only one method or design axis changes", stage)
         self.assertIn("Never update a project with approved tokens", stage)
+        self.assertIn("scripts/interaction-check.py", section(stage, "## Steps"))
 
     def test_screen_example_maps_all_action_responses(self):
         stage = read_text(SCREEN / "references/08-screen-states.md")

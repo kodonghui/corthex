@@ -26,11 +26,22 @@ A bounded context is a boundary drawn around its aggregates, commands and events
 - At the top of each column, a legend frame and a scope note: the user's purpose in their own words, what is in, what is out, the inputs and the way of working.
 - One frame per step, titled with the step, such as "Step 1-b Timeline". Each step starts as a copy of the previous step's frame, placed below it. The earlier frames stay as they were, so the board shows how the model grew.
 - In draft and correct, the AI makes the copy, so the copy's items are the AI's and it may tidy and merge them there.
-- Inside a frame, time runs from left to right, with one lane per flow. Each lane starts with a one-line story, in plain words, of what happens in it.
+- In steps 1-b through 7, time runs from left to right, with one lane per flow. Each lane starts with a one-line story, in plain words, of what happens in it.
 - Each frame has a short term memo that explains, in plain words, the terms it uses for the first time, such as "aggregate" or a name from the product. People who are new to event storming or to the product read the board through these.
 - A checkpoint is a box at the bottom of its frame, with the numbered questions and the recommended answers. When the user answers, write the answer and the date in it and mark it passed.
 - When the work starts over from Step 0, the new column goes beside the old one, and the old frames stay as material.
-- Step 8 adds the context map: one box per context, with arrows between them. Step 9 adds context tables at the depth set by the context's type.
+- Step 7-b Context view reorganizes the copied step 7 stickies into context cards; steps 8 and 9 start from copies of this card frame. Step 8 adds the context map: one box per context, with arrows between them. Step 9 fills the card tables at the depth set by the context's type.
+
+## Context view
+
+- Place the Step 7-b Context view frame below Step 7. Arrange bordered cards vertically, core, supporting, generic, in document order within each group. Leave at least one sticky height between cards.
+- Card header: name (with the CTX ID only after checkpoint 2), type, one-line purpose and the glossary distinctions. Put pink external-system stickies to its right. From step 8, show incoming and outgoing links as text, distinguishing confirmed context-map links from policy candidates whose kind is unknown.
+- Align the six column headings across cards: Aggregate, Read model, Actor or policy, Command, Events, Next (policy). Group an aggregate's commands even when separated in the source table; preserve their order. Put one yellow aggregate sticky at the group's first row with its rules, sources and confidence. A pale yellow background rectangle spans the group; do not assume the tool can stretch a sticky to that height.
+- Put actors in light yellow and triggering policies in violet before the blue command. Put the orange events to its right. Stack alternatives with the word "or" between them; stack events produced together with a brace and "together". Match event names to policy triggers exactly (ignoring case and spacing), and put the matched violet policy and target command to the right of the event. If it targets another context, name that context on a second line; draw connectors only within the card.
+- In step 7-b show "open (step 8)" in the read model column; from step 8 use light green for named models, text for explicitly not needed or still open. Never fill an unanswered cell with a guess.
+- Below each table put red open hotspots and then green answered hotspots (check mark, answer and source). Duplicate a shared hotspot on each affected card with its same number and the other context names.
+- Add a term memo: read each row left to right, from the aggregate and who or what asks for the command, to what happens and which policy follows. Card order is not a timeline.
+- Create large sets a few cards at a time (about 100 items per create call on the measured Miro tools); check boundaries and confidence before checkpoint 2. Steps 8 and 9 fill copies of the same cards.
 
 ## Context map
 
@@ -39,11 +50,11 @@ A bounded context is a boundary drawn around its aggregates, commands and events
 
 ## NEXUS
 
-On a project on NEXUS, NEXUS draws the DDD board from the domain document of the default branch: its contexts with their IDs, their command tables, the dependencies, the hotspots and the timeline. Its step control shows the board in stage 01's steps, `1-b`, `2`, `3`, `4`, `5`, `6`, `7`, `8-a` and `8-b–9`, each adding to the one before, and the user comments on any sticky there.
+On a project on NEXUS, NEXUS draws the DDD board from the domain document of the default branch: its contexts with their IDs, their command tables, the dependencies, the hotspots and the timeline. It opens in Context view, one card per context; the other view, Flow board, holds the timeline and context map. The step control opens Flow board for `1-b`, `2`, `3`, `4`, `5`, `6` and `7`, and Context view for `7-b`, `8` and `9`. Earlier links using `8-a` and `8-b–9` still open. The user can comment on items there. This is a document view, not a new step in the persistent NEXUS workshop.
 
 - NEXUS draws a board only once the document has a context heading with its CTX ID, and it cannot be edited yet. So steps 0 to 9 run on the Miro board, and so does a team's live workshop. Once the contexts have their IDs, write the document with its timeline table, merge it and push it as the NEXUS work says, and ask for checkpoint 3 there.
 - After the stage passes, NEXUS's board is the picture people look at. A later change goes into the document first, and NEXUS draws it after the merge and push. The Miro board stays as the record of how the model grew, and for a workshop that adds to it.
-- Link a step as `<nexus.url>/p/<project>/<part>/01-domain#step=<step>`, with `_` as the part of a project without parts, and an item with `#item=<ID>`. Keep these addresses in the conversation and the project's records, as the NEXUS work says.
+- Link a step as `<nexus.url>/p/<project>/<part>/01-domain#step=<step>`, with `_` as the part of a project without parts, and an item with `#item=<ID>` (`#item=CTX-###` opens that context card). Keep these addresses in the conversation and the project's records, as the NEXUS work says.
 
 ## Miro
 

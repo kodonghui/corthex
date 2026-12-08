@@ -4,9 +4,9 @@
 | --- | --- |
 | Inputs | The transcript of stage 0 with its summary, read as the `corthex` skill's starting conversation reference says, or else the product idea; interview and meeting notes, and existing documents. A board from an earlier workshop, or its export or photos, is an input too |
 | Outputs | One domain design document per product or part, `<name>.md` in the stage's `source` folder, by default `docs/01-domain/domain.md`: bounded contexts with CTX IDs, the dependencies between them, the hotspots and the glossary with TERM IDs |
-| Human view | An event storming board with one frame per step, by default a Miro board, as set in `human` and `link`, on which the steps run. On a project on NEXUS, NEXUS also draws the DDD board from the domain source once the contexts have IDs, step by step, and from checkpoint 3 on the user reviews it there. Layout, legend and tools: [event-storming-board.md](event-storming-board.md) |
+| Human view | An event storming board with one frame per step, by default a Miro board, as set in `human` and `link`, on which the steps run. On a project on NEXUS, NEXUS also draws the DDD board from the domain source once the contexts have IDs, with a Context view (default) and a Flow board, and from checkpoint 3 on the user reviews it there. Layout, legend and tools: [event-storming-board.md](event-storming-board.md) |
 | Sync | While the workshop runs, the board leads: at each checkpoint, read the board and write the document, with the board's link and the time you read it. The default `truth` is `source`: once the last checkpoint is passed, change the document first, then the board |
-| Human checkpoints | The event timeline after step 1-b, the context boundaries after step 7, and the context tables and the context map after step 9. In a feature cycle the stage runs once for the project; with the one-pass draft it asks once, after step 9 (`corthex` feature cycle) |
+| Human checkpoints | The event timeline after step 1-b, the context boundaries on the context cards after step 7-b, and the context tables and the context map after step 9. In a feature cycle the stage runs once for the project; with the one-pass draft it asks once, after step 9 (`corthex` feature cycle) |
 | Trace IDs | CTX-001…, TERM-001… |
 
 ## Ways of working
@@ -15,7 +15,7 @@ Event storming is a conversation held on a board. At the start, agree on who put
 
 | Way | Who goes first | When the AI stops for the user |
 | --- | --- | --- |
-| Draft and correct (default) | The AI drafts each step in a new frame; people move, rewrite, add and comment on the board. In step 1-a, people may write their own events first | After steps 1-b, 7 and 9 |
+| Draft and correct (default) | The AI drafts each step in a new frame; people move, rewrite, add and comment on the board. In step 1-a, people may write their own events first | After steps 1-b, 7-b and 9 |
 | Workshop | People place the stickies in every step, with a time box, such as an hour for steps 1 to 4 and forty minutes for steps 5 to 9. The AI checks the rules, asks questions and writes the document | After every step, with its checks |
 | One-pass draft | The AI drafts steps 1 to 9 at once | Once, after step 9 |
 
@@ -25,7 +25,7 @@ When the knowledge comes from interviews or chats with people, plan and run them
 
 ## Steps
 
-Each step adds one layer to the board. Start each step in a copy of the previous step's frame, placed below it, so the board keeps every step.
+Each step adds a layer or reorganizes the same items on the board. Start each step in a copy of the previous step's frame, placed below it, so the board keeps every step.
 
 End each sticky the AI makes with a confidence label: `[sure]` when the user's words or a document support it, `[inferred]` for an inference, or `[guess]` for an unsupported guess. Use the board's language: on a Korean board, `[확실]`, `[추론]` and `[추측]`. A `[guess]` is also a hotspot. Remove the label when a person corrects or confirms the item; keep any answered hotspot and its source.
 
@@ -37,9 +37,10 @@ End each sticky the AI makes with a confidence label: `[sure]` when the user's w
 - **Step 4 · Hotspots.** Add hotspots at any step, next to the sticky concerned, for open questions, risks, disagreements and every guess the AI made. In this step, collect them and fill gaps. Use the "How to ask" section of the `corthex` skill's starting conversation reference to arrange them by dependency, with one question per hotspot and the stage that can settle it where it needs later work. Mark them; do not solve them now. Use that method when asking about hotspots, keeping the question limits, owners and timing of this stage's checkpoints and its rule for answers on the board; do not add or bypass a checkpoint.
 - **Step 5 · Actors.** Add who gives each command, below it. People who sign in differently or have different permissions are different actors.
 - **Step 6 · Aggregates.** Add, above each group of events, the thing that receives the commands and keeps the rules, such as "Order". Write one or two lines of rules on each aggregate's sticky. Where nothing fits, or its rules are not yet known, add a hotspot.
-- **Step 7 · Bounded contexts.** Group the aggregates, with their commands and events, into contexts by responsibility and by language: where one word means two things, there are two contexts. Draw each boundary and name it. Each context is a candidate package or service; say whether it is core, supporting or generic. **Checkpoint 2: the contexts.** Then give each agreed context a CTX ID.
-- **Step 8 · Policies, read models and the context map.** Add policies, written as `When <event>, <command>`, between an event and the command it triggers, and read models, the information an actor looks at before a command. A policy that crosses a boundary is a dependency between two contexts. Draw the context map: a solid arrow for a synchronous call, a dashed arrow for an asynchronous event, and on each arrow the data it carries.
-- **Step 9 · Context tables.** Use the type assigned in step 7 to set the depth. For a core context, fill the whole table with a row per command, each an API candidate: who or what gives it (an actor, a policy or another context), the read model it needs, the aggregate that takes it and the events it causes. For a supporting context, keep the table's format and fill the Command and Events columns; other columns are optional. For a generic context or an external system, one line of purpose and its relationship pattern is enough. Directly below each table, start with `- Aggregate rules:`; for each core rule, give its source in parentheses: user's words, document or inferred. In a core context, add one Given–When–Then example per key command, one line each, to carry into stage 04's acceptance criteria and stage 12's tests. Then list the external systems, links and hotspots. The rows keep in text the links that the board shows by position. When a table makes the board too large, the board may show command names only, with the full table in the document. On a project on NEXUS, first write the domain document with its timeline, merge it and push it, so that NEXUS draws the board, and ask for checkpoint 3 with the board's NEXUS address. **Checkpoint 3: the tables and the context map.**
+- **Step 7 · Bounded contexts.** Group the aggregates, with their commands and events, into contexts by responsibility and by language: where one word means two things, there are two contexts. Draw each boundary and name it. Each context is a candidate package or service; say whether it is core, supporting or generic. Keep these boundaries on the flow frame.
+- **Step 7-b · Context view.** Copy step 7 into a new frame and arrange one card per context, core, supporting, then generic, keeping document order within each type. Put name, purpose, type, external systems and glossary distinctions at the top; below them arrange six columns: Aggregate, Read model, Actor or policy, Command, Events, Next (policy). Group all rows for each aggregate once, in first-appearance order, with its known rules and their confidence/source. Show unanswered items as open; do not invent read models, rules or links. Put the context's hotspots under the table, including shared questions on every affected card. See [event-storming-board.md](event-storming-board.md) for placement. For checkpoint 2, check each card: (1) the purpose and commands have one responsibility; (2) every aggregate has a rule or a rules-unknown hotspot; (3) words with different meanings have separate glossary entries; (4) policy candidates concentrated between two contexts raise a boundary question; (5) all its hotspots are visible. **Checkpoint 2: the contexts, on these cards.** If a boundary is wrong, return to step 7 and redraw the cards. Give each agreed context a CTX ID only after this checkpoint; any earlier draft IDs are provisional and the document status must say so.
+- **Step 8 · Policies, read models and the context map.** Fill the same cards with policies, written as `When <event>, <command>`, between an event and the command it triggers, and read models, the information an actor looks at before a command. A policy that crosses a boundary is a dependency between two contexts. Fill incoming and outgoing links on the cards from the context map. Draw the context map: a solid arrow for a synchronous call, a dashed arrow for an asynchronous event, and on each arrow the data it carries.
+- **Step 9 · Context tables.** Fill the same cards at the depth set by the type assigned in step 7. For a core context, fill the whole table with a row per command, each an API candidate: who or what gives it (an actor, a policy or another context), the read model it needs, the aggregate that takes it and the events it causes. For a supporting context, keep the table's format and fill the Command and Events columns; other columns are optional. For a generic context or an external system, one line of purpose and its relationship pattern is enough. Directly below each table, start with `- Aggregate rules:` and indent one bullet per aggregate; for each core rule, give its source in parentheses: user's words, document or inferred. Keep confidence labels until people confirm the rule. In a core context, add one Given–When–Then example per key command, one line each, to carry into stage 04's acceptance criteria and stage 12's tests. Then list the external systems, links and hotspots. The rows keep in text the links that the board shows by position. When a table makes the board too large, the board may show command names only, with the full table in the document. On a project on NEXUS, first write the domain document with its timeline, merge it and push it, so that NEXUS draws the board, and ask for checkpoint 3 with the board's NEXUS address, using the same context cards. **Checkpoint 3: the tables and the context map.**
 - **Document.** Write or update the domain design document from the board, with the template below, and link the frames of steps 7 to 9. Keep each open hotspot as an open question, including items marked for review in stage 02, and name those that need an answer before the requirements are written.
 
 ## Starting from an existing document
@@ -62,7 +63,7 @@ At each checkpoint, stop and send a short note with only these three bundles, li
 2. Two or three questions about what the AI is least sure of, each with two choices, a number and a recommended answer. The user can answer by number, such as "1 to 3 as recommended" or "1 and 3 as recommended, 2: B"; a question that the answer does not name stays open. These answers settle board items under this checkpoint procedure; if a question would establish or redefine the product's intended purpose, users or goals, apply the starting conversation reference's Facts and decisions rule before counting an intent decision.
 3. At checkpoints 2 and 3, the aggregate rules of the core contexts.
 
-At checkpoints 1 and 2, use one of the questions in bundle 2 to ask once what might be missing: compare the actors, external systems and contexts with an independent list, such as similar services, regulations or stakeholders, and say which list you used. In a small project one short list is enough. At checkpoint 3, if policies crossing a boundary cluster around one pair of contexts, or synchronous calls form a circle, include a question in bundle 2 about revisiting the boundaries in step 7.
+At checkpoints 1 and 2, use one of the questions in bundle 2 to ask once what might be missing: compare the actors, external systems and contexts with an independent list, such as similar services, regulations or stakeholders, and say which list you used. In a small project one short list is enough. At checkpoints 2 and 3, if policy candidates or policies crossing a boundary cluster around one pair of contexts, or synchronous calls form a circle, include a question in bundle 2 about revisiting the boundaries in step 7.
 
 The user answers on the board or in the conversation. Read the board again before you go on: a change on the board is an answer, but silence is not approval.
 
@@ -87,7 +88,10 @@ The user answers on the board or in the conversation. Read the board again befor
 - Every command is in the imperative and causes at least one event; commands in core and supporting contexts have a row in their context's table.
 - Every aggregate belongs to exactly one context, and every event to the context of its aggregate.
 - Every aggregate has at least one rule or a hotspot saying its rules are not yet known.
-- Every policy names the event that triggers it and the command it gives. A policy that crosses a boundary appears in the context map with its direction, its kind (call or event) and its data.
+- Every timeline event has the same name in a command row; the row order is not time order.
+- Read model names, explicit `not needed` and empty (open) cells are distinct.
+- Each command row distinguishes alternative events from events produced together; never mix the two in one cell.
+- Every event-triggered policy names its trigger exactly as in the timeline and command tables, and the command it gives. A time-triggered policy states its time instead. A policy that crosses a boundary appears in the context map with its direction, its kind (call or event) and its data.
 - Every link to or from an external system names its relationship pattern.
 - A circle of synchronous calls between contexts is a hotspot.
 - A word that means different things in two contexts has a glossary row for each, with the difference stated.
@@ -98,6 +102,17 @@ The user answers on the board or in the conversation. Read the board again befor
 ## Preserve an explicit timeline
 
 When the board has an event timeline, keep it in the domain source as a Markdown table with `Lane` and `Events` columns, in the board's lane order. Separate successive places with ` → ` and alternatives in one place with ` or `, for example `Order placed → Payment taken or Payment failed`. Read it back against the board at the checkpoint. Keep the user's sequence and simultaneous alternatives; a context's command table alone does not define a timeline. Leave it absent when no timeline was given. On a project on NEXUS, NEXUS draws this table as the board's timeline, and the NEXUS workflow in [nexus-work.md](nexus-work.md) also explains recording and reflecting approved stage work.
+
+## Context card source forms
+
+The cards are a view of the same source, not new domain items. Keep the document's status line (`Status:` or `상태:`), and never add facts to fill empty cells. Older documents are readable; when refreshing them from the board, use these forms without changing decisions. Respect `truth: human`: update the board first.
+
+- Read model: a name, `not needed` (`필요 없음`) if explicitly agreed, or an empty cell for open. Do not use an unnamed read model as a placeholder.
+- Given by: name the actor(s), or write `Policy: when <Event> (CTX-###), if <condition>, one transaction` (`정책: <이벤트>이면 (CTX-###), 조건: <조건>, 한 트랜잭션`). The parenthesized CTX identifies the trigger's context, only for a cross-context trigger; the receiving context and command are the row's heading and Command cell. Condition and transaction note are optional; record them only when known. For a time trigger use `Policy: at <time>` (`정책: 시간: <언제>`). Keep earlier prose as text until its event name is confirmed.
+- Events: `A, B` means together (one transaction candidate); `A, or B` or `A, 또는 B` means one of the events. For more than two alternatives repeat `or` or `또는` before each later event. If both relations are needed, split rows or leave a hotspot.
+- Aggregate rules: under `- Aggregate rules:`, indent `- <Aggregate>: <rule> (<source>). <rule> (<source>).` Use the aggregate name as in the table; keep the actual rule, confidence and source, not a newly inferred label. The older single-line form with named aggregates remains readable. If no rule is known, record an explicit rules-unknown hotspot naming that aggregate.
+- Glossary: keep one row per context for terms with the same name and different meanings, distinguishing the term with a parenthetical qualifier if needed.
+- Dependencies: use From, To, Kind, Pattern, Why and Data. Kind is `call (sync)` or `event (async)` (`호출(동기)` or `이벤트(비동기)`); external links require Pattern. Record a row for each agreed cross-boundary policy, including its data. A policy referencing another context without a dependency row is only a candidate; do not decide its kind or data from the policy alone.
 
 ## Output template
 
@@ -124,7 +139,7 @@ Acme shop sells goods online and delivers them.
 ## 2. Event storming
 
 - Board: [Acme shop domain](https://miro.com/app/board/<board-id>/)
-- Frames: [Step 7 Contexts](https://miro.com/app/board/<board-id>/?moveToWidget=<frame-id>), [Step 8 Context map](https://miro.com/app/board/<board-id>/?moveToWidget=<frame-id>), [Step 9 Context tables](https://miro.com/app/board/<board-id>/?moveToWidget=<frame-id>)
+- Frames: [Step 7 Contexts](https://miro.com/app/board/<board-id>/?moveToWidget=<frame-id>), [Step 7-b Context view](https://miro.com/app/board/<board-id>/?moveToWidget=<frame-id>), [Step 8 Context map](https://miro.com/app/board/<board-id>/?moveToWidget=<frame-id>), [Step 9 Context tables](https://miro.com/app/board/<board-id>/?moveToWidget=<frame-id>)
 - Way of working: draft and correct
 - Checkpoint records: <answers, counts of items people edited and comments they left, and whether the answer was only in conversation>
 - Approval with no human board edits or comments: <approved as drawn, when applicable>
@@ -152,10 +167,11 @@ Purpose: customers place and cancel orders.
 | Given by | Read model | Command | Aggregate | Events |
 | --- | --- | --- | --- | --- |
 | Customer | Cart summary | Place order | Order | Order placed |
-| Customer, Store staff | | Cancel order | Order | Order cancelled |
-| Policy: when Payment failed (CTX-002) | | Cancel order | Order | Order cancelled |
+| Customer, Store staff | not needed | Cancel order | Order | Order cancelled |
+| Policy: when Payment failed (CTX-002), if the order is unpaid | not needed | Cancel order | Order | Order cancelled |
 
-- Aggregate rules: Order: an order has at least one item, and its total is the sum of its items (inferred).
+- Aggregate rules:
+  - Order: an order has at least one item, and its total is the sum of its items (inferred).
 - Given–When–Then: Given a cart with one item, When the customer gives Place order, Then an order for that item is placed with its total.
 - Given–When–Then: Given an unpaid order, When the customer gives Cancel order, Then Order cancelled.
 - External systems: none
@@ -168,10 +184,11 @@ Purpose: take and refund payments through the payment provider.
 
 | Given by | Read model | Command | Aggregate | Events |
 | --- | --- | --- | --- | --- |
-| | | Take payment | | Payment taken, or Payment failed |
-| | | Refund payment | | Payment refunded |
+| | | Take payment | Payment | Payment taken, or Payment failed |
+| | | Refund payment | Payment | Payment refunded |
 
-- Aggregate rules: Payment: an order has at most one taken payment, and a refund never exceeds the amount taken.
+- Aggregate rules:
+  - Payment: an order has at most one taken payment, and a refund never exceeds the amount taken.
 - External systems: Payment provider
 - Links: called by Ordering; tells Ordering when a payment fails
 - Hotspots: none
@@ -181,7 +198,7 @@ Purpose: take and refund payments through the payment provider.
 | From | To | Kind | Pattern | Why | Data |
 | --- | --- | --- | --- | --- | --- |
 | CTX-001 | CTX-002 | call (sync) | | Placing an order takes a payment | order number, amount |
-| CTX-002 | CTX-001 | event (async) | | When a payment fails, cancel the order | Payment failed |
+| CTX-002 | CTX-001 | event (async) | published language | When a payment fails, cancel the order | Payment failed |
 | CTX-002 | Payment provider | call (sync) | anticorruption layer | Take or refund a payment | order number, amount |
 
 ```mermaid

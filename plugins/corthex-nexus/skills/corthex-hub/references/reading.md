@@ -53,7 +53,8 @@ Any other text only mentions IDs. A file named by an ID links its mentions from 
 | `duplicate-id` | error | The ID is defined in more than one place. |
 | `unknown-ref` | warn | The ID is mentioned but not defined, although the stage that creates its kind was read. |
 | `missing-upstream` | warn | The item names none of the items it comes from, other than removed or deferred ones: `FL` and `SPEC` name a `REQ`; `TBL`, `API` and `TASK` a `SPEC`; `TC` a `REQ`, `FL` or `SPEC`; `BUG` a `TC`, `SCR` or `SPEC`. Checked only when the project has items of those kinds. |
-| `req-without-spec` | warn | A Must requirement (`Must`, `required`, `P0` or `필수`) that is not non-functional has no `SPEC` linked to it that `04-functional-spec` defines and that is not removed or deferred. A deferred requirement is not checked. Checked when that stage was read. |
+| `req-without-spec` | warn | A Must requirement (`Must`, `required`, `P0` or `필수`) that is not non-functional has no `SPEC` linked to it that `04-functional-spec` defines and that is not removed or deferred. A deferred requirement is not checked. In a feature cycle, requirements naming exactly one feature whose single feature-list row says `planned`, `deferred` or `removed` are not checked yet. Shared, unknown or ambiguous features remain checked, and so does a requirement defined in more than one place, such as an index row, unless each place names that feature. A row in an HTML comment or in code, or one that holds a comment, assigns no feature or status, and neither does any row of a 02 file with a code fence indented four or more spaces or started on a list item's line, or any row after a `<!--` that nothing closes, even one in indented code, so those requirements remain checked. These tables are read by their English headers, `Feature`, `Name` and `Status`, and need at least two hyphens in each separator cell, such as `---`. With `parts`, the feature list and its requirements are matched only inside a part-named folder or file under the 02 source, so a shared file's requirements remain checked. Checked when that stage was read. |
+| `cycle-invalid` | warn | `cycle` is present but is neither `feature` nor `project`; it is treated as a project cycle. |
 | `req-without-priority` | info | Requirements have no priority, while others have one. |
 | `screen-not-in-sitemap` | warn | A screen has a file in `08-screen-states` but is not in the sitemap. |
 | `screen-without-states` | info | Screens in the sitemap have no file in `08-screen-states` yet. |
@@ -75,6 +76,19 @@ The checks find structure, not meaning. Two items can link correctly and still c
 Pictures use only regular blobs from the fetched origin default commit. A picture source has `format: 1`; every element keeps its repository-relative `where` at that commit. Each list stops at its contract limit and an incomplete form adds `picture-partial`.
 
 - **DDD (`01-domain`)**: context headings and purpose/external-system text; English/Korean context summary and command tables, including policy rows; glossary terms for aggregates and read models; dependencies, hotspots and optional timeline lanes with ordered, stacked events. Names match glossary rows ignoring Unicode case and spacing. An explicit TERM ID wins; duplicate glossary matches use the first with a warning. A missing term leaves the element on the board without a term. A document with no context contributes no board.
+- Its context-card additions in 0.7 keep `format: 1` and the earlier field names, including the original `given_by`, `command`, `aggregate`, `read_model` and event-name array. The actor is the non-policy `given_by`; the target of a policy is its own context and command row. New fields are optional for a reader:
+
+  | Field | Meaning and limits |
+  | --- | --- |
+  | `status` | Header Status or 상태; first such line in the pictured documents, up to 300 characters |
+  | `glossary[]` | `{id, term, definition, context, removed, where}` from the glossary, including removed terms, up to 500 entries |
+  | `contexts[].rules[]` | `{aggregate, text, source, where}` from the named bullets under Aggregate rules (or the earlier inline form), one entry per source-delimited rule, up to 500 per context. Confidence stays in the text or source as written; do not invent a source |
+  | `contexts[].rows[].read_model_state` | `named`, `not_needed` (explicit not needed / 필요 없음), or `open` (blank or legacy empty marker); explicit not-needed is not a read-model definition |
+  | `contexts[].rows[].outcome` | `together` for comma-separated events, `one_of` for comma-separated alternatives with or / 또는. Omitted for a single event or a mixed cell |
+  | `contexts[].rows[].trigger` | For a policy row, `{kind, event, contexts, condition, note}`: `event` for the documented when/이면 form, `time` for at/시간, or `text` for other prose. Empty contexts means the policy's own context for an event trigger; text triggers may retain explicit parenthesized CTX references as candidate relationships, not as matched event sources. Note holds the transaction annotation (or other text retained from an older CTX parenthetical), time text or original unstructured policy text respectively. Only an explicit transaction annotation means one transaction; a nonempty note alone does not. Match names ignoring Unicode case and spacing, not by guessing a similar event. An unmatched legacy event phrase ending with a non-ID parenthetical is ambiguous text, not a guessed event or context |
+  | `dependencies[].pattern` | The Pattern / 패턴 cell, if present. Kind additionally recognizes 호출 and 이벤트 as call and event |
+
+  Missing fields in older snapshots are unavailable information, not evidence of a decision. Empty new fields mean not yet written. The checks below report gaps without stopping a draft or producing synthetic values. Unassociated aggregate rule text adds a partial-picture warning at its line. New board checks keep at most 50 warnings per rule per picture, with a partial-picture count of omissions; a repeated unmatched timeline event is reported once, in the retained lanes.
 - **ERD (`05-erd`)**: inert SQL tokenization of CREATE TABLE, column types/nullability, primary and unique keys, foreign keys (including ALTER TABLE), unique/partial indexes and table metadata comments. CTX/TERM IDs and removed marks belong to their table. `terms: none` is an explicit empty term list; `-- without a table: TERM-001` exempts a board term.
 
 - **Sitemap (`07-sitemap`)**: the template's YAML list and nested `children`, quoted scalar values, inline/block lists, screens with or without IDs, parent indexes, flows, context/terms, removed status and `# without a screen: TERM-001`. YAML constructors, tags and aliases are not executed or accepted. An unreadable file contributes a check rather than an empty current picture.
@@ -86,6 +100,10 @@ Git text objects use the same UTF-8 BOM handling as working-tree sources. Pictur
 | `pictures-not-sent` | warn | No readable origin default commit; fetch and record origin HEAD |
 | `part-unknown` | info | A pictured document matches no declared part; it belongs to the project picture |
 | `board-term-missing` | warn | An aggregate/read model has no glossary term, or more than one matching row |
+| `board-trigger-unmatched` | warn | A structured event trigger has no matching command-table event in its source context |
+| `board-event-unmatched` | warn | A timeline event has no matching command-table event (after command rows exist) |
+| `board-events-mixed` | warn | One event cell mixes alternative and together relations |
+| `board-rule-missing` | warn | An aggregate has neither a rule nor a rules-unknown hotspot naming it |
 | `ask-before-invalid` | warn | The project/profile value is not a list of strings; use the next inherited list |
 | `ask-before-long` | info | Keep the first 30 distinct actions |
 | `on-nexus-invalid` | warn | The project settings' `on_nexus` is not `true` or `false`, so it counts as not set (0.4.0) |

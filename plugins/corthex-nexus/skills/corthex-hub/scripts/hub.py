@@ -27,7 +27,7 @@ from datetime import datetime
 from pathlib import Path
 from types import SimpleNamespace
 
-VERSION = "0.6.0"
+VERSION = "0.7.0"
 SCHEMA = "corthex-hub/0.2"
 PAGE_SCHEMA = "corthex-hub-page/0.2"
 TEMPLATE = Path(__file__).resolve().parent.parent / "assets" / "hub.html"
@@ -502,6 +502,31 @@ class Scan:
         self.states = {}
         self.screen_docs = {}
         self.copied = {}
+        # Internal only: do not change the snapshot contract. Conflicts stay
+        # ambiguous rather than hiding a requirement's warning.
+        self.features = {}
+        self.requirement_features = {}
+        self.feature_cycle = False
+        self.feature_parts = []
+        self.feature_parts_declared = False
+
+    def feature_row(self, src, row, header):
+        if src.stage != "02-prd" or not header or not getattr(src, "feature_row_allowed", True):
+            return
+        column = id_column(header)
+        found = self.ids.whole(plain(row[column], 200)) if column is not None and column < len(row) else None
+        index = header.index("feature") if "feature" in header else None
+        key = plain(row[index], 60) if index is not None and index < len(row) else ""
+        feature = (getattr(src, "feature_part", ""), key)
+        if found and found[1] == "requirement":
+            # A table without the column, such as one in a translation with its
+            # headers translated, says nothing about the feature.
+            if index is not None:
+                self.requirement_features.setdefault(found[0], []).append(feature if NAME.fullmatch(key) else None)
+        elif column is None and NAME.fullmatch(key) and "status" in header and "name" in header:
+            status_index = header.index("status")
+            if status_index < len(row) and key != "all":
+                self.features.setdefault(feature, []).append(plain(row[status_index], 60).lower())
 
     def claim(self, ident, kind, src, line, fields, parent=None):
         """Define ident when the file's stage creates its kind. Returns the entry or None."""
@@ -681,15 +706,98 @@ def scan_item_file(scan, src, lines, meta, body, subject):
     scan.claim(ident, kind, src, 1, fields)
 
 
+def feature_comment_line(line, inside):
+    """Track real comments while leaving Markdown inline code examples literal."""
+    runs = []
+    for match in re.finditer(r"`+", line):
+        if len(runs) >= 10000:
+            # If an opener might have been missed, keep later rows ambiguous.
+            return inside or "<!--" in line, True
+        runs.append((match.start(), match.end()))
+    next_run = [None] * len(runs)
+    next_short = [None] * len(runs)
+    last = {}
+    for index in range(len(runs) - 1, -1, -1):
+        length = runs[index][1] - runs[index][0]
+        next_run[index] = last.get(length)
+        next_short[index] = last.get(length - 1)
+        last[length] = index
+    offset = 0
+    run = 0
+    had_comment = inside
+    opener = line.find("<!--")
+    while offset < len(line):
+        if inside:
+            end = line.find("-->", offset)
+            if end < 0:
+                break
+            offset = end + 3
+            inside = False
+            continue
+        if opener >= 0 and opener < offset:
+            opener = line.find("<!--", offset)
+        while run < len(runs) and runs[run][0] < offset:
+            run += 1
+        if run < len(runs) and (opener < 0 or runs[run][0] < opener):
+            slash = runs[run][0]
+            while slash > 0 and line[slash - 1] == "\\":
+                slash -= 1
+            escaped = (runs[run][0] - slash) % 2
+            close = next_short[run] if escaped else next_run[run]
+            offset = runs[close][1] if close is not None else runs[run][1]
+            run = close + 1 if close is not None else run + 1
+        elif opener >= 0:
+            offset = opener + 4
+            had_comment = True
+            if line.startswith("->", offset):
+                offset += 2
+            elif line.startswith(">", offset):
+                offset += 1
+            else:
+                inside = True
+        else:
+            break
+    return inside, had_comment
+
+
 def scan_sections(scan, src, lines, body):
     """Headings and table rows that start with an ID define items; the rest links."""
     sections = []
     header = None
     in_fence = False
+    feature_comment = False
+    feature_fence = None
+    feature_header = False
+    # Nested/indented fences need container parsing that this scanner lacks.
+    # Refuse feature assignments from that file rather than trusting code rows.
+    feature_ambiguous = src.stage == "02-prd" and any(
+        (FENCE.match(line) and not re.match(r"^ {0,3}(?:`{3,}|~{3,})", line))
+        or re.match(r"^ {0,3}(?:[-+*]|[0-9]{1,9}[.)])[ \t]+(?:`{3,}|~{3,})", line)
+        for line in lines
+    )
     for number, line in enumerate(lines, 1):
+        # Feature status must not come from a commented-out Markdown table.
+        # A row with an inline comment is left unassigned, so its warning stays.
+        had_comment = feature_comment
+        feature_code = feature_fence is not None
+        marker = re.match(r"^ {0,3}(`{3,}|~{3,})(.*)$", line)
+        if feature_fence:
+            if (marker and marker.group(1)[0] == feature_fence[0] and
+                    len(marker.group(1)) >= len(feature_fence) and not marker.group(2).strip()):
+                feature_fence = None
+        elif (not feature_comment and marker and
+              (marker.group(1)[0] != "`" or "`" not in marker.group(2))):
+            feature_fence = marker.group(1)
+            feature_code = True
+        else:
+            feature_comment, had_comment = feature_comment_line(line, feature_comment)
+        leading = line[:len(line) - len(line.lstrip(" \t"))]
+        src.feature_row_allowed = not (feature_ambiguous or had_comment or feature_code or
+                                       len(leading.expandtabs(4)) >= 4)
         subject = sections[-1][1] if sections else None
         if FENCE.match(line):
             in_fence = not in_fence
+            feature_header = False
         elif not in_fence and number > body:
             heading = HEADING.match(line)
             if heading:
@@ -699,6 +807,7 @@ def scan_sections(scan, src, lines, body):
                 # The heading ends the sections it closes, so its IDs link from what is left.
                 subject = sections[-1][1] if sections else None
                 header = None
+                feature_header = False
                 lead = scan.ids.lead(plain(heading.group(2), 400))
                 if lead:
                     ident, kind, state, rest = lead
@@ -710,13 +819,19 @@ def scan_sections(scan, src, lines, body):
                 continue
             if is_table(line):
                 if SEPARATOR.match(line):
+                    # A commented or indented header or separator heads no live
+                    # table. A data row that is left out affects only itself.
+                    feature_header = feature_header and src.feature_row_allowed
                     continue
                 if number < len(lines) and SEPARATOR.match(lines[number]):
                     header = [norm(plain(cell, 60)) for cell in cells(line)]
+                    feature_header = src.feature_row_allowed
                     continue
+                src.feature_row_allowed = src.feature_row_allowed and feature_header
                 scan_row(scan, src, number, cells(line), header, sections)
                 continue
             header = None
+            feature_header = False
         scan.refer(line, src, number, subject)
 
 
@@ -731,6 +846,7 @@ def scan_row(scan, src, number, row, header, sections):
         found = scan.ids.whole(plain(row[0], 200))
         column = 0
     if found is None:
+        scan.feature_row(src, row, header)
         if entry is not None and len(row) == 2:
             field = field_of(norm(plain(row[0], 60)))
             if field and not entry.get(field):
@@ -741,6 +857,7 @@ def scan_row(scan, src, number, row, header, sections):
     scan.mention(ident, src, number)
     scan.add_state(ident, state, src)
     if claimable and ident != subject:
+        scan.feature_row(src, row, header)
         scan.claim(ident, kind, src, number, row_fields(scan.ids, row, header, column))
     others = " | ".join(cell for index, cell in enumerate(row) if index != column)
     scan.refer(others, src, number, ident)
@@ -1129,6 +1246,7 @@ def scan_table_file(scan, src, text, delimiter):
     header = [norm(plain(cell, 60)) for cell in rows[0][1]]
     column = id_column(header)
     for number, row in rows[1:]:
+        scan.feature_row(src, row, header)
         found = scan.ids.whole(plain(row[column], 200)) if column is not None and column < len(row) else None
         if found is None:
             scan.refer(" | ".join(row), src, number)
@@ -1545,6 +1663,7 @@ def read_stages(project, scan, problems):
         order = [path for path in files if not originals[path]]
         order += sorted((path for path in files if originals[path]), key=lambda path: len(path.name))
         defined = {}
+        file_features = {}
         for path in order:
             text = read_text(path)
             if text is None:
@@ -1552,17 +1671,49 @@ def read_stages(project, scan, problems):
                 continue
             rel = path.resolve().relative_to(root).as_posix()
             src = Source(key, kinds, alias, rel)
+            if key == "02-prd" and scan.feature_parts:
+                src.feature_part = companion("snapshot02").part_of(rel, target.relative_to(root).as_posix(), scan.feature_parts)
             original = originals[path]
-            if original:
-                scan_file(Scan(scan.ids), src, text)
-                if src.defined and src.defined <= defined.get(original, set()):
+            if original and original in defined:
+                candidate = Scan(scan.ids)
+                scan_file(candidate, src, text)
+                same_ids = src.defined and src.defined <= defined.get(original, set())
+                own_ids = bool(src.defined - defined.get(original, set()))
+                original_features = file_features.get(original, {})
+                before_features = {name: statuses[:] for name, statuses in scan.features.items()}
+                if same_ids:
                     # It would only define its original's IDs again. A file with
                     # an ID of its own, such as spec.ui.md beside spec.md, is read.
                     skipped["translation"] = skipped.get("translation", 0) + 1
-                    defined[path] = src.defined
-                    continue
-                src = Source(key, kinds, alias, rel)
-            scan_file(scan, src, text)
+                    for ident, assignments in candidate.requirement_features.items():
+                        # Several files may list the requirement, so compare the features named.
+                        if set(assignments) != set(scan.requirement_features.get(ident, [])):
+                            # A translation disagrees about the requirement's
+                            # feature: keep the warning rather than choosing one.
+                            scan.requirement_features.setdefault(ident, []).append(None)
+                else:
+                    src = Source(key, kinds, alias, rel)
+                    if key == "02-prd" and scan.feature_parts:
+                        src.feature_part = companion("snapshot02").part_of(rel, target.relative_to(root).as_posix(), scan.feature_parts)
+                    scan_file(scan, src, text)
+                    # Keep the file's other mentions and links, but compare its
+                    # feature rows separately with the original or prior files.
+                    for feature in candidate.features:
+                        if feature in before_features:
+                            scan.features[feature] = before_features[feature][:]
+                        else:
+                            scan.features.pop(feature, None)
+                for feature, statuses in candidate.features.items():
+                    baseline = original_features.get(feature, before_features.get(feature, []))
+                    if (baseline and statuses != baseline) or (not baseline and own_ids):
+                        scan.features.setdefault(feature, []).extend(statuses)
+                file_features[path] = candidate.features
+            else:
+                before_features = {name: len(statuses) for name, statuses in scan.features.items()}
+                scan_file(scan, src, text)
+                file_features[path] = {name: statuses[before_features.get(name, 0):]
+                                       for name, statuses in scan.features.items()
+                                       if len(statuses) > before_features.get(name, 0)}
             defined[path] = src.defined
         stage["files"] = len(files) - skipped.get("translation", 0)
         if skipped:
@@ -1666,6 +1817,14 @@ def requirement_checks(scan, items, near, scanned):
     in_scope = [r for r in requirements if not is_inactive(r) and norm(r.get("type", "")) not in OUT_OF_SCOPE]
     if "04-functional-spec" in scanned:
         for req in in_scope:
+            features = scan.requirement_features.get(req["id"], [])
+            if (scan.feature_cycle and features and None not in features and
+                    len(features) == len(scan.defs[req["id"]]) and len(set(features)) == 1 and
+                    (not scan.feature_parts_declared or features[0][0])):
+                key = features[0]
+                statuses = scan.features.get(key, [])
+                if len(statuses) == 1 and statuses[0] in ("planned", "deferred", "removed"):
+                    continue
             if norm(req.get("priority", "")) not in MUST or norm(req.get("type", "")) in NON_FUNCTIONAL:
                 continue
             # The stage was read, so a spec that is not defined there, or is removed or deferred, covers nothing.
@@ -1733,7 +1892,14 @@ def make_snapshot(project, status=None, now=None, home=None, schema=SCHEMA):
     settings = project.settings
     ids = IdFormat(settings.get("ids"))
     scan = Scan(ids)
+    cycle = settings.get("cycle")
+    scan.feature_cycle = cycle == "feature"
+    scan.feature_parts_declared = settings.get("parts") is not None
+    if scan.feature_parts_declared:
+        scan.feature_parts = companion("snapshot02").parts_of(settings, [], SimpleNamespace(check=check))
     problems = []
+    if "cycle" in settings and cycle not in ("feature", "project"):
+        problems.append(check("cycle-invalid", "warn", "Invalid cycle; treating the project as a project cycle"))
     stages = read_stages(project, scan, problems)
     items = build_items(scan)
     for key, stage in stages.items():

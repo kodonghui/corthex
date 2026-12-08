@@ -17,6 +17,16 @@ def workflow():
 
 
 class NexusWorkTest(unittest.TestCase):
+    def test_session_answer_keeps_evidence_and_confirms_closure(self):
+        take = section(workflow(), "## Take up a pass or a withdrawal")
+        for rule in ("--session SESSION", "--evidence-source-kind KIND", "--evidence-location LOCATION",
+                     "--evidence-text-file ANSWER", "--evidence-at TIME", "Read the returned thread state",
+                     "ask the owner to close that request in NEXUS",
+                     "Verify it is closed before a later checkpoint request",
+                     "no agent reports a pass as a user press"):
+            with self.subTest(rule=rule):
+                self.assertIn(rule, take)
+
     def test_every_skill_carries_the_same_workflow(self):
         copies = sorted(path.parent.parent.name for path in SKILLS.glob("*/references/nexus-work.md"))
         self.assertEqual(copies, sorted(OWNERS))
@@ -262,7 +272,7 @@ class NexusWorkTest(unittest.TestCase):
             "give the project's address once: `<nexus.url>/p/<project>`",
             "give the stage's address, `<nexus.url>/p/<project>/<part>/<stage>`, with `_` as the part of a project "
             "without parts, and `#item=<ID>` for one item",
-            "`#step=` with `1-b`, `2`, `3`, `4`, `5`, `6`, `7`, `8-a` or `8-b–9`",
+            "`#step=` with `1-b`, `2`, `3`, `4`, `5`, `6` or `7` opens Flow board; `7-b`, `8` or `9` opens Context view (the default). Earlier `8-a` and `8-b–9` links still open; `#item=CTX-###`",
             "Work on a branch shows there only after its merge and push",
             "NEXUS cannot edit yet",
             "the Miro board on which stage 01's steps run",

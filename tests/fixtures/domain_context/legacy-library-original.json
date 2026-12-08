@@ -1,0 +1,141 @@
+{
+  "picture": {
+    "format": 1,
+    "contexts": [
+      {
+        "id": "CTX-001",
+        "name": "Lending",
+        "type": "core",
+        "purpose": "lend books.",
+        "removed": false,
+        "external": "none",
+        "rows": [
+          {
+            "given_by": "Member",
+            "policy": false,
+            "read_model": "Loan list",
+            "command": "Borrow",
+            "aggregate": "Loan",
+            "events": [
+              "Book borrowed",
+              "Borrow refused"
+            ],
+            "where": "legacy-library.md:21"
+          },
+          {
+            "given_by": "Member",
+            "policy": false,
+            "read_model": "",
+            "command": "Reserve",
+            "aggregate": "Reservation",
+            "events": [
+              "Book reserved"
+            ],
+            "where": "legacy-library.md:22"
+          },
+          {
+            "given_by": "Policy: when Title withdrawn (CTX-002, one transaction)",
+            "policy": true,
+            "read_model": "none",
+            "command": "Recall",
+            "aggregate": "Loan",
+            "events": [
+              "Loan recalled",
+              "Member notified"
+            ],
+            "where": "legacy-library.md:23"
+          }
+        ],
+        "where": "legacy-library.md:15"
+      },
+      {
+        "id": "CTX-002",
+        "name": "Catalog",
+        "type": "supporting",
+        "purpose": "",
+        "removed": false,
+        "external": "",
+        "rows": [
+          {
+            "given_by": "Librarian",
+            "policy": false,
+            "read_model": "",
+            "command": "Withdraw title",
+            "aggregate": "Title",
+            "events": [
+              "Title withdrawn"
+            ],
+            "where": "legacy-library.md:32"
+          }
+        ],
+        "where": "legacy-library.md:28"
+      },
+      {
+        "id": "CTX-003",
+        "name": "Directory",
+        "type": "generic",
+        "purpose": "look up members.",
+        "removed": false,
+        "external": "",
+        "rows": [],
+        "where": "legacy-library.md:36"
+      }
+    ],
+    "aggregates": [
+      {
+        "name": "Loan",
+        "context": "CTX-001",
+        "removed": false,
+        "where": "legacy-library.md:9",
+        "term": "TERM-001"
+      },
+      {
+        "name": "Reservation",
+        "context": "CTX-001",
+        "removed": false,
+        "where": "legacy-library.md:9",
+        "term": "TERM-002"
+      },
+      {
+        "name": "Title",
+        "context": "CTX-002",
+        "removed": false,
+        "where": "legacy-library.md:10",
+        "term": "TERM-004"
+      }
+    ],
+    "read_models": [
+      {
+        "name": "Loan list",
+        "context": "CTX-001",
+        "removed": false,
+        "where": "legacy-library.md:21",
+        "term": "TERM-003"
+      }
+    ],
+    "dependencies": [
+      {
+        "from": "CTX-002",
+        "to": "CTX-001",
+        "kind": "event",
+        "why": "Recall unavailable titles",
+        "data": "Title withdrawn",
+        "where": "legacy-library.md:44"
+      }
+    ],
+    "hotspots": [
+      {
+        "text": "1. How long can a loan last?",
+        "contexts": [
+          "CTX-001",
+          "CTX-002"
+        ],
+        "state": "open",
+        "answer": "Discuss",
+        "where": "legacy-library.md:50",
+        "number": 1
+      }
+    ]
+  },
+  "checks": []
+}

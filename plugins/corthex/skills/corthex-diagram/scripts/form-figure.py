@@ -6,8 +6,12 @@ from datetime import date
 import ipaddress
 import json
 import math
+import os
+from pathlib import Path
 import re
+import stat
 import sys
+import tempfile
 from xml.sax.saxutils import escape
 
 
@@ -949,6 +953,41 @@ def evaluate(data):
     return findings, fig
 
 
+class OutputPathError(OSError):
+    """A symbolic link or reparse point is not a writable SVG destination."""
+
+
+def checked_output(path):
+    # Do not resolve links: inspect each existing component, including the leaf.
+    target = Path(path).absolute()
+    for part in reversed((target, *target.parents)):
+        try:
+            info = part.lstat()
+        except FileNotFoundError:
+            continue
+        if (stat.S_ISLNK(info.st_mode) or
+                getattr(info, "st_file_attributes", 0) & getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0)):
+            raise OutputPathError("symbolic link or reparse point in SVG output path")
+    return target
+
+
+def write_svg(path, svg):
+    target = checked_output(path)
+    # Exclusive temporary sibling; replace the directory entry, never open the
+    # existing destination for writing. A late leaf symlink is not followed.
+    fd, tmp = tempfile.mkstemp(prefix=".corthex-svg-", dir=str(target.parent))
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as handle:
+            handle.write(svg)
+        checked_output(target)
+        os.replace(tmp, target)
+    finally:
+        try:
+            os.unlink(tmp)
+        except FileNotFoundError:
+            pass
+
+
 def main(argv=None):
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -979,9 +1018,11 @@ def main(argv=None):
         return 1
     if args.output:
         try:
-            with open(args.output, "w", encoding="utf-8", newline="\n") as handle:
-                handle.write(fig.svg())
-        except OSError:
+            write_svg(args.output, fig.svg())
+        except OutputPathError:
+            print("Cannot write the requested SVG: symbolic link or reparse point in output path.")
+            return 2
+        except (OSError, ValueError):
             print("Cannot write the requested SVG.")
             return 2
     return 0

@@ -334,6 +334,39 @@ class InitTest(unittest.TestCase):
             self.assertEqual(project.resolver.read_bytes(), resolver)
             self.assertEqual((design / "base.tokens.json").read_bytes(), base)
 
+    def test_current_corthex_base_with_bom_stays_unchanged(self):
+        with Project() as project:
+            layer = project.design / "corthex/base.tokens.json"
+            data = b"\xef\xbb\xbf" + layer.read_bytes().replace(b"\r\n", b"\n").replace(b"\n", b"\r\n")
+            layer.write_bytes(data)
+            self.assertEqual(tokens.init(project.design, "g90", None, False, io.StringIO()), 0)
+            self.assertEqual(layer.read_bytes(), data)
+            self.assertEqual(load_json(project.resolver), tokens.resolver_document("g90", "g100"))
+
+    def test_selected_layer_refresh_reports_missing_files_without_copying_other_layer(self):
+        with Project() as project:
+            missing = project.design / "corthex/light.tokens.json"
+            missing.unlink()
+            result = run("init", "--update-layer", "carbon", "--", project.design)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn(b"outside requested layer update; not validated", result.stdout)
+            self.assertIn(("missing in kept layer: %s" % missing).encode("utf-8"), result.stdout)
+            self.assertFalse(missing.exists())
+
+    def test_other_conflict_still_reports_recognized_old_base(self):
+        old = (Path(__file__).resolve().parent / "fixtures/tokens-0.18.0/base.tokens.json").read_bytes()
+        with Project() as project:
+            layer = project.design / "corthex/base.tokens.json"
+            layer.write_bytes(old)
+            changed = project.design / "carbon/layout.tokens.json"
+            changed.write_bytes(b"{}\n")
+            out = io.StringIO()
+            self.assertEqual(tokens.init(project.design, None, None, False, out), 1)
+            self.assertIn("earlier shipped layer; --update-layer corthex only after approval", out.getvalue())
+            self.assertIn("differs: %s" % changed, out.getvalue())
+            self.assertEqual(layer.read_bytes(), old)
+            self.assertEqual(changed.read_bytes(), b"{}\n")
+
     def test_selected_layer_refresh_needs_initialized_project_and_is_exclusive(self):
         with tempfile.TemporaryDirectory() as temp:
             design = Path(temp) / "design"
@@ -341,6 +374,46 @@ class InitTest(unittest.TestCase):
                 result = run("init", *args, "--", design)
                 self.assertEqual(result.returncode, 2, result.stderr)
                 self.assertFalse(design.exists())
+
+    def test_selected_layer_refresh_cannot_change_themes(self):
+        with Project() as project:
+            design = project.design
+            altered = design / "carbon/layout.tokens.json"
+            altered.write_bytes(b"{}\n")
+            resolver = project.resolver.read_bytes()
+            for flag in ("--light", "--dark"):
+                result = run("init", "--update-layer", "carbon", flag, "g90", "--", design)
+                self.assertEqual(result.returncode, 2, result.stderr)
+                self.assertIn(b"change themes separately", result.stderr)
+                self.assertEqual(altered.read_bytes(), b"{}\n")
+                self.assertEqual(project.resolver.read_bytes(), resolver)
+
+    def test_conflict_help_only_suggests_layer_refresh_for_initialized_project(self):
+        with Project() as project:
+            design = project.design
+            altered = design / "carbon/layout.tokens.json"
+            altered.write_bytes(b"{}\n")
+            out = io.StringIO()
+            self.assertEqual(tokens.init(design, None, None, False, out), 1)
+            self.assertIn("Use --update-layer", out.getvalue())
+            (design / "base.tokens.json").unlink()
+            out = io.StringIO()
+            self.assertEqual(tokens.init(design, None, None, False, out), 1)
+            self.assertNotIn("Use --update-layer", out.getvalue())
+            self.assertIn("single layer refresh needs a project already set up with init", out.getvalue())
+            self.assertFalse((design / "base.tokens.json").exists())
+            self.assertEqual(altered.read_bytes(), b"{}\n")
+
+    def test_theme_only_hint_requires_approved_conflicting_mode_files(self):
+        with Project() as project:
+            altered = project.design / "corthex/dark.tokens.json"
+            altered.write_bytes(b"{}\n")
+            resolver = project.resolver.read_bytes()
+            out = io.StringIO()
+            self.assertEqual(tokens.init(project.design, None, "g90", False, out), 1)
+            self.assertIn("including the listed conflicting copies, are approved", out.getvalue())
+            self.assertEqual(altered.read_bytes(), b"{}\n")
+            self.assertEqual(project.resolver.read_bytes(), resolver)
 
     def test_carbon_conflict_does_not_suggest_theme_only_workaround(self):
         with tempfile.TemporaryDirectory() as temp:

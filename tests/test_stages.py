@@ -138,9 +138,11 @@ class StageContractTest(unittest.TestCase):
                 lines = body.splitlines()
                 rows = [i for i, line in enumerate(lines) if line.startswith("|")]
                 self.assertTrue(rows, "the context has its table")
-                first_after = next((line for line in lines[rows[-1] + 1:] if line.strip()), "")
-                self.assertTrue(first_after.startswith("- Aggregate rules:"), first_after)
-                self.assertTrue(first_after.partition(":")[2].strip(), "the rules are not empty")
+                after = [line for line in lines[rows[-1] + 1:] if line.strip()]
+                self.assertTrue(after, "the table is followed by its rules")
+                self.assertEqual(after[0], "- Aggregate rules:")
+                self.assertGreater(len(after), 1, "the rule heading has a child")
+                self.assertRegex(after[1], r"^  - [^:]+:\s*\S", "the named aggregate's rule is not empty")
 
     def test_domain_checks_keep_aggregate_rules_and_external_patterns(self):
         domain = read_text(SKILLS / "corthex-discover" / "references" / "01-domain.md")
@@ -330,6 +332,14 @@ class ContractFirstTest(unittest.TestCase):
         self.assertIn("contract tests pass", checks)
         self.assertIn("provided, when the back end passes its contract tests", checks)
         self.assertIn("accepted, when the front end works against the real server", checks)
+
+    def test_screen_pr_needs_independent_walk_before_merge_readiness(self):
+        development = self.reference("11-development")
+        self.assertIn("someone other than its maker try the changed screens", development)
+        self.assertIn("A missing result leaves the pull request not ready to merge", development)
+        walk = read_text(SKILLS / "corthex-build" / "references" / "interaction-walk.md")
+        self.assertIn("the address, the roles, the tasks from the user flows and the screen definitions", walk)
+        self.assertIn("the maker's plan, notes, pull request, code or reasoning", walk)
 
     def test_tests_never_run_against_production(self):
         for key in ("06-api", "11-development", "12-qa"):

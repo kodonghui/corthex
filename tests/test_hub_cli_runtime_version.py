@@ -23,11 +23,11 @@ class RuntimeVersionPinTest(unittest.TestCase):
     def test_actual_version_hashes_are_retained_with_the_old_protocol_anchor(self):
         _, rows = fixture.verify_runtime(self.root)
         changed = {row['file'] for row in rows if row['reviewedNormalization']}
-        self.assertEqual(changed, {'hub.py', 'transport.py', 'snapshot02.py', 'commands.py', 'outbox.py', 'records.py'})
+        self.assertEqual(changed, {'hub.py', 'transport.py', 'snapshot02.py', 'commands.py', 'outbox.py', 'records.py', 'domain.py'})
         manifest = json.loads((ROOT / 'plugins/corthex-nexus/plugin.json').read_text(encoding='utf-8'))
-        self.assertEqual(manifest['version'], '0.6.0')
-        self.assertIn('VERSION = "0.6.0"', (self.scripts / 'hub.py').read_text(encoding='utf-8'))
-        self.assertIn('version="0.6.0", timeout=30', (self.scripts / 'transport.py').read_text(encoding='utf-8'))
+        self.assertEqual(manifest['version'], '0.7.0')
+        self.assertIn('VERSION = "0.7.0"', (self.scripts / 'hub.py').read_text(encoding='utf-8'))
+        self.assertIn('version="0.7.0", timeout=30', (self.scripts / 'transport.py').read_text(encoding='utf-8'))
 
     def test_a_wire_schema_change_is_still_refused(self):
         path = self.scripts / 'hub.py'
@@ -37,9 +37,15 @@ class RuntimeVersionPinTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'runtime differs'):
             fixture.verify_runtime(self.root)
 
+    def test_another_domain_picture_change_is_still_refused(self):
+        path = self.scripts / 'domain.py'
+        path.write_text(path.read_text(encoding='utf-8').replace('"board-rule-missing"', '"unexpected-rule"', 1), encoding='utf-8')
+        with self.assertRaisesRegex(ValueError, 'runtime differs'):
+            fixture.verify_runtime(self.root)
+
     def test_an_unreviewed_version_field_is_still_refused(self):
         path = self.scripts / 'transport.py'
-        path.write_text(path.read_text(encoding='utf-8').replace('version="0.6.0"', 'version="0.6.1"', 1), encoding='utf-8')
+        path.write_text(path.read_text(encoding='utf-8').replace('version="0.7.0"', 'version="0.7.1"', 1), encoding='utf-8')
         with self.assertRaisesRegex(ValueError, 'runtime differs'):
             fixture.verify_runtime(self.root)
 
@@ -83,5 +89,13 @@ class RuntimeVersionPinTest(unittest.TestCase):
         source = path.read_text(encoding='utf-8')
         self.assertIn('schema=h.companion("snapshot03").choose(held.get("answer"))', source)
         path.write_text(source.replace('choose(held.get("answer"))', 'NEW', 1), encoding='utf-8')
+        with self.assertRaisesRegex(ValueError, 'runtime differs'):
+            fixture.verify_runtime(self.root)
+
+    def test_an_unreviewed_feature_check_change_is_still_refused(self):
+        path = self.scripts / 'hub.py'
+        source = path.read_text(encoding='utf-8')
+        self.assertIn('("planned", "deferred", "removed")', source)
+        path.write_text(source.replace('("planned", "deferred", "removed")', '("planned", "in_progress")', 1), encoding='utf-8')
         with self.assertRaisesRegex(ValueError, 'runtime differs'):
             fixture.verify_runtime(self.root)

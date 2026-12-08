@@ -49,7 +49,7 @@ def run(*args, env=None):
 class ScriptShapeTest(unittest.TestCase):
     def test_parses_as_python_3_8_and_imports_only_the_standard_library(self):
         tree = ast.parse(read_text(SCRIPT), feature_version=(3, 8))
-        allowed = {"argparse", "collections", "datetime", "ipaddress", "json", "math", "re", "sys", "xml"}
+        allowed = {"argparse", "collections", "datetime", "ipaddress", "json", "math", "os", "pathlib", "re", "stat", "sys", "tempfile", "xml"}
         for node in ast.walk(tree):
             if isinstance(node, ast.Import):
                 names = [alias.name.split(".")[0] for alias in node.names]
@@ -401,7 +401,7 @@ class CheckTest(unittest.TestCase):
 class CliTest(unittest.TestCase):
     def test_check_is_read_only_and_output_only_writes_the_given_path(self):
         with tempfile.TemporaryDirectory() as tmp:
-            base = Path(tmp)
+            base = Path(tmp).resolve()
             spec, out = base / "input file.json", base / "output file.svg"
             spec.write_text(json.dumps(example("route-request")), encoding="utf-8")
             original = spec.read_bytes()
@@ -428,7 +428,7 @@ class CliTest(unittest.TestCase):
 
     def test_argument_array_preserves_quoted_paths(self):
         with tempfile.TemporaryDirectory() as tmp:
-            base = Path(tmp)
+            base = Path(tmp).resolve()
             script = base / "skill's script.py"
             script.write_bytes(SCRIPT.read_bytes())
             spec, out = base / "reader's notes & data.json", base / "reader's picture & labels.svg"

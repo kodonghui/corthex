@@ -68,13 +68,15 @@ def compare(expected, observed, development=False):
         actual = got.get(key)
         if actual is None:
             issues.append("missing coverage: %r" % key)
-        elif not nonempty(actual.get("evidence")):
+            continue
+        has_evidence = nonempty(actual.get("evidence"))
+        if not has_evidence:
             issues.append("no evidence: %r" % key)
-        elif actual.get("result") == ("not applicable" if applicable else "pass"):
+        if actual.get("result") == ("not applicable" if applicable else "pass"):
             issues.append("applicability differs: %r" % key)
         elif actual.get("result") != ("pass" if applicable else "not applicable"):
             issues.append("not passed: %r" % key)
-        elif applicable:
+        elif applicable and has_evidence:
             counts[kind][0] += 1
     for key in sorted(got.keys() - wanted.keys()):
         issues.append("unexpected coverage: %r" % key)

@@ -56,6 +56,8 @@ Resolve the script in the skill, not the working folder. Use absolute paths and 
 
 `python3 '<absolute skill directory>/scripts/form-figure.py' -o '<out.svg>' -- '<spec.json>'`
 
+Before writing, the SVG generators reject symbolic links and reparse points in the output path, including directory components and derived numbered names. Use a verified, non-linked output directory; do not blindly follow an unexpected link. They write each SVG to an exclusive temporary sibling, then replace its destination without opening that destination for writing, and remove the temporary file. A series can still be incomplete on a write error.
+
 ## 5. Checks
 
 The script needs Python 3.8 or later, uses only the standard library, sends nothing and writes only the requested SVG. The check is read-only. Exit codes: 0 without errors (warnings may remain), 1 errors, 2 unreadable spec or output failure. Fix errors and account for warnings before drawing.
