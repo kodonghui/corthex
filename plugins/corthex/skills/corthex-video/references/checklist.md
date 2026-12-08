@@ -65,7 +65,7 @@ Measure and match the mix as in [compose.md](compose.md) section 3. After matchi
 
 ### media-check.py (only measures the file)
 
-It needs Python 3.8 or later and FFmpeg (`ffmpeg` and `ffprobe`), and uses the standard library only. It opens local files only, so a playlist that points elsewhere cannot reach the network, and it takes `ffmpeg` and `ffprobe` from the absolute folders on PATH, never from the current folder, unless you give their paths. The script's legacy JSON tool label is unchanged by its move to the video skill; use the new script location, not the old label, to route it.
+It needs Python 3.8 or later and FFmpeg (`ffmpeg` and `ffprobe`), and uses the standard library only. It opens local files only, so a playlist that points elsewhere cannot reach the network, and it takes `ffmpeg` and `ffprobe` from the absolute folders on PATH, never from the current folder, unless you give their paths. Its JSON report identifies the tool as `corthex-video media-check`, including when it could not measure a file.
 
 ```sh
 python3 scripts/media-check.py out.mp4                       # loudness (online, -14) + flashes + file

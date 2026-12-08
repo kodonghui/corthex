@@ -41,6 +41,8 @@ class VideoContractTest(unittest.TestCase):
                 desc = split_frontmatter(read_text(SKILLS / name / "SKILL.md"))[0]["description"]
                 use, not_for = desc.split("Not for ", 1)
                 self.assertTrue(use.startswith("Use when "))
+                if name == "corthex-present":
+                    self.assertIn("Marp slides or an interactive HTML deck", use)
                 for other in names:
                     if other != name:
                         self.assertIn(other, not_for)

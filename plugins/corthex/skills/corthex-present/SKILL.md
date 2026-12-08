@@ -1,6 +1,6 @@
 ---
 name: corthex-present
-description: "Use when preparing an overall CORTHEX stage 13 presentation or project demo: audience, evidence, script, five-column SCENE table, presentation path and full rehearsal. Not for designing deck screens (corthex-uxui), making videos or MP4s (corthex-video), or diagrams in documents (corthex-diagram)."
+description: "Use when preparing an overall CORTHEX stage 13 presentation or project demo: audience, evidence, script, five-column SCENE table, presentation path (Marp slides or an interactive HTML deck, a timed video or live demo) and full rehearsal. Not for designing deck screens (corthex-uxui), making videos or MP4s (corthex-video), or diagrams in documents (corthex-diagram)."
 license: Apache-2.0
 metadata:
   author: kodonghui

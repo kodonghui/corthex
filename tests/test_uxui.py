@@ -127,6 +127,12 @@ def patches(path, together):
 
 
 class ScriptTextTest(unittest.TestCase):
+    def test_media_check_uses_the_video_tool_name(self):
+        source = read_text(MEDIA)
+        self.assertIn("corthex-video · media-check.py", source)
+        self.assertNotIn("corthex-uxui", source)
+        self.assertEqual(source.count('"tool": "corthex-video media-check"'), 2)
+
     def test_media_check_parses_as_python_3_8(self):
         ast.parse(read_text(MEDIA), feature_version=(3, 8))
 
@@ -365,6 +371,7 @@ class MediaCheckTest(unittest.TestCase):
     def measure(self, name, *args):
         result = media_check(self.base / name, "--json", *args)
         report = json.loads(result.stdout.decode("utf-8"))
+        self.assertEqual(report["tool"], "corthex-video media-check")
         return result.returncode, report, {(check["level"], check["check"]) for check in report["checks"]}
 
     def test_fast_flashing_fails(self):
@@ -418,7 +425,9 @@ class MediaCheckTest(unittest.TestCase):
     def test_it_reads_local_files_only(self):
         result = media_check("http://127.0.0.1:9/clip.mp4", "--json")
         self.assertEqual(result.returncode, 2)
-        self.assertIn("whitelist", json.loads(result.stdout.decode("utf-8"))["error"])
+        report = json.loads(result.stdout.decode("utf-8"))
+        self.assertIn("whitelist", report["error"])
+        self.assertEqual(report["tool"], "corthex-video media-check")
 
     def test_it_changes_no_file(self):
         def listing():
