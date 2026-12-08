@@ -121,6 +121,7 @@ class StageContractTest(unittest.TestCase):
         for slot in SLOTS:
             self.assertEqual(sum(line.startswith("| %s |" % slot) for line in brief.splitlines()), 1)
         self.assertIn("| Trace IDs | No new kind.", brief)
+        self.assertIn("product brief (Korean: 서비스 기획서)", brief)
         checks = section(brief, "## Checks")
         self.assertEqual(re.findall(r"(?m)^([1-7])\.", checks), list("1234567"))
         for heading in ("One-line summary", "Problem and evidence", "Target users", "Goals", "Success metrics", "Non-goals", "Open questions"):

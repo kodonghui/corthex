@@ -118,7 +118,7 @@ The example is synthetic and does not establish an actual product goal.
 
 ## 7. Name
 
-Sources use PRD, one-pager, product brief and 서비스 기획서. Since stage 02 is already PRD, use product brief in English and 기획서 in Korean for now; other names are research terminology.
+Sources use PRD, one-pager, product brief and other names for documents that explain direction. Since stage 02 is already PRD, keep product brief in English; the user decided on 2026-12-08 that the Korean name is 서비스 기획서. Other names are research terminology.
 
 ## 8. Implementation scope (same PR as policy definition)
 

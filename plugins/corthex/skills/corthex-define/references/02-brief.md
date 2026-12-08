@@ -1,6 +1,6 @@
 # Stage 02 · Product brief
 
-The product brief explains why the product is needed, who it serves, what success means and what it leaves out. Write it first in 02, then the feature list (in a feature cycle), the requirements and the policy definition. The brief is not the requirements list, the policy definition or the functional spec.
+The product brief (Korean: 서비스 기획서) explains why the product is needed, who it serves, what success means and what it leaves out. Write it first in 02, then the feature list (in a feature cycle), the requirements and the policy definition. The brief is not the requirements list, the policy definition or the functional spec.
 
 | Slot | Product brief |
 | --- | --- |

@@ -74,7 +74,7 @@ Primary means a company's own description, handbook or form, or a practitioner's
 | PRD | Agreement on product purpose, scope and behavior | P01/P02 narrative and story links; P06 problem/solution/launch; P17 broad detail, P18 later prototype approach |
 | Requirements specification | List of capabilities/conditions system must meet | P33 ID, content, priority, requester, individually verifiable requirements; resembles CORTHEX EARS plus feature scope |
 
-Names are not one-to-one translations across English/Korean practice. P17 uses PRD and product spec equivalently; P24 distinguishes them. P33 describes planning as broader work. For this study, product brief means the narrative explaining product/feature direction.
+Names are not one-to-one translations across English/Korean practice. P17 uses PRD and product spec equivalently; P24 distinguishes them. P33 describes planning as broader work. For this study, product brief (서비스 기획서) means the narrative explaining product/feature direction.
 
 ## 3. Content comparison
 

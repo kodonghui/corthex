@@ -24,6 +24,7 @@ How stage 10 keeps the tasks on a board and the WBS file in line. With `truth: h
 - One row per TASK, with the template's columns as properties and Status as a select, and a board view grouped by Status.
 - Connect Notion's MCP server once per host. In Claude Code: `claude mcp add --transport http notion https://mcp.notion.com/mcp`, then run `/mcp` and sign in. In Codex: `codex mcp add notion --url https://mcp.notion.com/mcp`, then `codex mcp login notion`.
 - Never renumber or delete a row; mark a removed task as removed in its Status, with the date.
+- If the task database has a last changed date property, follow the datetime rule in `corthex-record` (Records in Notion) on every row write.
 
 ## Board and file
 
