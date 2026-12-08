@@ -4,7 +4,7 @@ description: Study documents that teach one learning question in depth. Use when
 license: Apache-2.0
 metadata:
   author: kodonghui
-  version: "0.23.2"
+  version: "0.24.1"
 ---
 
 # Study documents

@@ -1,6 +1,6 @@
 # Starting conversation
 
-In the feature cycle, stage 0 comes before 01 domain discovery; a project without `cycle` may use it too, and 01 then reads it as an input without waiting for it. The user talks the product idea through with an AI, by voice or in writing, with research where it helps. Stage 0 keeps two things: the whole conversation, word for word, as a transcript, and a summary of it. 01 and 02 read them first. Stage 0 has no stage key, no trace IDs, no checkpoint and no required parts. It ends when the user ends the conversation or says to go on to 01.
+In the feature cycle, stage 0 comes before 01 domain discovery; a project without `cycle` may use it too, and 01 then reads it as an input without waiting for it. The user talks the product idea through with an AI, by voice or in writing, with research where it helps. Stage 0 keeps two things: the whole conversation, word for word, as a transcript, and a summary of it. 01 and 02 read them first. Stage 02 turns this summary and 01's results into the product brief; the summary itself stays faithful to the conversation. Stage 0 has no stage key, no trace IDs, no checkpoint and no required parts. It ends when the user ends the conversation or says to go on to 01.
 
 ## Where it lives
 

@@ -81,6 +81,8 @@ The user answers on the board or in the conversation. Read the board again befor
 - A project that keeps working on the board sets `truth: human`. Then refresh the document from the board, and do not edit the document directly.
 - When the board and the document differ, list the differences and ask before changing either side.
 
+Aggregate rules and unresolved hotspots are candidates for stage 02's policy definition (POL). An event storming policy that triggers a command after an event is not itself a POL row; carry it into the definition only when it expresses a business rule that needs approval.
+
 ## Checks
 
 - The board holds the user's purpose in their own words, and the document's service overview agrees with it.
