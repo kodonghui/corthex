@@ -4,6 +4,8 @@ For procedure text and next actions, read `corthex/references/writing.md` in the
 
 Write a progress record when a unit of work ends, when a decision is made and when work is blocked. Continue the record of the same work instead of starting a new one.
 
+In addition to the prose below, append the actual boundary events and `progress_recorded` to the event log by [events.md](events.md). Keep the question, check, publication, merge and other boundary times from their sources; the progress write time is not their event time. Never log a planned or failed action as a completed one.
+
 ## Template
 
 ```markdown
@@ -33,6 +35,8 @@ For a blocker, add:
 ## Handoff
 
 Write a handoff when work moves to another session, agent, account or person, and before a planned compaction or a long break. It is a briefing for whoever continues, not a diary: give what they need to act, and point to the rest. Keep it to about one screen, 60 lines at most.
+
+Append one `handoff_recorded` event by [events.md](events.md), with the work's target ID and a pointer to the handoff. Point to the existing event log in the handoff instead of copying its rows.
 
 ```markdown
 ### Handoff <YYYY-MM-DD HH:MM, time zone> · <work>

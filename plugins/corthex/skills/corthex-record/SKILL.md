@@ -19,6 +19,10 @@ Records let a later session, or another person, pick up the work without asking 
 | Handoff | When work moves to another session, agent, account or person, and before a planned compaction | [references/progress.md](references/progress.md#handoff) |
 | Retrospective | After a contest, a demo, a release or an incident, when the user wants one | [references/retrospective.md](references/retrospective.md) |
 
+## Event fields
+
+Keep the existing records. For stage boundaries, questions, decisions, approvals, checks, progress and handoffs, append the actual events as they occur by [references/events.md](references/events.md). The bot or worker fills these fields from the evidence; do not add to the user's recording burden. Do not wait for a progress summary to record a prerequisite such as an approval.
+
 ## Rules
 
 1. A decision needs the decider's own words, where and when they were said, and what it replaces. An AI recommendation, a read receipt or an edit timestamp is not a decision.

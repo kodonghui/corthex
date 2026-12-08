@@ -94,6 +94,8 @@ codex plugin add corthex-nexus@corthex        # Codex, corthex를 추가한 뒤
 
 Notion에 기록할 때는 프로젝트의 `records.location`이나 프로필의 `records.hub`가 기록 데이터베이스를 가리킵니다. 기록은 그 행으로 쓰고, 기록 안의 표는 인라인 데이터베이스로 둡니다. [기록 스킬](plugins/corthex/skills/corthex-record/SKILL.md)을 따릅니다.
 
+에이전트가 기존 업무 기록에 [이벤트 필드](plugins/corthex/skills/corthex/references/stage-contract-events.md)를 추가합니다. 사용자가 양식을 따로 작성할 필요는 없습니다. 로컬에서 `trace-check.py`를 실행하면 JSONL로 내보낸 기록의 승인, 렌더링, 발행, 병합, 질문 처리 규칙을 점검할 수 있습니다. 미답변 질문을 대기 시간순으로 나열하고 규칙별 적용 건수와 통과율을 표시합니다.
+
 설계와 각 형식의 위치는 [구조 설명](docs/architecture.ko.md)에 있습니다.
 
 ## 호환

@@ -94,6 +94,8 @@ For an authorized server, the core entry and stage skills read agent work at a s
 
 When records go to Notion, the project's `records.location` or the profile's `records.hub` points to the records database. Records are rows, and tables inside a record are inline databases. See the [record skill](plugins/corthex/skills/corthex-record/SKILL.md).
 
+Agents add [workflow event fields](plugins/corthex/skills/corthex/references/stage-contract-events.md) to the existing work records, without asking the user to fill a form. The local `trace-check.py` reads a JSONL export, checks recorded approvals, rendering, publications, merges and question handling, and lists waiting questions by age. It reports applicable counts as well as pass rates.
+
 [The architecture notes](docs/architecture.md) explain the design and link to each format.
 
 ## Compatibility

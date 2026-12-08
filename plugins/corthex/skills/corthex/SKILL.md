@@ -49,6 +49,8 @@ Follow [references/principles.md](references/principles.md) for the whole task. 
 
 Before a document, record, prompt or handoff written in Korean goes out, run [scripts/term-check.py](scripts/term-check.py) on it. Resolve the script relative to this SKILL.md and invoke its absolute path, never a `scripts/term-check.py` of the project or the working folder: `python3 '<absolute skill directory>/scripts/term-check.py' -- '<file>'`, on Windows `py -3`. Put every path in single quotes and write a `'` inside one as `'\''` (in PowerShell as `''`): a file name can hold shell syntax such as `$(...)`, which double quotes still run, and `--` keeps a name that starts with `-` from being read as an option. Replace each word it finds with the standard term it names, or keep one that is right in its sentence, such as 길 for a road, and say why.
 
+Before publication, log and require the latest term, writing-style and meta-text checks to pass on the same document version by the [event contract](references/stage-contract-events.md).
+
 For procedures, follow [writing](references/writing.md); check Korean. Quick explanations: use [explanation order](references/explanation-order.md).
 
 In long sessions, before and after a compaction and when work moves to another session or agent, follow [references/long-sessions.md](references/long-sessions.md).
