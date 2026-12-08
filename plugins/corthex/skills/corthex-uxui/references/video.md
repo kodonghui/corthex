@@ -6,6 +6,8 @@ For a live talk, choose a static deck, presenter-controlled HTML or a timed vide
 
 ## 1. The brief: what to write before making anything
 
+For video, motion graphics and presenter-controlled moving decks, the review document comes first. Use the project-designated document location or the project's records location. If none is designated, agree on a location before work. The document combines the whole-storyboard table and per-section script/shot list in section 4. In a CORTHEX project this is stage 13's own document, not an additional approval process. Wait for the owner's agreement (the stage checkpoint owner where the project uses delegated checkpoints) before any generated asset, moving-screen build, draft preview, still capture or render.
+
 | Layer | What to decide |
 | --- | --- |
 | 0 · Story | The message in one sentence ("This video tells [whom] [what]"), the emotion that changes in each scene, the order of the scenes |
@@ -21,10 +23,12 @@ For a live talk, choose a static deck, presenter-controlled HTML or a timed vide
 
 ## 2. The five slots of a request
 
+These are production requests; do not invoke an asset or rendering tool until the scene document has been agreed.
+
 **① call the tool + ② what (the graphic's name) + ③ materials (on-screen text, files) + ④ when and how long (start and length) + ⑤ look (colours, aspect ratio)**
 
 - Use ① only when the HyperFrames skill is installed (`/hyperframes` in Claude Code, `$hyperframes` in Codex). Without it, leave ① out and write the scene in HTML yourself.
-- Copy logos, photos and footage into the working folder first, and refer to them by file name.
+- In the review document, refer to existing approved logos, photos and footage by file name. Only after the plan gate, copy the needed assets to the working folder or generate new ones.
 - Results vary a little each time. Change one thing at a time: "bigger", "slower", "only the colour".
 
 ```txt
@@ -44,7 +48,7 @@ For a live talk, choose a static deck, presenter-controlled HTML or a timed vide
 
 | Step | Do | Move on when |
 | --- | --- | --- |
-| Plan | One-sentence message → scene table (section 4) | **The person asking approves the scene table** |
+| Plan | One-sentence message → whole storyboard table → per-section title/narration/screen and shot list (section 4) | **The owner agrees to the complete document; stop before any asset or render** |
 | Frame | Scene shells that seek to t; fix the versions | Capturing the same t twice gives the same pixels |
 | Sketch | The key moment of each scene with the real fonts, colours and copy → a contact sheet. The layout is settled here | No overlap, clipping or font swap; readable at phone size |
 | Timing | An animatic (grey boxes, only the timing and the sound) | The beats and lengths fit |
@@ -53,9 +57,9 @@ For a live talk, choose a static deck, presenter-controlled HTML or a timed vide
 | Sound | Find the beats → place the effects → duck → match the loudness | Within ±1 LU of the target; sound and picture within one frame |
 | Final check | Final render → file checks → **a person watches and listens** | The video table in [checklist.md](checklist.md) passes |
 
-- Even when not every gate can be kept, keep the **two human gates: the scene table is approved, and a person watches and listens after the render**. A score the making AI gave itself is never enough to pass.
+- Even when not every gate can be kept, keep the **two human gates: the complete scene document is approved before any asset or render, and a person watches and listens after the render**. A score the making AI gave itself is never enough to pass.
 - Review in notes, not scores: `t=4.2s · where · problem → change · keep`. Sort them into P0 (breaks reading or a promise), P1 (weakens the video) and P2 (polish), and fix every P0 `[default]`. While writing notes, scan seven things: the hook, readability at phone size, motion, variety, composition, brand accuracy and sound sync.
-- Fix only the failed scenes and watch those scenes again. Never change a length to hide a fault.
+- Fix only the failed scenes and watch those scenes again. Never change a length to hide a fault. If the agreed script, screen or shot plan changes, agree on the updated scene document before rebuilding those assets or rendering again.
 
 ## 4. Message, story and the scene table
 
@@ -72,14 +76,27 @@ For a live talk, choose a static deck, presenter-controlled HTML or a timed vide
 - Enter late and leave early. Never open a scene with an explanation.
 - Turn the story once or twice, and keep one motif that comes back a little changed.
 
-**Scene table** (shown to the person asking in the plan step, before anything is made)
+**Scene document** (the plan gate; only text and references before agreement)
 
-| # | Time (s · frames) | Picture (graphic name) | Why (its link to the message) | Motion and curve | Transition | Sound |
-| --- | --- | --- | --- | --- | --- | --- |
-| 1 | 0–3 s · 0–90 | One key word filling the screen (kinetic typography) | Hook: the problem in one word | Punch in (1.0 → 1.3× at the cut) | Cut | None |
-| 2 | 3–8 s · 90–240 | … | … | … | … | … |
+First show the whole storyboard as one overview table:
 
-- In a CORTHEX project, stage 13's scene table is this table: keep its SCENE IDs and columns, and add the columns above that it lacks.
+| Section | Title | Content | Duration (s · frames) |
+| --- | --- | --- | --- |
+| 1 | First booking | One key word filling the screen; hook | 3 s · 90 |
+| 2 | Confirmation | … | 5 s · 150 |
+
+Then detail each section in this order:
+
+### 1. First booking
+
+Narration: "Make the first booking."
+Screen: Centred kinetic typography; the word punches in at the cut. Record the number sources or bases beside the relevant content (timing here is the planned 30 fps example). For a video section, give each shot in order:
+
+| Cut | Motion (what, where and how) | Duration | Transition | Sound |
+| --- | --- | --- | --- | --- |
+| 1 | Centre word scales 1.0 → 1.3× at the cut, then settles | 3 s · 90 frames | Cut | None |
+
+- In a CORTHEX project, use stage 13's overview table and per-section script with its SCENE IDs. Extend that same document with any missing motion, curve, transition and sound detail, not a separate table of scenes or approval. For presenter-controlled moving decks, specify screen location, movement, timing, and trigger of each beat in the section's screen detail.
 - One script sentence per scene (3–6 s). In the hook and in short videos, change the picture every 2–4 s `[default]`.
 - Do not use the same kind of scene twice in a row; mix 4–6 kinds in one video and close with a summary scene.
 - Inside one scene: build (0–30%, elements enter one after another) → hold (30–70%, one quiet motion) → close (70–100%, exits faster than entrances).
@@ -109,7 +126,7 @@ The public video catalog listed in [sources.md](sources.md) is a reference for s
 | A sequence has to read as a whole | Lay out a few settled views with a visible progress indicator, then move through them in order | The final view includes the result and the stills alone explain the progression |
 | An introduction and ending should feel connected | Establish a visual motif at the start, change its role as the explanation unfolds, and bring it back in the closing scene | The return adds meaning, not just a transition effect |
 
-- Start with a plain storyboard: one still for every significant beat, one clear reading order, and the durations. Fix order and layout before applying the project's design system and motion, then inspect the finished frames beside the storyboard. This is also useful for presenter-controlled HTML.
+- Start with the textual storyboard and per-section detail above. Only after its approval make one still for each significant beat, check reading order and duration, settle layout before applying the design system and motion, then inspect finished frames beside the storyboard. This is also useful for presenter-controlled HTML.
 - For music-led motion, use the measured rhythm of the licensed track to locate important changes; keep information still long enough to read. Mark the intended quiet holds and check frames in the middle of changes, not just their start and end. Keep the sound approval and measurement rules in section 6.
 - For a scripted product illustration, Stageshow can supply a small local scene; capture it as an MP4/transparent WebM or poster before adding it to the main composition. Do not mix incompatible animation clocks or treat faux UI as evidence.
 
@@ -239,7 +256,7 @@ When slides go with the video, decide what each slide draws before designing it.
 - Choose a chart by what it should say: deviation from a reference (diverging bar), correlation (scatter), ranking (ordered bar, slope), distribution (histogram, box plot), change over time (line), magnitude (column, bar), part-to-whole (stacked bar, treemap, waterfall), spatial (choropleth), flow (Sankey). The categories follow the FT Visual Vocabulary.
 - Choose a diagram by the relation: an unordered set is a list; when one step must end before the next, a process; when the end leads back to the start, a cycle; when the top decides the bottom, a hierarchy (up to four levels); four cells from two axes, a matrix (name both axes). More diagrams are in [design-references.md](design-references.md) section 6.
 - Without data behind it, draw no chart and write "no data".
-- Write titles as conclusions. Check that the titles alone tell the story and that each slide's point reads within 3 s. Close the last slide with the conclusion in one sentence and the next action.
+- Keep the judgement sentence in narration or the record. Use natural titles, not translationese or stock AI prose; in Korean use short topic nouns as the screen skill says. Check that the ordered topic labels show the flow, the narration carries the judgement, and each slide's point reads within 3 s. Close the last slide with the conclusion in one sentence and the next action.
 - One emphasis per slide. On a comparison slide, mark the one option you recommend, and put the meaning beside each result number.
 - Avoid: 3D charts, dual Y axes, bars that do not start at zero, pies with more than six slices, rainbow colours for ordered data, heavy grid lines, Venn diagrams for things that do not overlap, titles that only name a framework ("SWOT analysis"), and the same layout on every slide.
 - In a CORTHEX project, follow stage 13: the scene table first, then the chosen presentation deliverables and their fallbacks.

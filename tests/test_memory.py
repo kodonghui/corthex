@@ -50,10 +50,10 @@ class PrinciplesTest(unittest.TestCase):
         phrases = (
             "the user's language and requested form", "never fill gaps from model memory",
             "Simple edits and brainstorming need no research", "Hand unreadable research pages to Aside",
-            "never re-ask approved work", "Parallelize independent work", "never invent approval",
+            "never re-ask approved actions", "Parallelize independent work", "never invent approval",
             "Repeat/widen checks only for changes, failures or open concerns",
             "Reuse the same document", "Schedule only on explicit request",
-            "Keep slides and document screens content-only", "speaker notes or records",
+            "Keep slides and document screens content-only", "speaker notes or records", "no translationese or AI stock prose",
             "never present invented numbers as real measurements", "valid project list, else profile",
         )
         for path in (ENTRY_SKILL, session_start.PRINCIPLES):

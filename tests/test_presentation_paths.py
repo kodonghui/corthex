@@ -29,21 +29,21 @@ class PresentationPathsTest(unittest.TestCase):
         self.assertIn("the three paths are deliverables within that view", text)
         self.assertIn("before switching away from it", text)
         contract = read_text(SKILLS / "corthex" / "references" / "stage-contract.md")
-        self.assertIn("Presentation files from the scene table", contract)
+        self.assertIn("Scene review document first; presentation files from the scene table after agreement", contract)
         example = load_json(SKILLS / "corthex" / "assets" / "project.example.json")
         self.assertEqual(example["stages"]["13-presentation"]["human"], "presentation-files")
         self.assertIn("An existing `human: slides` entry may reflect approval of the former default even without a separate decision or note", text)
         self.assertIn("ask its owner before replacing slides or switching to `presentation-files`", text)
         self.assertIn("This protection holds even on NEXUS", text)
         self.assertIn("Do not rewrite the settings until approved", text)
-        stability = "Record the reason before any change; if the script has already been approved, ask its owner before changing the path or engine, wherever it was recorded"
+        stability = "Record the reason before any change; if the script and scene document have already been approved, ask their checkpoint owner before changing the path or engine, wherever it was recorded"
         self.assertIn(stability, text)
         self.assertIn(stability, read_text(PRESENT.parent.parent / "SKILL.md"))
         for path in (PRESENT, PRESENT.parent.parent / "SKILL.md"):
             self.assertIn("repeat the rehearsal if it already happened", read_text(path))
         uxui = read_text(UXUI.parent / "SKILL.md")
         self.assertIn("making an interactive HTML presentation deck", uxui)
-        self.assertIn("obtain its script approval before building the deck or video", uxui)
+        self.assertIn("obtain its checkpoint approval before making assets or building or rendering the deck or video", uxui)
 
     def test_tool_tables_record_license_cost_transfer_and_date(self):
         text = read_text(UXUI / "tools.md")

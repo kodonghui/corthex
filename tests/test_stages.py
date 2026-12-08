@@ -917,5 +917,21 @@ class DefaultHumanViewTest(unittest.TestCase):
         self.assertIn({"$ref": "base.tokens.json"}, resolver["sets"]["base"]["sources"])
 
 
+class PresentationDocumentTest(unittest.TestCase):
+    def test_overview_and_section_detail_precede_assets_and_renders(self):
+        present = read_text(SKILLS / "corthex-present" / "references" / "13-presentation.md")
+        uxui = read_text(SKILLS / "corthex-uxui" / "references" / "video.md")
+        self.assertIn("| ID | Section | Title | Content | Duration |", present)
+        self.assertIn("| SCENE-001 | 1 |", present)
+        for text in (present, uxui):
+            with self.subTest(reference=text[:30]):
+                for phrase in ("title", "narration", "screen", "duration", "before any asset or render"):
+                    self.assertIn(phrase, text)
+        self.assertIn("No agreement, no production", present)
+        self.assertIn("stop before any asset or render", uxui)
+        self.assertLess(present.index("| ID | Section | Title | Content | Duration |"),
+                        present.index("### 1. Ordering takes three taps"))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -12,6 +12,7 @@ Measure each width on its own: the widths the project supports come first; other
 
 | Check | Pass | How |
 | --- | --- | --- |
+| Natural copy | Titles use short topic nouns, not English-derived structures or rhetorical questions. No translationese, exaggerated parallelism or stock AI phrases; preserve verbatim quotations, actual source titles and trace IDs | Read Korean copy against the Build rule and run the `corthex` skill's term check by its absolute path with every path in single quotes |
 | Copy | Only the content is visible: no production commentary, incidental fictional-data disclaimers or extraneous operating instructions. Necessary evidence and the source or basis of illustrative values appear alongside the relevant content; control labels and accessible text remain | Read the rendered copy by hand against the content and sources |
 | Korean line breaks | Korean blocks have `word-break: keep-all` and `overflow-wrap: break-word`; no `break-all`; no word split at a line end | page-check: `hangul-keepall`, `hangul-breakall`, `hangul-split`; vertical or turned text by hand |
 | Overflow and clipping | No text outside its box, and none cut off without an ellipsis | page-check: `text-overflow`, `text-clipped`; turned text by hand |
@@ -59,10 +60,11 @@ Reduced motion: in the developer tools, Rendering → Emulate CSS media feature 
 
 ## 2. Video
 
-The last gate of [video.md](video.md) section 3. Never drop the human gates: the scene table is approved, and a person watches and listens after the render.
+The last gate of [video.md](video.md) section 3. Never drop the human gates: the complete storyboard/script/shot-list document is approved before any asset or render, and a person watches and listens after the render.
 
 | Check | Pass | How |
 | --- | --- | --- |
+| Document approval | Project-designated document has overview first, then each section title/narration/screen, video shot order and motion/location/timing, durations and number sources. Recorded approval predates assets and all renders | Compare document revision and approval record against production start |
 | Contact sheet | Each scene just after its start, in the middle and at the end, and the frames either side of each cut. No overlap, clipping or font swap; text readable at phone width (360 px) | HyperFrames `snapshot --review` using the pinned local CLI and all three environment settings in [tools.md](tools.md) section 2 (also for the other HyperFrames checks below), or frames from FFmpeg on one sheet (below) |
 | Korean line breaks | No split words or overflow in the scene HTML | page-check with the window at the video's size |
 | Text size and time on screen | At least 28 px at 1080. A line to read holds 0.5 s plus 0.3 s per word; the last line at least 2 s; Korean captions at most 12 characters per second | Against the scene table. HyperFrames `check` warns with `line_unread` and `text_below_floor` |
@@ -74,6 +76,7 @@ The last gate of [video.md](video.md) section 3. Never drop the human gates: the
 | Loudness | Within the target's tolerance (±1 LU; ±0.5 for EBU), with the true peak under its limit | media-check: `loudness`, `true-peak` |
 | File | Length, resolution, fps and frame count as intended; sound at 48 kHz; H.264 in `yuv420p` | media-check with `--expect-size`, `--expect-fps`, `--expect-duration`; `pix-fmt`, `sample-rate` |
 | What not to do | Where a default look from [video.md](video.md) section 8 is used, this video has a reason | Against the list |
+| Natural copy | Titles and section labels use short topic nouns; narration, captions and rendered text avoid translationese and stock AI prose; preserve verbatim quotations, actual source titles and trace IDs | Read the script and frames against the Build rule; run the `corthex` skill's term check for Korean text |
 | Copy | Every line on screen has its source in the design documents. No production commentary, incidental fictional-data disclaimers or operating instructions; keep necessary evidence and the source or basis of illustrative values alongside the relevant content; no invented numbers presented as real or made-up reviews | Read the rendered copy against the documents and sources |
 | Embedded on the web | Anything that plays on its own for more than 5 s can be paused; reduced motion gets a still or a reduced version | By hand |
 | A person watches and listens | On earphones, laptop speakers and the venue's screen | The person asking |

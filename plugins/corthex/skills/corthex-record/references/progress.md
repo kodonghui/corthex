@@ -25,7 +25,7 @@ For a blocker, add:
 
 ## Rules
 
-- Name the work and result in words and link the evidence by its document or page title. Put any ID after the description in parentheses or in the titled link.
+- Name the work and result in words and link the evidence by its document or page title. Before delivery, check titles and summaries for natural language rather than translationese or stock AI prose, together with the Korean term check in the record skill. Preserve exact quotes and sources. Put any ID after the description in parentheses or in the titled link.
 - Write what happened, not what was planned. A plan goes under `Next`.
 - Say which checks ran. "Tests pass" names the tests; "looks right" names what was looked at.
 - Never include secrets or credentials.
