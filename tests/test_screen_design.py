@@ -192,7 +192,8 @@ class StageDesignTest(unittest.TestCase):
         for skill, reference in ((SCREEN, "09-mockup"), (BUILD, "11-development")):
             text = read_text(skill / "references" / (reference + ".md"))
             inputs = next(line for line in text.splitlines() if line.startswith("| Inputs |"))
-            for ident in ("CTX", "TERM", "REQ", "FL", "SPEC", "TBL", "API", "SCR"):
+            self.assertIn("brief", inputs)
+            for ident in ("CTX", "TERM", "REQ", "POL", "FL", "SPEC", "TBL", "API", "SCR"):
                 with self.subTest(stage=reference, ident=ident):
                     self.assertRegex(inputs, r"\b" + ident + r"\b")
             self.assertIn("coverage", section(text, "## Checks"))
@@ -201,6 +202,11 @@ class StageDesignTest(unittest.TestCase):
         self.assertIn("TASK", inputs_11)
         self.assertIn("approved stage 09 interactive mockups", inputs_11)
         self.assertIn("frozen tokens/resolver", inputs_11)
+        for skill, reference in ((SCREEN, "screen-inputs"), (BUILD, "front-end")):
+            row = next(line for line in read_text(skill / "references" / (reference + ".md")).splitlines()
+                       if line.startswith("| 02 ·"))
+            for term in ("brief", "REQ", "POL", "goals", "users", "business rules"):
+                self.assertIn(term, row.lower() if term.islower() else row)
 
     def test_ballot_example_matches_schema_and_compared_candidates(self):
         schema = json.loads(read_text(SCREEN / "assets/taste-log.schema.json"))

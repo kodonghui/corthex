@@ -1,11 +1,11 @@
 # Front-end contract handoff
 
-Before coding new or reworked screens, resolve actual sources through stage settings, part, feature, repository aliases and custom trace ID formats. Read relevant approved items, refresh human-view exports by truth direction, and read shared feature-cycle sources whole. Record location, applicable checkpoint and exact revision or dated export. Reconcile with stage 09 coverage; the mockup is not the contract.
+Before coding screens, resolve sources through stage settings, part, feature, aliases and custom IDs. Read approved items, refresh exports by truth direction, and read shared feature-cycle sources whole. Record location, checkpoint and revision or dated export. Reconcile 09 coverage; mockups are not contracts.
 
 | Read | Compare and test before accepting implementation |
 | --- | --- |
 | 01 · CTX, TERM | Domain boundaries, roles, aggregate rules and glossary names; UI copy and code/model names, decisions and prohibited transitions |
-| 02 · REQ | Active scope, priority, feature status and dependencies, device/browser/accessibility and other non-functional requirements |
+| 02 · brief, REQ, POL | Goals, users, active scope, business rules, priority, feature status/dependencies, device/browser/accessibility and other non-functional requirements |
 | 03 · FL | Entry, main and failure transitions, roles, back/exit and links; pin E2E assertions for touched transitions including new screens |
 | 04 · SPEC | Each touched action and field, preconditions, business rules, exceptions and acceptance criteria; denied actions have the specified result and no prohibited changes to data |
 | 05 · TBL / 06 · API | Relevant storage type, length, range, precision, nullability, enum, relation/default versus the client request/response property paths, examples, validation limits, permissions and error codes/messages. No storage-only fields in client data; never use SQL as a client contract |
@@ -14,7 +14,7 @@ Before coding new or reworked screens, resolve actual sources through stage sett
 | 09 · approved design | Open the chosen interactive mockup's exact approved revision/link/export; read frozen tokens, resolver and mode files, shared frame and approved design policy if one exists. Check layout, approved copy and component/spacing/token names and values against the design at supported widths |
 | 10 · TASK | Agreed task scope, dependencies and done conditions; relate coverage to the touched task and its SPEC items |
 
-Derive expectations from actual sources first. Explain skipped/inapplicable sources. For missing, stale, contradictory or unapproved inputs, ask before continuing without them and name affected work. Never silently resolve disagreements in code, substitute unapproved mockups/captures or mistake permission for approval. Follow the owning stage's update and checkpoint procedure. Re-read changed inputs and assess effects; withdrawn checkpoints stop dependent work.
+Derive expectations from sources first. Explain skips/inapplicability. Name affected work for missing, stale, conflicting or unapproved inputs; ask before proceeding without them. Never resolve disagreements silently in code, substitute unapproved mockups/captures or mistake permission for approval. Follow owning-stage updates/checkpoints. Re-read changes; withdrawn checkpoints stop dependent work.
 
 ## Checks
 

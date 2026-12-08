@@ -1,15 +1,15 @@
 # Screen inputs and coverage
 
-Read this before drawing stage 09. Carry its evidence to stage 11 so that a mockup cannot replace the product contract.
+Read before drawing stage 09. Carry evidence to stage 11; a mockup cannot replace the product contract.
 
 ## Read before building
 
-Use `.corthex/project.json`'s configured sources, part, repository aliases and custom trace prefixes, with the current feature where applicable. Follow the source-of-truth and checkpoint rules in the entry skill. Read the actual approved items, schemas and examples, not their titles, IDs, a previous UI or a summary. In a feature cycle read shared sources whole. Do not load unrelated feature details merely to tick a box.
+Resolve configured sources, part, repository aliases and custom trace prefixes from `.corthex/project.json` for the current feature. Follow truth and checkpoint rules. Read actual approved items, schemas and examples, not titles, IDs, prior UI or summaries. Read shared feature-cycle sources whole; skip unrelated features.
 
 | Source | Reconcile in the screen |
 | --- | --- |
 | 01 · CTX, TERM | Domain boundaries, roles, aggregate rules, glossary definitions, permitted names and names to avoid; UI labels and code names |
-| 02 · REQ | Active scope, priorities, feature dependencies and status, supported devices, accessibility and other non-functional requirements |
+| 02 · brief, REQ, POL | Users, goals, active scope, applicable business rules, priorities, feature dependencies/status, devices, accessibility and other non-functional requirements |
 | 03 · FL | Entry, main and failure transitions, roles, back/exit; every applicable step is reachable |
 | 04 · SPEC | Actions, preconditions, required inputs, business rules, acceptance criteria, exceptions and refused actions |
 | 05 · TBL | Relevant type, nullability, length, precision, ranges, enums, relations and defaults; distinguish stored data from data exposed by the API |
@@ -17,11 +17,11 @@ Use `.corthex/project.json`'s configured sources, part, repository aliases and c
 | 07 · SCR | Active paths, other addresses, access, common shell and its documented exceptions; removed paths stay removed |
 | 08 · SCR#state | Data, actions, normal/loading/empty/error/permission/stale and other applicable states, regions, widths, transitions and press counts |
 
-Record the location, trace IDs, commit or dated export, and applicable passed checkpoint for each kind. Mark skipped or inapplicable with its reason. An inaccessible, stale, contradictory or unapproved input is a named gap, not an empty contract: ask before proceeding without it; do not turn permission to proceed into approval. Correct a discrepancy in the source that owns it under the existing change procedure before treating it as approved.
+Record location, IDs, commit or dated export, and passed checkpoint per source. Explain skips and inapplicability. Name inaccessible, stale, contradictory or unapproved inputs as gaps; ask before proceeding without them, without treating permission as approval. Correct discrepancies in the owning source through the change procedure before approving them.
 
 ## Establish the expected set first
 
-Use one row per applicable field, action, transition, operation response/example, screen state or route, deriving it from the sources before looking at a candidate. Include the source item's exact property path or condition, not just its ID. Put the expected result in words. Generate fixtures from the API schemas and approved examples: ordinary, longest, boundary, null/empty and representative row counts, with the data relationships intact. Only expose approved client fields; do not copy live records, secrets or personal data. Keep the same fixture and expected set for every candidate. Input and coverage records keep IDs as mentions, not definitions.
+Use one row per applicable field, action, transition, operation response/example, screen state or route, deriving it from the sources before looking at a candidate. Include the source item's exact property path or condition, not just its ID. Put the expected result in words. Generate fixtures from the API schemas and approved examples: ordinary, longest, boundary, null/empty and representative row counts, with the data relationships intact. Only expose approved client fields; do not copy live records, secrets or personal data. Reuse identical fixtures and expectations across candidates. Input/coverage records mention IDs, not define them.
 
 Example record (shortened, not a complete expected set):
 

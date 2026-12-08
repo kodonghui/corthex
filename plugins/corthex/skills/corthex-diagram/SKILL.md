@@ -4,7 +4,7 @@ description: "Use when a reply, document, record, study page or pull request exp
 license: Apache-2.0
 metadata:
   author: kodonghui
-  version: "0.24.0"
+  version: "0.25.0"
 ---
 
 # Diagrams

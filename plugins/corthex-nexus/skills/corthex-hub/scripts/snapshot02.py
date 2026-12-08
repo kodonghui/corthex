@@ -291,7 +291,9 @@ def records(snapshot, project, parts, tree, default, checks, h):
                     snapshot["stages"][key].update(checkpoint=last["approved"], checkpoint_date=last["date"])
 def augment(snapshot, project, home, api, parse_picture):
     h = SimpleNamespace(**api)
-    h.picture_ids = h.IdFormat(project.settings.get("ids"))
+    # A legacy project may already use POL as another kind's custom prefix.
+    # Use the same policy activation as the item scan.
+    h.picture_ids = h.IdFormat(project.settings.get("ids"), include_policy="policy" in snapshot["ids"].values())
     checks = []
     parts = parts_of(project.settings, checks, h)
     if parts:

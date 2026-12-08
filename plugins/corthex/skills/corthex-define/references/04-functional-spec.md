@@ -2,8 +2,8 @@
 
 | Slot | This stage |
 | --- | --- |
-| Inputs | Requirements (REQ) and user flows (FL); the glossary (TERM) for names |
-| Outputs | `spec.md`, by default `docs/04-functional-spec/spec.md`: one SPEC row per behaviour, with its REQ and FL links, preconditions, main behaviour, exceptions and acceptance criteria |
+| Inputs | Requirements (REQ), policies (POL) and user flows (FL); the glossary (TERM) for names |
+| Outputs | `spec.md`, by default `docs/04-functional-spec/spec.md`: one SPEC row per behaviour, with its REQ, FL and applicable POL links in `From`, preconditions, main behaviour, exceptions and acceptance criteria |
 | Human view | On a project on NEXUS, by default NEXUS's list of the SPEC rows; otherwise by default a Notion database with one row per SPEC, as set in `human`. See [notion-database.md](notion-database.md) |
 | Sync | When the shared database is the truth, the repository copy is read-only. Refresh it at each checkpoint and before a later stage reads it, and note the refresh time |
 | Human checkpoints | Spec freeze for the release. A later change to a frozen row needs a decision of its own, from the user or, for a row that a delegate froze, from whoever the `corthex` skill's stage contract names |
@@ -13,7 +13,7 @@
 
 1. Walk each flow step by step and write the behaviour the system needs at each step.
 2. For every input, write the exceptions: empty, invalid, too long, duplicate, not allowed, failed on the server. Then go through the kinds of cases below and write what the behaviour does in each one that applies.
-3. Write acceptance criteria as Given, When, Then.
+3. Write acceptance criteria as Given, When, Then: the checkable results of the applicable policies. Name a policy in `From` when it governs the behaviour. A policy gap found here becomes an `open` POL in the policy definition, not an invented rule in the SPEC.
 4. Report behaviour that no requirement asks for; it is either a missing requirement or scope creep.
 5. For a behaviour that calls an AI model, write its AI call entry (see AI calls below).
 
@@ -40,6 +40,7 @@ Stages 06, 08 and 12 use the same kinds, so that every case written here gets a 
 
 - Each SPEC row links at least one REQ, and each functional Must REQ has at least one SPEC row. Non-functional requirements are checked in QA (stage 12) instead.
 - Each row has acceptance criteria and its exceptions, and its exceptions cover each kind of case that applies to it.
+- Each applicable policy is linked in `From`, its acceptance criteria check the rule's result, and every policy gap is recorded as an `open` POL with an owner and decide-by date. Do not treat an open or removed policy as approved.
 - Names match the glossary.
 - Every behaviour that calls an AI model has an AI call entry.
 
