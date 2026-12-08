@@ -34,3 +34,7 @@ In CI, a draft pull request runs only the Linux jobs, and its gate reports as `l
 ## Releases
 
 A release is a tag named `<plugin>--v<version>`. After the checks pass on `main`, create it with `claude plugin tag plugins/<plugin>`, which also checks that the manifest and the marketplace entry agree.
+
+## Development environment
+
+Run project code, tests, and package installation in the development container with `./dev run <command>`; prepare it with `./dev setup`. Run Git, gh, and Orca on the host. Plugin hooks and their scripts continue to run on the host Python as required by their host applications. Do not put secrets in the image or repository.
