@@ -149,11 +149,12 @@ class CommandTest(unittest.TestCase):
         self.path.write_bytes(content.encode("utf-8"))
         args = [sys.executable, str(SCRIPT), "--question-deadline-minutes", str(deadline),
                 "--as-of", stamp(as_of), "--", "-" if stdin else str(self.path)]
-        result = subprocess.run(args, input=content.encode("utf-8") if stdin else None,
+        # Text mode decodes UTF-8 and normalizes the console's platform line endings.
+        result = subprocess.run(args, input=content if stdin else None, encoding="utf-8",
                                 capture_output=True, timeout=20)
         self.assertEqual(self.path.read_bytes(), content.encode("utf-8"))
         self.assertEqual(list(self.path.parent.iterdir()), [self.path])
-        return result.returncode, result.stdout.decode("utf-8"), result.stderr.decode("utf-8")
+        return result.returncode, result.stdout, result.stderr
 
     def expect(self, events, code, **options):
         actual, out, error = self.run_log(events, **options)
