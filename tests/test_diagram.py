@@ -425,6 +425,43 @@ class RenderedGeometryTest(unittest.TestCase):
             path.write_text('<svg><path d="M2 2 C10 10 20 20 40 40"/></svg>',encoding="utf-8")
             self.assertEqual(run("--require-check",path).returncode,1)
 
+    def test_stylesheets_cannot_silently_certify_unmeasured_geometry(self):
+        # The XML attributes by themselves would look orthogonal and clear.
+        # A stylesheet can make the rendered arrow diagonal or move/enlarge
+        # the text over it. Styles in defs can also apply to the whole SVG.
+        for body in (
+            '<style>line { transform: rotate(45deg); }</style><line x2="100"/>',
+            '<defs><style>text { font-size: 40px; }</style></defs>'
+            '<line x2="100" y1="30" y2="30"/><text x="20" y="60">Label</text>',
+            '<style>path { d: path("M 0 0 L 50 50"); }</style><path d="M0 0 H50"/>',
+            '<style>@import "layout.css";</style><line x2="100"/>',
+            '<link rel="stylesheet" href="layout.css"/><line x2="100"/>',
+        ):
+            with self.subTest(body=body):
+                findings,_,_,complete=self.check_svg(body)
+                self.assertFalse(complete)
+                self.assertIn(("R1", "warn"), {(rule,level) for _,rule,level,_ in findings})
+        with tempfile.TemporaryDirectory() as tmp:
+            path=Path(tmp)/"render.svg"
+            path.write_text(
+                '<?xml-stylesheet type="text/css" href="layout.css"?>'
+                '<svg><line x2="100"/></svg>', encoding="utf-8")
+            self.assertEqual(run("--require-check",path).returncode,1)
+            path.write_text('<svg><style>line { transform: rotate(45deg); }</style>'
+                            '<line x2="100"/></svg>', encoding="utf-8")
+            before=path.read_bytes()
+            result=run("--require-check",path)
+            self.assertEqual(result.returncode,1)
+            self.assertIn(b"R1 warn",result.stdout)
+            self.assertIn(b"0 checked, 1 not checked",result.stdout)
+            self.assertEqual(path.read_bytes(),before)
+            # A browser-measured snapshot preserves the actual geometry.
+            path.write_text('<svg><line x2="70.7107" y2="70.7107"/></svg>',encoding="utf-8")
+            self.assertEqual(run("--require-check",path).returncode,1)
+            path.write_text('<svg><line x2="100"/><text data-diagram-box="20 12 50 30">'
+                            'Label</text></svg>',encoding="utf-8")
+            self.assertEqual(run("--require-check",path).returncode,0)
+
 
 class CommandTest(unittest.TestCase):
     def setUp(self):

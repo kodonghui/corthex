@@ -698,6 +698,20 @@ def svg_check(source):
     def finding(code, level, msg):
         out.append((1, code, level, msg))
 
+    # The browser cascade can change paths, coordinates, transforms and text
+    # metrics without changing their XML attributes. A stylesheet anywhere
+    # in this SVG (including defs) may apply to the connectors or obstacles.
+    # Do not try to distinguish harmless paint from geometry using regexes
+    # over CSS: require a browser-measured, stylesheet-free geometry snapshot.
+    if (re.search(r"<\?xml-stylesheet\b", source, re.I) or
+            any(el.tag.split("}")[-1] == "style" or
+                (el.tag.split("}")[-1] == "link" and
+                 "stylesheet" in el.get("rel", "").lower().split())
+                for el in root.iter())):
+        complete = False
+        finding("R1", "warn", "stylesheet-dependent geometry not checked; use a browser-measured "
+                "geometry snapshot without stylesheets or a fixed SVG")
+
     def add_box(rect, tr, tag, element_no, is_text=False):
         a, b = point(rect[:2], tr), point(rect[2:], tr)
         x, r = sorted((a[0], b[0]))
