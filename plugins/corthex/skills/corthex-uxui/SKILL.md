@@ -4,7 +4,7 @@ description: Craft for screens, motion and video. Use when making or reworking a
 license: Apache-2.0
 metadata:
   author: kodonghui
-  version: "0.23.1"
+  version: "0.23.2"
 ---
 
 # Screens, motion and video
