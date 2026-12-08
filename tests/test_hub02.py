@@ -234,6 +234,47 @@ class PictureReadersTest(unittest.TestCase):
             ("Refunds", [["Payment refunded"]]),
         ])
         self.assertEqual([c["rule"] for c in checks if c["rule"].startswith("picture")], [])
+        ordering, payment = domain["contexts"]
+        self.assertEqual(ordering["rules"][0]["source"], "inferred")
+        self.assertEqual(payment["rules"][0]["aggregate"], "Payment")
+        self.assertEqual(ordering["rows"][1]["read_model_state"], "not_needed")
+        self.assertEqual(payment["rows"][0]["outcome"], "one_of")
+        self.assertEqual(ordering["rows"][2]["trigger"]["contexts"], ["CTX-002"])
+        self.assertNotIn("not needed", [model["name"] for model in domain["read_models"]])
+
+    def test_context_card_documents_keep_their_full_picture_contract(self):
+        folder = Path(__file__).parent / "fixtures" / "domain_context"
+        for name in ("legacy-library", "context-library"):
+            with self.subTest(name=name):
+                text = (folder / (name + ".md")).read_text(encoding="utf8")
+                data, checks = self.parse("domain", text, name + ".md")
+                expected = json.loads((folder / (name + ".json")).read_text(encoding="utf8"))
+                self.assertEqual({"picture": data, "checks": checks}, expected)
+                if name == "legacy-library":
+                    # Strip only the new optional fields; the old reader's
+                    # complete output and checks must remain byte-for-byte
+                    # equivalent as JSON values on this legacy form.
+                    data.pop("status")
+                    data.pop("glossary")
+                    for context in data["contexts"]:
+                        context.pop("rules")
+                        for row in context["rows"]:
+                            for key in ("read_model_state", "outcome", "trigger"):
+                                row.pop(key, None)
+                    original = json.loads((folder / "legacy-library-original.json").read_text(encoding="utf8"))
+                    self.assertEqual({"picture": data, "checks": checks}, original)
+                else:
+                    self.assertEqual({check["rule"] for check in checks}, {
+                        "board-trigger-unmatched", "board-event-unmatched", "board-events-mixed", "board-rule-missing"})
+                    self.assertTrue(all(check["level"] == "warn" for check in checks))
+                    self.assertEqual([row["name"] for row in data["read_models"]], ["Loan list"])
+                    self.assertEqual(data["contexts"][0]["rows"][2]["trigger"], {
+                        "kind": "event", "event": "Title withdrawn", "contexts": ["CTX-002"],
+                        "condition": "a copy is lent", "note": "one transaction"})
+                    self.assertNotIn("outcome", data["contexts"][0]["rows"][6])
+                    self.assertEqual(data["hotspots"][0]["contexts"], ["CTX-001", "CTX-002"])
+                    self.assertTrue(data["contexts"][-1]["removed"])
+                    self.assertTrue(next(term for term in data["glossary"] if term["id"] == "TERM-008")["removed"])
 
     def test_struck_timeline_boundaries_do_not_leave_phantom_events(self):
         for sequence, expected in (("~~Old~~ → Saved", [["Saved"]]),
@@ -245,6 +286,194 @@ class PictureReadersTest(unittest.TestCase):
                 data, checks = self.parse("domain", text)
                 self.assertEqual(data["timeline"][0]["places"], expected)
                 self.assertEqual(checks, [])
+
+    def test_context_rule_confidence_and_policy_condition_keep_their_sources(self):
+        text = """# Library
+상태: 검토 중
+
+## CTX-001 Lending
+
+| Given by | Read model | Command | Aggregate | Events |
+| --- | --- | --- | --- | --- |
+| Policy: when Accepted, if CTX-002 agrees | | Lend | Loan | Accepted |
+| 정책: 시간: 마감 시각 | 아직 미정 | Close | Loan | Closed |
+| Policy: an old note (CTX-002) | not needed | Check | Loan | Checked |
+
+- Aggregate rules:
+  - Loan: Keep the copy (team). [sure]. Keep the due date (notes). A borrower is required.
+
+| ID | Term | Definition | Context |
+| --- | --- | --- | --- |
+| TERM-001 | Loan | A loan | CTX-001 |
+| TERM-002 | Old term | No longer used | CTX-001 |
+
+| ID | Status |
+| --- | --- |
+| TERM-002 | removed |
+"""
+        data, checks = self.parse("domain", text)
+        context = data["contexts"][0]
+        self.assertEqual(data["status"], "검토 중")
+        self.assertEqual([(r["text"], r["source"]) for r in context["rules"]], [
+            ("Keep the copy [sure]", "team"), ("Keep the due date", "notes"),
+            ("A borrower is required.", "")])
+        self.assertEqual(context["rows"][0]["trigger"]["contexts"], [])
+        self.assertEqual(context["rows"][0]["trigger"]["condition"], "CTX-002 agrees")
+        self.assertEqual(context["rows"][1]["trigger"]["kind"], "time")
+        self.assertEqual(context["rows"][1]["read_model_state"], "open")
+        self.assertEqual(context["rows"][2]["trigger"]["kind"], "text")
+        self.assertEqual(context["rows"][2]["trigger"]["contexts"], ["CTX-002"])
+        self.assertEqual(data["read_models"], [])
+        self.assertTrue(data["glossary"][1]["removed"])
+        self.assertEqual(checks, [])
+
+    def test_rules_are_not_split_at_prose_colons_and_unknown_text_is_reported(self):
+        text = """# CTX-001 Library
+Status: context status, not the document status
+
+| Given by | Read model | Command | Aggregate | Events |
+| --- | --- | --- | --- | --- |
+| Member | | Borrow | Loan | Book borrowed |
+| Member | | Reserve | LoanLine | Copy reserved |
+| Member | | Join | LoanList | Joined |
+
+- Aggregate rules: Loan: each loan: one copy (team). The loan: has a due date (notes).
+- Aggregate rules:
+  - This rule has no aggregate label.
+
+| Hotspot | Context | State | Answer or next step |
+| --- | --- | --- | --- |
+| LoanList rules unknown | CTX-001 | open | Ask |
+
+| ID | Term |
+| --- | --- |
+| TERM-001 | Loan |
+| TERM-002 | LoanLine |
+| TERM-003 | LoanList |
+"""
+        data, checks = self.parse("domain", text)
+        self.assertNotIn("status", data)
+        self.assertEqual([rule["text"] for rule in data["contexts"][0]["rules"]],
+                         ["each loan: one copy", "The loan: has a due date"])
+        self.assertEqual([check["rule"] for check in checks], ["picture-partial", "board-rule-missing"])
+        self.assertIn("LoanLine has no aggregate rule", checks[-1]["message"])
+
+    def test_parenthetical_legacy_policy_text_does_not_guess_a_trigger(self):
+        text = """## CTX-001 Library
+| Given by | Read model | Command | Aggregate | Events |
+| --- | --- | --- | --- | --- |
+| Policy: when Book borrowed (Catalog) | | Notify | | Notified |
+| Policy: when Book borrowed (print) | | Stamp | | Stamped |
+| Member | | Borrow | | Book borrowed (print) |
+"""
+        data, checks = self.parse("domain", text)
+        rows = data["contexts"][0]["rows"]
+        self.assertEqual(rows[0]["trigger"]["kind"], "text")
+        self.assertEqual(rows[1]["trigger"]["event"], "Book borrowed (print)")
+        self.assertEqual(checks, [])
+
+    def test_new_board_warnings_are_deduplicated_and_bounded_to_retained_lanes(self):
+        text = ("## CTX-001 Library\n"
+                "| Given by | Read model | Command | Aggregate | Events |\n"
+                "| --- | --- | --- | --- | --- |\n"
+                "| Member | | Borrow | | Book borrowed |\n\n"
+                "| Lane | Events |\n| --- | --- |\n")
+        text += "".join("| Lane %d | Repeat → First %d → Second %d |\n" % (i, i, i) for i in range(50))
+        text += "| Unretained | Not retained |\n"
+        data, checks = self.parse("domain", text)
+        self.assertEqual(len(data["timeline"]), 50)
+        warnings = [check for check in checks if check["rule"] == "board-event-unmatched"]
+        self.assertEqual(len(warnings), 50)
+        self.assertEqual(sum("Repeat" in check["message"] for check in warnings), 1)
+        self.assertTrue(any("51 additional board warnings" in check["message"] for check in checks))
+        self.assertTrue(any("timeline exceeds" in check["message"] for check in checks))
+        self.assertFalse(any("Not retained" in check["message"] for check in checks))
+
+    def test_header_hotspot_state_and_names_are_not_guessed(self):
+        text = """---
+status: approved
+---
+# Library
+Status: draft
+
+## CTX-001 Library
+
+| Context | Type | Aggregates |
+| --- | --- | --- |
+| CTX-001 Library | core | 주문, 결제, Loan, LoanLine, Return, Order, Order Line, 대출, 대출 항목 |
+
+| Hotspot | Context | State | Answer or next step |
+| --- | --- | --- | --- |
+| 주문과 결제의 규칙 미정 | CTX-001 | open | Ask |
+| LoanLine rules unknown | CTX-001 | open | Ask |
+| Loan rules unknown | CTX-001 | answered | Yes |
+| Return rules for reopening are decided | CTX-001 | open | Ask |
+| Unknown rules for Order Lines | CTX-001 | open | Ask |
+| 대출 항목들의 규칙 미정 | CTX-001 | open | Ask |
+
+| ID | Term |
+| --- | --- |
+| TERM-001 | 주문 |
+| TERM-002 | 결제 |
+| TERM-003 | Loan |
+| TERM-004 | LoanLine |
+| TERM-005 | Return |
+| TERM-006 | Order |
+| TERM-007 | Order Line |
+| TERM-008 | 대출 |
+| TERM-009 | 대출 항목 |
+"""
+        data, checks = self.parse("domain", text)
+        self.assertEqual(data["status"], "draft")
+        self.assertEqual([check["rule"] for check in checks], ["board-rule-missing"] * 4)
+        self.assertIn("Loan has no aggregate rule", checks[0]["message"])
+        self.assertIn("Return has no aggregate rule", checks[1]["message"])
+        self.assertIn("Order has no aggregate rule", checks[2]["message"])
+        self.assertIn("대출 has no aggregate rule", checks[3]["message"])
+
+    def test_rules_from_another_copy_of_context_are_not_missing(self):
+        helper = SimpleNamespace(**vars(hub), picture_ids=hub.IdFormat({}))
+        first = """## CTX-001 Library
+| Context | Type | Aggregates |
+| --- | --- | --- |
+| CTX-001 Library | core | Book |
+
+| ID | Term |
+| --- | --- |
+| TERM-001 | Book |
+"""
+        checks = []
+        data = hub.companion("domain").parse([
+            ("first.md", first), ("second.md", "## CTX-001 Library\nPurpose: lend books.\n"
+                                             "- Aggregate rules: Book: each book has an ID (team).")],
+            checks, helper, "")
+        self.assertEqual(len(data["contexts"]), 2)
+        self.assertEqual(data["contexts"][1]["rules"][0]["text"], "each book has an ID")
+        self.assertEqual(checks, [])
+
+    def test_legacy_note_order_and_aggregate_abbreviations_remain_readable(self):
+        text = """## CTX-001 Library
+| Given by | Read model | Command | Aggregate | Events |
+| --- | --- | --- | --- | --- |
+| Member | | Borrow | Loan | Book borrowed |
+| Member | | Reserve | LoanLine | Copy reserved |
+| Policy: when Book borrowed (CTX-001), one transaction, if a copy exists | | Notify | Loan | Notification sent |
+
+- Aggregate rules: Loan: has items, see e.g. LoanLine: a copy (inferred). LoanLine: one copy (team).
+
+| ID | Term |
+| --- | --- |
+| TERM-001 | Loan |
+| TERM-002 | LoanLine |
+"""
+        data, checks = self.parse("domain", text)
+        context = data["contexts"][0]
+        self.assertEqual([rule["text"] for rule in context["rules"]], [
+            "has items, see e.g. LoanLine: a copy", "one copy"])
+        self.assertEqual(context["rows"][2]["trigger"], {
+            "kind": "event", "event": "Book borrowed", "contexts": ["CTX-001"],
+            "condition": "a copy exists", "note": "one transaction"})
+        self.assertEqual(checks, [])
 
     def test_struck_domain_terms_commands_and_events_are_not_resurrected(self):
         text = ("## CTX-001 Shop\n"
@@ -258,7 +487,8 @@ class PictureReadersTest(unittest.TestCase):
         self.assertEqual([row["name"] for row in data["read_models"]], ["Summary"])
         self.assertEqual(data["contexts"][0]["rows"][0]["events"], ["Saved"])
         self.assertNotIn("Old", json.dumps(data))
-        self.assertEqual(checks, [])
+        self.assertEqual([c["rule"] for c in checks], ["board-rule-missing"])
+        self.assertIn("Live order", checks[0]["message"])
 
     def test_command_rows_outside_context_headings_keep_their_names(self):
         row = "| Given by | Read model | Command | Aggregate | Events |\n| --- | --- | --- | --- | --- |\n| User | Summary | Save | Order | Saved |\n"

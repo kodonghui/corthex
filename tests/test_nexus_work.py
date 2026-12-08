@@ -272,7 +272,7 @@ class NexusWorkTest(unittest.TestCase):
             "give the project's address once: `<nexus.url>/p/<project>`",
             "give the stage's address, `<nexus.url>/p/<project>/<part>/<stage>`, with `_` as the part of a project "
             "without parts, and `#item=<ID>` for one item",
-            "`#step=` with `1-b`, `2`, `3`, `4`, `5`, `6`, `7`, `8-a` or `8-b–9`",
+            "`#step=` with `1-b`, `2`, `3`, `4`, `5`, `6` or `7` opens Flow board; `7-b`, `8` or `9` opens Context view (the default). Earlier `8-a` and `8-b–9` links still open; `#item=CTX-###`",
             "Work on a branch shows there only after its merge and push",
             "NEXUS cannot edit yet",
             "the Miro board on which stage 01's steps run",

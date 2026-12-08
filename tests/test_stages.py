@@ -138,9 +138,11 @@ class StageContractTest(unittest.TestCase):
                 lines = body.splitlines()
                 rows = [i for i, line in enumerate(lines) if line.startswith("|")]
                 self.assertTrue(rows, "the context has its table")
-                first_after = next((line for line in lines[rows[-1] + 1:] if line.strip()), "")
-                self.assertTrue(first_after.startswith("- Aggregate rules:"), first_after)
-                self.assertTrue(first_after.partition(":")[2].strip(), "the rules are not empty")
+                after = [line for line in lines[rows[-1] + 1:] if line.strip()]
+                self.assertTrue(after, "the table is followed by its rules")
+                self.assertEqual(after[0], "- Aggregate rules:")
+                self.assertGreater(len(after), 1, "the rule heading has a child")
+                self.assertRegex(after[1], r"^  - [^:]+:\s*\S", "the named aggregate's rule is not empty")
 
     def test_domain_checks_keep_aggregate_rules_and_external_patterns(self):
         domain = read_text(SKILLS / "corthex-discover" / "references" / "01-domain.md")
