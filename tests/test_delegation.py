@@ -13,6 +13,7 @@ STAGE_SKILLS = sorted(path.parent.name for path in SKILLS.glob("*/SKILL.md") if 
 RUNBOOK_SECTIONS = ["Launch", "Doctor", "Drive", "Evidence", "Cleanup"]
 # The words of the stage 11 and stage 12 read paths at 0.17.0 (1becbab). A change that adds text takes some away.
 BUDGET_11 = 8022
+BUDGET_11_SCREEN = 9556
 BUDGET_12 = 13336
 
 
@@ -231,6 +232,12 @@ class ReadPathBudgetTest(unittest.TestCase):
 
     def test_stage_11(self):
         self.assertLessEqual(words(*self.STAGE_11), BUDGET_11, self.GROWN % "11")
+
+    def test_stage_11_front_end(self):
+        self.assertLessEqual(words(*self.BASE, BUILD / "references" / "11-development.md",
+                                   BUILD / "references" / "front-end.md",
+                                   SKILLS / "corthex-screen" / "references" / "screen-inputs.md"),
+                             BUDGET_11_SCREEN, self.GROWN % "11 front end")
 
     def test_stage_12(self):
         self.assertLessEqual(words(*self.STAGE_12), BUDGET_12, self.GROWN % "12")

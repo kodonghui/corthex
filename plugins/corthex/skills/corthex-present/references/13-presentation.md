@@ -15,6 +15,7 @@
 2. Draft the story from the records: problem, users, what was built, evidence, what comes next.
 3. Turn the story into scenes, each with one message, one thing on screen and a time.
 4. Choose the presentation path and build from the scene table (see Presentation files below).
+5. For a live demo, freeze a rehearsal script with exact actions, data, expected results and duration. Record a matching successful run on the rehearsed revision as a local backup; test playback and switching to it during rehearsal. Do not use production secrets or customer data. If a recording cannot be made, record the fallback and its untested risk.
 
 ## Checks
 
@@ -22,10 +23,14 @@
 - Every claim traces to a record, a test result or the demo.
 - Each scene has one message.
 - Every scene is in the chosen deliverable, in the table's order; the fallback preserves the main story and its evidence. Optional detail does not interrupt the main story.
+- Narration and on-screen material complement one another rather than repeating the same full sentences; keep accessible captions, short labels, exact quotations and necessary technical text. See the [redundancy principle](https://doi.org/10.1017/CBO9781139547369.015).
+- A live demo has a rehearsed script and a playable backup recording, or a named fallback and limitation.
 
 ## Presentation files
 
 Build from the scene table, never the other way round. Each scene becomes one or more slides, steps or video scenes in the table's order; keep its SCENE ID and narration in the speaker notes where the tool supports them.
+
+- While a speaker explains a diagram, show the diagram and key terms, not a second copy of the narrated paragraph; never remove captions needed when sound is off.
 
 ### Choose the path
 

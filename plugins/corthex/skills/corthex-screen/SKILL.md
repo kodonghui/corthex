@@ -4,12 +4,12 @@ description: CORTHEX stages 07 to 09, screens. Use when building or changing a s
 license: Apache-2.0
 metadata:
   author: kodonghui
-  version: "0.22.0"
+  version: "0.23.0"
 ---
 
 # Screens
 
-This skill covers three stages. Each stage's contract, steps, checks and output template are in its reference file. Read only the file for the stage at hand. How to work with Figma and Claude Design in stage 09 is in [references/design-tools.md](references/design-tools.md).
+This skill covers three stages. Read the current stage reference, its required linked references and the product sources in its Inputs slot; skip unrelated procedures. Stage 09 also uses [design-tools.md](references/design-tools.md) when working in Figma or Claude Design.
 
 | Key | Stage | Contract |
 | --- | --- | --- |
@@ -30,7 +30,7 @@ This skill covers three stages. Each stage's contract, steps, checks and output 
 ## Notes for these stages
 
 - Write or update the screen definition before changing a screen's code.
-- More candidates are not better by default. Many generated designs make choosing slow and expensive, so the mockup stage starts with two candidates per screen and fixes one direction early.
+- Before making a stage 09 mockup, read and reconcile the actual sources of stages 01–08. Keep an input/coverage record, not just a list of IDs. For an open visual direction, compare distinct methods in a blind vote, then freeze the chosen direction and tokens; follow [09-mockup.md](references/09-mockup.md).
 - Stage 09 starts from a default base, IBM Carbon's design tokens with a CORTHEX layer of rounded corners, fonts and the colours of AI proposals, stages and stickies. [scripts/tokens.py](scripts/tokens.py) copies it into the project, writes CSS from it and finds colours outside it; see Default base in [references/09-mockup.md](references/09-mockup.md).
 - A passing design check is not a screen review. Say which widths and states you actually looked at.
 - A capture is not a screen either. A screen definition says what each region does when used, a mockup is a link to press, and every route of the sitemap wears the same shell; say what you used by hand and what only a script opened.

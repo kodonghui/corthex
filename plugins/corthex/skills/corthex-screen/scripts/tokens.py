@@ -2,6 +2,7 @@
 """Design tokens for stage 09: start a project from the default base, write CSS and find off-token colours.
 
     tokens.py init DEST [--light THEME] [--dark THEME] [--update]
+    tokens.py init DEST --update-layer {carbon,corthex}
     tokens.py css RESOLVER [--input NAME=CONTEXT ...] [--prefix TEXT] [--selector TEXT] [--only PREFIXES]
     tokens.py check RESOLVER PATH [PATH ...]
     tokens.py verify [DIR]
@@ -26,6 +27,11 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ASSETS = HERE.parent / "assets"
+# SHA-256 of the original CORTHEX base (0.15.0 through 0.22.0, LF, no UTF-8 BOM).
+# A theme change must not migrate this copy's approved typography and radii.
+OLDER_CORTHEX_BASES = {
+    "159b18da2de58f4afce455aa3136ca44fc1df0922572f02ec2d11e06c4b4653b",  # fixture: 0.18.0
+}
 THEMES = ("white", "g10", "g90", "g100")
 DEFAULT_LIGHT, DEFAULT_DARK = "g10", "g100"
 LIGHT_THEMES = ("white", "g10")
@@ -746,24 +752,49 @@ def resolver_plan(target, light, dark):
     return None, state, note + " (see Default base in references/09-mockup.md)"
 
 
-def init(dest, light, dark, update, out):
+def init(dest, light, dark, update, out, update_layer=None):
     dest = Path(dest)
     if dest.exists() and not dest.is_dir():
         raise TokenError("%s is not a folder" % dest)
-    plan, conflicts, stale = [], [], []
+    initialized = (all((dest / kind).is_dir() for kind in ("carbon", "corthex"))
+                   and all((dest / name).is_file() for name in ("tokens.resolver.json", "base.tokens.json")))
+    if update_layer and (light or dark):
+        raise TokenError("--update-layer cannot set --light or --dark; change themes separately; nothing was written")
+    if update_layer and not initialized:
+        raise TokenError("--update-layer needs a project already set up with init; nothing was written")
+    plan, conflicts, stale, skipped_missing = [], [], [], []
     for kind in ("carbon", "corthex"):
+        if update_layer and kind != update_layer:
+            # Refresh only the approved layer, including when the other has local edits or a newer copy.
+            for source in sorted((ASSETS / kind).rglob("*")):
+                if source.is_file():
+                    target = dest / kind / source.relative_to(ASSETS / kind)
+                    if not target.is_file():
+                        skipped_missing.append(target)
+            continue
         shipped = set()
         for source in sorted((ASSETS / kind).rglob("*")):
             if source.is_file():
-                shipped.add(source.relative_to(ASSETS / kind).as_posix())
-                target = dest / kind / source.relative_to(ASSETS / kind)
+                relative = source.relative_to(ASSETS / kind)
+                shipped.add(relative.as_posix())
+                target = dest / kind / relative
                 data = source.read_bytes()
                 if not target.exists():
                     plan.append((target, data, "copied", ""))
-                elif target.read_bytes().replace(b"\r\n", b"\n") == data.replace(b"\r\n", b"\n"):
+                    continue
+                current = target.read_bytes().replace(b"\r\n", b"\n")
+                shipped_data = data.replace(b"\r\n", b"\n")
+                is_corthex_base = kind == "corthex" and relative.as_posix() == "base.tokens.json"
+                if is_corthex_base:
+                    # Editors may add a BOM to JSON; recognize the base without rewriting it.
+                    current = current[3:] if current.startswith(b"\xef\xbb\xbf") else current
+                    shipped_data = shipped_data[3:] if shipped_data.startswith(b"\xef\xbb\xbf") else shipped_data
+                if current == shipped_data:
                     plan.append((target, None, "same", ""))
-                elif update:
+                elif update or update_layer == kind:
                     plan.append((target, data, "updated", ""))
+                elif is_corthex_base and hashlib.sha256(current).hexdigest() in OLDER_CORTHEX_BASES:
+                    plan.append((target, None, "kept", "earlier shipped layer; --update-layer corthex only after approval"))
                 else:
                     conflicts.append(target)
         if (dest / kind).is_dir():
@@ -772,7 +803,18 @@ def init(dest, light, dark, update, out):
     if conflicts:
         for target in conflicts:
             out.write("differs: %s\n" % target)
-        out.write("Nothing written. These files differ from this version's; run again with --update to replace them.\n")
+        for target, _, state, note in plan:
+            if state == "kept" and note:
+                out.write("kept %s: %s\n" % (target, note))
+        out.write("Nothing written. These files differ from this version's. ")
+        if initialized:
+            out.write("Use --update-layer for an approved single layer refresh. ")
+        else:
+            out.write("A single layer refresh needs a project already set up with init. ")
+        out.write("Use --update only after approval to replace all copied layers.\n")
+        if (light or dark) and all(dest / "corthex" in target.parents for target in conflicts):
+            out.write("For an approved theme-only change, keep the existing layer and edit the resolver's theme lists "
+                      "only after checking its base and mode files, including the listed conflicting copies, are approved.\n")
         return 1
     resolver = dest / "tokens.resolver.json"
     data, resolver_state, note = resolver_plan(resolver, light, dark)
@@ -796,10 +838,15 @@ def init(dest, light, dark, update, out):
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(data)
         counts[state] = counts.get(state, 0) + 1
-        if target.parent == dest:
+        if target.parent == dest or (state == "kept" and note):
             out.write("%s %s%s\n" % (state, target, ": " + note if note else ""))
     for path in stale:
         out.write("not in this version: %s; the resolver init writes does not use it\n" % path)
+    if update_layer:
+        other = "corthex" if update_layer == "carbon" else "carbon"
+        out.write("kept %s: outside requested layer update; not validated\n" % (dest / other))
+        for target in skipped_missing:
+            out.write("missing in kept layer: %s; not copied, check the resolver after the refresh\n" % target)
     out.write(", ".join("%s %d" % (state, counts[state]) for state in sorted(counts)) + "\n")
     return 0
 
@@ -820,7 +867,10 @@ def main(argv=None):
     one.add_argument("dest")
     one.add_argument("--light", choices=THEMES, help="Carbon theme of the light mode; first time %s" % DEFAULT_LIGHT)
     one.add_argument("--dark", choices=THEMES, help="Carbon theme of the dark mode; first time %s" % DEFAULT_DARK)
-    one.add_argument("--update", action="store_true", help="replace copied files that differ from this version")
+    updates = one.add_mutually_exclusive_group()
+    updates.add_argument("--update", action="store_true", help="replace differing copied files in both layers")
+    updates.add_argument("--update-layer", choices=("carbon", "corthex"),
+                         help="replace differing files in only this layer of an initialized project; no theme change")
     two = commands.add_parser("css", help="print one mode's tokens as CSS custom properties")
     two.add_argument("resolver")
     two.add_argument("--input", type=pair, action="append", default=[], help="a modifier input, such as theme=dark")
@@ -836,7 +886,7 @@ def main(argv=None):
     out = sys.stdout
     try:
         if args.command == "init":
-            return init(args.dest, args.light, args.dark, args.update, out)
+            return init(args.dest, args.light, args.dark, args.update, out, args.update_layer)
         if args.command == "css":
             only = [item for item in args.only.split(",") if item]
             out.write(css_text(args.resolver, dict(args.input), args.prefix, args.selector, only))

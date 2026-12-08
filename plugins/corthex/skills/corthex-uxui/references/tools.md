@@ -41,6 +41,18 @@ Tools and their terms change. The tables give the date their published terms wer
 - Its description asks to be used for any fake or mock UI, so where it is installed, say which skill you mean. A stage 09 mockup draws the real screen with its real copy, never faux UI.
 - Stageshow's rules that hold for real screens are already in this skill: continuity in [motion-values.md](motion-values.md) section 5, alignment by eye in [ui-terms.md](ui-terms.md) section 2, icons and marks in its section 4, and the poster frame in [video.md](video.md) section 7.
 
+## 3a. Optional design and finishing references
+
+These are starting points for a project that chooses them, not bundled or required dependencies. Verify their current license/terms and actual compatibility, and do not install or upload data without authorization. Compare separate methods instead of stacking all their rules.
+
+| Public reference | Where it may help | Boundary |
+| --- | --- | --- |
+| [Impeccable](https://github.com/pbakaus/impeccable) | Stage 09 working-screen critique, stage 12 hardening | Inspect actual render; its conventions and motion exceptions do not override the project |
+| [Hallmark](https://github.com/Nutlope/hallmark) | Anti-slop observations and visual-method candidate | Only reproduced common Floor violations block; style-specific warnings and Korean abbreviation false positives need review |
+| [Prototype and learn-taste](https://github.com/emilkowalski/skills) | Compare real-size alternatives and derive approved durable design rules | A vote is not grounds to change frozen tokens or add a hook |
+| [UI UX Pro Max](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill) | Explore a distinct visual direction when a design is open | Search/recommendation is not verified coverage or user preference |
+| [Open Design](https://github.com/nexu-io/open-design) | Optional design workspace for candidate comparison | Retain project source, review and checkpoint authority; no automatic installation or new service |
+
 ## 4. Choosing by situation
 
 | Situation | Choose | Why |

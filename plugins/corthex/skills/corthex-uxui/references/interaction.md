@@ -114,6 +114,7 @@ On every screen kind in the sitemap, at the widest and the narrowest supported w
 | Picture viewer | Ctrl + wheel over it, then beside it. The wheel alone. A left drag. Each zoom button. The far corner of the picture |
 | Side panel | Open it: is anything beside it covered? Scroll to its end, then once more. Close it from the bottom. Open another item while it is open |
 | Document, list | Scroll to the end and back. Find the way out from the middle |
+| Tree widget | Use the [WAI-ARIA Tree View pattern](https://www.w3.org/WAI/ARIA/apg/patterns/treeview/): Tab enters/leaves the tree, Up/Down move among visible nodes, Right expands or moves to the first child, Left collapses or moves to the parent, Home/End move to ends, Enter activates; verify selection/focus, expanded state and accessible names. A simple disclosure navigation need not be an ARIA tree. |
 | Preview frame | Read its smallest text. Scroll it to the end, then once more. Open the larger view |
 | Long text | Find the longest item. Is it whole? If not, reach the whole text with the pointer, then with the keyboard |
 | Every link out | Open it, also in a new tab: is it the same shell? |
@@ -136,7 +137,7 @@ The walker reports, for each try, what they did, what they expected and what hap
 
 **The label test.** Give a reader in a fresh session one capture of the screen and nothing else: no documents, no names of features. Ask, in this order: what is this screen for; for each main task, where would you press first; for each main control by its label, what happens when you press it. Compare the answers with the screen's definition. A wrong or unsure answer means that the label, its place or its grouping changes, and the test runs again with a new reader.
 
-It stands in for a five-second test and a first-click test when no people are at hand, and it finds unclear labels cheaply. A model that reads a capture is not a person: it reads everything, tires of nothing and has seen many interfaces. Treat its answers as findings to fix and never as proof that people will manage. Where the product's users are available, five of them trying the main tasks find most of the problems that matter, and the user's own try at the checkpoint stays.
+It stands in for a five-second test and a first-click test when no people are at hand, and it finds unclear labels cheaply. A model that reads a capture is not a person: it reads everything, tires of nothing and has seen many interfaces. Treat its answers as findings to fix and never as proof that people will manage. Agreement among several models is not user research or a taste vote. Where the product's users are available, five of them trying the main tasks find most of the problems that matter, and the user's own try at the checkpoint stays.
 
 ## 10. Before reworking a screen
 

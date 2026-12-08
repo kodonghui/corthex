@@ -4,13 +4,16 @@
   "corthex": {
     "radius": {
       "$type": "dimension",
-      "$description": "Rounded corners from Carbon's own radius scale (@carbon/layout), in place of Carbon's square components.",
+      "$description": "Rounded corners: Carbon's box and pill aliases, with a CORTHEX panel value.",
       "box": {
         "$value": "{border-radius.border-radius-08}",
         "$description": "Boxes, cards, buttons, inputs, tables and stickies."
       },
       "panel": {
-        "$value": "{border-radius.border-radius-16}",
+        "$value": {
+          "value": 0.75,
+          "unit": "rem"
+        },
         "$description": "Panels, dialogs and the frame of a board."
       },
       "pill": {
@@ -20,9 +23,11 @@
     },
     "font-family": {
       "$type": "fontFamily",
-      "$description": "Carbon's font stacks from @carbon/type 11.71.0: its sans-kr stack as sans, for Korean and Latin text, and mono for code and IDs.",
+      "$description": "Pretendard first for Korean and Latin text, then the Carbon sans-kr stack; Carbon mono for code and IDs. Fonts are not bundled.",
       "sans": {
         "$value": [
+          "Pretendard Variable",
+          "Pretendard",
           "IBM Plex Sans KR",
           "system-ui",
           "-apple-system",
@@ -44,35 +49,35 @@
     },
     "type": {
       "$type": "typography",
-      "$description": "Carbon's productive type styles, with the values of @carbon/type 11.71.0, which ships no token file. Sizes assume a 16 px root.",
+      "$description": "Carbon's productive type styles from @carbon/type 11.71.0, with CORTHEX body and small-text adjustments for Korean layouts. Sizes assume a 16 px root.",
       "label-01": {
         "$value": {
           "fontFamily": "{corthex.font-family.sans}",
           "fontSize": {
-            "value": 0.75,
+            "value": 0.8125,
             "unit": "rem"
           },
           "fontWeight": 400,
           "letterSpacing": {
-            "value": 0.32,
+            "value": 0,
             "unit": "px"
           },
-          "lineHeight": 1.33333
+          "lineHeight": 1.5
         }
       },
       "helper-text-01": {
         "$value": {
           "fontFamily": "{corthex.font-family.sans}",
           "fontSize": {
-            "value": 0.75,
+            "value": 0.8125,
             "unit": "rem"
           },
           "fontWeight": 400,
           "letterSpacing": {
-            "value": 0.32,
+            "value": 0,
             "unit": "px"
           },
-          "lineHeight": 1.33333
+          "lineHeight": 1.5
         }
       },
       "body-compact-01": {
@@ -84,43 +89,13 @@
           },
           "fontWeight": 400,
           "letterSpacing": {
-            "value": 0.16,
-            "unit": "px"
-          },
-          "lineHeight": 1.28572
-        }
-      },
-      "body-01": {
-        "$value": {
-          "fontFamily": "{corthex.font-family.sans}",
-          "fontSize": {
-            "value": 0.875,
-            "unit": "rem"
-          },
-          "fontWeight": 400,
-          "letterSpacing": {
-            "value": 0.16,
-            "unit": "px"
-          },
-          "lineHeight": 1.42857
-        }
-      },
-      "body-compact-02": {
-        "$value": {
-          "fontFamily": "{corthex.font-family.sans}",
-          "fontSize": {
-            "value": 1.0,
-            "unit": "rem"
-          },
-          "fontWeight": 400,
-          "letterSpacing": {
             "value": 0,
             "unit": "px"
           },
-          "lineHeight": 1.375
+          "lineHeight": 1.5
         }
       },
-      "body-02": {
+      "body-01": {
         "$value": {
           "fontFamily": "{corthex.font-family.sans}",
           "fontSize": {
@@ -135,11 +110,41 @@
           "lineHeight": 1.5
         }
       },
+      "body-compact-02": {
+        "$value": {
+          "fontFamily": "{corthex.font-family.sans}",
+          "fontSize": {
+            "value": 1.0,
+            "unit": "rem"
+          },
+          "fontWeight": 400,
+          "letterSpacing": {
+            "value": 0,
+            "unit": "px"
+          },
+          "lineHeight": 1.5
+        }
+      },
+      "body-02": {
+        "$value": {
+          "fontFamily": "{corthex.font-family.sans}",
+          "fontSize": {
+            "value": 1.0,
+            "unit": "rem"
+          },
+          "fontWeight": 400,
+          "letterSpacing": {
+            "value": 0,
+            "unit": "px"
+          },
+          "lineHeight": 1.6
+        }
+      },
       "code-01": {
         "$value": {
           "fontFamily": "{corthex.font-family.mono}",
           "fontSize": {
-            "value": 0.75,
+            "value": 0.8125,
             "unit": "rem"
           },
           "fontWeight": 400,

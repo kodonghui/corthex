@@ -256,6 +256,177 @@ class InitTest(unittest.TestCase):
             self.assertEqual(tokens.init(design, None, None, True, io.StringIO()), 0)
             self.assertEqual(changed.read_bytes(), (LAYER / "light.tokens.json").read_bytes())
 
+    def test_theme_only_change_does_not_migrate_an_approved_older_layer(self):
+        with tempfile.TemporaryDirectory() as temp:
+            design = Path(temp) / "design"
+            tokens.init(design, None, None, False, io.StringIO())
+            layer = design / "corthex/base.tokens.json"
+            old = load_json(layer)
+            old["corthex"]["radius"]["panel"]["$value"] = "{border-radius.border-radius-16}"
+            old["corthex"]["font-family"]["sans"]["$value"] = ["IBM Plex Sans KR", "system-ui"]
+            layer.write_text(json.dumps(old), encoding="utf-8")
+            before = layer.read_bytes()
+            resolver = design / "tokens.resolver.json"
+            old_resolver = resolver.read_bytes()
+            out = io.StringIO()
+            self.assertEqual(tokens.init(design, "g90", None, False, out), 1)
+            self.assertIn("Use --update only after approval", out.getvalue())
+            self.assertEqual(layer.read_bytes(), before)
+            self.assertEqual(resolver.read_bytes(), old_resolver)
+            # An approved theme-only change edits the resolver, not the old layer.
+            resolver.write_text(json.dumps(tokens.resolver_document("g90", "g100")), encoding="utf-8")
+            css = tokens.css_text(resolver, {"theme": "light"})
+            self.assertIn("--corthex-radius-panel: 1rem;", css)
+            self.assertIn('"IBM Plex Sans KR", system-ui', css)
+            self.assertNotIn("Pretendard", css)
+            self.assertEqual(layer.read_bytes(), before)
+
+    def test_recognized_shipped_018_layer_survives_init_and_theme_change(self):
+        old = (Path(__file__).resolve().parent / "fixtures/tokens-0.18.0/base.tokens.json").read_bytes()
+        old = old.replace(b"\r\n", b"\n")
+        self.assertIn(hashlib.sha256(old).hexdigest(), tokens.OLDER_CORTHEX_BASES)
+        for data in (old, old.replace(b"\n", b"\r\n"), b"\xef\xbb\xbf" + old,
+                     b"\xef\xbb\xbf" + old.replace(b"\n", b"\r\n")):
+            with self.subTest(newline=b"\r\n" in data, bom=data.startswith(b"\xef\xbb\xbf")), tempfile.TemporaryDirectory() as temp:
+                design = Path(temp) / "design"
+                tokens.init(design, None, None, False, io.StringIO())
+                layer = design / "corthex/base.tokens.json"
+                layer.write_bytes(data)
+                out = io.StringIO()
+                self.assertEqual(tokens.init(design, "g90", None, False, out), 0)
+                self.assertIn("earlier shipped layer", out.getvalue())
+                self.assertEqual(layer.read_bytes(), data)
+                resolver = design / "tokens.resolver.json"
+                self.assertEqual(load_json(resolver), tokens.resolver_document("g90", "g100"))
+                css = tokens.css_text(resolver, {"theme": "light"})
+                self.assertIn("--corthex-radius-panel: 1rem;", css)
+                self.assertNotIn("Pretendard", css)
+                self.assertEqual(tokens.init(design, None, None, False, io.StringIO()), 0)
+                self.assertEqual(layer.read_bytes(), data)
+                # Explicit migration is still possible; the skill asks before applying it.
+                self.assertEqual(tokens.init(design, None, None, True, io.StringIO()), 0)
+                self.assertEqual(layer.read_bytes(), (LAYER / "base.tokens.json").read_bytes())
+
+    def test_selected_layer_refresh_leaves_other_layer_and_project_tokens_untouched(self):
+        old = (Path(__file__).resolve().parent / "fixtures/tokens-0.18.0/base.tokens.json").read_bytes()
+        with Project() as project:
+            design = project.design
+            old_layer = design / "corthex/base.tokens.json"
+            old_layer.write_bytes(old)
+            own_mode = design / "corthex/light.tokens.json"
+            own_mode.write_bytes(b"{}\n")
+            layout = design / "carbon/layout.tokens.json"
+            layout.write_bytes(b"{}\n")
+            resolver = project.resolver.read_bytes()
+            base = (design / "base.tokens.json").read_bytes()
+            result = run("init", "--update-layer", "carbon", "--", design)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn(b"outside requested layer update", result.stdout)
+            self.assertEqual(layout.read_bytes(), (CARBON / "layout.tokens.json").read_bytes())
+            self.assertEqual(old_layer.read_bytes(), old)
+            self.assertEqual(own_mode.read_bytes(), b"{}\n")
+            layout.write_bytes(b"{ \"kept\": true }\n")
+            result = run("init", "--update-layer", "corthex", "--", design)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(layout.read_bytes(), b"{ \"kept\": true }\n")
+            self.assertEqual(old_layer.read_bytes(), (LAYER / "base.tokens.json").read_bytes())
+            self.assertEqual(own_mode.read_bytes(), (LAYER / "light.tokens.json").read_bytes())
+            self.assertEqual(project.resolver.read_bytes(), resolver)
+            self.assertEqual((design / "base.tokens.json").read_bytes(), base)
+
+    def test_current_corthex_base_with_bom_stays_unchanged(self):
+        with Project() as project:
+            layer = project.design / "corthex/base.tokens.json"
+            data = b"\xef\xbb\xbf" + layer.read_bytes().replace(b"\r\n", b"\n").replace(b"\n", b"\r\n")
+            layer.write_bytes(data)
+            self.assertEqual(tokens.init(project.design, "g90", None, False, io.StringIO()), 0)
+            self.assertEqual(layer.read_bytes(), data)
+            self.assertEqual(load_json(project.resolver), tokens.resolver_document("g90", "g100"))
+
+    def test_selected_layer_refresh_reports_missing_files_without_copying_other_layer(self):
+        with Project() as project:
+            missing = project.design / "corthex/light.tokens.json"
+            missing.unlink()
+            result = run("init", "--update-layer", "carbon", "--", project.design)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn(b"outside requested layer update; not validated", result.stdout)
+            self.assertIn(("missing in kept layer: %s" % missing).encode("utf-8"), result.stdout)
+            self.assertFalse(missing.exists())
+
+    def test_other_conflict_still_reports_recognized_old_base(self):
+        old = (Path(__file__).resolve().parent / "fixtures/tokens-0.18.0/base.tokens.json").read_bytes()
+        with Project() as project:
+            layer = project.design / "corthex/base.tokens.json"
+            layer.write_bytes(old)
+            changed = project.design / "carbon/layout.tokens.json"
+            changed.write_bytes(b"{}\n")
+            out = io.StringIO()
+            self.assertEqual(tokens.init(project.design, None, None, False, out), 1)
+            self.assertIn("earlier shipped layer; --update-layer corthex only after approval", out.getvalue())
+            self.assertIn("differs: %s" % changed, out.getvalue())
+            self.assertEqual(layer.read_bytes(), old)
+            self.assertEqual(changed.read_bytes(), b"{}\n")
+
+    def test_selected_layer_refresh_needs_initialized_project_and_is_exclusive(self):
+        with tempfile.TemporaryDirectory() as temp:
+            design = Path(temp) / "design"
+            for args in (("--update-layer", "carbon"), ("--update-layer", "carbon", "--update")):
+                result = run("init", *args, "--", design)
+                self.assertEqual(result.returncode, 2, result.stderr)
+                self.assertFalse(design.exists())
+
+    def test_selected_layer_refresh_cannot_change_themes(self):
+        with Project() as project:
+            design = project.design
+            altered = design / "carbon/layout.tokens.json"
+            altered.write_bytes(b"{}\n")
+            resolver = project.resolver.read_bytes()
+            for flag in ("--light", "--dark"):
+                result = run("init", "--update-layer", "carbon", flag, "g90", "--", design)
+                self.assertEqual(result.returncode, 2, result.stderr)
+                self.assertIn(b"change themes separately", result.stderr)
+                self.assertEqual(altered.read_bytes(), b"{}\n")
+                self.assertEqual(project.resolver.read_bytes(), resolver)
+
+    def test_conflict_help_only_suggests_layer_refresh_for_initialized_project(self):
+        with Project() as project:
+            design = project.design
+            altered = design / "carbon/layout.tokens.json"
+            altered.write_bytes(b"{}\n")
+            out = io.StringIO()
+            self.assertEqual(tokens.init(design, None, None, False, out), 1)
+            self.assertIn("Use --update-layer", out.getvalue())
+            (design / "base.tokens.json").unlink()
+            out = io.StringIO()
+            self.assertEqual(tokens.init(design, None, None, False, out), 1)
+            self.assertNotIn("Use --update-layer", out.getvalue())
+            self.assertIn("single layer refresh needs a project already set up with init", out.getvalue())
+            self.assertFalse((design / "base.tokens.json").exists())
+            self.assertEqual(altered.read_bytes(), b"{}\n")
+
+    def test_theme_only_hint_requires_approved_conflicting_mode_files(self):
+        with Project() as project:
+            altered = project.design / "corthex/dark.tokens.json"
+            altered.write_bytes(b"{}\n")
+            resolver = project.resolver.read_bytes()
+            out = io.StringIO()
+            self.assertEqual(tokens.init(project.design, None, "g90", False, out), 1)
+            self.assertIn("including the listed conflicting copies, are approved", out.getvalue())
+            self.assertEqual(altered.read_bytes(), b"{}\n")
+            self.assertEqual(project.resolver.read_bytes(), resolver)
+
+    def test_carbon_conflict_does_not_suggest_theme_only_workaround(self):
+        with tempfile.TemporaryDirectory() as temp:
+            design = Path(temp) / "design"
+            tokens.init(design, None, None, False, io.StringIO())
+            altered = design / "carbon/layout.tokens.json"
+            altered.write_text("{}", encoding="utf-8")
+            for theme in (None, "g90"):
+                out = io.StringIO()
+                self.assertEqual(tokens.init(design, theme, None, False, out), 1)
+                self.assertNotIn("theme-only change", out.getvalue())
+                self.assertEqual(read_text(altered), "{}")
+
     def test_themes_that_cannot_be_applied_stop_init_before_it_writes(self):
         with tempfile.TemporaryDirectory() as temp:
             design = Path(temp) / "design"
@@ -303,7 +474,7 @@ class ResolveTest(unittest.TestCase):
                         self.assertEqual(found.css(name), value)
                 with self.subTest(mode=mode, token="radius"):
                     self.assertEqual(found.css("corthex.radius.box"), "0.5rem")
-                    self.assertEqual(found.css("corthex.radius.panel"), "1rem")
+                    self.assertEqual(found.css("corthex.radius.panel"), "0.75rem")
                     self.assertEqual(found.css("corthex.radius.pill"), "999999px")
 
     def test_css_names_values_and_a_project_override(self):
@@ -313,8 +484,12 @@ class ResolveTest(unittest.TestCase):
             self.assertIn("  --spacing-05: 1rem;\n", text)
             self.assertIn("  --gray-10: #f4f4f4;\n", text)
             self.assertIn("  --border-radius-08: 0.5rem;\n", text)
-            self.assertIn('  --corthex-type-body-01: 400 0.875rem/1.42857 "IBM Plex Sans KR", system-ui', text)
-            self.assertIn("  --corthex-type-body-01-letter-spacing: 0.16px;\n", text)
+            self.assertIn('  --corthex-type-body-01: 400 1rem/1.5 "Pretendard Variable", Pretendard, "IBM Plex Sans KR", system-ui', text)
+            self.assertIn("  --corthex-type-body-01-letter-spacing: 0px;\n", text)
+            self.assertIn('  --corthex-type-body-02: 400 1rem/1.6 "Pretendard Variable", Pretendard', text)
+            self.assertIn('  --corthex-type-label-01: 400 0.8125rem/1.5 "Pretendard Variable", Pretendard', text)
+            self.assertIn("  --corthex-type-code-01: 400 0.8125rem/", text)
+            self.assertIn("  --corthex-type-heading-03: 400 1.25rem/", text)
             self.assertIn("rgba(141, 141, 141, 0.4)", text)
             self.assertNotIn("Not written", text)
             (project.design / "base.tokens.json").write_text(json.dumps({"corthex": {"radius": {"box": {
@@ -323,7 +498,7 @@ class ResolveTest(unittest.TestCase):
                 prefixed = tokens.css_text(project.resolver, {}, prefix=prefix, only=["corthex-radius"])
                 with self.subTest(prefix=prefix):
                     self.assertIn("  --cds-corthex-radius-box: 4px;\n", prefixed)
-                    self.assertIn("  --cds-corthex-radius-panel: 1rem;\n", prefixed)
+                    self.assertIn("  --cds-corthex-radius-panel: 0.75rem;\n", prefixed)
                     self.assertNotIn("--cds-background", prefixed)
 
     def test_a_later_layer_wins_a_shared_css_name(self):
@@ -611,7 +786,8 @@ class StageReferenceTest(unittest.TestCase):
         section = text[text.index("## Default base"):]
         section = section[:section.index("\n## ", 3)]
         for name in ("`carbon/`", "`corthex/`", "`base.tokens.json`", "Apache-2.0", "`corthex.radius.box`",
-                     "`corthex.radius.panel`", "`corthex.radius.pill`", "IBM Plex Sans KR", "`--update`"):
+                     "`corthex.radius.panel`", "`corthex.radius.pill`", "IBM Plex Sans KR", "`--update`",
+                     "`init --update-layer carbon`", "`init --update-layer corthex`"):
             with self.subTest(name=name):
                 self.assertIn(name, section)
         for theme in tokens.THEMES:

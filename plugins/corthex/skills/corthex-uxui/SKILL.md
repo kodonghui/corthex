@@ -4,7 +4,7 @@ description: Craft for screens, motion and video. Use when making or reworking a
 license: Apache-2.0
 metadata:
   author: kodonghui
-  version: "0.22.0"
+  version: "0.23.0"
 ---
 
 # Screens, motion and video
@@ -40,7 +40,7 @@ Turn feeling words, such as "clean" or "make it pop", into the **names and numbe
 - References decide **how** to make something, never **what**. Take their structure only: layout, order, proportions, and the timing and curves of motion. Never put their captures, copy, logos or numbers into the result.
 - Settle the likeness first: 30, 50, 70 or 85%. Ask when the request does not say; without an answer, 50% `[default]`. "Not too different" starts at 70%.
 - Ask for colours and fonts as values. Naming only what to avoid, such as "not a dark background", moves the result to the next most common answer.
-- When a new visual direction is needed, sketch one idea along each of five paths: the product's material world, emotion, audience, the common answer turned around, and an unfamiliar format. Show two of them as candidates, or more only when the person asks (stage 09's rule in CORTHEX). When a colour or font is what anyone would guess from the field's name alone, write why this product needs it.
+- When a new visual direction is needed, sketch one idea along each of five paths: the product's material world, emotion, audience, the common answer turned around, and an unfamiliar format. For CORTHEX stage 09 follow its multi-method blind comparison and token freeze, not the two-candidate default for work outside that stage. When a colour or font is what anyone would guess from the field's name alone, write why this product needs it.
 
 ### 3. Name it
 
@@ -50,7 +50,7 @@ Rewrite the request in the form below and build from that sentence. When the dir
 - Motion: **[on what] + [motion name] + [time in seconds, and in frames at the video's fps] + [curve values and order]**. See [motion-terms.md](references/motion-terms.md), with the numbers in [motion-values.md](references/motion-values.md).
 - Video: write the scene table before making anything: number, time, picture, why, motion, transition and sound. See [video.md](references/video.md). In a CORTHEX project, extend stage 13's scene table and keep its SCENE IDs.
 - Write curves as `cubic-bezier` values, not names. "ease-out" is a different curve in different tools.
-- Turn a feeling word into two candidates made of names and numbers, and ask which one (the tables at the top of ui-terms.md and motion-terms.md).
+- Turn a feeling word into alternatives made of names and numbers, and compare them (the tables at the top of ui-terms.md and motion-terms.md); in stage 09 use its candidate procedure.
 
 ### 4. Build
 
