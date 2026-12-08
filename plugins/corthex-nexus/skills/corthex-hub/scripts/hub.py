@@ -514,6 +514,7 @@ class Scan:
         self.feature_parts_declared = False
         self.policy_issues = []
         self.policy_read = False
+        self.policy_figures = {}
 
     def feature_row(self, src, row, header):
         if src.stage != "02-prd" or not header or not getattr(src, "feature_row_allowed", True):
@@ -576,10 +577,11 @@ class Scan:
         # A reason is prose, rather than an empty marker or a bare reference.
         # "none: reason" disambiguates reasons containing trace IDs.
         reason = re.match(r"(?i)^none\s*:\s*(.+)$", used)
-        entry["policy_reason"] = (bool(reason and norm(reason.group(1)) not in EMPTY and
-                                       not self.ids.only_ids(reason.group(1))) or
-                                  (norm(used) not in EMPTY and not list(self.ids.find(used)) and
-                                   not re.fullmatch(r"[A-Z][A-Z0-9-]*-[0-9]+", used)))
+        entry["policy_pending"] = bool(re.match(r"(?i)^pending\s*:", used))
+        entry["policy_reason"] = not entry["policy_pending"] and (
+            bool(reason and norm(reason.group(1)) not in EMPTY and not self.ids.only_ids(reason.group(1))) or
+            (norm(used) not in EMPTY and not list(self.ids.find(used)) and
+             not re.fullmatch(r"[A-Z][A-Z0-9-]*-[0-9]+", used)))
         entry["policy_missing"] = [name for name in ("policy", "context", "source", "status", "used by")
                                    if not plain(values.get(name, ""), TEXT_CHARS)]
 
@@ -691,9 +693,40 @@ def row_fields(ids, row, header, skip):
     return fields
 
 
+def policy_fences(scan, src, lines):
+    """Mask fenced content in a policy source; Mermaid IDs are figure references, not links."""
+    fence = None
+    mermaid = False
+    body = []
+    for number, line in enumerate(lines, 1):
+        marker = re.match(r"^\s*(`{3,}|~{3,})(.*)$", line)
+        if not fence and not marker:
+            marker = re.match(r"^\s*(?:[-+*]|[0-9]{1,9}[.)])\s+(`{3,}|~{3,})(.*)$", line)
+        if fence:
+            if marker and marker.group(1)[0] == fence[0] and len(marker.group(1)) >= len(fence) and not marker.group(2).strip():
+                fence = None
+            elif mermaid:
+                for ident, kind, _ in scan.ids.find(line):
+                    if kind == "policy":
+                        places = scan.policy_figures.setdefault(ident, [])
+                        where = src.where(number)
+                        if len(places) < MAX_PLACES and where not in places:
+                            places.append(where)
+            body.append("")
+        elif marker and (marker.group(1)[0] != "`" or "`" not in marker.group(2)):
+            fence = marker.group(1)
+            mermaid = marker.group(2).strip().lower().split()[:1] == ["mermaid"]
+            body.append("")
+        else:
+            body.append(line)
+    return body
+
+
 def scan_markdown(scan, src, text):
     # Struck-through text is deleted text, as in exports from Notion.
     lines = [STRUCK.sub(" ", line) for line in text.splitlines()]
+    if src.kinds == ("policy",):
+        lines = policy_fences(scan, src, lines)
     meta, body = front_matter(lines)
     subject = None
     if scan.ids.whole(meta.get("id", "")):
@@ -1937,6 +1970,12 @@ def item_checks(scan, items, stages):
     return found
 
 
+def policy_status(item):
+    """The leading status word may be followed by a date or question annotation."""
+    leading = re.match(r"\w+", norm(item.get("status", "")))
+    return leading.group(0) if leading else ""
+
+
 def policy_checks(scan, items):
     """A policy's Used by list is not proof its consumers actually name it."""
     found = scan.policy_issues[:]
@@ -1957,17 +1996,25 @@ def policy_checks(scan, items):
             if missing:
                 found.append(check("policy-fields", "warn", "%s lacks policy fields: %s" % (ident, ", ".join(missing)),
                                    [ident], item["stage"]))
-        leading = re.match(r"\w+", norm(item.get("status", "")))
-        status = leading.group(0) if leading else ""
+        status = policy_status(item)
         users = incoming.get(ident, set())
         implementation_users = any(items[user]["kind"] in ("requirement", "spec") for user in users)
-        if status == "active" and not implementation_users and not any(d.get("policy_reason") for d in definitions):
+        if status == "active" and any(d.get("policy_pending") for d in definitions):
+            found.append(check("policy-unused", "warn", "%s is active but Used by is still pending; resolve the trace gap" % ident,
+                               [ident], item["stage"]))
+        elif status == "active" and not implementation_users and not any(d.get("policy_reason") for d in definitions):
             found.append(check("policy-unused", "warn", "%s is active but no REQ or SPEC names it and Used by gives no reason" % ident,
                                [ident], item["stage"]))
         if status in REMOVED or status == "open":
             for user in sorted(users, key=id_key):
                 found.append(check("policy-inactive-ref", "warn", "%s names %s, a policy that is %s" % (user, ident, status),
                                    [user, ident], items[user]["stage"]))
+    for ident, places in sorted(scan.policy_figures.items(), key=lambda pair: id_key(pair[0])):
+        item = items.get(ident)
+        reason = "unknown" if not item or item["kind"] != "policy" else "removed" if policy_status(item) in REMOVED else None
+        if reason:
+            found.append(check("policy-figure-ref", "warn", "Policy figure names %s, a policy that is %s: %s" %
+                               (ident, reason, ", ".join(places)), [ident], "02-prd"))
     return found
 
 

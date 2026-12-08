@@ -158,3 +158,13 @@ A decided rule not yet reflected in REQ or SPEC is a trace gap, not a separate s
 - How much heavier the scope freeze becomes in actual use; measure with a sample project in the implementation PR retrospective.
 - Whether NEXUS lists POL items; read its server code and identify any follow-up.
 - The shared harness sync config (`~/.corthex/sync/config.json`) does not exist on this machine. The canonical source is the kodonghui/corthex repository.
+
+## 10. Second look at the example's format (2026-12-08)
+
+After the initial implementation, a private team's policy document, version 1.3 (format only), was reviewed again. No rule contents were copied. The coordinator approved these five format decisions for the same implementation PR:
+
+1. **Status and trace gap.** Map confirmed to active, decided but not yet reflected to active with a trace gap, open question to open, and discarded to removed. Use `pending: change` in Used by until downstream links are reflected; it is a warning, not a reason to suppress one.
+2. **Source labels.** Explain each shorthand source label once above the table rather than making readers infer the meeting, question or note behind it.
+3. **Policy statement.** Present what, when and the exception in one or two sentences. Keep a short narrowing exception with its rule; separate an override or an exception requiring its own test and name the overridden POL.
+4. **Open questions.** Separate blockers (Decide first with Blocks), others, and decided questions, retaining decision, place, date, POL and DEC. Do not reuse question numbers; unanswered questions retain owner and decide-by date.
+5. **Optional policy flow at a glance.** A life-cycle, business state or time line can clarify three or more chained rules; independent rules need no figure. The counterargument is that figures overlap 03 user flows and can go stale. Limit them to business-level order, label each step or transition with POL IDs, omit screens/buttons/API calls, retain rows as truth, update the figure in the same change and apply checks 7 and the new check 10: every named POL exists and is not removed, and no depicted rule lacks a row. A state diagram may replace or accompany the state-transition table. Use the diagram skill's grammar and legend; the hub checks unknown/removed IDs in fenced Mermaid, but semantic agreement is reviewed by people.

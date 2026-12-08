@@ -101,10 +101,16 @@ class StageContractTest(unittest.TestCase):
         for slot in SLOTS:
             self.assertEqual(sum(line.startswith("| %s |" % slot) for line in policies.splitlines()), 1)
         checks = section(policies, "## Checks")
-        self.assertEqual(re.findall(r"(?m)^([1-9])\.", checks), list("123456789"))
+        self.assertEqual(re.findall(r"(?m)^([1-9][0-9]*)\.", checks), [str(n) for n in range(1, 11)])
         self.assertIn("screen-wide display rules", read_text(SKILLS / "corthex-screen" / "references" / "08-screen-states.md").lower())
         self.assertIn("only rules carrying a business decision", policies.lower())
         self.assertIn("belong in stage 08 screen states", checks)
+        for heading in ("### Decide first", "### Others", "### Decided", "## Policy flow at a glance (optional)"):
+            self.assertIn(heading, policies.split("## Output template", 1)[1])
+        self.assertIn("pending:", policies)
+        self.assertIn("stateDiagram-v2", policies)
+        self.assertIn("every pol a figure names exists", checks.lower())
+
 
     def test_stage_02_brief_has_no_new_trace_kind(self):
         skill = SKILLS / "corthex-define"

@@ -5,7 +5,7 @@ The policy definition is a stage 02 output, written after the brief, feature lis
 | Slot | Policy definition |
 | --- | --- |
 | Inputs | Stage 01 contexts, terms, aggregate rules and hotspots; stage 0's conversation and summary; decisions (DEC); applicable laws and contracts |
-| Outputs | `policies.md`, by default `docs/02-prd/policies.md`, with one POL per rule; optional roles and permissions or state-transition tables, open questions and change history |
+| Outputs | `policies.md`, by default `docs/02-prd/policies.md`, with one POL per rule; optional roles and permissions, business-level policy flow figures or state-transition tables, open questions and change history |
 | Human view | On a project on NEXUS, by default the stage's policy items where supported; otherwise by default a Notion database with one row per policy or a single policy page |
 | Sync | Follow stage 02's `truth`: a refreshed read-only copy when the human view is the truth; otherwise edit the file first and update the view. Keep the policy view link and refresh time in its copy |
 | Human checkpoints | At scope freeze approve the active policies and each open policy's owner and decide-by date alongside the requirements; a later change to the meaning of an active policy is a feature change |
@@ -22,6 +22,7 @@ The policy definition is a stage 02 output, written after the brief, feature lis
 ## Writing a policy
 
 - One decision per row. Split two independent decisions joined by "and". Use the glossary's business terms, not screen names, buttons, API or table names, or implementation details.
+- State what is allowed, required or determined, then when it applies, then its exception, in one or two sentences. A short exception that only narrows the same rule stays in that row; an exception overriding another rule or needing its own test gets its own row with its POL reference.
 - Use forms such as "<subject> may <action> only if <condition>", "if <condition>, <result> must hold", "<value> is determined by <method>", or "exception to <POL ID>: <condition>". Give an exception's precedence over the default rule.
 - For quantities and periods, specify the unit, inclusive or exclusive boundary, reference event and time zone when applicable. Say whether existing data is affected when the rule changes. Use an explicit unknown, such as "N days", only in an open policy.
 - For a law or contract, cite its provision and the date checked; distinguish the project's decision from the external source. A citation is not legal advice.
@@ -37,7 +38,17 @@ The policy definition is a stage 02 output, written after the brief, feature lis
 | `removed` | No longer used; keep ID, date and decision |
 | `replaced by POL-…` | Superseded by the named policy; keep both IDs and the decision |
 
-Approval and effective date are different facts. An approved rule without downstream references is a trace gap, not another status.
+Approval and effective date are different facts. For teams using four statuses, map confirmed to `active`, decided but not yet reflected in REQ/SPEC to `active` with a trace gap, open question to `open`, and discarded to `removed`. For the trace gap, write `pending: <the change that will add the links>` in Used by. This remains a warning until resolved, not a reason to silence one; replace it with actual links when reflected.
+
+## Optional policy flow at a glance
+
+When three or more policies chain across a life cycle, state change or time period, draw a few business-level Mermaid figures: the main life-cycle flow, the main entity's state diagram or a deadline/period line, as applicable. Skip the figures for a handful of independent rules. Name the governing POL IDs on each step or transition. No screens, buttons or API calls; those belong to 03 and 04.
+
+Use the corthex-diagram skill's grammar, legend and checks. The rows are the source of truth; the figures show only order. Update the figures in the same change as their rows. A state diagram may replace or accompany a state-transition table; check 7 applies to it. A figure cannot define a rule or establish Used by coverage.
+
+## Open questions (optional)
+
+Group questions into **Decide first** (blocks the data model, first build step or scope freeze; name what in Blocks), **Others**, and **Decided** (keep the question, decision, where and when decided, resulting POL and DEC). Never reuse question numbers. Every unanswered question keeps its Owner and Decide by.
 
 ## Checks
 
@@ -45,46 +56,74 @@ Approval and effective date are different facts. An approved rule without downst
 2. Each row has one decision, uses glossary terms and neither duplicates nor contradicts another rule. Exceptions name the policy they override.
 3. Numerical rules and periods have units, boundaries, reference events and time zones where applicable; state whether existing data is affected where it matters.
 4. Policy statements have no screen or implementation details. Screen-wide display rules such as error-message wording and date formats belong in stage 08 screen states; stage 09 may keep shared design conventions. Only rules carrying a business decision become POL rows.
-5. An active rule is named by at least one REQ or SPEC, or its Used by cell gives a reason why not. The hub warns if no REQ or SPEC names it and no reason is recorded, and if a REQ, SPEC or TC names an open or removed rule.
+5. An active rule is named by at least one REQ or SPEC, or its Used by cell gives a reason why not. The hub warns if no REQ or SPEC names it and no reason is recorded, when Used by is still `pending:`, and if a REQ, SPEC or TC names an open or removed rule.
 6. Legal sources give the provision and check date.
-7. A roles-and-permissions table, if included, has every cell filled and agrees with its policy rows; check any state-transition table against the same rules.
+7. A roles-and-permissions table, if included, has every cell filled and agrees with its policy rows; check any state-transition table or state diagram against the same rules.
 8. Every open policy has an owner and decide-by date.
 9. At stage 12, every checkable active policy has a TC; numeric boundaries have just-before, exactly-at and just-after cases.
+10. Every POL a figure names exists and is not removed; a figure shows no rule that is not a row. The hub warns about unknown or removed POL IDs in fenced Mermaid figures; review the rule meanings manually.
 
 The hub can check structure and trace gaps; the other checks need the agent and people. Neither a clean scan nor a completed checklist is approval.
 
 ## Output template
 
-Keep the six required columns (ID, Policy, Context, Source, Status, Used by) and their English headers so the hub can read them. Check is recommended; Area, Feature, Effective, Owner, Replaces and Recheck are optional. Used by lists the links (maintain them as the later stages are written), or an explicit reason, such as `none: a manual operating rule` rather than a bare `none`. Optional tables for roles and permissions, state transitions, open questions and change history can sit beside the main table.
+Keep the six required columns (ID, Policy, Context, Source, Status, Used by) and their English headers so the hub can read them. Check is recommended; Area, Feature, Effective, Owner, Replaces and Recheck are optional. Used by lists the links (maintain them as the later stages are written), or an explicit reason, such as `none: a manual operating rule` rather than a bare `none`. Optional roles-and-permissions and state-transition tables, policy flow figures, open questions and change history can sit beside the main table. Explain each short Source label (scope-freeze question number, meeting name or note number) once above the table.
 
-```markdown
+````markdown
 # Policy definition
 
 As of 2026-01-05. Use the stage 01 glossary. Change a rule here first, record its decision and update its affected REQ, SPEC and TC.
+
+Source label: Scope freeze question 2 = the unresolved retention question raised at the 2026-01-05 scope freeze.
 
 ## Roles and permissions (optional)
 
 | Action | Invitee | Operator | Policy |
 | --- | --- | --- | --- |
-| Accept invitation | Only an unexpired invitation addressed to them | Not allowed | POL-002 |
+| Accept invitation | Only an unexpired invitation addressed to them | Not allowed | POL-001, POL-002 |
+
+## Policy flow at a glance (optional)
+
+The shortened figure below illustrates the notation: an issued invitation can be accepted by the addressed invitee before expiry, or expires at seven days. In a full document draw figures when three or more policies chain.
+
+```mermaid
+stateDiagram-v2
+    Issued --> Accepted: POL-001, POL-002 — addressed invitee, before expiry
+    Issued --> Expired: POL-001 — seven days elapsed (UTC)
+```
+
+Legend: boxes = business states; arrows = transitions labelled by their governing policy IDs. The policy rows below control the rule meanings.
 
 ## Policies
 
 | ID | Policy | Context | Source | Status | Used by | Check |
 | --- | --- | --- | --- | --- | --- | --- |
 | POL-001 | An invitation may be accepted only before seven days have elapsed since issue (UTC; exactly seven days is expired). | CTX-001 | DEC-004 | active | REQ-003, SPEC-007 | Just before, at and after seven days |
-| POL-002 | Only the addressed invitee may accept an invitation. | CTX-001 | DEC-004 | active | REQ-003, SPEC-007 | Reject another invitee |
-| POL-003 | Expired invitations are retained for N days. | CTX-001 | Scope freeze question 1, 2026-01-05 | open | none: open question 1 | — |
+| POL-002 | Only the addressed invitee may accept an invitation. | CTX-001 | DEC-004 | active | pending: reflect the invitee rule in REQ-003 and SPEC-007 | Reject another invitee |
+| POL-003 | Expired invitations are retained for N days. | CTX-001 | Scope freeze question 2 | open | none: open question 2 | — |
 
 ## Open questions
 
+### Decide first
+
+| No. | Question | Blocks | Policy | Owner | Decide by |
+| --- | --- | --- | --- | --- | --- |
+| 2 | How long should expired invitations be retained? | Data model's retention schedule | POL-003 | Product owner | 2026-01-12 |
+
+### Others
+
 | No. | Question | Why | Policy | Owner | Decide by |
 | --- | --- | --- | --- | --- | --- |
-| 1 | How long should expired invitations be retained? | Agree on the retention period | POL-003 | Product owner | 2026-01-12 |
+
+### Decided
+
+| No. | Question | Decision | Where and when | Policy | Decision ID |
+| --- | --- | --- | --- | --- | --- |
+| 1 | How long can invitations be accepted? | Before seven days have elapsed (UTC) | Scope freeze, 2026-01-05 | POL-001 | DEC-004 |
 
 ## Change history
 
 | Date | Policies | Change | Decision |
 | --- | --- | --- | --- |
 | 2026-01-05 | POL-001, POL-002, POL-003 | First draft | DEC-004 |
-```
+````

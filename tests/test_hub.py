@@ -245,6 +245,8 @@ class PolicyTest(HubCase):
         self.assertTrue(items["POL-ROLE-01"]["where"].startswith("rules/invitations.md:"))
         self.assertIn("POL-FORM-02", items["REQ-001"]["links"])
         self.assertEqual(snapshot["summary"]["kinds"]["policy"], 5)
+        self.write(custom, read_text(custom) + "\n~~~mermaid\nstateDiagram-v2\n  Issued --> Expired: POL-ROLE-05, POL-FORM-99\n~~~\n")
+        self.assertEqual(self.refs(self.snapshot(), "policy-figure-ref"), ["POL-FORM-99", "POL-ROLE-05"])
         self.write(custom, read_text(custom).replace("POL-ROLE-03", "POL-ROLE-003"))
         self.assertEqual(self.refs(self.snapshot(), "id-format"), ["POL-ROLE-003"])
 
@@ -336,6 +338,8 @@ class PolicyTest(HubCase):
         self.assertEqual(snapshot["summary"]["kinds"]["policy"], 3)
         self.assertFalse(self.found(snapshot, "duplicate-id"))
         self.assertFalse(self.found(snapshot, "policy-fields"))
+        self.assertFalse(self.found(snapshot, "policy-figure-ref"))
+        self.assertTrue(any("still pending" in c["message"] for c in self.found(snapshot, "policy-unused")))
         self.write(self.policy_file, template.replace("CTX-001 | DEC-004 |", "CTX-001 | |", 1))
         self.assertEqual(self.refs(self.snapshot(), "policy-fields"), ["POL-001"])
         self.write(self.policy_file, template.replace("| POL-001 |", "| |", 1))
@@ -377,6 +381,50 @@ class PolicyTest(HubCase):
         self.write(self.policy_file, text.replace("REQ-001, SPEC-001 | Other invitee rejected",
                                                 "none: manual identity check | Other invitee rejected"))
         self.assertFalse(self.found(self.snapshot(), "policy-unused"))
+
+    def test_pending_used_by_remains_a_warning_until_replaced(self):
+        text = read_text(self.policy_file)
+        self.write(self.policy_file, text.replace("none: manual operating rule", "pending: add the operator rule")
+                   .replace("REQ-001, SPEC-001 | Other invitee rejected",
+                            "Pending: reflect the rule in REQ-001 | Other invitee rejected"))
+        snapshot = self.snapshot()
+        self.assertEqual(self.refs(snapshot, "policy-unused"), ["POL-002", "POL-003"])
+        self.assertTrue(all("still pending" in c["message"] for c in self.found(snapshot, "policy-unused")))
+        self.write(self.policy_file, text)
+        self.assertFalse(self.found(self.snapshot(), "policy-unused"))
+
+    def test_policy_figures_do_not_define_items_or_supply_downstream_coverage(self):
+        self.write(self.req_file, read_text(self.req_file).replace(", POL-002", ""))
+        self.write(self.spec_file, read_text(self.spec_file).replace(", POL-002", ""))
+        text = read_text(self.policy_file)
+        figures = """
+## REQ-001 Context only, not a requirement definition
+
+```mermaid
+stateDiagram-v2
+    Issued --> Accepted: POL-001, POL-002
+    Issued --> Expired: POL-005, POL-099
+```
+
+~~~markdown
+## POL-099 Fake rule
+| ID | Policy | Context | Source | Status | Used by |
+| --- | --- | --- | --- | --- | --- |
+| POL-088 | Example only | CTX-001 | DEC-001 | active | REQ-001 |
+~~~
+"""
+        self.write(self.policy_file, text + figures)
+        snapshot = self.snapshot()
+        self.assertEqual(snapshot["summary"]["kinds"]["policy"], 5)
+        self.assertNotIn("POL-002", self.items(snapshot)["REQ-001"]["links"])
+        self.assertEqual(self.refs(snapshot, "policy-unused"), ["POL-002"])
+        self.assertEqual(self.refs(snapshot, "policy-figure-ref"), ["POL-005", "POL-099"])
+        self.assertNotIn("POL-099", self.refs(snapshot, "unknown-ref"))
+        self.assertNotIn("POL-088", self.refs(snapshot, "unknown-ref"))
+        self.assertFalse(self.found(snapshot, "duplicate-id"))
+        self.assertFalse(self.found(snapshot, "policy-fields"))
+        self.write(self.policy_file, text + figures.replace("POL-005, POL-099", "POL-001"))
+        self.assertFalse(self.found(self.snapshot(), "policy-figure-ref"))
 
     def test_policy_source_in_another_checkout(self):
         shared = self.base / "shared"

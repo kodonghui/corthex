@@ -39,7 +39,7 @@ Any other text only mentions IDs. A file named by an ID links its mentions from 
 - **ID columns** are headed `ID`, `Key`, `아이디`, `번호` or `키`, or end in ` ID`.
 - **Title columns** are headed `Title`, `Name`, `Requirement`, `Behaviour`, `Task`, `Case`, `Term`, `Message`, `Decision`, `Summary` or `Item`, or the Korean `제목`, `이름`, `항목`, `요구사항`, `기능명`, `화면명`, `용어`, `작업`, `케이스`, `장면`, `메시지` or `결정`. `Flow`, `Feature` and `내용` count when no other title column is there.
 - **Fields** come from columns, front matter keys or two-column rows with these names: `Status`, `State` or `상태`; `Type`, `Category`, `유형`, `구분` or `종류`; `Priority`, `우선순위` or `중요도`; `Link`, `URL`, `Notion` or `링크`.
-- **Policy rows** use the English headers `ID`, `Policy`, `Context`, `Source`, `Status`, `Used by`. The Policy cell supplies the title. A Used by cell that gives a reason instead of IDs (prefer `none: reason`) accounts for a deliberately unlinked rule. The hub checks those fields locally; it sends policies in the same item shape as requirements, not the entire rulebook.
+- **Policy rows** use the English headers `ID`, `Policy`, `Context`, `Source`, `Status`, `Used by`. The Policy cell supplies the title. A Used by cell that gives a reason instead of IDs (prefer `none: reason`) accounts for a deliberately unlinked rule; `pending: change` records an unresolved trace gap instead. The hub checks those fields locally; it sends policies in the same item shape as requirements, not the entire rulebook. Fenced blocks in the policy file define no items and make no links; a Mermaid block is checked separately for unknown or removed POL IDs.
 - **Copy time**: front matter `exported_at`, `refreshed_at`, `copied_at` or `synced_at` shows on the page as the time of the text copy.
 - **Deleted text**: struck-through Markdown, `~~…~~`, is ignored, as in exports from Notion.
 - **YAML comments**: text after ` #` is not part of a value, so `- id: SCR-001 # Home` defines `SCR-001`.
@@ -60,8 +60,9 @@ Any other text only mentions IDs. A file named by an ID links its mentions from 
 | `cycle-invalid` | warn | `cycle` is present but is neither `feature` nor `project`; it is treated as a project cycle. |
 | `req-without-priority` | info | Requirements have no priority, while others have one. |
 | `policy-fields` | warn | A policy row has a missing required cell or no valid policy ID. |
-| `policy-unused` | warn | An active policy is not named by any non-removed/non-deferred REQ or SPEC, and Used by gives no reason. A downstream ID in the policy's own row alone does not prove that item names the policy. |
+| `policy-unused` | warn | An active policy is not named by any non-removed/non-deferred REQ or SPEC, and Used by gives no reason, or Used by is still `pending:`. A downstream ID in the policy's own row alone does not prove that item names the policy. |
 | `policy-inactive-ref` | warn | A non-removed/non-deferred REQ, SPEC or TC names an open or removed policy. |
+| `policy-figure-ref` | warn | A fenced Mermaid figure in the policy file names an unknown or removed POL. Figures do not define IDs or prove downstream coverage. |
 | `screen-not-in-sitemap` | warn | A screen has a file in `08-screen-states` but is not in the sitemap. |
 | `screen-without-states` | info | Screens in the sitemap have no file in `08-screen-states` yet. |
 | `id-format` | info | IDs have another number of digits than `ids` sets. |
