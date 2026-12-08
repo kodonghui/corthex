@@ -137,7 +137,8 @@ class StageTableTest(unittest.TestCase):
                 listed = creates.split(", ") if re.fullmatch(r"[A-Z]+(?:, [A-Z]+)*", creates) else []
                 self.assertEqual([prefixes[kind] for kind in kinds], listed)
                 if key == "02-prd":
-                    self.assertEqual(re.findall(r"`([^`]+)`", source), [default, hub.POLICY_SOURCE])
+                    self.assertEqual(re.findall(r"`([^`]+)`", source),
+                                     ["docs/02-prd/brief.md", default, hub.POLICY_SOURCE])
                 else:
                     self.assertEqual(default, source.strip("`") if source.startswith("`") else None)
         self.assertEqual(rows["record"][3], prefixes["decision"])
@@ -250,8 +251,19 @@ class PolicyTest(HubCase):
     def test_primary_folder_does_not_scan_policy_twice(self):
         self.project(stages={"02-prd": {"source": "docs/02-prd/"}})
         snapshot = self.snapshot()
-        self.assertEqual(snapshot["stages"]["02-prd"]["files"], 2)
+        self.assertEqual(snapshot["stages"]["02-prd"]["files"], 3)
+        self.assertEqual(snapshot["summary"]["items"], 10)
         self.assertFalse(self.found(snapshot, "duplicate-id"))
+
+    def test_brief_path_is_metadata_only_and_does_not_create_ids(self):
+        source = {"source": "docs/02-prd/requirements.md"}
+        self.project(stages={"02-prd": source})
+        before = self.snapshot()
+        self.write(self.repo / "planning" / "brief.md", "# Product brief\n\nA reference to REQ-999 is not an item.\n")
+        self.project(stages={"02-prd": dict(source, brief="planning/brief.md")})
+        self.assertEqual(self.snapshot(), before)
+        self.project(stages={"02-prd": dict(source, brief="no-copy-yet.md")})
+        self.assertEqual(self.snapshot(), before)
 
     def test_policy_template_and_missing_fields(self):
         (template,) = output_blocks("corthex-define", "02-policies")

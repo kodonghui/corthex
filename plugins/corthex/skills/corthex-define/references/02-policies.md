@@ -1,6 +1,6 @@
 # Stage 02 · Policy definition
 
-The policy definition is the PRD's second output, not another stage. Keep one living file for the whole project, even across releases and feature cycles. A policy says what the business allows, requires or determines; a requirement says what the system shall do.
+The policy definition is a stage 02 output, written after the brief, feature list (where applicable) and requirements, not another stage. Keep one living file for the whole project, even across releases and feature cycles. A policy says what the business allows, requires or determines; a requirement says what the system shall do.
 
 | Slot | Policy definition |
 | --- | --- |

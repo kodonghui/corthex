@@ -9,6 +9,8 @@ metadata:
 
 # Records
 
+After release, compare the product brief's measured outcome metrics with their targets in a progress record or retrospective; they are not release-gate verdicts.
+
 Records let a later session, or another person, pick up the work without asking again. Write them where the project says (`records` in `.corthex/project.json`), or else where the profile says (`records` in `~/.corthex/profile.json`). If neither says, ask once and suggest a `docs/records/` folder in the repository.
 
 | Record | Use | Format |

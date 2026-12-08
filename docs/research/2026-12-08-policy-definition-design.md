@@ -4,6 +4,8 @@
 
 Written 2026-12-08 by the CORTHEX bot (Claude Opus design). Basis: the [Codex research report](2026-12-08-policy-definition-study.md) (36 primary sources and three practice-book pages read on 2026-12-08), the stage contract of main at `11b793f`, and a private team's policy document (format only).
 
+**Combined design update:** the [product brief design](2026-12-08-product-brief-design.md) adds a first output to stage 02, so the policy definition is written after the brief and requirements. The policy contract, checks and lifecycle below are unchanged.
+
 ## Conclusion
 
 **Naming decision (2026-12-08):** The owner chose the Korean name 정책 정의서, as relayed by the owner's agent. The English name is policy definition. Other names encountered in the research are discussed only as terminology evidence, not as names of the CORTHEX output. Some sources use a separate operations-planning document; that distinction is not a renaming of this output.

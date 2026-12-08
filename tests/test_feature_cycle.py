@@ -237,9 +237,10 @@ class StartingConversationTest(unittest.TestCase):
         # A private records link stays out of a public copy, header included.
         self.assertIn("where the records page's link is private, the copy's header gives its title alone",
                       section(self.text, "## Where it lives"))
-        # The feature list is written first, so that each requirement is written with its feature.
+        # The brief is written first; the feature list still precedes its requirements.
         prd = read_text(SKILLS / "corthex-define" / "references" / "02-prd.md")
-        self.assertIn("\n2. In a feature cycle, write the feature list first", prd)
+        self.assertIn("First write the product brief", prd)
+        self.assertIn("\n2. In a feature cycle, write the feature list next", prd)
         self.assertIn("its context (CTX), in a feature cycle its feature,", prd)
         # The template names the turns that a requirement comes from, as the reading rules ask.
         rows = table(test_hub.output_blocks("corthex-define", "02-prd")[1].split("## Requirements", 1)[1])

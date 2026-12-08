@@ -40,7 +40,7 @@ Who answers each checkpoint comes from the profile's `checkpoints`, as the stage
 
 ## Shared sources
 
-The policy definition (02), the ERD (05), the API contract (06), the sitemap (07), and the design tokens and the frame that every screen shares (09) are one source each for the whole product, never one per feature. The policy definition stays live across releases; the policy change rules in [changes.md](changes.md) apply to later answers and changes.
+In the feature cycle, 02 writes one product brief for the whole product; the feature list gives feature-specific goals and scope. The policy definition (02), the ERD (05), the API contract (06), the sitemap (07), and the design tokens and the frame that every screen shares (09) are one source each for the whole product, never one per feature. The policy definition stays live across releases; the policy change rules in [changes.md](changes.md) apply to later answers and changes.
 
 - A feature changes a shared source as a difference from the version its last passed checkpoint approved: the items it adds, changes or removes, by ID. New items get new IDs, and a feature's documents name the shared items by ID instead of copying them.
 - An item that an earlier feature's checkpoint approved, or that the shared tokens or frame hold, changes only through [changes.md](changes.md): each such item is asked about on its own, and it stays as approved until it has its own answer.

@@ -1650,7 +1650,7 @@ def check(rule, level, message, refs=(), stage=None, args=None, by="scan"):
 
 
 def policy_source(project):
-    """The second output of stage 02. Its default is optional for old projects."""
+    """The policy output of stage 02. Its default is optional for old projects."""
     stages = project.settings.get("stages")
     given = stages.get("02-prd") if isinstance(stages, dict) else None
     if isinstance(given, dict):

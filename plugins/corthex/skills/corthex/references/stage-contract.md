@@ -18,7 +18,7 @@ The human view can change from team to team, but the text source stays in one pl
 | Key | Stage | Skill | Creates IDs | Default source |
 | --- | --- | --- | --- | --- |
 | `01-domain` | Domain discovery | `corthex-discover` | CTX, TERM | `docs/01-domain/` |
-| `02-prd` | PRD | `corthex-define` | REQ, POL | `docs/02-prd/requirements.md`; `docs/02-prd/policies.md` |
+| `02-prd` | PRD | `corthex-define` | REQ, POL | `docs/02-prd/brief.md`; `docs/02-prd/requirements.md`; `docs/02-prd/policies.md` |
 | `03-user-flow` | User flow | `corthex-define` | FL | `docs/03-user-flow/` |
 | `04-functional-spec` | Functional spec | `corthex-define` | SPEC | `docs/04-functional-spec/spec.md` |
 | `05-erd` | ERD | `corthex-contract` | TBL | `db/schema.sql` |
@@ -34,7 +34,7 @@ The human view can change from team to team, but the text source stays in one pl
 
 In the `feature` cycle, 01 and 02 run once, after stage 0's starting conversation, and 03 to 13 once per feature, which is no feature change while it changes no approved item ([feature-cycle.md](feature-cycle.md)).
 
-The policy definition is one living project-wide file, not release- or feature-scoped.
+02 writes the product brief first, then its feature list where applicable, requirements and policy definition. The latter is one living project-wide file, not release- or feature-scoped.
 
 ## Trace IDs
 
@@ -81,7 +81,7 @@ Without a NEXUS server, or for a project kept off it, propose the tool in this t
 | Stage | Default human view without NEXUS, or for editing by hand | How the AI reaches it | Default `truth` |
 | --- | --- | --- | --- |
 | 01 Domain discovery | An event storming board in Miro | Miro's MCP server | `source` once the last checkpoint is passed |
-| 02 PRD | A Notion database, one row per requirement, and a policy database with one row per policy (or a policy page) | Notion's MCP server | `human` in a team project, otherwise `source` |
+| 02 PRD | A Notion brief page, a requirement database and a policy database (or page) | Notion's MCP server | `human` in a team project, otherwise `source` |
 | 03 User flow | A Notion database, one row per flow with its Mermaid diagram; a Miro board for a workshop | Notion's or Miro's MCP server | `source` |
 | 04 Functional spec | A Notion database, one row per SPEC | Notion's MCP server | `human` in a team project, otherwise `source` |
 | 05 ERD | ERD Editor, with the diagram in the repository | ERD Editor's MCP server | `human` |

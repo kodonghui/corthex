@@ -1,6 +1,6 @@
 ---
 name: corthex-define
-description: CORTHEX stages 02 to 04, defining the product. Use when writing or reviewing a PRD, requirements (EARS wording, REQ IDs) or a policy definition (POL IDs), user flows or a user flow map (Mermaid, FL IDs), or a functional specification (SPEC rows with exceptions and acceptance criteria), and when checking requirements and specs for gaps, duplicates and contradictions. Also use when a feature change adds, defers, removes or changes approved requirements, flows or spec rows.
+description: CORTHEX stages 02 to 04, defining the product. Use when writing or reviewing a PRD, product brief, requirements (EARS wording, REQ IDs) or policy definition (POL IDs), user flows or a user flow map (Mermaid, FL IDs), or a functional specification (SPEC rows with exceptions and acceptance criteria), and when checking requirements and specs for gaps, duplicates and contradictions. Also use when a feature change adds, defers, removes or changes approved requirements, flows or spec rows.
 license: Apache-2.0
 metadata:
   author: kodonghui
@@ -13,7 +13,7 @@ This skill covers three stages. Each stage's contract, steps, checks and output 
 
 | Key | Stage | Contract |
 | --- | --- | --- |
-| `02-prd` | PRD | [references/02-prd.md](references/02-prd.md) and [references/02-policies.md](references/02-policies.md) |
+| `02-prd` | PRD | [references/02-prd.md](references/02-prd.md), [references/02-brief.md](references/02-brief.md) and [references/02-policies.md](references/02-policies.md) |
 | `03-user-flow` | User flow | [references/03-user-flow.md](references/03-user-flow.md) |
 | `04-functional-spec` | Functional spec | [references/04-functional-spec.md](references/04-functional-spec.md) |
 
