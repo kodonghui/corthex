@@ -255,6 +255,70 @@ class PolicyTest(HubCase):
         self.assertEqual(snapshot["summary"]["items"], 10)
         self.assertFalse(self.found(snapshot, "duplicate-id"))
 
+    def test_policy_alone_does_not_establish_that_requirements_were_read(self):
+        self.req_file.unlink()
+        # A genuine undefined policy still warns; the unseen REQ is not a gap
+        # that the hub can establish from policy text.
+        self.write(self.spec_file, read_text(self.spec_file).replace("POL-002", "POL-999"))
+        self.write(self.repo / "rules" / "policies.md", read_text(self.policy_file))
+        (self.repo / "empty").mkdir()
+        for stages in ({}, {"02-prd": {"human": "notion", "link": "https://example.invalid/requirements"}},
+                       {"02-prd": {"source": "rules/", "policies": "rules/policies.md"}},
+                       {"02-prd": {"source": "empty/"}}):
+            with self.subTest(stages=stages):
+                self.project(stages=stages)
+                snapshot = self.snapshot()
+                stage = snapshot["stages"]["02-prd"]
+                self.assertFalse(stage.get("read"))
+                self.assertEqual(stage["items"], 5)
+                self.assertEqual(stage["files"], 1)
+                self.assertEqual(self.refs(snapshot, "unknown-ref"), ["POL-999"])
+        # A real requirements source brings its usual unknown-ID check back.
+        self.write(self.req_file, "# Requirements\n")
+        self.project()
+        self.assertEqual(self.refs(self.snapshot(), "unknown-ref"), ["POL-999", "REQ-001"])
+
+    def test_conventional_policy_file_inside_custom_primary_source(self):
+        self.policy_file.unlink()
+        policy = Path(__file__).parent / "fixtures/policies/docs/02-prd/policies.md"
+        self.write(self.repo / "planning/requirements.md", read_text(self.req_file))
+        for name in ("policies.md", "rules/policies.md"):
+            with self.subTest(name=name):
+                path = self.repo / "planning" / name
+                self.write(path, read_text(policy))
+                self.project(stages={"02-prd": {"source": "planning/"}})
+                snapshot = self.snapshot()
+                self.assertTrue(snapshot["stages"]["02-prd"]["read"])
+                self.assertEqual(snapshot["stages"]["02-prd"]["files"], 2)
+                self.assertEqual(snapshot["summary"]["kinds"]["policy"], 5)
+                self.assertEqual(self.items(snapshot)["POL-001"]["where"], "planning/" + name + ":5")
+                self.assertFalse(self.found(snapshot, "duplicate-id"))
+                path.unlink()
+
+    def test_conventional_policy_file_inside_aliased_source(self):
+        shared = self.base / "shared"
+        self.write(shared / "planning/requirements.md", read_text(self.req_file))
+        self.write(shared / "planning/policies.md", read_text(self.policy_file))
+        self.policy_file.unlink()
+        self.project(repos={"shared": "https://github.com/example/shared"},
+                     stages={"02-prd": {"source": "shared:planning/"}})
+        snapshot = self.snapshot(extra={"shared": str(shared)})
+        self.assertEqual(snapshot["summary"]["kinds"]["policy"], 5)
+        self.assertEqual(self.items(snapshot)["POL-001"]["where"], "shared:planning/policies.md:5")
+        self.assertFalse(self.found(snapshot, "duplicate-id"))
+
+    def test_policy_table_with_unconfigured_nonstandard_name_warns(self):
+        self.write(self.repo / "planning/custom.md", read_text(self.policy_file))
+        self.policy_file.unlink()
+        self.project(stages={"02-prd": {"source": "planning/"}})
+        snapshot = self.snapshot()
+        self.assertNotIn("policy", snapshot["summary"]["kinds"])
+        messages = [warning["message"] for warning in self.found(snapshot, "policy-fields")]
+        self.assertTrue(messages)
+        self.assertTrue(all("set stages.02-prd.policies" in message for message in messages))
+        self.project(stages={"02-prd": {"source": "planning/", "policies": "planning/custom.md"}})
+        self.assertEqual(self.snapshot()["summary"]["kinds"]["policy"], 5)
+
     def test_brief_path_is_metadata_only_and_does_not_create_ids(self):
         source = {"source": "docs/02-prd/requirements.md"}
         self.project(stages={"02-prd": source})
@@ -277,15 +341,41 @@ class PolicyTest(HubCase):
         self.write(self.policy_file, template.replace("| POL-001 |", "| |", 1))
         self.assertEqual(len(self.found(self.snapshot(), "policy-fields")), 1)
 
+    def test_struck_policy_row_is_ignored_but_live_row_without_id_warns(self):
+        text = read_text(self.policy_file)
+        row = next(line for line in text.splitlines() if line.startswith("| POL-005 |"))
+        struck = "| " + " | ".join("~~" + cell.strip() + "~~" for cell in row.strip("|").split("|")) + " |"
+        self.write(self.policy_file, text.replace(row, struck))
+        snapshot = self.snapshot()
+        self.assertNotIn("POL-005", self.items(snapshot))
+        self.assertFalse(self.found(snapshot, "policy-fields"))
+        self.write(self.policy_file, text.replace(row, row.replace("POL-005", "")))
+        self.assertEqual(len(self.found(self.snapshot(), "policy-fields")), 1)
+
+    def test_policy_status_with_annotations_uses_the_leading_word(self):
+        text = read_text(self.policy_file)
+        self.write(self.policy_file, text.replace("active |", "Active (since 2026-01-05) |")
+                   .replace("| open |", "| open — question 2 |").replace("| removed |", "| removed, decision recorded |"))
+        self.write(self.req_file, read_text(self.req_file).replace("POL-002", "POL-004"))
+        self.write(self.spec_file, read_text(self.spec_file).replace("POL-002", "POL-005"))
+        self.write(self.tc_file, read_text(self.tc_file).replace("SPEC-001, POL-001", "SPEC-001, POL-001, POL-005", 1))
+        snapshot = self.snapshot()
+        self.assertEqual(self.refs(snapshot, "policy-unused"), ["POL-002"])
+        self.assertEqual(self.refs(snapshot, "policy-inactive-ref"),
+                         ["POL-004", "POL-005", "POL-005", "REQ-001", "SPEC-001", "TC-001"])
+
     def test_policy_reason_and_test_only_use(self):
         self.write(self.req_file, read_text(self.req_file).replace(", POL-002", ""))
         self.write(self.spec_file, read_text(self.spec_file).replace(", POL-002", ""))
         self.write(self.tc_file, read_text(self.tc_file).replace("SPEC-001, POL-001", "SPEC-001, POL-001, POL-002", 1))
-        self.assertFalse(self.found(self.snapshot(), "policy-unused"))
+        self.assertEqual(self.refs(self.snapshot(), "policy-unused"), ["POL-002"])
         text = read_text(self.policy_file)
         self.write(self.policy_file, text.replace("none: manual operating rule", "none"))
-        self.assertEqual(self.refs(self.snapshot(), "policy-unused"), ["POL-003"])
+        self.assertEqual(self.refs(self.snapshot(), "policy-unused"), ["POL-002", "POL-003"])
         self.write(self.policy_file, text.replace("none: manual operating rule", "Manual operating rule"))
+        self.assertEqual(self.refs(self.snapshot(), "policy-unused"), ["POL-002"])
+        self.write(self.policy_file, text.replace("REQ-001, SPEC-001 | Other invitee rejected",
+                                                "none: manual identity check | Other invitee rejected"))
         self.assertFalse(self.found(self.snapshot(), "policy-unused"))
 
     def test_policy_source_in_another_checkout(self):

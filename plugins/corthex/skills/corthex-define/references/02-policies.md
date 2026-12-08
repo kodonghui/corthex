@@ -45,7 +45,7 @@ Approval and effective date are different facts. An approved rule without downst
 2. Each row has one decision, uses glossary terms and neither duplicates nor contradicts another rule. Exceptions name the policy they override.
 3. Numerical rules and periods have units, boundaries, reference events and time zones where applicable; state whether existing data is affected where it matters.
 4. Policy statements have no screen or implementation details. Screen-wide display rules, such as error-message wording and date formats, stay in stage 08 screen states or 09 design; only rules carrying a business decision become POL rows.
-5. An active rule is named by at least one REQ or SPEC, or its Used by cell gives a reason why not. The hub warns if no REQ, SPEC or TC names it and no reason is recorded, and if a REQ, SPEC or TC names an open or removed rule.
+5. An active rule is named by at least one REQ or SPEC, or its Used by cell gives a reason why not. The hub warns if no REQ or SPEC names it and no reason is recorded, and if a REQ, SPEC or TC names an open or removed rule.
 6. Legal sources give the provision and check date.
 7. A roles-and-permissions table, if included, has every cell filled and agrees with its policy rows; check any state-transition table against the same rules.
 8. Every open policy has an owner and decide-by date.

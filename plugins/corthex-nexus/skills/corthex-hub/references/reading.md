@@ -5,7 +5,7 @@
 ## Stages and files
 
 - A stage is read when it has a text source: its `source` in `.corthex/project.json`, or the default path of the stage contract when the stage has no entry. A stage with `skip: true`, or with an entry but no `source` (even an empty `{}`), is not read.
-- Stage 02 also reads its project-wide policy definition, `docs/02-prd/policies.md` by default or the file named by `stages.02-prd.policies`. It does not read it twice if it is already in the primary source folder. A missing default policy file is normal for older projects. A skipped stage reads neither output.
+- Stage 02 also reads its project-wide policy definition, `docs/02-prd/policies.md` by default or the file named by `stages.02-prd.policies`. It does not read it twice if it is already in the primary source folder. If the default file is absent, a conventional policies.md in the configured primary source is recognized; name a different file explicitly in policies. A missing default policy file is normal for older projects. Reading policies alone does not establish that the requirements source was read. A skipped stage reads neither output.
 - Stage 02's optional `brief` path names a product document, not a new trace kind or additional ID source. The brief does not change the hub's scan or wire format.
 - `09-mockup` and `11-development` are never read for IDs, because their sources are design tokens and code. Their settings still show on the page.
 - A source is a file or a folder. Folders are read with their subfolders.
@@ -60,7 +60,7 @@ Any other text only mentions IDs. A file named by an ID links its mentions from 
 | `cycle-invalid` | warn | `cycle` is present but is neither `feature` nor `project`; it is treated as a project cycle. |
 | `req-without-priority` | info | Requirements have no priority, while others have one. |
 | `policy-fields` | warn | A policy row has a missing required cell or no valid policy ID. |
-| `policy-unused` | warn | An active policy is not named by any non-removed/non-deferred REQ, SPEC or TC, and Used by gives no reason. A downstream ID in the policy's own row alone does not prove that item names the policy. |
+| `policy-unused` | warn | An active policy is not named by any non-removed/non-deferred REQ or SPEC, and Used by gives no reason. A downstream ID in the policy's own row alone does not prove that item names the policy. |
 | `policy-inactive-ref` | warn | A non-removed/non-deferred REQ, SPEC or TC names an open or removed policy. |
 | `screen-not-in-sitemap` | warn | A screen has a file in `08-screen-states` but is not in the sitemap. |
 | `screen-without-states` | info | Screens in the sitemap have no file in `08-screen-states` yet. |
