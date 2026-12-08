@@ -1,19 +1,19 @@
 ---
 name: corthex-define
-description: CORTHEX stages 02 to 04, defining the product. Use when writing or reviewing a PRD or requirements (EARS wording, REQ IDs), user flows or a user flow map (Mermaid, FL IDs), or a functional specification (SPEC rows with exceptions and acceptance criteria), and when checking requirements and specs for gaps, duplicates and contradictions. Also use when a feature change adds, defers, removes or changes approved requirements, flows or spec rows.
+description: CORTHEX stages 02 to 04, defining the product. Use when writing or reviewing a PRD, product brief, requirements (EARS wording, REQ IDs) or policy definition (POL IDs), user flows or a user flow map (Mermaid, FL IDs), or a functional specification (SPEC rows with exceptions and acceptance criteria), and when checking requirements and specs for gaps, duplicates and contradictions. Also use when a feature change adds, defers, removes or changes approved requirements, flows or spec rows.
 license: Apache-2.0
 metadata:
   author: kodonghui
-  version: "0.23.1"
+  version: "0.24.0"
 ---
 
 # Defining the product
 
-This skill covers three stages. Each stage's contract, steps, checks and output template are in its reference file. Read only the file for the stage at hand. How to connect a Notion database, sync it with the source and work through its comments is in [references/notion-database.md](references/notion-database.md).
+This skill covers three stages. Each stage's contract, steps, checks and output template are in its reference file. Read only the files for the stage at hand. How to connect a Notion database, sync it with the source and work through its comments is in [references/notion-database.md](references/notion-database.md).
 
 | Key | Stage | Contract |
 | --- | --- | --- |
-| `02-prd` | PRD | [references/02-prd.md](references/02-prd.md) |
+| `02-prd` | PRD | [references/02-prd.md](references/02-prd.md), [references/02-brief.md](references/02-brief.md) and [references/02-policies.md](references/02-policies.md) |
 | `03-user-flow` | User flow | [references/03-user-flow.md](references/03-user-flow.md) |
 | `04-functional-spec` | Functional spec | [references/04-functional-spec.md](references/04-functional-spec.md) |
 

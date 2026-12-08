@@ -47,7 +47,7 @@ def split_cases(rows, devices):
         ):
             raise ValueError("each row needs nonempty id, case, steps and expected text")
         # Projects may choose their own trace prefixes and digit counts.
-        if not re.fullmatch(r"[A-Z][A-Z0-9]*-[0-9]+", row["id"]) or row["id"] in seen:
+        if not re.fullmatch(r"[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)*-[0-9]{1,6}", row["id"]) or row["id"] in seen:
             raise ValueError("TC IDs must be valid and unique within this environment")
         seen.add(row["id"])
         if any(key in row and not isinstance(row[key], str) for key in OPTIONAL):

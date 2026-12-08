@@ -5,6 +5,8 @@
 ## Stages and files
 
 - A stage is read when it has a text source: its `source` in `.corthex/project.json`, or the default path of the stage contract when the stage has no entry. A stage with `skip: true`, or with an entry but no `source` (even an empty `{}`), is not read.
+- Stage 02 also reads its project-wide policy definition, `docs/02-prd/policies.md` by default or the file named by `stages.02-prd.policies`. It does not read it twice if it is already in the primary source folder. If the default file is absent, a conventional policies.md in the configured primary source is recognized; name a different file explicitly in policies. A missing default policy file is normal for older projects. Reading policies alone does not establish that the requirements source was read. A skipped stage reads neither output.
+- Stage 02's optional `brief` path names a product document, not a new trace kind or additional ID source. The brief does not change the hub's scan or wire format.
 - `09-mockup` and `11-development` are never read for IDs, because their sources are design tokens and code. Their settings still show on the page.
 - A source is a file or a folder. Folders are read with their subfolders.
 - In a folder, a file whose name ends in a language tag, such as `spec.ko.md`, `spec.pt-BR.md` or `spec.zh-Hans.md`, is a translation when the same folder holds the name without the tag, `spec.md`, and that file defines all of its IDs. Only the original is read, so the IDs are not defined twice, and the translation is only counted, like files of other formats. A file with an ID of its own is read like any other: one that only looks like a translation, such as `spec.ui.md` for the screens, or a translation that is ahead of its original, whose shared IDs then show as duplicates. A translation without its original is read, and so is one that a stage's `source` names on its own.
@@ -13,7 +15,7 @@
 
 ## Trace IDs
 
-An ID is a prefix, a hyphen and one to six digits, not inside a longer word: `REQ-001`, `AUTH-012`. The prefixes come from `ids` in `.corthex/project.json`, or else the defaults: `CTX`, `TERM`, `REQ`, `FL`, `SPEC`, `TBL`, `API`, `SCR`, `TASK`, `TC`, `BUG`, `DEC` and `SCENE`.
+An ID is a prefix, a hyphen and one to six digits, not inside a longer word: `REQ-001`, `AUTH-012`, `POL-ROLE-01`. A prefix may have hyphen-separated uppercase segments; the longest matching prefix wins. The prefixes come from `ids` in `.corthex/project.json`, or else the defaults: `CTX`, `TERM`, `REQ`, `POL`, `FL`, `SPEC`, `TBL`, `API`, `SCR`, `TASK`, `TC`, `BUG`, `DEC` and `SCENE`. The policy kind is enabled only when the project has a policy definition or sets `ids.policy`, so older projects keep their ID configuration.
 
 An ID is defined only in the stage that creates its kind, as the stage contract says: `REQ` in `02-prd`, `FL` in `03-user-flow` and so on. Anywhere else it is a mention. A mention inside a defined item links the two items, and a link counts in both directions.
 
@@ -37,6 +39,7 @@ Any other text only mentions IDs. A file named by an ID links its mentions from 
 - **ID columns** are headed `ID`, `Key`, `아이디`, `번호` or `키`, or end in ` ID`.
 - **Title columns** are headed `Title`, `Name`, `Requirement`, `Behaviour`, `Task`, `Case`, `Term`, `Message`, `Decision`, `Summary` or `Item`, or the Korean `제목`, `이름`, `항목`, `요구사항`, `기능명`, `화면명`, `용어`, `작업`, `케이스`, `장면`, `메시지` or `결정`. `Flow`, `Feature` and `내용` count when no other title column is there.
 - **Fields** come from columns, front matter keys or two-column rows with these names: `Status`, `State` or `상태`; `Type`, `Category`, `유형`, `구분` or `종류`; `Priority`, `우선순위` or `중요도`; `Link`, `URL`, `Notion` or `링크`.
+- **Policy rows** use the English headers `ID`, `Policy`, `Context`, `Source`, `Status`, `Used by`. The Policy cell supplies the title. A Used by cell that gives a reason instead of IDs (prefer `none: reason`) accounts for a deliberately unlinked rule; `pending: change` records an unresolved trace gap instead. The hub checks those fields locally; it sends policies in the same item shape as requirements, not the entire rulebook. Fenced blocks in the policy file define no items and make no links; a Mermaid block is checked separately for unknown or removed POL IDs.
 - **Copy time**: front matter `exported_at`, `refreshed_at`, `copied_at` or `synced_at` shows on the page as the time of the text copy.
 - **Deleted text**: struck-through Markdown, `~~…~~`, is ignored, as in exports from Notion.
 - **YAML comments**: text after ` #` is not part of a value, so `- id: SCR-001 # Home` defines `SCR-001`.
@@ -56,6 +59,10 @@ Any other text only mentions IDs. A file named by an ID links its mentions from 
 | `req-without-spec` | warn | A Must requirement (`Must`, `required`, `P0` or `필수`) that is not non-functional has no `SPEC` linked to it that `04-functional-spec` defines and that is not removed or deferred. A deferred requirement is not checked. In a feature cycle, requirements naming exactly one feature whose single feature-list row says `planned`, `deferred` or `removed` are not checked yet. Shared, unknown or ambiguous features remain checked, and so does a requirement defined in more than one place, such as an index row, unless each place names that feature. A row in an HTML comment or in code, or one that holds a comment, assigns no feature or status, and neither does any row of a 02 file with a code fence indented four or more spaces or started on a list item's line, or any row after a `<!--` that nothing closes, even one in indented code, so those requirements remain checked. These tables are read by their English headers, `Feature`, `Name` and `Status`, and need at least two hyphens in each separator cell, such as `---`. With `parts`, the feature list and its requirements are matched only inside a part-named folder or file under the 02 source, so a shared file's requirements remain checked. Checked when that stage was read. |
 | `cycle-invalid` | warn | `cycle` is present but is neither `feature` nor `project`; it is treated as a project cycle. |
 | `req-without-priority` | info | Requirements have no priority, while others have one. |
+| `policy-fields` | warn | A policy row has a missing required cell or no valid policy ID. |
+| `policy-unused` | warn | An active policy is not named by any non-removed/non-deferred REQ or SPEC, and Used by gives no reason, or Used by is still `pending:`. A downstream ID in the policy's own row alone does not prove that item names the policy. |
+| `policy-inactive-ref` | warn | A non-removed/non-deferred REQ, SPEC or TC names an open or removed policy. |
+| `policy-figure-ref` | warn | A fenced Mermaid figure in the policy file names an unknown or removed POL. Figures do not define IDs or prove downstream coverage. |
 | `screen-not-in-sitemap` | warn | A screen has a file in `08-screen-states` but is not in the sitemap. |
 | `screen-without-states` | info | Screens in the sitemap have no file in `08-screen-states` yet. |
 | `id-format` | info | IDs have another number of digits than `ids` sets. |

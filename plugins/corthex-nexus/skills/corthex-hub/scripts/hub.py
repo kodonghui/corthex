@@ -27,7 +27,7 @@ from datetime import datetime
 from pathlib import Path
 from types import SimpleNamespace
 
-VERSION = "0.7.0"
+VERSION = "0.8.0"
 SCHEMA = "corthex-hub/0.2"
 PAGE_SCHEMA = "corthex-hub-page/0.2"
 TEMPLATE = Path(__file__).resolve().parent.parent / "assets" / "hub.html"
@@ -39,7 +39,7 @@ CONTROL = re.compile(r"[\x00-\x1f\x7f-\x9f]")
 # tests/test_hub.py keeps this table equal to references/stage-contract.md.
 STAGES = (
     ("01-domain", "Domain discovery", "docs/01-domain/", ("context", "term"), True),
-    ("02-prd", "PRD", "docs/02-prd/requirements.md", ("requirement",), True),
+    ("02-prd", "PRD", "docs/02-prd/requirements.md", ("requirement", "policy"), True),
     ("03-user-flow", "User flow", "docs/03-user-flow/", ("flow",), True),
     ("04-functional-spec", "Functional spec", "docs/04-functional-spec/spec.md", ("spec",), True),
     ("05-erd", "ERD", "db/schema.sql", ("table",), True),
@@ -55,10 +55,11 @@ STAGES = (
 STAGE_KEYS = tuple(stage[0] for stage in STAGES)
 # Screen state files describe the screens of the sitemap instead of new items.
 SCREEN_STAGE = "08-screen-states"
+POLICY_SOURCE = "docs/02-prd/policies.md"
 
 # ID kinds and their default prefixes, in the order of the stage contract.
 KINDS = (
-    ("context", "CTX"), ("term", "TERM"), ("requirement", "REQ"), ("flow", "FL"),
+    ("context", "CTX"), ("term", "TERM"), ("requirement", "REQ"), ("policy", "POL"), ("flow", "FL"),
     ("spec", "SPEC"), ("table", "TBL"), ("api", "API"), ("screen", "SCR"),
     ("task", "TASK"), ("test", "TC"), ("bug", "BUG"), ("decision", "DEC"), ("scene", "SCENE"),
 )
@@ -139,7 +140,7 @@ SECRET_TEXT = SecretText()
 
 csv.field_size_limit(max(csv.field_size_limit(), MAX_FILE_BYTES))
 
-PREFIX = re.compile(r"^[A-Z][A-Z0-9]*$")
+PREFIX = re.compile(r"^[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)*$")
 ALIAS = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 NAME = ALIAS
 DATE = re.compile(r"^\d{4}-\d{2}-\d{2}(?:[ T][0-9:.+\-Z ]{2,25}[A-Z]{0,5})?$")
@@ -388,7 +389,7 @@ def field_of(name):
 
 def id_key(ident):
     """Sort key for IDs: prefix, then number."""
-    prefix, _, number = ident.partition("-")
+    prefix, _, number = ident.rpartition("-")
     return (prefix, int(number) if number.isdigit() else 0, ident)
 
 
@@ -413,12 +414,14 @@ def id_format(value, default):
 class IdFormat:
     """The trace ID prefixes of one project, and a pattern that finds them in text."""
 
-    def __init__(self, ids):
+    def __init__(self, ids, include_policy=True):
         ids = ids if isinstance(ids, dict) else {}
         self.kind_of = {}
         self.digits = {}
         self.clashes = []
         for kind, default in KINDS:
+            if kind == "policy" and not include_policy:
+                continue
             prefixes, digits = id_format(ids.get(kind), default)
             for prefix in prefixes:
                 if prefix in self.kind_of:
@@ -433,7 +436,7 @@ class IdFormat:
         )
 
     def kind(self, ident):
-        return self.kind_of.get(ident.partition("-")[0])
+        return self.kind_of.get(ident.rpartition("-")[0])
 
     def find(self, text):
         """(id, kind, end) for each ID in text."""
@@ -509,6 +512,9 @@ class Scan:
         self.feature_cycle = False
         self.feature_parts = []
         self.feature_parts_declared = False
+        self.policy_issues = []
+        self.policy_read = False
+        self.policy_figures = {}
 
     def feature_row(self, src, row, header):
         if src.stage != "02-prd" or not header or not getattr(src, "feature_row_allowed", True):
@@ -546,6 +552,38 @@ class Scan:
         self.defs.setdefault(ident, []).append(entry)
         src.defined.add(ident)
         return entry
+
+    def policy_id(self, src, line, found, header, row):
+        """A policy table row without a valid ID is otherwise invisible to the hub."""
+        if ("policy" in src.kinds and header and "policy" in header and "requirement" not in header and
+                ("used by" in header or ("context" in header and "source" in header)) and
+                any(plain(cell) for cell in row) and
+                (not found or found[1] != "policy") and getattr(src, "feature_row_allowed", True)):
+            message = "policy row has no valid policy ID"
+            if "policy" not in self.ids.kind_of.values():
+                message += "; set stages.02-prd.policies to the policy file or configure ids.policy"
+            self.policy_issues.append(check("policy-fields", "warn",
+                                            "%s: %s" % (src.where(line), message),
+                                            stage=src.stage))
+
+    def policy_row(self, entry, row, header):
+        """Keep policy-only review metadata out of the wire item fields."""
+        if not entry or entry["kind"] != "policy":
+            return
+        values = dict(zip(header or (), row))
+        if values.get("policy"):
+            entry["title"] = plain(values["policy"])
+        used = plain(values.get("used by", ""), TEXT_CHARS)
+        # A reason is prose, rather than an empty marker or a bare reference.
+        # "none: reason" disambiguates reasons containing trace IDs.
+        reason = re.match(r"(?i)^none\s*:\s*(.+)$", used)
+        entry["policy_pending"] = bool(re.match(r"(?i)^pending\s*:", used))
+        entry["policy_reason"] = not entry["policy_pending"] and (
+            bool(reason and norm(reason.group(1)) not in EMPTY and not self.ids.only_ids(reason.group(1))) or
+            (norm(used) not in EMPTY and not list(self.ids.find(used)) and
+             not re.fullmatch(r"[A-Z][A-Z0-9-]*-[0-9]+", used)))
+        entry["policy_missing"] = [name for name in ("policy", "context", "source", "status", "used by")
+                                   if not plain(values.get(name, ""), TEXT_CHARS)]
 
     def link(self, source, target):
         if source and source != target:
@@ -655,9 +693,40 @@ def row_fields(ids, row, header, skip):
     return fields
 
 
+def policy_fences(scan, src, lines):
+    """Mask fenced content in a policy source; Mermaid IDs are figure references, not links."""
+    fence = None
+    mermaid = False
+    body = []
+    for number, line in enumerate(lines, 1):
+        marker = re.match(r"^\s*(`{3,}|~{3,})(.*)$", line)
+        if not fence and not marker:
+            marker = re.match(r"^\s*(?:[-+*]|[0-9]{1,9}[.)])\s+(`{3,}|~{3,})(.*)$", line)
+        if fence:
+            if marker and marker.group(1)[0] == fence[0] and len(marker.group(1)) >= len(fence) and not marker.group(2).strip():
+                fence = None
+            elif mermaid:
+                for ident, kind, _ in scan.ids.find(line):
+                    if kind == "policy":
+                        places = scan.policy_figures.setdefault(ident, [])
+                        where = src.where(number)
+                        if len(places) < MAX_PLACES and where not in places:
+                            places.append(where)
+            body.append("")
+        elif marker and (marker.group(1)[0] != "`" or "`" not in marker.group(2)):
+            fence = marker.group(1)
+            mermaid = marker.group(2).strip().lower().split()[:1] == ["mermaid"]
+            body.append("")
+        else:
+            body.append(line)
+    return body
+
+
 def scan_markdown(scan, src, text):
     # Struck-through text is deleted text, as in exports from Notion.
     lines = [STRUCK.sub(" ", line) for line in text.splitlines()]
+    if src.kinds == ("policy",):
+        lines = policy_fences(scan, src, lines)
     meta, body = front_matter(lines)
     subject = None
     if scan.ids.whole(meta.get("id", "")):
@@ -840,6 +909,7 @@ def scan_row(scan, src, number, row, header, sections):
     entry = sections[-1][2] if sections else None
     column = id_column(header)
     found = scan.ids.whole(plain(row[column], 200)) if column is not None and column < len(row) else None
+    scan.policy_id(src, number, found, header, row)
     claimable = found is not None
     if found is None and row:
         # A row that starts with an ID, as in a trace table, links from that ID.
@@ -858,7 +928,8 @@ def scan_row(scan, src, number, row, header, sections):
     scan.add_state(ident, state, src)
     if claimable and ident != subject:
         scan.feature_row(src, row, header)
-        scan.claim(ident, kind, src, number, row_fields(scan.ids, row, header, column))
+        entry = scan.claim(ident, kind, src, number, row_fields(scan.ids, row, header, column))
+        scan.policy_row(entry, row, header)
     others = " | ".join(cell for index, cell in enumerate(row) if index != column)
     scan.refer(others, src, number, ident)
 
@@ -1248,12 +1319,14 @@ def scan_table_file(scan, src, text, delimiter):
     for number, row in rows[1:]:
         scan.feature_row(src, row, header)
         found = scan.ids.whole(plain(row[column], 200)) if column is not None and column < len(row) else None
+        scan.policy_id(src, number, found, header, row)
         if found is None:
             scan.refer(" | ".join(row), src, number)
             continue
         ident, kind, _ = found
         scan.mention(ident, src, number)
-        scan.claim(ident, kind, src, number, row_fields(scan.ids, row, header, column))
+        entry = scan.claim(ident, kind, src, number, row_fields(scan.ids, row, header, column))
+        scan.policy_row(entry, row, header)
         scan.refer(" | ".join(c for i, c in enumerate(row) if i != column), src, number, ident)
 
 
@@ -1613,8 +1686,81 @@ def check(rule, level, message, refs=(), stage=None, args=None, by="scan"):
     return entry
 
 
-def read_stages(project, scan, problems):
+def policy_source(project):
+    """The policy output of stage 02. Its default is optional for old projects."""
+    stages = project.settings.get("stages")
+    given = stages.get("02-prd") if isinstance(stages, dict) else None
+    if isinstance(given, dict):
+        if given.get("skip") is True:
+            return None
+        if "policies" in given:
+            return given["policies"]
+    if is_file(project.root / POLICY_SOURCE):
+        return POLICY_SOURCE
+    # A custom primary file or folder can already contain the conventional
+    # policy file. Discover it using the same limits and path checks as the scan.
+    primary = given.get("source") if isinstance(given, dict) else None
+    if isinstance(primary, str) and primary.strip():
+        alias, root, target, state = locate(primary.strip(), project, [], "02-prd")
+        if state == "found":
+            for path in source_files(target, root, {}):
+                if path.name == "policies.md":
+                    rel = path.relative_to(root).as_posix()
+                    return rel if alias == "." else alias + ":" + rel
+    return None
+
+
+def read_policy_source(project, scan, problems, stage, prd_files, source):
+    if source is None:
+        return
+    key = "02-prd"
+    if not isinstance(source, str) or not source.strip():
+        problems.append(check("source-invalid", "error", "02-prd: policies must name a relative file", stage=key))
+        return
+    alias, root, target, state = locate(source.strip(), project, problems, key)
+    if state == "missing":
+        problems.append(check("source-missing", "warn", "02-prd: the policy source %s does not exist" % source, stage=key,
+                              args={"stage": key, "source": shown_source(source)}))
+        return
+    if state != "found":
+        return
+    if not is_file(target):
+        problems.append(check("source-invalid", "error", "02-prd: policies must name a file", stage=key))
+        return
+    if target in prd_files:
+        return  # The primary source folder or file already included it.
+    skipped = {}
+    if len(prd_files) >= MAX_FILES:
+        files, skipped["limit"] = [], 1
+    else:
+        files = source_files(target, root, skipped)
+    for path in files:
+        text = read_text(path)
+        if text is None:
+            skipped["unreadable"] = skipped.get("unreadable", 0) + 1
+            continue
+        src = Source(key, ("policy",), alias, path.resolve().relative_to(root).as_posix())
+        scan_file(scan, src, text)
+        scan.policy_read = True
+        if not stage.get("files"):
+            # An empty primary folder can have read=True but no text files.
+            # The additional policy file must not make it a scanned REQ source.
+            stage.pop("read", None)
+        stage["files"] = stage.get("files", 0) + 1
+    if skipped:
+        for reason, count in skipped.items():
+            stage.setdefault("skipped", {})[reason] = stage.get("skipped", {}).get(reason, 0) + count
+        reasons = ", ".join("%d %s" % (count, reason) for reason, count in sorted(skipped.items()))
+        problems.append(check("files-skipped", "info", "02-prd: policy file not read (%s)" % reasons, stage=key,
+                              args={"stage": key, "count": sum(skipped.values()), "reasons": skipped}))
+
+
+def read_stages(project, scan, problems, policy):
     stages = {}
+    prd_files = set()
+    policy_target = None
+    if isinstance(policy, str) and policy.strip():
+        _, _, policy_target, _ = locate(policy.strip(), project, [], "02-prd")
     settings = project.settings.get("stages")
     settings = settings if isinstance(settings, dict) else {}
     for key, name, default, kinds, readable in STAGES:
@@ -1655,9 +1801,17 @@ def read_stages(project, scan, problems):
             continue
         skipped = {}
         files = source_files(target, root, skipped, qa_default=key == "12-qa" and given is None)
+        if key == "02-prd":
+            prd_files.update(path.resolve() for path in files)
         stage["read"] = True
         present = set(files)
         originals = {path: original_of(path, present) for path in files}
+        policy_files = {path for path in files if key == "02-prd" and
+                        (path.resolve() == policy_target or
+                         (originals[path] and originals[path].resolve() == policy_target))}
+        if policy_files and not present - policy_files:
+            # A folder containing only policy text is not a requirements source.
+            stage.pop("read", None)
         # Translations come after the files they translate, shorter names first,
         # so that each is compared with what its original defines.
         order = [path for path in files if not originals[path]]
@@ -1670,7 +1824,10 @@ def read_stages(project, scan, problems):
                 skipped["unreadable"] = skipped.get("unreadable", 0) + 1
                 continue
             rel = path.resolve().relative_to(root).as_posix()
-            src = Source(key, kinds, alias, rel)
+            file_kinds = ("policy",) if path in policy_files else kinds
+            if path in policy_files:
+                scan.policy_read = True
+            src = Source(key, file_kinds, alias, rel)
             if key == "02-prd" and scan.feature_parts:
                 src.feature_part = companion("snapshot02").part_of(rel, target.relative_to(root).as_posix(), scan.feature_parts)
             original = originals[path]
@@ -1692,7 +1849,7 @@ def read_stages(project, scan, problems):
                             # feature: keep the warning rather than choosing one.
                             scan.requirement_features.setdefault(ident, []).append(None)
                 else:
-                    src = Source(key, kinds, alias, rel)
+                    src = Source(key, file_kinds, alias, rel)
                     if key == "02-prd" and scan.feature_parts:
                         src.feature_part = companion("snapshot02").part_of(rel, target.relative_to(root).as_posix(), scan.feature_parts)
                     scan_file(scan, src, text)
@@ -1723,6 +1880,7 @@ def read_stages(project, scan, problems):
                 total = sum(noted.values())
                 reasons = ", ".join("%d %s" % (count, reason) for reason, count in sorted(noted.items()))
                 problems.append(check("files-skipped", "info", "%s: files not read (%d): %s" % (key, total, reasons), stage=key, args={"stage": key, "count": total, "reasons": noted}))
+    read_policy_source(project, scan, problems, stages["02-prd"], prd_files, policy)
     for key, times in scan.copied.items():
         stages[key]["copied"] = {"oldest": min(times), "newest": max(times)}
     return stages
@@ -1784,7 +1942,7 @@ def item_checks(scan, items, stages):
     for ident in sorted(scan.mentions, key=id_key):
         kind = scan.ids.kind(ident)
         stage = DEFINED_IN.get(kind)
-        if ident in items or stage not in scanned:
+        if ident in items or (stage not in scanned and not (kind == "policy" and scan.policy_read)):
             continue
         places = scan.mentions[ident]
         found.append(check("unknown-ref", "warn", "%s is mentioned but not defined in %s: %s" % (ident, stage, ", ".join(places)), [ident], stage, {"id": ident, "stage": stage, "places": places}))
@@ -1802,12 +1960,61 @@ def item_checks(scan, items, stages):
             names = "/".join(UPSTREAM[kind])
             found.append(check("missing-upstream", "warn", "%s links no %s" % (ident, names), [ident], item["stage"], {"id": ident, "kinds": list(UPSTREAM[kind])}))
     found.extend(requirement_checks(scan, items, near, scanned))
+    found.extend(policy_checks(scan, items))
     found.extend(format_checks(scan, items))
     if SCREEN_STAGE in scanned:
         bare = [i for i, item in items.items() if item["kind"] == "screen" and "screen_doc" not in item and not is_inactive(item)]
         if bare:
             bare.sort(key=id_key)
             found.append(check("screen-without-states", "info", "Screens without a screen definition yet (%d): %s" % (len(bare), ", ".join(bare[:20])), bare, SCREEN_STAGE, {"count": len(bare), "ids": bare[:20]}))
+    return found
+
+
+def policy_status(item):
+    """The leading status word may be followed by a date or question annotation."""
+    leading = re.match(r"\w+", norm(item.get("status", "")))
+    return leading.group(0) if leading else ""
+
+
+def policy_checks(scan, items):
+    """A policy's Used by list is not proof its consumers actually name it."""
+    found = scan.policy_issues[:]
+    consumers = {"requirement", "spec", "test"}
+    incoming = {}
+    for ident, item in items.items():
+        if item["kind"] in consumers and not is_inactive(item):
+            for other in scan.links.get(ident, ()):
+                if other in items and items[other]["kind"] == "policy":
+                    incoming.setdefault(other, set()).add(ident)
+    for ident in sorted(items, key=id_key):
+        item = items[ident]
+        if item["kind"] != "policy":
+            continue
+        definitions = scan.defs[ident]
+        for entry in definitions:
+            missing = entry.get("policy_missing")
+            if missing:
+                found.append(check("policy-fields", "warn", "%s lacks policy fields: %s" % (ident, ", ".join(missing)),
+                                   [ident], item["stage"]))
+        status = policy_status(item)
+        users = incoming.get(ident, set())
+        implementation_users = any(items[user]["kind"] in ("requirement", "spec") for user in users)
+        if status == "active" and any(d.get("policy_pending") for d in definitions):
+            found.append(check("policy-unused", "warn", "%s is active but Used by is still pending; resolve the trace gap" % ident,
+                               [ident], item["stage"]))
+        elif status == "active" and not implementation_users and not any(d.get("policy_reason") for d in definitions):
+            found.append(check("policy-unused", "warn", "%s is active but no REQ or SPEC names it and Used by gives no reason" % ident,
+                               [ident], item["stage"]))
+        if status in REMOVED or status == "open":
+            for user in sorted(users, key=id_key):
+                found.append(check("policy-inactive-ref", "warn", "%s names %s, a policy that is %s" % (user, ident, status),
+                                   [user, ident], items[user]["stage"]))
+    for ident, places in sorted(scan.policy_figures.items(), key=lambda pair: id_key(pair[0])):
+        item = items.get(ident)
+        reason = "unknown" if not item or item["kind"] != "policy" else "removed" if policy_status(item) in REMOVED else None
+        if reason:
+            found.append(check("policy-figure-ref", "warn", "Policy figure names %s, a policy that is %s: %s" %
+                               (ident, reason, ", ".join(places)), [ident], "02-prd"))
     return found
 
 
@@ -1890,7 +2097,10 @@ def stage_order(item):
 def make_snapshot(project, status=None, now=None, home=None, schema=SCHEMA):
     """The snapshot of one project: settings, repositories, stages, items and checks, in 0.2 or in 0.3 (snapshot03)."""
     settings = project.settings
-    ids = IdFormat(settings.get("ids"))
+    configured = settings.get("ids")
+    policy = policy_source(project)
+    ids = IdFormat(configured, include_policy=policy is not None or
+                   (isinstance(configured, dict) and "policy" in configured))
     scan = Scan(ids)
     cycle = settings.get("cycle")
     scan.feature_cycle = cycle == "feature"
@@ -1900,10 +2110,10 @@ def make_snapshot(project, status=None, now=None, home=None, schema=SCHEMA):
     problems = []
     if "cycle" in settings and cycle not in ("feature", "project"):
         problems.append(check("cycle-invalid", "warn", "Invalid cycle; treating the project as a project cycle"))
-    stages = read_stages(project, scan, problems)
+    stages = read_stages(project, scan, problems, policy)
     items = build_items(scan)
     for key, stage in stages.items():
-        if stage.get("read"):
+        if stage.get("read") or (key == "02-prd" and scan.policy_read):
             stage["items"] = sum(1 for item in items.values() if item["stage"] == key)
     if stages[SCREEN_STAGE].get("read"):
         stages[SCREEN_STAGE]["items"] = len(scan.screen_docs)
