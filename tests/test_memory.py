@@ -50,17 +50,22 @@ class PrinciplesTest(unittest.TestCase):
         phrases = (
             "the user's language and requested form", "never fill gaps from model memory",
             "Simple edits and brainstorming need no research", "Hand unreadable research pages to Aside",
-            "never re-ask authorized work", "Parallelize independent work", "never invent approval",
+            "never re-ask approved work", "Parallelize independent work", "never invent approval",
             "Repeat/widen checks only for changes, failures or open concerns",
             "Reuse the same document", "Schedule only on explicit request",
             "Keep slides and document screens content-only", "speaker notes or records",
-            "never present invented numbers as real measurements",
+            "never present invented numbers as real measurements", "valid project list, else profile",
         )
         for path in (ENTRY_SKILL, session_start.PRINCIPLES):
             text = "\n".join(numbered(read_text(path)))
             for phrase in phrases:
                 with self.subTest(path=path.name, phrase=phrase):
                     self.assertIn(phrase, text)
+
+    def test_full_principles_preserve_approval_scope(self):
+        full = read_text(ENTRY_SKILL.parent / "references" / "principles.md")
+        self.assertIn("Do not read an approval more widely than it was given", full)
+        self.assertIn("Each action needs its own approval unless that exact action already has it", full)
 
     def test_default_ask_before_matches_the_example_profile(self):
         self.assertEqual(session_start.ASK_BEFORE, load_json(EXAMPLE_PROFILE)["ask_before"])

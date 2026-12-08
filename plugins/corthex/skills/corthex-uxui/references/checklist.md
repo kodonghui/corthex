@@ -12,7 +12,7 @@ Measure each width on its own: the widths the project supports come first; other
 
 | Check | Pass | How |
 | --- | --- | --- |
-| Copy | Only the content is visible: no production commentary, incidental fictional-data disclaimers or extraneous operating instructions. Necessary evidence, the basis of illustrative values, control labels and accessible text remain | Read the rendered copy by hand against the content and sources |
+| Copy | Only the content is visible: no production commentary, incidental fictional-data disclaimers or extraneous operating instructions. Necessary evidence and the source or basis of illustrative values appear alongside the relevant content; control labels and accessible text remain | Read the rendered copy by hand against the content and sources |
 | Korean line breaks | Korean blocks have `word-break: keep-all` and `overflow-wrap: break-word`; no `break-all`; no word split at a line end | page-check: `hangul-keepall`, `hangul-breakall`, `hangul-split`; vertical or turned text by hand |
 | Overflow and clipping | No text outside its box, and none cut off without an ellipsis | page-check: `text-overflow`, `text-clipped`; turned text by hand |
 | Text cut with an ellipsis | A press or focus leads to the whole text; no heading, label or message is cut; a `title` is never the only way | page-check: `text-ellipsis`, also inside an SVG's boxes; interaction-check: `text-cut`, which also tries hovering |
@@ -74,7 +74,7 @@ The last gate of [video.md](video.md) section 3. Never drop the human gates: the
 | Loudness | Within the target's tolerance (±1 LU; ±0.5 for EBU), with the true peak under its limit | media-check: `loudness`, `true-peak` |
 | File | Length, resolution, fps and frame count as intended; sound at 48 kHz; H.264 in `yuv420p` | media-check with `--expect-size`, `--expect-fps`, `--expect-duration`; `pix-fmt`, `sample-rate` |
 | What not to do | Where a default look from [video.md](video.md) section 8 is used, this video has a reason | Against the list |
-| Copy | Every line on screen has its source in the design documents. No production commentary, incidental fictional-data disclaimers or operating instructions; keep necessary evidence and the basis of illustrative values, and no invented numbers presented as real or made-up reviews | Read the rendered copy against the documents and sources |
+| Copy | Every line on screen has its source in the design documents. No production commentary, incidental fictional-data disclaimers or operating instructions; keep necessary evidence and the source or basis of illustrative values alongside the relevant content; no invented numbers presented as real or made-up reviews | Read the rendered copy against the documents and sources |
 | Embedded on the web | Anything that plays on its own for more than 5 s can be paused; reduced motion gets a still or a reduced version | By hand |
 | A person watches and listens | On earphones, laptop speakers and the venue's screen | The person asking |
 

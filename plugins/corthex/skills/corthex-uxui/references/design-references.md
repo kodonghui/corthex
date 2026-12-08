@@ -36,9 +36,9 @@ When you get a reference, ask first. Without an answer, 50% `[default]`. "Not to
 | 30% · distant inspiration | Principles only: mood, density, contrast | Everything else | "Take only the calm density of this screen (30% likeness). New colours, layout and fonts" |
 | 50% · visible influence | The medium and the grain of the emotion | Colours, composition, subject, type system | "Keep the warm feel (50% likeness), with our own colours, composition and fonts" |
 | 70% · neighbouring brand | The logic of the composition, texture, colour relations, how much people appear, the size of the name | Subject, action, layout, letterforms | "Composition logic and colour relations like this reference (70%), with a different subject, layout and letterforms" |
-| 85% · close neighbour | Most of the visual grammar | Four or more signature elements. A real company's identity is never rebuilt | "Nearly the same visual grammar (85%), change four or more signature elements, and use none of its logo, copy or photos" |
+| 85% · close neighbour | Most of the visual grammar, not the exact colours or layout | Four or more signature elements, including colours and layout. A real company's identity is never rebuilt | "Nearly the same visual grammar (85%), change four or more signature elements, and use none of its logo, copy or photos" |
 
-- The number conveys intent; it is not a score anyone measures. At every level use original colours and layout; likeness does not authorize copying.
+- The number conveys intent; it is not a score anyone measures. At every level use original colours and layout; retain only relations and visual grammar, not their exact values or arrangement.
 - When overlap worries someone, list what was taken over as is (copy, numbers, images, composition, motion) with evidence from both sides, and tell it apart from visual grammar everyone uses. Looking alike is not proof of copying.
 
 ## 4. Getting away from the same answer
