@@ -32,9 +32,10 @@ Each entry in `stages` is keyed by a stage key (`01-domain` to `13-presentation`
 | `truth` | Which side wins when the two differ: `source` (the text) or `human` (the tool named in `human`) |
 | `note` | Optional. Why the stage is set up this way, with the decision and its date |
 | `skip` | Optional. `true` when the project does not use this stage |
+| `policies` | Optional, stage `02-prd` only. Path of the project-wide policy definition, relative to the repository root with forward slashes (or with a declared repository alias as for `source`). Defaults to `docs/02-prd/policies.md` if not set. It is optional for existing projects; the stage's `source` stays the requirements. |
 | `page` | Optional, stage `09-mockup` only. The mockup page that NEXUS shows in a frame: the path of an HTML file in the project's own repository, or of a folder of them, relative to its root with forward slashes, such as `design/mockup/shop.html`. The stage's `source` stays the design tokens. A hub from `corthex-nexus` 0.6.0 sends each page, with its whole text, only to a NEXUS server that takes the `corthex-hub/0.3` snapshot; a translation beside its original, such as `shop.ko.html`, is not sent. The page's whole text is sent, so keep secrets and personal data out of it |
 
-A stage without an entry uses the default paths in its contract, with `truth` set to `source`. A stage with an entry but no `source` has only the human view; say so when you report on the stage, and offer to start a text copy.
+A stage without an entry uses the default paths in its contract, with `truth` set to `source`. A stage with an entry but no `source` has only the human view for its primary output; say so and offer to start a text copy. Stage 02 can still have its separate policy file.
 
 ## Translations
 
@@ -43,10 +44,12 @@ A stage without an entry uses the default paths in its contract, with `truth` se
 
 ## Trace ID formats: `ids`
 
-The keys are the ID kinds listed in [stage-contract.md](stage-contract.md): `context`, `term`, `requirement`, `flow`, `spec`, `table`, `api`, `screen`, `task`, `test`, `bug`, `decision` and `scene`. Each value is either:
+The keys are the ID kinds listed in [stage-contract.md](stage-contract.md): `context`, `term`, `requirement`, `policy`, `flow`, `spec`, `table`, `api`, `screen`, `task`, `test`, `bug`, `decision` and `scene`. Each value is either:
 
 - a prefix, such as `"requirement": "FR"`, for IDs like `FR-001`; or
 - an object with `prefix`, one prefix or a list of them, and `digits`, the number of digits, such as `"spec": { "prefix": ["AUTH", "CHAT"], "digits": 3 }` for IDs like `AUTH-001` and `CHAT-001`.
+
+Prefixes may have hyphen-separated uppercase segments, such as `"policy": { "prefix": ["POL-ROLE", "POL-FORM"], "digits": 2 }` for `POL-ROLE-01` and `POL-FORM-01`. The longest matching prefix wins.
 
 Use the list form when a project numbers one kind of item per area, such as one prefix per bounded context. Follow the format a project already uses; never renumber existing items to fit a default.
 

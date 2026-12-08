@@ -26,12 +26,12 @@ SLOTS = ["Inputs", "Outputs", "Human view", "Sync", "Human checkpoints", "Trace 
 STAGE_SKILLS = sorted({skill for _, skill in STAGES})
 TRUTH = {"source", "human"}
 ID_KINDS = [
-    "context", "term", "requirement", "flow", "spec", "table", "api",
+    "context", "term", "requirement", "policy", "flow", "spec", "table", "api",
     "screen", "task", "test", "bug", "decision", "scene",
 ]
 PROJECT_FIELDS = {"name", "title", "team", "language", "records", "ask_before", "parts", "cycle", "on_nexus", "repos", "ids", "stages"}
-STAGE_FIELDS = {"human", "link", "source", "truth", "note", "skip", "page"}
-PREFIX = re.compile(r"^[A-Z][A-Z0-9]*$")
+STAGE_FIELDS = {"human", "link", "source", "truth", "note", "skip", "page", "policies"}
+PREFIX = re.compile(r"^[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)*$")
 # Sticky colours a Miro board accepts by name.
 MIRO_COLOURS = {
     "black", "blue", "cyan", "dark_blue", "dark_green", "gray", "green", "light_blue",
@@ -91,6 +91,19 @@ class StageContractTest(unittest.TestCase):
         for key, skill in STAGES:
             with self.subTest(stage=key):
                 self.assertIn("references/%s.md" % key, read_text(SKILLS / skill / "SKILL.md"))
+
+    def test_stage_02_policy_definition_is_a_second_output(self):
+        skill = SKILLS / "corthex-define"
+        policies = read_text(skill / "references" / "02-policies.md")
+        prd = read_text(skill / "references" / "02-prd.md")
+        self.assertIn("references/02-policies.md", read_text(skill / "SKILL.md"))
+        self.assertIn("(02-policies.md)", prd)
+        for slot in SLOTS:
+            self.assertEqual(sum(line.startswith("| %s |" % slot) for line in policies.splitlines()), 1)
+        checks = section(policies, "## Checks")
+        self.assertEqual(re.findall(r"(?m)^([1-9])\.", checks), list("123456789"))
+        self.assertIn("screen-wide display rules", read_text(SKILLS / "corthex-screen" / "references" / "08-screen-states.md").lower())
+        self.assertIn("only rules carrying a business decision", policies)
 
     def test_stage_skills_share_one_procedure(self):
         blocks = {skill: section(read_text(SKILLS / skill / "SKILL.md"), "## How a stage runs") for skill in STAGE_SKILLS}
@@ -238,6 +251,12 @@ class StageContractTest(unittest.TestCase):
                     self.assertEqual(key, "09-mockup")
                     self.assertNotIn("\\", stage["page"])
                     self.assertFalse(stage["page"].startswith("/"), "page paths are relative")
+                if "policies" in stage:
+                    self.assertEqual(key, "02-prd")
+                    alias, sep, path = stage["policies"].rpartition(":")
+                    if sep:
+                        self.assertIn(alias, repos)
+                    self.assertFalse(path.startswith("/"))
                 self.assertIn(stage["truth"], TRUTH)
                 self.assertTrue(stage["human"])
                 source = stage.get("source")

@@ -11,11 +11,12 @@
   "repos": { "design": "https://github.com/example/acme-shop-design" },
   "ids": {
     "requirement": { "prefix": "REQ", "digits": 2 },
+    "policy": { "prefix": ["POL-ROLE", "POL-FORM"], "digits": 2 },
     "spec": { "prefix": ["ORDER", "PAY"], "digits": 3 }
   },
   "stages": {
     "01-domain": { "human": "miro", "link": "<link to the board>", "source": "design:domain/", "truth": "human", "note": "The team keeps working on the event storming board, so the board is the truth. The AI drafts each step and the team corrects it there." },
-    "02-prd": { "human": "notion", "link": "<link to the database>", "source": "design:prd/", "truth": "human" },
+    "02-prd": { "human": "notion", "link": "<link to the database>", "source": "design:prd/", "policies": "design:policies.md", "truth": "human" },
     "03-user-flow": { "human": "notion", "source": "design:user-flow/", "truth": "human" },
     "04-functional-spec": { "human": "notion", "source": "design:functional-spec/", "truth": "human" },
     "05-erd": { "human": "erd-editor", "link": "db/schema.erd.json", "source": "db/schema.sql", "truth": "human", "note": "The team and the AI edit the diagram; the DDL in this repository is read from it." },

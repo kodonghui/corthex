@@ -2,7 +2,7 @@
 
 | Slot | This stage |
 | --- | --- |
-| Inputs | Requirements (REQ) from stage 02, contexts and glossary (CTX, TERM) |
+| Inputs | Requirements (REQ) and policies (POL) from stage 02, contexts and glossary (CTX, TERM) |
 | Outputs | One file per flow in the stage's `source` folder, by default `docs/03-user-flow/`. Each file holds one Mermaid flowchart with an FL ID; each step names the REQ IDs it serves, and the SCR IDs once the sitemap exists |
 | Human view | On a project on NEXUS, by default NEXUS's list of the flows; otherwise by default a Notion database with one row per flow and its diagram, as set in `human`; for a workshop, a board such as Miro. See Diagrams below and [notion-database.md](notion-database.md) |
 | Sync | Diagrams are text, so changes show in the repository's history. Apply changes in the direction `truth` gives |
@@ -13,12 +13,13 @@
 
 1. Pick the goals users come with; each goal is one flow.
 2. Draw the main path first, then the failure paths the requirements imply: invalid input, missing permission, network or payment failure.
-3. Label each step with the requirements it serves.
+3. Label each step with the requirements it serves. At a decision point, name the POL IDs that decide the branches.
 4. List requirements that no flow uses; they are gaps or out of scope.
 
 ## Checks
 
 - Every Must requirement appears in at least one flow.
+- Every policy-governed decision names the applicable POL IDs.
 - Every decision has all of its branches, and every flow has an end.
 - Failure paths exist wherever a requirement describes unwanted behaviour.
 
