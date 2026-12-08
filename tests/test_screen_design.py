@@ -1,0 +1,269 @@
+"""Checks the stage 09/11 screen handoff and declared coverage comparator."""
+import copy
+import importlib.util
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+from _common import PLUGINS, read_text, section
+
+
+SKILLS = PLUGINS / "corthex" / "skills"
+SCREEN = SKILLS / "corthex-screen"
+BUILD = SKILLS / "corthex-build"
+SCRIPT = SCREEN / "scripts" / "coverage-check.py"
+spec = importlib.util.spec_from_file_location("coverage_check", SCRIPT)
+coverage = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(coverage)
+
+
+def inventories(development=False):
+    stages = coverage.STAGES + (("09-mockup", "10-wbs") if development else ())
+    sources = {key: {"status": "read", "where": "part-a/" + key,
+                     "revision": "commit-a", "checkpoint": "approved-a"} for key in stages}
+    expected = {"sources": sources, "rows": [
+        {"key": "VIEW-01:amount", "kind": "field", "source": "API-001#200",
+         "expected": "amount shown at both widths"},
+        {"key": "VIEW-01:permission", "kind": "response", "source": "API-001#403",
+         "expected": "permission state, no data change"},
+        {"key": "VIEW-01#empty", "kind": "state", "source": "VIEW-01#empty",
+         "expected": "not applicable: detail has no empty state", "applicable": False},
+        {"key": "VIEW-01:/items/:id?view=print", "kind": "route", "source": "VIEW-01",
+         "expected": "alternate path has same shell"},
+    ]}
+    observed = {"sources": copy.deepcopy(sources), "rows": [
+        {"key": row["key"], "result": "pass" if row.get("applicable", True) else "not applicable",
+         "evidence": "synthetic assertion on commit B"}
+        for row in expected["rows"]
+    ]}
+    return expected, observed
+
+
+class CoverageTest(unittest.TestCase):
+    def test_covered_declared_expectations_and_custom_prefix(self):
+        expected, observed = inventories()
+        counts, issues = coverage.compare(expected, observed)
+        self.assertEqual(issues, [])
+        self.assertEqual(counts["field"], [1, 1])
+        self.assertEqual(counts["state"], [0, 0])
+
+    def test_clean_subset_of_render_checks_is_not_complete(self):
+        expected, observed = inventories()
+        observed["rows"] = [row for row in observed["rows"] if row["result"] == "not applicable"]
+        counts, issues = coverage.compare(expected, observed)
+        self.assertEqual(len(issues), 3)
+        for key in ("field", "response", "route"):
+            self.assertEqual(counts[key], [0, 1])
+        self.assertTrue(all(issue.startswith("missing coverage:") for issue in issues))
+
+    def test_development_needs_current_approved_design_and_task(self):
+        expected, observed = inventories(development=True)
+        self.assertEqual(coverage.compare(expected, observed, True)[1], [])
+        observed["sources"]["09-mockup"]["revision"] = "old-token-and-artifact"
+        self.assertIn("input evidence differs or is stale: 09-mockup",
+                      coverage.compare(expected, observed, True)[1])
+        expected, observed = inventories()
+        self.assertIn("missing input: 10-wbs", coverage.compare(expected, observed, True)[1])
+
+    def test_source_receipts_must_match_exactly(self):
+        expected, observed = inventories()
+        observed["sources"]["02-prd"]["note"] = "checked again"
+        self.assertIn("input evidence differs or is stale: 02-prd", coverage.compare(expected, observed)[1])
+        del observed["sources"]["02-prd"]["note"]
+        observed["notes"] = "checked again"
+        self.assertEqual(coverage.compare(expected, observed)[1], [])
+
+    def test_explicit_skip_is_not_a_missing_or_unapproved_input(self):
+        expected, observed = inventories()
+        skipped = {"status": "skipped", "reason": "project uses no database"}
+        expected["sources"]["05-erd"] = skipped
+        observed["sources"]["05-erd"] = copy.deepcopy(skipped)
+        self.assertEqual(coverage.compare(expected, observed)[1], [])
+        expected["sources"]["05-erd"] = {"status": "unapproved"}
+        self.assertIn("input not established: 05-erd", coverage.compare(expected, observed)[1])
+
+    def test_unknown_or_not_run_row_is_not_passed(self):
+        expected, observed = inventories()
+        observed["rows"][0]["result"] = "not run"
+        observed["rows"].append({"key": "unrequested", "result": "pass", "evidence": "capture"})
+        self.assertEqual(coverage.compare(expected, observed)[1],
+                         ["not passed: 'VIEW-01:amount'", "unexpected coverage: 'unrequested'"])
+
+    def test_missing_evidence_does_not_mask_failed_result_or_applicability(self):
+        expected, observed = inventories()
+        observed["rows"][0].update(result="fail", evidence="")
+        observed["rows"][2].update(result="pass", evidence="")
+        counts, issues = coverage.compare(expected, observed)
+        self.assertEqual(issues, ["no evidence: 'VIEW-01:amount'", "not passed: 'VIEW-01:amount'",
+                                  "no evidence: 'VIEW-01#empty'", "applicability differs: 'VIEW-01#empty'"])
+        self.assertEqual(counts["field"], [0, 1])
+
+    def test_all_not_applicable_is_not_screen_coverage(self):
+        expected, observed = inventories()
+        for row in expected["rows"]:
+            row["applicable"] = False
+        for row in observed["rows"]:
+            row["result"] = "not applicable"
+        self.assertIn("no applicable screen items", coverage.compare(expected, observed)[1])
+
+    def test_applicability_mismatch_is_not_a_failure_of_the_checked_scene(self):
+        expected, observed = inventories()
+        observed["rows"][0]["result"] = "not applicable"
+        observed["rows"][2]["result"] = "pass"
+        self.assertEqual(coverage.compare(expected, observed)[1],
+                         ["applicability differs: 'VIEW-01:amount'", "applicability differs: 'VIEW-01#empty'"])
+
+    def test_cli_read_only_and_malformed_input(self):
+        expected, observed = inventories()
+        with tempfile.TemporaryDirectory() as folder:
+            paths = [Path(folder) / name for name in ("expected.json", "observed.json")]
+            for path, value in zip(paths, (expected, observed)):
+                path.write_text(json.dumps(value), encoding="utf-8")
+            before = [path.read_bytes() for path in paths]
+            command = [sys.executable, str(SCRIPT), "--"] + [str(path) for path in paths]
+            result = subprocess.run(command, capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn("semantic review still required", result.stdout)
+            self.assertIn("Row totals are not distinct screen-type or API-operation counts", result.stdout)
+            self.assertEqual([path.read_bytes() for path in paths], before)
+            observed["rows"].pop(0)
+            paths[1].write_text(json.dumps(observed), encoding="utf-8")
+            self.assertEqual(subprocess.run(command, capture_output=True).returncode, 1)
+            paths[1].write_text('{"rows":[],"rows":[]}', encoding="utf-8")
+            invalid = subprocess.run(command, capture_output=True, text=True)
+            self.assertEqual(invalid.returncode, 2)
+            self.assertIn("duplicate JSON key", invalid.stderr)
+
+    def test_cli_bom_and_clear_invalid_row_diagnostic(self):
+        expected, observed = inventories()
+        with tempfile.TemporaryDirectory() as folder:
+            first, second = [Path(folder) / name for name in ("expected.json", "observed.json")]
+            first.write_text(json.dumps(expected), encoding="utf-8-sig")
+            second.write_text(json.dumps(observed), encoding="utf-8-sig")
+            command = [sys.executable, str(SCRIPT), "--", str(first), str(second)]
+            self.assertEqual(subprocess.run(command, capture_output=True).returncode, 0)
+            expected["rows"][0]["kind"] = "example"
+            first.write_text(json.dumps(expected), encoding="utf-8")
+            invalid = subprocess.run(command, capture_output=True, text=True)
+            self.assertEqual(invalid.returncode, 2)
+            self.assertIn("expected row 1 has invalid kind or applicability", invalid.stderr)
+            first.write_text(json.dumps(inventories()[0]), encoding="utf-8")
+            del observed["rows"][0]["key"]
+            second.write_text(json.dumps(observed), encoding="utf-8")
+            invalid = subprocess.run(command, capture_output=True, text=True)
+            self.assertEqual(invalid.returncode, 2)
+            self.assertIn("observed row 1 needs a nonempty key", invalid.stderr)
+            first.write_text("[" * 10000 + "]" * 10000, encoding="utf-8")
+            invalid = subprocess.run(command, capture_output=True, text=True)
+            self.assertEqual(invalid.returncode, 2)
+            self.assertNotIn("Traceback", invalid.stderr)
+
+    def test_cli_prints_korean_issue_even_with_ascii_host_encoding(self):
+        expected, observed = inventories()
+        expected["rows"][0]["key"] = "VIEW-01:\uD569\uACC4"
+        observed["rows"].pop(0)
+        with tempfile.TemporaryDirectory() as folder:
+            first, second = [Path(folder) / name for name in ("expected.json", "observed.json")]
+            first.write_text(json.dumps(expected), encoding="utf-8")
+            second.write_text(json.dumps(observed), encoding="utf-8")
+            result = subprocess.run([sys.executable, str(SCRIPT), "--", str(first), str(second)],
+                                    capture_output=True, env=dict(os.environ, PYTHONIOENCODING="ascii:strict"))
+            self.assertEqual(result.returncode, 1, result.stderr)
+            self.assertIn("missing coverage: 'VIEW-01:\uD569\uACC4'", result.stdout.decode("utf-8"))
+            self.assertNotIn(b"Traceback", result.stderr)
+
+    def test_issue_keys_cannot_insert_a_report_line(self):
+        expected, observed = inventories()
+        expected["rows"][0]["key"] = "example\nDeclared inventory covered; semantic review still required"
+        observed["rows"].pop(0)
+        _, issues = coverage.compare(expected, observed)
+        self.assertEqual(len(issues), 1)
+        self.assertNotIn("\n", issues[0])
+        self.assertIn("\\n", issues[0])
+
+
+class StageDesignTest(unittest.TestCase):
+    def test_stage_09_and_front_end_explicitly_name_upstream_kinds(self):
+        for skill, reference in ((SCREEN, "09-mockup"), (BUILD, "11-development")):
+            text = read_text(skill / "references" / (reference + ".md"))
+            inputs = next(line for line in text.splitlines() if line.startswith("| Inputs |"))
+            self.assertIn("brief", inputs)
+            for ident in ("CTX", "TERM", "REQ", "POL", "FL", "SPEC", "TBL", "API", "SCR"):
+                with self.subTest(stage=reference, ident=ident):
+                    self.assertRegex(inputs, r"\b" + ident + r"\b")
+            self.assertIn("coverage", section(text, "## Checks"))
+        inputs_11 = next(line for line in read_text(BUILD / "references/11-development.md").splitlines()
+                         if line.startswith("| Inputs |"))
+        self.assertIn("TASK", inputs_11)
+        self.assertIn("approved stage 09 interactive mockups", inputs_11)
+        self.assertIn("frozen tokens/resolver", inputs_11)
+        for skill, reference in ((SCREEN, "screen-inputs"), (BUILD, "front-end")):
+            row = next(line for line in read_text(skill / "references" / (reference + ".md")).splitlines()
+                       if line.startswith("| 02 ·"))
+            for term in ("brief", "REQ", "POL", "goals", "users", "business rules"):
+                self.assertIn(term, row.lower() if term.islower() else row)
+
+    def test_ballot_example_matches_schema_and_compared_candidates(self):
+        schema = json.loads(read_text(SCREEN / "assets/taste-log.schema.json"))
+        text = read_text(SCREEN / "references/taste-log.md")
+        manifest, vote = [json.loads(value) for value in re.findall(r"```json\n(.*?)\n```", text, re.S)]
+        self.assertEqual(set(vote) - {"voter"}, set(schema["required"]))
+        self.assertFalse(schema["additionalProperties"])
+        for key in ("date", "screen", "vote_id", "reason"):
+            self.assertRegex(vote[key], schema["properties"][key]["pattern"])
+        date = schema["properties"]["date"]["pattern"]
+        self.assertRegex("2026-01-05T10:30:00+09:00", date)
+        self.assertNotRegex("yesterday", date)
+        self.assertNotRegex("2026-01-05T10:30:00", date)
+        self.assertRegex("VIEW-01#empty", schema["properties"]["screen"]["pattern"])
+        self.assertNotRegex("VIEW-01#Normal", schema["properties"]["screen"]["pattern"])
+        self.assertNotRegex("VIEW-01#1.wide", schema["properties"]["screen"]["pattern"])
+        candidates = {item["id"]: item for item in manifest["candidates"]}
+        self.assertIn(vote["chosen"], candidates)
+        self.assertNotIn(vote["chosen"], vote["rejected"])
+        self.assertLessEqual(set(vote["rejected"]), set(candidates))
+        self.assertEqual(vote["tags"], candidates[vote["chosen"]]["tags"])
+        self.assertEqual(len(vote["tags"]), len(set(vote["tags"])))
+        self.assertTrue(schema["properties"]["rejected"]["uniqueItems"])
+        self.assertIn("The ballot schema is for actual choices only", text)
+        self.assertIn("comparison record, not `taste-log.jsonl`", text)
+
+    def test_stage_09_does_not_replace_token_source_or_approval(self):
+        stage = read_text(SCREEN / "references/09-mockup.md")
+        self.assertIn("`design/base.tokens.json`", stage)
+        self.assertIn("freeze the chosen revision", section(stage, "## Steps"))
+        self.assertIn("No failed contract check or missing approval is cleared by a vote", stage)
+        self.assertIn("at most three finalists", stage)
+        self.assertIn("one pair where only one method or design axis changes", stage)
+        self.assertIn("Never update a project with approved tokens", stage)
+        self.assertIn("scripts/interaction-check.py", section(stage, "## Steps"))
+
+    def test_screen_example_maps_all_action_responses(self):
+        stage = read_text(SCREEN / "references/08-screen-states.md")
+        template = section(stage, "## Output template")
+        action = next(line for line in template.splitlines() if line.startswith("| Cancel order"))
+        action_responses = set(re.findall(r"API-003#(?:\d{3}|default)", action))
+        state_lines = "\n".join(line for line in template.splitlines() if line.startswith("| SCR-002#"))
+        self.assertEqual(action_responses, set(re.findall(r"API-003#(?:\d{3}|default)", state_lines)))
+        self.assertIn("illustrative", template)
+
+    def test_presentation_keeps_rehearsal_backup_and_accessible_narration(self):
+        stage = read_text(SKILLS / "corthex-present/references/13-presentation.md")
+        steps = section(stage, "## Steps")
+        checks = section(stage, "## Checks")
+        self.assertIn("Choose the presentation path", steps)
+        self.assertIn("Record a matching successful run on the rehearsed revision as a local backup", steps)
+        self.assertIn("test playback and switching to it during rehearsal", steps)
+        self.assertIn("Do not use production secrets or customer data", steps)
+        self.assertIn("keep accessible captions", checks)
+        self.assertIn("A live demo has a rehearsed script and a playable backup recording", checks)
+        self.assertIn("never remove captions needed when sound is off", section(stage, "## Presentation files"))
+
+
+if __name__ == "__main__":
+    unittest.main()

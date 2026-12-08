@@ -9,7 +9,7 @@ metadata:
 
 # Building and testing
 
-This skill covers three stages. Each stage's contract, steps, checks and output template are in its reference file. Read only the file for the stage at hand. How to keep the tasks on GitHub Projects or in a Notion database is in [references/task-board.md](references/task-board.md).
+Read the current stage reference, required linked references and actual product Inputs; skip unrelated procedures. For tasks in GitHub Projects or Notion use [references/task-board.md](references/task-board.md).
 
 | Key | Stage | Contract |
 | --- | --- | --- |

@@ -475,15 +475,15 @@ class TemplateTest(HubCase):
         screen = items["SCR-002"]
         self.assertEqual(screen["parent"], "SCR-001")
         self.assertEqual(screen["screen_doc"], "docs/08-screens/SCR-002.md:1")
-        self.assertEqual(screen["states"], ["error", "loading", "permission"])
+        self.assertEqual(screen["states"], ["error", "loading", "normal", "permission", "stale"])
         self.assertEqual(screen.get("status"), "active", "the YAML lifecycle status must not be replaced by a screen-state table header")
         self.assertEqual(items["FL-001"]["where"], "docs/03-user-flow/FL-001.md:1")
 
     def test_checks_on_the_templates(self):
         snapshot = self.snapshot()
-        self.assertEqual(self.refs(snapshot, "unknown-ref"), ["API-002", "FL-002", "REQ-004", "SPEC-002", "SPEC-005", "TC-004"])
+        self.assertEqual(self.refs(snapshot, "unknown-ref"), ["API-002", "API-003", "FL-002", "REQ-004", "SPEC-002", "SPEC-005", "TC-004"])
         self.assertEqual(self.refs(snapshot, "screen-without-states"), ["SCR-001"])
-        self.assertEqual(snapshot["summary"]["checks"], {"error": 0, "warn": 7, "info": 2})
+        self.assertEqual(snapshot["summary"]["checks"], {"error": 0, "warn": 8, "info": 2})
         stages = snapshot["stages"]
         self.assertEqual(stages["01-domain"]["copied"]["newest"], "2026-01-12T10:00+09:00", "the board's read time")
         self.assertTrue(stages["02-prd"]["default_source"])

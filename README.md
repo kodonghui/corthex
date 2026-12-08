@@ -74,9 +74,9 @@ For an authorized server, the core entry and stage skills read agent work at a s
 | --- | --- | --- |
 | `corthex` | entry | set up your profile, register a project, see where a project stands and what comes next, and change approved work: a feature change goes through every stage again from 01, and each approved item it drops is asked about on its own |
 | `corthex-discover` | 01 | run event storming with you on a board such as Miro, step by step, and write the domain design: contexts, context map and glossary, whose DDD board NEXUS then draws |
-| `corthex-define` | 02–04 | write requirements, user flows and the functional spec |
+| `corthex-define` | 02–04 | write the product brief, requirements, policy definition, user flows and functional spec |
 | `corthex-contract` | 05–06 | keep the database schema and the API contract in line with the spec |
-| `corthex-screen` | 07–09 | sitemap, screen states, mockups and design tokens, starting from IBM Carbon's tokens |
+| `corthex-screen` | 07–09 | sitemap, screen states, source-checked mockups, blind design comparisons and approved tokens, starting from IBM Carbon's tokens |
 | `corthex-build` | 10–12 | work breakdown, development and QA with browser, desktop and Android walks, a release gate, after-release checks and one Markdown file per bug |
 | `corthex-present` | 13 | script, scene table, slides, interactive HTML or video for the presentation |
 | `corthex-record` | any | minutes, decision log, progress records and retrospectives |

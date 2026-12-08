@@ -103,7 +103,8 @@ class StageContractTest(unittest.TestCase):
         checks = section(policies, "## Checks")
         self.assertEqual(re.findall(r"(?m)^([1-9])\.", checks), list("123456789"))
         self.assertIn("screen-wide display rules", read_text(SKILLS / "corthex-screen" / "references" / "08-screen-states.md").lower())
-        self.assertIn("only rules carrying a business decision", policies)
+        self.assertIn("only rules carrying a business decision", policies.lower())
+        self.assertIn("belong in stage 08 screen states", checks)
 
     def test_stage_02_brief_has_no_new_trace_kind(self):
         skill = SKILLS / "corthex-define"
