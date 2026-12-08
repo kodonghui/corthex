@@ -6,7 +6,7 @@ safe_path=
 old_ifs=$IFS
 IFS=:
 for entry in $PATH; do
-    case "$entry" in /*) safe_path=${safe_path:+$safe_path:}$entry ;; esac
+    case "$entry" in /*) [ "$(CDPATH= cd -- "$entry" 2>/dev/null && pwd -P || :)" = "$(pwd -P)" ] || safe_path=${safe_path:+$safe_path:}$entry ;; esac
 done
 IFS=$old_ifs
 PATH=$safe_path

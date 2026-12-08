@@ -13,7 +13,7 @@ POOL = ipaddress.ip_network('10.213.0.0/16')
 TAILSCALE = ipaddress.ip_network('100.64.0.0/10')
 
 def output(*args):
-    path = os.pathsep.join(p for p in os.environ.get("PATH", "").split(os.pathsep) if os.path.isabs(p))
+    path = os.pathsep.join(p for p in os.environ.get("PATH", "").split(os.pathsep) if os.path.isabs(p) and os.path.realpath(p) != os.path.realpath(os.getcwd()))
     executable = shutil.which(args[0], path=path)
     if executable is None:
         raise RuntimeError("required program not found on an absolute PATH: " + args[0])
