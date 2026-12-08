@@ -13,8 +13,8 @@
 
 1. Ask for the audience, the time limit and the one thing they should remember.
 2. Draft the story from the records: problem, users, what was built, evidence, what comes next.
-3. Turn the story into scenes, each with one message, one thing on screen and a time.
-4. Choose the presentation path and build from the scene table (see Presentation files below).
+3. Turn the story into scenes, each with one message, one thing on screen and a time. Keep the audience-facing script text and on-screen column free of production commentary, incidental disclaimers such as "a made-up story built at a hackathon" or "fake data", and presenter instructions such as "click a dot to change the explanation". Put needed production or operating notes in the speaker notes or record; preserve the source or basis of numbers where the content needs it.
+4. Agree on what each slide or scene contains at the script checkpoint before building. For an open visual direction, offer two or three distinctly different directions; take structural principles, not exact colours or layouts, from references. Do not reopen an approved direction. Choose the presentation path and build from the scene table (see Presentation files below).
 5. For a live demo, freeze a rehearsal script with exact actions, data, expected results and duration. Record a matching successful run on the rehearsed revision as a local backup; test playback and switching to it during rehearsal. Do not use production secrets or customer data. If a recording cannot be made, record the fallback and its untested risk.
 
 ## Checks
@@ -22,6 +22,7 @@
 - The total time fits the limit.
 - Every claim traces to a record, a test result or the demo.
 - Each scene has one message.
+- Read the delivered slides, interactive steps and video frames as the audience: only content is visible, with no production commentary, incidental fictional-story or data disclaimers, or operating instructions. Necessary evidence, sources and the basis of illustrative values remain visible where the audience needs them; invented numbers are not presented as real measurements.
 - Every scene is in the chosen deliverable, in the table's order; the fallback preserves the main story and its evidence. Optional detail does not interrupt the main story.
 - Narration and on-screen material complement one another rather than repeating the same full sentences; keep accessible captions, short labels, exact quotations and necessary technical text. See the [redundancy principle](https://doi.org/10.1017/CBO9781139547369.015).
 - A live demo has a rehearsed script and a playable backup recording, or a named fallback and limitation.
@@ -58,7 +59,7 @@ Build from the scene table, never the other way round. Each scene becomes one or
 
 ### Video
 
-- HyperFrames is the first choice for HTML motion graphics and explainers; use local Playwright and FFmpeg for a small custom capture, and consider Remotion only for an existing React scene stack or many data-driven variants when its license permits it. Stageshow is optional for a scripted product illustration, not proof of a live feature. Clearly mark illustrative data or use recorded evidence for actual claims.
+- HyperFrames is the first choice for HTML motion graphics and explainers; use local Playwright and FFmpeg for a small custom capture, and consider Remotion only for an existing React scene stack or many data-driven variants when its license permits it. Stageshow is optional for a scripted product illustration, not proof of a live feature. Give illustrative values their source or basis where the content needs it; use recorded evidence for actual claims, not a blanket disclaimer.
 - OpenMontage is an optional, separately installed tool for a larger production workflow, not part of CORTHEX. Do not mix its AGPL code or prompts into the plugin. Check the engine it selects, provider costs and transfers before it runs.
 - Follow the `corthex-uxui` video procedure, including a deterministic frame at a given time, review of key stills, captions, flash and loudness measurements and its two human gates. Keep the scene table and the actual render together. When the table changes, rebuild affected deliverables and check them again.
 

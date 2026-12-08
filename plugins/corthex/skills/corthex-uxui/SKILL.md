@@ -4,7 +4,7 @@ description: Craft for screens, motion and video. Use when making or reworking a
 license: Apache-2.0
 metadata:
   author: kodonghui
-  version: "0.23.1"
+  version: "0.23.2"
 ---
 
 # Screens, motion and video
@@ -32,15 +32,15 @@ Turn feeling words, such as "clean" or "make it pop", into the **names and numbe
 - For a CORTHEX project presentation, follow stage 13 in `corthex-present`: use its script and scene table and obtain its script approval before building the deck or video. This skill adds craft and checks, not a replacement for the stage.
 
 - Write it in one sentence. A screen: "[who] looks at this screen [where] to [do what]". A video: "This video tells [whom] [what]".
-- What to build comes from the request and the project's documents: requirements, user flows, screen definitions. Never add a feature, a screen or copy because a reference has it.
+- What to build comes from the request and the project's documents: requirements, user flows, screen definitions. Agree on the content of each screen or slide before building its visual treatment, reusing approved content rather than asking for it again. Never add a feature, a screen or copy because a reference has it.
 - Ask what you do not know in one go. For a screen: the devices, the widths to check, the real copy and data. For a video: where it is shown (the aspect ratio), its length, its sound and the deadline. Without an answer, go on with the defaults below and say in the report which defaults you used.
 
 ### 2. Choose references: [design-references.md](references/design-references.md)
 
-- References decide **how** to make something, never **what**. Take their structure only: layout, order, proportions, and the timing and curves of motion. Never put their captures, copy, logos or numbers into the result.
+- References decide **how** to make something, never **what**. Take structural principles only, such as grouping, order, proportions and motion timing or curves. Never copy their colours, exact layout, captures, copy, logos or numbers.
 - Settle the likeness first: 30, 50, 70 or 85%. Ask when the request does not say; without an answer, 50% `[default]`. "Not too different" starts at 70%.
 - Ask for colours and fonts as values. Naming only what to avoid, such as "not a dark background", moves the result to the next most common answer.
-- When a new visual direction is needed, sketch one idea along each of five paths: the product's material world, emotion, audience, the common answer turned around, and an unfamiliar format. For CORTHEX stage 09 follow its multi-method blind comparison and token freeze, not the two-candidate default for work outside that stage. When a colour or font is what anyone would guess from the field's name alone, write why this product needs it.
+- When a new visual direction is needed, sketch one idea along each of five paths: the product's material world, emotion, audience, the common answer turned around, and an unfamiliar format. Outside stage 09, offer two or three genuinely distinct directions for the user to choose from before building the full design; do not reopen an approved direction. For CORTHEX stage 09 keep its multi-method blind comparison and token freeze. When a colour or font is what anyone would guess from the field's name alone, write why this product needs it.
 
 ### 3. Name it
 
@@ -58,7 +58,7 @@ Rewrite the request in the form below and build from that sentence. When the dir
 - Screens: give each control its eight states (default, hover, pressed, focus, disabled, loading, selected and error), and give the screen its empty, loading and error states, with any others its screen definition lists. A loading state keeps the loaded layout, so nothing moves when the data arrives. For Korean text, set `word-break: keep-all` and `overflow-wrap: break-word`.
 - UI motion: cut or shorten what people see dozens of times a day. Animate only `transform` and `opacity`. Under `prefers-reduced-motion`, drop changes of position and size and keep changes of opacity and colour.
 - Video: build each scene in HTML so that **the same time t always gives the same frame**. Use no clock time, network, random numbers without a seed or motion outside the timeline. Engines and version pinning are in [tools.md](references/tools.md).
-- Never make up numbers, reviews or customers, imitate a real service's logo, or copy someone else's cards or prompt text.
+- Keep human-facing screens, slides, mockups and video frames content-only. Do not add production background, incidental fictional-story or data disclaimers, or operating instructions such as "click a dot to change the explanation"; put needed notes in speaker notes or the record instead. Keep necessary evidence and sources, and state the basis of any illustrative values where the content needs them. Never make up reviews or customers, present invented numbers as real, imitate a real service's logo, or copy someone else's cards or prompt text. Keep meaningful control labels, accessible text and task-specific help required by the product.
 
 ### 5. Check: [checklist.md](references/checklist.md)
 
@@ -72,6 +72,7 @@ Measure on a real render before showing anything. Always measure these five wher
 | Contrast | Text 4.5:1; large text (18 pt ≈ 24 px, or 14 pt ≈ 18.7 px bold) 3:1; control borders, states and essential graphics 3:1 against their neighbours | page-check for text; borders and text over images by hand |
 | Loudness | Online and presentation video −14 LUFS ±1 with the true peak below −1 dBTP; broadcast by its own rule | `scripts/media-check.py` |
 
+- Read the rendered copy by hand against the content-only rule in Build and the checklist, including each slide or scene.
 - Write "not measured" for what you could not measure, never "passed". If you measured the numbers but did not look or listen, write "measured only".
 - The report gives what you made, the references you used, the defaults you used, the results of the checks as numbers, and what you did not measure. The template is in checklist.md.
 

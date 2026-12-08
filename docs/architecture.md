@@ -4,7 +4,7 @@
 
 How CORTHEX is put together, and why. The file formats are defined once, in the entry skill's references, and this page links to them instead of repeating them.
 
-Status: core `corthex` 0.23.1; MEMORY 0.2.1 includes project approval context; its release decisions and known limits are tracked in the MEMORY WBS and QA report; NEXUS is 0.7.0. Memory includes session context, local recording and management controls; model curation and recall remain C2. NEXUS includes its local project hub and a server to deploy yourself. Remaining work is in the [Roadmap](#roadmap).
+Status: core `corthex` 0.23.2; MEMORY 0.2.2 includes project approval context; its release decisions and known limits are tracked in the MEMORY WBS and QA report; NEXUS is 0.7.0. Memory includes session context, local recording and management controls; model curation and recall remain C2. NEXUS includes its local project hub and a server to deploy yourself. Remaining work is in the [Roadmap](#roadmap).
 
 The rebuild v2 publication preview uses the repository’s committed source index and exact Git blobs. Its explicit publisher command uses a project-scoped credential and requires an owner-recorded digest for the first publication. The existing hub push and automatic Actions path retain their Access-based contract.
 
@@ -202,7 +202,7 @@ Notion records use one records database per project. Decisions and action items 
 
 ## Session start context
 
-`corthex-memory` 0.2.1 uses `scripts/hook.py` for four C1 hooks: session start, prompt, final answer and session end. At startup, resume, clear, compaction or fork, its start hook adds the base context below and the permitted C1 notice. Recording requires accepted consent and an enabled project; model curation and recall remain C2 work. The base context has:
+`corthex-memory` 0.2.2 uses `scripts/hook.py` for four C1 hooks: session start, prompt, final answer and session end. At startup, resume, clear, compaction or fork, its start hook adds the base context below and the permitted C1 notice. Recording requires accepted consent and an enabled project; model curation and recall remain C2 work. The base context has:
 
 - the working principles in short form, which `tests/test_memory.py` keeps equal to the list in the entry skill;
 - the profile from `~/.corthex/profile.json`, with its approval categories replaced when the current project supplies a valid `ask_before` list (including an empty list). Without one, it gives the defaults, including the default `ask_before` list. If the file exists but cannot be read, it says so, tells the agent not to replace the file, and gives the defaults;

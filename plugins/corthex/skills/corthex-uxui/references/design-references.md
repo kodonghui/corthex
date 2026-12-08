@@ -5,7 +5,7 @@ References decide **how** to make something. **What** to make, the features, scr
 ## 1. Rules
 
 - Never add a feature, a screen or copy that the documents do not have because a reference has it.
-- Take the structure only: layout, order, proportions, and the timing and curves of motion. Captures, copy, logos, numbers and photos never go into the result.
+- Take structural principles only: grouping, order, proportions, and the timing and curves of motion. Never copy the exact colours or layout; captures, copy, logos, numbers and photos never go into the result.
 - Settle the likeness first (section 3).
 - When comparing what one tool does, do not mix in references. Bring references in to refine a direction already chosen, and to give feedback on a screen with shared names.
 - Put the references you used in the report, on one line. Without that record nobody can tell later what helped.
@@ -18,7 +18,7 @@ Collections of real product screens. The captures belong to each site and to the
 
 | Site | What it collects | Open it for | Instruct like this |
 | --- | --- | --- | --- |
-| [navbar.gallery](https://navbar.gallery) | Navigation bars: sticky, dropdown, mega menu, sidebar, search | The frame of the whole screen; menu on top or at the side | "Take only the layout of these two captures, a sticky top bar and a side menu, for two candidates with five menu items. Colours, fonts and logo are ours" |
+| [navbar.gallery](https://navbar.gallery) | Navigation bars: sticky, dropdown, mega menu, sidebar, search | The frame of the whole screen; menu on top or at the side | "Take the navigation principles of these two captures, a sticky top bar and a side menu, for two candidates with five menu items. Draw our own layout; colours, fonts and logo are ours" |
 | [unsection.com](https://unsection.com) | Page sections: hero, testimonials, features, CTA, pricing, FAQ | The order of sections on a landing page, an about page or a deck | "Grayscale skeleton first, in this order: first screen, problem, features, how it works, FAQ, start button" |
 | [bentogrids.com](https://bentogrids.com) | Layouts of cells of different sizes | Summing up several features; the last scene of a video | "Six features as a bento grid, only the main one in a 2×2 cell, and one line on why bento" (a layout AI often picks, so give the reason) |
 | [60fps.design](https://60fps.design) | Short recordings of app and web motion: loading, done, empty, chat | Finding a motion by name before setting its time and curve | "The done check draws itself within 0.4 s, curve cubic-bezier(0.23, 1, 0.32, 1)" |
@@ -38,7 +38,7 @@ When you get a reference, ask first. Without an answer, 50% `[default]`. "Not to
 | 70% · neighbouring brand | The logic of the composition, texture, colour relations, how much people appear, the size of the name | Subject, action, layout, letterforms | "Composition logic and colour relations like this reference (70%), with a different subject, layout and letterforms" |
 | 85% · close neighbour | Most of the visual grammar | Four or more signature elements. A real company's identity is never rebuilt | "Nearly the same visual grammar (85%), change four or more signature elements, and use none of its logo, copy or photos" |
 
-- The number conveys intent; it is not a score anyone measures.
+- The number conveys intent; it is not a score anyone measures. At every level use original colours and layout; likeness does not authorize copying.
 - When overlap worries someone, list what was taken over as is (copy, numbers, images, composition, motion) with evidence from both sides, and tell it apart from visual grammar everyone uses. Looking alike is not proof of copying.
 
 ## 4. Getting away from the same answer
@@ -47,7 +47,7 @@ When neither the documents nor the request set colours and fonts, screens made i
 
 1. **One scene sentence**: who looks at this screen, where, under what light, to do what. That sentence decides between a light and a dark screen, not a default.
 2. **Materials**: 8–12 real objects, places, documents and printed things from the product's world. When four or more share one material (all paper, all screens), look further until there are at least three families.
-3. **Five paths**: one idea each from the material world, the emotion, the audience, the common answer turned around and an unfamiliar format. Outside stage 09 narrow to two candidates unless asked for more; at least one should not be the first obvious answer. In CORTHEX stage 09 use its distinct-method candidates, controlled one-axis pair and blind comparison. Candidates with the same main layout count as one direction; the controlled pair is a deliberate experiment, not a second direction.
+3. **Five paths**: one idea each from the material world, the emotion, the audience, the common answer turned around and an unfamiliar format. Outside stage 09 narrow to two or three distinct directions for the user to choose from unless asked for more; at least one should not be the first obvious answer. In CORTHEX stage 09 use its distinct-method candidates, controlled one-axis pair and blind comparison. Candidates with the same main layout count as one direction; the controlled pair is a deliberate experiment, not a second direction.
 4. **Colour strategy first**: pick one and start from it.
    - Restrained: neutrals and one accent
    - Committed: one colour over 30–60% of the screen

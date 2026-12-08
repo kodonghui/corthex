@@ -4,7 +4,7 @@ description: Study documents that teach one learning question in depth. Use when
 license: Apache-2.0
 metadata:
   author: kodonghui
-  version: "0.23.1"
+  version: "0.23.2"
 ---
 
 # Study documents
@@ -59,7 +59,7 @@ A study document answers one question the learner asked, deeply enough that they
 Follow [references/structure.md](references/structure.md) for the sections and [references/writing.md](references/writing.md) for the sentences. The core of both:
 
 1. Lead with the answer. The top of the page has one line per layer, with its conclusion and its key number.
-2. Detailed, with nothing extra. Every sentence answers, explains why, shows evidence, gives an example or states a limit.
+2. Detailed, with nothing extra. Every sentence answers, explains why, shows evidence, gives an example or states a limit. Keep the page content-only: no production background, incidental fictional-story or data disclaimers, or operating instructions for the page. Put needed notes in the study record instead. Keep the source or basis of illustrative data where it is part of the explanation; never present invented numbers as real measurements.
 3. Plain enough for a high-school student who has followed the course so far: each term defined where it first appears, one everyday example for each hard idea, and math in words, then symbols, then one worked number.
 4. Natural sentences in the document's language, as a careful native speaker writes them, with no word-for-word translation and no made-up words. The title and the text keep the field's standard terms, loanwords and Sino-Korean words included; never rename them with coined words or metaphors, even when the prompt or the earlier pages did.
 5. One running example followed through the page, shown moving through the code with the values each step reads and writes.
@@ -67,7 +67,7 @@ Follow [references/structure.md](references/structure.md) for the sections and [
 
 ## 6. Check before publishing
 
-Check every number against its output or source, open every link, run every code block, run the `corthex` skill's term check (`scripts/term-check.py` in that skill's folder, by its absolute path, with every path in single quotes) on a Korean page and its record, and look at the page in light and dark at desktop and phone widths ([references/publish.md](references/publish.md#checks)). Then read the page as the learner and rewrite each sentence where they would stop.
+Check every number against its output or source, open every link, run every code block, run the `corthex` skill's term check (`scripts/term-check.py` in that skill's folder, by its absolute path, with every path in single quotes) on a Korean page and its record, and look at the page in light and dark at desktop and phone widths ([references/publish.md](references/publish.md#checks)). Then read the page as the learner, check that only content and necessary evidence appear, and rewrite each sentence where they would stop.
 
 ## 7. Publish and record
 

@@ -156,6 +156,14 @@ class MigrateCommandTest(unittest.TestCase):
         self.assertEqual(self.fixture.tree(), before)
         self.assertEqual(self.command()['data']['phase'], 'fresh')
 
+    def test_tc390_c1_patch_release_is_migratable(self):
+        header = self.root/'store.json'
+        header.write_bytes(fixtures.data(dict(fixtures.HEADER, release='0.2.2')))
+        preview = self.command()
+        self.assertEqual(preview['data']['phase'], 'fresh')
+        self.assertEqual(self.command(preview['confirm'])['data']['phase'], 'migrated')
+        self.assertEqual(format2.parse_store(header.read_bytes()), FORMAT2)
+
     def test_tc390_a_header_changed_after_the_yes_is_not_migrated(self):
         header = self.root/'store.json'
         original, real = header.read_bytes(), migration_driver.migrate

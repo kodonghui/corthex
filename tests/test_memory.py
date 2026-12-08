@@ -46,6 +46,22 @@ class PrinciplesTest(unittest.TestCase):
         self.assertEqual(len(expected), 10)
         self.assertEqual(numbered(read_text(session_start.PRINCIPLES)), expected)
 
+    def test_owner_guidelines_are_in_both_principle_lists(self):
+        phrases = (
+            "the user's language and requested form", "never fill gaps from model memory",
+            "Simple edits and brainstorming need no research", "Hand unreadable research pages to Aside",
+            "never re-ask authorized work", "Parallelize independent work", "never invent approval",
+            "Repeat/widen checks only for changes, failures or open concerns",
+            "Reuse the same document", "Schedule only on explicit request",
+            "Keep slides and document screens content-only", "speaker notes or records",
+            "never present invented numbers as real measurements",
+        )
+        for path in (ENTRY_SKILL, session_start.PRINCIPLES):
+            text = "\n".join(numbered(read_text(path)))
+            for phrase in phrases:
+                with self.subTest(path=path.name, phrase=phrase):
+                    self.assertIn(phrase, text)
+
     def test_default_ask_before_matches_the_example_profile(self):
         self.assertEqual(session_start.ASK_BEFORE, load_json(EXAMPLE_PROFILE)["ask_before"])
 
