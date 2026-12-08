@@ -2,7 +2,7 @@
 
 ## One source for each shot
 
-Start from the agreed scene document and gate A's production plan (see [workflow.md](workflow.md)); draft the shot list in planning, not by rendering any shot before agreement. For a talk, link a shot to its approved SCENE without changing the scene table; use a suffix such as `SCENE-001/01`. For a standalone work, use local shot numbers. These are production references, not new CORTHEX stage IDs.
+Draft the shot list from the agreed scene document during planning and obtain gate A approval before making assets (see [workflow.md](workflow.md)); never render a shot before agreement. For a talk, link a shot to its approved SCENE without changing the scene table; use a suffix such as `SCENE-001/01`. For a standalone work, use local shot numbers. These are production references, not new CORTHEX stage IDs.
 
 | Field | What belongs here |
 | --- | --- |

@@ -18,7 +18,7 @@ Primary sources and the choices for screen design and UI motion. Values that cha
 
 ### Screen tool terms (checked 2026-12-06 UTC)
 
-[shadcn/ui license](https://github.com/shadcn-ui/ui/blob/main/LICENSE) and [CLI](https://ui.shadcn.com/docs/cli): MIT code with no local fee; registries and external assets may make requests. See [tools.md](tools.md) for the local setup boundary.
+[shadcn/ui license](https://github.com/shadcn-ui/ui/blob/main/LICENSE.md) and [CLI](https://ui.shadcn.com/docs/cli): MIT code with no local fee; registries and external assets may make requests. See [tools.md](tools.md) for the local setup boundary.
 
 ## 2. Where sources disagree, and this skill's choice
 

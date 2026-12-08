@@ -64,9 +64,13 @@ class VideoContractTest(unittest.TestCase):
         self.assertIn("Have the user agree", first)
         self.assertIn("before generating assets, video or rendering anything", first)
         self.assertIn("before gate A", first)
+        self.assertIn("a delegated stage checkpoint alone does not substitute", first)
+        self.assertIn("not video gates A–C", first)
+        self.assertIn("Make generation calls (free or paid) only after gate A", rules)
         self.assertIn("five-column SCENE table", first)
 
         workflow = read_text(REFS / "workflow.md")
+        self.assertIn("before any generation call (free or paid)", workflow)
         doc = section(workflow, "## First approval")
         steps = [line for line in doc.splitlines() if line[:2] in ("1.", "2.", "3.", "4.")]
         self.assertEqual(len(steps), 4)
@@ -160,6 +164,15 @@ class VideoContractTest(unittest.TestCase):
         self.assertIn("Do not select ended services", providers)
         self.assertIn("Gemini Developer API", providers)
         self.assertIn("Aside where configured", providers)
+
+    def test_local_audio_example_preserves_the_delivery_sample_rate(self):
+        compose = section(read_text(REFS / "compose.md"), "## 3. Sound and delivery")
+        self.assertIn("ebur128=peak=true", compose)
+        normalize = next(line for line in compose.splitlines()
+                         if line.startswith("ffmpeg ") and "loudnorm=" in line)
+        self.assertIn("-ar 48000", normalize)
+        self.assertIn("-c:v copy", normalize)
+        self.assertIn("Re-run the measurement", compose)
 
     def test_manifest_records_pending_approvals_and_sourced_composition(self):
         manifest = load_json(REFS / "manifest.example.json")

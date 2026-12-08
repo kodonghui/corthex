@@ -60,4 +60,15 @@ Inspect frame hash lists and frame rate, resolution and duration. This check doe
 
 - Choose silence, music/effects or narration-first once for the video. Keep separate narration, music, effects and ambience stems; select user-given or clearly licensed tracks first, and use synthesized sound only after authorization and listening. Keep voice rights and approval per file. Review synthesized speech for actual words and pronunciation. Keep any model-native background sound only when it works across cuts. A silent captioned version is useful where speakers are unknown.
 - Place effects on their causes; duck the music beneath narration and listen for jumps and clipping. Do not use an entire unreviewed generated song in each shot. Measure integrated loudness and true peak; for presentation/online the starting target is −14 LUFS ±1 with true peak below −1 dBTP, not a broadcast law. Use the venue's rule when specified. [FFmpeg filters](https://ffmpeg.org/ffmpeg-filters.html) describes `ebur128` and two-pass `loudnorm`; remeasure after mixing. [Checklist](checklist.md) lists other targets and measurement limits.
+For the approved local mixed audio and video, measure first, then normalize. Use actual approved local input/output files, a verified FFmpeg executable and the chosen destination's target; do not overwrite originals. Example for the presentation/online starting target:
+
+```sh
+# Measure: read the integrated loudness (I) and true peak (Peak) in the final summary.
+ffmpeg -hide_banner -nostats -i in.mp4 -vn -af ebur128=peak=true -f null -
+# Match in one pass, preserving the encoded picture and re-encoding audio at 48 kHz.
+ffmpeg -i in.mp4 -af loudnorm=I=-14:TP=-1.5:LRA=11 -ar 48000 -c:v copy -c:a aac -b:a 192k out.mp4
+```
+
+The `loudnorm` filter may upsample in dynamic mode, so set `-ar 48000` explicitly. For two-pass normalization, collect the actual measured integrated loudness, true peak, loudness range, threshold and offset from the first pass's JSON statistics and supply those measurements in the second pass as the [FFmpeg documentation](https://ffmpeg.org/ffmpeg-filters.html#loudnorm) specifies; do not reuse example measurements. Re-run the measurement and media check on the final encoded file, including true peak after encoding. Listen on the target setup.
+
 - Default delivery for a typical stage: 1920×1080 16:9, H.264 MP4 `yuv420p`, constant chosen fps, AAC at 48 kHz, an offline-compatible file with faststart where useful. Vertical work uses its own planned ratio (1080×1920 default). Include a clear poster frame, captions (separate files and burned in when needed), and the editable composition and sources. For transparency deliver an appropriate alpha-capable intermediate (such as VP9 WebM) when the target supports it; do not expect H.264 `yuv420p` to preserve alpha. Check the actual final file, not render intent.

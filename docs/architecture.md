@@ -116,7 +116,7 @@ So the core plugin has no hooks, commands, agents, MCP servers or user settings.
 | `corthex-present` | 13 overall presentation: script, SCENE table, format selection and rehearsal |
 | `corthex-record` | minutes, decisions, progress records and handoffs, and retrospectives, at any stage |
 | `corthex-uxui` | web/app screens, UI motion and approved deck screen implementation and checks: in 08, 09 and 13, or on its own |
-| `corthex-video` | video production, editing, composition and playback checks: for stage 13 video or on its own |
+| `corthex-video` | video production, editing, composition and playback checks: at any stage or on its own |
 | `corthex-study` | study documents that teach one learning question in depth, at any stage or on its own |
 | `corthex-diagram` | diagrams that explain a flow, a structure, a comparison or a change, at any stage or on its own |
 
