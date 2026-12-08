@@ -25,6 +25,7 @@ from hub_cli_reviewed_deferred import REVIEWED_DEFERRED
 from hub_cli_reviewed_051 import REVIEWED_051
 from hub_cli_reviewed_060 import REVIEWED_060
 from hub_cli_reviewed_nexus_v3 import REVIEWED_NEXUS_V3
+from hub_cli_reviewed_context_view import REVIEWED_CONTEXT_VIEW
 from hub_cli_reviewed_feature_cycle import REVIEWED_FEATURE_CYCLE
 
 HERE = Path(__file__).resolve().parent
@@ -157,7 +158,7 @@ def verify_runtime(checkout):
     for name in RUNTIME:
         source = (checkout / PREFIX / name).read_bytes().replace(b"\r\n", b"\n")
         actual = sha(source)
-        for new, old in REVIEWED_FEATURE_CYCLE.get(name, ()) + tuple(REVIEWED_EVIDENCE.get(name, ())) + tuple(REVIEWED_BUG006.get(name, ())) + REVIEWED_NEXUS_V3.get(name, ()) + REVIEWED_060.get(name, ()) + REVIEWED_051.get(name, ()) + REVIEWED_DEFERRED.get(name, ()) + REVIEWED_V2.get(name, ()) + REVIEWED_050.get(name, ()) + REVIEWED_040.get(name, ()) + REVIEWED.get(name, ()):
+        for new, old in REVIEWED_FEATURE_CYCLE.get(name, ()) + REVIEWED_CONTEXT_VIEW.get(name, ()) + tuple(REVIEWED_EVIDENCE.get(name, ())) + tuple(REVIEWED_BUG006.get(name, ())) + REVIEWED_NEXUS_V3.get(name, ()) + REVIEWED_060.get(name, ()) + REVIEWED_051.get(name, ()) + REVIEWED_DEFERRED.get(name, ()) + REVIEWED_V2.get(name, ()) + REVIEWED_050.get(name, ()) + REVIEWED_040.get(name, ()) + REVIEWED.get(name, ()):
             if source.count(new) == 1:
                 source = source.replace(new, old, 1)
         if sha(source) != pin["files"][name]:
