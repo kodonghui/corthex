@@ -12,6 +12,7 @@ import json
 import os
 import secrets
 import sys
+import time
 import types
 import unittest
 from datetime import timezone
@@ -130,11 +131,24 @@ class ConflictsStore:
 
     def start(self):
         """A session start's conflict notices and the candidate it reserved a showing of, then its step 7."""
-        settings = self.memory.configuration(deadline=clock.now() + 10)
-        part = start_summary.compose(self.memory, 'sample', start_fixture.BASE, clock.now() + 5, settings=settings,
-                                     environment=self.environment, now=WHEN, zone=timezone.utc)
-        self.assertEqual(part.outcome, 'ok')
-        start_summary.after(self.memory, 'sample', part, 'claude-code', start_fixture.SESSION, when=WHEN)
+        # These cases check the lifecycle of a candidate, not how fast the
+        # runner can sync its showing count within the 250ms reservation.
+        # Keep the real store and leases, but count only explicit retry waits
+        # against deadlines. The start-summary tests cover the deadline paths.
+        current = [clock.now()]
+        sleep = time.sleep
+
+        def wait(seconds):
+            current[0] += seconds
+            sleep(seconds)
+
+        with mock.patch.object(clock, 'now', side_effect=lambda: current[0]), \
+                mock.patch.object(time, 'sleep', side_effect=wait):
+            settings = self.memory.configuration(deadline=clock.now() + 10)
+            part = start_summary.compose(self.memory, 'sample', start_fixture.BASE, clock.now() + 5,
+                                         settings=settings, environment=self.environment, now=WHEN, zone=timezone.utc)
+            self.assertEqual(part.outcome, 'ok')
+            start_summary.after(self.memory, 'sample', part, 'claude-code', start_fixture.SESSION, when=WHEN)
         return [row for row in part.text.splitlines() if 'may disagree' in row], part.reserved
 
     def forget(self, item):
