@@ -224,6 +224,15 @@ class LintTest(Temp):
         self.assertEqual(self.deck(css=reduce % "[data-step].in{opacity:1;translate:none}"), [])
         self.assertEqual(self.deck(css=reduce % "[data-step]{translate:none} .cv>*{animation:none}"), [])
 
+    def test_end_tags_with_spaces_or_capitals_end_the_hidden_block(self):
+        """CodeQL py/bad-tag-filter: a browser ends a script at "</script >" or "</SCRIPT>"."""
+        for end in ("</script >", "</SCRIPT>", "</script\n>"):
+            body = "<script>var shown = 1;%s\n<p>목업 화면</p>\n<script>var later = 2;</script>" % end
+            self.assertIn("meta-text", self.deck(body=body), end)
+        query = "matchMedia('(prefers-reduced-motion: reduce)')"
+        page = DECK.format(css="", js="", body="<SCRIPT>if (%s.matches) { stepAll(); }</SCRIPT >" % query)
+        self.assertIn("os-motion", self.rules("deck", page))
+
     def test_meta_text_counts_only_on_the_screen(self):
         self.assertEqual(self.deck(body='<aside class="notes">목업 화면은 보이지 않는다</aside>'), [])
         self.assertIn("meta-text", self.deck(body="<p>목업 화면</p>"))

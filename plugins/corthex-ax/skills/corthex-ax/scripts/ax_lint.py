@@ -46,9 +46,10 @@ REVEALED_STATE = re.compile(r"\.(?:in|on|shown|visible|revealed|built|done|is-in
 UNIVERSAL_SELECTOR = re.compile(r"^\s*(?:(?:html|body|:root)\s+)?\*(?:::?(?:before|after))?\s*$")
 STEP_REMOVED = re.compile(r"animation\s*:\s*none|transition\s*:\s*none|opacity\s*:\s*1\b|visibility\s*:\s*visible")
 FADE_REMOVED = re.compile(r"animation\s*:\s*none|transition\s*:\s*none|animation-duration\s*:\s*0|transition-duration\s*:\s*0")
-SCRIPT_BLOCK = re.compile(r"<script\b[^>]*>(.*?)</script>", re.IGNORECASE | re.DOTALL)
-HIDDEN_BLOCKS = re.compile(r"<script\b.*?</script>|<style\b.*?</style>|<!--.*?-->"
-                           r"|<aside\b[^>]*class\s*=\s*['\"][^'\"]*\bnotes\b[^'\"]*['\"][^>]*>.*?</aside>", re.IGNORECASE | re.DOTALL)
+# A browser also ends an element at "</script >" or "</SCRIPT foo>", so end tags allow attributes and spaces.
+SCRIPT_BLOCK = re.compile(r"<script\b[^>]*>(.*?)</script\b[^>]*>", re.IGNORECASE | re.DOTALL)
+HIDDEN_BLOCKS = re.compile(r"<script\b.*?</script\b[^>]*>|<style\b.*?</style\b[^>]*>|<!--.*?--!?>"
+                           r"|<aside\b[^>]*class\s*=\s*['\"][^'\"]*\bnotes\b[^'\"]*['\"][^>]*>.*?</aside\b[^>]*>", re.IGNORECASE | re.DOTALL)
 MANUAL_KEY = re.compile(r"""(?:key\s*===?\s*|lower\s*===?\s*|case\s+)['"]m['"]|['"]KeyM['"]""", re.IGNORECASE)
 EASING = re.compile(r"cubic-bezier\(|ease-out|ease-in-out")
 STORAGE = re.compile(r"localStorage\.(?:getItem|setItem)")
