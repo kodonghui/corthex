@@ -4,7 +4,7 @@ description: Manage CORTHEX conversation recording on this device. Use when the 
 license: Apache-2.0
 metadata:
   author: kodonghui
-  version: "0.2.1"
+  version: "0.2.2"
 ---
 
 # Manage device memory

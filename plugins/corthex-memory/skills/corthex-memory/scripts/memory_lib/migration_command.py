@@ -18,7 +18,7 @@ from . import activation, base, clock, commands, configuration, locks, maintenan
 from . import migration_finalize, migration_header_resume, migration_initialize, migration_intent
 from . import migration_inventory, store
 
-SUPPORTED_C1 = frozenset(('0.2.0', '0.2.1'))
+SUPPORTED_C1 = frozenset(('0.2.0', '0.2.1', '0.2.2'))
 # The running release; tests replace this name.
 release = activation.release
 # One operation deadline that answers within a ten-minute host command limit.

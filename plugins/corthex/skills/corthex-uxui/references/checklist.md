@@ -12,6 +12,8 @@ Measure each width on its own: the widths the project supports come first; other
 
 | Check | Pass | How |
 | --- | --- | --- |
+| Natural copy | Titles use short topic nouns, not English-derived structures or rhetorical questions. No translationese, exaggerated parallelism or stock AI phrases; preserve verbatim quotations, actual source titles and trace IDs | Read Korean copy against the Build rule and run the `corthex` skill's term check by its absolute path with every path in single quotes |
+| Copy | Only the content is visible: no production commentary, incidental fictional-data disclaimers or extraneous operating instructions. Necessary evidence and the source or basis of illustrative values appear alongside the relevant content; control labels and accessible text remain | Read the rendered copy by hand against the content and sources |
 | Korean line breaks | Korean blocks have `word-break: keep-all` and `overflow-wrap: break-word`; no `break-all`; no word split at a line end | page-check: `hangul-keepall`, `hangul-breakall`, `hangul-split`; vertical or turned text by hand |
 | Overflow and clipping | No text outside its box, and none cut off without an ellipsis | page-check: `text-overflow`, `text-clipped`; turned text by hand |
 | Text cut with an ellipsis | A press or focus leads to the whole text; no heading, label or message is cut; a `title` is never the only way | page-check: `text-ellipsis`, also inside an SVG's boxes; interaction-check: `text-cut`, which also tries hovering |
@@ -55,6 +57,8 @@ document.head.insertAdjacentHTML("beforeend", "<style>*{line-height:1.5!importan
 ```
 
 Reduced motion: in the developer tools, Rendering → Emulate CSS media feature `prefers-reduced-motion: reduce`. In Playwright, `page.emulateMedia({ reducedMotion: "reduce" })` (Node) or `page.emulate_media(reduced_motion="reduce")` (Python).
+
+Before producing a moving presentation screen, verify the agreed project-designated storyboard and section-detail document and that approval predates assets, building and rendering. For video or MP4, use the separate `corthex-video` checks.
 
 ## 2. Running the scripts
 

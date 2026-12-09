@@ -1,4 +1,4 @@
-"""Normalize the policy scan and hub 0.8.0 changes before the audited CLI pin.
+"""Normalize the policy scan and hub 0.8.1 changes before the audited CLI pin.
 
 Each pair is an exact diff hunk, with unchanged context to reject other edits.
 """
@@ -6,7 +6,7 @@ Each pair is an exact diff hunk, with unchanged context to reject other edits.
 REVIEWED_POLICIES = {
     'hub.py': (
         (
-            b'from pathlib import Path\nfrom types import SimpleNamespace\n\nVERSION = "0.8.0"\nSCHEMA = "corthex-hub/0.2"\nPAGE_SCHEMA = "corthex-hub-page/0.2"\nTEMPLATE = Path(__file__).resolve().parent.parent / "assets" / "hub.html"\n',
+            b'from pathlib import Path\nfrom types import SimpleNamespace\n\nVERSION = "0.8.1"\nSCHEMA = "corthex-hub/0.2"\nPAGE_SCHEMA = "corthex-hub-page/0.2"\nTEMPLATE = Path(__file__).resolve().parent.parent / "assets" / "hub.html"\n',
             b'from pathlib import Path\nfrom types import SimpleNamespace\n\nVERSION = "0.7.0"\nSCHEMA = "corthex-hub/0.2"\nPAGE_SCHEMA = "corthex-hub-page/0.2"\nTEMPLATE = Path(__file__).resolve().parent.parent / "assets" / "hub.html"\n',
         ),
         (
@@ -96,7 +96,7 @@ REVIEWED_POLICIES = {
     ),
     'transport.py': (
         (
-            b'\n\nclass Client:\n    def __init__(self, base, env, version="0.8.0", timeout=30, publisher=None):\n        parsed = urllib.parse.urlsplit(base)\n        local = parsed.hostname in ("localhost", "127.0.0.1", "::1")\n        if (parsed.scheme not in ("https", "http") or not parsed.hostname or\n',
+            b'\n\nclass Client:\n    def __init__(self, base, env, version="0.8.1", timeout=30, publisher=None):\n        parsed = urllib.parse.urlsplit(base)\n        local = parsed.hostname in ("localhost", "127.0.0.1", "::1")\n        if (parsed.scheme not in ("https", "http") or not parsed.hostname or\n',
             b'\n\nclass Client:\n    def __init__(self, base, env, version="0.7.0", timeout=30, publisher=None):\n        parsed = urllib.parse.urlsplit(base)\n        local = parsed.hostname in ("localhost", "127.0.0.1", "::1")\n        if (parsed.scheme not in ("https", "http") or not parsed.hostname or\n',
         ),
     ),

@@ -267,9 +267,10 @@ class ActivationTest(unittest.TestCase):
 
     def test_tc428_repair_writes_the_projects_format_and_migrate_accepts_it(self):
         self.assertTrue(migration_command._supported("0.2.0", "0.3.0"))
+        self.assertTrue(migration_command._supported("0.2.2", "0.3.0"))
         self.assertTrue(migration_command._supported("0.3.0", "0.3.0"))
         self.assertTrue(migration_command._supported("0.3.0", "0.4.0"))
-        for source in ("0.3.1", "0.1.0", "0.2.2", "x"):
+        for source in ("0.3.1", "0.1.0", "0.2.3", "x"):
             self.assertFalse(migration_command._supported(source, "0.3.0"), source)
         # A store that only C1 code paths wrote gets a format-1 record of this release, which migrate moves.
         self.turn_on("0.2.0")

@@ -5,7 +5,7 @@ References decide **how** to make something. **What** to make, the features, scr
 ## 1. Rules
 
 - Never add a feature, a screen or copy that the documents do not have because a reference has it.
-- Take the structure only: layout, order, proportions, and the timing and curves of motion. Captures, copy, logos, numbers and photos never go into the result.
+- Take structural principles only: grouping, order, proportions, and the timing and curves of motion. Never copy the exact colours or layout; captures, copy, logos, numbers and photos never go into the result.
 - Settle the likeness first (section 3).
 - When comparing what one tool does, do not mix in references. Bring references in to refine a direction already chosen, and to give feedback on a screen with shared names.
 - Put the references you used in the report, on one line. Without that record nobody can tell later what helped.
@@ -18,7 +18,7 @@ Collections of real product screens. The captures belong to each site and to the
 
 | Site | What it collects | Open it for | Instruct like this |
 | --- | --- | --- | --- |
-| [navbar.gallery](https://navbar.gallery) | Navigation bars: sticky, dropdown, mega menu, sidebar, search | The frame of the whole screen; menu on top or at the side | "Take only the layout of these two captures, a sticky top bar and a side menu, for two candidates with five menu items. Colours, fonts and logo are ours" |
+| [navbar.gallery](https://navbar.gallery) | Navigation bars: sticky, dropdown, mega menu, sidebar, search | The frame of the whole screen; menu on top or at the side | "Take the navigation principles of these two captures, a sticky top bar and a side menu, for two candidates with five menu items. Draw our own layout; colours, fonts and logo are ours" |
 | [unsection.com](https://unsection.com) | Page sections: hero, testimonials, features, CTA, pricing, FAQ | The order of sections on a landing page or an about page | "Grayscale skeleton first, in this order: first screen, problem, features, how it works, FAQ, start button" |
 | [bentogrids.com](https://bentogrids.com) | Layouts of cells of different sizes | Summing up several features | "Six features as a bento grid, only the main one in a 2×2 cell, and one line on why bento" (a layout AI often picks, so give the reason) |
 | [60fps.design](https://60fps.design) | Short recordings of app and web motion: loading, done, empty, chat | Finding a motion by name before setting its time and curve | "The done check draws itself within 0.4 s, curve cubic-bezier(0.23, 1, 0.32, 1)" |
