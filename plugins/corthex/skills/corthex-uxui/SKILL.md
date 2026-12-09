@@ -4,7 +4,7 @@ description: "Use when designing or reworking web/app screens, dashboards, landi
 license: Apache-2.0
 metadata:
   author: kodonghui
-  version: "0.25.1"
+  version: "0.25.2"
 ---
 
 # Screens and UI motion
@@ -28,18 +28,20 @@ Turn feeling words, such as "clean" or "make it pop", into the **names and numbe
 
 ### 1. Purpose
 
-- For a CORTHEX project presentation, follow stage 13 in `corthex-present`: use its script and scene table and obtain its script approval before building the deck. Stage 13 owns the presentation story, slide content, path and rehearsal; route timed media and MP4 requests to `corthex-video`. This skill adds craft and checks, not a replacement for the stage.
+- For a CORTHEX project presentation, follow stage 13 in `corthex-present`: use its script, linked scene review document and five-column scene table and obtain its checkpoint approval before making assets or building or rendering the deck. Stage 13 owns the presentation story, slide content, path and rehearsal; route timed media and MP4 requests to `corthex-video`. This skill adds craft and checks, not a replacement for the stage.
 
+- For a moving presentation screen, write the project-designated scene review document first: whole storyboard overview table (section number, title, intended content, duration), then each section in the order title → one-line narration → screen, with motion (what moves, where and how during the line) and durations, and sources or bases for numbers. Agree on this document before generating assets, building a moving screen or rendering even a preview. Timed video or MP4 needs the ordered cuts and their durations, the user's personal agreement and the separate production gates in `corthex-video`; route that work there, not to UX/UI. A routine small UI motion edit follows the screen procedure, not video production.
 - Write the purpose in one sentence: "[who] looks at this screen [where] to [do what]".
+- Agree what each new slide or screen contains before making it. Where direction is open, offer two or three distinct directions, except in stage 09 where its own candidate procedure applies; do not reopen an approved direction.
 - What to build comes from the request and the project's documents: requirements, user flows, screen definitions. Never add a feature, a screen or copy because a reference has it.
 - Ask what you do not know in one go. The devices, the widths to check, the real copy and data. Without an answer, go on with the defaults below and say in the report which defaults you used.
 
 ### 2. Choose references: [design-references.md](references/design-references.md)
 
-- References decide **how** to make something, never **what**. Take their structure only: layout, order, proportions, and the timing and curves of motion. Never put their captures, copy, logos or numbers into the result.
+- References decide **how** to make something, never **what**. Take structural principles, such as grouping, order, proportions and timing/curves of motion, not their exact colours or layout. Never put their captures, copy, logos or numbers into the result.
 - Settle the likeness first: 30, 50, 70 or 85%. Ask when the request does not say; without an answer, 50% `[default]`. "Not too different" starts at 70%.
 - Ask for colours and fonts as values. Naming only what to avoid, such as "not a dark background", moves the result to the next most common answer.
-- When a new visual direction is needed, sketch one idea along each of five paths: the product's material world, emotion, audience, the common answer turned around, and an unfamiliar format. For CORTHEX stage 09 follow its multi-method blind comparison and token freeze, not the two-candidate default for work outside that stage. When a colour or font is what anyone would guess from the field's name alone, write why this product needs it.
+- When a new visual direction is needed, sketch one idea along each of five paths: the product's material world, emotion, audience, the common answer turned around, and an unfamiliar format. For CORTHEX stage 09 follow its multi-method blind comparison and token freeze, not the two- or three-direction choice for work outside that stage. When a colour or font is what anyone would guess from the field's name alone, write why this product needs it.
 
 ### 3. Name it
 
@@ -55,7 +57,8 @@ Rewrite the request in the form below and build from that sentence. When the dir
 - Screens: name each region's surface kind (picture viewer, side panel, document, list, dialog, preview frame) and give it that kind's behaviours from [interaction.md](references/interaction.md): what the wheel, Ctrl + wheel, a drag and Escape do, what scrolls, and what stays in place.
 - Screens: give each control its eight states (default, hover, pressed, focus, disabled, loading, selected and error), and give the screen its empty, loading and error states, with any others its screen definition lists. A loading state keeps the loaded layout, so nothing moves when the data arrives. For Korean text, set `word-break: keep-all` and `overflow-wrap: break-word`.
 - UI motion: cut or shorten what people see dozens of times a day. Animate only `transform` and `opacity`. Under `prefers-reduced-motion`, drop changes of position and size and keep changes of opacity and colour.
-- Never make up numbers, reviews or customers, imitate a real service's logo, or copy someone else's cards or prompt text.
+- Write natural screen and slide copy, not translationese or stock AI prose. In Korean, replace English-style titles ("~의 답", "~의 빈틈", "~에게 드리는", "~하는 것", "왜 ~인가") with short practitioner nouns (문제의식, 시장, 경쟁 서비스, 해결 방법, 진행 상황, 질문). Do not overuse "~적" or "~를 통해"; avoid rhetorical parallelism, exaggerated exclamations and "단순히 ~가 아니라 ~입니다". Check the rendered copy against this list and run the `corthex` skill's term check on Korean text before showing it. Preserve verbatim quotations, actual source titles and required trace IDs.
+- Keep human-facing screens, slides, mockups and video frames content-only. Do not add production background, incidental fictional-story or data disclaimers, or operating instructions such as "click a dot to change the explanation"; put needed notes in speaker notes or the record instead. Keep necessary evidence and sources, and state the source or basis of illustrative values alongside the relevant content, such as in a chart caption or assumption label. Never make up reviews or customers, present invented numbers as real, imitate a real service's logo, or copy someone else's cards or prompt text. Keep meaningful control labels, accessible text and task-specific help required by the product.
 
 ### 5. Check: [checklist.md](references/checklist.md)
 
@@ -68,6 +71,7 @@ Measure on a real render before showing anything. Always measure these where the
 | Flashes | No more than three flashes in any one second, general and red flashes counted apart. Above that, check the flashing area with an analysis tool | Record the real screen and use the read-only media check in `corthex-video`, or a flash analysis tool, then look once more |
 | Contrast | Text 4.5:1; large text (18 pt ≈ 24 px, or 14 pt ≈ 18.7 px bold) 3:1; control borders, states and essential graphics 3:1 against their neighbours | page-check for text; borders and text over images by hand |
 
+- Read rendered copy by hand against the natural-language and content-only rules in Build and the checklist, including each slide or scene.
 - Write "not measured" for what you could not measure, never "passed". If you measured the numbers but did not look at or use the screen, write "measured only".
 - The report gives what you made, the references you used, the defaults you used, the results of the checks as numbers, and what you did not measure. The template is in checklist.md.
 

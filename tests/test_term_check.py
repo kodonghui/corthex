@@ -313,6 +313,22 @@ class RuleTextTest(unittest.TestCase):
                     self.assertNotRegex(line, r"(?:python3?|py(?: -3)?) +[\"']?scripts[/\\]term-check\.py")
                     self.assertNotRegex(line, r"(?<!')<file>")
 
+    def test_natural_korean_writing_is_a_delivery_check(self):
+        full = read_text(SKILLS / "corthex" / "references" / "principles.md")
+        for example in ("기존 서비스의 빈틈", "우리의 답", "멘토님께 드리는 ~", "왜 어려운가",
+                        "두 번째 장 · 문제의식", "단순히 ~가 아니라 ~입니다"):
+            self.assertIn(example, full)
+        for skill, reference in (
+                ("corthex-present", "references/13-presentation.md"),
+                ("corthex-uxui", "references/checklist.md"),
+                ("corthex-record", "references/progress.md")):
+            with self.subTest(skill=skill):
+                body = read_text(SKILLS / skill / "SKILL.md")
+                checks = read_text(SKILLS / skill / reference)
+                for phrase in ("translationese", "AI", "term check"):
+                    self.assertIn(phrase, body)
+                    self.assertIn(phrase, checks)
+
     def test_the_examples_in_the_rules_are_on_the_list(self):
         listed = {coined for coined, _, _ in term_check.TERMS}
         entry = read_text(SKILLS / "corthex" / "SKILL.md")

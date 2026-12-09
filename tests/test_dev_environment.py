@@ -1,4 +1,5 @@
 """Exercise the workspace launcher without touching a Docker daemon."""
+import json
 import os
 from pathlib import Path
 import shutil
@@ -20,12 +21,81 @@ ROOT = Path(__file__).resolve().parent.parent
 @unittest.skipUnless(fcntl and sys.platform.startswith("linux") and shutil.which("flock"),
                      "requires Linux flock")
 class DevNetworkLockTest(unittest.TestCase):
+    def test_existing_host_settings_get_a_read_only_override_without_creating_them(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            checkout = root / "checkout"
+            checkout.mkdir()
+            for name in ("dev", "dev-network", "dev-host-mounts", "Dockerfile.dev", "compose.dev.yaml"):
+                shutil.copy2(str(ROOT / name), str(checkout / name))
+            subprocess.run(["git", "init", "-q", str(checkout)], check=True)
+            bin_dir = root / "bin"
+            bin_dir.mkdir()
+            docker = bin_dir / "docker"
+            docker.write_text("#!/bin/sh\ncase \"$1 $2\" in\n"
+                              "  'info --format') printf '[\"name=rootless\"]\\n'; exit 0 ;;\n"
+                              "  'network ls') exit 0 ;;\nesac\n"
+                              "case \"$1\" in compose) printf '%s\\n' \"$*\" >> \"$HOME/compose-calls\" ;; esac\n"
+                              "exit 0\n", encoding="utf-8")
+            docker.chmod(0o755)
+            ip = bin_dir / "ip"
+            ip.write_text("#!/bin/sh\nprintf '[]\\n'\n", encoding="utf-8")
+            ip.chmod(0o755)
+            env = os.environ.copy()
+            env.update(HOME=str(root), PATH=str(bin_dir) + os.pathsep + os.defpath)
+            env.pop("XDG_STATE_HOME", None)
+            settings = checkout / ".claude" / "settings.local.json"
+            calls = root / "compose-calls"
+            subprocess.run([str(checkout / "dev"), "setup"], cwd=str(checkout), env=env,
+                           stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=30, check=True)
+            self.assertFalse(settings.exists())
+            overrides = list((root / ".local/state/seoul-dev/mounts").glob("*.json"))
+            self.assertEqual(len(overrides), 1)
+            volumes = json.loads(overrides[0].read_text())["services"]["dev"]["volumes"]
+            self.assertEqual({v["source"] for v in volumes},
+                             {str(checkout / ".claude"), str(checkout / ".codex")})
+            self.assertFalse((checkout / ".mcp.json").exists())
+            self.assertFalse((checkout / ".envrc").exists())
+            calls.unlink()
+            settings.write_text("{}\n", encoding="utf-8")
+            (checkout / ".mcp.json").write_text("{}\n", encoding="utf-8")
+            subprocess.run([str(checkout / "dev"), "setup"], cwd=str(checkout), env=env,
+                           stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=30, check=True)
+            volumes = json.loads(overrides[0].read_text())["services"]["dev"]["volumes"]
+            self.assertEqual({v["source"] for v in volumes},
+                             {str(checkout / ".claude"), str(checkout / ".codex"),
+                              str(checkout / ".mcp.json")})
+            self.assertTrue(all(v["source"] == v["target"] and v["read_only"]
+                                and not v["bind"]["create_host_path"] for v in volumes))
+            self.assertTrue(all(str(overrides[0]) in line
+                                for line in calls.read_text(encoding="utf-8").splitlines()))
+            self.assertEqual(settings.read_text(encoding="utf-8"), "{}\n")
+            nested_link = settings.parent / "escape"
+            nested_link.symlink_to(root, target_is_directory=True)
+            calls.unlink()
+            result = subprocess.run([str(checkout / "dev"), "setup"], cwd=str(checkout),
+                                    env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                    timeout=30)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn(b"host execution setting contains a symlink", result.stderr)
+            self.assertFalse(calls.exists())
+            nested_link.unlink()
+            settings.unlink()
+            settings.parent.rmdir()
+            settings.parent.symlink_to(root, target_is_directory=True)
+            result = subprocess.run([str(checkout / "dev"), "setup"], cwd=str(checkout),
+                                    env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                    timeout=30)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn(b"host execution setting is a symlink", result.stderr)
+            self.assertFalse(calls.exists())
+
     def test_setup_runs_again_when_the_container_changes(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             checkout = root / "checkout"
             checkout.mkdir()
-            for name in ("dev", "dev-network", "Dockerfile.dev", "compose.dev.yaml"):
+            for name in ("dev", "dev-network", "dev-host-mounts", "Dockerfile.dev", "compose.dev.yaml"):
                 shutil.copy2(str(ROOT / name), str(checkout / name))
             subprocess.run(["git", "init", "-q", str(checkout)], check=True)
             setup_dir = checkout / "docker"
@@ -62,7 +132,7 @@ class DevNetworkLockTest(unittest.TestCase):
             root = Path(temp)
             checkout = root / "checkout"
             checkout.mkdir()
-            for name in ("dev", "dev-network", "Dockerfile.dev", "compose.dev.yaml"):
+            for name in ("dev", "dev-network", "dev-host-mounts", "Dockerfile.dev", "compose.dev.yaml"):
                 shutil.copy2(str(ROOT / name), str(checkout / name))
             subprocess.run(["git", "init", "-q", str(checkout)], check=True)
             bin_dir = root / "bin"
@@ -98,7 +168,7 @@ class DevNetworkLockTest(unittest.TestCase):
             root = Path(temp)
             checkout = root / "checkout"
             checkout.mkdir()
-            for name in ("dev", "dev-network", "Dockerfile.dev", "compose.dev.yaml"):
+            for name in ("dev", "dev-network", "dev-host-mounts", "Dockerfile.dev", "compose.dev.yaml"):
                 shutil.copy2(str(ROOT / name), str(checkout / name))
             subprocess.run(["git", "init", "-q", str(checkout)], check=True)
             bin_dir = root / "bin"
@@ -134,7 +204,7 @@ class DevNetworkLockTest(unittest.TestCase):
             root = Path(temp)
             checkout = root / "checkout"
             checkout.mkdir()
-            for name in ("dev", "dev-network", "Dockerfile.dev", "compose.dev.yaml"):
+            for name in ("dev", "dev-network", "dev-host-mounts", "Dockerfile.dev", "compose.dev.yaml"):
                 shutil.copy2(str(ROOT / name), str(checkout / name))
             subprocess.run(["git", "init", "-q", str(checkout)], check=True)
             bin_dir = root / "bin"
@@ -160,7 +230,7 @@ class DevNetworkLockTest(unittest.TestCase):
             root = Path(temp)
             checkout = root / "checkout"
             checkout.mkdir()
-            for name in ("dev", "dev-network", "Dockerfile.dev", "compose.dev.yaml"):
+            for name in ("dev", "dev-network", "dev-host-mounts", "Dockerfile.dev", "compose.dev.yaml"):
                 shutil.copy2(str(ROOT / name), str(checkout / name))
             subprocess.run(["git", "init", "-q", str(checkout)], check=True)
             bin_dir = root / "bin"

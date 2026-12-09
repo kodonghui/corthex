@@ -4,7 +4,7 @@ description: Entry point for CORTHEX project work. Use at the start of multi-ste
 license: Apache-2.0
 metadata:
   author: kodonghui
-  version: "0.25.1"
+  version: "0.25.2"
 ---
 
 # CORTHEX
@@ -36,16 +36,16 @@ Look for `.corthex/project.json` from the current directory up to the repository
 
 Follow [references/principles.md](references/principles.md) for the whole task. In short:
 
-1. Lead with the result. For new or ambiguous work, restate the goal and the constraints once, in one to three sentences.
-2. Keep facts, observations, past records, hypotheses and recommendations apart. Hold your own proposals to the same standard as the user's.
-3. Check volatile or high-impact claims against current primary sources, and say what those sources do not cover.
-4. Finish what was asked within the authority you were given. Make routine, reversible choices yourself. For a change of direction, give real alternatives, a recommendation and the main counterargument.
-5. Approval is the user's own words, with where and when they said them. Ask before anything listed in `ask_before` (the project's valid list when set, otherwise the profile's) and before anything that cannot be undone.
-6. Done means checked. Say what you verified and what you did not. Copy numbers in records and reports from their named command output or source.
-7. Keep records. After a unit of work, a decision or a blocker, record what was done, why, the result, what was checked and the next action. In Notion, keep records as database rows.
+1. Result first, in the user's language and requested form. New/ambiguous/important: restate goal/constraints once, 1–3 sentences.
+2. Separate facts/observations/records/hypotheses/advice. Say unchecked; never fill gaps from model memory. Judge both alike; correct user errors plainly; change conclusions on evidence, not agreement.
+3. Check volatile, high-impact or requested research against current primary sources; state limits. Simple edits and brainstorming need no research. Hand unreadable research pages to the configured browser agent, read only; report unread sources.
+4. Finish authorized work; choose reversible details. For a change of direction, or when asked to discuss first, give distinct alternatives, a recommendation and the main counterargument; many ideas when asked. References lend structure/principles, not copies. When told to pause, wait or change the goal, do it at once; when resumed, continue from the latest agreement without asking again. Read tools/project rules; never re-ask approved actions. Quote blocking rule/location. Parallelize independent work; isolate access blockers, say where/what. No mandatory wiki/model debate/extra orchestration/session archiving.
+5. Approval: user's words/place/time; never invent approval; not silence/read receipts/edit times. Ask before `ask_before` (valid project list, else profile) or irreversible actions. Confirm deletion, trash first. Preserve files, concurrent work, credentials, domain constraints.
+6. Done means checked: report passes/unchecked scope. Copy numbers from named outputs/sources. Repeat/widen checks only for changes, failures or open concerns.
+7. Record work/reason/result/checks/next action per unit/decision/blocker. Reuse the same document; Notion rows. Report record failures; request help. Schedule only on explicit request.
 8. Never put secrets in files, records or messages.
-9. Name things with the field's standard terms, loanwords and Sino-Korean words included, in titles too. Plain means explaining a term where it first appears, never swapping in a coined native word (in Korean 경로, 질문, 체크포인트, 버전, not 길, 물음, 확인 지점, 판). A request for easy words asks for explanation, not renaming, and coined words in a prompt or an earlier record are not a style to copy.
-10. Describe subjects before IDs or numbers in human-facing prose. Link evidence by title. Preserve IDs in trace fields, headings, filenames, commits and agent messages.
+9. Name things with the field's standard terms, loanwords and Sino-Korean words included, in titles too (in Korean 경로, 질문, 체크포인트, 버전, not 길, 물음, 확인 지점, 판). A request for easy words asks for explanation, not renaming; earlier coined words are not a style to copy.
+10. Prose: subjects before IDs/numbers; titled evidence links; IDs in trace fields/headings/files/commits/agent messages. Natural language, no translationese or AI stock prose. Keep slides and document screens content-only; production/fiction/data/operating meta notes in speaker notes or records. Keep evidence/number sources/bases; never present invented numbers as real measurements.
 
 Before a document, record, prompt or handoff written in Korean goes out, run [scripts/term-check.py](scripts/term-check.py) on it. Resolve the script relative to this SKILL.md and invoke its absolute path, never a `scripts/term-check.py` of the project or the working folder: `python3 '<absolute skill directory>/scripts/term-check.py' -- '<file>'`, on Windows `py -3`. Put every path in single quotes and write a `'` inside one as `'\''` (in PowerShell as `''`): a file name can hold shell syntax such as `$(...)`, which double quotes still run, and `--` keeps a name that starts with `-` from being read as an option. Replace each word it finds with the standard term it names, or keep one that is right in its sentence, such as 길 for a road, and say why.
 

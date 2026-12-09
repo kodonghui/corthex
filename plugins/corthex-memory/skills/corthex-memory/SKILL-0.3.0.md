@@ -4,7 +4,7 @@ description: Manage CORTHEX memory on this device for consented projects. Use wh
 license: Apache-2.0
 metadata:
   author: kodonghui
-  version: "0.2.1"
+  version: "0.2.2"
 ---
 
 # Manage device memory

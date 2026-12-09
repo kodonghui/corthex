@@ -550,13 +550,13 @@ class CaseKindsTest(unittest.TestCase):
     def test_research_opens_signed_in_pages_in_an_agent_browser(self):
         judgement = section(read_text(SKILLS / "corthex" / "references" / "principles.md"), "## Judgement")
         for rule in (
-            "does not open with the web search or fetch tools",
-            "Aside first, then ego lite",
+            "When a web research source will not open",
+            "browser agent the user set up, read only",
             "(computer-and-web.md)",
-            "For research, only read",
-            "through Aside Vault under that file's rules",
-            "hand the agent's Space or tab to the user",
-            "passwords and codes never pass through you, a prompt or a record",
+            "Use only the configured, authorized sign-in route",
+            "do not receive or record passwords or verification codes",
+            "Do not post, send, buy, change settings or delete",
+            "what still could not be read",
         ):
             with self.subTest(rule=rule):
                 self.assertIn(rule, judgement)
@@ -959,6 +959,27 @@ class DefaultHumanViewTest(unittest.TestCase):
         self.assertIn("`design/tokens.resolver.json`", modes)
         self.assertIn("`design/base.tokens.json`", next(line for line in text.splitlines() if line.startswith("| Outputs |")))
         self.assertIn({"$ref": "base.tokens.json"}, resolver["sets"]["base"]["sources"])
+
+
+class PresentationDocumentTest(unittest.TestCase):
+    def test_overview_and_section_detail_precede_assets_and_renders(self):
+        present = read_text(SKILLS / "corthex-present" / "references" / "13-presentation.md")
+        uxui = read_text(SKILLS / "corthex-uxui" / "SKILL.md")
+        video = read_text(SKILLS / "corthex-video" / "references" / "workflow.md")
+        # Preserve the existing trace format and the separate, linked human-facing storyboard.
+        self.assertIn("| ID | Message | On screen | Narration | Time |", present)
+        self.assertIn("| Section (SCENE ID) | Title | Content | Duration |", present)
+        self.assertIn("| 1 (SCENE-001) |", present)
+        self.assertLess(present.index("| Section (SCENE ID) | Title | Content | Duration |"),
+                        present.index("### 1. Ordering"))
+        for text in (present, uxui):
+            with self.subTest(reference=text[:30]):
+                for phrase in ("title → one-line narration → screen", "durations" if text == uxui else "duration", "before generating"):
+                    self.assertIn(phrase, text.replace("**", ""))
+        self.assertIn("user's personal agreement", present)
+        self.assertIn("separate gates A–C still apply", present)
+        self.assertIn("before gate A", video)
+        self.assertIn("Do not generate any asset, video or render anything before that agreement", video)
 
 
 if __name__ == "__main__":
