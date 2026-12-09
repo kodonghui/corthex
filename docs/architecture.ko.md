@@ -95,7 +95,7 @@ Claude Code는 플러그인 매니페스트를 `.claude-plugin/plugin.json`에�
 
 두 파일은 같은 마켓플레이스 이름 아래 같은 플러그인을 싣습니다. 그래서 두 도구 모두 설치 이름이 `corthex@corthex`입니다.
 
-선택 플러그인도 같은 방식으로 `corthex-memory@corthex`, `corthex-nexus@corthex`를 설치합니다. 둘 다 `corthex`를 의존 플러그인으로 밝혀 두어 Claude Code는 `corthex`도 함께 설치하고, Codex에서는 `corthex`를 먼저 추가합니다.
+선택 플러그인도 같은 방식으로 `corthex-memory@corthex`와 `corthex-nexus@corthex`를 설치합니다. 둘 다 `corthex`를 의존 플러그인으로 밝혀 두어 Claude Code는 `corthex`도 함께 설치하고, Codex에서는 `corthex`를 먼저 추가합니다.
 
 ## 핵심 플러그인을 스킬만으로 만드는 이유
 
