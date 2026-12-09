@@ -141,3 +141,5 @@ On the Seoul server, `./dev` separates development environments and reduces acci
 ## License
 
 [Apache-2.0](LICENSE). See [NOTICE](NOTICE), which also credits the IBM Carbon design tokens that stage 09 copies.
+
+개발 컨테이너는 필요한 공용 캐시가 없으면 rootless Docker에 생성하고 현재 의존성 해시와 컨테이너를 기준으로 준비 상태를 확인한다.
