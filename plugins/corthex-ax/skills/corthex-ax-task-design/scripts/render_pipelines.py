@@ -100,8 +100,17 @@ def find_program(value, name):
 
 
 def check_browser_args(args):
+    """Refuse extra browser arguments that could undo the locked flags.
+
+    Chromium takes a switch after "--", "-" or, on Windows, "/", in any case, and a
+    later switch overrides an earlier one, so each spelling is compared by its bare
+    name. An argument that is not a switch would be opened as an address; it is refused."""
+    locked = tuple(flag.lstrip("-") for flag in LOCKED_FLAGS)
     for arg in args:
-        if any(arg.lower().startswith(flag) for flag in LOCKED_FLAGS):
+        if not arg.startswith("-"):
+            raise UsageError("--browser-arg takes browser switches that start with -, not %r" % arg)
+        name = arg.lstrip("-/").split("=", 1)[0].strip().lower()
+        if not name or any(name.startswith(flag) for flag in locked):
             raise UsageError("--browser-arg may not change %s" % arg.split("=", 1)[0])
     return list(args)
 

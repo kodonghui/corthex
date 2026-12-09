@@ -25,7 +25,8 @@ portable relative names (no drive, no ``..``, no reserved Windows names).
 
 The zip holds NAME/<folder>/<file> and NAME/MANIFEST.sha256; the same manifest is
 written next to the zip for verify_upload.py. The zip is read back and every
-entry compared with its source. Never overwrites. Python 3.8+, standard library.
+entry compared with its source, under a temporary name that becomes the
+archive's name only after the check passes. Never overwrites. Python 3.8+, standard library.
 
 Exit codes: 0 built, 1 promised items missing or a check failed, 2 usage error.
 """
@@ -176,28 +177,61 @@ def build(spec_path, out, name=None, max_mb=None):
     manifest_path = out / "MANIFEST.sha256"
     if manifest_path.exists():
         raise DeliveryError("%s exists; choose a new folder" % manifest_path)
+    if os.path.lexists(str(target)):
+        raise DeliveryError("%s exists; choose a new folder" % target)
     lines = ["%s  %s\n" % (sha256_file(path), arcname) for path, arcname in entries]
     manifest = "".join(lines)
+    # Written and checked under a temporary name, so a failed build leaves no zip that looks finished.
+    temp = out / (".%s.zip.partial-%d" % (name, os.getpid()))
     try:
-        handle = open(target, "xb")
-    except FileExistsError:
-        raise DeliveryError("%s exists; choose a new folder" % target) from None
-    with handle, zipfile.ZipFile(handle, "w", compression=zipfile.ZIP_DEFLATED) as archive:
-        for path, arcname in entries:
-            archive.write(path, "%s/%s" % (name, arcname))
-        archive.writestr("%s/MANIFEST.sha256" % name, manifest)
-    with zipfile.ZipFile(target) as archive:
-        if archive.testzip() is not None:
-            raise DeliveryError("%s failed its CRC check" % target)
-        for line in lines:
-            digest, arcname = line.rstrip("\n").split("  ", 1)
-            if hashlib.sha256(archive.read("%s/%s" % (name, arcname))).hexdigest() != digest:
-                raise DeliveryError("%s differs from its source in the zip" % arcname)
-    with open(manifest_path, "x", encoding="utf-8", newline="\n") as handle:
-        handle.write(manifest)
+        with open(temp, "xb") as handle, zipfile.ZipFile(handle, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+            for path, arcname in entries:
+                archive.write(path, "%s/%s" % (name, arcname))
+            archive.writestr("%s/MANIFEST.sha256" % name, manifest)
+        with zipfile.ZipFile(temp) as archive:
+            if archive.testzip() is not None:
+                raise DeliveryError("%s failed its CRC check" % target)
+            for line in lines:
+                digest, arcname = line.rstrip("\n").split("  ", 1)
+                if hashlib.sha256(archive.read("%s/%s" % (name, arcname))).hexdigest() != digest:
+                    raise DeliveryError("%s differs from its source in the zip" % arcname)
+        _publish(temp, target, DeliveryError)
+    except BaseException:
+        _remove(temp)
+        raise
+    try:
+        with open(manifest_path, "x", encoding="utf-8", newline="\n") as handle:
+            handle.write(manifest)
+    except BaseException:
+        # Without its manifest the zip is not a finished delivery; take back the zip this run made.
+        _remove(target)
+        _remove(manifest_path)
+        raise
     size_mb = target.stat().st_size / 1e6
     return {"zip": str(target), "files": len(entries), "mb": round(size_mb, 2),
             "sha256": sha256_file(target), "too_large": bool(max_mb and size_mb > max_mb)}, []
+
+
+def _publish(temp, target, error):
+    """Give a checked file its final name; never replace a file that appeared meanwhile."""
+    try:
+        os.link(str(temp), str(target))
+    except FileExistsError:
+        raise error("%s exists; choose a new folder" % target) from None
+    except (OSError, AttributeError, NotImplementedError):
+        # No hard links here (some file systems): a plain rename after checking.
+        if os.path.lexists(str(target)):
+            raise error("%s exists; choose a new folder" % target) from None
+        os.replace(str(temp), str(target))
+        return
+    os.unlink(str(temp))
+
+
+def _remove(path):
+    try:
+        os.unlink(str(path))
+    except OSError:
+        pass
 
 
 def main(argv=None):

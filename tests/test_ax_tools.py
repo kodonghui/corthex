@@ -440,5 +440,189 @@ class FourthPassTest(Temp):
         self.assertIn("홍***" + at + "example.org", masked)
 
 
+def _office(path, parts):
+    import zipfile
+    with zipfile.ZipFile(str(path), "w") as archive:
+        for name, data in parts.items():
+            archive.writestr(name, data)
+    return path
+
+
+class ClaudeReviewTest(Temp):
+    """Findings from the pre-merge Claude review of PR 258 (/code-review at 5ef626d)."""
+
+    # important 1: the virtual-data check reads every XML part of an Office file, properties included.
+    def test_office_properties_and_side_parts_are_checked(self):
+        seed = load("corthex-ax-demo-package", "seed_virtual_data")
+        at = "@"
+        clean_sheet = {"xl/sharedStrings.xml": "<sst><si><t>clean</t></si></sst>",
+                       "xl/worksheets/sheet1.xml": "<worksheet><sheetData/></worksheet>"}
+        cases = {
+            "creator.xlsx": dict(clean_sheet, **{"docProps/core.xml":
+                "<cp:coreProperties xmlns:cp='urn:cp' xmlns:dc='urn:dc'><dc:creator>Realname</dc:creator></cp:coreProperties>"}),
+            "company.xlsx": dict(clean_sheet, **{"docProps/app.xml": "<Properties><Company>Realname</Company></Properties>"}),
+            "sheetname.xlsx": dict(clean_sheet, **{"xl/workbook.xml": "<workbook><sheets><sheet name='Realname'/></sheets></workbook>"}),
+            "comment.xlsx": dict(clean_sheet, **{"xl/comments1.xml": "<comments><authors><author>Realname</author></authors></comments>"}),
+            "chart.pptx": {"ppt/slides/slide1.xml": "<sld><t>clean</t></sld>",
+                           "ppt/charts/chart1.xml": "<chartSpace><t>Realname</t></chartSpace>"},
+            "link.docx": {"word/document.xml": "<document><p><t>clean</t></p></document>",
+                          "word/_rels/document.xml.rels": "<Relationships><Relationship Id='r1' TargetMode='External' "
+                                                          "Target='mailto:someone" + at + "example.org'/></Relationships>"},
+        }
+        for name, parts in cases.items():
+            with self.subTest(name):
+                folder = self.dir / name.replace(".", "-")
+                folder.mkdir()
+                _office(folder / name, parts)
+                rules = {f["rule"] for f in seed.check(folder, ["Realname"])}
+                self.assertTrue(rules & {"deny-list", "address"}, rules)
+        clean = self.dir / "clean"
+        clean.mkdir()
+        _office(clean / "ok.xlsx", dict(clean_sheet, **{"docProps/core.xml":
+            "<cp:coreProperties xmlns:cp='urn:cp' xmlns:dc='urn:dc'><dc:creator>영업 A</dc:creator></cp:coreProperties>"}))
+        self.assertEqual(seed.check(clean, ["Realname"]), [])
+        embedded = self.dir / "embedded"
+        embedded.mkdir()
+        _office(embedded / "e.pptx", {"ppt/slides/slide1.xml": "<sld><t>clean</t></sld>",
+                                      "ppt/embeddings/oleObject1.bin": b"\x00\x01"})
+        self.assertEqual([f["rule"] for f in seed.check(embedded)], ["unreadable"])
+
+    # important 2: a placeholder for missing lines is not a speaker note.
+    def test_missing_lines_placeholder_is_not_exported_as_notes(self):
+        export = load("corthex-ax-deck", "export_pptx")
+        deck = self.write("d.html", "<section class=slide><aside class=notes><p>안녕하세요.</p></aside></section>"
+                                    "<section class=slide><aside class=\"notes\" data-missing=\"lines\"><p>(spoken lines missing)</p>"
+                                    "<p class=\"source\">근거: 회의록</p></aside></section>")
+        with self.assertRaises(export.ExportError) as caught:
+            export.notes_from_deck(deck)
+        self.assertIn("2", str(caught.exception))
+        deck = self.write("e.html", "<section class=slide><aside class=notes><p>안녕하세요.</p></aside></section>"
+                                    "<section class=slide><aside class=notes><p>(spoken lines missing)</p></aside></section>")
+        with self.assertRaises(export.ExportError):
+            export.notes_from_deck(deck)
+
+    # important 3: a connection error while sending still says how many were sent, and the connection is closed.
+    def test_a_connection_error_mid_send_reports_what_was_sent(self):
+        import email.message
+        import socket
+        import ssl
+        mail = load("corthex-ax-demo-recording", "seed_self_mail")
+        at = "@"
+
+        def message(subject):
+            m = email.message.EmailMessage()
+            m["From"], m["To"], m["Subject"] = "me" + at + "example.org", "me" + at + "example.org", subject
+            return (self.dir / (subject + ".eml"), m, "me" + at + "example.org", ["me" + at + "example.org"])
+
+        class Server:
+            closed = []
+            fail_tls = False
+
+            def __init__(self, *args, **kwargs):
+                self.count = 0
+
+            def starttls(self, context=None):
+                if Server.fail_tls:
+                    raise ssl.SSLError("bad handshake")
+
+            def login(self, user, password):
+                pass
+
+            def send_message(self, message, from_addr=None, to_addrs=None):
+                self.count += 1
+                if self.count == 2:
+                    raise socket.timeout("timed out")
+                return {}
+
+            def quit(self):
+                Server.closed.append("quit")
+
+            def close(self):
+                Server.closed.append("close")
+
+        with self.assertRaises(mail.SendError) as caught:
+            mail.send([message("a"), message("b"), message("c")], "smtp.example.org", 587, "u", "p", Server)
+        self.assertEqual(caught.exception.sent, 1)
+        self.assertEqual(caught.exception.sent_files, ["a.eml"])
+        Server.fail_tls, Server.closed = True, []
+        with self.assertRaises(mail.SendError) as caught:
+            mail.send([message("a")], "smtp.example.org", 587, "u", "p", Server)
+        self.assertEqual(caught.exception.sent, 0)
+        self.assertTrue(Server.closed)
+
+    # important 4: an archive that fails its check is not left under its final name.
+    def test_a_failed_archive_is_not_left_behind(self):
+        import zipfile
+        build = load("corthex-ax-delivery", "build_delivery_zip")
+        self.write("src/report.md", "report")
+        spec = self.write("deliverables.json", json.dumps({"name": "delivery", "items": [{"promised": "report", "folder": "01_report", "paths": ["src/report.md"]}]}))
+        out = self.dir / "out"
+        with mock.patch.object(zipfile.ZipFile, "testzip", return_value="delivery/report.md"):
+            with self.assertRaises(build.DeliveryError):
+                build.build(spec, out)
+        self.assertEqual(sorted(p.name for p in out.iterdir()), [])
+        result, missing = build.build(spec, out)
+        self.assertEqual(missing, [])
+        self.assertTrue(Path(result["zip"]).is_file())
+        pack = load("corthex-ax-demo-package", "package_skill")
+        skill = self.dir / "demo-skill"
+        self.write("demo-skill/SKILL.md", '---\nname: demo-skill\ndescription: "Makes a demo quote."\n---\n\n# Demo\n')
+        zips = self.dir / "zips"
+        with mock.patch.object(zipfile.ZipFile, "testzip", return_value="demo-skill/SKILL.md"):
+            with self.assertRaises(pack.PackageError):
+                pack.package(skill, zips)
+        self.assertEqual(sorted(p.name for p in zips.iterdir()), [])
+        self.assertTrue(Path(pack.package(skill, zips)["zip"]).is_file())
+
+    # important 5: single-dash and slash spellings cannot undo the offline flags; bare arguments are refused.
+    def test_browser_flags_in_any_spelling_are_locked(self):
+        rp = load("corthex-ax-task-design", "render_pipelines")
+        for arg in ("-host-resolver-rules=MAP * 1.2.3.4", "-proxy-server=1.2.3.4:80", "/proxy-server=1.2.3.4:80",
+                    "---proxy-server=x", "--PROXY-SERVER=x", "https://example.org/", "example.org"):
+            with self.subTest(arg):
+                with self.assertRaises(rp.UsageError):
+                    rp.check_browser_args([arg])
+        self.assertEqual(rp.check_browser_args(["--disable-gpu", "-force-device-scale-factor=2"]),
+                         ["--disable-gpu", "-force-device-scale-factor=2"])
+
+    # nit 6: "entry" or "retry" on the line is not a try block.
+    def test_storage_outside_try_is_found_next_to_try_like_words(self):
+        lint = load("corthex-ax", "ax_lint")
+        page = DECK.format(css="", js="localStorage.setItem(entry, 1); retry();", body="")
+        rules = [f["rule"] for f in lint.run("deck", str(self.write("d.html", page)))]
+        self.assertIn("storage", rules)
+        page = DECK.format(css="", js="try { localStorage.setItem(entry, 1); } catch (e) {}", body="")
+        rules = [f["rule"] for f in lint.run("deck", str(self.write("e.html", page)))]
+        self.assertNotIn("storage", rules)
+
+    # nit 7: a person that is not an object is a usage error, not a traceback.
+    def test_a_person_that_is_not_an_object_is_refused(self):
+        seed = load("corthex-ax-demo-package", "seed_virtual_data")
+        case = {"case_id": "C1", "customer": "고객", "supplier": "총판", "items": [{"id": "A", "unit_price": 1}],
+                "people": ["영업 담당"]}
+        with self.assertRaises(seed.SeedError):
+            seed.build(case)
+
+    # nit 8: the title is text, not a replacement template.
+    def test_a_title_with_backslashes_is_kept(self):
+        s2d = load("corthex-ax-deck", "spec_to_deck")
+        page = s2d.render([], "C:\\new deck \\2")
+        self.assertIn("<title>C:\\new deck \\2</title>", page)
+
+    # nit 9: an old sheets folder is refused before checking, with a clear message.
+    def test_a_sheets_folder_with_files_is_refused(self):
+        qa = load("corthex-ax-demo-recording", "video_qa")
+        video = self.dir / "demo.mp4"
+        video.write_bytes(b"\x00")
+        sheets = self.dir / "sheets"
+        sheets.mkdir()
+        (sheets / "demo-01.png").write_bytes(b"old")
+        with mock.patch.object(qa, "find_program", lambda value, name: "/abs/" + name), \
+                mock.patch("sys.stderr", new_callable=__import__("io").StringIO) as err:
+            code = qa.main([str(video), "--ffmpeg", "x", "--ffprobe", "y", "--sheets", str(sheets)])
+        self.assertEqual(code, 2)
+        self.assertIn("not empty", err.getvalue())
+
+
 if __name__ == "__main__":
     unittest.main()

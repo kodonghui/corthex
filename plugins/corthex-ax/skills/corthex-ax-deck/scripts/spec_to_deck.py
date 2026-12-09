@@ -137,7 +137,8 @@ def render(slides, title):
     start = template.index('  <section class="slide"')
     end = template.index('  <nav class="foot"')
     page = template[:start] + "\n\n".join(sections) + "\n\n" + template[end:]
-    return re.sub(r"<title>.*?</title>", "<title>%s</title>" % html.escape(title), page, count=1)
+    # A function, not a template: backslashes in the title stay as written.
+    return re.sub(r"<title>.*?</title>", lambda _: "<title>%s</title>" % html.escape(title), page, count=1)
 
 
 def _utf8_output():

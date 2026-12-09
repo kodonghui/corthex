@@ -1,6 +1,6 @@
-# 예: 1~4장 대사와 명세 (첫 사례, 익명화)
+# Example: slides 1 to 4, spoken lines and spec (first engagement, anonymized)
 
-첫 사례(2026-12) 발표 덱의 1~4장이다. 고객사는 "우리 회사", 발표자는 "고객 임원", 사용자 이름은 "사용자"로 바꿨다. 1~3장은 사용자가 먼저 승인한 기준 장이고, 4장부터 같은 깊이로 썼다.
+Slides 1 to 4 of the first engagement's deck (December 2026). The client is "우리 회사" (our company), the presenter "고객 임원" (the client executive) and the user "사용자" (the user). The user approved slides 1 to 3 first as the reference; slide 4 onward was written to the same depth. The Korean below is the original material, kept as written.
 
 ### 1장 · 표지 (약 20초)
 

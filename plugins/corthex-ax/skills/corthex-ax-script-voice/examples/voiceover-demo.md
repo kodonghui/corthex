@@ -1,8 +1,8 @@
-# 예: 견적에서 발주까지 시연 영상의 목소리판 (첫 사례)
+# Example: voice-over of the quote-to-order demo video (first engagement)
 
-원본 영상 44.27초에 해설 다섯 줄을 얹어 50.8초가 됐다. 덱 낭독과 같은 목소리를 썼고, 해설을 받아 적은 글을 대본과 대조해(공백·문장부호 무시, '열두'와 '12'는 같게 봄) 일치를 확인했다. 음성 없는 버전도 함께 남겨, 발표자가 직접 말할 때는 그쪽을 쓴다.
+Five lines of narration over the 44.27 s source made a 50.8 s video. The voice is the one that reads the deck. A transcript of the narration was compared with the script (spaces and punctuation ignored, '열두' and '12' taken as equal) and matched. A version without the voice is kept too, for when the presenter speaks live.
 
-멈춤(원본 시각): 28.8초에서 0.26초, 39.8초에서 5.0초, 44.27초에서 1.18초. 39.8초 멈춤은 결과 화면(발주서)을 해설이 끝날 때까지 붙잡아 두려고 고른 자리다.
+Freezes (source times): 0.26 s at 28.8 s, 5.0 s at 39.8 s and 1.18 s at 44.27 s. The 39.8 s freeze holds the result screen (the purchase order) until the narration ends. The table keeps the Korean narration as spoken.
 
 | 큐(원본 초) | 목소리판 시작~끝(초) | 해설 |
 |---|---|---|
