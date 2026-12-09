@@ -12,7 +12,7 @@ It does not add a service of its own. Installation and updates use the hosts' pl
 
 Two optional plugins build on it. `corthex-memory` starts each session with the principles, your profile and the current project's settings. `corthex-nexus` puts the stages, checks and trace links of all your projects on one page.
 
-> Status: core `corthex` 0.25.2; `corthex-memory` 0.2.2 is the C1 package with project approval context; release decisions and known limits are tracked in the MEMORY WBS and QA report; `corthex-nexus` is 0.8.1. The stage skills grow with real use. Memory model curation/recall are C2 work; NEXUS has its local hub and a first server you deploy yourself.
+> Status: core `corthex` 0.26.0; `corthex-memory` 0.2.2 is the C1 package with project approval context; release decisions and known limits are tracked in the MEMORY WBS and QA report; `corthex-nexus` is 0.8.1. The stage skills grow with real use. Memory model curation/recall are C2 work; NEXUS has its local hub and a first server you deploy yourself.
 
 For a first run from installation to one reviewed requirement and a progress record, follow [Your first project](docs/first-project.md).
 
@@ -97,6 +97,8 @@ The core plugin contains 12 skills. Stage skills take verbs for the work of the 
 
 When records go to Notion, the project's `records.location` or the profile's `records.hub` points to the records database. Records are rows, and tables inside a record are inline databases. See the [record skill](plugins/corthex/skills/corthex-record/SKILL.md).
 
+Agents add [workflow event fields](plugins/corthex/skills/corthex/references/stage-contract-events.md) to the existing work records, without asking the user to fill a form. The local `trace-check.py` reads a JSONL export, checks recorded approvals, rendering, publications, merges and question handling, and lists waiting questions by age. It reports applicable counts as well as pass rates.
+
 [The architecture notes](docs/architecture.md) explain the design and link to each format.
 
 ## Compatibility
@@ -129,6 +131,12 @@ claude plugin validate --strict plugins/corthex
 claude plugin validate --strict plugins/corthex-memory
 claude plugin validate --strict plugins/corthex-nexus
 ```
+
+On the Seoul server, `./dev` separates development environments and reduces accidents; it does not fully isolate malicious code.
+
+- A container can create absent top-level settings or instruction paths such as `.mcp.json`, `.envrc`, `CLAUDE.local.md`, or `.agents/`; inspect them before starting host tools.
+- A container can change tracked executables and launcher files; review `git diff` before running them on the host.
+- Do not run host Git inside a nested repository in a workspace subdirectory; run it at the workspace root.
 
 ## License
 

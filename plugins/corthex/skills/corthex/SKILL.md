@@ -4,7 +4,7 @@ description: Entry point for CORTHEX project work. Use at the start of multi-ste
 license: Apache-2.0
 metadata:
   author: kodonghui
-  version: "0.25.2"
+  version: "0.26.0"
 ---
 
 # CORTHEX
@@ -47,7 +47,9 @@ Follow [references/principles.md](references/principles.md) for the whole task. 
 9. Name things with the field's standard terms, loanwords and Sino-Korean words included, in titles too (in Korean 경로, 질문, 체크포인트, 버전, not 길, 물음, 확인 지점, 판). A request for easy words asks for explanation, not renaming; earlier coined words are not a style to copy.
 10. Prose: subjects before IDs/numbers; titled evidence links; IDs in trace fields/headings/files/commits/agent messages. Natural language, no translationese or AI stock prose. Keep slides and document screens content-only; production/fiction/data/operating meta notes in speaker notes or records. Keep evidence/number sources/bases; never present invented numbers as real measurements.
 
-Before a document, record, prompt or handoff written in Korean goes out, run [scripts/term-check.py](scripts/term-check.py) on it. Resolve the script relative to this SKILL.md and invoke its absolute path, never a `scripts/term-check.py` of the project or the working folder: `python3 '<absolute skill directory>/scripts/term-check.py' -- '<file>'`, on Windows `py -3`. Put every path in single quotes and write a `'` inside one as `'\''` (in PowerShell as `''`): a file name can hold shell syntax such as `$(...)`, which double quotes still run, and `--` keeps a name that starts with `-` from being read as an option. Replace each word it finds with the standard term it names, or keep one that is right in its sentence, such as 길 for a road, and say why.
+Before sending a Korean document, record, prompt or handoff, run [scripts/term-check.py](scripts/term-check.py) by its absolute path resolved from this SKILL.md, never a project or working-folder script: `python3 '<absolute skill directory>/scripts/term-check.py' -- '<file>'`, on Windows `py -3`. Put every path in single quotes and write a `'` inside one as `'\''` (PowerShell `''`): double quotes still execute file-name shell syntax such as `$(...)`; `--` protects names starting with `-`. Replace each candidate with its standard term, or keep a correct word (길 for a road) and say why.
+
+Before publication, log and require the latest term, writing-style and meta-text checks to pass on the same document version by the [event contract](references/stage-contract-events.md).
 
 For procedures, follow [writing](references/writing.md); check Korean. Quick explanations: use [explanation order](references/explanation-order.md).
 

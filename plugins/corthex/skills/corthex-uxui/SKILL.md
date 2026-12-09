@@ -4,7 +4,7 @@ description: "Use when designing or reworking web/app screens, dashboards, landi
 license: Apache-2.0
 metadata:
   author: kodonghui
-  version: "0.25.2"
+  version: "0.26.0"
 ---
 
 # Screens and UI motion

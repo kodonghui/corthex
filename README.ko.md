@@ -12,7 +12,7 @@ CORTHEX는 한 사람이 AI와 함께 소프트웨어 프로젝트를 단계별�
 
 선택해서 더하는 플러그인이 둘 있습니다. `corthex-memory`는 세션마다 처음에 원칙, 프로필, 현재 프로젝트 설정을 넣어 줍니다. `corthex-nexus`는 모든 프로젝트의 단계, 점검, 추적 링크를 한 페이지에 보여 줍니다.
 
-> 상태: 핵심 `corthex`는 0.25.2, `corthex-memory` 0.2.2은 프로젝트별 확인 목록을 반영한 C1 패키지이며 출시 결정과 알려진 한계는 MEMORY 작업·시험 계획에서 추적하고, `corthex-nexus`는 0.8.1입니다. 단계 스킬은 실제 사용으로 채워 갑니다. 기억의 모델 정리·회상은 C2 작업이고, NEXUS에는 로컬 허브와 직접 배포하는 첫 서버가 있습니다.
+> 상태: 핵심 `corthex`는 0.26.0, `corthex-memory` 0.2.2은 프로젝트별 확인 목록을 반영한 C1 패키지이며 출시 결정과 알려진 한계는 MEMORY 작업·시험 계획에서 추적하고, `corthex-nexus`는 0.8.1입니다. 단계 스킬은 실제 사용으로 채워 갑니다. 기억의 모델 정리·회상은 C2 작업이고, NEXUS에는 로컬 허브와 직접 배포하는 첫 서버가 있습니다.
 
 설치부터 요구사항 하나를 검토하고 진행 기록을 남기기까지는 [첫 프로젝트](docs/first-project.ko.md)를 따라 해 보세요.
 
@@ -97,6 +97,8 @@ codex plugin add corthex-nexus@corthex        # Codex, corthex를 추가한 뒤
 
 Notion에 기록할 때는 프로젝트의 `records.location`이나 프로필의 `records.hub`가 기록 데이터베이스를 가리킵니다. 기록은 그 행으로 쓰고, 기록 안의 표는 인라인 데이터베이스로 둡니다. [기록 스킬](plugins/corthex/skills/corthex-record/SKILL.md)을 따릅니다.
 
+에이전트가 기존 업무 기록에 [이벤트 필드](plugins/corthex/skills/corthex/references/stage-contract-events.md)를 추가합니다. 사용자가 양식을 따로 작성할 필요는 없습니다. 로컬에서 `trace-check.py`를 실행하면 JSONL로 내보낸 기록의 승인, 렌더링, 발행, 병합, 질문 처리 규칙을 점검할 수 있습니다. 미답변 질문을 대기 시간순으로 나열하고 규칙별 적용 건수와 통과율을 표시합니다.
+
 설계와 각 형식의 위치는 [구조 설명](docs/architecture.ko.md)에 있습니다.
 
 ## 호환
@@ -129,6 +131,12 @@ claude plugin validate --strict plugins/corthex
 claude plugin validate --strict plugins/corthex-memory
 claude plugin validate --strict plugins/corthex-nexus
 ```
+
+서울 서버의 `./dev`는 개발 환경을 분리하고 실수를 줄이며, 악성 코드를 완전히 격리하지는 않습니다.
+
+- 컨테이너는 없던 최상위 설정이나 지침 경로(`.mcp.json`, `.envrc`, `CLAUDE.local.md`, `.agents/` 등)를 만들 수 있으니 호스트 도구를 시작하기 전에 확인하세요.
+- 컨테이너가 추적되는 실행 파일과 실행 스크립트를 바꿀 수 있으니 호스트에서 실행하기 전에 `git diff`를 확인하세요.
+- 작업공간 하위 폴더의 중첩 저장소에서는 호스트 Git을 실행하지 말고 작업공간 최상위에서 실행하세요.
 
 ## 라이선스
 

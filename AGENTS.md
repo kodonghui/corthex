@@ -39,3 +39,9 @@ A release is a tag named `<plugin>--v<version>`. After the checks pass on `main`
 ## Development environment
 
 On the Seoul server, run project code, tests, and project package installation in the development container with `./dev run <command>`; prepare it with `./dev setup`. Add system packages to `Dockerfile.dev`. The checks above still apply: run unittest through `./dev run`, and run Git, gh, Orca, and Claude plugin validation on the host. Plugin hooks and their scripts continue to run on the host Python as required by their host applications. Do not put secrets in the image or repository.
+
+This container separates development environments and reduces accidents; it does not fully isolate malicious code.
+
+- A container can create absent top-level settings or instruction paths such as `.mcp.json`, `.envrc`, `CLAUDE.local.md`, or `.agents/`; inspect them before starting host tools.
+- A container can change tracked executables and launcher files; review `git diff` before running them on the host.
+- Do not run host Git inside a nested repository in a workspace subdirectory; run it at the workspace root.

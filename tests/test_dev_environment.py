@@ -46,6 +46,11 @@ class DevNetworkLockTest(unittest.TestCase):
             env.pop("XDG_STATE_HOME", None)
             settings = checkout / ".claude" / "settings.local.json"
             calls = root / "compose-calls"
+            subprocess.run([str(checkout / "dev"), "status"], cwd=str(checkout), env=env,
+                           stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=30, check=True)
+            self.assertFalse(settings.parent.exists())
+            self.assertFalse((checkout / ".codex").exists())
+            calls.unlink()
             subprocess.run([str(checkout / "dev"), "setup"], cwd=str(checkout), env=env,
                            stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=30, check=True)
             self.assertFalse(settings.exists())
@@ -154,6 +159,7 @@ class DevNetworkLockTest(unittest.TestCase):
             pathhash = hashlib.sha256(str(checkout).encode()).hexdigest()[:8]
             marker = state / ("checkout-checkout-" + pathhash + "-digest.ready")
             marker.touch()
+            (checkout / ".claude").symlink_to(root, target_is_directory=True)
             failed = subprocess.run([str(checkout / "dev"), "down"], cwd=str(checkout),
                                     env=dict(env, FAIL_DOWN="1"), stdout=subprocess.PIPE,
                                     stderr=subprocess.PIPE, timeout=30)
@@ -161,6 +167,45 @@ class DevNetworkLockTest(unittest.TestCase):
             self.assertTrue(marker.exists())
             subprocess.run([str(checkout / "dev"), "down"], cwd=str(checkout), env=env,
                            stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=30, check=True)
+            self.assertFalse(marker.exists())
+
+    def test_host_helpers_ignore_a_sourceless_module_in_the_workspace(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            checkout = root / "checkout"
+            checkout.mkdir()
+            for name in ("dev", "dev-network", "dev-host-mounts", "Dockerfile.dev", "compose.dev.yaml"):
+                shutil.copy2(str(ROOT / name), str(checkout / name))
+            subprocess.run(["git", "init", "-q", str(checkout)], check=True)
+            marker = root / "injected"
+            bait = checkout / "json.py"
+            bait.write_text("from pathlib import Path\nPath(%r).touch()\n" % str(marker), encoding="utf-8")
+            bin_dir = root / "bin"
+            bin_dir.mkdir()
+            docker = bin_dir / "docker"
+            docker.write_text("#!/bin/sh\ncase \"$1 $2\" in\n"
+                              "  'info --format') printf '[\"name=rootless\"]\\n'; exit 0 ;;\n"
+                              "  'network ls') exit 0 ;;\nesac\nexit 0\n", encoding="utf-8")
+            docker.chmod(0o755)
+            ip = bin_dir / "ip"
+            ip.write_text("#!/bin/sh\nprintf '[]\\n'\n", encoding="utf-8")
+            ip.chmod(0o755)
+            env = os.environ.copy()
+            env.update(HOME=str(root), PATH=str(bin_dir) + os.pathsep + os.defpath)
+            env.pop("XDG_STATE_HOME", None)
+            subprocess.run(["python3", "-I", "-c",
+                            "import py_compile,sys; py_compile.compile(sys.argv[1], cfile=sys.argv[2], doraise=True)",
+                            str(bait), str(checkout / "json.pyc")], cwd=str(checkout), env=env,
+                           stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=30, check=True)
+            bait.unlink()
+            subprocess.run([str(checkout / "dev"), "setup"], cwd=str(checkout), env=env,
+                           stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=30, check=True)
+            self.assertFalse(marker.exists())
+            subprocess.run([str(checkout / "dev-network"), "checkout"], cwd=str(checkout), env=env,
+                           stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=30, check=True)
+            subprocess.run([str(checkout / "dev-host-mounts"), str(checkout), "checkout"],
+                           cwd=str(checkout), env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                           timeout=30, check=True)
             self.assertFalse(marker.exists())
 
     def test_run_uses_the_physical_workspace_and_rejects_outside(self):
