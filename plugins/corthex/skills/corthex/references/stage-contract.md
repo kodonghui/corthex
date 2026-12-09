@@ -13,6 +13,8 @@ Every CORTHEX stage fills the same six slots. The slots make each stage's work t
 
 The human view can change from team to team, but the text source stays in one place in the repository, joined to tools through MCP servers or exports.
 
+Record stage and workflow boundaries as they occur, by the [event dictionary](stage-contract-events.md).
+
 ## Stages
 
 | Key | Stage | Skill | Creates IDs | Default source |

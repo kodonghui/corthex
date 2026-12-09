@@ -4,7 +4,7 @@
 
 How CORTHEX is put together, and why. The file formats are defined once, in the entry skill's references, and this page links to them instead of repeating them.
 
-Status: core `corthex` 0.25.2; MEMORY 0.2.2 includes project approval context; its release decisions and known limits are tracked in the MEMORY WBS and QA report; NEXUS is 0.8.1. Memory includes session context, local recording and management controls; model curation and recall remain C2. NEXUS includes its local project hub and a server to deploy yourself. Remaining work is in the [Roadmap](#roadmap).
+Status: core `corthex` 0.26.0; MEMORY 0.2.2 includes project approval context; its release decisions and known limits are tracked in the MEMORY WBS and QA report; NEXUS is 0.8.1. Memory includes session context, local recording and management controls; model curation and recall remain C2. NEXUS includes its local project hub and a server to deploy yourself. Remaining work is in the [Roadmap](#roadmap).
 
 The rebuild v2 publication preview uses the repository’s committed source index and exact Git blobs. Its explicit publisher command uses a project-scoped credential and requires an owner-recorded digest for the first publication. The existing hub push and automatic Actions path retain their Access-based contract.
 
@@ -146,6 +146,8 @@ Principle 10 makes human-facing reports, records and checkpoint questions readab
 ## Stage contract
 
 Every stage fills six slots: inputs, outputs, human view, sync, human checkpoints and trace IDs. Each stage's text source stays in the product repository. The human view (Notion, Miro, an ERD tool, Figma and so on) can differ from team to team, and the project's settings say which side is the truth for each stage.
+
+The [stage event contract](../plugins/corthex/skills/corthex/references/stage-contract-events.md) adds an activity dictionary and shared fields for the existing progress, decision, handoff and question records. Bots and workers populate them, not the user. The entry skill records term, writing-style and meta-text checks and requires the latest passes on the same version before publication. Its read-only `scripts/trace-check.py` audits an explicit local JSONL export for six ordering and deadline rules. It reports applicable, passed, failed and still-pending cases, not a pass for a rule that never applies, and unanswered questions by age. The deadline is an argument, not a new default policy. This adds no stage slot, trace ID, server, hook, network call or change to memory/NEXUS storage. It checks supplied records, not the authenticity or completeness of those records or the live execution gates.
 
 The AI reaches a human view through an MCP server, a connector or an API when the tool has one. A tool with only import and export depends on a person's exports, so the AI says how old its copy is. For the ERD, CORTHEX suggests ERD Editor to new projects, because it keeps the diagram in the repository and has an MCP server. For domain discovery, the AI and the user run event storming on a Miro board through Miro's MCP server, one frame per step. By default the AI drafts each step and people correct it on the board, and the result goes into one domain design document.
 
