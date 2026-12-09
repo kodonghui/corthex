@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{deck title}</title>
+<style>
+/* Stage: 1920x1080, every size in container units so the slide keeps its proportions. */
+:root{
+  --bg:#0B1626;--ink:#F5F7FA;--sub:#9AA8B8;--soft:#C9D3DE;
+  --ai:#4FD1E8;--person:#F5A524;--code:#60A5FA;--mcp:#34D399;--fail:#F87171;--pass:#22C55E;
+  --ease-out:cubic-bezier(.2,.7,.2,1);--enter:.7s;--rise:24px;--blur:3px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#000;color:var(--ink);font-family:Pretendard,"Noto Sans KR",sans-serif}
+.viewport{display:grid;place-items:center;height:100%}
+.stage{position:relative;width:min(100vw,177.78vh);aspect-ratio:16/9;container-type:inline-size;background:var(--bg);overflow:hidden}
+.slide{position:absolute;inset:0;padding:5cqw 6.25cqw 4.17cqw;opacity:0;visibility:hidden;transition:opacity .6s var(--ease-out),visibility 0s .6s}
+.slide.on{opacity:1;visibility:visible;transition:opacity .6s var(--ease-out)}
+.slide h2{margin:0;font-size:2.92cqw;font-weight:800;line-height:1.25;word-break:keep-all}
+.kicker{color:var(--ai);font-size:1.25cqw;margin-bottom:.6cqw}
+.lead{color:var(--soft);font-size:1.46cqw;margin-top:.6cqw;word-break:keep-all}
+.foot{position:absolute;left:6.25cqw;bottom:2cqw;color:var(--sub);font-size:.94cqw}
+.card{background:rgba(255,255,255,.04);border:.05cqw solid rgba(154,168,184,.25);border-radius:.8cqw;padding:1.2cqw;font-size:1.25cqw;word-break:keep-all}
+.chip{display:inline-block;border-radius:.4cqw;padding:.15cqw .5cqw;font-size:.94cqw;font-weight:800;color:var(--bg)}
+.chip.ai{background:var(--ai)}.chip.person{background:var(--person)}.chip.code{background:var(--code)}.chip.mcp{background:var(--mcp)}
+
+/* Step reveal: fade, rise and clear the blur, with an ease-out curve. */
+[data-step]{opacity:0;translate:0 var(--rise);filter:blur(var(--blur));transition:opacity var(--enter) var(--ease-out),translate var(--enter) var(--ease-out),filter var(--enter) var(--ease-out)}
+[data-step].in{opacity:1;translate:0 0;filter:none}
+.built [data-step]{transition:none}
+/* Highlight: one or two key words or numbers per slide glow once when they appear,
+   whether the glowing word is the step itself or sits inside a step. */
+.in .glow,.glow.in{animation:glow 1.6s var(--ease-out) .3s both}
+@keyframes glow{0%{text-shadow:none}40%{text-shadow:0 0 .8cqw var(--ai),0 0 1.6cqw var(--ai)}100%{text-shadow:0 0 .3cqw rgba(79,209,232,.5)}}
+.in .glow.person,.glow.person.in{animation-name:glow-person}
+@keyframes glow-person{40%{box-shadow:0 0 1.2cqw var(--person)}100%{box-shadow:0 0 .4cqw rgba(245,165,36,.5)}}
+/* Going back lands on a built slide: glows show their final state without replaying. */
+.built .in .glow,.built .glow.in{animation:none;text-shadow:0 0 .3cqw rgba(79,209,232,.5)}
+.built .in .glow.person,.built .glow.person.in{text-shadow:none;box-shadow:0 0 .4cqw rgba(245,165,36,.5)}
+/* Lines are drawn along their length (pathLength="1" is set by the script). */
+.draw-path{stroke-dasharray:1;stroke-dashoffset:1}
+.in .draw-path,.draw-path.in{stroke-dashoffset:0;transition:stroke-dashoffset .7s var(--ease-out)}
+/* A built slide shows its lines drawn; this comes after the drawing rule and outweighs it, so Back does not redraw. */
+.built .draw-path,.built .in .draw-path,.built .draw-path.in{transition:none}
+/* Table rows one by one. */
+[data-step] tr{opacity:0}
+[data-step].in tr{animation:row .45s var(--ease-out) calc(var(--row,0) * .11s) both}
+@keyframes row{from{opacity:0;translate:0 .6cqw}to{opacity:1;translate:0 0}}
+.built [data-step] tr{animation:none;opacity:1}
+/* Demo slide: pipeline on the left 45%, the recording on the right 55%. */
+.demo{display:grid;grid-template-columns:45fr 55fr;gap:1.5cqw;margin-top:1.5cqw;height:70%}
+.demo video{width:100%;border-radius:.6cqw;background:#000}
+.node{transition:background .4s var(--ease-out),border-color .4s var(--ease-out)}
+.node.lit{border-color:var(--ai);background:rgba(79,209,232,.14)}
+.node.lit.person{border-color:var(--person);background:rgba(245,165,36,.16)}
+/* Speaker notes stay off the screen unless N is pressed. */
+.notes{display:none;position:absolute;inset:auto 2cqw 2cqw 2cqw;max-height:40%;overflow:auto;background:rgba(0,0,0,.85);padding:1cqw;font-size:1cqw;border-radius:.6cqw}
+.show-notes .slide.on .notes{display:block}
+
+/* The OS "reduce motion" setting removes movement only (rising, scaling). The build,
+   its order, fading, the blur clearing, glows and line drawing stay: a talk must not
+   show a whole slide at once. */
+@media (prefers-reduced-motion: reduce){
+  [data-step],[data-step].in{translate:none;scale:none}
+  @keyframes row{from{opacity:0}to{opacity:1}}
+}
+</style>
+</head>
+<body>
+<div class="viewport">
+<main class="stage" id="stage" aria-live="polite">
+
+  <section class="slide" data-id="s1" aria-label="{cover}">
+    <div class="kicker" data-step="1">{kicker}</div>
+    <h2 data-step="1">{title with <span class="glow">AX</span>}</h2>
+    <p class="lead" data-step="2">{subtitle}</p>
+    <p class="foot" data-step="3">{date · presenter}</p>
+    <aside class="notes">{spoken lines}. Reveal: automatic by default; M switches to one step per press and back.</aside>
+  </section>
+
+  <section class="slide" data-id="s2" aria-label="{problem}">
+    <div class="kicker">{block · one line}</div>
+    <h2>{problem slide title}</h2>
+    <svg viewBox="0 0 1680 200" width="100%" aria-hidden="true" data-step="1">
+      <path d="M40 100 H1640" stroke="#9AA8B8" stroke-width="4" fill="none"/>
+    </svg>
+    <div class="card" data-step="2">{result card}</div>
+    <p class="lead" data-step="3"><span class="glow">{key words}</span> {the problem in one sentence}</p>
+    <aside class="notes">{spoken lines} 근거: {source}</aside>
+  </section>
+
+  <section class="slide" data-id="s3" aria-label="{demo}">
+    <h2>{problem line} → {proposal line}</h2>
+    <div class="demo">
+      <div>
+        <div class="card node" data-node="read"><span class="chip code">코드</span> {read}</div>
+        <div class="card node" data-node="price"><span class="chip code">코드</span> {calculate}</div>
+        <div class="card node person" data-node="check"><span class="chip person">사람</span> {check and send}</div>
+      </div>
+      <video data-src="video/demo-1.mp4" preload="none" playsinline muted aria-label="{what the recording shows}"
+             data-cues="read@2,price@7,check@15"></video>
+    </div>
+    <aside class="notes">{lines per video second}</aside>
+  </section>
+
+  <nav class="foot" aria-label="slide controls" style="left:auto;right:6.25cqw">
+    <button id="prev" type="button" aria-label="previous">‹</button>
+    <button id="next" type="button" aria-label="next">›</button>
+  </nav>
+</main>
+</div>
+<script>
+(() => {
+  const stage = document.getElementById('stage');
+  const slides = [...stage.querySelectorAll('.slide')];
+  // Automatic reveal: the first step 0.75 s after entering (the 0.6 s slide fade has settled),
+  // then one step a second, each after the previous one has landed.
+  const AUTO_FIRST = 750, AUTO_GAP = 1000;
+  function readSession(key){ try { return sessionStorage.getItem(key); } catch (e) { return null; } }
+  function writeSession(key, value){ try { sessionStorage.setItem(key, value); } catch (e) {} }
+  function readStore(key){ try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch (e) { return null; } }
+  function writeStore(key, value){ try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) {} }
+  let autoEnabled = readSession('deck-auto') !== 'click';
+  let s = Math.max(0, Math.min(slides.length - 1, Number(readStore('deck-pos')) || 0));
+  let k = 0, timer = null;
+
+  const maxStep = el => Math.max(0, ...[...el.querySelectorAll('[data-step]')].map(x => Number(x.dataset.step)));
+  const current = () => slides[s];
+  function paint(){
+    slides.forEach((el, i) => el.classList.toggle('on', i === s));
+    current().querySelectorAll('[data-step]').forEach(x => x.classList.toggle('in', Number(x.dataset.step) <= k));
+    writeStore('deck-pos', s);
+  }
+  function clearAuto(){ if (timer) { clearTimeout(timer); timer = null; } }
+  function scheduleAuto(delay){
+    clearAuto();
+    if (!autoEnabled || k >= maxStep(current())) return;
+    // The build runs whatever the OS motion setting is; CSS drops only movement.
+    timer = setTimeout(() => { timer = null; k += 1; paint(); scheduleAuto(); }, delay ?? AUTO_GAP);
+  }
+  function enter(index, built){
+    clearAuto();
+    const video = current().querySelector('video'); if (video) video.pause();
+    s = index; const el = current();
+    k = built ? maxStep(el) : 0;
+    el.classList.toggle('built', !!built);
+    paint();
+    if (!built) { requestAnimationFrame(() => el.classList.remove('built')); startMedia(el); scheduleAuto(AUTO_FIRST); }
+  }
+  function next(){
+    const el = current();
+    // A press while steps are still appearing completes the slide; the next press moves on.
+    if (k < maxStep(el)) { clearAuto(); k = autoEnabled ? maxStep(el) : k + 1; paint(); return; }
+    if (s < slides.length - 1) enter(s + 1, false);
+  }
+  // Back always lands on the previous slide fully built, without replaying it.
+  function prev(){ if (s > 0) enter(s - 1, true); }
+  function toggleAuto(){ autoEnabled = !autoEnabled; writeSession('deck-auto', autoEnabled ? 'auto' : 'click'); if (autoEnabled) scheduleAuto(); else clearAuto(); }
+
+  // Demo slides: pipeline nodes light up at the recording's cue seconds.
+  function startMedia(el){
+    const video = el.querySelector('video'); if (!video) return;
+    if (!video.src && video.dataset.src) video.src = video.dataset.src;
+    const cues = (video.dataset.cues || '').split(',').filter(Boolean).map(c => { const [id, t] = c.split('@'); return { id, t: Number(t) }; });
+    video.ontimeupdate = () => cues.forEach(c => { const node = el.querySelector('[data-node="' + c.id + '"]'); if (node) node.classList.toggle('lit', video.currentTime >= c.t); });
+    video.currentTime = 0; video.play().catch(() => {});
+  }
+
+  document.addEventListener('keydown', e => {
+    if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+    const key = e.key, lower = key.toLowerCase();
+    if (lower === 'm') { e.preventDefault(); toggleAuto(); return; }
+    if (lower === 'n') { e.preventDefault(); stage.classList.toggle('show-notes'); return; }
+    if (['ArrowRight', 'ArrowDown', 'PageDown', ' ', 'Enter'].includes(key)) { e.preventDefault(); next(); }
+    if (['ArrowLeft', 'ArrowUp', 'PageUp', 'Backspace'].includes(key)) { e.preventDefault(); prev(); }
+    if (key === 'Home') { e.preventDefault(); enter(0, false); }
+  });
+  stage.addEventListener('click', e => { if (!e.target.closest('button,video,.notes')) next(); });
+  document.getElementById('next').addEventListener('click', e => { e.stopPropagation(); next(); });
+  document.getElementById('prev').addEventListener('click', e => { e.stopPropagation(); prev(); });
+
+  slides.forEach(el => {
+    // A step may be the drawn line or table itself, or contain it.
+    el.querySelectorAll('[data-step] path,[data-step] line,[data-step] polyline,path[data-step],line[data-step],polyline[data-step]').forEach(p => {
+      if (!p.closest('defs,marker,symbol')) { p.setAttribute('pathLength', '1'); p.classList.add('draw-path'); }
+    });
+    el.querySelectorAll('[data-step] table,table[data-step]').forEach(t => t.querySelectorAll('tr').forEach((r, i) => r.style.setProperty('--row', i)));
+  });
+  enter(s, false);
+})();
+</script>
+</body>
+</html>

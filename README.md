@@ -10,9 +10,9 @@ It does not add a service of its own. Installation and updates use the hosts' pl
 - **A 13-stage workflow** in which every stage fills the same six slots (inputs, outputs, human view, sync, human checkpoints, trace IDs), so each artifact can be traced to the one before it. In the feature cycle, a starting conversation, domain discovery and the PRD come once, and the stages from user flow to presentation repeat for each feature.
 - **A profile and a project registry**, so the same plugin fits different people and several projects at once.
 
-Two optional plugins build on it. `corthex-memory` starts each session with the principles, your profile and the current project's settings. `corthex-nexus` puts the stages, checks and trace links of all your projects on one page.
+Three optional plugins build on it. `corthex-memory` starts each session with the principles, your profile and the current project's settings. `corthex-nexus` puts the stages, checks and trace links of all your projects on one page. `corthex-ax` packages the workflow of an AX (AI transformation) consulting engagement.
 
-> Status: core `corthex` 0.26.0; `corthex-memory` 0.2.2 is the C1 package with project approval context; release decisions and known limits are tracked in the MEMORY WBS and QA report; `corthex-nexus` is 0.8.1. The stage skills grow with real use. Memory model curation/recall are C2 work; NEXUS has its local hub and a first server you deploy yourself.
+> Status: core `corthex` 0.26.0; `corthex-memory` 0.2.2 is the C1 package with project approval context; release decisions and known limits are tracked in the MEMORY WBS and QA report; `corthex-nexus` is 0.8.1; `corthex-ax` is 0.1.0, packaged from one engagement. The stage skills grow with real use. Memory model curation/recall are C2 work; NEXUS has its local hub and a first server you deploy yourself.
 
 For a first run from installation to one reviewed requirement and a progress record, follow [Your first project](docs/first-project.md).
 
@@ -67,6 +67,17 @@ codex plugin add corthex-nexus@corthex        # Codex, after corthex
 Then ask for the hub, or run `/corthex-nexus:corthex-hub`. It needs Python 3.8 or later. It can also send project snapshots to a NEXUS server on your own domain, but only for the projects you list. The server and browser application now live in the separate product repository, with an approved Node/SQLite runtime behind Access and a Tunnel and retained Worker compatibility: [nexus/](https://github.com/kodonghui/corthex-nexus/blob/codex/nexus-0.2/nexus/README.md). Details: [Project hub](docs/architecture.md#project-hub).
 
 For an authorized server, the core entry and stage skills read agent work at a session's start, once a day where a unit of stage work starts or ends, and afresh before each checkpoint request or merge and at each turn while a request waits, keep your explicit task first and coordinate claims, accepted changes and checkpoint records through the hub. Missing credentials leave local work available. The first real snapshot send still requires your confirmation. See the [NEXUS workflow](plugins/corthex/skills/corthex/references/nexus-work.md).
+
+### Optional: AX engagements
+
+`corthex-ax` carries one AX consulting engagement from the first inquiry to the retrospective: intake, quote and reply, the client's requirements, task designs with pipeline figures, demo skill packages on virtual data, a presentation written from its spoken lines, the script and voice-over, demo recordings on a Windows machine, delivery and the retrospective. An entry skill, `corthex-ax`, routes to eight stage skills and holds the rules that came out of the example engagement: put in a client document only what the client said, end a stage's delivery mail with this stage's results only, let the presenter switch automatic and manual reveal while the operating system's reduce-motion setting removes movement only, and report a status only after reading the source again. Each stage skill has standard-library Python scripts with tests, such as the quote, the deck check, the video check and the delivery archive. Five agents and four commands (`/ax-start`, `/ax-status`, `/ax-handoff`, `/ax-deliver`) start the common steps, and `evals/` holds the example engagement's mistakes as recurrence checks.
+
+```bash
+claude plugin install corthex-ax@corthex   # Claude Code; installs corthex too
+codex plugin add corthex-ax@corthex        # Codex, after corthex
+```
+
+Codex reads the skills; whether it uses the plugin's agents and commands has not been checked. The worked case, with virtual names and amounts, is in [examples/worked-case](plugins/corthex-ax/examples/worked-case/README.md). Details: [AX engagement plugin](docs/architecture.md#ax-engagement-plugin).
 
 ## Skills
 
@@ -130,6 +141,7 @@ claude plugin validate --strict .
 claude plugin validate --strict plugins/corthex
 claude plugin validate --strict plugins/corthex-memory
 claude plugin validate --strict plugins/corthex-nexus
+claude plugin validate --strict plugins/corthex-ax
 ```
 
 ## License

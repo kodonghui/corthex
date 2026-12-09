@@ -16,6 +16,7 @@ body:
         - corthex (core skills)
         - corthex-memory
         - corthex-nexus (local hub)
+        - corthex-ax
         - NEXUS server
         - Installation or other / 설치 또는 기타
     validations:

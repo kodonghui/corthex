@@ -1,0 +1,172 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080"><defs><marker id="ah-pass" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M 0 0 L 10 5 L 0 10 Z" fill="#9AA8B8"/></marker><marker id="ah-read" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M 0 0 L 10 5 L 0 10 Z" fill="#74c0fc"/></marker><marker id="ah-write" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M 0 0 L 10 5 L 0 10 Z" fill="#ffa94d"/></marker><marker id="ah-loop" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M 0 0 L 10 5 L 0 10 Z" fill="#4FD1E8"/></marker><marker id="ah-card" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse" orient="auto"><path d="M 0 0 L 10 5 L 0 10 Z" fill="#6f8199"/></marker></defs>
+<rect x="0" y="0" width="1920" height="1080" fill="#0B1626"/>
+<text x="80.0" y="88.0" font-family="Pretendard, 'Noto Sans KR', sans-serif" font-size="44" font-weight="800" fill="#F5F7FA" text-anchor="start">② 매출 견적서</text>
+<text x="80.0" y="132.0" font-family="Pretendard, 'Noto Sans KR', sans-serif" font-size="23" font-weight="400" fill="#9AA8B8" text-anchor="start">총판 견적서를 공통 품목표로 바꾸고, 마진·부가세는 코드가 계산해 우리 회사 매출 견적서를 채웁니다</text>
+<text x="1840.0" y="70.0" font-family="Pretendard, 'Noto Sans KR', sans-serif" font-size="19" font-weight="500" fill="#9AA8B8" text-anchor="end">부록 · 과제별 파이프라인</text>
+<rect x="280" y="168" width="1370" height="650" rx="18" fill="#0E1C30" fill-opacity="0.55" stroke="#4FD1E8" stroke-opacity="0.55" stroke-width="1.6" stroke-dasharray="10 8" data-diagram-decoration="true"/>
+<text x="302.0" y="202.0" font-family="Pretendard, 'Noto Sans KR', sans-serif" font-size="18" font-weight="700" fill="#4FD1E8" text-anchor="start">워크플로우 패키지</text>
+<text x="462.0" y="202.0" font-family="Pretendard, 'Noto Sans KR', sans-serif" font-size="18" font-weight="600" fill="#F5F7FA" text-anchor="start">매출견적서/</text>
+<text x="1628.0" y="202.0" font-family="Pretendard, 'Noto Sans KR', sans-serif" font-size="16" font-weight="400" fill="#9AA8B8" text-anchor="end">1단계: 스킬 + 총판별 읽기·계산·검증 스크립트 · 2단계 후보: 총판 메일 자동 시작(LangGraph)</text>
+<rect x="50" y="846" width="1820" height="48" rx="10" fill="#0f3a2a" fill-opacity="0.6" stroke="#51CF66" stroke-opacity="0.7" stroke-width="1.4" data-diagram-decoration="true"/>
+<rect x="1605.0" y="857.0" width="48.5" height="26" rx="13" fill="#63D57E"/>
+<text x="1629.2" y="875.5" font-family="Pretendard, 'Noto Sans KR', sans-serif" font-size="15" font-weight="700" fill="#0b2e13" text-anchor="middle">MCP</text>
+<text x="1855.0" y="876.0" font-family="Pretendard, 'Noto Sans KR', sans-serif" font-size="17" font-weight="600" fill="#F5F7FA" text-anchor="end">Gmail · 드라이브 연결</text>
+<polygon points="76,489 76,514 106,489" fill="#2a2614" stroke="#F2C94C" stroke-width="1.8" data-diagram-decoration="true"/>
+<rect x="46.0" y="340.0" width="208.0" height="150.0" rx="22" fill="#2a2614" stroke="#F2C94C" stroke-width="1.8" data-node="say"/>
+<rect x="62.0" y="354.0" width="50.0" height="26" rx="13" fill="#F2C94C"/>
+<text x="87.0" y="372.5" font-family="Pretendard, 'Noto Sans KR', sans-serif" font-size="15" font-weight="700" fill="#1f1a05" text-anchor="middle" data-in="say">사람</text>
+<text x="64.0" y="412.0" font-family="Pretendard, 'Noto Sans KR', sans-serif" font-size="18" font-weight="500" fill="#F5F7FA" text-anchor="start" data-in="say">총판 견적 온 걸로</text>
+<text x="64.0" y="437.0" font-family="Pretendard, 'Noto Sans KR', sans-serif" font-size="18" font-weight="500" fill="#F5F7FA" text-anchor="start" data-in="say">견적서 줘봐,</text>
+<text x="64.0" y="462.0" font-family="Pretendard, 'Noto Sans KR', sans-serif" font-size="18" font-weight="500" fill="#F5F7FA" text-anchor="start" data-in="say">마진 20%</text>
+<rect x="300.0" y="350.0" width="126.0" height="130.0" rx="10" fill="#12233A" stroke="#51CF66" stroke-width="1.8" data-node="s1"/>
+<rect x="314.0" y="363.0" width="48.5" height="26" rx="13" fill="#63D57E"/>
+<text x="338.2" y="381.5" font-family="Pretendard, 'Noto Sans KR', sans-serif" font-size="15" font-weight="700" fill="#0b2e13" text-anchor="middle" data-in="s1">MCP</text>
+<text x="363.0" y="416.0" font-family="Pretendard, 'Noto Sans KR', sans-serif" font-size="16.5" font-weight="500" fill="#F5F7FA" text-anchor="middle" data-in="s1">총판 견적서</text>
+<text x="363.0" y="440.0" font-family="Pretendard, 'Noto Sans KR', sans-serif" font-size="16.5" font-weight="500" fill="#F5F7FA" text-anchor="middle" data-in="s1">읽기</text>
+<rect x="450.0" y="350.0" width="126.0" height="130.0" rx="10" fill="#12233A" stroke="#4D8DFF" stroke-width="1.8" data-node="s2"/>
+<text x="461.0" y="383.0" font-family="Pretendard, 'Noto Sans KR', sans-serif" font-size="17" font-weight="800" fill="#4FD1E8" text-anchor="start" data-in="s2">1·2</text>
+<rect x="494.5" y="363.0" width="50.0" height="26" rx="13" fill="#74A7FF"/>
+<text x="519.5" y="381.5" font-family="Pretendard, 'Noto Sans KR', sans-serif" font-size="15" font-weight="700" fill="#0b1626" text-anchor="middle" data-in="s2">코드</text>
+<text x="513.0" y="416.0" font-family="Pretendard, 'Noto Sans KR', sans-serif" font-size="16.5" font-weight="500" fill="#F5F7FA" text-anchor="middle" data-in="s2">총판 판별·</text>
+<text x="513.0" y="440.0" font-family="Pretendard, 'Noto Sans KR', sans-serif" font-size="16.5" font-weight="500" fill="#F5F7FA" text-anchor="middle" data-in="s2">읽기 규칙</text>
+<path d="M 450 226 L 562 226 L 576 240 L 576 298 L 450 298 Z" fill="#0E1B2C" stroke="#6f8199" stroke-width="1.4" data-diagram-box="450 226 576 298"/>
+<path d="M 562 226 L 562 240 L 576 240 Z" fill="#26384f" stroke="none" data-diagram-decoration="true"/>
+<text x="462.0" y="251.0" font-family="Pretendard, 'Noto Sans KR', sans-serif" font-size="14" font-weight="600" fill="#9AA8B8" text-anchor="start" data-in="card450">스크립트</text>
+<text x="462.0" y="278.0" font-family="Pretendard, 'Noto Sans KR', sans-serif" font-size="13.5" font-weight="500" fill="#F5F7FA" text-anchor="start" data-in="card450">detect_vendor.py</text>
+<path d="M 513.0 298.0 L 513.0 350.0" fill="none" stroke="#6f8199" stroke-width="1.6" data-diagram-edge="true" stroke-dasharray="3 4" marker-end="url(#ah-card)"/>
+<rect x="601.0" y="350.0" width="126.0" height="130.0" rx="10" fill="#12233A" stroke="#74A7FF" stroke-width="3.5" stroke-dasharray="9 5" data-node="s3"/>
+<text x="615.0" y="383.0" font-family="Pretendard, 'Noto Sans KR', sans-serif" font-size="19" font-weight="800" fill="#4FD1E8" text-anchor="start" data-in="s3">3</text>
+<rect x="634.0" y="363.0" width="50.0" height="26" rx="13" fill="#74A7FF"/>
+<text x="659.0" y="381.5" font-family="Pretendard, 'Noto Sans KR', sans-serif" font-size="15" font-weight="700" fill="#0b1626" text-anchor="middle" data-in="s3">코드</text>
+<text x="664.0" y="416.0" font-family="Pretendard, 'Noto Sans KR', sans-serif" font-size="16.5" font-weight="500" fill="#F5F7FA" text-anchor="middle" data-in="s3">단위 통일</text>
+<text x="664.0" y="440.0" font-family="Pretendard, 'Noto Sans KR', sans-serif" font-size="16.5" font-weight="500" fill="#F5F7FA" text-anchor="middle" data-in="s3">원본 합계 대조</text>
+<path d="M 601 226 L 713 226 L 727 240 L 727 298 L 601 298 Z" fill="#0E1B2C" stroke="#6f8199" stroke-width="1.4" data-diagram-box="601 226 727 298"/>
+<path d="M 713 226 L 713 240 L 727 240 Z" fill="#26384f" stroke="none" data-diagram-decoration="true"/>
+<text x="613.0" y="251.0" font-family="Pretendard, 'Noto Sans KR', sans-serif" font-size="14" font-weight="600" fill="#9AA8B8" text-anchor="start" data-in="card601">스크립트</text>
+<text x="613.0" y="278.0" font-family="Pretendard, 'Noto Sans KR', sans-serif" font-size="13.5" font-weight="500" fill="#F5F7FA" text-anchor="start" data-in="card601">reconcile.py</text>
+<path d="M 664.0 298.0 L 664.0 350.0" fill="none" stroke="#6f8199" stroke-width="1.6" data-diagram-edge="true" stroke-dasharray="3 4" marker-end="url(#ah-card)"/>
+<rect x="752.0" y="350.0" width="126.0" height="130.0" rx="10" fill="#12233A" stroke="#4D8DFF" stroke-width="1.8" data-node="s4"/>
+<text x="766.0" y="383.0" font-family="Pretendard, 'Noto Sans KR', sans-serif" font-size="19" font-weight="800" fill="#4FD1E8" text-anchor="start" data-in="s4">4</text>
+<rect x="785.0" y="363.0" width="50.0" height="26" rx="13" fill="#74A7FF"/>
+<text x="810.0" y="381.5" font-family="Pretendard, 'Noto Sans KR', sans-serif" font-size="15" font-weight="700" fill="#0b1626" text-anchor="middle" data-in="s4">코드</text>
+<text x="815.0" y="416.0" font-family="Pretendard, 'Noto Sans KR', sans-serif" font-size="16.5" font-weight="500" fill="#F5F7FA" text-anchor="middle" data-in="s4">마진 20%</text>
+<text x="815.0" y="440.0" font-family="Pretendard, 'Noto Sans KR', sans-serif" font-size="16.5" font-weight="500" fill="#F5F7FA" text-anchor="middle" data-in="s4">반올림·부가세</text>
+<path d="M 752 226 L 864 226 L 878 240 L 878 298 L 752 298 Z" fill="#0E1B2C" stroke="#6f8199" stroke-width="1.4" data-diagram-box="752 226 878 298"/>
+<path d="M 864 226 L 864 240 L 878 240 Z" fill="#26384f" stroke="none" data-diagram-decoration="true"/>
+<text x="764.0" y="251.0" font-family="Pretendard, 'Noto Sans KR', sans-serif" font-size="14" font-weight="600" fill="#9AA8B8" text-anchor="start" data-in="card752">설정</text>
+<text x="764.0" y="278.0" font-family="Pretendard, 'Noto Sans KR', sans-serif" font-size="13.5" font-weight="500" fill="#F5F7FA" text-anchor="start" data-in="card752">margin_rules.yaml</text>
+<path d="M 815.0 298.0 L 815.0 350.0" fill="none" stroke="#6f8199" stroke-width="1.6" data-diagram-edge="true" stroke-dasharray="3 4" marker-end="url(#ah-card)"/>
+<rect x="902.0" y="350.0" width="126.0" height="130.0" rx="10" fill="#12233A" stroke="#4D8DFF" stroke-width="1.8" data-node="s5"/>
+<text x="913.0" y="383.0" font-family="Pretendard, 'Noto Sans KR', sans-serif" font-size="17" font-weight="800" fill="#4FD1E8" text-anchor="start" data-in="s5">5-1</text>
+<rect x="946.5" y="363.0" width="50.0" height="26" rx="13" fill="#74A7FF"/>
+<text x="971.5" y="381.5" font-family="Pretendard, 'Noto Sans KR', sans-serif" font-size="15" font-weight="700" fill="#0b1626" text-anchor="middle" data-in="s5">코드</text>
+<text x="965.0" y="416.0" font-family="Pretendard, 'Noto Sans KR', sans-serif" font-size="16.5" font-weight="500" fill="#F5F7FA" text-anchor="middle" data-in="s5">템플릿</text>
+<text x="965.0" y="440.0" font-family="Pretendard, 'Noto Sans KR', sans-serif" font-size="16.5" font-weight="500" fill="#F5F7FA" text-anchor="middle" data-in="s5">값 채우기</text>
+<path d="M 902 226 L 1014 226 L 1028 240 L 1028 298 L 902 298 Z" fill="#0E1B2C" stroke="#6f8199" stroke-width="1.4" data-diagram-box="902 226 1028 298"/>
+<path d="M 1014 226 L 1014 240 L 1028 240 Z" fill="#26384f" stroke="none" data-diagram-decoration="true"/>
+<text x="914.0" y="251.0" font-family="Pretendard, 'Noto Sans KR', sans-serif" font-size="14" font-weight="600" fill="#9AA8B8" text-anchor="start" data-in="card902">양식</text>
+<text x="914.0" y="278.0" font-family="Pretendard, 'Noto Sans KR', sans-serif" font-size="13.5" font-weight="500" fill="#F5F7FA" text-anchor="start" data-in="card902">매출 템플릿</text>
+<path d="M 965.0 298.0 L 965.0 350.0" fill="none" stroke="#6f8199" stroke-width="1.6" data-diagram-edge="true" stroke-dasharray="3 4" marker-end="url(#ah-card)"/>
+<rect x="1052.0" y="350.0" width="126.0" height="130.0" rx="10" fill="#12233A" stroke="#74A7FF" stroke-width="3.5" stroke-dasharray="9 5" data-node="s6"/>
+<text x="1066.0" y="383.0" font-family="Pretendard, 'Noto Sans KR', sans-serif" font-size="19" font-weight="800" fill="#4FD1E8" text-anchor="start" data-in="s6">6</text>
+<rect x="1085.0" y="363.0" width="50.0" height="26" rx="13" fill="#74A7FF"/>
+<text x="1110.0" y="381.5" font-family="Pretendard, 'Noto Sans KR', sans-serif" font-size="15" font-weight="700" fill="#0b1626" text-anchor="middle" data-in="s6">코드</text>
+<text x="1115.0" y="416.0" font-family="Pretendard, 'Noto Sans KR', sans-serif" font-size="16.5" font-weight="500" fill="#F5F7FA" text-anchor="middle" data-in="s6">검증</text>
+<text x="1115.0" y="440.0" font-family="Pretendard, 'Noto Sans KR', sans-serif" font-size="16.5" font-weight="500" fill="#F5F7FA" text-anchor="middle" data-in="s6">품목·합계·마진</text>
+<path d="M 1052 226 L 1164 226 L 1178 240 L 1178 298 L 1052 298 Z" fill="#0E1B2C" stroke="#6f8199" stroke-width="1.4" data-diagram-box="1052 226 1178 298"/>
+<path d="M 1164 226 L 1164 240 L 1178 240 Z" fill="#26384f" stroke="none" data-diagram-decoration="true"/>
+<text x="1064.0" y="251.0" font-family="Pretendard, 'Noto Sans KR', sans-serif" font-size="14" font-weight="600" fill="#9AA8B8" text-anchor="start" data-in="card1052">스크립트</text>
+<text x="1064.0" y="278.0" font-family="Pretendard, 'Noto Sans KR', sans-serif" font-size="13.5" font-weight="500" fill="#F5F7FA" text-anchor="start" data-in="card1052">verify.py</text>
+<path d="M 1115.0 298.0 L 1115.0 350.0" fill="none" stroke="#6f8199" stroke-width="1.6" data-diagram-edge="true" stroke-dasharray="3 4" marker-end="url(#ah-card)"/>
+<rect x="1203.0" y="350.0" width="126.0" height="130.0" rx="10" fill="#12233A" stroke="#51CF66" stroke-width="1.8" data-node="s7"/>
+<text x="1217.0" y="383.0" font-family="Pretendard, 'Noto Sans KR', sans-serif" font-size="19" font-weight="800" fill="#4FD1E8" text-anchor="start" data-in="s7">7</text>
+<rect x="1236.0" y="363.0" width="48.5" height="26" rx="13" fill="#63D57E"/>
+<text x="1260.2" y="381.5" font-family="Pretendard, 'Noto Sans KR', sans-serif" font-size="15" font-weight="700" fill="#0b2e13" text-anchor="middle" data-in="s7">MCP</text>
+<text x="1266.0" y="416.0" font-family="Pretendard, 'Noto Sans KR', sans-serif" font-size="16.5" font-weight="500" fill="#F5F7FA" text-anchor="middle" data-in="s7">엑셀·메일</text>
+<text x="1266.0" y="440.0" font-family="Pretendard, 'Noto Sans KR', sans-serif" font-size="16.5" font-weight="500" fill="#F5F7FA" text-anchor="middle" data-in="s7">초안 저장</text>
+<rect x="1354.0" y="350.0" width="126.0" height="130.0" rx="10" fill="#12233A" stroke="#F2C94C" stroke-width="1.8" data-node="s8"/>
+<text x="1368.0" y="383.0" font-family="Pretendard, 'Noto Sans KR', sans-serif" font-size="19" font-weight="800" fill="#4FD1E8" text-anchor="start" data-in="s8">8</text>
+<rect x="1387.0" y="363.0" width="50.0" height="26" rx="13" fill="#F2C94C"/>
+<text x="1412.0" y="381.5" font-family="Pretendard, 'Noto Sans KR', sans-serif" font-size="15" font-weight="700" fill="#1f1a05" text-anchor="middle" data-in="s8">사람</text>
+<text x="1417.0" y="416.0" font-family="Pretendard, 'Noto Sans KR', sans-serif" font-size="16.5" font-weight="500" fill="#F5F7FA" text-anchor="middle" data-in="s8">제안가 결정</text>
+<text x="1417.0" y="440.0" font-family="Pretendard, 'Noto Sans KR', sans-serif" font-size="16.5" font-weight="500" fill="#F5F7FA" text-anchor="middle" data-in="s8">바꾸면 4로</text>
+<rect x="1504.0" y="350.0" width="126.0" height="130.0" rx="10" fill="#12233A" stroke="#51CF66" stroke-width="1.8" data-node="s9"/>
+<text x="1518.0" y="383.0" font-family="Pretendard, 'Noto Sans KR', sans-serif" font-size="19" font-weight="800" fill="#4FD1E8" text-anchor="start" data-in="s9">9</text>
+<rect x="1537.0" y="363.0" width="48.5" height="26" rx="13" fill="#63D57E"/>
+<text x="1561.2" y="381.5" font-family="Pretendard, 'Noto Sans KR', sans-serif" font-size="15" font-weight="700" fill="#0b2e13" text-anchor="middle" data-in="s9">MCP</text>
+<text x="1567.0" y="416.0" font-family="Pretendard, 'Noto Sans KR', sans-serif" font-size="16.5" font-weight="500" fill="#F5F7FA" text-anchor="middle" data-in="s9">승인 버전만</text>
+<text x="1567.0" y="440.0" font-family="Pretendard, 'Noto Sans KR', sans-serif" font-size="16.5" font-weight="500" fill="#F5F7FA" text-anchor="middle" data-in="s9">Gmail 발송</text>
+<rect x="450.0" y="528.0" width="126.0" height="98.0" rx="10" fill="#12233A" stroke="#9775FA" stroke-width="1.8" data-node="b2"/>
+<path d="M 457 529 L 457 625 Z" stroke="#9775FA" stroke-width="1.2" fill="none" data-diagram-decoration="true"/>
+<path d="M 569 529 L 569 625 Z" stroke="#9775FA" stroke-width="1.2" fill="none" data-diagram-decoration="true"/>
+<text x="461.0" y="561.0" font-family="Pretendard, 'Noto Sans KR', sans-serif" font-size="17" font-weight="800" fill="#4FD1E8" text-anchor="start" data-in="b2">2-1</text>
+<rect x="494.5" y="541.0" width="73.0" height="26" rx="13" fill="#B197FC"/>
+<text x="531.0" y="559.5" font-family="Pretendard, 'Noto Sans KR', sans-serif" font-size="15" font-weight="700" fill="#1b1033" text-anchor="middle" data-in="b2">AI 1회</text>
+<text x="513.0" y="590.0" font-family="Pretendard, 'Noto Sans KR', sans-serif" font-size="16.5" font-weight="500" fill="#F5F7FA" text-anchor="middle" data-in="b2">모르는 형식</text>
+<rect x="902.0" y="528.0" width="126.0" height="98.0" rx="10" fill="#12233A" stroke="#9775FA" stroke-width="1.8" data-node="b5"/>
+<path d="M 909 529 L 909 625 Z" stroke="#9775FA" stroke-width="1.2" fill="none" data-diagram-decoration="true"/>
+<path d="M 1021 529 L 1021 625 Z" stroke="#9775FA" stroke-width="1.2" fill="none" data-diagram-decoration="true"/>
+<text x="913.0" y="561.0" font-family="Pretendard, 'Noto Sans KR', sans-serif" font-size="17" font-weight="800" fill="#4FD1E8" text-anchor="start" data-in="b5">5-2</text>
+<rect x="946.5" y="541.0" width="73.0" height="26" rx="13" fill="#B197FC"/>
+<text x="983.0" y="559.5" font-family="Pretendard, 'Noto Sans KR', sans-serif" font-size="15" font-weight="700" fill="#1b1033" text-anchor="middle" data-in="b5">AI 1회</text>
+<text x="965.0" y="590.0" font-family="Pretendard, 'Noto Sans KR', sans-serif" font-size="16.5" font-weight="500" fill="#F5F7FA" text-anchor="middle" data-in="b5">품목 설명 정리</text>
+<path d="M 254.0 415.0 L 300.0 415.0" fill="none" stroke="#9AA8B8" stroke-width="2.5" data-diagram-edge="true" marker-end="url(#ah-pass)"/>
+<path d="M 426.0 415.0 L 450.0 415.0" fill="none" stroke="#9AA8B8" stroke-width="2.5" data-diagram-edge="true" marker-end="url(#ah-pass)"/>
+<path d="M 576.0 415.0 L 601.0 415.0" fill="none" stroke="#9AA8B8" stroke-width="2.5" data-diagram-edge="true" marker-end="url(#ah-pass)"/>
+<path d="M 727.0 415.0 L 752.0 415.0" fill="none" stroke="#9AA8B8" stroke-width="2.5" data-diagram-edge="true" marker-end="url(#ah-pass)"/>
+<path d="M 878.0 415.0 L 902.0 415.0" fill="none" stroke="#9AA8B8" stroke-width="2.5" data-diagram-edge="true" marker-end="url(#ah-pass)"/>
+<path d="M 1028.0 415.0 L 1052.0 415.0" fill="none" stroke="#9AA8B8" stroke-width="2.5" data-diagram-edge="true" marker-end="url(#ah-pass)"/>
+<path d="M 1178.0 415.0 L 1203.0 415.0" fill="none" stroke="#9AA8B8" stroke-width="2.5" data-diagram-edge="true" marker-end="url(#ah-pass)"/>
+<path d="M 1329.0 415.0 L 1354.0 415.0" fill="none" stroke="#9AA8B8" stroke-width="2.5" data-diagram-edge="true" marker-end="url(#ah-pass)"/>
+<path d="M 1480.0 415.0 L 1504.0 415.0" fill="none" stroke="#9AA8B8" stroke-width="2.5" data-diagram-edge="true" marker-end="url(#ah-pass)"/>
+<path d="M 493.0 480.0 L 493.0 528.0" fill="none" stroke="#9AA8B8" stroke-width="2.5" data-diagram-edge="true" marker-end="url(#ah-pass)"/>
+<text x="501.0" y="510.0" font-family="Pretendard, 'Noto Sans KR', sans-serif" font-size="15" font-weight="600" fill="#C9D1DB" text-anchor="start" data-in="lbl">판별 실패</text>
+<path d="M 576.0 577.0 L 588.5 577.0 L 588.5 455.0 L 601.0 455.0" fill="none" stroke="#9AA8B8" stroke-width="2.5" data-diagram-edge="true" marker-end="url(#ah-pass)"/>
+<path d="M 878.0 455.0 L 890.0 455.0 L 890.0 577.0 L 902.0 577.0" fill="none" stroke="#9AA8B8" stroke-width="2.5" data-diagram-edge="true" marker-end="url(#ah-pass)"/>
+<path d="M 1028.0 577.0 L 1040.0 577.0 L 1040.0 455.0 L 1052.0 455.0" fill="none" stroke="#9AA8B8" stroke-width="2.5" data-diagram-edge="true" marker-end="url(#ah-pass)"/>
+<path d="M 664.0 480.0 L 664.0 672.0 L 513.0 672.0 L 513.0 626.0" fill="none" stroke="#4FD1E8" stroke-width="2.5" data-diagram-edge="true" stroke-dasharray="8 6" marker-end="url(#ah-loop)"/>
+<text x="588.5" y="662.0" font-family="Pretendard, 'Noto Sans KR', sans-serif" font-size="16" font-weight="600" fill="#4FD1E8" text-anchor="middle" data-in="lbl">합계 다름 → 다시</text>
+<path d="M 1115.0 480.0 L 1115.0 672.0 L 965.0 672.0 L 965.0 626.0" fill="none" stroke="#4FD1E8" stroke-width="2.5" data-diagram-edge="true" stroke-dasharray="8 6" marker-end="url(#ah-loop)"/>
+<text x="1040.0" y="662.0" font-family="Pretendard, 'Noto Sans KR', sans-serif" font-size="16" font-weight="600" fill="#4FD1E8" text-anchor="middle" data-in="lbl">불일치 → 다시</text>
+<rect x="360.0" y="744.0" width="350.0" height="56.0" rx="10" fill="#12233A" stroke="#9AA8B8" stroke-width="1.8" data-node="l1"/>
+<rect x="370.0" y="759.0" width="89.5" height="26" rx="13" fill="#C9D1DB"/>
+<text x="414.8" y="777.5" font-family="Pretendard, 'Noto Sans KR', sans-serif" font-size="15" font-weight="700" fill="#1f252d" text-anchor="middle" data-in="l1">자동 시작</text>
+<text x="469.5" y="778.0" font-family="Pretendard, 'Noto Sans KR', sans-serif" font-size="17" font-weight="500" fill="#F5F7FA" text-anchor="start" data-in="l1">2단계 · 총판 메일 도착 시 시작</text>
+<path d="M 393.0 744.0 L 393.0 480.0" fill="none" stroke="#9AA8B8" stroke-width="2.5" data-diagram-edge="true" marker-end="url(#ah-pass)"/>
+<path d="M 222 946 A 110.0 12 0 0 1 442 946 L 442 1022 A 110.0 12 0 0 1 222 1022 Z" fill="#14263d" stroke="#8fa3bd" stroke-width="1.8" data-diagram-box="222 934 442 1034" data-node="d1"/>
+<path d="M 222 946 A 110.0 12 0 0 0 442 946" fill="none" stroke="#8fa3bd" stroke-width="1.4" data-diagram-decoration="true"/>
+<text x="332.0" y="984.0" font-family="Pretendard, 'Noto Sans KR', sans-serif" font-size="18" font-weight="600" fill="#F5F7FA" text-anchor="middle" data-in="d1">Gmail · 드라이브</text>
+<text x="332.0" y="1008.0" font-family="Pretendard, 'Noto Sans KR', sans-serif" font-size="16" font-weight="400" fill="#9AA8B8" text-anchor="middle" data-in="d1">총판 견적서</text>
+<path d="M 1040 946 A 105.0 12 0 0 1 1250 946 L 1250 1022 A 105.0 12 0 0 1 1040 1022 Z" fill="#14263d" stroke="#8fa3bd" stroke-width="1.8" data-diagram-box="1040 934 1250 1034" data-node="d2"/>
+<path d="M 1040 946 A 105.0 12 0 0 0 1250 946" fill="none" stroke="#8fa3bd" stroke-width="1.4" data-diagram-decoration="true"/>
+<text x="1145.0" y="984.0" font-family="Pretendard, 'Noto Sans KR', sans-serif" font-size="18" font-weight="600" fill="#F5F7FA" text-anchor="middle" data-in="d2">구글 드라이브</text>
+<text x="1145.0" y="1008.0" font-family="Pretendard, 'Noto Sans KR', sans-serif" font-size="16" font-weight="400" fill="#9AA8B8" text-anchor="middle" data-in="d2">견적서·품목표</text>
+<path d="M 1280 946 A 85.0 12 0 0 1 1450 946 L 1450 1022 A 85.0 12 0 0 1 1280 1022 Z" fill="#14263d" stroke="#8fa3bd" stroke-width="1.8" data-diagram-box="1280 934 1450 1034" data-node="d3"/>
+<path d="M 1280 946 A 85.0 12 0 0 0 1450 946" fill="none" stroke="#8fa3bd" stroke-width="1.4" data-diagram-decoration="true"/>
+<text x="1365.0" y="984.0" font-family="Pretendard, 'Noto Sans KR', sans-serif" font-size="18" font-weight="600" fill="#F5F7FA" text-anchor="middle" data-in="d3">Gmail</text>
+<text x="1365.0" y="1008.0" font-family="Pretendard, 'Noto Sans KR', sans-serif" font-size="16" font-weight="400" fill="#9AA8B8" text-anchor="middle" data-in="d3">임시보관함</text>
+<path d="M 1465 946 A 97.5 12 0 0 1 1660 946 L 1660 1022 A 97.5 12 0 0 1 1465 1022 Z" fill="#14263d" stroke="#8fa3bd" stroke-width="1.8" data-diagram-box="1465 934 1660 1034" data-node="d4"/>
+<path d="M 1465 946 A 97.5 12 0 0 0 1660 946" fill="none" stroke="#8fa3bd" stroke-width="1.4" data-diagram-decoration="true"/>
+<text x="1562.5" y="984.0" font-family="Pretendard, 'Noto Sans KR', sans-serif" font-size="18" font-weight="600" fill="#F5F7FA" text-anchor="middle" data-in="d4">구글 드라이브</text>
+<text x="1562.5" y="1008.0" font-family="Pretendard, 'Noto Sans KR', sans-serif" font-size="16" font-weight="400" fill="#9AA8B8" text-anchor="middle" data-in="d4">건 정보 확정</text>
+<path d="M 323.0 934.0 L 323.0 480.0" fill="none" stroke="#74c0fc" stroke-width="3" data-diagram-edge="true" marker-end="url(#ah-read)"/>
+<text x="331.0" y="832.0" font-family="Pretendard, 'Noto Sans KR', sans-serif" font-size="15" font-weight="600" fill="#74c0fc" text-anchor="start">읽기</text>
+<path d="M 1221.0 480.0 L 1221.0 934.0" fill="none" stroke="#ffa94d" stroke-width="3" data-diagram-edge="true" marker-end="url(#ah-write)"/>
+<text x="1229.0" y="832.0" font-family="Pretendard, 'Noto Sans KR', sans-serif" font-size="15" font-weight="600" fill="#ffa94d" text-anchor="start">저장</text>
+<path d="M 1311.0 480.0 L 1311.0 934.0" fill="none" stroke="#ffa94d" stroke-width="3" data-diagram-edge="true" marker-end="url(#ah-write)"/>
+<text x="1319.0" y="832.0" font-family="Pretendard, 'Noto Sans KR', sans-serif" font-size="15" font-weight="600" fill="#ffa94d" text-anchor="start">저장</text>
+<path d="M 1567.0 480.0 L 1567.0 934.0" fill="none" stroke="#ffa94d" stroke-width="3" data-diagram-edge="true" marker-end="url(#ah-write)"/>
+<text x="1575.0" y="832.0" font-family="Pretendard, 'Noto Sans KR', sans-serif" font-size="15" font-weight="600" fill="#ffa94d" text-anchor="start">저장</text>
+<rect x="1690.0" y="367.0" width="200.0" height="96.0" rx="48" fill="#16243a" stroke="#F5F7FA" stroke-width="1.8" data-node="o1"/>
+<rect x="1712.0" y="379.0" width="50.0" height="26" rx="13" fill="#F5F7FA"/>
+<text x="1737.0" y="397.5" font-family="Pretendard, 'Noto Sans KR', sans-serif" font-size="15" font-weight="700" fill="#0B1626" text-anchor="middle" data-in="o1">결과</text>
+<text x="1790.0" y="429.0" font-family="Pretendard, 'Noto Sans KR', sans-serif" font-size="17" font-weight="500" fill="#F5F7FA" text-anchor="middle" data-in="o1">매출 견적서</text>
+<text x="1790.0" y="451.0" font-family="Pretendard, 'Noto Sans KR', sans-serif" font-size="17" font-weight="500" fill="#F5F7FA" text-anchor="middle" data-in="o1">고객 송부</text>
+<path d="M 1630.0 415.0 L 1690.0 415.0" fill="none" stroke="#9AA8B8" stroke-width="2.5" data-diagram-edge="true" marker-end="url(#ah-pass)"/>
+<rect x="1690.0" y="527.0" width="200.0" height="96.0" rx="48" fill="#16243a" stroke="#F5F7FA" stroke-width="1.8" data-node="o2"/>
+<rect x="1712.0" y="539.0" width="50.0" height="26" rx="13" fill="#F5F7FA"/>
+<text x="1737.0" y="557.5" font-family="Pretendard, 'Noto Sans KR', sans-serif" font-size="15" font-weight="700" fill="#0B1626" text-anchor="middle" data-in="o2">결과</text>
+<text x="1790.0" y="589.0" font-family="Pretendard, 'Noto Sans KR', sans-serif" font-size="17" font-weight="500" fill="#F5F7FA" text-anchor="middle" data-in="o2">공통 품목표</text>
+<text x="1790.0" y="611.0" font-family="Pretendard, 'Noto Sans KR', sans-serif" font-size="17" font-weight="500" fill="#F5F7FA" text-anchor="middle" data-in="o2">→ ③ ④ ①</text>
+<path d="M 1630.0 455.0 L 1670.0 455.0 L 1670.0 575.0 L 1690.0 575.0" fill="none" stroke="#9AA8B8" stroke-width="2.5" data-diagram-edge="true" marker-end="url(#ah-pass)"/>
+</svg>
