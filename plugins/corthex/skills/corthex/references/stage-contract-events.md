@@ -20,9 +20,9 @@ Record actual workflow events at their boundaries, in addition to the existing s
 | `item_closed` | Close a work item | 작업 항목 종료 | `closed` |
 | `item_reopened` | Reopen a work item | 닫힌 작업 항목 재개 | `reopened` |
 | `approval_recorded` | Record an approval, denial or withdrawal for an upload, deploy or merge | 업로드·배포·병합의 승인, 거절 또는 철회 기록 | `approved`, `denied`, `withdrawn` |
-| `storyboard_agreed` | Record agreement on a specific storyboard version before production | 제작 전 특정 콘티 버전에 합의 | `approved` |
-| `storyboard_agreement_withdrawn` | Record withdrawal of that agreement | 해당 콘티 버전의 합의 철회 | `withdrawn` |
-| `render_started` | Start rendering even a preview of a video | 영상 렌더링 시작(미리보기 포함) | `started` |
+| `storyboard_agreed` | Record agreement on a specific storyboard version before production; `target_id` is the video ID to render, not the storyboard document ID | 렌더링할 영상 ID를 대상으로 특정 콘티 버전에 합의 | `approved` |
+| `storyboard_agreement_withdrawn` | Record withdrawal of that agreement; use the same video ID as `target_id` | 해당 영상 ID의 콘티 버전 합의 철회 | `withdrawn` |
+| `render_started` | Start rendering even a preview; use the same video ID as `target_id` | 해당 영상 ID의 렌더링 시작(미리보기 포함) | `started` |
 | `document_check_run` | Record the outcome of one term, writing style or meta-text review | 용어·말투·메타 문구 중 한 가지 점검 결과 기록 | `passed`, `failed`, `error` |
 | `document_published` | Actually publish the reviewed document version | 점검한 문서 버전의 발행 | `published` |
 | `upload_started` | Initiate an upload | 산출물 업로드 시작 | `started` |
@@ -52,7 +52,7 @@ Additional fields become required for these events:
 | Events | Fields |
 | --- | --- |
 | `checkpoint_requested`, `checkpoint_passed`, `checkpoint_withdrawn` | `version`: commit or immutable export under review |
-| `approval_recorded`, `storyboard_agreed`, `storyboard_agreement_withdrawn`, `render_started`, `document_check_run`, `document_published`, `upload_started`, `deployment_started`, `ci_checks_run`, `pr_merged` | `version`: exact revision; for render events this is the *storyboard* version, for documents the reader-facing document version, and for PRs the full Git head commit SHA (40 or 64 lowercase hex digits, not the merge commit) |
+| `approval_recorded`, `storyboard_agreed`, `storyboard_agreement_withdrawn`, `render_started`, `document_check_run`, `document_published`, `upload_started`, `deployment_started`, `ci_checks_run`, `pr_merged` | `version`: exact revision; for storyboard agreement, withdrawal and render events this is the *storyboard* version, for documents the reader-facing document version, and for PRs the full Git head commit SHA (40 or 64 lowercase hex digits, not the merge commit) |
 | `decision_recorded`, `checkpoint_passed`, `checkpoint_withdrawn`, `approval_recorded`, `storyboard_agreed`, `storyboard_agreement_withdrawn` | `quote`: decider's own words; `where`: precise original place; `decision_at`: time of those words in the same KST format, no later than the record's `timestamp`. These are separate from the time the agent actually records the decision. For an approval, pass, agreement or withdrawal by someone other than the user also require `delegation`: evidence of the user's specific delegation. |
 | `question_created` | `item_id`: stable ID of the work item. Answer, withdrawal and question-log entry use the question's `target_id`, not the item ID. |
 | `approval_recorded` | `operation`: `upload`, `deploy` or `merge`, matching the exact action (include its destination/environment in the target ID when relevant) |
@@ -98,7 +98,7 @@ The checker orders events by time, using the file order for equal timestamps. If
 | `storyboard_before_render` | Each render start; preceding agreement for the same video and storyboard version, not withdrawn |
 | `checks_before_publication` | Each publication; latest preceding result passes for all three checks of the same document and version |
 | `approval_before_action` | Each upload or deployment start and PR merge; latest preceding approval with original words, time and place, for the same operation, target and version |
-| `closed_item_no_open_questions` | Each item close and any question created while its item is closed; no unresolved question at closure, none created until reopening. Later answers/reopening do not erase a past violation. |
+| `closed_item_no_open_questions` | Each close of an item with at least one preceding question and each question created while its item is closed; no unresolved question at closure, none created until reopening. A close with no preceding question is not applicable but still establishes the closed state. Later answers/reopening do not erase a past violation. |
 | `full_checks_before_auto_merge` | Each automatic PR merge; latest preceding full-gate result passes for the same PR and head commit; partial checks do not count |
 | `question_recording_deadline` | Each question creation; first entry in the designated human question log is no later than the deadline. A late entry or no entry at/after the deadline violates it. Before the deadline a missing entry is pending, even if the question has already been answered. |
 

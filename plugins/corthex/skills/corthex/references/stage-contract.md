@@ -1,6 +1,6 @@
 # Stage contract
 
-Each stage fills six slots to trace work between stages and separate human views from text sources.
+Every CORTHEX stage fills the same six slots. The slots make each stage's work traceable to the stage before it, and they separate what people look at from what the AI reads and writes.
 
 | Slot | Meaning |
 | --- | --- |
@@ -10,6 +10,8 @@ Each stage fills six slots to trace work between stages and separate human views
 | Sync | How the human view and the text source are kept in line, and which side is the truth |
 | Human checkpoints | Moments when the user, or the delegate that the user named for the stage, fixes or approves the work before the next stage uses it. Each one first lists the approved items the work drops or changes, and asks about each on its own |
 | Trace IDs | IDs this stage creates and passes on |
+
+The human view can change from team to team, but the text source stays in one place in the repository, joined to tools through MCP servers or exports.
 
 Record stage and workflow boundaries as they occur, by the [event dictionary](stage-contract-events.md).
 

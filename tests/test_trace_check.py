@@ -85,6 +85,24 @@ def load_script():
 
 
 class ContractTest(unittest.TestCase):
+    def test_stage_contract_keeps_the_single_repository_text_source(self):
+        text = read_text(CORE / "references" / "stage-contract.md")
+        self.assertIn("Every CORTHEX stage fills the same six slots. The slots make each stage's work "
+                      "traceable to the stage before it, and they separate what people look at from what "
+                      "the AI reads and writes.", text)
+        self.assertIn("The human view can change from team to team, but the text source stays in one place "
+                      "in the repository, joined to tools through MCP servers or exports.", text)
+        self.assertIn("(stage-contract-events.md)", text)
+
+    def test_storyboard_events_name_the_video_id_as_the_target(self):
+        text = section(read_text(CONTRACT), "## Event dictionary")
+        for activity in ("storyboard_agreed", "storyboard_agreement_withdrawn", "render_started"):
+            with self.subTest(activity=activity):
+                row = next(line for line in text.splitlines() if line.startswith("| `" + activity + "` |"))
+                self.assertIn("`target_id`", row)
+                self.assertIn("video ID", row)
+        self.assertIn("not the storyboard document ID", text)
+
     def test_script_is_python_38_and_standard_library_only(self):
         source = read_text(SCRIPT)
         tree = ast.parse(source, feature_version=(3, 8))
@@ -211,6 +229,17 @@ class CommandTest(unittest.TestCase):
         self.assertIn("line 3 render_started target='video:1' version='s2'", out)
         self.assertIn("line 7 render_started", out)
 
+    def test_storyboard_document_id_is_not_the_video_id(self):
+        rows = [
+            decision("storyboard_agreed", 0, "doc:storyboard", "approved", version="s1"),
+            event("render_started", 1, "video:1", "started", version="s1"),
+            decision("storyboard_agreed", 2, "video:1", "approved", version="s1"),
+            event("render_started", 3, "video:1", "started", version="s1"),
+        ]
+        out, _ = self.expect(rows, 1)
+        self.counts(out, "storyboard_before_render", 2, 1, 1)
+        self.assertIn("line 2 render_started target='video:1' version='s1'", out)
+
     def test_publication_uses_latest_preceding_check_of_each_kind_for_same_version(self):
         rows = [
             document_check(0, "doc:1", "v1", "term_check"),
@@ -273,11 +302,33 @@ class CommandTest(unittest.TestCase):
             event("item_closed", 9, "item:2", "closed"),
         ]
         out, _ = self.expect(rows, 1)
-        self.counts(out, "closed_item_no_open_questions", 4, 2, 2)
+        self.counts(out, "closed_item_no_open_questions", 3, 1, 2)
         self.assertIn("item closed with open questions: q:2", out)
         self.assertIn("question created on a closed item: item:1", out)
         self.assertIn("Waiting questions (oldest first): 0", out)
         self.counts(out, "question_recording_deadline", 3, 3, 0)
+
+    def test_question_free_closures_are_not_applicable_but_preserve_closed_state(self):
+        rows = [
+            event("item_closed", 0, "item:1", "closed"),
+            event("item_closed", 1, "item:2", "closed"),
+        ]
+        out, _ = self.expect(rows, 0)
+        self.counts(out, "closed_item_no_open_questions", 0, 0, 0)
+        self.assertIn("closed_item_no_open_questions: applicable=0 passed=0 failed=0 pending=0 "
+                      "pass_rate=N/A (해당 없음)", out)
+        # A question created after such a closure still violates the rule. The
+        # earlier close never becomes applicable retroactively.
+        rows += [
+            question(2, "q:1", "item:1"), question_log(2, "q:1"),
+            event("item_reopened", 3, "item:1", "reopened"),
+            answer(4, "q:1"),
+            event("item_closed", 5, "item:1", "closed"),
+        ]
+        out, _ = self.expect(rows, 1)
+        self.counts(out, "closed_item_no_open_questions", 2, 1, 1)
+        self.assertIn("question created on a closed item: item:1", out)
+        self.assertIn("50.0% (1/2 decided)", out)
 
     def test_automatic_merge_needs_full_current_gate_at_exact_pr_head(self):
         rows = [

@@ -266,9 +266,12 @@ def audit(events, as_of, deadline_minutes):
                 open_questions.remove(target)
                 open_by_item[questions[target]["item_id"]].remove(target)
         elif activity == "item_closed":
-            still_open = open_by_item.get(target)
-            assess("closed_item_no_open_questions", row,
-                   "item closed with open questions: " + ", ".join(sorted(still_open)) if still_open else None)
+            # Empty sets retain the history of answered or withdrawn questions.
+            # A closure without any preceding question is not an applicable case.
+            if target in open_by_item:
+                still_open = open_by_item[target]
+                assess("closed_item_no_open_questions", row,
+                       "item closed with open questions: " + ", ".join(sorted(still_open)) if still_open else None)
             closed_items.add(target)
         elif activity == "item_reopened":
             closed_items.discard(target)
