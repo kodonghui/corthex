@@ -508,7 +508,7 @@ class TemplateTest(unittest.TestCase):
         built = self.page.index(".built .draw-path,.built .in .draw-path,.built .draw-path.in{transition:none}")
         self.assertLess(draw, built)
         self.assertNotIn(".built [data-step],.built .draw-path{", self.page)
-        script = re.search(r"<script>(.*?)</script>", self.page, re.S).group(1)
+        script = re.search(r"<script\b[^>]*>(.*?)</script\b[^>]*>", self.page, re.S | re.I).group(1)
         self.assertIn("path[data-step]", script)
         self.assertIn("table[data-step]", script)
         self.assertNotIn("prefers-reduced-motion", script)
