@@ -2,7 +2,19 @@
 
 ## 1. When a stepped figure fits
 
-Use a stepped figure when a system grows or when explaining how one request crosses parts of a system: setup, a problem, a solution and its consequences. Keep each box in one position as it appears, changes or disappears. For an algorithm walking over points, use [concept.md](concept.md); for a flow that the reader can understand from one picture, use [grammar.md](grammar.md). For a single map of a route, stack or matrix, use [forms.md](forms.md).
+Use a stepped figure when a system grows or when explaining how one request crosses parts of a system: setup, a problem, a solution and its consequences. Keep each box in one position as it appears, changes or disappears. For an algorithm walking over points, use [concept.md](concept.md); for a flow that the reader can understand from one picture, use [grammar.md](grammar.md). For a single map of a system context, route, stack or matrix, use [forms.md](forms.md).
+
+### Presentation default: focus one existing arrow
+
+When narration explains an existing system or flow, do not introduce boxes one at a time or re-layout the graph. Start from one full fixed SVG with horizontal/vertical connectors only. All boxes, arrows, labels and role chips are present in the same places at every beat.
+
+- Each narration beat has exactly one dark, single-headed arrow (4.5–5 px at a 1600 px canvas), its short centered label above the line, and the two participants it touches. Emphasize their cards and any one relevant internal step; the other tracks are quiet gray (about 2 px) with readable muted text. The active role chip uses the grammar's active palette, the others its quiet palette. Use stroke weight and role words as well as colour.
+- For a two-way exchange, focus each of the parallel arrows separately. Use the narration order, not the row order; never create a curved transition or move any node or label.
+- The last beat is the complete map: all actors, capabilities, arrows and labels dark/readable, with a short content summary if it helps the story. No operation instructions or production notes on the picture.
+- For the context form this is built in: check [context-umbrella.json](../assets/context-umbrella.json), then `form-figure.py --steps -o '<out.svg>' -- '<spec.json>'`. Each numbered SVG is a narration beat and the last one is the complete map. Use the normal fixed SVG from that same spec for a static view.
+- For another fixed diagram, make the same focus states from one SVG layout, using separate groups for each edge+label and card; render every state as a still. If using HTML for presenter-controlled reveals, keep that geometry and change only emphasis. The slide/deck and motion rules are in `corthex-uxui`.
+
+The remaining sections describe **structural changes** (a box or connection genuinely appears, changes or is removed), not the default focus sequence for a presentation.
 
 ## 2. How to split steps
 
@@ -14,7 +26,7 @@ This is guidance, not a universal learning threshold. The segmenting effect (A M
 
 Keep positions and box sizes fixed throughout; blank space is intentional. A box that has not appeared is not drawn. A removed box appears as an outline with a minus mark for one step only, at its original position. A plus marks an added box, a tilde a changed box. The first step establishes the baseline, without plus marks. Name the changes in the step column too, including added or removed links.
 
-Use the kinds and existing palette of the visual grammar. Read and write use the grammar's blue and orange: a move into a store writes, a move out reads, and a pass touches no store. A flow uses one line kind for all its moves, so split it where the kind changes. A stopped store may have inactive structural connections, but do not draw an active arrow for data that did not move. The stepped-figure emphasis is a dark grey 2.2 px pass line for an active flow and a light grey 1.5 px connection when inactive; the numbers also identify the flow. A red cross badge marks a stopped part, distinct by its glyph from the red key border. Neither invents a colour.
+Use the kinds and existing palette of the visual grammar; put a named role sticker on every actor/action step. Read and write use the grammar's blue and orange: a move into a store writes, a move out reads, and a pass touches no store. A flow uses one line kind for all its moves, so split it where the kind changes. A stopped store may have inactive structural connections, but do not draw an active arrow for data that did not move. The stepped-figure emphasis is a dark grey 2.2 px pass line for an active flow and a light grey 1.5 px connection when inactive; the numbers also identify the flow. All connectors use horizontal/vertical segments and square turns; no overlaps or crossings. A red cross badge marks a stopped part, distinct by its glyph from the red key border. Neither invents a colour.
 
 ## 4. The step column
 
@@ -48,7 +60,7 @@ With no step or sheet selector, `-o figure.svg` writes `figure-1.svg`, `figure-2
 | `title`, `caption` | Title and description, also in SVG metadata. Put the caption beside the figure. |
 | `lang`, `labels` | `en` or `ko`; optional overrides of words in the legend and step column |
 | `size` | `stage_width`, `stage_height`, `column_width` in pixels |
-| `nodes` | Objects with unique `id`, `label`, optional `sub`, `kind` (`term`, `doc`, `store`, `proc`, `decide`, `llm`), `x` and `y` in 0–100. Left to right, top to bottom. |
+| `nodes` | Objects with unique `id`, `label`, optional `sub`, `kind` (`term`, `doc`, `store`, `proc`, `decide`, `llm`), `x` and `y` in 0–100. Left to right, top to bottom. Set `actor_role` (`person`, `ai`, `automatic`, `system`) for every actor and action; optional for data nodes and when reading old specs. |
 | `links` | Objects with unique `id`, `from`, `to`, optional `label`, `dash` boolean, and `steps` inclusive range [first,last] of visibility. Structural links are undirected; flows supply the direction. |
 | `zones` | Optional objects with `label`, `nodes` list, optional `steps` inclusive range. Dotted rectangles around a group. |
 | `metrics` | Optional ordered objects with unique `id` and `label`. |
@@ -96,11 +108,11 @@ With no step or sheet selector, `-o figure.svg` writes `figure-1.svg`, `figure-2
 | S14 | warn | Known step kind |
 | S15 | error | Add only absent nodes, remove only present nodes; no conflicting visibility operations |
 | S16 | error | Only declared metrics |
-| S17 | warn | Move label/number fit, line crossing another box, overlapping pills or tags, group outline and label fit, and metrics/legend outside the stage |
+| S17 | warn | Move label/number fit, line crossing another box, text or line, overlapping pills or tags, group outline and label fit, and metrics/legend outside the stage |
 | S18 | warn | A step should not repeat the same picture |
 | S19 | warn | Each declared node appears at least once |
 
-The lint cannot judge truth, the best teaching order, the intended wording of a change, or whether every label avoids every line in a particular renderer. The limits are advisory, except input integrity and valid references/state transitions. Compare the description with the source.
+The lint cannot judge truth, teaching order, wording, or whether every label avoids every line in a particular renderer. The size/teaching limits are advisory; fix geometry findings before publishing, then check the actual SVG and PNG. Compare the description with the source.
 
 ## 7. Fit the target
 
@@ -108,4 +120,4 @@ For Notion, render a sheet PNG at scale 2. For GitHub, use the individual SVG fr
 
 ## 8. Check before showing
 
-Run the lint, resolve errors, and fix warnings or explain why they remain. Render every step and the sheet: positions remain fixed, labels and the changes column are readable, and the legend matches the series. Compare metric values with their source. Say which views were rendered and which were not checked.
+Run the spec lint, resolve errors, and fix warnings or explain why they remain. Run `diagram-check.py --require-check` on each rendered SVG, and inspect each PNG (including the sheet if used): no curves or diagonal connectors, no line-line / line-box / line-text crossings even under a dimmed element, labels centered above their own horizontal run, readable role stickers, fixed positions, clear changes and legend. For focus frames verify one emphasized directed exchange at a time and the complete final map. Compare metric values with their source. Say which views were rendered and which were not checked.

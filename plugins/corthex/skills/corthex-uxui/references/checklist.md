@@ -1,8 +1,8 @@
 # Checklist
 
-Measure on a real render before showing anything. Write "not measured" for what you could not measure, never "passed". If you measured the numbers but did not look or listen, write "measured only".
+Measure on a real render before showing anything. Write "not measured" for what you could not measure, never "passed". If you measured the numbers but did not look at or use the screen, write "measured only".
 
-- The scripts only help. Even when their results are clean, a person still looks once, uses the screen by hand (and, for video, watches and listens).
+- The scripts only help. Even when their results are clean, a person still looks once, uses the screen by hand.
 - Where the scripts cannot run, measure the same criteria by hand and say how you measured.
 - For a fresh-eye review, a reviewer who did not make the work, person or agent, sees only the render or its frames and this checklist. Leave out the maker's plan and reasoning, so the review judges what is on screen.
 
@@ -30,7 +30,7 @@ Measure each width on its own: the widths the project supports come first; other
 | Content on hover or focus | It can be dismissed, stays while the pointer moves onto it, and does not vanish by itself (1.4.13) | By hand |
 | Text spacing | No clipping or overlap at line height 1.5, 2em after paragraphs, letter spacing 0.12em and word spacing 0.16em (1.4.12) | Add the snippet below and run page-check again |
 | Motion | Only `transform` and `opacity` move; no `transition: all`; reduced motion drops changes of position and size; anything that moves on its own for more than 5 s can be paused (2.2.2) | page-check: `transition-all`, `transition-layout`, `reduced-motion`; then by hand with reduced motion on |
-| Flashes | No more than three a second | Record the screen and run media-check on the recording |
+| Flashes | No more than three a second | Record the actual screen and use the read-only media check in `corthex-video`, or a flash analysis tool |
 | Basic accessibility | Meaningful images have alt text, decorative ones `alt=""`; `html` has `lang` | page-check: `img-alt`, `lang` |
 
 Interaction: what the screen does when it is used. The rules are in [interaction.md](interaction.md). Measure each state a plan reaches, at the widest and the narrowest supported width.
@@ -58,69 +58,9 @@ document.head.insertAdjacentHTML("beforeend", "<style>*{line-height:1.5!importan
 
 Reduced motion: in the developer tools, Rendering → Emulate CSS media feature `prefers-reduced-motion: reduce`. In Playwright, `page.emulateMedia({ reducedMotion: "reduce" })` (Node) or `page.emulate_media(reduced_motion="reduce")` (Python).
 
-## 2. Video
+Before producing a moving presentation screen, verify the agreed project-designated storyboard and section-detail document and that approval predates assets, building and rendering. For video or MP4, use the separate `corthex-video` checks.
 
-The last gate of [video.md](video.md) section 3. Never drop the human gates: the complete storyboard/script/shot-list document is approved before any asset or render, and a person watches and listens after the render.
-
-| Check | Pass | How |
-| --- | --- | --- |
-| Document approval | Project-designated document has overview first, then each section title/narration/screen, video shot order and motion/location/timing, durations and number sources. Recorded approval predates assets and all renders | Compare document revision and approval record against production start |
-| Contact sheet | Each scene just after its start, in the middle and at the end, and the frames either side of each cut. No overlap, clipping or font swap; text readable at phone width (360 px) | HyperFrames `snapshot --review` using the pinned local CLI and all three environment settings in [tools.md](tools.md) section 2 (also for the other HyperFrames checks below), or frames from FFmpeg on one sheet (below) |
-| Korean line breaks | No split words or overflow in the scene HTML | page-check with the window at the video's size |
-| Text size and time on screen | At least 28 px at 1080. A line to read holds 0.5 s plus 0.3 s per word; the last line at least 2 s; Korean captions at most 12 characters per second | Against the scene table. HyperFrames `check` warns with `line_unread` and `text_below_floor` |
-| Freezes | Any stretch of more than 3 s without change is an intended hold, written in the scene table | media-check: `freeze`. HyperFrames: `dead_stretch` |
-| First frame | Not empty (it becomes the thumbnail on social platforms) | media-check: `first-frame` |
-| Same t, same frame | Capturing the same time twice gives the same pixels; a loop's end joins its start | Render twice and compare the frame hashes (below) |
-| Sound and picture in sync | An effect peaks with its cause on screen, or one frame after it | By hand, stepping frame by frame |
-| Flashes | In no one second more than three general flashes, or more than three red flashes. Above that, the flashing area is at most 25% of a 10° field | media-check: `flash`, `flash-area`, `flash-extended` |
-| Loudness | Within the target's tolerance (±1 LU; ±0.5 for EBU), with the true peak under its limit | media-check: `loudness`, `true-peak` |
-| File | Length, resolution, fps and frame count as intended; sound at 48 kHz; H.264 in `yuv420p` | media-check with `--expect-size`, `--expect-fps`, `--expect-duration`; `pix-fmt`, `sample-rate` |
-| What not to do | Where a default look from [video.md](video.md) section 8 is used, this video has a reason | Against the list |
-| Natural copy | Titles and section labels use short topic nouns; narration, captions and rendered text avoid translationese and stock AI prose; preserve verbatim quotations, actual source titles and trace IDs | Read the script and frames against the Build rule; run the `corthex` skill's term check for Korean text |
-| Copy | Every line on screen has its source in the design documents. No production commentary, incidental fictional-data disclaimers or operating instructions; keep necessary evidence and the source or basis of illustrative values alongside the relevant content; no invented numbers presented as real or made-up reviews | Read the rendered copy against the documents and sources |
-| Embedded on the web | Anything that plays on its own for more than 5 s can be paused; reduced motion gets a still or a reduced version | By hand |
-| A person watches and listens | On earphones, laptop speakers and the venue's screen | The person asking |
-
-A contact sheet from FFmpeg, one frame every 0.5 s, twelve to a sheet:
-
-```sh
-ffmpeg -i out.mp4 -vf "fps=2,scale=320:-1,tile=4x3" -frames:v 1 sheet.png
-```
-
-Same t, same frame: the frame hash lists of two renders must match.
-
-```sh
-ffmpeg -v error -i a.mp4 -map 0:v -f framemd5 a.txt
-ffmpeg -v error -i b.mp4 -map 0:v -f framemd5 b.txt
-# pass when every line matches (diff on macOS and Linux, fc on Windows)
-```
-
-Write review notes instead of scores: `t=4.2s · where · problem → change · keep`. Sort them into P0 (breaks reading or a promise), P1 (weakens the video) and P2 (polish), and fix every P0 `[default]`.
-
-## 3. Flashes in detail (WCAG 2.3.1)
-
-- **One flash** is a pair of opposing changes in brightness (brighter, then darker). So a light that turns on and off three times a second (3 Hz) makes three flashes and passes; from 4 Hz it fails. EA IRIS also counts four transitions as two flashes.
-- **General flash**: the relative luminance changes by 0.1 (10% of the maximum) or more, and the darker of the two states is below 0.8.
-- **Red flash**: one state is saturated red (R ÷ (R + G + B) ≥ 0.8 in linear RGB), and the two colours are more than 0.2 apart in the CIE 1976 u′v′ chromaticity diagram. A red ↔ grey flicker of similar brightness counts too.
-- **Area exception**: it passes when the area flashing together is at most 25% of any 10° field of view. A 10° field is about 341×256 px on a 1024×768 screen; media-check takes a 4:3 box one third of the frame's width. Sitting closer makes the real field cover more of the screen, so this estimate errs on the strict side.
-- **Extended flashing**: two or three flashes a second kept up for five seconds is reported as a warning even within the limit, as IRIS does. Tone it down when it is decoration.
-- **Not measured**: media-check does not measure pattern flashing (stripes, checkerboards) or HDR video. For HDR, use a tool built on ITU-R BT.1702.
-- **Analysis tools**: when a result touches the limit or passes by the area exception, check once more. [EA IRIS](https://github.com/electronicarts/IRIS) is free (BSD 3-clause); Harding FPA is paid. The W3C's Understanding document also names PEAT, which is reported to be no longer supported.
-- **Fixes (common cause → change)**: a white frame on every beat → at most three a second, or a brightness difference under 10% / a flickering red warning screen → turn it on once and keep it / fast black-and-white cuts → a mid-brightness scene between the cuts / a full-screen strobe → only a small part of the screen.
-
-## 4. Loudness
-
-| Where it plays | media-check `--target` | Integrated loudness | True peak |
-| --- | --- | --- | --- |
-| Online and presentation video `[default]` | `online` | −14 LUFS ±1 | Below −1 dBTP (below −2 recommended when mastered louder than −14) |
-| Social video (HyperFrames' guidance) | `social` | −16 to −14 LUFS | Below −1 dBTP |
-| South Korean TV | `tv-kr` | −24 LKFS ±2 | Not judged |
-| European broadcast (EBU R 128) | `ebu` | −23 LUFS ±0.5 (±1 for live) | −1 dBTP |
-| US broadcast (ATSC A/85) | `atsc` | −24 LKFS ±2 | Not judged; follow the broadcaster's delivery rules |
-
-The commands to measure and to match are in [video.md](video.md) section 6. After matching, measure again and write the numbers down.
-
-## 5. Running the scripts
+## 2. Running the scripts
 
 ### page-check.js (in the browser; changes nothing on the page)
 
@@ -172,31 +112,13 @@ python3 scripts/interaction-check.py http://localhost:3000/ --plan plan.json --b
 - **Check names**: `route-error`, `page-error`, `native-dialog`, `not-found`, `shell-differs`, `scroll-chain`, `scroll-chain-flow`, `scroll-cue`, `panel-covers`, `panel-modal`, `close-away`, `close-missing`, `escape`, `zoom-missing`, `zoom-browser`, `pan-missing`, `zoom-controls`, `wheel-plain`, `frame-narrow`, `frame-tiny`, `frame-small`, `frame-clipped`, `text-cut`, `task-clicks`, `expect-visible`, `behaviour-lost`, `behaviour-changed`, `control-gone`.
 - **Limits**: Chromium with a mouse only. It does not measure Firefox, Safari, touch, a real trackpad pinch, the keyboard alone or a screen reader, and it reaches only the states its plan reaches. A picture drawn on one surface, such as a canvas, has no parts to measure, so it is compared by what is drawn: the script cannot tell its pan from its zoom, and it leaves out one that redraws by itself. A browser packaged as a snap cannot write its profile under `~/.corthex`; give another with `--chrome`. While a run lasts, the browser's DevTools port is open to the programs of this machine, so run it where you trust the other users. What a browser writes outside the profile it is given was measured on Linux, and on Windows for the folders under the user's home; on macOS it was not measured. A baseline finds a region again by its id, or else by its tag and first classes: give the regions that must keep working an id before a rework renames their classes.
 
-### media-check.py (only measures the file)
-
-It needs Python 3.8 or later and FFmpeg (`ffmpeg` and `ffprobe`), and uses the standard library only. It opens local files only, so a playlist that points elsewhere cannot reach the network, and it takes `ffmpeg` and `ffprobe` from the absolute folders on PATH, never from the current folder, unless you give their paths.
-
-```sh
-python3 scripts/media-check.py out.mp4                       # loudness (online, -14) + flashes + file
-python3 scripts/media-check.py out.mp4 --target tv-kr        # South Korean broadcast
-python3 scripts/media-check.py out.mp4 --expect-size 1920x1080 --expect-fps 30 --expect-duration 60
-python3 scripts/media-check.py out.mp4 --json                # a result other tools can read
-# on Windows, py instead of python3
-```
-
-- **Options**: `--lufs`, `--lu-tol` and `--tp` (set the target yourself); `--grid` (cells across for counting flashes, 48 by default; 32 is faster for long videos); `--freeze` (seconds without change to report, 3 by default); `--no-video`, `--no-audio`; `--ffmpeg`, `--ffprobe` (paths).
-- **Exit code**: 0 pass (there may be warnings), 1 fail, 2 could not measure.
-- **Check names**: `loudness`, `true-peak`, `true-peak-loud`, `silent-track`, `silence`, `sample-rate`, `audio-streams`, `no-audio`, `flash`, `flash-area`, `flash-edge`, `flash-extended`, `first-frame`, `freeze`, `black`, `size`, `fps`, `duration`, `frames`, `pix-fmt`, `vfr`, `hdr`, `alpha`, `decode`.
-- **Speed**: a 60 s video at 1920×1080 and 30 fps took about 5 s on a 4-core Linux machine.
-- **Limits**: the flash count averages the frame down to a grid, so it is an approximation. Measure flashes on a web page from a screen recording of it.
-
-## 6. Report template
+## 3. Report template
 
 ```text
-Made: [screen or video name, file or address]
+Made: [screen name, file or address]
 References used: [name, link] · likeness [50]% · what was taken (layout, rhythm, curves)
-Defaults used: widths 390, 768, 1440 + 320, sound −14 LUFS … (the person asking did not set them)
-Check results: page-check at 320, 390, 768, 1440: 0 errors, 2 warnings (reasons) / interaction-check, 6 scenes at 1440 and 390: 0 errors, 1 warning (reason) / flashes at most 1 a second / −14.1 LUFS, −1.6 dBTP
+Defaults used: widths 390, 768, 1440 + 320 … (the person asking did not set them)
+Check results: page-check at 320, 390, 768, 1440: 0 errors, 2 warnings (reasons) / interaction-check, 6 scenes at 1440 and 390: 0 errors, 1 warning (reason)
 Code/format evidence: [contract/schema, tokens and static check results]
 Real render review: [widths/states, captures and observations]
 Behaviour evidence: [task/response assertions and observed inputs]
@@ -204,8 +126,7 @@ Automated accessibility evidence: [tool, rules and results; limits of page-check
 Actual user observation: [who by role tried which task; or not run; agent trials are not user research]
 Used by hand: [who walked it, on which browser and widths, what surprised them]
 Not measured: [keyboard order, contrast of text over images, Safari, touch …]
-Measured only: [the sound was measured, not listened to …]
-Review notes (video): t=4.2s · title · gone before it can be read → hold 0.8 s longer · keep the entrance curve (P0)
+Measured only: [which numeric checks ran without looking at the screen]
 Review notes (screen): [screen/state/width] · [observation] · [effect] → [fix] · [P0/P1/P2, defect or taste]
 ```
 

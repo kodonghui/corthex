@@ -49,7 +49,9 @@ class PrinciplesTest(unittest.TestCase):
     def test_owner_guidelines_are_in_both_principle_lists(self):
         phrases = (
             "the user's language and requested form", "never fill gaps from model memory",
-            "Simple edits and brainstorming need no research", "Hand unreadable research pages to Aside",
+            "Simple edits and brainstorming need no research", "configured browser agent, read only",
+            "For a change of direction, or when asked to discuss first",
+            "When told to pause, wait or change the goal, do it at once",
             "never re-ask approved actions", "Parallelize independent work", "never invent approval",
             "Repeat/widen checks only for changes, failures or open concerns",
             "Reuse the same document", "Schedule only on explicit request",

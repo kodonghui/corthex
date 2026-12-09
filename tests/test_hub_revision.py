@@ -785,6 +785,12 @@ class CheckpointRequestTest(RevisionCase):
                 body = self.posts()[-1]["body"]
                 self.assertEqual((body["look_first"], body["part"]), (sent, words[1] if words else ""))
 
+    def test_checkpoint_look_first_preserves_hyphenated_trace_id(self):
+        code, rows, err = self.request(look="POL-ROLE-01", command=("comment", "acme", "--stage", "02-prd"))
+        self.assertEqual((code, rows[0]["outcome"]), (0, "done"), err)
+        self.assertEqual(self.posts()[0]["body"]["look_first"], "POL-ROLE-01")
+        self.assertNotEqual(self.request(look="POL--ROLE-01")[0], 0)
+
     def test_TC_1699_wrong_command_line_out_of_form(self):
         # 1,196 characters as written and 1,201 once the token's value, pasted in by mistake, is masked as [redacted].
         masked = text_of(1, 1190) + " cid-1"

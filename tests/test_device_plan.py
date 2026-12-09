@@ -54,6 +54,11 @@ class DevicePlanTest(unittest.TestCase):
         plan = split_tc.split_cases(cases, ["one", "two"])
         self.assertEqual([e["cases"][0]["id"] for e in plan], ["QA-01", "AUTH2-0002"])
 
+    def test_area_prefixed_tc_ids_are_preserved_and_distinct(self):
+        ids = ["TC-API-001", "TC-API-002", "TC-API-2-001", "TC-UI-001"]
+        result = split_tc.split_cases([dict(row(i), id=ident) for i, ident in enumerate(ids)], ["one", "two"])
+        self.assertEqual([[r["id"] for r in e["cases"]] for e in result], [ids[::2], ids[1::2]])
+
     def test_invalid_inputs_do_not_create_assignments(self):
         for cases, devices in [
             ([], ["one"]), ([row(1)], []), ([row(1)], ["one", "one"]),
@@ -61,6 +66,9 @@ class DevicePlanTest(unittest.TestCase):
             ([{"id": "TC-001"}], ["one"]), ([dict(row(1), expected=" ")], ["one"]),
             ([dict(row(1), setup=42)], ["one"]), ([dict(row(1), id="TC-١")], ["one"]),
             ([dict(row(1), id="../TC-001")], ["one"]),
+            ([dict(row(1), id="TC--API-001")], ["one"]),
+            ([dict(row(1), id="TC-API-1234567")], ["one"]),
+            ([dict(row(1), id="TC-api-001")], ["one"]),
         ]:
             with self.subTest(cases=cases, devices=devices):
                 with self.assertRaises(ValueError):

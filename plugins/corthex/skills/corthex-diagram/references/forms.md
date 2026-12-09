@@ -6,48 +6,71 @@ A form borrows the arrangement of a familiar object. Position carries meaning: a
 
 ## 2. Rules every form keeps
 
-- Give each node two lines: its action or name in the reader's language above, and its actual file, command or component name in smaller monospace below.
+- Give each node two lines: its action or name in the reader's language above, and its actual file, command or component name in smaller monospace below. For context actors, the second line gives the actor's responsibility, not a technical identifier.
 - Number links crossing layers; put the explanation in a list below the drawing, not a sentence across a line.
 - The legend is below all the boundary boxes and names only the shapes, marks and lines used.
 - Derive counts from the spec, not from a label typed into the picture. Mark made-up examples in the caption.
 - At most three nodes are marked `key` in a figure. Keep an unknown part visible as a dotted `gap` box, labelled with the reason.
 - An outside service keeps its kind and has a dashed boundary with the explicit word "outside" (Korean "바깥"). A dotted gap is about evidence, not location.
 - A node or link verified by a document rather than a command says "from a document" ("문서 기준"); an assumption says "assumed" ("추정"). Both get a gap mark. On a line, an unverified solid link is dotted and an unverified dashed link uses a dash-dot pattern; the legend names each combination actually used.
-- Use only the four type sizes 20, 14, 12 and 11 px. Keep the colours of [grammar.md](grammar.md), section 6; no logos or icons.
+- For the original three document forms use type sizes 20, 14, 12 and 11 px. For the 1600×900 context form, labels are 19–34 px with a 40 px title and 17 px role stickers. Keep the grammar's palettes; no logos or icons. Put the named role sticker on each actor and action step.
+- Every connector uses horizontal/vertical segments with square corners. Reroute or split if it crosses another connector, box or text; no background strokes or bridge gaps that hide a crossing.
 
 ## 3. The forms
 
 | Form | Question | What position means | Budget per picture | Leave out |
 | --- | --- | --- | --- | --- |
-| Route map (`route`) | Where does one request go, in what order, and where does it branch? | Left to right is order. The main route is horizontal; branches turn down at 45 degrees, fallback paths are dashed. A station where three or more line segments meet is larger. | 12 main stations, 3 branch or fallback routes of at most 5 intermediate stations each | Time, distance and the inside of a step |
+| System context (`context`) | Who sends what into one system, and who gets what from it? | One system in the center, senders to the left and receivers to the right, aligned by row. Every exchange is a straight horizontal single-headed arrow. Two-way exchanges have two parallel arrows. | 3 actors per side, up to 4 optional system capabilities and 11 directed exchanges | Call order, protocols and internal component dependencies |
+| Route map (`route`) | Where does one request go, in what order, and where does it branch? | Left to right is order. The main route is horizontal; branches turn down and up at right angles, fallback paths are dashed. A station where three or more line segments meet is larger. | 12 main stations, 3 branch or fallback routes of at most 5 intermediate stations each | Time, distance and the inside of a step |
 | Layer stack (`layers`) | What runs on what, and what crosses a boundary? | Top to bottom is the stack. Left to right inside a band has no meaning. Each crossing has a number and a note below. | 5 layers, 5 nodes per layer, 7 numbered links | Order within a layer |
 | Write-read matrix (`matrix`) | Who writes each file and who reads it? | Each row is a file or store; writers on the left, readers on the right. Optional bars above count the rows in each group. | 12 rows, 3 names per writer or reader cell | Order and call relationships |
 
-A route has numbered stations and two labels per station; only a station is a junction. A stack names both the layer and its actual environment. A matrix must show both sides of every row: if the writer or reader is unknown, put a gap there. Only in a matrix may write and read lines connect to document boxes as well as stores. In each form, a break in one track at a crossing means the links do not join there; the legend shows that mark when it occurs.
+A route has numbered stations and two labels per station; only a station is a junction. A stack names both the layer and its actual environment. A matrix must show both sides of every row: if the writer or reader is unknown, put a gap there. Only in a matrix may write and read lines connect to document boxes as well as stores. A layer-band boundary crossing is meaningful, but no lines cross each other or the band name. If a routing arrangement cannot avoid intersections, change node order or split it.
 
 When a budget is exceeded, do not shrink the text or drop facts to fit. Draw an overview, then a separate branch or layer in the series. These initial budgets leave some room beyond the diagrams that prompted the change; revisit them after real use.
 
-## 4. The spec
+## 4. System context form
+
+Use the form for one system boundary, inspired by a C4 system context diagram's scope and actors. It is not a claim to strict C4 notation.
+
+1. Name the system and put one central box around it. Its boundary is the endpoint of all external arrows. For a strict context diagram, leave its interior empty apart from name, role and purpose; for a presentation it may show up to four capability bars with role stickers, not component-to-component connections.
+2. Senders go left (inputs); receivers go right (outputs). Align the card centers on the same row grid. A two-way actor appears once on the side of its primary exchange and gets two distinct, parallel horizontal arrows; the upper arrow is the primary exchange and the lower is the return. Do not duplicate a card to make the arrows easier to lay out.
+3. Every card has a name, one-line responsibility and named role chip. Every arrow has a short, centered label above its own line: a Korean noun phrase such as "대여 신청", "반납 기록". Leave room between the arrow, label and the other arrow in a pair. Dashed arrows mean asynchronous exchange only if the source distinguishes it, with a legend.
+4. Use `scripts/form-figure.py` with `form: context` and keep its JSON. The row and port layout is fixed for the complete map and every narration frame. By default a presentation shows each `flows` entry in order, emphasizing just that arrow, its actor, the system and the optionally named capability; the final frame emphasizes everything. See [stepped.md](stepped.md).
+
+| Field | Meaning |
+| --- | --- |
+| `title`, `caption` | Visible heading and accessible description |
+| `lang` | `en` (default) or `ko`, for built-in role labels and column headings |
+| `summary` | Optional short content sentence under the complete map; not an instruction for operating the slide |
+| `system` | `label`, optional `sub` (purpose); optional `steps`: each `id`, `label`, `role`. The central actor gets the System chip. |
+| `actors` | Each `id`, `label`, `sub` (responsibility), `role` (`person`, `ai`, `automatic`, `system`), `side` (`in` / `out`), `row` (1–3). A side/row slot is unique. Optional evidence fields below. |
+| `flows` | Ordered `id`, `actor` (actor ID), `direction` (`in` means actor→system, `out` means system→actor), `label`; optional `async` (boolean), `step` (capability ID), `note` (one short content sentence for its narration frame), and evidence fields. At most one flow per actor/direction; the primary direction must match the actor side. |
+
+[context-umbrella.json](../assets/context-umbrella.json) is a worked umbrella-rental example. Use the same rows, card sizes, arrow endpoints and labels throughout; never re-run automatic layout between slides.
+
+## 5. The other form specs
 
 Keep the JSON beside the figure. The script computes the placement; no hand-entered coordinates. Use hyphens rather than dots in IDs. All text fields are single lines; split a long explanation into a caption or a separate figure. Give each node a unique ID.
 
 | Common field | Meaning |
 | --- | --- |
-| `form` | `route`, `layers` or `matrix` |
+| `form` | `route`, `layers`, `matrix` or `context` (above) |
 | `title`, `caption` | Title and one-sentence caption; also the SVG title and description |
 | `asof` | Date of verification (YYYY-MM-DD); required for a picture of current state |
 | `public_names` | Optional list of exact public product names that look like hosts; review this list in the diff. It does not permit other secret-like values. |
 | Node: `id`, `label`, `sub`, `kind` | Unique ID, reader-facing name, actual name, and one of the seven kinds of the grammar |
 | Node: `key`, `gap`, `outside` | Optional booleans; mark a key step, missing evidence or an outside service |
+| Node: `actor_role` | Role sticker (`person`, `ai`, `automatic`, `system`) on every actor or action step; optional when the node is data or old specs are read. Fill this in from the source before publishing. `lang: ko` uses Korean role words. |
 | Node or link: `verified` | `command` (default), `document` or `assumed`; the last two require the matching words in the label and a gap mark (drawn automatically) |
 
 | Form | Additional fields |
 | --- | --- |
 | `route` | `stations` (nodes), `lines` with `id`, `kind` (exactly one `main`, other lines `branch` or `fallback`), and `stations` in traversal order (at least two on the main route). For a branch or fallback, `from` and `to` are distinct main stations, left to right; list only the intermediate stations in `stations`. Each station belongs to one list. Optional line `label`, `verified`, `gap`; the main route's label sits on the segment leaving its first branch junction, or its first segment when there is no branch. The shared endpoints and lines establish the order; station numbers identify stops, not distance. |
 | `layers` | `layers` with `id`, `label`, `sub` in top-to-bottom order; `nodes` with the common fields plus `layer`, `role` (one line), optional `chips` (short strings); `links` with `from`, `to`, `kind` (`main`, `aux`, `write`, `read`), optional `gate` (short label), `label`, `verified`; each crossing requires a unique positive integer `n` and a `note`, only crossings may have these. |
-| `matrix` | `groups` with `title` and `rows`; each row has `writers`, `item` (node, kind `doc` or `store`), and `readers`. Each writer or reader is a name string or `{ "label": "...", "gap": true }`. Optional `counts`: entries `{ "label": group title, "n": row count }`; the script checks the count against the group and draws it from the rows. |
+| `matrix` | `groups` with `title` and `rows`; each row has `writers`, `item` (node, kind `doc` or `store`), and `readers`. Each known writer or reader is `{ "label": "...", "actor_role": "automatic" }` (use its actual role); an unknown one is `{ "label": "...", "gap": true }`. Older name strings are still read; add the role before publishing. Optional `counts`: entries `{ "label": group title, "n": row count }`; the script checks the count against the group and draws it from the rows. |
 
-Examples from one invented search pipeline (using the names in the grammar's worked example):
+Examples from one invented search pipeline:
 [route-request.json](../assets/route-request.json), [layers-runtime.json](../assets/layers-runtime.json), [matrix-files.json](../assets/matrix-files.json).
 
 Resolve the script in the skill, not the working folder. Use absolute paths and prefer an argument array with each path passed separately, without shell interpolation. In a POSIX shell or PowerShell, single-quote every path and encode an embedded single quote as `'\''` (in PowerShell as `''`); if unsure of the encoding, do not run the command. Put options before `--`, which ends option parsing for the spec path. This applies to the script, spec and output paths alike.
@@ -56,9 +79,11 @@ Resolve the script in the skill, not the working folder. Use absolute paths and 
 
 `python3 '<absolute skill directory>/scripts/form-figure.py' -o '<out.svg>' -- '<spec.json>'`
 
+For a context spec, `--steps -o '<out.svg>'` writes one numbered SVG per directed exchange plus the complete recap; `--step N -o '<out.svg>'` writes just that 1-based frame. With neither flag it writes the complete map.
+
 Before writing, the SVG generators reject symbolic links and reparse points in the output path, including directory components and derived numbered names. Use a verified, non-linked output directory; do not blindly follow an unexpected link. They write each SVG to an exclusive temporary sibling, then replace its destination without opening that destination for writing, and remove the temporary file. A series can still be incomplete on a write error.
 
-## 5. Checks
+## 6. Checks
 
 The script needs Python 3.8 or later, uses only the standard library, sends nothing and writes only the requested SVG. The check is read-only. Exit codes: 0 without errors (warnings may remain), 1 errors, 2 unreadable spec or output failure. Fix errors and account for warnings before drawing.
 
@@ -76,13 +101,14 @@ The script needs Python 3.8 or later, uses only the standard library, sends noth
 | T10 | error | Two text boxes overlap |
 | T11 | error | A link segment crosses a text box |
 | T12 | warn | A state figure (a stack or matrix) has no verification date |
+| T13 | error | Diagonal, crossing or overlapping connector segments, or a link through an unrelated box; use separated routing or split |
 
 The width checks estimate glyph widths, with 5% tolerance, not a particular installed font. The host check looks for a small list of top-level domains so ordinary file names such as settings.json are not mistaken for hosts; this is not a complete secret scanner. A long identifier can resemble a token, and a qualified code name made of hexadecimal letters can resemble an IPv6 address. Do not exempt token-like or address-like values; display an unambiguous shorter name and keep the full name in the source beside the diagram. Review the actual contents, including any public names, before sharing. Lint cannot establish the truth, whether the form answers the question, whether the right detail was left out, or how an unfamiliar font renders.
 
-## 6. Before drawing, after drawing
+## 7. Before drawing, after drawing
 
 Before drawing, state the form, what it will include and what it will leave out in one line. After drawing, ask whether one node can go, two can become one, a line can go, or a label can go without losing the answer. Would the arrangement still tell the story without the words?
 
-Render the SVG as a PNG and look: no link over text, legible link labels, all marks visible, group labels in the right place, and nothing escaping its group. Say what was and was not checked.
+Run `diagram-check.py --require-check` on each actual SVG. Render it as a PNG and look: no curve or diagonal connector; no line-line, line-box or line-text crossings; each label close to and above its arrow; readable role stickers and marks; correct group labels and no clipped contents. For a context series, confirm the fixed row positions, exactly one active arrow per focus frame and all arrows in the recap. Report render evidence, not just the JSON lint.
 
 Not yet included: wiring diagram, floor plan, before-and-after transition, decision ledger, reachability matrix, diagnostic matrix, verification scoreboard, process chart, genealogy, timetable, tournament bracket, floor directory and seating plan. Add a form when a real diagram needs it.

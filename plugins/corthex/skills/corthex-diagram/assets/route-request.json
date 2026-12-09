@@ -7,51 +7,59 @@
       "id": "question",
       "label": "Question",
       "sub": "query",
-      "kind": "term"
+      "kind": "term",
+      "actor_role": "person"
     },
     {
       "id": "embed",
       "label": "Embed question",
       "sub": "embed()",
-      "kind": "proc"
+      "kind": "proc",
+      "actor_role": "ai"
     },
     {
       "id": "similarity",
       "label": "Cosine similarity",
       "sub": "vector index",
-      "kind": "proc"
+      "kind": "proc",
+      "actor_role": "automatic"
     },
     {
       "id": "hint",
       "label": "Names a page?",
       "sub": "page hint",
-      "kind": "decide"
+      "kind": "decide",
+      "actor_role": "automatic"
     },
     {
       "id": "merge",
       "label": "Merge (assumed)",
       "sub": "merge()",
       "kind": "proc",
-      "verified": "assumed"
+      "verified": "assumed",
+      "actor_role": "automatic"
     },
     {
       "id": "top",
       "label": "Pick top 4",
       "sub": "top-k",
       "kind": "proc",
-      "key": true
+      "key": true,
+      "actor_role": "automatic"
     },
     {
       "id": "answer",
       "label": "Answer",
       "sub": "model output",
-      "kind": "term"
+      "kind": "term",
+      "actor_role": "system"
     },
     {
       "id": "expand",
       "label": "Expand graph",
       "sub": "page graph",
-      "kind": "proc"
+      "kind": "proc",
+      "actor_role": "automatic"
     }
   ],
   "lines": [

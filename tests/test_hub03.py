@@ -125,7 +125,7 @@ class Snapshot03Test(SourcesFixture):
 
     def test_one_picture_per_flow_screen_and_page_with_the_files_whole_text(self):
         snapshot = self.make()
-        self.assertEqual((snapshot["schema"], snapshot["generator"]), (NEW, "corthex-nexus 0.7.0"))
+        self.assertEqual((snapshot["schema"], snapshot["generator"]), (NEW, "corthex-nexus 0.8.1"))
         self.assertEqual(self.keys(snapshot), self.EXPECTED)
         for picture in self.texts(snapshot):
             with self.subTest(key=picture["key"]):
@@ -149,6 +149,20 @@ class Snapshot03Test(SourcesFixture):
         self.assertEqual([p["stage"] for p in snapshot["pictures"]], ["01-domain", "05-erd", "07-sitemap"])
         self.assertEqual(snapshot, dict(self.snapshot(), generated_at=snapshot["generated_at"]))
         self.assertFalse(self.found(snapshot, "mockup-page-missing"))
+
+    def test_legacy_custom_pol_prefix_keeps_its_picture_kind(self):
+        # Without a policy source/config POL was available for a different kind.
+        settings = self.repo / ".corthex/project.json"
+        data = json.loads(settings.read_text(encoding="utf8"))
+        data["ids"] = {"flow": "POL"}
+        self.write(settings, data)
+        source = self.repo / "docs/03-user-flow/POL-003.md"
+        self.write(source, FLOW.format(n="003", title="Legacy flow").replace("FL-003", "POL-003"))
+        self.head = self.commit("legacy custom flow prefix")
+        self.git("update-ref", "refs/remotes/origin/main", self.head)
+        snapshot = self.make()
+        self.assertEqual(snapshot["ids"]["POL"], "flow")
+        self.assertIn(("03-user-flow", "docs/03-user-flow/POL-003.md"), self.keys(snapshot))
 
     def test_the_text_comes_from_the_fetched_default_commit(self):
         self.write(self.repo / "docs/03-user-flow/FL-001-sign-up.md", FLOW.format(n="001", title="Uncommitted"))
@@ -773,17 +787,17 @@ class ProductTreeTest(unittest.TestCase):
 
 
 class VersionsTest(unittest.TestCase):
-    """TASK-430 (SPEC-014): every version field of the hub plugin at 0.7.0."""
+    """TASK-430 (SPEC-014): every version field of the hub plugin at 0.8.1."""
 
     def test_the_hub_and_its_client_say_0_6_0(self):
-        self.assertEqual(hub.VERSION, "0.7.0")
+        self.assertEqual(hub.VERSION, "0.8.1")
         client = hub.companion("transport").Client("http://127.0.0.1:1", {})
-        self.assertEqual(client.version, "0.7.0")
+        self.assertEqual(client.version, "0.8.1")
         root = SCRIPT.parents[3]
         for manifest in ("plugin.json", ".claude-plugin/plugin.json"):
             with self.subTest(manifest=manifest):
-                self.assertEqual(json.loads((root / manifest).read_text(encoding="utf8"))["version"], "0.7.0")
-        self.assertIn('\n  version: "0.7.0"\n', (SCRIPT.parents[1] / "SKILL.md").read_text(encoding="utf8"))
+                self.assertEqual(json.loads((root / manifest).read_text(encoding="utf8"))["version"], "0.8.1")
+        self.assertIn('\n  version: "0.8.1"\n', (SCRIPT.parents[1] / "SKILL.md").read_text(encoding="utf8"))
 
 
 if __name__ == "__main__":

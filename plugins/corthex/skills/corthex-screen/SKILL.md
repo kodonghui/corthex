@@ -4,7 +4,7 @@ description: CORTHEX stages 07 to 09, screens. Use when building or changing a s
 license: Apache-2.0
 metadata:
   author: kodonghui
-  version: "0.23.2"
+  version: "0.25.2"
 ---
 
 # Screens
