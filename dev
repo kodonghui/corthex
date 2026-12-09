@@ -31,13 +31,19 @@ digest=$(cd "$ROOT" && { sha256sum Dockerfile.dev; for f in docker/dev-setup.sh 
 SEOUL_DEV_IMAGE=seoul-dev/$repo:$digest
 export SEOUL_DEV_WORKTREE SEOUL_DEV_GIT_COMMON SEOUL_DEV_IMAGE
 state=${XDG_STATE_HOME:-$HOME/.local/state}/seoul-dev
+case "$state" in /*) ;; *) echo 'seoul-dev: state path must be absolute' >&2; exit 1;; esac
+state=$(realpath -m -- "$state")
+case "$state/" in "$ROOT/"*) echo 'seoul-dev: state path must be outside the worktree' >&2; exit 1;; esac
 network_state=$HOME/.local/state/seoul-dev
 mkdir -p "$state" "$network_state"
 log=$state/$project.log
 action=${1:-help}; [ "$#" -eq 0 ] || shift
 host_override=
 case "$action" in
-  up|setup|run) host_override=$(python3 -I "$ROOT/dev-host-mounts" "$ROOT" "$project") ;;
+  up|setup|run|down)
+    exec 9>"$state/$project.lock"
+    flock -w 900 9 || { echo "seoul-dev: project lock timed out (log: $log)" >&2; exit 1; }
+    ;;
 esac
 select_network() {
     SEOUL_DEV_SUBNET=$(python3 -I "$ROOT/dev-network" "$project") || return
@@ -109,15 +115,19 @@ up() {
     if [ "$build_needed" -eq 1 ]; then
         dc build dev >>"$log" 2>&1 || { tail -n 20 "$log" >&2; return 1; }
     fi
+    python3 -I "$ROOT/dev-mount-guard" stop "$ROOT" "$project" || return 1
+    host_override=$(python3 -I "$ROOT/dev-host-mounts" "$ROOT" "$project") || return 1
     result=0
     network_dc create --no-build --pull never dev >>"$log" 2>&1 || result=$?
     [ "$result" -ne 3 ] || return 0
     [ "$result" -eq 0 ] || { tail -n 20 "$log" >&2; return "$result"; }
+    if ! python3 -I "$ROOT/dev-mount-guard" verify "$ROOT" "$project" "$host_override"; then
+        dc rm -s -f dev >>"$log" 2>&1 || echo 'seoul-dev: failed to remove unverified container' >&2
+        return 1
+    fi
     dc up -d --wait --no-build --pull never dev >>"$log" 2>&1 || { tail -n 20 "$log" >&2; return 1; }
 }
 setup() {
-    exec 9>"$state/$project.lock"
-    flock -w 900 9 || { echo "seoul-dev: setup timed out (log: $log)" >&2; return 1; }
     up
     if [ -f "$ROOT/docker/dev-setup.sh" ]; then
       container=$(dc ps -q dev) || return 1
@@ -128,14 +138,10 @@ setup() {
         printf '%s\n' "$container" >"$ready"
       fi
     fi
-    flock -u 9
 }
 down() {
-    exec 9>"$state/$project.lock"
-    flock -w 900 9 || { echo 'seoul-dev: shutdown timed out' >&2; return 1; }
-    network_dc --profile db down || { flock -u 9; return 1; }
+    network_dc --profile db down || return 1
     rm -f -- "$state/$project-"*.ready
-    flock -u 9
 }
 case "$action" in
   up) up ;;

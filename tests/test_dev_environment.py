@@ -1,5 +1,6 @@
 """Exercise the workspace launcher without touching a Docker daemon."""
 import json
+import hashlib
 import os
 from pathlib import Path
 import shutil
@@ -18,16 +19,138 @@ except ImportError:
 ROOT = Path(__file__).resolve().parent.parent
 
 
+def copy_launcher(checkout):
+    for name in ("dev", "dev-network", "dev-host-mounts", "dev-mount-guard",
+                 "Dockerfile.dev", "compose.dev.yaml"):
+        shutil.copy2(str(ROOT / name), str(checkout / name))
+    # These launcher tests fake Docker; mount inspection has separate tests.
+    (checkout / "dev-mount-guard").write_text("import sys\nsys.exit(0)\n", encoding="utf-8")
+
+
 @unittest.skipUnless(fcntl and sys.platform.startswith("linux") and shutil.which("flock"),
                      "requires Linux flock")
 class DevNetworkLockTest(unittest.TestCase):
+    def test_state_inside_workspace_is_rejected(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            checkout = root / "checkout"
+            checkout.mkdir()
+            copy_launcher(checkout)
+            subprocess.run(["git", "init", "-q", str(checkout)], check=True)
+            env = os.environ.copy()
+            env.update(HOME=str(root), XDG_STATE_HOME=str(checkout / "state"), PATH=os.defpath)
+            result = subprocess.run([str(checkout / "dev"), "status"], cwd=str(checkout), env=env,
+                                    stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=30)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn(b"state path must be outside the worktree", result.stderr)
+            self.assertFalse((checkout / "state").exists())
+
+    def test_mount_swap_is_blocked_before_container_start(self):
+        for force_swap in (False, True):
+            with self.subTest(force_swap=force_swap), tempfile.TemporaryDirectory() as temp:
+                root = Path(temp)
+                checkout = root / "checkout"
+                checkout.mkdir()
+                copy_launcher(checkout)
+                shutil.copy2(str(ROOT / "dev-mount-guard"), str(checkout / "dev-mount-guard"))
+                subprocess.run(["git", "init", "-q", str(checkout)], check=True)
+                (checkout / ".vscode").mkdir()
+                (root / "outside").mkdir()
+                bin_dir = root / "bin"
+                bin_dir.mkdir()
+                docker = bin_dir / "docker"
+                docker.write_text('''#!/usr/bin/env -S python3 -I
+import json, os, pathlib, sys
+args = sys.argv[1:]
+home = pathlib.Path(os.environ['HOME'])
+work = pathlib.Path(os.environ['FAKE_WORK'])
+project = os.environ['FAKE_PROJECT']
+def mark(name): (home / name).touch()
+def swap():
+    path = work / '.vscode'
+    if path.is_dir() and not path.is_symlink():
+        path.rename(work / '.vscode-original')
+        path.symlink_to(home / 'outside', target_is_directory=True)
+        mark('swapped')
+if args[:2] == ['info', '--format']:
+    print('["name=rootless"]')
+elif args[:2] == ['image', 'inspect']:
+    pass
+elif args[:2] == ['network', 'inspect']:
+    sys.exit(1)
+elif args[:2] == ['network', 'ls']:
+    if not (home / 'stopped').exists(): swap()
+elif args[:2] == ['ps', '-q']:
+    if not (home / 'stopped').exists(): print('old')
+elif args[:2] == ['ps', '-aq']:
+    if (home / 'created').exists(): print('new')
+elif args and args[0] == 'top':
+    print('PID COMMAND'); print('123 sleep infinity')
+elif args and args[0] == 'stop':
+    mark('stopped')
+elif args and args[0] == 'inspect':
+    new = args[1] == 'new'
+    mounts = [{'Type': 'bind', 'Source': str(work), 'Destination': str(work), 'RW': True}]
+    if new:
+        override = home / '.local/state/seoul-dev/mounts' / (project + '.json')
+        for item in json.loads(override.read_text())['services']['dev']['volumes']:
+            mounts.append({'Type': 'bind', 'Source': item['source'],
+                           'Destination': item['target'], 'RW': False})
+    labels = {'com.corthex.seoul-dev': '1', 'com.corthex.worktree': str(work),
+              'com.docker.compose.project': project, 'com.docker.compose.service': 'dev'}
+    print(json.dumps([{'Id': args[1], 'Mounts': mounts, 'Config': {'Labels': labels},
+                       'State': {'Running': not new and not (home / 'stopped').exists()}}]))
+elif args and args[0] == 'compose':
+    if 'create' in args:
+        if os.environ.get('FORCE_SWAP') == '1': swap()
+        mark('created')
+    elif 'up' in args: mark('started')
+    elif 'rm' in args: mark('removed')
+''', encoding="utf-8")
+                docker.chmod(0o755)
+                ip = bin_dir / "ip"
+                ip.write_text("#!/bin/sh\nprintf '[]\\n'\n", encoding="utf-8")
+                ip.chmod(0o755)
+                pathhash = hashlib.sha256(str(checkout).encode()).hexdigest()[:8]
+                env = os.environ.copy()
+                env.update(HOME=str(root), PATH=str(bin_dir) + os.pathsep + os.defpath,
+                           FAKE_WORK=str(checkout), FAKE_PROJECT="checkout-checkout-" + pathhash,
+                           FORCE_SWAP="1" if force_swap else "0")
+                env.pop("XDG_STATE_HOME", None)
+                result = subprocess.run([str(checkout / "dev"), "up"], cwd=str(checkout), env=env,
+                                        stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=30)
+                self.assertTrue((root / "stopped").exists(), result.stderr)
+                if force_swap:
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertTrue((root / "swapped").exists())
+                    self.assertTrue((root / "removed").exists())
+                    self.assertFalse((root / "started").exists())
+                else:
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertFalse((root / "swapped").exists())
+                    self.assertTrue((root / "started").exists())
+
+    def test_host_mount_override_uses_xdg_state_home(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            checkout = root / "checkout"
+            checkout.mkdir()
+            env = os.environ.copy()
+            env.update(HOME=str(root / "home"), XDG_STATE_HOME=str(root / "xdg"))
+            result = subprocess.run([sys.executable, "-I", str(ROOT / "dev-host-mounts"),
+                                     str(checkout), "test-project"], env=env,
+                                    stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                    timeout=30, check=True, universal_newlines=True)
+            override = Path(result.stdout.strip())
+            self.assertEqual(override, root / "xdg/seoul-dev/mounts/test-project.json")
+            self.assertTrue(override.is_file())
+
     def test_existing_host_settings_get_a_read_only_override_without_creating_them(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             checkout = root / "checkout"
             checkout.mkdir()
-            for name in ("dev", "dev-network", "dev-host-mounts", "Dockerfile.dev", "compose.dev.yaml"):
-                shutil.copy2(str(ROOT / name), str(checkout / name))
+            copy_launcher(checkout)
             subprocess.run(["git", "init", "-q", str(checkout)], check=True)
             bin_dir = root / "bin"
             bin_dir.mkdir()
@@ -100,8 +223,7 @@ class DevNetworkLockTest(unittest.TestCase):
             root = Path(temp)
             checkout = root / "checkout"
             checkout.mkdir()
-            for name in ("dev", "dev-network", "dev-host-mounts", "Dockerfile.dev", "compose.dev.yaml"):
-                shutil.copy2(str(ROOT / name), str(checkout / name))
+            copy_launcher(checkout)
             subprocess.run(["git", "init", "-q", str(checkout)], check=True)
             setup_dir = checkout / "docker"
             setup_dir.mkdir()
@@ -137,8 +259,7 @@ class DevNetworkLockTest(unittest.TestCase):
             root = Path(temp)
             checkout = root / "checkout"
             checkout.mkdir()
-            for name in ("dev", "dev-network", "dev-host-mounts", "Dockerfile.dev", "compose.dev.yaml"):
-                shutil.copy2(str(ROOT / name), str(checkout / name))
+            copy_launcher(checkout)
             subprocess.run(["git", "init", "-q", str(checkout)], check=True)
             bin_dir = root / "bin"
             bin_dir.mkdir()
@@ -155,7 +276,6 @@ class DevNetworkLockTest(unittest.TestCase):
             env.pop("XDG_STATE_HOME", None)
             state = root / ".local/state/seoul-dev"
             state.mkdir(parents=True)
-            import hashlib
             pathhash = hashlib.sha256(str(checkout).encode()).hexdigest()[:8]
             marker = state / ("checkout-checkout-" + pathhash + "-digest.ready")
             marker.touch()
@@ -174,8 +294,7 @@ class DevNetworkLockTest(unittest.TestCase):
             root = Path(temp)
             checkout = root / "checkout"
             checkout.mkdir()
-            for name in ("dev", "dev-network", "dev-host-mounts", "Dockerfile.dev", "compose.dev.yaml"):
-                shutil.copy2(str(ROOT / name), str(checkout / name))
+            copy_launcher(checkout)
             subprocess.run(["git", "init", "-q", str(checkout)], check=True)
             marker = root / "injected"
             bait = checkout / "json.py"
@@ -206,6 +325,9 @@ class DevNetworkLockTest(unittest.TestCase):
             subprocess.run([str(checkout / "dev-host-mounts"), str(checkout), "checkout"],
                            cwd=str(checkout), env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                            timeout=30, check=True)
+            subprocess.run([str(ROOT / "dev-mount-guard"), "stop", str(checkout), "checkout"],
+                           cwd=str(checkout), env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                           timeout=30, check=True)
             self.assertFalse(marker.exists())
 
     def test_run_uses_the_physical_workspace_and_rejects_outside(self):
@@ -213,8 +335,7 @@ class DevNetworkLockTest(unittest.TestCase):
             root = Path(temp)
             checkout = root / "checkout"
             checkout.mkdir()
-            for name in ("dev", "dev-network", "dev-host-mounts", "Dockerfile.dev", "compose.dev.yaml"):
-                shutil.copy2(str(ROOT / name), str(checkout / name))
+            copy_launcher(checkout)
             subprocess.run(["git", "init", "-q", str(checkout)], check=True)
             bin_dir = root / "bin"
             bin_dir.mkdir()
@@ -249,8 +370,7 @@ class DevNetworkLockTest(unittest.TestCase):
             root = Path(temp)
             checkout = root / "checkout"
             checkout.mkdir()
-            for name in ("dev", "dev-network", "dev-host-mounts", "Dockerfile.dev", "compose.dev.yaml"):
-                shutil.copy2(str(ROOT / name), str(checkout / name))
+            copy_launcher(checkout)
             subprocess.run(["git", "init", "-q", str(checkout)], check=True)
             bin_dir = root / "bin"
             bin_dir.mkdir()
@@ -275,8 +395,7 @@ class DevNetworkLockTest(unittest.TestCase):
             root = Path(temp)
             checkout = root / "checkout"
             checkout.mkdir()
-            for name in ("dev", "dev-network", "dev-host-mounts", "Dockerfile.dev", "compose.dev.yaml"):
-                shutil.copy2(str(ROOT / name), str(checkout / name))
+            copy_launcher(checkout)
             subprocess.run(["git", "init", "-q", str(checkout)], check=True)
             bin_dir = root / "bin"
             bin_dir.mkdir()
