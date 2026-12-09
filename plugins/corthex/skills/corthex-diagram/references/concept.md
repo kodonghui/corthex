@@ -4,6 +4,8 @@ A concept figure shows how something works inside: a search index, a data struct
 
 Use the flowchart grammar in [grammar.md](grammar.md) for pipelines and the flow of data, and a concept figure for the mechanism inside one box.
 
+Separate plotted geometry from schematic connectors. A measured point-to-point distance or a link drawn at its actual coordinates is geometric data; bending it to suggest a different distance would be false. For schematics of data structures, layers and stages (where positions are representational), use horizontal and vertical connectors, no curves, diagonals or crossings, role stickers for actors/actions, and above-line labels. Split a cluttered geometric plot into detail views rather than masking its points or text. For a narrated system map, choose the fixed context/focus form instead of a point-space plot.
+
 ## 1. Which figure
 
 | The reader asks | Figure | How |
@@ -127,7 +129,7 @@ It does not check that the algorithm is right, that a label stays clear of every
 ## 5. Check
 
 1. Run the script with `--check`. Fix every error, and fix each warning or say why it stays.
-2. Render every frame and look at it at the size it will be shown: labels on lines, a crowded corner, a node hidden under the star. Move nodes in the spec to fix it, and keep the new positions in every frame.
+2. Render every frame and look at it at the size it will be shown: no connector curves, diagonal routes or crossings in a schematic, no line over text, no crowded corner or node hidden under the star. Run the rendered SVG check for schematic connectors; for plots with real geometric lines explicitly check the measured geometry and labels without claiming an orthogonal-route pass. Move schematic nodes in the spec to fix it, and keep the new positions in every frame.
 3. Compare each frame's states with the run of the algorithm.
 4. Say what you looked at and what you did not.
 

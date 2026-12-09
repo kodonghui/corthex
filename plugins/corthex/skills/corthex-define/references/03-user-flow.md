@@ -39,11 +39,16 @@ The Mermaid file is the flow, and every view shows the same code. Draw it in the
 Serves: REQ-001, REQ-002
 
 ```mermaid
+---
+config:
+  flowchart:
+    curve: step
+---
 flowchart TD
-  A[Open cart] e1@--> B[Confirm address<br/>REQ-004]
-  B e2@--> C{Payment succeeds?}
-  C e3@-->|yes| D[Show confirmation<br/>REQ-001]
-  C e4@-->|no| E[Cancel order and explain<br/>REQ-002]
+  A["Open cart<br/><span style='background-color:rgb(45,91,211);color:rgb(255,255,255) !important;'>Person</span>"] e1@--> B["Confirm address<br/>REQ-004<br/><span style='background-color:rgb(45,91,211);color:rgb(255,255,255) !important;'>Person</span>"]
+  B e2@--> C{"Payment succeeds?<br/><span style='background-color:rgb(94,99,107);color:rgb(255,255,255) !important;'>System</span>"}
+  C e3@-->|yes| D["Show confirmation<br/>REQ-001<br/><span style='background-color:rgb(94,99,107);color:rgb(255,255,255) !important;'>Automatic</span>"]
+  C e4@-->|no| E["Cancel order and explain<br/>REQ-002<br/><span style='background-color:rgb(94,99,107);color:rgb(255,255,255) !important;'>Automatic</span>"]
   D e5@--> F([End])
   E e6@--> F
   %% legend: below

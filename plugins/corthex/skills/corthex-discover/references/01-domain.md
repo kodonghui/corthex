@@ -204,11 +204,16 @@ Purpose: take and refund payments through the payment provider.
 | CTX-002 | Payment provider | call (sync) | anticorruption layer | Take or refund a payment | order number, amount |
 
 ```mermaid
+---
+config:
+  flowchart:
+    curve: step
+---
 flowchart LR
   %% grammar: structure
   ordering["CTX-001 Ordering"]
   payment["CTX-002 Payment"]
-  provider["Payment provider (external)"]
+  provider["Payment provider (external)<br/><span style='background-color:rgb(94,99,107);color:rgb(255,255,255) !important;'>System</span>"]
   ordering -->|"order number, amount"| payment
   payment -.->|"Payment failed"| ordering
   payment -->|"order number, amount (anticorruption layer)"| provider

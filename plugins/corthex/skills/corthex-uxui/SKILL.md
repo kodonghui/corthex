@@ -4,7 +4,7 @@ description: "Use when designing or reworking web/app screens, dashboards, landi
 license: Apache-2.0
 metadata:
   author: kodonghui
-  version: "0.25.0"
+  version: "0.25.1"
 ---
 
 # Screens and UI motion
@@ -20,7 +20,7 @@ Turn feeling words, such as "clean" or "make it pop", into the **names and numbe
 | Use it | Do not use it |
 | --- | --- |
 | Making or reworking web or app screens, dashboards, landing pages and mockups | Code unrelated to screens: servers, data, builds |
-| Setting the time and curve of UI motion: buttons, menus, modals | Diagrams inside a document, such as Mermaid; use `corthex-diagram` |
+| Setting the time and curve of UI motion: buttons, menus, modals | Connector diagrams in documents or slides; use the checked straight/right-angle figures from `corthex-diagram` |
 | Implementing and checking the screens of an approved interactive HTML deck | Video or MP4 production: use `corthex-video`; presentation story, slide content and format selection: use `corthex-present` |
 | Requests that come as "something like this", a reference link or capture, or vague design words | |
 

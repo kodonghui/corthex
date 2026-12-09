@@ -342,16 +342,25 @@ class SpecTest(unittest.TestCase):
         data["steps"][0]["flows"][0]["labels"] = [""]
         self.assertEqual(figure.evaluate(data)[1].states[0]["moves"][0][-1], "general")
 
-    def test_diagonal_arrow_ends_near_actual_diamond_and_stadium_outline(self):
+    def test_orthogonal_arrow_ends_near_actual_diamond_and_stadium_outline(self):
         a, b = (0, 0, 90, 50), (200, 100, 320, 160)
-        ax, ay = figure.center(a)
-        bx, by = figure.center(b)
-        length = math.hypot(bx-ax, by-ay)
-        dx, dy = (bx-ax)/length, (by-ay)/length
         for kind in ("decide", "term"):
-            _, q = figure.connection(a, b, b_kind=kind)
+            points=figure.connection(a,b,b_kind=kind)
+            self.assertTrue(all(p[0]==q[0] or p[1]==q[1] for p,q in zip(points,points[1:])))
+            p,q=points[-2:]
+            length=math.hypot(q[0]-p[0],q[1]-p[1])
+            dx,dy=(q[0]-p[0])/length,(q[1]-p[1])/length
             self.assertFalse(figure.contains_outline(b, kind, q[0]+dx*3, q[1]+dy*3))
             self.assertTrue(figure.contains_outline(b, kind, q[0]+dx*5, q[1]+dy*5))
+
+    def test_worked_example_all_svg_frames_pass_route_lint(self):
+        from test_diagram import diagram_check
+        findings,model=figure.evaluate(example())
+        self.assertEqual(findings,[])
+        for i in range(len(model.steps)):
+            found,_,_,complete=diagram_check.svg_check(figure.serialize(figure.frame(model,i)))
+            self.assertTrue(complete)
+            self.assertEqual(found,[])
 
 
 class SvgTest(unittest.TestCase):
