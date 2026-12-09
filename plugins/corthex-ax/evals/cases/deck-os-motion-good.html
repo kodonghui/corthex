@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><title>deck</title>
+<style>
+[data-step]{opacity:0;translate:0 24px;transition:opacity .7s cubic-bezier(.2,.7,.2,1),translate .7s cubic-bezier(.2,.7,.2,1)}
+[data-step].in{opacity:1;translate:0 0}
+@media (prefers-reduced-motion: reduce){ [data-step],[data-step].in{translate:none} }
+</style></head>
+<body>
+<section class="slide" aria-label="문제의식"><h2>문제의식</h2><p data-step="1">같은 값을 여섯 번</p></section>
+<script>
+let autoOn = true, k = 0;
+function readSession(key){ try { return sessionStorage.getItem(key); } catch (e) { return null; } }
+document.addEventListener('keydown', e => {
+  const lower = e.key.toLowerCase();
+  if (lower === 'm') { autoOn = !autoOn; return; }
+  if (e.key === 'ArrowRight') { k++; }
+});
+</script>
+</body></html>

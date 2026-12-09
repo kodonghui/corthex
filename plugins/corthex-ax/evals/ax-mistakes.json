@@ -1,0 +1,38 @@
+{
+  "description": "Recurrence checks for mistakes made in the first AX engagement (December 2026). Each case is run through corthex-ax's ax_lint.py; a bad case must raise the named rule and a good case must raise nothing.",
+  "lint": "skills/corthex-ax/scripts/ax_lint.py",
+  "cases": [
+    {
+      "id": "client-plan",
+      "incident": "A rollout slide (first month, one person per team, weekly schedule, criteria) stated plans the client never stated; the user caught it on 12/10 at 01:14 and the slide was deleted.",
+      "kind": "slide-spec",
+      "bad": "cases/client-plan-bad.md",
+      "good": "cases/client-plan-good.md",
+      "rule": "client-plan"
+    },
+    {
+      "id": "this-stage-only",
+      "incident": "The stage-1 delivery mail carried a warranty paragraph and next-stage conditions; the user said on 12/10 at 03:10 to leave such things out of the mail.",
+      "kind": "delivery-mail",
+      "bad": "cases/delivery-mail-bad.md",
+      "good": "cases/delivery-mail-good.md",
+      "rule": "this-stage-only"
+    },
+    {
+      "id": "os-motion",
+      "incident": "The deck showed every slide whole on the presenting computer, whose OS animations were off, because the build followed prefers-reduced-motion; fixed on 12/10 after 03:11 so that only movement is dropped.",
+      "kind": "deck",
+      "bad": "cases/deck-os-motion-bad.html",
+      "good": "cases/deck-os-motion-good.html",
+      "rule": "os-motion"
+    },
+    {
+      "id": "open-first",
+      "incident": "Asked where things stood (12/10 00:57), the coordinator repeated the last report without opening anything; at 03:04 finished work was reported as unfinished.",
+      "kind": "status",
+      "bad": "cases/status-unchecked-bad.md",
+      "good": "cases/status-checked-good.md",
+      "rule": "open-first"
+    }
+  ]
+}
