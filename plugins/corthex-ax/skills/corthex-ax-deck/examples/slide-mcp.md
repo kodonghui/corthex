@@ -1,6 +1,6 @@
-# 예: MCP 장 (첫 사례 화면 9장, 익명화)
+# Example: the MCP slide (example engagement, screen 9, anonymized)
 
-고객 임원의 9/4 미팅, 9/6 메일, 9/8 채팅에서 "Claude·Google Workspace·MCP 연결과 처음 권한을 한 장으로", "아는 기술은 거창하게 말고 실제로 도움 되게"라는 요청이 나와 9/10에 새로 넣은 장이다. 고객사 이름은 "우리 회사"로 바꿨다.
+The example customer asked how the app reaches its tools and who approves access.
 
 ### 9장 · MCP — AI가 회사 시스템에 붙는 방법 (새로 넣음, 약 1분 50초)
 

@@ -15,7 +15,8 @@ expected results: any path part named tests, reference-results or evidence, any
 part containing ``for_test_only``/``for-test-only``, and files named
 ``expected-results*`` or ``expected_results*`` in any case. A linked file or
 folder stops the packaging. Reads the zip back and compares every entry's SHA-256
-with its source. Never overwrites a zip.
+with its source; the zip gets its name only after that check passes. Never
+overwrites a zip.
 
 Manifest: writes PACKAGE_FOLDER/MANIFEST.sha256 with one line per file
 (``<sha256>  <relative path>``), leaving out zips under ``zips/``. Never
@@ -28,6 +29,7 @@ import argparse
 import ast
 import hashlib
 import json
+import os
 import re
 import sys
 import zipfile
@@ -163,7 +165,7 @@ def package(folder, out, max_description=200):
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
     target = out / (name + ".zip")
-    if target.exists():
+    if os.path.lexists(str(target)):
         raise PackageError("%s exists; build into a new folder" % target)
     entries = []
     for path in sorted(folder.rglob("*")):
@@ -173,23 +175,53 @@ def package(folder, out, max_description=200):
         if path.is_symlink():
             raise PackageError("%s is a link; copy the file into the skill instead" % path)
         entries.append((path, relative.as_posix()))
-    with zipfile.ZipFile(target, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as archive:
-        for path, arcname in entries:
-            if path.is_file():
-                archive.write(path, arcname)
-            elif path.is_dir() and not any(path.iterdir()):
-                archive.writestr(arcname + "/", b"")
-    with zipfile.ZipFile(target) as archive:
-        if archive.testzip() is not None:
-            raise PackageError("%s failed its CRC check" % target)
-        names = archive.namelist()
-        if {n.split("/")[0] for n in names} != {name} or name + "/SKILL.md" not in names:
-            raise PackageError("%s: the only top-level entry must be %s/ with SKILL.md in it" % (target, name))
-        for path, arcname in entries:
-            if path.is_file() and sha256(archive.read(arcname)) != sha256(path.read_bytes()):
-                raise PackageError("%s: %s differs from its source" % (target, arcname))
+    # Written and checked under a temporary name, so a failed build leaves no zip that looks finished.
+    temp = out / (".%s.zip.partial-%d" % (name, os.getpid()))
+    try:
+        with open(temp, "xb") as handle, \
+                zipfile.ZipFile(handle, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as archive:
+            for path, arcname in entries:
+                if path.is_file():
+                    archive.write(path, arcname)
+                elif path.is_dir() and not any(path.iterdir()):
+                    archive.writestr(arcname + "/", b"")
+        with zipfile.ZipFile(temp) as archive:
+            if archive.testzip() is not None:
+                raise PackageError("%s failed its CRC check" % target)
+            names = archive.namelist()
+            if {n.split("/")[0] for n in names} != {name} or name + "/SKILL.md" not in names:
+                raise PackageError("%s: the only top-level entry must be %s/ with SKILL.md in it" % (target, name))
+            for path, arcname in entries:
+                if path.is_file() and sha256(archive.read(arcname)) != sha256(path.read_bytes()):
+                    raise PackageError("%s: %s differs from its source" % (target, arcname))
+        _publish(temp, target, PackageError)
+    except BaseException:
+        _remove(temp)
+        raise
     files = sum(1 for p, _ in entries if p.is_file())
     return {"skill": name, "zip": str(target), "files": files, "bytes": target.stat().st_size, "sha256": sha256(target.read_bytes())}
+
+
+def _publish(temp, target, error):
+    """Give a checked file its final name; never replace a file that appeared meanwhile."""
+    try:
+        os.link(str(temp), str(target))
+    except FileExistsError:
+        raise error("%s exists; choose a new folder" % target) from None
+    except (OSError, AttributeError, NotImplementedError):
+        # No hard links here (some file systems): a plain rename after checking.
+        if os.path.lexists(str(target)):
+            raise error("%s exists; choose a new folder" % target) from None
+        os.replace(str(temp), str(target))
+        return
+    os.unlink(str(temp))
+
+
+def _remove(path):
+    try:
+        os.unlink(str(path))
+    except OSError:
+        pass
 
 
 def manifest(folder):

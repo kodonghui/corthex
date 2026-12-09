@@ -12,13 +12,18 @@ one picked with ``--seed``; every address is made under the reserved ``.invalid`
 domain. Refuses to write into an existing folder.
 
 Check: reads every text, JSON, CSV, HTML, Markdown, EML (headers and decoded text
-parts, attachment names), XLSX, DOCX and PPTX file under FOLDER (Office text is
-read from its XML, a paragraph or cell at a time) and reports mail addresses
+parts, attachment names), XLSX, DOCX and PPTX file under FOLDER and reports mail addresses
 outside ``.invalid``, phone numbers outside the ``010-0000-xxxx`` pattern (with
 hyphens, dots, spaces, brackets or none, and ``+82``), and any word from the deny
-list (one per line: the real client's names, staff and products). A file it
-cannot read or does not know is a finding too, so a clean result means every
-file was read. Findings name the rule, the file and the line, never the matched
+list (one per line: the real client's names, staff and products). An Office
+file is read part by part: every XML part, including the file properties
+(author, last editor, company), sheet names, comments, charts and notes, a
+paragraph or cell at a time, plus names and titles kept in attributes and the
+link targets in its relationship parts; an Office file embedded in it is read
+the same way. A file it cannot read or does not know is a finding too, and so is
+any other embedded object, so a clean result means every file was read. Pictures,
+video and sound inside Office files are not text and are not read; look at and
+listen to them in the recording. Findings name the rule, the file and the line, never the matched
 text, so the check does not repeat what it guards. Reads only; nothing is sent
 anywhere.
 
@@ -48,8 +53,16 @@ EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
 PHONE = re.compile(r"(?<![\d+])(?:\+82[-. ]?\(?0?|\(?0)(\d{1,2})\)?[-. ]?(\d{3,4})[-. ]?(\d{4})(?!\d)")
 FAKE_PHONE_PARTS = ("10", "0000")
 TEXT_SUFFIXES = {".json", ".csv", ".txt", ".md", ".html", ".htm", ".xml", ".yaml", ".yml", ".svg"}
-ZIP_SUFFIXES = {".xlsx": ("xl/sharedStrings.xml", "xl/worksheets/"), ".docx": ("word/",), ".pptx": ("ppt/slides/", "ppt/notesSlides/")}
+ZIP_SUFFIXES = (".xlsx", ".docx", ".pptx")
 OFFICE_BLOCKS = {"p", "si", "c", "row", "tc"}
+# Attributes that hold words people wrote: sheet and range names, picture titles and
+# descriptions, comment authors and link targets (mailto addresses among them).
+OFFICE_TEXT_ATTRIBUTES = {"name", "title", "descr", "author", "displayname", "userid", "providerid", "initials",
+                          "tooltip", "target", "location"}
+# Parts that are not text: pictures, video, sound, fonts and printer settings. Any other non-XML part,
+# such as an OLE object or macros, is an embedded object.
+OFFICE_MEDIA = (".png", ".jpg", ".jpeg", ".gif", ".bmp", ".tif", ".tiff", ".emf", ".wmf", ".svg", ".wdp", ".jfif",
+                ".odttf", ".fntdata", ".ttf", ".mp4", ".m4v", ".mov", ".wmv", ".avi", ".mp3", ".m4a", ".wav", ".wma")
 
 
 class SeedError(ValueError):
@@ -108,10 +121,10 @@ def build(spec, seed=0):
 
     people = []
     for index, person in enumerate(spec.get("people", []), 1):
-        side = person.get("side", "ours")
-        domain = {"customer": customer_domain, "supplier": supplier_domain}.get(side, our_domain)
         if not isinstance(person, dict):
             raise SeedError("person %d must be an object" % index)
+        side = person.get("side", "ours")
+        domain = {"customer": customer_domain, "supplier": supplier_domain}.get(side, our_domain)
         role = _text(person.get("role") or "role-%d" % index, "role of person %d" % index)
         name = _text(person.get("name") or virtual_name(), "name of person %d" % index)
         local = person.get("mailbox") or _slug(person.get("role_slug", ""), "contact%d" % index)
@@ -208,8 +221,14 @@ def _office_text(data):
 
     def walk(node):
         tag = node.tag.rsplit("}", 1)[-1]
+        for key, value in node.attrib.items():
+            if key.rsplit("}", 1)[-1].lower() in OFFICE_TEXT_ATTRIBUTES and value.strip():
+                lines.append(value)
         if tag in ("t", "v") and node.text:
             current.append(node.text)
+        elif node.text and node.text.strip():
+            # Text outside runs, such as dc:creator or Company in the file properties.
+            lines.append(node.text.strip())
         for child in node:
             walk(child)
         if tag in OFFICE_BLOCKS and current:
@@ -221,16 +240,30 @@ def _office_text(data):
     return "\n".join(lines)
 
 
-def _zip_texts(data, suffix):
-    """Texts of an Office file's document parts, given its bytes."""
+def _zip_texts(data, suffix, depth=0):
+    """Texts of every XML part of an Office file, given its bytes; embedded Office files too."""
+    texts = []
     try:
         with zipfile.ZipFile(io.BytesIO(data)) as archive:
-            members = [m for m in archive.namelist() if m.endswith(".xml") and m.startswith(ZIP_SUFFIXES[suffix])]
-            if not members:
+            members = [m for m in archive.namelist() if not m.endswith("/")]
+            if not any(m.endswith(".xml") for m in members):
                 raise Unreadable("no document text inside")
-            return [_office_text(archive.read(member)) for member in members]
+            for member in members:
+                lower = member.lower()
+                if lower.endswith((".xml", ".rels")):
+                    texts.append(_office_text(archive.read(member)))
+                elif lower.endswith(".vml"):
+                    # VML drawings are often not well-formed XML; read their text between tags.
+                    raw = archive.read(member).decode("utf-8", "replace")
+                    texts.append("\n".join(t.strip() for t in re.split(r"<[^>]*>", raw) if t.strip()))
+                elif lower.endswith(ZIP_SUFFIXES) and depth < 3:
+                    texts.extend(_zip_texts(archive.read(member), Path(lower).suffix, depth + 1))
+                elif not lower.endswith(OFFICE_MEDIA) and "/printersettings/" not in lower:
+                    raise Unreadable("an embedded object (%s) is not text; check it by hand"
+                                     % (Path(lower).suffix or "no suffix"))
     except (zipfile.BadZipFile, OSError) as error:
         raise Unreadable("not a readable %s file (%s)" % (suffix, type(error).__name__)) from None
+    return texts
 
 
 def _eml_text(data):

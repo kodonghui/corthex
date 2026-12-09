@@ -13,7 +13,9 @@ such as ``01.png`` are keyed by their full file name), or the deck's ``<aside cl
 each capture needs exactly one note of its own, or nothing is written: a key
 used for two captures, a capture matched by two keys, a missing key, an extra
 key and an empty note are errors. A slide without spoken lines is given on
-purpose: ``null`` in JSON, or ``data-silent`` on the deck's section. The result is a
+purpose: ``null`` in JSON, or ``data-silent`` on the deck's section. Notes marked
+``data-missing`` or reading "(spoken lines missing)" are not notes: those slides
+are errors until their lines are written. The result is a
 picture copy: the text is not editable. Refuses to overwrite. Python 3.8+,
 standard library only.
 
@@ -22,6 +24,7 @@ Exit codes: 0 written, 2 error (nothing written).
 
 import argparse
 import json
+import re
 import struct
 import sys
 import zipfile
@@ -266,6 +269,10 @@ def notes_from_json(path, images):
     return result
 
 
+# Same placeholder as deck_check: spec_to_deck writes it where spoken lines are missing.
+MISSING_TEXT = re.compile(r"^\(?\s*spoken lines missing\s*\)?$", re.I)
+
+
 class _DeckNotes(HTMLParser):
     """Speaker notes per ``section.slide``, read with a real HTML parser (any attribute quoting)."""
     BLOCK = {"p", "div", "li", "br", "tr"}
@@ -274,6 +281,7 @@ class _DeckNotes(HTMLParser):
         super().__init__(convert_charrefs=True)
         self.notes = []
         self.silent = []
+        self.missing = []
         self.stack = []
         self.slide_depth = None
         self.notes_depth = None
@@ -294,8 +302,12 @@ class _DeckNotes(HTMLParser):
             values = dict(attrs)
             # Same reading as deck_check and split_script: data-silent="false" is not silent.
             self.silent.append("data-silent" in values and (values.get("data-silent") or "true").lower() != "false")
+            self.missing.append(False)
         elif self.slide_depth is not None and tag == "aside" and "notes" in classes and self.notes_depth is None:
             self.notes_depth = depth
+            # spec_to_deck marks a slide whose lines are not written yet; it is not a note.
+            if "data-missing" in dict(attrs):
+                self.missing[-1] = True
         elif self.notes_depth is not None and tag in self.BLOCK:
             self.notes[-1] += "\n"
 
@@ -325,15 +337,20 @@ def notes_from_deck(path):
     parser.close()
     if not parser.notes:
         raise ExportError("%s has no section.slide elements" % path)
-    result, empty = [], []
-    for number, (note, silent) in enumerate(zip(parser.notes, parser.silent), 1):
+    result, empty, missing = [], [], []
+    for number, (note, silent, marked) in enumerate(zip(parser.notes, parser.silent, parser.missing), 1):
         text = "\n".join(line.strip() for line in note.splitlines() if line.strip())
         if silent:
             result.append(text or None)
+        elif marked or any(MISSING_TEXT.match(line) for line in text.splitlines()):
+            missing.append(str(number))
         elif not text:
             empty.append(str(number))
         else:
             result.append(text)
+    if missing:
+        raise ExportError("slides %s say their spoken lines are missing; write them or mark the slide data-silent"
+                          % ", ".join(missing))
     if empty:
         raise ExportError("slides %s have no notes and are not marked data-silent" % ", ".join(empty))
     return result

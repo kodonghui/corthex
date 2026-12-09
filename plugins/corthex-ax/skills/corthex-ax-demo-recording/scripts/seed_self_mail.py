@@ -170,9 +170,10 @@ class OutboxError(MailError):
 
 
 class SendError(Exception):
-    def __init__(self, sent, refused, reason):
+    def __init__(self, sent, refused, reason, sent_files=()):
         Exception.__init__(self, reason)
         self.sent, self.refused, self.reason = sent, refused, reason
+        self.sent_files = list(sent_files)
 
 
 def read_folder(folder, allowed):
@@ -233,16 +234,18 @@ def read_folder(folder, allowed):
 
 def send(messages, host, port, user, password, transport=None):
     """Send each checked message once. Returns the number sent; raises SendError when the
-    server refuses any recipient or the connection fails, saying how many were sent."""
+    server refuses any recipient or the connection fails (an SMTP error, a timeout, a TLS
+    or network error), saying how many and which files were sent."""
     factory = transport or (smtplib.SMTP_SSL if port == 465 else smtplib.SMTP)
     context = ssl.create_default_context()
-    sent, refused = 0, []
-    if port == 465:
-        server = factory(host, port, context=context, timeout=60)
-    else:
-        server = factory(host, port, timeout=60)
-        server.starttls(context=context)
+    sent, refused, sent_files = 0, [], []
+    server = None
     try:
+        if port == 465:
+            server = factory(host, port, context=context, timeout=60)
+        else:
+            server = factory(host, port, timeout=60)
+            server.starttls(context=context)
         server.login(user, password)
         for path, message, sender, recipients in messages:
             del message["Bcc"]
@@ -252,17 +255,23 @@ def send(messages, host, port, user, password, transport=None):
                 refused.append("%s: all %d recipients refused" % (path.name, len(error.recipients)))
                 continue
             sent += 1
+            sent_files.append(path.name)
             if rejected:
                 refused.append("%s: %d of %d recipients refused" % (path.name, len(rejected), len(recipients)))
-    except smtplib.SMTPException as error:
-        raise SendError(sent, refused, type(error).__name__)
+    except (smtplib.SMTPException, OSError) as error:
+        # A timeout or TLS error is an OSError, not an SMTPException; both stop the run here.
+        raise SendError(sent, refused, type(error).__name__, sent_files) from None
     finally:
-        try:
-            server.quit()
-        except smtplib.SMTPException:
-            pass
+        if server is not None:
+            try:
+                server.quit()
+            except (smtplib.SMTPException, OSError):
+                try:
+                    server.close()
+                except OSError:
+                    pass
     if refused:
-        raise SendError(sent, refused, "the server refused recipients")
+        raise SendError(sent, refused, "the server refused recipients", sent_files)
     return sent
 
 
@@ -321,6 +330,8 @@ def main(argv=None, transport=None):
         return 1
     except SendError as error:
         print("seed_self_mail: sending failed (%s) after %d sent; nothing is sent again" % (error.reason, error.sent), file=sys.stderr)
+        for name in error.sent_files:
+            print("  sent: %s (move it out of the outbox before sending again)" % name, file=sys.stderr)
         for line in error.refused:
             print("  refused: %s" % line, file=sys.stderr)
         return 1

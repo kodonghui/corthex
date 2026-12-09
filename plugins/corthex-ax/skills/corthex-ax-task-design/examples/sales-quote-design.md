@@ -1,6 +1,6 @@
-# 과제 ② 매출 견적서: 네 칸 설계 (첫 사례, 익명화)
+# Example: task ② sales quote in four columns (example engagement, anonymized)
 
-첫 사례(2026-12)의 과제 설계 문서 Ⅴ장을 그대로 옮겼다. 고객사 이름은 "우리 회사", 발표자는 "고객 임원"으로 바꿨고, 숫자와 규칙은 원문 그대로다. 그림은 [pipeline-sales-quote.svg](pipeline-sales-quote.svg)(corthex-diagram 문법, 1920×1080)다.
+This design follows a fictional distributor-to-sales quote workflow.
 
 ## ② 매출 견적서
 

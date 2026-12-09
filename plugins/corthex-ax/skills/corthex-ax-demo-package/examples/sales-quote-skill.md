@@ -1,6 +1,6 @@
-# 예: 견적에서 발주까지 시연 스킬 (첫 사례, 익명화)
+# Example: the quote-to-order demo skill (example engagement, anonymized)
 
-첫 사례(2026-12)의 12장 시연 스킬이다. 고객사 이름은 "우리 회사"로 바꿨고, 새봄은행·한빛IT솔루션은 처음부터 가상 이름이다. 주소는 모두 `.invalid`다.
+The fictional demo uses example company names and .invalid mail addresses.
 
 ## 파일 구성
 

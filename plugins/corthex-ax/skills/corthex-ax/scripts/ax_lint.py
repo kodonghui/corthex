@@ -53,6 +53,7 @@ HIDDEN_BLOCKS = re.compile(r"<script\b.*?</script\b[^>]*>|<style\b.*?</style\b[^
 MANUAL_KEY = re.compile(r"""(?:key\s*===?\s*|lower\s*===?\s*|case\s+)['"]m['"]|['"]KeyM['"]""", re.IGNORECASE)
 EASING = re.compile(r"cubic-bezier\(|ease-out|ease-in-out")
 STORAGE = re.compile(r"localStorage\.(?:getItem|setItem)")
+TRY_BLOCK = re.compile(r"\btry\s*\{|\btry\s*$")
 BANNED_DECK = re.compile(
     r"가상\s*데이터|가짜\s*데이터|목업|예시\s*화면|점을\s*누르면|클릭하세요|해커톤|가상의\s*이야기|mock-?up|click here|fake data",
     re.IGNORECASE,
@@ -203,7 +204,7 @@ def check_deck(lines):
     if not EASING.search(text):
         findings.append((1, "easing", "no easing curve found for reveals"))
     for number, line in enumerate(lines, 1):
-        if STORAGE.search(line) and "try" not in line and "try" not in (lines[number - 2] if number > 1 else ""):
+        if STORAGE.search(line) and not TRY_BLOCK.search(line) and not TRY_BLOCK.search(lines[number - 2] if number > 1 else ""):
             findings.append((number, "storage", "localStorage access outside try/catch"))
     return findings
 

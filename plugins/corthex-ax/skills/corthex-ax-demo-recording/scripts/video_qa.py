@@ -13,7 +13,7 @@ size, the H.264 profile when --profile is given, and the moov box before the
 media data when --faststart is given); a decode of every frame with errors
 fatal; black stretches (blackdetect, none allowed); still stretches of 2 s or
 more (freezedetect, listed for a person to compare with the script); contact
-sheets every 0.5 s when --sheets is given; and for every --mask region, each
+sheets every 0.5 s when --sheets names a new or empty folder; and for every --mask region, each
 frame's darkest pixels: on a light app background, a frame with more than
 --max-dark-pixels pixels darker than --dark-below inside a mask shows text the
 mask should hide. A detector that fails, a mask outside the frame or the
@@ -413,6 +413,9 @@ def main(argv=None):
             raise UsageError("--size takes WIDTHxHEIGHT")
         if args.fps <= 0:
             raise UsageError("--fps must be above 0")
+        if args.sheets and Path(args.sheets).is_dir() and any(Path(args.sheets).iterdir()):
+            raise UsageError("--sheets %s is not empty; give a new or empty folder so old sheets are not mixed in"
+                             % args.sheets)
         target = Path(args.target)
         files = sorted(p for p in target.iterdir() if p.suffix.lower() == ".mp4" and p.is_file()) if target.is_dir() else [target]
         if not files or not all(f.is_file() and f.suffix.lower() == ".mp4" for f in files):

@@ -1,6 +1,8 @@
-> 첫 사례의 실제 촬영 대본에서 사람 이름은 역할로, 고객사는 처음부터 가상 이름이다. 주소는 모두 `.invalid`.
+# Example: filming script of the voice demo (example engagement, slide 15, anonymized)
 
-# 예: 말로 하는 업무 촬영 대본 (첫 사례 15장, 익명화) — 말로 하는 업무 — 촬영 대본
+The real filming script of the example engagement, with people's names replaced by roles; the client companies in it were virtual from the start, and every address is under `.invalid`. The Korean below is the original material, kept as written.
+
+## 말로 하는 업무 — 촬영 대본
 
 일일 보고 25통 → 주간업무보고 엑셀 → 고객사별로 다시 묶기 → 부사장님께 보낼 메일 초안.
 촬영자: 사용자 · 화면: 사용자의 Claude 앱(사용자 계정) + 사용자 개인 Gmail
