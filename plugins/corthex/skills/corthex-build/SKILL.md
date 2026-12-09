@@ -4,7 +4,7 @@ description: CORTHEX stages 10 to 12, building and testing. Use when breaking th
 license: Apache-2.0
 metadata:
   author: kodonghui
-  version: "0.24.1"
+  version: "0.25.1"
 ---
 
 # Building and testing

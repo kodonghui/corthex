@@ -1,10 +1,10 @@
 ---
 name: corthex-diagram
-description: Draw readable diagrams for flows, structures, systems, algorithms, comparisons and changes in replies, documents, records, studies, pull requests and presentations. Use horizontal and vertical connectors, role stickers and checked layouts; use Mermaid when its actual render works, fixed SVG for system context maps and narrated steps. Not for drawing the slide itself, UI screens, or motion timing; those belong to corthex-uxui.
+description: "Use when a reply, document, record, study page or pull request explains a flow, structure, comparison, state change, algorithm or mechanism with a diagram, using horizontal and right-angle connectors, role stickers and checked render layouts; use Mermaid when the actual render passes, and fixed SVG for system context maps and narrated steps. Not for web/app screens or UI motion (corthex-uxui), slide content or presentation decisions (corthex-present), or video and MP4 production (corthex-video)."
 license: Apache-2.0
 metadata:
   author: kodonghui
-  version: "0.24.1"
+  version: "0.25.1"
 ---
 
 # Diagrams
@@ -21,7 +21,7 @@ A diagram earns its place when it shows a mechanism faster than text. This skill
 | How something flows: a pipeline, a request, a user flow, a build or a release | A one-sentence answer, one number or a small edit |
 | What holds what: an architecture, contexts, a schema, a folder tree; forms such as a layer stack or a write-read matrix | A list with no order or relation; use a list |
 | Who sends what to whom and when, and how a state changes | Many criteria compared side by side; use a table |
-| What changed: before and after a pull request, a design or a decision | Screens, motion timing and slide composition; use `corthex-uxui` |
+| What changed: before and after a pull request, a design or a decision | Screens and UI motion: `corthex-uxui`; slide visuals: `corthex-present`; video: `corthex-video` |
 | How something works inside, layer by layer or step by step: a search index, a data structure, an algorithm | Numbers and how they change; draw a chart from the data |
 | How a system grows or how one request travels, with boxes that appear step by step: a stepped figure | |
 

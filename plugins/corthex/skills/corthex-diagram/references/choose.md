@@ -28,7 +28,7 @@ Write the one sentence the reader should see first, then pick the type that show
 - The grammar's shapes and lines apply in full to flowcharts of a flow: a pipeline, a request, a user flow. A flowchart of a structure, such as a bounded-context map or a screen tree, says `%% grammar: structure` and keeps the rest, as [grammar.md](grammar.md) section 1 says. All connector diagrams use the route, label and role rules; the source lint knows flowcharts, and the rendered SVG lint checks actual routes.
 - A table shows many criteria side by side better than a diagram, and a list shows unordered items better.
 - If a three-column table tells the same story as a matrix, prefer the table.
-- For a slide, `corthex-uxui` picks the composition and motion; this skill draws and checks the diagram itself. A system-context or narrated relationship diagram uses fixed SVG by default.
+- For a slide, `corthex-present` picks a diagram from the approved slide message; for screen implementation and UI motion use `corthex-uxui`; for a timed video use `corthex-video`, with its rules for exact sourced overlays and the explicitly approved code-scene exception. Use fixed SVG for a system-context map or narrated relationship diagram by default.
 - For an algorithm walking over points, choose a concept figure; for a system gaining or changing boxes over time, choose a stepped figure.
 
 ## 2. Draw or not

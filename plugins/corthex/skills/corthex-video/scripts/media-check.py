@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""corthex-uxui · media-check.py
+"""corthex-video · media-check.py
 
 Only measures video and sound files. It changes no file.
 Needs: Python 3.8 or later, and ffmpeg and ffprobe (on PATH, or given with --ffmpeg and --ffprobe).
@@ -506,7 +506,7 @@ def check_file(path, opts, ffmpeg, ffprobe):
 
     info = probe(ffprobe, path)
     v, a, dur = info["video"], info["audio"], info["duration"]
-    rep = {"tool": "corthex-uxui media-check", "version": VERSION, "file": path, "info": info,
+    rep = {"tool": "corthex-video media-check", "version": VERSION, "file": path, "info": info,
            "loudness": None, "flash": None, "checks": checks}
 
     # File: a size or fps that was asked for fails when there is no video at all
@@ -700,7 +700,7 @@ def main(argv=None):
             rep = check_file(path, opts, ffmpeg, ffprobe)
             code = max(code, 0 if rep["pass"] else 1)
         except MeasureError as e:
-            rep = {"tool": "corthex-uxui media-check", "version": VERSION, "file": path, "pass": False, "error": str(e)}
+            rep = {"tool": "corthex-video media-check", "version": VERSION, "file": path, "pass": False, "error": str(e)}
             code = 2
         reports.append(rep)
     if opts.json:
