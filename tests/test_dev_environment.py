@@ -79,7 +79,7 @@ elif args[:2] == ['image', 'inspect']:
 elif args[:2] == ['network', 'inspect']:
     sys.exit(1)
 elif args[:2] == ['network', 'ls']:
-    if not (home / 'stopped').exists(): swap()
+    if os.environ.get('FORCE_SWAP') != '1' and not (home / 'stopped').exists(): swap()
 elif args[:2] == ['ps', '-q']:
     if not (home / 'stopped').exists(): print('old')
 elif args[:2] == ['ps', '-aq']:
@@ -126,9 +126,12 @@ elif args and args[0] == 'compose':
                     self.assertTrue((root / "removed").exists())
                     self.assertFalse((root / "started").exists())
                 else:
-                    self.assertEqual(result.returncode, 0, result.stderr)
-                    self.assertFalse((root / "swapped").exists())
-                    self.assertTrue((root / "started").exists())
+                    # A swap during the non-creating probe is caught after stopping.
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertTrue((root / "swapped").exists())
+                    self.assertFalse((root / "created").exists())
+                    self.assertFalse((root / "started").exists())
+                    self.assertIn(b"symlink", result.stderr)
 
     def test_host_mount_override_uses_xdg_state_home(self):
         with tempfile.TemporaryDirectory() as temp:

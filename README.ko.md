@@ -132,7 +132,7 @@ claude plugin validate --strict plugins/corthex-memory
 claude plugin validate --strict plugins/corthex-nexus
 ```
 
-서울 서버의 `./dev`는 개발 환경을 분리하고 실수를 줄이며, 악성 코드를 완전히 격리하지는 않습니다.
+서울 서버의 `./dev`는 개발 환경을 분리하고 실수를 줄이며, 악성 코드를 완전히 격리하지는 않습니다. 설정이 같은 컨테이너는 재사용하므로 여러 `./dev run`을 동시에 실행할 수 있습니다. 설정 변경으로 재생성이 필요하면 실행 중인 명령을 끝내거나 `./dev down`을 실행한 뒤 다시 시도하세요.
 
 - 컨테이너는 없던 최상위 설정이나 지침 경로(`.mcp.json`, `.envrc`, `CLAUDE.local.md`, `.agents/` 등)를 만들 수 있으니 호스트 도구를 시작하기 전에 확인하세요.
 - 컨테이너가 추적되는 실행 파일과 실행 스크립트를 바꿀 수 있으니 호스트에서 실행하기 전에 `git diff`를 확인하세요.
