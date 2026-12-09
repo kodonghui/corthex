@@ -4,10 +4,12 @@ description: CORTHEX records at any stage. Use when turning meeting notes, a rec
 license: Apache-2.0
 metadata:
   author: kodonghui
-  version: "0.23.1"
+  version: "0.26.0"
 ---
 
 # Records
+
+After release, compare the product brief's measured outcome metrics with their targets in a progress record or retrospective; they are not release-gate verdicts.
 
 Records let a later session, or another person, pick up the work without asking again. Write them where the project says (`records` in `.corthex/project.json`), or else where the profile says (`records` in `~/.corthex/profile.json`). If neither says, ask once and suggest a `docs/records/` folder in the repository.
 
@@ -34,6 +36,8 @@ Keep the existing records. For stage boundaries, questions, decisions, approvals
 7. Write in the field's standard terms, as the `corthex` skill's principle 9 says, and run its `scripts/term-check.py`, by the absolute path in that skill's folder and with every path in single quotes, on a Korean record, handoff or prompt before it goes out. Later sessions copy a record's wording.
 8. When a record explains a flow, a structure or a change, draw it with the `corthex-diagram` skill and keep the diagram's source with the record.
 9. In record prose, summaries, reports, handoffs and titles that serve as names, describe the work, decision or question before giving any trace ID or item, issue or pull request number. Link evidence by document or page title, as in "Confirm the application deadline ([Application guide](https://example.com/application))." Before sending, check that a reader can understand the result or decision even if they skip the IDs. Put any ID the reader needs in parentheses after the description or inside the titled link. Keep exact IDs in trace fields and agent-to-agent details. Preserve the title format of stage-source templates, including headings that start with an ID.
+
+10. Write titles, section names, summaries and answers in natural language, not translationese or an AI stock voice. In Korean, avoid English-style titles ("~의 답", "~의 빈틈", "~에게 드리는", "~하는 것", "왜 ~인가"), overused "~적" and "~를 통해", rhetorical parallelism, exaggerated exclamations and "단순히 ~가 아니라 ~입니다". Use short topic nouns that practitioners use (문제의식, 시장, 경쟁 서비스, 해결 방법, 진행 상황, 질문). Before sending, read against this list as well as the term check in rule 7. Preserve the user's exact decision quotes, actual source titles and required trace IDs.
 
 ## Records in Notion
 

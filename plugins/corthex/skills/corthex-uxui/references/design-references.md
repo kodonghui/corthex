@@ -5,7 +5,7 @@ References decide **how** to make something. **What** to make, the features, scr
 ## 1. Rules
 
 - Never add a feature, a screen or copy that the documents do not have because a reference has it.
-- Take the structure only: layout, order, proportions, and the timing and curves of motion. Captures, copy, logos, numbers and photos never go into the result.
+- Take structural principles only: grouping, order, proportions, and the timing and curves of motion. Never copy the exact colours or layout; captures, copy, logos, numbers and photos never go into the result.
 - Settle the likeness first (section 3).
 - When comparing what one tool does, do not mix in references. Bring references in to refine a direction already chosen, and to give feedback on a screen with shared names.
 - Put the references you used in the report, on one line. Without that record nobody can tell later what helped.
@@ -18,14 +18,14 @@ Collections of real product screens. The captures belong to each site and to the
 
 | Site | What it collects | Open it for | Instruct like this |
 | --- | --- | --- | --- |
-| [navbar.gallery](https://navbar.gallery) | Navigation bars: sticky, dropdown, mega menu, sidebar, search | The frame of the whole screen; menu on top or at the side | "Take only the layout of these two captures, a sticky top bar and a side menu, for two candidates with five menu items. Colours, fonts and logo are ours" |
-| [unsection.com](https://unsection.com) | Page sections: hero, testimonials, features, CTA, pricing, FAQ | The order of sections on a landing page, an about page or a deck | "Grayscale skeleton first, in this order: first screen, problem, features, how it works, FAQ, start button" |
-| [bentogrids.com](https://bentogrids.com) | Layouts of cells of different sizes | Summing up several features; the last scene of a video | "Six features as a bento grid, only the main one in a 2×2 cell, and one line on why bento" (a layout AI often picks, so give the reason) |
+| [navbar.gallery](https://navbar.gallery) | Navigation bars: sticky, dropdown, mega menu, sidebar, search | The frame of the whole screen; menu on top or at the side | "Take the navigation principles of these two captures, a sticky top bar and a side menu, for two candidates with five menu items. Draw our own layout; colours, fonts and logo are ours" |
+| [unsection.com](https://unsection.com) | Page sections: hero, testimonials, features, CTA, pricing, FAQ | The order of sections on a landing page or an about page | "Grayscale skeleton first, in this order: first screen, problem, features, how it works, FAQ, start button" |
+| [bentogrids.com](https://bentogrids.com) | Layouts of cells of different sizes | Summing up several features | "Six features as a bento grid, only the main one in a 2×2 cell, and one line on why bento" (a layout AI often picks, so give the reason) |
 | [60fps.design](https://60fps.design) | Short recordings of app and web motion: loading, done, empty, chat | Finding a motion by name before setting its time and curve | "The done check draws itself within 0.4 s, curve cubic-bezier(0.23, 1, 0.32, 1)" |
 | [cta.gallery](https://cta.gallery) | Buttons, forms and pop-ups that lead to an action | The main button, the screen that explains a permission before asking, empty-state prompts | "Before the notification permission prompt, a panel that explains why. One button, 'Turn on notifications'; 'Later' as a text button" |
 | [404s.design](https://404s.design) | 404 pages | The tone and pictures of error, empty and failure screens | "Instead of a big number, one line of help and one home button, like the minimal ones" (services that depend on trust avoid the playful ones) |
 | [jiro.build](https://jiro.build) | Design prompts for AI site builders: landing pages and sections | How a section prompt is put together | "Write our pricing section's prompt anew in the order name, purpose, elements, states" (take the structure, never the sentences) |
-| [footer.design](https://footer.design) | Website footers | The last area of a page; the notices, sources and team on a deck's last slide | "Last slide: three small lines with the data sources, the notices and the team" |
+| [footer.design](https://footer.design) | Website footers | The last area of a page; necessary notices and sources | "Footer: three small lines with the data sources, the notices and the team" |
 
 ## 3. Likeness dial
 
@@ -64,34 +64,11 @@ Naming only what to avoid moves the result to the next most common answer. Name 
 - ✓ "Background #F6F1E7, text #1E2A2F, one accent #B4532A, used only on the primary button and the selected state"
 - Fonts as values too: "Headings [font] 700, 40 px, letter-spacing −0.02em; body [font] 400, 16 px, line-height 1.6"
 
-## 6. Choosing a diagram for a slide
-
-Write each slide's one-sentence message first, then pick the one diagram that shows it best.
-
-| What you want to say | Diagram | How to choose between them |
-| --- | --- | --- |
-| Steps follow one another | Process chevrons, flowchart, swimlanes, cycle (such as PDCA) | 3–5 steps without branches / branches on conditions / who does each step matters / the end leads back to the start |
-| What happens when | Roadmap timeline, Gantt chart | Major milestones / overlapping work periods |
-| What a user goes through | Customer journey map | Actions, thoughts and feelings at each step |
-| What belongs to what | Hierarchy, issue tree, pyramid | Organisation or menu / a problem broken into causes / the base carries the top, or there is less towards the top |
-| Layers that work together | Layered architecture, house (roof, pillars, foundation) | Technical layers / goal, strategies and foundations |
-| One centre joins many | Hub and spoke | One centre, many connections |
-| Value added step by step | Value chain | The order of activities and what each adds |
-| Comparing two or more | Comparison table, Harvey balls, radar chart, before and after | Many criteria / degree in each cell / the shape over 5–8 axes / before and after a change |
-| What to choose | Decision tree, trade-off, 2×2 matrix | Follow conditions down / what two options trade / four cells from two criteria (name both axes) |
-| Something overlaps | Venn diagram | Only when things really overlap |
-| Size, change, share | Bar, line, donut, waterfall, funnel, one big number | Comparing sizes / change over time / share of a whole (few slices) / adding and subtracting to a result / shrinking step by step / one number is the point |
-| The situation, the business | SWOT, business model canvas | Strengths and weaknesses, inside and out / the business in nine boxes |
-
-- Use a chart only with real data, and give its source. Without data, write "no data".
-- Instruct like this: "This slide's message is 'only the second of three steps has a person check it'. Three process chevrons, with the accent colour and a 'person checks' mark on the second only."
-- Chart types and slide rules are in [video.md](video.md) section 10.
-
-## 7. What to open first, by task
+## 6. What to open first, by task
 
 | Task | Order |
 | --- | --- |
 | Web app screens | Whole frame: navbar.gallery → empty and error states: 404s.design, cta.gallery → motion: 60fps.design → names: [ui-terms.md](ui-terms.md) → motion values: [motion-values.md](motion-values.md) → checks: [checklist.md](checklist.md) |
-| Motion graphic for a talk | Story and scene table: [video.md](video.md) → names of scenes and motions: [motion-terms.md](motion-terms.md) → same t, same frame → gates → last scene: bentogrids.com |
-| About page or deck | Section order: unsection.com, jiro.build (structure only) → diagrams (section 6) → last slide: footer.design |
+| Landing or about page | Section order: unsection.com, jiro.build (structure only) → footer.design |
+| Approved interactive deck screens | Use the approved stage 13 content and visual direction; implement and check each screen and its keyboard and pointer states |
 | Comparing what one tool does | That tool only. Do not look at results made another way either |

@@ -1,10 +1,10 @@
 ---
 name: corthex-present
-description: "CORTHEX stage 13, the presentation. Use when preparing a project demo or final presentation: turning project records into a script, the script into a scene table (SCENE IDs) with screens, narration and timing, and the scene table into Marp slides, an interactive HTML presentation or a timed demo video."
+description: "Use when preparing an overall CORTHEX stage 13 presentation or project demo: audience, evidence, script, five-column SCENE table, presentation path (Marp slides or an interactive HTML deck, a timed video or live demo) and full rehearsal. Not for designing deck screens (corthex-uxui), making videos or MP4s (corthex-video), or diagrams in documents (corthex-diagram)."
 license: Apache-2.0
 metadata:
   author: kodonghui
-  version: "0.23.1"
+  version: "0.26.0"
 ---
 
 # Presentation
@@ -27,9 +27,14 @@ This skill covers one stage. Its contract, steps, checks and output template are
 
 ## Notes for this stage
 
-- Every claim on a slide comes from a record, a test result or a demo the audience can see. Mark plans as plans.
-- Choose Marp slides, an interactive HTML presentation or a timed video using the [path selection and checks](references/13-presentation.md#choose-the-path); keep the chosen path, engine and fallback tied to the scene table. Record the reason before any change; if the script has already been approved, ask its owner before changing the path or engine, wherever it was recorded. Rebuild and check the affected deliverables, and repeat the rehearsal if it already happened.
-- For an interactive HTML presentation, a video built as HTML and rendered to MP4, and what each slide should draw, use the `corthex-uxui` skill. It adds motion, transitions and sound to this stage's scene table, keeps the SCENE IDs, and measures flashes and loudness before anyone is shown the video.
+- Read settings and inputs once (refresh any that change). Use steps 3–7 first for the review document alone (script and complete scene document); run only document checks, then wait for recorded approval. Use them again for production, rendered checks and rehearsal at the second checkpoint. This preserves the two existing checkpoints; no preview or rendered check is required before the first agreement.
+- Write scripts, captions and slide titles in natural language, without translationese or an AI stock voice. For Korean slides, choose short existing nouns such as 문제의식, 시장, 경쟁 서비스, 해결 방법, 진행 상황 or 질문, not "기존 서비스의 빈틈", "우리의 답", "멘토님께 드리는 ~" or "왜 어려운가". A section label uses order plus short topic, for example "두 번째 장 · 문제의식". Do not bring English title syntax, overused "~적" or "~를 통해", rhetorical parallelism, exaggerated exclamations or "단순히 ~가 아니라 ~입니다" into the deck. Read the script and rendered copy against this list and run the `corthex` skill's term check on Korean text before delivery. Preserve verbatim quotations, actual source titles and required trace IDs.
+
+- Every claim on a slide comes from a record, a test result or a demo the audience can see. Mark plans as plans. Keep slides and other audience-facing material content-only; put production background, incidental fictional-story or data disclaimers and deck operating instructions in speaker notes or records. Keep sources and state the basis of illustrative values alongside the relevant content; never present an invented number as a real measurement.
+- Choose Marp slides, an interactive HTML presentation or a timed video using the [path selection and checks](references/13-presentation.md#choose-the-path); keep the chosen path, engine and fallback tied to the scene table. Record the reason before any change; if the script and scene document have already been approved, ask their checkpoint owner before changing the path or engine, wherever it was recorded. Rebuild and check the affected deliverables, and repeat the rehearsal if it already happened.
+- Write the complete scene review document before production, at the project-designated stage or records location. Start with the whole storyboard as one overview table (section number, title, content, duration); then in each section, title → one-line narration → screen, including ordered video cuts, what moves where and how, durations and number sources. Keep the five-column SCENE table as the linked stage source. Stop at the script/scene-document checkpoint for the owner's agreement before generating assets, building moving screens or rendering even a preview. For video the user's personal agreement is required under the video skill's existing first approval; the stage checkpoint alone does not override it.
+- Record the user's actual agreement as `storyboard_agreed` via `corthex-record` under `corthex/references/stage-contract-events.md`; before each video render (including previews), require the latest agreement or withdrawal record for the same video ID (`target_id`) and immutable storyboard `version` to be `storyboard_agreed`. If missing or withdrawn, stop and ask; record `render_started` with the same ID and version only at actual render start.
+- Decide each slide's message and visuals with [slide-visuals.md](references/slide-visuals.md). After script approval, use `corthex-uxui` for deck screen implementation and checks. For timed media or MP4 use `corthex-video` with the [approved presentation handoff](references/13-presentation.md#video). The video skill requires an agreed scene document in the project records before making assets or rendering; link chapters to the approved SCENE IDs and keep the existing five-column table. This stage retains the messages, claims, path, SCENE table, rehearsal and checkpoint.
 
 ## Work in NEXUS
 

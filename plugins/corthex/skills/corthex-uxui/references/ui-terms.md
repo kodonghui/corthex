@@ -100,7 +100,7 @@ When the request uses a feeling word, show two candidates made of names and numb
 - Not every browser supports `text-wrap: pretty` yet. A browser that does not know it ignores the line, so leave it in.
 - Body line spacing 1.5 or more (WCAG 1.4.8; the W3C's Korean layout requirements give 160% as an example). Do not fix the height of text boxes, so text does not get cut off when a user increases the spacing (1.4.12).
 - Keep numbers with their units, and use one format for dates, times and money across the product. Right-align numbers in tables.
-- On fixed-width surfaces, such as video and slides, you may break lines by hand at units of meaning.
+- On fixed-width deck screens, you may break lines by hand at units of meaning.
 - Measure at several widths after the real fonts have loaded (`document.fonts.ready`). If you did not measure, write "not measured".
 
 **Contrast**: text 4.5:1; large text (18 pt ≈ 24 px, or 14 pt ≈ 18.7 px bold) 3:1 (WCAG 1.4.3). The unit is the point: reading it as "18 px, or 14 px bold" loosens the rule. The borders and states of controls, and graphics needed to understand the content, need 3:1 against their neighbours (1.4.11). Disabled controls, decoration and text in logos are exempt. Measure translucent backgrounds by the colour that actually results, and text on photos at the worst spot.

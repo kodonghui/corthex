@@ -8,6 +8,7 @@ Write the one sentence the reader should see first, then pick the type that show
 | --- | --- | --- |
 | What happens, in what order, with which branches? | Flowchart | `flowchart` |
 | Who sends what to whom, and when? | Sequence diagram | `sequenceDiagram` |
+| Who sends what into one system, and who receives what from it? | System context map, one system with aligned input and output columns | Fixed SVG, `form: context` in [forms.md](forms.md) |
 | Which states does it pass through, and what moves it on? | State diagram | `stateDiagram-v2` |
 | What holds what, and how do the tables relate? | ERD or class diagram | `erDiagram`, `classDiagram` |
 | What is built from what, layer by layer? | Layers or contexts as lanes; use a layer stack when boundary crossings are the point | `flowchart` with `subgraph` |
@@ -21,12 +22,13 @@ Write the one sentence the reader should see first, then pick the type that show
 | Where does the project stand? | Stage map | `flowchart LR` of the stages, the current one marked key |
 | How does it work inside, layer by layer or step by step? | Concept figure, every node in a fixed place | Not Mermaid: SVG from `scripts/concept-figure.py`, as [concept.md](concept.md) says |
 | How does a system grow, or what happens to one request step by step across parts? | Stepped figure, boxes appear as the steps need them and keep their positions | Not Mermaid: SVG from `scripts/stepped-figure.py`, as [stepped.md](stepped.md) says |
+| How should the audience follow an existing system as it is narrated? | One fixed overview with one directed arrow and its participants emphasized per beat; full recap | Fixed SVG focus sequence, [stepped.md](stepped.md); for a context map use `form-figure.py --steps` |
 | What is near what? | Points in one plane, with the question as a point | Not Mermaid: the same script with `view: flat` |
 
-- The grammar's shapes and lines apply in full to flowcharts of a flow: a pipeline, a request, a user flow. A flowchart of a structure, such as a context map or a screen tree, says `%% grammar: structure` and keeps the rest, as [grammar.md](grammar.md) section 1 says. Other types keep its colours, its legend, its captions and the rule of real names; the lint checks flowcharts only.
+- The grammar's shapes and lines apply in full to flowcharts of a flow: a pipeline, a request, a user flow. A flowchart of a structure, such as a bounded-context map or a screen tree, says `%% grammar: structure` and keeps the rest, as [grammar.md](grammar.md) section 1 says. All connector diagrams use the route, label and role rules; the source lint knows flowcharts, and the rendered SVG lint checks actual routes.
 - A table shows many criteria side by side better than a diagram, and a list shows unordered items better.
 - If a three-column table tells the same story as a matrix, prefer the table.
-- A diagram for a slide or a screen belongs to `corthex-uxui`, which picks a diagram from each slide's message.
+- For a slide, `corthex-present` picks a diagram from the approved slide message; for screen implementation and UI motion use `corthex-uxui`; for a timed video use `corthex-video`, with its rules for exact sourced overlays and the explicitly approved code-scene exception. Use fixed SVG for a system-context map or narrated relationship diagram by default.
 - For an algorithm walking over points, choose a concept figure; for a system gaining or changing boxes over time, choose a stepped figure.
 
 ## 2. Draw or not
@@ -54,7 +56,7 @@ Write the one sentence the reader should see first, then pick the type that show
 
 - Colour carries meaning only: the kinds and lines of the grammar, or the categories of the one mechanism being explained. Every colour goes in the legend.
 - When two kinds of link look alike but mean different things, such as links kept for fast search and relations that carry meaning, say so in words on the picture.
-- Keep titles outside the drawing area and text off the lines. When a render shows text under a line, move the boxes.
+- Keep titles outside the drawing area, each short noun-phrase arrow label centered above its own horizontal segment, and role stickers within cards. When a render shows a curve, diagonal or any crossing, reroute, move boxes or split the figure; do not hide it.
 
 ## 6. Diagrams from project files
 

@@ -26,12 +26,12 @@ SLOTS = ["Inputs", "Outputs", "Human view", "Sync", "Human checkpoints", "Trace 
 STAGE_SKILLS = sorted({skill for _, skill in STAGES})
 TRUTH = {"source", "human"}
 ID_KINDS = [
-    "context", "term", "requirement", "flow", "spec", "table", "api",
+    "context", "term", "requirement", "policy", "flow", "spec", "table", "api",
     "screen", "task", "test", "bug", "decision", "scene",
 ]
 PROJECT_FIELDS = {"name", "title", "team", "language", "records", "ask_before", "parts", "cycle", "on_nexus", "repos", "ids", "stages"}
-STAGE_FIELDS = {"human", "link", "source", "truth", "note", "skip", "page"}
-PREFIX = re.compile(r"^[A-Z][A-Z0-9]*$")
+STAGE_FIELDS = {"human", "link", "source", "truth", "note", "skip", "page", "policies", "brief"}
+PREFIX = re.compile(r"^[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)*$")
 # Sticky colours a Miro board accepts by name.
 MIRO_COLOURS = {
     "black", "blue", "cyan", "dark_blue", "dark_green", "gray", "green", "light_blue",
@@ -91,6 +91,43 @@ class StageContractTest(unittest.TestCase):
         for key, skill in STAGES:
             with self.subTest(stage=key):
                 self.assertIn("references/%s.md" % key, read_text(SKILLS / skill / "SKILL.md"))
+
+    def test_stage_02_policy_definition_is_an_output(self):
+        skill = SKILLS / "corthex-define"
+        policies = read_text(skill / "references" / "02-policies.md")
+        prd = read_text(skill / "references" / "02-prd.md")
+        self.assertIn("references/02-policies.md", read_text(skill / "SKILL.md"))
+        self.assertIn("(02-policies.md)", prd)
+        for slot in SLOTS:
+            self.assertEqual(sum(line.startswith("| %s |" % slot) for line in policies.splitlines()), 1)
+        checks = section(policies, "## Checks")
+        self.assertEqual(re.findall(r"(?m)^([1-9][0-9]*)\.", checks), [str(n) for n in range(1, 11)])
+        self.assertIn("screen-wide display rules", read_text(SKILLS / "corthex-screen" / "references" / "08-screen-states.md").lower())
+        self.assertIn("only rules carrying a business decision", policies.lower())
+        self.assertIn("belong in stage 08 screen states", checks)
+        for heading in ("### Decide first", "### Others", "### Decided", "## Policy flow at a glance (optional)"):
+            self.assertIn(heading, policies.split("## Output template", 1)[1])
+        self.assertIn("pending:", policies)
+        self.assertIn("stateDiagram-v2", policies)
+        self.assertIn("every pol a figure names exists", checks.lower())
+
+
+    def test_stage_02_brief_has_no_new_trace_kind(self):
+        skill = SKILLS / "corthex-define"
+        brief = read_text(skill / "references" / "02-brief.md")
+        prd = read_text(skill / "references" / "02-prd.md")
+        self.assertIn("references/02-brief.md", read_text(skill / "SKILL.md"))
+        self.assertIn("(02-brief.md)", prd)
+        for slot in SLOTS:
+            self.assertEqual(sum(line.startswith("| %s |" % slot) for line in brief.splitlines()), 1)
+        self.assertIn("| Trace IDs | No new kind.", brief)
+        self.assertIn("product brief (Korean: 서비스 기획서)", brief)
+        checks = section(brief, "## Checks")
+        self.assertEqual(re.findall(r"(?m)^([1-7])\.", checks), list("1234567"))
+        for heading in ("One-line summary", "Problem and evidence", "Target users", "Goals", "Success metrics", "Non-goals", "Open questions"):
+            self.assertIn("## " + heading, brief.split("## Output template", 1)[1])
+        self.assertIn("not release-gate tests", checks)
+        self.assertEqual(len(STAGES), 13)
 
     def test_stage_skills_share_one_procedure(self):
         blocks = {skill: section(read_text(SKILLS / skill / "SKILL.md"), "## How a stage runs") for skill in STAGE_SKILLS}
@@ -178,7 +215,7 @@ class StageContractTest(unittest.TestCase):
 
     def test_entry_skill_routes_every_stage(self):
         entry = read_text(SKILLS / "corthex" / "SKILL.md")
-        for skill in STAGE_SKILLS + ["corthex-record", "corthex-uxui", "corthex-study", "corthex-diagram"]:
+        for skill in STAGE_SKILLS + ["corthex-record", "corthex-uxui", "corthex-study", "corthex-diagram", "corthex-video"]:
             self.assertIn("`%s`" % skill, entry)
 
     def test_contract_lists_every_stage(self):
@@ -238,6 +275,13 @@ class StageContractTest(unittest.TestCase):
                     self.assertEqual(key, "09-mockup")
                     self.assertNotIn("\\", stage["page"])
                     self.assertFalse(stage["page"].startswith("/"), "page paths are relative")
+                for field in ("brief", "policies"):
+                    if field in stage:
+                        self.assertEqual(key, "02-prd")
+                        alias, sep, path = stage[field].rpartition(":")
+                        if sep:
+                            self.assertIn(alias, repos)
+                        self.assertFalse(path.startswith("/"))
                 self.assertIn(stage["truth"], TRUTH)
                 self.assertTrue(stage["human"])
                 source = stage.get("source")
@@ -506,13 +550,13 @@ class CaseKindsTest(unittest.TestCase):
     def test_research_opens_signed_in_pages_in_an_agent_browser(self):
         judgement = section(read_text(SKILLS / "corthex" / "references" / "principles.md"), "## Judgement")
         for rule in (
-            "does not open with the web search or fetch tools",
-            "Aside first, then ego lite",
+            "When a web research source will not open",
+            "browser agent the user set up, read only",
             "(computer-and-web.md)",
-            "For research, only read",
-            "through Aside Vault under that file's rules",
-            "hand the agent's Space or tab to the user",
-            "passwords and codes never pass through you, a prompt or a record",
+            "Use only the configured, authorized sign-in route",
+            "do not receive or record passwords or verification codes",
+            "Do not post, send, buy, change settings or delete",
+            "what still could not be read",
         ):
             with self.subTest(rule=rule):
                 self.assertIn(rule, judgement)
@@ -915,6 +959,27 @@ class DefaultHumanViewTest(unittest.TestCase):
         self.assertIn("`design/tokens.resolver.json`", modes)
         self.assertIn("`design/base.tokens.json`", next(line for line in text.splitlines() if line.startswith("| Outputs |")))
         self.assertIn({"$ref": "base.tokens.json"}, resolver["sets"]["base"]["sources"])
+
+
+class PresentationDocumentTest(unittest.TestCase):
+    def test_overview_and_section_detail_precede_assets_and_renders(self):
+        present = read_text(SKILLS / "corthex-present" / "references" / "13-presentation.md")
+        uxui = read_text(SKILLS / "corthex-uxui" / "SKILL.md")
+        video = read_text(SKILLS / "corthex-video" / "references" / "workflow.md")
+        # Preserve the existing trace format and the separate, linked human-facing storyboard.
+        self.assertIn("| ID | Message | On screen | Narration | Time |", present)
+        self.assertIn("| Section (SCENE ID) | Title | Content | Duration |", present)
+        self.assertIn("| 1 (SCENE-001) |", present)
+        self.assertLess(present.index("| Section (SCENE ID) | Title | Content | Duration |"),
+                        present.index("### 1. Ordering"))
+        for text in (present, uxui):
+            with self.subTest(reference=text[:30]):
+                for phrase in ("title → one-line narration → screen", "durations" if text == uxui else "duration", "before generating"):
+                    self.assertIn(phrase, text.replace("**", ""))
+        self.assertIn("user's personal agreement", present)
+        self.assertIn("separate gates A–C still apply", present)
+        self.assertIn("before gate A", video)
+        self.assertIn("Do not generate any asset, video or render anything before that agreement", video)
 
 
 if __name__ == "__main__":

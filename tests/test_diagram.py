@@ -17,7 +17,8 @@ SKILL = SKILLS / "corthex-diagram"
 SCRIPT = SKILL / "scripts" / "diagram-check.py"
 GRAMMAR = SKILL / "references" / "grammar.md"
 
-HEADER = """flowchart TB
+CONFIG = "---\nconfig:\n  flowchart:\n    curve: step\n---\n"
+HEADER = CONFIG + """flowchart TB
   classDef term fill:#e7f5ff,stroke:#1c7ed6,color:#212529
   classDef store fill:#e6fcf5,stroke:#0c8599,color:#212529
   classDef proc fill:#f8f9fa,stroke:#495057,color:#212529
@@ -64,7 +65,7 @@ class ScriptShapeTest(unittest.TestCase):
         ast.parse(read_text(SCRIPT), feature_version=(3, 8))
 
     def test_imports_only_the_standard_library_and_writes_nothing(self):
-        allowed = {"argparse", "re", "sys"}
+        allowed = {"argparse", "math", "re", "sys", "xml"}
         for node in ast.walk(ast.parse(read_text(SCRIPT))):
             if isinstance(node, ast.Import):
                 names = [alias.name.split(".")[0] for alias in node.names]
@@ -88,7 +89,7 @@ class GrammarTest(unittest.TestCase):
     def test_the_worked_example_passes(self):
         findings, boxes, lines = diagram_check.check(example())
         self.assertEqual(findings, [])
-        self.assertEqual((boxes, lines), (17, 18))
+        self.assertEqual((boxes, lines), (5, 4))
 
     def test_the_tables_name_the_classes_the_lint_knows(self):
         text = read_text(GRAMMAR)
@@ -110,7 +111,7 @@ class GrammarTest(unittest.TestCase):
         self.assertNotIn("G7", [rule for rule, _ in rules("flowchart TB\n" + "\n".join(block))])
 
     def test_the_version_matches(self):
-        self.assertEqual(diagram_check.GRAMMAR_VERSION, "2")
+        self.assertEqual(diagram_check.GRAMMAR_VERSION, "3")
         self.assertIn("Version %s." % diagram_check.GRAMMAR_VERSION, read_text(GRAMMAR))
 
 
@@ -285,7 +286,7 @@ class CheckTest(unittest.TestCase):
         self.assertNotIn(("G4", "error"), found)
 
     def test_reads_korean_ids_and_names_statements_it_cannot_read(self):
-        findings, boxes, lines = diagram_check.check("flowchart TB\n  수집[수집] --> 저장[(색인)]\n")
+        findings, boxes, lines = diagram_check.check(CONFIG + "flowchart TB\n  수집[수집] --> 저장[(색인)]\n")
         self.assertEqual((boxes, lines), (2, 1))
         self.assertEqual([(rule, severity) for _, rule, severity, _ in findings], [("G1", "error"), ("G1", "error")])
         found = messages(HEADER + '  "A quoted statement" --> B\n')
@@ -314,8 +315,8 @@ class CheckTest(unittest.TestCase):
         self.assertEqual(rules(src), [("G5", "warn")])
         self.assertEqual(rules(src.replace("  class B key\n", "")), [])
 
-    def test_a_structure_is_checked_for_syntax_line_breaks_and_colours_only(self):
-        src = """flowchart LR
+    def test_a_structure_is_checked_for_syntax_line_breaks_colours_and_routing(self):
+        src = CONFIG + """flowchart LR
   %% grammar: structure
   ordering["CTX-001 Ordering"] -->|"order number"| payment["CTX-002 결제와 환불을 맡는 컨텍스트"]
   payment -.->|"Payment failed"| ordering
@@ -325,6 +326,7 @@ class CheckTest(unittest.TestCase):
         self.assertEqual((boxes, lines), (2, 2))
         self.assertEqual(sorted(rule for _, rule, _, _ in findings), ["G6", "G7"])
         self.assertIn(("G1", "error"), rules(src.replace("  %% grammar: structure\n", "")))
+        self.assertIn(("G13", "error"), rules(src.replace(CONFIG, "")))
 
     def test_every_flowchart_in_the_skills_passes(self):
         for path in sorted(SKILLS.glob("*/**/*.md")):
@@ -333,6 +335,132 @@ class CheckTest(unittest.TestCase):
                     continue
                 with self.subTest(path=path.relative_to(SKILLS).as_posix(), line=start):
                     self.assertEqual(diagram_check.check(src)[0], [])
+
+    def test_flowcharts_require_a_noncurved_curve_setting(self):
+        graph = "flowchart LR\n  %% grammar: structure\n  A --> B\n"
+        self.assertIn(("G13", "error"), rules(graph))
+        for value in ("linear", "step", "stepBefore", "stepAfter"):
+            with self.subTest(curve=value):
+                self.assertEqual(rules(CONFIG.replace("curve: step", "curve: "+value)+graph), [])
+        for value in ("basis", "cardinal", "natural", "monotoneY"):
+            with self.subTest(curve=value):
+                self.assertIn(("G13", "error"), rules(CONFIG.replace("curve: step", "curve: "+value)+graph))
+        self.assertIn(("G13", "error"), rules(CONFIG.replace("curve: step", "# curve: step")+graph))
+        self.assertIn(("G13", "error"), rules(graph.replace("A --> B", 'A["curve: step"] --> B')))
+        self.assertEqual(rules('%%{init: {"flowchart":{"curve":"step"}}}%%\n'+graph), [])
+        self.assertIn(("G13", "error"), rules('%%{init: {"flowchart":{"curve":"basis"}}}%%\n'+graph))
+
+    def test_curved_edge_overrides_are_rejected(self):
+        graph = CONFIG + "flowchart LR\n  %% grammar: structure\n  A e1@--> B\n"
+        self.assertIn(("G13","error"), rules(graph+"  e1@{ curve: basis }\n"))
+        self.assertIn(("G13","error"), rules(graph+"  linkStyle 0 interpolate natural\n"))
+        self.assertEqual(rules(graph+"  e1@{ curve: stepAfter }\n"),[])
+        self.assertEqual(rules(graph+"  linkStyle 0 interpolate linear\n"),[])
+
+
+class RenderedGeometryTest(unittest.TestCase):
+    def check_svg(self, body):
+        return diagram_check.svg_check('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300">'+body+"</svg>")
+
+    def codes(self, body):
+        return {rule for _,rule,level,_ in self.check_svg(body)[0] if level == "error"}
+
+    def test_orthogonal_paths_transforms_and_shapes(self):
+        body = """
+          <rect width="400" height="300"/>
+          <defs><marker id="tip"><path d="M0,0 L5,3 L0,6 Z"/></marker></defs>
+          <rect x="5" y="80" width="40" height="40"/>
+          <g transform="translate(130, 0)">
+            <rect x="5" y="130" width="50" height="50"/>
+          </g>
+          <path marker-end="url(#tip)" d="M45 100 h50 v55 h40" fill="none"/>
+          <text x="66" y="86" font-size="12" text-anchor="middle">Input</text>
+          <path data-diagram-box="250 70 290 120" d="M250 90 Q250 70 290 70 L290 120 Z"/>
+          <path data-diagram-decoration="true" d="M0 0 C10 20 30 40 50 60"/>
+        """
+        findings,_,edges,complete=self.check_svg(body)
+        self.assertEqual(findings,[])
+        self.assertEqual(edges,1)
+        self.assertTrue(complete)
+
+    def test_curves_diagonals_and_disconnected_paths(self):
+        for path in ("M0 5 C20 3 40 7 80 5", "M0 5 q20 20 40 0", "M0 0 A10 10 0 0 1 20 20",
+                     "M0 0 L20 20", "M0 5 H20 M30 5 H40", "M10 10 l20 20"):
+            with self.subTest(path=path):
+                self.assertIn("R2",self.codes('<path d="'+path+'" fill="none"/>'))
+        self.assertIn("R2",self.codes('<polyline points="2,2 10,10 20,10"/>'))
+        self.assertIn("R2",self.codes('<line x1="10" y1="10" x2="50" y2="51"/>'))
+
+    def test_line_box_and_text_intersections(self):
+        line='<line x1="10" y1="100" x2="160" y2="100"/>'
+        self.assertIn("R3",self.codes(line+'<rect x="70" y="90" width="20" height="20"/>'))
+        self.assertIn("R3",self.codes(line+'<text x="70" y="106" font-size="12">Word</text>'))
+        self.assertIn("R3",self.codes(line+'<g transform="translate(70 90)"><foreignObject width="30" height="20"/></g>'))
+        self.assertIn("R3",self.codes(line+'<text data-diagram-box="70 90 100 110">Measured</text>'))
+        self.assertIn("R3",self.codes(line+'<rect x="70" y="100" width="20" height="20"/>'))
+        thick=line.replace("/>",' stroke-width="10"/>')
+        self.assertIn("R3",self.codes(thick+'<text data-diagram-box="70 89 100 96">Measured</text>'))
+        self.assertNotIn("R3",self.codes(line+'<rect x="160" y="80" width="30" height="40"/>'))
+
+    def test_line_crossings_overlap_and_bend_touch(self):
+        a='<polyline points="10,30 80,30 80,90"/>'
+        for b in ('<line x1="50" y1="10" x2="50" y2="50"/>',
+                  '<line x1="40" y1="30" x2="90" y2="30"/>',
+                  '<polyline points="110,30 80,30 80,20"/>',
+                  '<line x1="80" y1="0" x2="80" y2="30"/>'):
+            with self.subTest(path=b):
+                self.assertIn("R4",self.codes(a+b))
+        self.assertNotIn("R4",self.codes(a+'<line x1="80" y1="90" x2="130" y2="90"/>'))
+
+    def test_unsupported_is_not_a_checked_render_and_cli_reads_only(self):
+        findings,_,_,complete=self.check_svg('<g transform="rotate(45)"><line x2="20"/></g>')
+        self.assertFalse(complete)
+        self.assertIn("R1",{rule for _,rule,_,_ in findings})
+        with tempfile.TemporaryDirectory() as tmp:
+            path=Path(tmp)/"render.svg"
+            path.write_text('<svg><path d="M2 2 H30 V40"/></svg>',encoding="utf-8")
+            before=path.read_bytes()
+            self.assertEqual(run("--require-check",path).returncode,0)
+            self.assertEqual(path.read_bytes(),before)
+            path.write_text('<svg><path d="M2 2 C10 10 20 20 40 40"/></svg>',encoding="utf-8")
+            self.assertEqual(run("--require-check",path).returncode,1)
+
+    def test_stylesheets_cannot_silently_certify_unmeasured_geometry(self):
+        # The XML attributes by themselves would look orthogonal and clear.
+        # A stylesheet can make the rendered arrow diagonal or move/enlarge
+        # the text over it. Styles in defs can also apply to the whole SVG.
+        for body in (
+            '<style>line { transform: rotate(45deg); }</style><line x2="100"/>',
+            '<defs><style>text { font-size: 40px; }</style></defs>'
+            '<line x2="100" y1="30" y2="30"/><text x="20" y="60">Label</text>',
+            '<style>path { d: path("M 0 0 L 50 50"); }</style><path d="M0 0 H50"/>',
+            '<style>@import "layout.css";</style><line x2="100"/>',
+            '<link rel="stylesheet" href="layout.css"/><line x2="100"/>',
+        ):
+            with self.subTest(body=body):
+                findings,_,_,complete=self.check_svg(body)
+                self.assertFalse(complete)
+                self.assertIn(("R1", "warn"), {(rule,level) for _,rule,level,_ in findings})
+        with tempfile.TemporaryDirectory() as tmp:
+            path=Path(tmp)/"render.svg"
+            path.write_text(
+                '<?xml-stylesheet type="text/css" href="layout.css"?>'
+                '<svg><line x2="100"/></svg>', encoding="utf-8")
+            self.assertEqual(run("--require-check",path).returncode,1)
+            path.write_text('<svg><style>line { transform: rotate(45deg); }</style>'
+                            '<line x2="100"/></svg>', encoding="utf-8")
+            before=path.read_bytes()
+            result=run("--require-check",path)
+            self.assertEqual(result.returncode,1)
+            self.assertIn(b"R1 warn",result.stdout)
+            self.assertIn(b"0 checked, 1 not checked",result.stdout)
+            self.assertEqual(path.read_bytes(),before)
+            # A browser-measured snapshot preserves the actual geometry.
+            path.write_text('<svg><line x2="70.7107" y2="70.7107"/></svg>',encoding="utf-8")
+            self.assertEqual(run("--require-check",path).returncode,1)
+            path.write_text('<svg><line x2="100"/><text data-diagram-box="20 12 50 30">'
+                            'Label</text></svg>',encoding="utf-8")
+            self.assertEqual(run("--require-check",path).returncode,0)
 
 
 class CommandTest(unittest.TestCase):
@@ -359,7 +487,7 @@ class CommandTest(unittest.TestCase):
 
         result = run(good)
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("good.mmd:1: 17 boxes, 18 lines, 0 findings", result.stdout.decode("utf-8"))
+        self.assertIn("good.mmd:1: 5 boxes, 4 lines, 0 findings", result.stdout.decode("utf-8"))
         self.assertIn("1 files: 1 checked, 0 not checked", result.stdout.decode("utf-8"))
 
         result = run(good, page)
@@ -367,13 +495,13 @@ class CommandTest(unittest.TestCase):
         out = result.stdout.decode("utf-8")
         self.assertIn("page.md:4: sequenceDiagram block, not checked", out)
         self.assertIn("page.md:11: 1 boxes, 0 lines, 2 findings", out)
-        self.assertIn("page.md:17: G0 error:", out)
+        self.assertIn("page.md:22: G0 error:", out)
         self.assertIn("2 files: 1 checked, 1 not checked", out)
 
         result = run(good, svg, plain, sequence)
         self.assertEqual(result.returncode, 0)
         out = result.stdout.decode("utf-8")
-        self.assertIn("figure.svg: not checked: an SVG figure; check its spec with form-figure.py --check, concept-figure.py --check or stepped-figure.py --check", out)
+        self.assertIn("figure.svg:1: R1 warn: no connectors were checked", out)
         self.assertIn("plain.md: not checked: no Mermaid block", out)
         self.assertIn("sequence.mmd:1: sequenceDiagram block, not checked", out)
         self.assertIn("4 files: 1 checked, 3 not checked", out)

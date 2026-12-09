@@ -103,6 +103,21 @@ class ContractTest(unittest.TestCase):
                 self.assertIn("video ID", row)
         self.assertIn("not the storyboard document ID", text)
 
+    def test_presentation_and_video_require_matching_agreement_before_render(self):
+        for skill in ("corthex-present", "corthex-video"):
+            with self.subTest(skill=skill):
+                text = read_text(SKILLS / skill / "SKILL.md")
+                gate = next(line for line in text.splitlines() if "`render_started`" in line)
+                for required in (
+                    "`corthex-record`", "`corthex/references/stage-contract-events.md`",
+                    "before each video render (including previews)",
+                    "latest agreement or withdrawal record", "same video ID (`target_id`)",
+                    "immutable storyboard `version` to be `storyboard_agreed`",
+                    "If missing or withdrawn, stop and ask",
+                    "`render_started` with the same ID and version only at actual render start",
+                ):
+                    self.assertIn(required, gate)
+
     def test_script_is_python_38_and_standard_library_only(self):
         source = read_text(SCRIPT)
         tree = ast.parse(source, feature_version=(3, 8))

@@ -1,10 +1,10 @@
 ---
 name: corthex-diagram
-description: Diagrams that explain a flow, a structure, a comparison or a change, drawn in one visual grammar and checked before they go out. Use whenever a reply, a document, a record, a study page or a pull request explains how something flows, what holds what, how a state changes, how an index, data structure or algorithm works inside, or what changed, and when the user asks for a flowchart, a pipeline, a sequence, an architecture or a before-and-after picture. Draws Mermaid first so GitHub and Notion show the source, and fixed-position SVG for layers and step-by-step walks, and checks both before showing them. Not for screens, motion or slides.
+description: "Use when a reply, document, record, study page or pull request explains a flow, structure, comparison, state change, algorithm or mechanism with a diagram, using horizontal and right-angle connectors, role stickers and checked render layouts; use Mermaid when the actual render passes, and fixed SVG for system context maps and narrated steps. Not for web/app screens or UI motion (corthex-uxui), slide content or presentation decisions (corthex-present), or video and MP4 production (corthex-video)."
 license: Apache-2.0
 metadata:
   author: kodonghui
-  version: "0.23.1"
+  version: "0.26.0"
 ---
 
 # Diagrams
@@ -21,7 +21,7 @@ A diagram earns its place when it shows a mechanism faster than text. This skill
 | How something flows: a pipeline, a request, a user flow, a build or a release | A one-sentence answer, one number or a small edit |
 | What holds what: an architecture, contexts, a schema, a folder tree; forms such as a layer stack or a write-read matrix | A list with no order or relation; use a list |
 | Who sends what to whom and when, and how a state changes | Many criteria compared side by side; use a table |
-| What changed: before and after a pull request, a design or a decision | Screens, motion and slides; use `corthex-uxui` |
+| What changed: before and after a pull request, a design or a decision | Screens and UI motion: `corthex-uxui`; slide visuals: `corthex-present`; video: `corthex-video` |
 | How something works inside, layer by layer or step by step: a search index, a data structure, an algorithm | Numbers and how they change; draw a chart from the data |
 | How a system grows or how one request travels, with boxes that appear step by step: a stepped figure | |
 
@@ -33,7 +33,8 @@ When a reply or a document explains a flow, a structure, a comparison or a chang
 
 - Write the one sentence the reader should see in the diagram first. Pick the diagram type for it with [references/choose.md](references/choose.md).
 - When the reader asks how something works inside, such as a search index, a data structure or an algorithm, draw a concept figure by [references/concept.md](references/concept.md): SVG with every node in a fixed place, layer by layer and step by step. Mermaid places boxes by itself, so it cannot keep a node in one place across layers or steps.
-- When the reader asks about a request's route, runtime layers or who writes and reads files, draw a form figure by [references/forms.md](references/forms.md).
+- When the reader asks who sends what to a system and who receives what, use the fixed **system context** form in [references/forms.md](references/forms.md): one system in the center, senders left, receivers right, aligned rows. Use the other forms for request routes, runtime layers and file writers/readers.
+- For a presentation showing relationships, use fixed-position SVG and a narrated sequence by [references/stepped.md](references/stepped.md) by default: one directed arrow and its participants dark at a time; all visible at the end. The slide uses these figures, not a freshly auto-laid-out graph on every beat.
 - When boxes appear, change or disappear as a system grows or a request travels, draw a stepped figure by [references/stepped.md](references/stepped.md). Keep every box in one position and explain one change in each step.
 - Before drawing, state in one line the form, what belongs in it and what is left out.
 - When one picture would hold more than about 15 boxes, plan a series: the whole map first, then one lane enlarged, then before and after.
@@ -45,6 +46,9 @@ Follow [references/grammar.md](references/grammar.md):
 
 - The **shape** says what a box is: start or end, document, store, process, decision, LLM or grading. A thick red border marks the key step, a grey dotted box marks what the source does not say.
 - The **line** says what happens to data: write into a store, read from a store, pass on without a store, or grade against the source.
+- **Route every connector horizontally or vertically.** No diagonal segment, curve, rounded turn, line hop, overlap or crossing of another line, box or text. Move nodes, change ports or split the figure; never hide a crossing with a painted gap. This concerns connectors, not geometric outlines, arrowheads or the plotted geometry of measured data.
+- Every actor and action step carries a **role sticker** with both its role word and the fixed role colour: person (blue), AI (orange), automatic/system (gray). Roles distinguish who acts, not what data moves; preserve contrast in quiet and active states. Read the sizes, palette and rules in the grammar.
+- Put short data/message labels on the center of their own horizontal segment, just above the line; a Korean label is a natural Korean noun phrase, not a translated sentence. A two-way exchange is two separate parallel arrows, one above the other.
 - **Lanes** separate when or by whom things happen, and a **legend** names every shape, line and tag the diagram uses.
 - A flowchart of a structure rather than a flow, such as a context map or a screen tree, uses no box kinds and says `%% grammar: structure` in its source.
 - Use the real names and numbers from the source, with where they came from. Mark what the source does not say instead of filling it in.
@@ -55,7 +59,8 @@ Follow [references/grammar.md](references/grammar.md):
 
 ### 3. Fit the target
 
-- Mermaid first, because GitHub, Notion and most editors draw its source `[default]`. Check the target's Mermaid version and its known limits in [references/targets.md](references/targets.md), and use no syntax newer than the target's.
+- Mermaid first for simple diagrams, because GitHub, Notion and most editors draw its source `[default]`. Use an explicit `flowchart.curve: step` (or `linear` for aligned nodes) and check the actual target SVG; ELK can help, but neither config nor algorithm ensures clean paths. Check versions and settings in [references/targets.md](references/targets.md).
+- For the system context form, narrated pictures and any graph whose Mermaid render curves, slopes, crosses, covers labels or cannot show readable role stickers, use fixed-position SVG. Keep the source beside the result.
 - Keep the source in the repository next to the document it explains, and show the same code in every view.
 - Make an image only where the source cannot be drawn, or for a figure that must look the same everywhere; keep the source beside it.
 - Ask before sending a diagram to a service that draws it on a remote server, since the diagram then leaves the user's machine.
@@ -63,15 +68,14 @@ Follow [references/grammar.md](references/grammar.md):
 ### 4. Check
 
 - For every command below, resolve the script relative to this SKILL.md and use absolute paths. Prefer a tool that takes an argument array, passing each path as its own argument without shell interpolation. If using a POSIX shell or PowerShell, put every path in single quotes and encode an embedded single quote as `'\''` (in PowerShell as `''`). Never paste a path into a command without this encoding; if unsure, stop rather than run it. Put options before `--`, which ends option parsing for positional paths.
-- Run [scripts/diagram-check.py](scripts/diagram-check.py) on the file: `python3 '<absolute skill directory>/scripts/diagram-check.py' -- '<file>'`, on Windows `py -3`. It reads `.mmd` and `.mermaid` files and the `mermaid` blocks of Markdown files, and `-` reads standard input. Fix every error; fix each warning or say why it stays.
-- "Not checked" is not a pass. Use `--require-check` to fail when a file cannot be fully checked by the Mermaid lint.
+- Run [scripts/diagram-check.py](scripts/diagram-check.py) on the file: `python3 '<absolute skill directory>/scripts/diagram-check.py' -- '<file>'`, on Windows `py -3`. It reads Mermaid source, Mermaid blocks in Markdown, rendered `.svg` files, and Mermaid standard input (`-`). Fix every error; fix each non-geometry warning or say why it stays.
+- After rendering **every** connector diagram (including every presentation frame), run `python3 '<absolute skill directory>/scripts/diagram-check.py' --require-check -- '<rendered.svg>'`. A source lint pass is not a render pass. The SVG lint checks exact connector coordinates against supported box bounds and estimated text bounds; see [references/targets.md](references/targets.md) for supported geometry and measuring actual text. "Not checked" is not a pass: for unsupported render geometry, inspect/measure it in the local browser or redraw as supported SVG.
 - For a concept figure, run [scripts/concept-figure.py](scripts/concept-figure.py) with `--check` on its spec the same way, then render every frame.
-- For a form figure, check its spec first: `python3 '<absolute skill directory>/scripts/form-figure.py' --check -- '<spec.json>'`, then draw it with `-o '<out.svg>' -- '<spec.json>'`.
+- For a form figure, check its spec first: `python3 '<absolute skill directory>/scripts/form-figure.py' --check -- '<spec.json>'`, then draw with `-o '<out.svg>' -- '<spec.json>'`. For a narrated context diagram add `--steps` to make each focused SVG and the final map from the same spec.
 - For a stepped figure, run `python3 '<absolute skill directory>/scripts/stepped-figure.py' --check -- '<spec.json>'`, then render every step and the sheet. Check the changes, fixed positions, metric sources and line labels.
 - SVG output paths, including numbered names and their directory components, must not be symbolic links or reparse points. Use a verified, non-linked output directory; a generator writes a temporary sibling and replaces the destination.
 - Ask whether a node, a pair of nodes, a line or a label can be removed or combined without losing the answer.
-- Render the form as a PNG and inspect it: no line over text, readable line labels, visible marks, group names beside their groups and no content outside its group.
-- Where you can render the diagram, look at it once: words broken mid-word, labels under lines, a crossing that reordering removes. Say what you looked at and what you did not.
+- Render the actual SVG as a PNG and inspect at viewing size. The required post-render checklist: **no curves or diagonal connectors; no crossings** (line-line, line-box or line-text, including hidden overlaps); labels centered above their own arrows; every role sticker readable in both states, with contrast and role words; no mid-word breaks or clipped text; group names and boundaries clear; fixed positions and one active arrow per narrated frame; complete recap. Fix and rerender until it passes. Say what was actually checked.
 - The lint checks the grammar, not the truth. Compare every box and line with the source.
 
 ### 5. Caption
@@ -91,9 +95,9 @@ The grammar has a version. A new kind of box, line or rule comes from a real dia
 | [references/choose.md](references/choose.md) | Which diagram answers which question, series, examples and captions |
 | [references/targets.md](references/targets.md) | Mermaid versions in Notion and GitHub, Korean line breaks, dark mode, images and other tools |
 | [references/concept.md](references/concept.md) | Concept figures: layers, spaces of points and walks step by step, drawn with fixed positions |
-| [references/forms.md](references/forms.md) | Route maps, layer stacks and write-read matrices, their specs and checks |
-| [references/stepped.md](references/stepped.md) | Step-by-step explanation of a system whose boxes appear or change |
-| [scripts/diagram-check.py](scripts/diagram-check.py) | The grammar lint for Mermaid flowcharts |
+| [references/forms.md](references/forms.md) | System context, route maps, layer stacks and write-read matrices, their specs and checks |
+| [references/stepped.md](references/stepped.md) | Narration focus frames and a system whose boxes appear or change |
+| [scripts/diagram-check.py](scripts/diagram-check.py) | Source lint for Mermaid and rendered SVG geometry checks |
 | [scripts/concept-figure.py](scripts/concept-figure.py) | Draws and checks a concept figure from a JSON spec, as SVG |
 | [scripts/form-figure.py](scripts/form-figure.py) | Draws and checks form figures from JSON specs, as SVG |
 | [scripts/stepped-figure.py](scripts/stepped-figure.py) | Draws and checks stepped figures from JSON specs, as individual SVGs or a sheet |
@@ -102,3 +106,4 @@ The grammar has a version. A new kind of box, line or rule comes from a real dia
 | [assets/layers-runtime.json](assets/layers-runtime.json) | A layer stack for the same search |
 | [assets/matrix-files.json](assets/matrix-files.json) | A write-read matrix for its files and stores |
 | [assets/request-path.json](assets/request-path.json) | A six-step example of a request path growing into a cached service |
+| [assets/context-umbrella.json](assets/context-umbrella.json) | An umbrella rental system: aligned inputs and outputs, return arrows, role stickers and narration order |

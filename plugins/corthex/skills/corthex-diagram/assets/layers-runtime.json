@@ -27,7 +27,8 @@
       "sub": "query",
       "kind": "term",
       "layer": "client",
-      "role": "Accept request"
+      "role": "Accept request",
+      "actor_role": "system"
     },
     {
       "id": "answer",
@@ -35,7 +36,8 @@
       "sub": "model output",
       "kind": "term",
       "layer": "client",
-      "role": "Return response"
+      "role": "Return response",
+      "actor_role": "system"
     },
     {
       "id": "similarity",
@@ -48,7 +50,8 @@
         "Vector",
         "Chunks"
       ],
-      "key": true
+      "key": true,
+      "actor_role": "automatic"
     },
     {
       "id": "expand",
@@ -56,7 +59,8 @@
       "sub": "expand()",
       "kind": "proc",
       "layer": "search",
-      "role": "Find pages"
+      "role": "Find pages",
+      "actor_role": "automatic"
     },
     {
       "id": "merge",
@@ -65,7 +69,8 @@
       "kind": "proc",
       "verified": "assumed",
       "layer": "search",
-      "role": "Join results"
+      "role": "Join results",
+      "actor_role": "automatic"
     },
     {
       "id": "vectors",

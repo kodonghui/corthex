@@ -1,4 +1,4 @@
-"""Tests the three form figures and their schema, privacy and geometry checks."""
+"""Tests the form figures and their schema, privacy and geometry checks."""
 import ast
 import importlib.util
 import json
@@ -78,6 +78,7 @@ class ScriptShapeTest(unittest.TestCase):
 
 class RenderTest(unittest.TestCase):
     def test_examples_pass_and_render_accessible_svg(self):
+        from test_diagram import diagram_check
         for name in EXAMPLES:
             with self.subTest(name=name):
                 data = example(name)
@@ -92,6 +93,9 @@ class RenderTest(unittest.TestCase):
                 self.assertEqual(figure.RAMP, (11, 12, 14, 20))
                 self.assertIn("Key step", fig.svg())
                 self.assertIn("Missing evidence", fig.svg())
+                found,_,_,complete=diagram_check.svg_check(fig.svg())
+                self.assertTrue(complete)
+                self.assertEqual(found,[])
 
     def test_legend_names_only_what_was_used(self):
         data = example("route-request")
@@ -142,10 +146,9 @@ class RenderTest(unittest.TestCase):
         data["lines"].append({"id": "retry-route", "kind": "fallback", "from": "similarity",
                               "to": "merge", "stations": ["retry"], "label": "Retry"})
         errors, fig = figure.evaluate(data)
-        self.assertEqual(errors, [])
-        self.assertIn("Fallback", fig.svg())
-        self.assertIn("Crossing, not a junction", fig.svg())
-        self.assertTrue(any(line.startswith("<line ") and 'stroke="#ffffff"' in line for line in fig.lines))
+        self.assertTrue(any(c == "T13" and level == "error" for c,level,_ in errors))
+        self.assertNotIn("Crossing, not a junction", fig.svg())
+        self.assertFalse(any(line.startswith("<line ") and 'stroke="#ffffff"' in line for line in fig.lines))
 
     def test_branches_at_the_same_station_use_distinct_risers(self):
         data = example("route-request")
@@ -176,10 +179,17 @@ class RenderTest(unittest.TestCase):
             {"from": "similarity", "to": "merge", "kind": "main", "label": "Merge"},
             {"from": "vectors", "to": "answer", "kind": "read", "n": 2, "note": "Return candidates."},
         ]
-        errors, fig = figure.evaluate(data)
-        self.assertEqual(errors, [])
-        self.assertTrue(fig.segments)
-        self.assertIn("Write across two bands.", fig.svg())
+        # A long link and a same-band link are both valid on their own.
+        # This combination cannot use the old crossing-gap treatment.
+        self.assertIn("T13",codes(data))
+        for link in data["links"]:
+            one={**data,"links":[link]}
+            errors,fig=figure.evaluate(one)
+            self.assertEqual(errors,[])
+            self.assertTrue(fig.segments)
+            self.assertTrue(all(a[0]==b[0] or a[1]==b[1] for a,b,_,_ in fig.segments))
+        _,fig=figure.evaluate({**data,"links":[data["links"][0]]})
+        self.assertIn("Write across two bands.",fig.svg())
 
     def test_layer_diamond_ports_do_not_hide_each_other(self):
         data = example("layers-runtime")
@@ -189,7 +199,7 @@ class RenderTest(unittest.TestCase):
         data["links"].append({"from": "answer", "to": "similarity", "kind": "main",
                               "n": 5, "note": "Rank again."})
         errors, fig = figure.evaluate(data)
-        self.assertEqual(errors, [])
+        self.assertIn("T13",{c for c,_,_ in errors})
         ends = [b for a, b, where, _ in fig.segments
                 if where in ("links[0]", "links[4]") and a[0] == b[0] and b[1] > a[1] and b[1] > 370]
         self.assertEqual(len(ends), 2)
@@ -197,7 +207,7 @@ class RenderTest(unittest.TestCase):
 
     def test_aligned_layer_ports_separate_interleaving_links(self):
         data = {
-            "form": "layers", "title": "Stack", "caption": "Crossing is not a junction.",
+            "form": "layers", "title": "Stack", "caption": "Interleaved links.",
             "asof": "2026-12-06",
             "layers": [{"id": key, "label": key, "sub": "runtime"} for key in ("first", "second")],
             "nodes": [{"id": key, "label": key, "sub": key, "kind": "proc", "layer": layer, "role": "Process"}
@@ -206,8 +216,8 @@ class RenderTest(unittest.TestCase):
                       {"from": "b", "to": "c", "kind": "main", "n": 2, "note": "Second link."}],
         }
         errors, fig = figure.evaluate(data)
-        self.assertEqual(errors, [])
-        self.assertIn("Crossing, not a junction", fig.svg())
+        self.assertIn("T13",{c for c,_,_ in errors})
+        self.assertNotIn("Crossing, not a junction", fig.svg())
         risers = [a[0] for a, b, _, _ in fig.segments if a[0] == b[0]]
         self.assertEqual(len(risers), len(set(risers)))
 
@@ -396,6 +406,108 @@ class CheckTest(unittest.TestCase):
         self.assertIn("T6", codes(data))
         data["links"][0]["label"] = "추정"
         self.assertNotIn("T6", codes(data))
+
+
+class ContextTest(unittest.TestCase):
+    def test_context_geometry_fixed_roles_and_narration_frames(self):
+        from test_diagram import diagram_check
+        data=example("context-umbrella")
+        errors,full=figure.evaluate(data)
+        self.assertEqual(errors,[])
+        sources=[full.svg()]+[figure.context(data,flow).svg() for flow in data["flows"]]
+        roots=[ET.fromstring(src) for src in sources]
+
+        def edges(root):
+            return [e for e in root.iter(SVG+"polyline") if e.get("data-diagram-edge")=="true"]
+
+        def boxes(root):
+            return [tuple(e.get(k) for k in ("x","y","width","height")) for e in root.iter(SVG+"rect")]
+
+        all_edges=edges(roots[0])
+        self.assertEqual(len(all_edges),len(data["flows"]))
+        self.assertTrue(all(e.get("stroke")=="#212529" for e in all_edges))
+        for i,root in enumerate(roots[1:]):
+            self.assertEqual(boxes(root),boxes(roots[0]))
+            self.assertEqual([e.get("points") for e in edges(root)],[e.get("points") for e in all_edges])
+            self.assertEqual([j for j,e in enumerate(edges(root)) if e.get("stroke")=="#212529"],[i])
+            rectangles={(float(e.get("x","0")),float(e.get("y","0")),float(e.get("width")),
+                         float(e.get("height"))):e for e in root.iter(SVG+"rect")}
+            flow=data["flows"][i]
+            for actor in data["actors"]:
+                x=80 if actor["side"]=="in" else 1220
+                y=300+(actor["row"]-1)*180-70
+                hot=flow["actor"]==actor["id"]
+                self.assertEqual(rectangles[x,y,300,140].get("stroke"),"#212529" if hot else "#777c82")
+                badge=rectangles[x+187,y+10,101,32]
+                self.assertEqual(badge.get("fill"),figure.ROLES[actor["role"]][2] if hot else figure.QUIET_ROLES[actor["role"]][0])
+            for j,step in enumerate(data["system"]["steps"]):
+                self.assertEqual(rectangles[625,330+j*100,350,72].get("stroke"),
+                                 "#212529" if step["id"]==flow.get("step") else "#777c82")
+        for src in sources:
+            found,_,_,complete=diagram_check.svg_check(src)
+            self.assertTrue(complete)
+            self.assertEqual(found,[])
+        text={e.text:e for e in roots[0].iter(SVG+"text")}
+        for role in ("사람","AI","자동","시스템"):
+            self.assertIn(role,text)
+        for flow,e in zip(data["flows"],all_edges):
+            a,b=[tuple(map(float,p.split(","))) for p in e.get("points").split()]
+            self.assertEqual(a[1],b[1])
+            label=text[flow["label"]]
+            self.assertEqual(float(label.get("x")),(a[0]+b[0])/2)
+            self.assertLess(float(label.get("y")),a[1])
+            actor=next(a for a in data["actors"] if a["id"]==flow["actor"])
+            self.assertEqual(b[0]>a[0],actor["side"]==flow["direction"])
+        paired=[(float(e.get("points").split()[0].split(",")[1]),e) for f,e in zip(data["flows"],all_edges)
+                if f["actor"]=="borrower"]
+        self.assertEqual(abs(paired[0][0]-paired[1][0]),56)
+        for role in figure.ROLES.values():
+            self.assertGreaterEqual(diagram_check.contrast(diagram_check.hex_rgb(role[2]),
+                                                            diagram_check.hex_rgb(role[3])),4.5)
+        for fill,ink in figure.QUIET_ROLES.values():
+            self.assertGreaterEqual(diagram_check.contrast(diagram_check.hex_rgb(fill),diagram_check.hex_rgb(ink)),4.5)
+
+    def test_role_palette_shared_with_structural_step_generator(self):
+        from test_stepped_figure import figure as stepped
+        self.assertEqual(figure.ROLES,stepped.ROLES)
+        self.assertEqual(figure.QUIET_ROLES,stepped.QUIET_ROLES)
+
+    def test_context_requires_roles_aligned_slots_and_direction(self):
+        for mutate,want in (
+            (lambda d:d["actors"][0].pop("role"),"T1"),
+            (lambda d:d["system"]["steps"][0].update(role="unknown"),"T1"),
+            (lambda d:d["actors"][0].update(row=2),"T2"),
+            (lambda d:d["actors"][0].update(row=4),"T3"),
+            (lambda d:d["actors"][1].update(side="out"),"T2"),
+            (lambda d:d["flows"][0].update(actor="missing"),"T2"),
+            (lambda d:d["flows"][0].update(step="missing"),"T2"),
+            (lambda d:d["flows"].append({**d["flows"][0],"id":"duplicate"}),"T2"),
+            (lambda d:d["flows"][0].update(label="long label "*30),"T8"),
+            (lambda d:d["flows"][0].update(note="long note "*80),"T8"),
+        ):
+            data=example("context-umbrella")
+            mutate(data)
+            self.assertIn(want,codes(data))
+
+    def test_context_cli_series_final_frame_is_complete(self):
+        data=example("context-umbrella")
+        with tempfile.TemporaryDirectory() as tmp:
+            base=Path(tmp).resolve()
+            spec=base/"context.json"
+            spec.write_text(json.dumps(data),encoding="utf-8")
+            final,frames=base/"full.svg",base/"frame.svg"
+            self.assertEqual(run("--check","--",spec).returncode,0)
+            self.assertEqual(run("-o",final,"--",spec).returncode,0)
+            self.assertEqual(run("--steps","-o",frames,"--",spec).returncode,0)
+            self.assertEqual(len(list(base.glob("frame-*.svg"))),len(data["flows"])+1)
+            self.assertEqual((base/"frame-{}.svg".format(len(data["flows"])+1)).read_bytes(),final.read_bytes())
+            self.assertEqual(run("--step","2","-o",frames,"--",spec).returncode,0)
+            self.assertEqual((base/"frame-2.svg").read_bytes(),frames.read_bytes())
+            self.assertEqual(run("--step","99","-o",frames,"--",spec).returncode,2)
+            (base/"blocked-2.svg").mkdir()
+            result=run("--steps","-o",base/"blocked.svg","--",spec)
+            self.assertEqual(result.returncode,2)
+            self.assertIn(b"1 of 10 outputs written",result.stdout)
 
 
 class CliTest(unittest.TestCase):

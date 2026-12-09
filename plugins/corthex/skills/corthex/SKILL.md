@@ -1,10 +1,10 @@
 ---
 name: corthex
-description: Entry point for CORTHEX project work. Use at the start of multi-step software project work, when the user wants to set up their CORTHEX profile, register or switch between projects, asks where a project stands or what to do next, wants to add, remove or change a feature or fix a bug in a project whose stages were approved, or names a project stage (domain discovery, PRD, user flow, functional spec, ERD, API, sitemap, screen states, mockup, WBS, development, QA, presentation). Applies the working principles for the whole task and routes to the right stage skill.
+description: Entry point for CORTHEX project work. Use at the start of multi-step software project work, when the user wants to set up their CORTHEX profile, register or switch between projects, asks where a project stands or what to do next, wants to add, remove or change a feature or fix a bug in a project whose stages were approved, or names a project stage (domain discovery, PRD, product brief, user flow, functional spec, ERD, API, sitemap, screen states, mockup, WBS, development, QA, presentation). Applies the working principles for the whole task and routes to the right stage skill.
 license: Apache-2.0
 metadata:
   author: kodonghui
-  version: "0.23.1"
+  version: "0.26.0"
 ---
 
 # CORTHEX
@@ -36,16 +36,16 @@ Look for `.corthex/project.json` from the current directory up to the repository
 
 Follow [references/principles.md](references/principles.md) for the whole task. In short:
 
-1. Lead with the result. For new or ambiguous work, restate the goal and the constraints once, in one to three sentences.
-2. Keep facts, observations, past records, hypotheses and recommendations apart. Hold your own proposals to the same standard as the user's.
-3. Check volatile or high-impact claims against current primary sources, and say what those sources do not cover.
-4. Finish what was asked within the authority you were given. Make routine, reversible choices yourself. For a change of direction, give real alternatives, a recommendation and the main counterargument.
-5. Approval is the user's own words, with where and when they said them. Ask before anything listed in `ask_before` (the project's valid list when set, otherwise the profile's) and before anything that cannot be undone.
-6. Done means checked. Say what you verified and what you did not. Copy numbers in records and reports from their named command output or source.
-7. Keep records. After a unit of work, a decision or a blocker, record what was done, why, the result, what was checked and the next action. In Notion, keep records as database rows.
+1. Result first, in the user's language and requested form. New/ambiguous/important: restate goal/constraints once, 1–3 sentences.
+2. Separate facts/observations/records/hypotheses/advice. Say unchecked; never fill gaps from model memory. Judge both alike; correct user errors plainly; change conclusions on evidence, not agreement.
+3. Check volatile, high-impact or requested research against current primary sources; state limits. Simple edits and brainstorming need no research. Hand unreadable research pages to the configured browser agent, read only; report unread sources.
+4. Finish authorized work; choose reversible details. For a change of direction, or when asked to discuss first, give distinct alternatives, a recommendation and the main counterargument; many ideas when asked. References lend structure/principles, not copies. When told to pause, wait or change the goal, do it at once; when resumed, continue from the latest agreement without asking again. Read tools/project rules; never re-ask approved actions. Quote blocking rule/location. Parallelize independent work; isolate access blockers, say where/what. No mandatory wiki/model debate/extra orchestration/session archiving.
+5. Approval: user's words/place/time; never invent approval; not silence/read receipts/edit times. Ask before `ask_before` (valid project list, else profile) or irreversible actions. Confirm deletion, trash first. Preserve files, concurrent work, credentials, domain constraints.
+6. Done means checked: report passes/unchecked scope. Copy numbers from named outputs/sources. Repeat/widen checks only for changes, failures or open concerns.
+7. Record work/reason/result/checks/next action per unit/decision/blocker. Reuse the same document; Notion rows. Report record failures; request help. Schedule only on explicit request.
 8. Never put secrets in files, records or messages.
-9. Name things with the field's standard terms, loanwords and Sino-Korean words included, in titles too. Plain means explaining a term where it first appears, never swapping in a coined native word (in Korean 경로, 질문, 체크포인트, 버전, not 길, 물음, 확인 지점, 판). A request for easy words asks for explanation, not renaming, and coined words in a prompt or an earlier record are not a style to copy.
-10. Describe subjects before IDs or numbers in human-facing prose. Link evidence by title. Preserve IDs in trace fields, headings, filenames, commits and agent messages.
+9. Name things with the field's standard terms, loanwords and Sino-Korean words included, in titles too (in Korean 경로, 질문, 체크포인트, 버전, not 길, 물음, 확인 지점, 판). A request for easy words asks for explanation, not renaming; earlier coined words are not a style to copy.
+10. Prose: subjects before IDs/numbers; titled evidence links; IDs in trace fields/headings/files/commits/agent messages. Natural language, no translationese or AI stock prose. Keep slides and document screens content-only; production/fiction/data/operating meta notes in speaker notes or records. Keep evidence/number sources/bases; never present invented numbers as real measurements.
 
 Before sending a Korean document, record, prompt or handoff, run [scripts/term-check.py](scripts/term-check.py) by its absolute path resolved from this SKILL.md, never a project or working-folder script: `python3 '<absolute skill directory>/scripts/term-check.py' -- '<file>'`, on Windows `py -3`. Put every path in single quotes and write a `'` inside one as `'\''` (PowerShell `''`): double quotes still execute file-name shell syntax such as `$(...)`; `--` protects names starting with `-`. Replace each candidate with its standard term, or keep a correct word (길 for a road) and say why.
 
@@ -73,9 +73,10 @@ When the work needs a desktop app, or a web page that the web search and fetch t
 | 10 WBS · 11 Development · 12 QA | `corthex-build` |
 | 13 Presentation | `corthex-present` |
 | Meetings, decisions and progress records, at any stage | `corthex-record` |
-| The craft of screens, motion and video, with its checks: in stages 08, 09 and 13, or on its own | `corthex-uxui` |
-| Study documents that teach one learning question in depth, at any stage or on its own | `corthex-study` |
-| Diagrams that explain a flow, a structure, a comparison or a change, at any stage or on its own | `corthex-diagram` |
+| Web/app and approved deck screens, UI motion/checks (08, 09, 13 or standalone) | `corthex-uxui` |
+| Video or MP4 production, at any stage or on its own | `corthex-video` |
+| Study documents on one learning question, at any stage or on its own | `corthex-study` |
+| Diagrams explaining a flow, structure, comparison or change, at any stage or on its own | `corthex-diagram` |
 
 Every stage follows the six-slot [contract](references/stage-contract.md): inputs, outputs, human view, sync, human checkpoints and trace IDs. A project may skip stages or start in the middle; say which inputs are then missing. This does not hold for a feature change or a bug fix once a stage's checkpoint has been passed: follow section 5.
 
@@ -83,7 +84,7 @@ Every stage follows the six-slot [contract](references/stage-contract.md): input
 
 Once a stage's checkpoint has been passed, later work that changes its items goes by one of two procedures, in whatever stage it starts. The steps are in [references/changes.md](references/changes.md).
 
-- **Feature change.** A new feature, a feature removed or put off, a change of scope or a redesign: anything that adds, removes, defers or changes the meaning of a requirement, a user flow or a spec row. In a feature cycle, a listed feature's run from 03 is not one while it changes no approved item ([references/feature-cycle.md](references/feature-cycle.md)). Go through every stage again from 01, in order, writing each stage's difference from its approved version, or "no change" with its reason; never skip a stage, however small the change. Each approved item the change removes, defers or changes, decisions and open pull requests included, goes to the user as its own question with its approved text and the reason, and stays as approved until the user answers for it. Close a dropped pull request, or write on it the date to look at it again and the owner.
+- **Feature change.** A new feature, a feature removed or put off, a change of scope or a redesign: anything that adds, removes, defers or changes the meaning of a requirement, a user flow or a spec row, or changing an approved brief goal/non-goal or changing the meaning of, removing or deferring an active policy (first answers to open policies follow the change reference). In a feature cycle, a listed feature's run from 03 is not one while it changes no approved item ([references/feature-cycle.md](references/feature-cycle.md)). Go through every stage again from 01, in order, writing each stage's difference from its approved version, or "no change" with its reason; never skip a stage, however small the change. Each approved item the change removes, defers or changes, decisions and open pull requests included, goes to the user as its own question with its approved text and the reason, and stays as approved until the user answers for it. Close a dropped pull request, or write on it the date to look at it again and the owner.
 - **Bug fix.** The product does something other than an approved document says. Use `corthex-build`: record a BUG ID with its status and severity, reproduce it, fix the document of the stage with the cause first, write a regression test that fails before fixing the code, and after a production incident finish what the fast path skipped before anything else ships. A fix that needs a new or different requirement is a feature change.
 
 Every stage's checkpoint first lists the approved items that its work removes, defers, changes or leaves out, or says there are none, and asks about each on its own.

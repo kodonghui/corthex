@@ -1,8 +1,8 @@
 # Visual grammar
 
-Version 2. The shapes and lines come from a retrospective of 2026-11-19, in which six pipeline diagrams were redrawn because every box and line had been the same grey; the colours and the Mermaid forms were rendered in Mermaid 12.1 (light theme) and 12.3 (dark theme) on 2026-11-20. Version 2 adds forms, evidence levels (`verified`) and an outside boundary mark without changing the existing Mermaid shapes, lines or colours. `scripts/diagram-check.py` checks the Mermaid grammar and `scripts/form-figure.py` checks forms.
+Version 3. Straight and right-angle connectors, role stickers, aligned system context maps and narration focus frames are required by the 2026-12-09 diagram readability decision. Version 2 introduced forms, evidence levels (`verified`) and an outside boundary mark. The kind and data-flow colours from versions 1–2 stay. `scripts/diagram-check.py` checks source routing settings and rendered SVG geometry; `scripts/form-figure.py` checks form specs.
 
-A diagram in this grammar answers two questions at a glance: **what each box is**, from its shape, and **what each line does to data**, from its style.
+A diagram in this grammar answers three questions at a glance: **what each box is** (shape), **who acts** (role sticker) and **what each arrow does to data** (direction, line style and label).
 
 ## 1. Boxes: the shape says what a box is
 
@@ -29,7 +29,7 @@ Two marks go on top of a kind:
 - Version 1 makes the key step a mark rather than an eighth kind, so a key store stays a cylinder and a key decision stays a diamond.
 - `ghost` is a third class used only inside the legend, for the empty ends of a line sample and for tag samples.
 - Write the shape with `@{ shape: ... }` (Mermaid 11.3 and later) or with the brackets above. A document box has no bracket form.
-- A flowchart that draws a structure rather than a flow, such as a context map or a screen tree, has no box kinds: its boxes are contexts or screens. Write `%% grammar: structure` in its source. It keeps the colours, a legend for any colour it uses, the caption and the rule of real names, and the lint checks only its syntax, its Korean line breaks and its colours.
+- A flowchart that draws a structure rather than a flow, such as a context map of bounded contexts or a screen tree, has no box kinds: its boxes are contexts or screens. Write `%% grammar: structure` in its source. It keeps the colours, legend, caption and real names; the source lint checks syntax, Korean line breaks, colours and routing settings. A system context diagram showing external actors around one system has its own fixed form, not a freely arranged context map.
 - Form figures keep the same kinds; [forms.md](forms.md) defines what their positions mean.
 
 ## 2. Lines: the style says what happens to data
@@ -44,10 +44,35 @@ The four lines follow CRUD, the four things a program does to stored data (creat
 | Grade | `gradeLine` | `-.->` | Grey dotted | What a grader compares with the source |
 
 - A line into a store is a write and a line out of one is a read. A store that is written but never read usually means a read line is missing; drawing by this rule found missing read lines in two of the six diagrams it came from.
-- Colours mean CRUD only. Say which path a line belongs to, such as vector, BM25 or graph search, with the box names or a short label on the line, not with another colour.
+- Line colours mean CRUD only; the independent role sticker uses its own palette. Say which path a line belongs to, such as vector, BM25 or graph search, with the box names or a short label on the line, not with another colour.
 - Draw a delete or an update as a write with a label ("delete", "update") until real diagrams show it needs a line of its own.
 - Give every line an ID and a class: `A e1@==> B`, then `class e1 write`. Line IDs need Mermaid 11.10 or later. `linkStyle` counts lines by position, so it breaks when a line is added.
 - Label every branch of a decision, such as "yes" and "no".
+
+### Route and label rules
+
+- Horizontal/vertical segments only. A one-segment straight arrow is preferred; turn at a square 90° corner only when necessary. Never draw a curved arrow, diagonal segment, rounded bend, jump, or painted-over crossing. Curves of box silhouettes, arrowhead triangles and actual plotted data geometry are not connectors.
+- Leave air between boxes and tracks. Terminate a connector at its own box boundary, with the arrowhead pointing at the recipient. It cannot pass through any box, text or other connector; collinear shared tracks and crossings at bends also fail. An explicitly drawn branch/junction may share endpoints, not a track. A group boundary can be crossed when that is the meaning of the link, but its label is an obstacle.
+- Search for a layout with no crossings: align rows, swap siblings, reserve separate ports/tracks, widen the gap. If this still fails, split into an overview and details with the same names. Do not improve one edge by making the reader trace three others.
+- A label names the actual data or message, such as "대여 신청", "반납 기록", "점검 결과". Use a short noun phrase in the reader's language; in Korean prefer ordinary Korean wording and standard technical terms over literal translations, sentences or vague labels such as "데이터 처리". Place it centered over its own horizontal segment, above the line with a visible gap and enough width. Reserve a horizontal run for each text label on an orthogonal route. For a purely vertical, numbered layer crossing, the small number sits beside the middle of the line and its description below the figure.
+- For a two-way exchange, use separate parallel, single-headed arrows with distinct labels. Keep the usual/focal direction on the upper track and the return below, with enough separation for the lower label above its own line. Never combine two meanings into a double-headed arrow.
+- In a system context map, a solid dark arrow means an exchange; a dashed arrow means an asynchronous or occasional exchange only when that distinction is in the source. Name the dashed style in the legend. Existing write/read/grade semantics remain for data-flow diagrams.
+- Set explicit Mermaid `flowchart.curve: step` (or `linear` when endpoints are aligned). Check the actual rendered paths; a config value is not evidence of straight geometry. See [targets.md](targets.md).
+
+### Role stickers
+
+Every external actor and every action step has one small, legible named pill/chip on its box, not an icon or a colour alone. A person starts, decides or approves; AI generates, interprets or predicts; automatic work runs from a deterministic trigger without a person; a system is an application, device or service acting as a participant or handling a request. Use the source's actual responsibility, not a guess from the shape. Split a step where several roles act. If the source does not tell who acts, mark the gap and do not invent a role.
+
+| Role word | Active chip fill / text | Quiet chip fill / text |
+| --- | --- | --- |
+| Person / 사람 | `#2d5bd3` / `#ffffff` | `#dce7ff` / `#233a82` |
+| AI / AI | `#e8732a` / `#212529` | `#fbe7d9` / `#774019` |
+| Automatic / 자동 | `#5e636b` / `#ffffff` | `#e6e7e8` / `#42464b` |
+| System / 시스템 | `#5e636b` / `#ffffff` | `#e6e7e8` / `#42464b` |
+
+Place the pill on the top-right or in a reserved row inside the actor/step, not in a connector corridor. In a dense row use an inline chip without hiding the label or shrinking it below the reading size. For presentation frames keep the same chip geometry throughout. Use the active and quiet palettes consistently; do not lower the opacity of the text until it becomes unreadable. Each text/background pair must have at least 4.5:1 contrast. Gray is shared intentionally: the words "Automatic" and "System", not hue, distinguish them. Check the figure in grayscale too. Chip hue does not change the arrow's CRUD meaning or the key/evidence mark.
+
+Mermaid may use a short HTML span as a role chip in a node label (see the example). Use RGB values inside spans and an explicit text colour with `!important` to prevent class colours from overriding the chip; keep its role word even if the target sanitizes styling. Check that the actual target displays both the named chip and the colour. If it strips the chip or the role would conflict with box classes, keep the source and publish a fixed SVG instead. Do not recolour every box according to the actor and lose the meaning of its kind.
 
 ## 3. Lanes
 
@@ -95,76 +120,26 @@ classDef gradeLine stroke:#868e96,stroke-width:1.5px,stroke-dasharray:4 4
 
 ## 7. Worked example
 
-Caption: *Only the graph path reads the page graph, and how its pages merge with the vector results is not in the source.*
+Caption: *The request is recorded once, then the person can view the saved record.* A simple one-row pipeline whose nodes already name the data and steps; an arrow label is unnecessary here. For an exchange with meaningful message labels, use the context spec in [forms.md](forms.md).
 
 ```mermaid
 ---
 config:
   flowchart:
+    curve: step
     wrappingWidth: 240
 ---
-flowchart TB
-  subgraph LEG["Legend"]
-    direction LR
-    k1@{ shape: stadium, label: "Start or end" }
-    k2@{ shape: doc, label: "Document" }
-    k3@{ shape: cyl, label: "Store" }
-    k4@{ shape: rect, label: "Process" }
-    k5@{ shape: diam, label: "Decision" }
-    k6@{ shape: fr-rect, label: "LLM" }
-    k7@{ shape: rect, label: "Grading" }
-    k8@{ shape: rect, label: "Key step" }
-    k9@{ shape: rect, label: "Not in the source" }
-    k1 ~~~ k2 ~~~ k3 ~~~ k4 ~~~ k5 ~~~ k6 ~~~ k7 ~~~ k8 ~~~ k9
-    w1[" "] lw@==>|write| w2[" "]
-    r1[" "] lr@==>|read| r2[" "]
-    p1[" "] lp@-->|pass| p2[" "]
-    g1[" "] lg@-.->|grade| g2[" "]
-    t1["[chunk] part of a page"]
-    t2["[page] one Notion page"]
-  end
-  subgraph L1["① Once, ahead: indexing"]
-    DOCS@{ shape: doc, label: "[page] 11 Notion pages" }
-    CHUNK@{ shape: doc, label: "[chunk] 359 chunks" }
-    EMB@{ shape: rect, label: "Embed" }
-    GB@{ shape: rect, label: "Build graph" }
-    VEC@{ shape: cyl, label: "Vector index" }
-    KG@{ shape: cyl, label: "Page graph" }
-  end
-  subgraph L2["② Per question"]
-    Q@{ shape: stadium, label: "One question" }
-    QE@{ shape: rect, label: "Embed question" }
-    COS@{ shape: rect, label: "Cosine similarity" }
-    HINT@{ shape: diam, label: "Names a page?" }
-    EXP@{ shape: rect, label: "[page] Expand graph" }
-    MIX@{ shape: rect, label: "Merge rule<br/>(not in the source)" }
-    TOP@{ shape: rect, label: "[chunk] Pick top 4" }
-    LLM@{ shape: fr-rect, label: "Claude Haiku 4.5" }
-    ANS@{ shape: stadium, label: "Answer" }
-  end
-  subgraph L3["③ Grading"]
-    G1@{ shape: rect, label: "Source page hit" }
-    G2@{ shape: rect, label: "Key facts in answer" }
-  end
-
-  DOCS e01@--> CHUNK
-  CHUNK e02@--> EMB
-  EMB e03@==> VEC
-  DOCS e04@--> GB
-  GB e05@==> KG
-  Q e06@--> QE
-  QE e07@--> COS
-  VEC e08@==> COS
-  COS e09@--> HINT
-  HINT e10@-->|yes| EXP
-  KG e11@==> EXP
-  EXP e12@--> MIX
-  HINT e13@-->|no| MIX
-  MIX e14@--> TOP
-  TOP e15@--> LLM
-  LLM e16@--> ANS
-  TOP e17@-.-> G1
-  ANS e18@-.-> G2
+flowchart LR
+  %% legend: below
+  A@{ shape: rect, label: "대여 신청<br/><span style='background-color:rgb(45,91,211);color:rgb(255,255,255) !important;padding:2px 6px;border-radius:4px;'>사람</span>" }
+  B@{ shape: rect, label: "신청 접수<br/><span style='background-color:rgb(94,99,107);color:rgb(255,255,255) !important;padding:2px 6px;border-radius:4px;'>자동</span>" }
+  C@{ shape: cyl, label: "대여 기록" }
+  D@{ shape: rect, label: "기록 조회<br/><span style='background-color:rgb(94,99,107);color:rgb(255,255,255) !important;padding:2px 6px;border-radius:4px;'>시스템</span>" }
+  E@{ shape: stadium, label: "대여 내역" }
+  A e1@--> B
+  B e2@==> C
+  C e3@==> D
+  D e4@--> E
 
   classDef term fill:#e7f5ff,stroke:#1c7ed6,color:#212529
   classDef doc fill:#fff9db,stroke:#e67700,color:#212529
@@ -181,23 +156,17 @@ flowchart TB
   classDef pass stroke:#868e96,stroke-width:1.5px
   classDef gradeLine stroke:#868e96,stroke-width:1.5px,stroke-dasharray:4 4
 
-  class k1,Q,ANS term
-  class k2,DOCS,CHUNK doc
-  class k3,VEC,KG store
-  class k4,k8,k9,EMB,GB,QE,COS,EXP,MIX,TOP proc
-  class k5,HINT decide
-  class k6,LLM llm
-  class k7,G1,G2 grade
-  class k8,TOP key
-  class k9,MIX gap
-  class w1,w2,r1,r2,p1,p2,g1,g2,t1,t2 ghost
-  class lw,e03,e05 write
-  class lr,e08,e11 read
-  class lp,e01,e02,e04,e06,e07,e09,e10,e12,e13,e14,e15,e16 pass
-  class lg,e17,e18 gradeLine
+  class A,B,D proc
+  class C store
+  class E term
+  class e1,e4 pass
+  class e2 write
+  class e3 read
 ```
 
-How it reads: the orange lines fill the two stores once, ahead of time; the blue lines show each question reading them; the red border marks the step the answer depends on; the grey dotted box says the source does not explain the merge.
+Legend: process (rectangle); store (cylinder); end (stadium); gray pass, orange write, blue read. Role words: person, automatic, system.
+
+The example is source for a simple layout, not approval of every target renderer. Verify that all links are horizontal and that the HTML chip survives on the target; otherwise use fixed SVG.
 
 ## 8. The same grammar in D2
 

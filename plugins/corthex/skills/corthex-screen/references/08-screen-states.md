@@ -9,6 +9,8 @@
 | Human checkpoints | The screen definition is approved before implementation |
 | Trace IDs | SCR IDs, with states written as `SCR-001#empty` |
 
+Keep screen-wide display rules such as error-message wording and date formats here; stage 09 may keep shared design conventions. Only rules carrying a business decision belong in the stage 02 policy definition (POL).
+
 ## States
 
 Cover each state that can happen on the screen, and say why any of these does not apply:

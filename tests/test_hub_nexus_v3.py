@@ -109,6 +109,12 @@ class SourcePathTest(HubCase):
         self.assertEqual(client.calls, [])
         self.assertEqual(BOX.Outbox(self.home, "acme-shop").files(), [])
 
+    def test_propose_preserves_hyphenated_trace_ids(self):
+        body = self.sent("05-erd", "--item", "TBL-ORDERS-001", "--item", "TBL-1-02", "--adds", "TBL-API-001")
+        self.assertEqual(body["items"], ["TBL-001", "TBL-ORDERS-001", "TBL-1-02"])
+        self.assertEqual(body["adds"], ["TBL-API-001"])
+        self.refused("05-erd", "--item", "TBL--ORDERS-01", says="an item needs a trace ID")
+
     def test_a_file_in_the_checkout_sends_its_repository_path(self):
         path = self.file("db/schema.sql", "CREATE TABLE orders (id INT);\n")
         body = self.sent("05-erd", "--source-file", str(path))
