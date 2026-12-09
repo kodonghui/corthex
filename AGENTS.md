@@ -21,6 +21,10 @@ This repository is a plugin marketplace for Claude Code and Codex. Read [docs/ar
 
 Run before every commit:
 
+On the Seoul server, run the unittest command with `./dev run` in front of it.
+Run the Claude plugin validation commands on the host, including validation of
+the plugin hooks.
+
 ```bash
 python -m unittest discover -s tests -v
 claude plugin validate --strict .
@@ -37,4 +41,4 @@ A release is a tag named `<plugin>--v<version>`. After the checks pass on `main`
 
 ## Development environment
 
-Run project code, tests, and package installation in the development container with `./dev run <command>`; prepare it with `./dev setup`. Run Git, gh, and Orca on the host. Plugin hooks and their scripts continue to run on the host Python as required by their host applications. Do not put secrets in the image or repository.
+On the Seoul server, run project code, tests, and package installation in the development container with `./dev run <command>`; prepare it with `./dev setup`. Run Git, gh, Orca, and Claude plugin validation on the host. Plugin hooks and their scripts continue to run on the host Python as required by their host applications. Do not put secrets in the image or repository.
