@@ -31,13 +31,22 @@
             "kind": "doc"
           },
           "readers": [
-            "Split pages",
-            "Build graph"
+            {
+              "label": "Split pages",
+              "actor_role": "automatic"
+            },
+            {
+              "label": "Build graph",
+              "actor_role": "automatic"
+            }
           ]
         },
         {
           "writers": [
-            "Split pages"
+            {
+              "label": "Split pages",
+              "actor_role": "automatic"
+            }
           ],
           "item": {
             "id": "chunks",
@@ -46,7 +55,10 @@
             "kind": "doc"
           },
           "readers": [
-            "Embed"
+            {
+              "label": "Embed",
+              "actor_role": "ai"
+            }
           ]
         }
       ]
@@ -56,7 +68,10 @@
       "rows": [
         {
           "writers": [
-            "Embed"
+            {
+              "label": "Embed",
+              "actor_role": "ai"
+            }
           ],
           "item": {
             "id": "vectors",
@@ -66,12 +81,18 @@
             "key": true
           },
           "readers": [
-            "Cosine similarity"
+            {
+              "label": "Cosine similarity",
+              "actor_role": "automatic"
+            }
           ]
         },
         {
           "writers": [
-            "Build graph"
+            {
+              "label": "Build graph",
+              "actor_role": "automatic"
+            }
           ],
           "item": {
             "id": "graph",
@@ -80,7 +101,10 @@
             "kind": "store"
           },
           "readers": [
-            "Expand graph"
+            {
+              "label": "Expand graph",
+              "actor_role": "automatic"
+            }
           ]
         }
       ]

@@ -2,7 +2,7 @@
 
 | Slot | This stage |
 | --- | --- |
-| Inputs | Domain design and glossary (CTX, TERM), requirements (REQ), user flows (FL), functional spec (SPEC), schema (TBL), API contract (API), sitemap (SCR), and screen definitions (SCR states); brand assets, approved design contract, earlier votes, user references and the default base (IBM Carbon with the CORTHEX layer) |
+| Inputs | Domain design and glossary (CTX, TERM), product brief, requirements (REQ), policy definition (POL), user flows (FL), functional spec (SPEC), schema (TBL), API contract (API), sitemap (SCR), and screen definitions (SCR states); brand assets, approved design contract, earlier votes, user references and the default base (IBM Carbon with the CORTHEX layer) |
 | Outputs | Design tokens in the Design Tokens Community Group format, by default `design/base.tokens.json` over the default base; chosen pressable mockups linked from their screen definitions; input/coverage, candidate and vote records, and optionally a project design policy ([design-policy.md](design-policy.md)) |
 | Human view | On a project on NEXUS, the stage's record, talk and checkpoint in NEXUS beside the design tool; the design tool by default Figma or Claude Design, as set in `human`. See [design-tools.md](design-tools.md) |
 | Sync | Tokens are the shared language: the design tool and the code use the same token names. By default the token file is the source and the tool takes the tokens from it; when the design tool is the truth, export the tokens from it |

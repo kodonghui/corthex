@@ -28,6 +28,19 @@ LINES = {
     "main": ("#868e96", 1.5, ""), "branch": ("#868e96", 1.5, ""),
     "fallback": ("#868e96", 1.5, "4 4"), "aux": ("#868e96", 1.5, "4 4"),
     "write": ("#e8590c", 3, ""), "read": ("#1971c2", 3, ""),
+    "focus": ("#212529", 4.5, ""), "quiet": ("#777c82", 2, ""),
+}
+# The sticker colours encode who acts; the line styles encode what moves.
+# Quiet-state text is not made transparent.
+ROLES = {
+    "person": ("Person", "사람", "#2d5bd3", "#ffffff"),
+    "ai": ("AI", "AI", "#e8732a", "#212529"),
+    "automatic": ("Automatic", "자동", "#5e636b", "#ffffff"),
+    "system": ("System", "시스템", "#5e636b", "#ffffff"),
+}
+QUIET_ROLES = {
+    "person": ("#dce7ff", "#233a82"), "ai": ("#fbe7d9", "#774019"),
+    "automatic": ("#e6e7e8", "#42464b"), "system": ("#e6e7e8", "#42464b"),
 }
 CJK = re.compile("[ᄀ-ᇿ぀-ヿ㄰-㆏㐀-鿿가-힣①-⑳]")
 SECRET_RULES = {
@@ -119,7 +132,8 @@ def record(value, where, findings, required, optional=None):
 
 COMMON = {"id": identifier, "label": string, "sub": string, "kind": choice(*KINDS)}
 MARKS = {"key": boolean, "gap": boolean, "outside": boolean,
-         "verified": choice("command", "document", "assumed")}
+         "verified": choice("command", "document", "assumed"),
+         "actor_role": choice(*ROLES)}
 EVIDENCE_FIELDS = {"label": string, "verified": MARKS["verified"], "gap": boolean}
 OBJECTS = array(lambda v: isinstance(v, dict), 1)
 
@@ -155,6 +169,8 @@ def privacy(data, findings):
                 "form", "title", "caption", "asof", "public_names", "stations", "lines",
                 "from", "to", "layers", "nodes", "layer", "role", "chips", "links",
                 "n", "gate", "note", "counts", "groups", "rows", "writers", "item", "readers",
+                "system", "actors", "side", "row", "flows", "actor", "direction", "async",
+                "steps", "step", "lang", "actor_role", "summary",
             }
             for i, (key, item) in enumerate(value.items()):
                 # Take a recognised name from our schema vocabulary, not
@@ -181,8 +197,8 @@ def valid_date(value):
 
 
 def schema(data, findings):
-    required = {"form": choice("route", "layers", "matrix"), "title": string, "caption": string}
-    optional = {"asof": valid_date, "public_names": array(string)}
+    required = {"form": choice("route", "layers", "matrix", "context"), "title": string, "caption": string}
+    optional = {"asof": valid_date, "public_names": array(string), "lang": choice("en", "ko")}
     if not isinstance(data, dict) or not required["form"](data.get("form")):
         record(data, "spec", findings, required, optional)
         return
@@ -191,13 +207,34 @@ def schema(data, findings):
         "route": {"stations": OBJECTS, "lines": OBJECTS},
         "layers": {"layers": OBJECTS, "nodes": OBJECTS, "links": array(lambda v: isinstance(v, dict))},
         "matrix": {"groups": OBJECTS},
+        "context": {"system": lambda v: isinstance(v, dict), "actors": OBJECTS, "flows": OBJECTS},
     }[form])
     if form == "matrix":
         optional["counts"] = array(lambda v: isinstance(v, dict))
+    if form == "context":
+        optional.update(lang=choice("en", "ko"), summary=string)
     record(data, "spec", findings, required, optional)
     if any(code == "T1" and level == "error" for code, level, _ in findings):
         return
-    if form == "route":
+    if form == "context":
+        record(data["system"], "system", findings, {"label": string},
+               {"sub": string, "steps": array(lambda v: isinstance(v, dict))})
+        steps = data["system"].get("steps", [])
+        if isinstance(steps, list):
+            for i, step in enumerate(steps):
+                record(step, "system.steps[{}]".format(i), findings,
+                       {"id": identifier, "label": string, "role": choice(*ROLES)})
+        for i, actor in enumerate(data["actors"]):
+            record(actor, "actors[{}]".format(i), findings,
+                   {"id": identifier, "label": string, "sub": string, "role": choice(*ROLES),
+                    "side": choice("in", "out"), "row": lambda v: integer(v) and v > 0},
+                   {"verified": MARKS["verified"], "gap": boolean})
+        for i, flow in enumerate(data["flows"]):
+            record(flow, "flows[{}]".format(i), findings,
+                   {"id": identifier, "actor": identifier, "direction": choice("in", "out"), "label": string},
+                   {"async": boolean, "step": identifier, "note": string,
+                    "verified": MARKS["verified"], "gap": boolean})
+    elif form == "route":
         for i, node in enumerate(data["stations"]):
             record(node, "stations[{}]".format(i), findings, COMMON, MARKS)
         for i, line in enumerate(data["lines"]):
@@ -238,7 +275,10 @@ def schema(data, findings):
                     for k, name in enumerate(row[side]):
                         pos = "{}.{}[{}]".format(loc, side, k)
                         if isinstance(name, dict):
-                            record(name, pos, findings, {"label": string, "gap": lambda v: v is True})
+                            record(name, pos, findings, {"label": string},
+                                   {"gap": lambda v: v is True, "actor_role": choice(*ROLES)})
+                            if "gap" not in name and "actor_role" not in name:
+                                error(findings, "T1", pos, "supply an actor_role or a labelled gap")
                         elif not string(name):
                             error(findings, "T1", pos, "use a name or a labelled gap")
         for i, count in enumerate(data.get("counts", [])):
@@ -271,6 +311,8 @@ def nodes_of(data):
 
 def semantics(data, findings):
     form = data["form"]
+    if form == "context":
+        return context_semantics(data, findings)
     nodes = nodes_of(data)
     ids = {node["id"]: node for node in nodes}
     unique([node["id"] for node in nodes], findings, "nodes")
@@ -361,21 +403,49 @@ def semantics(data, findings):
         error(findings, "T12", "asof", "date the state of the system (YYYY-MM-DD)", "warn")
 
 
+def context_semantics(data, findings):
+    actors, flows = data["actors"], data["flows"]
+    steps = data["system"].get("steps", [])
+    budget(len(actors) > 6 or any(a["row"] > 3 for a in actors), findings,
+           "actors", "use at most three aligned rows per side")
+    budget(len(steps) > 4, findings, "system.steps", "name at most four high-level capabilities")
+    budget(len(flows) > 11, findings, "flows", "use at most eleven directed exchanges and a recap")
+    unique([a["id"] for a in actors], findings, "actors")
+    unique([(a["side"], a["row"]) for a in actors], findings, "actors.side/row")
+    unique([s["id"] for s in steps], findings, "system.steps")
+    unique([f["id"] for f in flows], findings, "flows")
+    unique([(f["actor"], f["direction"]) for f in flows], findings, "flows.actor/direction")
+    ids = {a["id"] for a in actors}
+    step_ids = {s["id"] for s in steps}
+    for i, actor in enumerate(actors):
+        where = "actors[{}]".format(i)
+        evidence(actor, where, findings)
+        if not any(f["actor"] == actor["id"] and f["direction"] == actor["side"] for f in flows):
+            error(findings, "T2", where, "place a sender on the left or a receiver on the right; name its primary exchange")
+    for i, flow in enumerate(flows):
+        where = "flows[{}]".format(i)
+        evidence(flow, where, findings)
+        if flow["actor"] not in ids or ("step" in flow and flow["step"] not in step_ids):
+            error(findings, "T2", where, "unknown actor or capability")
+
+
 # Drawing records the same geometry used by the lint. The order of the SVG
 # elements is independent of the order in which the layout is calculated.
 class Figure:
-    def __init__(self, data, width):
+    def __init__(self, data, width, title_size=20, background=WHITE, title_x=28, title_y=None):
         self.data, self.width, self.height = data, width, 0
+        self.background = background
         self.behind, self.lines, self.boxes, self.labels = [], [], [], []
         self.texts, self.segments = [], []
         self.node_bounds, self.annotation_bounds = [], []
         self.used_kinds, self.used_marks, self.used_lines = set(), set(), set()
-        self.text(28, 34, data["title"], 20, "title", weight=700, limit=width - 56)
+        self.text(title_x, title_y or 14+title_size, data["title"], title_size, "title", weight=700,
+                  limit=width - title_x*2)
         if "asof" in data:
             self.text(width - 28, 56, "As of " + data["asof"], 11, "asof", anchor="end")
 
     def text(self, x, y, value, size, where, anchor="start", mono=False,
-             weight=400, limit=None, backing=False):
+             weight=400, limit=None, backing=False, fill=INK):
         if not value:
             return
         width = text_width(value, size)
@@ -387,15 +457,17 @@ class Figure:
         if backing:
             self.labels.append('<rect x="{}" y="{}" width="{}" height="{}" fill="{}"/>'.format(
                 left - 3, y - size - 2, width + 6, size * 1.2 + 4, WHITE))
-        family = "monospace" if mono else "IBM Plex Sans KR,Noto Sans KR,Malgun Gothic,sans-serif"
+        family = "monospace" if mono else "IBM Plex Sans KR,Noto Sans KR,Noto Sans CJK KR,Malgun Gothic,sans-serif"
         self.labels.append('<text x="{}" y="{}" font-family="{}" font-size="{}" font-weight="{}" '
                            'fill="{}" text-anchor="{}">{}</text>'.format(
-                               x, y, family, size, weight, INK, anchor, escape(value)))
+                               x, y, family, size, weight, fill, anchor, escape(value)))
 
-    def rect(self, x, y, w, h, fill, stroke, sw=1.5, dash="", rx=0, background=False):
+    def rect(self, x, y, w, h, fill, stroke, sw=1.5, dash="", rx=0, background=False, decoration=False):
         target = self.behind if background else self.boxes
         target.append('<rect x="{}" y="{}" width="{}" height="{}" rx="{}" fill="{}" stroke="{}" '
-                      'stroke-width="{}" stroke-dasharray="{}"/>'.format(x, y, w, h, rx, fill, stroke, sw, dash or "none"))
+                      'stroke-width="{}" stroke-dasharray="{}"{}/>'.format(
+                          x, y, w, h, rx, fill, stroke, sw, dash or "none",
+                          ' data-diagram-decoration="true"' if background or decoration else ""))
 
     def shape(self, x, y, w, h, kind, key=False, missing=False):
         fill, stroke = GAP if missing else KINDS[kind]
@@ -414,9 +486,9 @@ class Figure:
         else:
             path = None
         if path:
-            self.boxes.append('<path d="{}" {}/>'.format(path, attrs))
+            self.boxes.append('<path d="{}" {} data-diagram-box="{} {} {} {}"/>'.format(path, attrs, x,y,x+w,y+h))
             if kind == "store":
-                self.boxes.append('<path d="M {} {} A {} 8 0 0 0 {} {}" fill="none" stroke="{}" stroke-width="{}"/>'.format(
+                self.boxes.append('<path d="M {} {} A {} 8 0 0 0 {} {}" fill="none" stroke="{}" stroke-width="{}" data-diagram-decoration="true"/>'.format(
                     x, y+8, w/2, x+w, y+8, stroke, sw))
         else:
             self.rect(x, y, w, h, fill, stroke, sw, dash, h/2 if kind == "term" else 0)
@@ -443,6 +515,9 @@ class Figure:
         chips = node.get("chips", []) if self.data["form"] == "layers" else []
         if chips:
             lines.append(("", 11, False, 400))
+        role = node.get("actor_role")
+        if role:
+            lines.append(("", 11, False, 700))
         top = y + (h - len(lines)*19)/2
         for j, (value, size, mono, weight) in enumerate(lines):
             baseline = top + 15 + 19*j
@@ -451,6 +526,14 @@ class Figure:
                 # The label must fit inside the narrowest part of the diamond.
                 distance = max(abs(baseline-size-y-h/2), abs(baseline+size*0.2-y-h/2))
                 limit = w * (1 - 2*distance/h) - 12
+            if role and j == len(lines)-1:
+                word = ROLES[role][int(self.data.get("lang") == "ko")]
+                colour, ink = ROLES[role][2:]
+                badge_w = text_width(word, 11)+14
+                self.rect(x+w/2-badge_w/2, baseline-12, badge_w, 16, colour, "none", rx=3)
+                self.text(x+w/2, baseline, word, 11, where+".actor_role", "middle",
+                          weight=700, limit=limit-12, fill=ink)
+                continue
             if not value and chips:
                 # Equal-width chips keep their baselines aligned. The text
                 # checks reject a chip that needs more room than its share.
@@ -465,35 +548,22 @@ class Figure:
             self.text(x+w/2, baseline, value, size, where+".text[{}]".format(j),
                       "middle", mono, weight, limit)
 
-    def line(self, points, kind, where, arrow=False, missing=False, legend=False):
+    def line(self, points, kind, where, arrow=False, missing=False, legend=False, asynchronous=False):
         stroke, sw, dash = LINES[kind]
+        if asynchronous:
+            dash = "10 7"
         if missing:
             dash = "4 2 1 2" if dash else "2 3"
         if not legend:
             self.used_lines.add((kind, missing))
             segments = [(a, b, where, sw) for a, b in zip(points, points[1:]) if a != b]
-            # Break the earlier track at a crossing so it cannot be
-            # mistaken for a station or a junction.
-            for a, b, _, _ in segments:
-                for c, d, other, other_sw in self.segments:
-                    t = crossing(a, b, c, d) if where != other else None
-                    if t is not None:
-                        self.bridge(a, b, t, max(sw, other_sw))
-                        self.used_marks.add("crossing")
             self.segments.extend(segments)
         coords = " ".join("{},{}".format(x, y) for x, y in points)
         self.lines.append('<polyline points="{}" fill="none" stroke="{}" stroke-width="{}" '
-                          'stroke-dasharray="{}" stroke-linejoin="round"{} />'.format(
+                          'stroke-dasharray="{}" stroke-linejoin="miter"{}{} />'.format(
                               coords, stroke, sw, dash or "none",
-                              ' marker-end="url(#arrow-{})"'.format(kind) if arrow else ""))
-
-    def bridge(self, a, b, t, sw):
-        dx, dy = b[0]-a[0], b[1]-a[1]
-        half = 9/math.hypot(dx, dy)
-        lo, hi = max(0, t-half), min(1, t+half)
-        self.lines.append('<line x1="{}" y1="{}" x2="{}" y2="{}" stroke="{}" stroke-width="{}" '
-                          'stroke-linecap="round"/>'.format(
-                              a[0]+lo*dx, a[1]+lo*dy, a[0]+hi*dx, a[1]+hi*dy, WHITE, sw+8))
+                              ' marker-end="url(#arrow-{})"'.format(kind) if arrow and not legend else "",
+                              ' data-diagram-decoration="true"' if legend else ' data-diagram-edge="true"'))
 
     def annotation(self, points, value, where):
         """Prefer a label beside a segment, never covering the segment itself."""
@@ -501,11 +571,15 @@ class Figure:
             return
         width = text_width(value, 12)
         candidates = []
-        for a, b in sorted(zip(points, points[1:]), key=lambda p: -math.hypot(
+        segments = [(a, b) for a, b in zip(points, points[1:]) if a != b]
+        if not segments:
+            raise LayoutError("labelled connector has no visible segment; separate its endpoints")
+        horizontal = [(a, b) for a, b in segments if a[1] == b[1]]
+        for a, b in sorted(horizontal or segments, key=lambda p: -math.hypot(
                 p[1][0]-p[0][0], p[1][1]-p[0][1])):
             x, y = (a[0]+b[0])/2, (a[1]+b[1])/2
             if a[1] == b[1]:
-                candidates.extend([(x, y-8), (x, y+20)])
+                candidates.append((x, y-8))
             else:
                 candidates.extend([(x+width/2+9, y+4), (x-width/2-9, y+4)])
         for x, y in candidates:
@@ -527,7 +601,7 @@ class Figure:
                  "decide": "Decision", "llm": "LLM", "grade": "Grading"}
         entries.extend(("kind", k, words[k]) for k in KINDS if k in self.used_kinds)
         entries.extend(("mark", k, label) for k, label in (
-            ("key", "Key step"), ("gap", "Missing evidence"), ("crossing", "Crossing, not a junction"),
+            ("key", "Key step"), ("gap", "Missing evidence"),
             ("outside", "Outside service")) if k in self.used_marks)
         entries.extend(("line", (k, missing), label + (" (unverified)" if missing else "")) for k, label in (
             ("main", "Main / pass"), ("branch", "Branch"), ("fallback", "Fallback"),
@@ -541,13 +615,8 @@ class Figure:
                 key, missing = key
                 points = [(x, cy), (x+32, cy)]
                 if key == "branch":
-                    points = [(x, cy-8), (x+8, cy), (x+32, cy)]
+                    points = [(x, cy-8), (x+8, cy-8), (x+8, cy), (x+32, cy)]
                 self.line(points, key, "legend", missing=missing, legend=True)
-            elif kind == "mark" and key == "crossing":
-                self.line([(x+16, cy-10), (x+16, cy+10)], "main", "legend", legend=True)
-                a, b = (x, cy), (x+32, cy)
-                self.bridge(a, b, 0.5, 1.5)
-                self.line([a, b], "main", "legend", legend=True)
             elif kind == "mark" and key == "outside":
                 self.rect(x, cy-9, 32, 18, "none", MUTED, dash="6 4")
             else:
@@ -564,9 +633,10 @@ class Figure:
         return ('<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}" '
                 'role="img" aria-labelledby="title desc"><title id="title">{title}</title>'
                 '<desc id="desc">{caption}</desc><defs>{defs}</defs>'
-                '<rect width="{w}" height="{h}" fill="#ffffff"/>{body}</svg>\n').format(
+                '<rect width="{w}" height="{h}" fill="{background}" data-diagram-decoration="true"/>{body}</svg>\n').format(
                     w=self.width, h=self.height, title=escape(self.data["title"]),
                     caption=escape(self.data["caption"]), defs=defs,
+                    background=self.background,
                     body="".join(self.behind+self.lines+self.boxes+self.labels))
 
 
@@ -599,20 +669,34 @@ def intersects(a, b, rect, pad=0):
 
 
 def crossing(a, b, c, d):
-    """Return where two different tracks intersect, excluding shared ends."""
+    """Tracks may meet only at a shared end; collinear overlaps also fail."""
     rx, ry = b[0]-a[0], b[1]-a[1]
     sx, sy = d[0]-c[0], d[1]-c[1]
     cross = rx*sy-ry*sx
     if cross == 0:
-        return None
+        if (c[0]-a[0])*ry != (c[1]-a[1])*rx:
+            return False
+        i = 0 if rx else 1
+        return min(max(a[i], b[i]), max(c[i], d[i])) > max(min(a[i], b[i]), min(c[i], d[i]))
     qx, qy = c[0]-a[0], c[1]-a[1]
     t, u = (qx*sy-qy*sx)/cross, (qx*ry-qy*rx)/cross
-    if 0 <= t <= 1 and 0 <= u <= 1 and not (t in (0, 1) and u in (0, 1)):
-        return t
-    return None
+    return 0 <= t <= 1 and 0 <= u <= 1 and not (t in (0, 1) and u in (0, 1))
 
 
 def geometry(fig, findings):
+    for i, (a, b, name, _) in enumerate(fig.segments):
+        if a[0] != b[0] and a[1] != b[1]:
+            error(findings, "T13", name, "diagonal connector; use horizontal and vertical segments")
+        for c, d, other, _ in fig.segments[:i]:
+            if crossing(a, b, c, d):
+                error(findings, "T13", name, "connector crosses or overlaps {}; reroute or split the figure".format(other))
+        for rect, where in fig.node_bounds:
+            # Endpoints enter the padded bounding rectangle of their own
+            # shape. A track passing across a third box has neither endpoint
+            # there. The rendered SVG check also inspects the actual routes.
+            if (not any(rect[0] <= p[0] <= rect[2] and rect[1] <= p[1] <= rect[3] for p in (a,b))
+                    and intersects(a, b, rect)):
+                error(findings, "T13", name, "connector crosses {}; move the box or reroute".format(where))
     annotations = {where for _, where in fig.annotation_bounds}
     for backing, where in fig.annotation_bounds:
         for rect, name in fig.node_bounds:
@@ -780,11 +864,11 @@ def route(data):
                 place(station, x, y)
             start = edge(bounds[line["from"]], "bottom", offsets[line["id"], "from"], stations[line["from"]]["kind"])
             end = edge(bounds[line["to"]], "bottom", offsets[line["id"], "to"], stations[line["to"]]["kind"])
-            # The turns have equal horizontal and vertical displacement (45°).
+            # Square turns keep every branch on its own row.
             first = edge(bounds[ids[0]], "left")
             last = edge(bounds[ids[-1]], "right")
-            incoming = [start, (start[0], y-42), (start[0]+42, y), first]
-            outgoing = [last, (end[0]-42, y), (end[0], y-42), end]
+            incoming = [start, (start[0], y), first]
+            outgoing = [last, (end[0], y), end]
             fig.line(incoming, line["kind"], loc, missing=gap(line))
             fig.line(outgoing, line["kind"], loc, missing=gap(line))
             paths.append((incoming, line, loc))
@@ -921,17 +1005,121 @@ def matrix(data):
                     if missing:
                         fig.used_marks.add("gap")
                     fig.shape(x, cy-16, 232, 32, "proc", missing=missing)
-                    fig.text(x+116, cy+5, node["label"], 14, "{}.{}[{}]".format(where, side, k),
-                             "middle", limit=212)
+                    word = node.get("actor_role")
+                    if word:
+                        role, fill, ink = ROLES[word][int(data.get("lang") == "ko")], *ROLES[word][2:]
+                        badge_w = max(52, text_width(role, 11)+14)
+                        fig.rect(x+224-badge_w, cy-9, badge_w, 18, fill, "none", rx=3)
+                        fig.text(x+224-badge_w/2, cy+4, role, 11,
+                                 "{}.{}[{}].actor_role".format(where, side, k), "middle", fill=ink, weight=700)
+                        fig.text(x+10, cy+5, node["label"], 14, "{}.{}[{}]".format(where, side, k),
+                                 limit=204-badge_w)
+                    else:
+                        fig.text(x+116, cy+5, node["label"], 14, "{}.{}[{}]".format(where, side, k),
+                                 "middle", limit=212)
                     target_y = y+h/2+(k-(len(names)-1)/2)*20
                     if side == "writers":
-                        points = [(x+232, cy), (item[0]-56, cy), (item[0], target_y)]
+                        turn = item[0]-56
+                        points = [(x+232, cy), (turn, cy), (turn, target_y), (item[0], target_y)]
                     else:
-                        points = [(item[0]+item[2], target_y), (x-56, cy), (x, cy)]
+                        turn = x-56
+                        points = [(item[0]+item[2], target_y), (turn, target_y), (turn, cy), (x, cy)]
                     fig.line(points, kind, "{}.{}[{}]".format(where, side, k), arrow=True, missing=missing)
             y += h+12
         y += 10
     fig.legend(y+20)
+    return fig
+
+
+def context(data, focus=None):
+    """One layout for the complete context map and every presentation frame."""
+    ko = data.get("lang", "en") == "ko"
+    words = ("입력", "출력", "비동기") if ko else ("Inputs", "Outputs", "Asynchronous")
+    paper, muted, quiet = "#f5f3ef", "#62676d", "#777c82"
+    fig = Figure(data, 1600, title_size=40, background=paper, title_x=80, title_y=85)
+    fig.height = 900
+    # Keep the default title outside the system boundary, same in all frames.
+    system = data["system"]
+    actors = {a["id"]: a for a in data["actors"]}
+    flows = data["flows"]
+    all_on = focus is None
+    active_actor = None if all_on else focus["actor"]
+    active_step = None if all_on else focus.get("step")
+    left, right = 80, 1220
+    system_x, system_r = 600, 1000
+    rows = (300, 480, 660)
+
+    def sticker(x, y, role, hot, where, w=94):
+        en, kr, colour, ink = ROLES[role]
+        if not hot:
+            colour, ink = QUIET_ROLES[role]
+        fig.rect(x, y, w, 32, colour, "none", rx=4)
+        fig.text(x+w/2, y+22, kr if ko else en, 17, where, "middle", weight=700, limit=w-10, fill=ink)
+
+    fig.text(left+150, 168, words[0], 23, "column.in", "middle", weight=700)
+    fig.text(right+150, 168, words[1], 23, "column.out", "middle", weight=700)
+    # A black-box context diagram ends connections at the system boundary.
+    # Optional capability bars are not separate external endpoints.
+    fig.rect(system_x, 184, 400, 566, WHITE, INK, 4, rx=16)
+    fig.node_bounds.append(((system_x,184,system_r,750),"system"))
+    sticker(system_r-112, 200, "system", True, "system.role")
+    fig.text(800, 272, system["label"], 34, "system.label", "middle", weight=700, limit=356)
+    fig.text(800, 303, system.get("sub", ""), 20, "system.sub", "middle", limit=356, fill=muted)
+    steps = system.get("steps", [])
+    for i, step in enumerate(steps):
+        y = 330+i*100
+        hot = all_on or step["id"] == active_step
+        fig.rect(625, y, 350, 72, "#faf9f6" if hot else "#f6f6f6", INK if hot else quiet,
+                 2.5 if hot else 1, rx=8)
+        sticker(852, y+20, step["role"], hot, "system.steps[{}].role".format(i), w=108)
+        fig.text(644, y+44, step["label"], 24, "system.steps[{}].label".format(i),
+                 weight=700, limit=198, fill=INK if hot else muted)
+
+    for i, actor in enumerate(data["actors"]):
+        where = "actors[{}]".format(i)
+        x = left if actor["side"] == "in" else right
+        cy = rows[actor["row"]-1]
+        y = cy-70
+        hot = all_on or actor["id"] == active_actor
+        role = actor["role"]
+        outline = INK if hot else quiet
+        dash = "3 5" if gap(actor) else ""
+        fig.rect(x, y, 300, 140, WHITE if hot else "#f9f9f8", outline, 3 if hot else 1.5, dash, rx=10)
+        fig.rect(x+4, y+12, 7, 116, ROLES[role][2] if hot else "#c9cace", "none", rx=2, decoration=True)
+        fig.node_bounds.append(((x,y,x+300,y+140),where))
+        sticker(x+187, y+10, role, hot, where+".role", w=101)
+        fig.text(x+22, y+77, actor["label"], 27, where+".label", weight=700, limit=258,
+                 fill=INK if hot else muted)
+        fig.text(x+22, y+108, actor["sub"], 19, where+".sub", limit=258, fill=muted)
+
+    counts = Counter(f["actor"] for f in flows)
+    for i, flow in enumerate(flows):
+        actor = actors[flow["actor"]]
+        side, direction = actor["side"], flow["direction"]
+        # Upper line is the primary direction. Lower line is the return;
+        # both labels go above their own line, never between text and a box.
+        cy = rows[actor["row"]-1]
+        y = cy if counts[flow["actor"]] == 1 else cy+(-28 if direction == side else 28)
+        if side == "in":
+            lo, hi = left+303, system_x-4
+        else:
+            lo, hi = system_r+4, right-3
+        a, b = (lo, hi) if side == direction else (hi, lo)
+        hot = all_on or flow["id"] == focus["id"]
+        where = "flows[{}]".format(i)
+        fig.line([(a,y),(b,y)], "focus" if hot else "quiet", where, arrow=True,
+                 missing=gap(flow), asynchronous=flow.get("async", False))
+        fig.text((lo+hi)/2, y-12, flow["label"], 22, where+".label", "middle",
+                 weight=700 if hot else 500, limit=hi-lo-18, fill=INK if hot else muted)
+
+    if any(f.get("async") for f in flows):
+        fig.line([(80, 794), (132, 794)], "focus", "legend.async", legend=True, asynchronous=True)
+        fig.text(146, 800, words[2], 20, "legend.async.label", fill=muted)
+    if any(gap(a) for a in data["actors"]) or any(gap(f) for f in flows):
+        fig.text(80, 832, "점선: 확인 필요" if ko else "Dotted: unverified", 18, "legend.evidence", fill=muted)
+    note = data.get("summary", "") if all_on else focus.get("note", "")
+    if note:
+        fig.text(800, 858, note, 24, "summary", "middle", weight=700, limit=1440)
     return fig
 
 
@@ -945,11 +1133,20 @@ def evaluate(data):
     if any(level == "error" for _, level, _ in findings):
         return findings, None
     try:
-        fig = {"route": route, "layers": layers, "matrix": matrix}[data["form"]](data)
+        fig = {"route": route, "layers": layers, "matrix": matrix, "context": context}[data["form"]](data)
     except LayoutError as exc:
         error(findings, "T3", "layout", str(exc))
         return findings, None
     geometry(fig, findings)
+    if data["form"] == "context":
+        # Only the note changes size across frames; the routes and all
+        # locations are identical. Check every frame, not just the recap.
+        for i, focus in enumerate(data["flows"]):
+            frame_findings = []
+            geometry(context(data, focus), frame_findings)
+            for code, level, message in frame_findings:
+                if (code,level,message) not in findings:
+                    error(findings, code, "frame {}".format(i+1), message, level)
     return findings, fig
 
 
@@ -996,6 +1193,9 @@ def main(argv=None):
     modes = parser.add_mutually_exclusive_group(required=True)
     modes.add_argument("--check", action="store_true", help="check without writing")
     modes.add_argument("-o", "--output", help="write the checked SVG to this path")
+    frames = parser.add_mutually_exclusive_group()
+    frames.add_argument("--step", type=int, help="context only: one numbered exchange, followed by the recap")
+    frames.add_argument("--steps", action="store_true", help="context only: write one SVG per exchange and the recap")
     args = parser.parse_args(argv)
     try:
         with open(args.spec, encoding="utf-8-sig") as handle:
@@ -1016,14 +1216,33 @@ def main(argv=None):
     print("{} findings".format(len(findings)))
     if any(level == "error" for _, level, _ in findings):
         return 1
+    if args.step is not None or args.steps:
+        if data["form"] != "context" or not args.output:
+            parser.error("--step and --steps require a context spec and -o")
+        if args.step is not None and not 1 <= args.step <= len(data["flows"])+1:
+            parser.error("--step must be an exchange number or the final recap number")
     if args.output:
+        written, total = 0, 1
         try:
-            write_svg(args.output, fig.svg())
+            if args.steps:
+                path = Path(args.output)
+                outputs = [path.with_name("{}-{}{}".format(path.stem, i+1, path.suffix))
+                           for i in range(len(data["flows"])+1)]
+                total = len(outputs)
+                for output in outputs:
+                    checked_output(output)
+                for output, focus in zip(outputs, data["flows"]+[None]):
+                    write_svg(output, context(data, focus).svg())
+                    written += 1
+            elif args.step is not None and args.step <= len(data["flows"]):
+                write_svg(args.output, context(data, data["flows"][args.step-1]).svg())
+            else:
+                write_svg(args.output, fig.svg())
         except OutputPathError:
-            print("Cannot write the requested SVG: symbolic link or reparse point in output path.")
+            print("Cannot write the requested SVG: symbolic link or reparse point in output path ({} of {} outputs written).".format(written,total))
             return 2
         except (OSError, ValueError):
-            print("Cannot write the requested SVG.")
+            print("Cannot write the requested SVG ({} of {} outputs written).".format(written,total))
             return 2
     return 0
 

@@ -20,6 +20,141 @@ ROOT = Path(__file__).resolve().parent.parent
 @unittest.skipUnless(fcntl and sys.platform.startswith("linux") and shutil.which("flock"),
                      "requires Linux flock")
 class DevNetworkLockTest(unittest.TestCase):
+    def test_setup_runs_again_when_the_container_changes(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            checkout = root / "checkout"
+            checkout.mkdir()
+            for name in ("dev", "dev-network", "Dockerfile.dev", "compose.dev.yaml"):
+                shutil.copy2(str(ROOT / name), str(checkout / name))
+            subprocess.run(["git", "init", "-q", str(checkout)], check=True)
+            setup_dir = checkout / "docker"
+            setup_dir.mkdir()
+            (setup_dir / "dev-setup.sh").write_text("exit 0\n", encoding="utf-8")
+            bin_dir = root / "bin"
+            bin_dir.mkdir()
+            docker = bin_dir / "docker"
+            docker.write_text("#!/bin/sh\ncase \"$1 $2\" in\n"
+                              "  'info --format') printf '[\"name=rootless\"]\\n'; exit 0 ;;\n"
+                              "  'network ls') exit 0 ;;\nesac\n"
+                              "case \" $* \" in\n"
+                              "  *' ps -q dev '*) cat \"$HOME/container-id\" ;;\n"
+                              "  *' exec -T '*) printf 'setup\\n' >> \"$HOME/setup-calls\" ;;\n"
+                              "esac\nexit 0\n", encoding="utf-8")
+            docker.chmod(0o755)
+            ip = bin_dir / "ip"
+            ip.write_text("#!/bin/sh\nprintf '[]\\n'\n", encoding="utf-8")
+            ip.chmod(0o755)
+            env = os.environ.copy()
+            env.update(HOME=str(root), PATH=str(bin_dir) + os.pathsep + os.defpath)
+            env.pop("XDG_STATE_HOME", None)
+            container_id = root / "container-id"
+            container_id.write_text("first\n", encoding="utf-8")
+            for identity in ("first", "first", "second"):
+                container_id.write_text(identity + "\n", encoding="utf-8")
+                subprocess.run([str(checkout / "dev"), "setup"], cwd=str(checkout), env=env,
+                               stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=30, check=True)
+            self.assertEqual((root / "setup-calls").read_text(encoding="utf-8").splitlines(),
+                             ["setup", "setup"])
+
+    def test_down_clears_ready_markers_only_after_success(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            checkout = root / "checkout"
+            checkout.mkdir()
+            for name in ("dev", "dev-network", "Dockerfile.dev", "compose.dev.yaml"):
+                shutil.copy2(str(ROOT / name), str(checkout / name))
+            subprocess.run(["git", "init", "-q", str(checkout)], check=True)
+            bin_dir = root / "bin"
+            bin_dir.mkdir()
+            docker = bin_dir / "docker"
+            docker.write_text("#!/bin/sh\ncase \" $* \" in *' down '*) "
+                              "[ \"${FAIL_DOWN:-0}\" = 0 ] || exit 1 ;; esac\nexit 0\n",
+                              encoding="utf-8")
+            docker.chmod(0o755)
+            ip = bin_dir / "ip"
+            ip.write_text("#!/bin/sh\nprintf '[]\\n'\n", encoding="utf-8")
+            ip.chmod(0o755)
+            env = os.environ.copy()
+            env.update(HOME=str(root), PATH=str(bin_dir) + os.pathsep + os.defpath)
+            env.pop("XDG_STATE_HOME", None)
+            state = root / ".local/state/seoul-dev"
+            state.mkdir(parents=True)
+            import hashlib
+            pathhash = hashlib.sha256(str(checkout).encode()).hexdigest()[:8]
+            marker = state / ("checkout-checkout-" + pathhash + "-digest.ready")
+            marker.touch()
+            failed = subprocess.run([str(checkout / "dev"), "down"], cwd=str(checkout),
+                                    env=dict(env, FAIL_DOWN="1"), stdout=subprocess.PIPE,
+                                    stderr=subprocess.PIPE, timeout=30)
+            self.assertNotEqual(failed.returncode, 0)
+            self.assertTrue(marker.exists())
+            subprocess.run([str(checkout / "dev"), "down"], cwd=str(checkout), env=env,
+                           stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=30, check=True)
+            self.assertFalse(marker.exists())
+
+    def test_run_uses_the_physical_workspace_and_rejects_outside(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            checkout = root / "checkout"
+            checkout.mkdir()
+            for name in ("dev", "dev-network", "Dockerfile.dev", "compose.dev.yaml"):
+                shutil.copy2(str(ROOT / name), str(checkout / name))
+            subprocess.run(["git", "init", "-q", str(checkout)], check=True)
+            bin_dir = root / "bin"
+            bin_dir.mkdir()
+            docker = bin_dir / "docker"
+            docker.write_text("#!/bin/sh\ncase \"$1 $2\" in\n"
+                              "  'info --format') printf '[\"name=rootless\"]\\n'; exit 0 ;;\n"
+                              "  'network ls') exit 0 ;;\nesac\n"
+                              "case \" $* \" in *' exec '*) printf '%s\\n' \"$@\" > \"$HOME/exec-args\" ;; esac\n"
+                              "exit 0\n", encoding="utf-8")
+            docker.chmod(0o755)
+            ip = bin_dir / "ip"
+            ip.write_text("#!/bin/sh\nprintf '[]\\n'\n", encoding="utf-8")
+            ip.chmod(0o755)
+            link = root / "linked-workspace"
+            link.symlink_to(checkout, target_is_directory=True)
+            env = os.environ.copy()
+            env.update(HOME=str(root), PATH=str(bin_dir) + os.pathsep + os.defpath,
+                       PWD=str(link))
+            env.pop("XDG_STATE_HOME", None)
+            subprocess.run([str(checkout / "dev"), "run", "true"], cwd=str(link), env=env,
+                           stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=30, check=True)
+            args = (root / "exec-args").read_text(encoding="utf-8").splitlines()
+            self.assertEqual(args[args.index("-w") + 1], str(checkout))
+            outside = subprocess.run([str(checkout / "dev"), "run", "true"], cwd=str(root),
+                                     env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                     timeout=30)
+            self.assertNotEqual(outside.returncode, 0)
+            self.assertIn(b"run from inside the workspace", outside.stderr)
+
+    def test_setup_refuses_a_rootful_daemon_before_any_other_docker_action(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            checkout = root / "checkout"
+            checkout.mkdir()
+            for name in ("dev", "dev-network", "Dockerfile.dev", "compose.dev.yaml"):
+                shutil.copy2(str(ROOT / name), str(checkout / name))
+            subprocess.run(["git", "init", "-q", str(checkout)], check=True)
+            bin_dir = root / "bin"
+            bin_dir.mkdir()
+            docker = bin_dir / "docker"
+            docker.write_text(
+                "#!/bin/sh\n"
+                "if [ \"$1\" = info ]; then printf '[\"name=seccomp\"]\\n'; exit 0; fi\n"
+                "touch \"$HOME/unexpected-docker-action\"\nexit 1\n", encoding="utf-8")
+            docker.chmod(0o755)
+            env = os.environ.copy()
+            env.update(HOME=str(root), PATH=str(bin_dir) + os.pathsep + os.defpath)
+            env.pop("XDG_STATE_HOME", None)
+            result = subprocess.run([str(checkout / "dev"), "setup"], cwd=str(checkout),
+                                    env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                    timeout=30)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn(b"rootless Docker is required", result.stderr)
+            self.assertFalse((root / "unexpected-docker-action").exists())
+
     def test_image_build_does_not_hold_network_allocation_lock(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
@@ -34,11 +169,12 @@ class DevNetworkLockTest(unittest.TestCase):
             docker.write_text(
                 "#!/bin/sh\n"
                 "case \"$1 $2\" in\n"
+                "  'info --format') printf '[\"name=rootless\"]\\n'; exit 0 ;;\n"
                 "  'image inspect') exit 1 ;;\n"
                 "  'network ls') exit 0 ;;\n"
                 "esac\n"
                 "case \" $* \" in\n"
-                "  *' build dev '*|*' up -d --wait dev '*) touch \"$HOME/building\"; "
+                "  *' build dev '*|*' up -d --wait '*) touch \"$HOME/building\"; "
                 "while [ ! -f \"$HOME/release\" ]; do sleep 0.1; done ;;\n"
                 "esac\n"
                 "exit 0\n", encoding="utf-8")

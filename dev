@@ -75,6 +75,14 @@ network_dc() {
     return "$result"
 }
 up() {
+    security=$(docker info --format '{{json .SecurityOptions}}' 2>/dev/null) || {
+      echo 'seoul-dev: cannot inspect Docker; a running rootless Docker daemon is required' >&2
+      return 1
+    }
+    case "$security" in
+      *'"name=rootless"'*) ;;
+      *) echo 'seoul-dev: rootless Docker is required' >&2; return 1 ;;
+    esac
     if ! docker image inspect "$SEOUL_DEV_IMAGE" >/dev/null 2>&1; then
       free_kb=$(df -Pk "$HOME" | awk 'NR==2 {print $4}')
       if [ "$free_kb" -lt 41943040 ]; then echo "seoul-dev: less than 40 GiB free; refusing build" >&2; return 1; fi
@@ -99,18 +107,30 @@ setup() {
     exec 9>"$state/$project.lock"
     flock -w 900 9 || { echo "seoul-dev: setup timed out (log: $log)" >&2; return 1; }
     up
-    if [ -f "$ROOT/docker/dev-setup.sh" ] && [ ! -f "$state/$project-$digest.ready" ]; then
-      dc exec -T -w "$ROOT" dev sh "$ROOT/docker/dev-setup.sh" >>"$log" 2>&1 || { tail -n 20 "$log" >&2; return 1; }
+    if [ -f "$ROOT/docker/dev-setup.sh" ]; then
+      container=$(dc ps -q dev) || return 1
+      [ -n "$container" ] || { echo 'seoul-dev: dev container is not running' >&2; return 1; }
+      ready=$state/$project-$digest.ready
+      if [ ! -f "$ready" ] || [ "$(cat "$ready")" != "$container" ]; then
+        dc exec -T -w "$ROOT" dev sh "$ROOT/docker/dev-setup.sh" >>"$log" 2>&1 || { tail -n 20 "$log" >&2; return 1; }
+        printf '%s\n' "$container" >"$ready"
+      fi
     fi
-    touch "$state/$project-$digest.ready"
+    flock -u 9
+}
+down() {
+    exec 9>"$state/$project.lock"
+    flock -w 900 9 || { echo 'seoul-dev: shutdown timed out' >&2; return 1; }
+    network_dc --profile db down || { flock -u 9; return 1; }
+    rm -f -- "$state/$project-"*.ready
     flock -u 9
 }
 action=${1:-help}; [ "$#" -eq 0 ] || shift
 case "$action" in
   up) up ;;
   setup) setup ;;
-  run) [ "$#" -gt 0 ] || { echo 'usage: ./dev run COMMAND [ARGS...]' >&2; exit 2; }; setup; if [ -t 0 ] && [ -t 1 ]; then dc exec -w "$PWD" dev "$@"; else dc exec -T -w "$PWD" dev "$@"; fi ;;
-  down) network_dc --profile db down ;;
+  run) [ "$#" -gt 0 ] || { echo 'usage: ./dev run COMMAND [ARGS...]' >&2; exit 2; }; workdir=$(pwd -P); case "$workdir/" in "$ROOT/"*) ;; *) echo 'seoul-dev: run from inside the workspace' >&2; exit 1 ;; esac; setup; if [ -t 0 ] && [ -t 1 ]; then dc exec -w "$workdir" dev "$@"; else dc exec -T -w "$workdir" dev "$@"; fi ;;
+  down) down ;;
   status) dc ps "$@" ;;
   port) dc port "$@" ;;
   *) echo 'usage: ./dev run|up|down|setup|status|port' >&2; exit 2 ;;

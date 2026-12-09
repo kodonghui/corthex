@@ -21,6 +21,16 @@ KINDS = {
     "decide": ("#f3f0ff", "#7048e8"), "llm": ("#fff0f6", "#c2255c"),
 }
 LINES = {"pass": (MUTED, 2.2), "write": ("#e8590c", 3), "read": ("#1971c2", 3)}
+ROLES = {
+    "person": ("Person", "사람", "#2d5bd3", "#ffffff"),
+    "ai": ("AI", "AI", "#e8732a", "#212529"),
+    "automatic": ("Automatic", "자동", "#5e636b", "#ffffff"),
+    "system": ("System", "시스템", "#5e636b", "#ffffff"),
+}
+QUIET_ROLES = {
+    "person": ("#dce7ff", "#233a82"), "ai": ("#fbe7d9", "#774019"),
+    "automatic": ("#e6e7e8", "#42464b"), "system": ("#e6e7e8", "#42464b"),
+}
 STEP_KINDS = ("setup", "problem", "solution", "technique", "tradeoff", "insight", "recap")
 MARKS = ("key", "down", "dim", "changed")
 VISIBILITY = ("show", "add", "remove")
@@ -110,7 +120,8 @@ def structure(data, out):
             finding(out, "S1", "labels.field[{}]".format(i), "unknown label override; ignored", "warn")
     for i, node in enumerate(data["nodes"]):
         record(node, "nodes[{}]".format(i), out, {"id": name, "label": name, "kind": name,
-                                                "x": lambda v: True, "y": lambda v: True}, {"sub": string})
+                                                "x": lambda v: True, "y": lambda v: True},
+               {"sub": string, "actor_role": lambda v: isinstance(v, str) and v in ROLES})
     for i, link in enumerate(data.get("links", [])):
         record(link, "links[{}]".format(i), out, {"id": name, "from": name, "to": name},
                {"label": string, "dash": lambda v: type(v) is bool, "steps": window})
@@ -326,37 +337,63 @@ def contains_outline(box, kind, x, y):
     return dx <= w and dy <= h
 
 
-def connection(a, b, shift=0, a_kind="proc", b_kind="proc"):
-    """Parallel line ending just outside each box's outline."""
+def connection_axis(a, b):
     x, y = center(a)
     u, v = center(b)
-    length = math.hypot(u-x, v-y)
-    if not length:
-        return (x, y), (u, v)
-    dx, dy = (u-x)/length, (v-y)/length
-    max_shift = min((a[2]-a[0])/2, (a[3]-a[1])/2, (b[2]-b[0])/2, (b[3]-b[1])/2)-3
-    shift = min(max_shift, max(-max_shift, shift))
-    nx, ny = -dy*shift, dx*shift
-    while not (contains_outline(a, a_kind, x+nx, y+ny) and contains_outline(b, b_kind, u+nx, v+ny)):
-        nx, ny = nx/2, ny/2
+    xgap = max(b[0]-a[2], a[0]-b[2])
+    ygap = max(b[1]-a[3], a[1]-b[3])
+    if xgap >= 0 > ygap:
+        return 0
+    if ygap >= 0 > xgap:
+        return 1
+    return 0 if abs(u-x) >= abs(v-y) else 1
 
-    def port(box, kind, cx, cy, vx, vy, gap):
-        tx = ((box[2] if vx > 0 else box[0])-cx)/vx if vx else math.inf
-        ty = ((box[3] if vy > 0 else box[1])-cy)/vy if vy else math.inf
-        t = min(tx, ty)
-        if kind in ("decide", "term"):
-            lo, hi = 0.0, t
-            for _ in range(24):
-                mid = (lo+hi)/2
-                if contains_outline(box, kind, cx+vx*mid, cy+vy*mid):
-                    lo = mid
-                else:
-                    hi = mid
-            t = (lo+hi)/2
-        t += gap
-        return cx+vx*t, cy+vy*t
 
-    return port(a, a_kind, x+nx, y+ny, dx, dy, 2), port(b, b_kind, u+nx, v+ny, -dx, -dy, 4)
+def connection(a, b, shift=0, a_kind="proc", b_kind="proc", a_port=0, b_port=0):
+    """Fixed horizontal/vertical track between two separate outline ports."""
+    ax = connection_axis(a,b)
+    k = 1-ax
+    direction = 1 if center(b)[ax] >= center(a)[ax] else -1
+
+    def port(box, kind, sign, offset, gap):
+        p = list(center(box))
+        available = max(0, (box[k+2]-box[k])/2-5)
+        p[k] += max(-available, min(available, offset))
+        # The diamond and stadium have narrower actual sides at an offset.
+        lo, hi = 0., (box[ax+2]-box[ax])/2
+        for _ in range(24):
+            mid = (lo+hi)/2
+            probe = list(p)
+            probe[ax] += sign*mid
+            if contains_outline(box, kind, *probe):
+                lo = mid
+            else:
+                hi = mid
+        p[ax] += sign*((lo+hi)/2+gap)
+        return tuple(p)
+
+    p, q = port(a,a_kind,direction,a_port+shift,2), port(b,b_kind,-direction,b_port+shift,4)
+    if p[k] == q[k]:
+        return [p,q]
+    # Separate the turns of parallel exchanges; do not share a riser.
+    bend = (p[ax]+q[ax])/2-direction*(1 if q[k]>p[k] else -1)*shift
+    u,v = list(p),list(q)
+    u[ax] = v[ax] = bend
+    return [p,tuple(u),tuple(v),q]
+
+
+def track_segments(points):
+    return [(a,b) for a,b in zip(points,points[1:]) if a != b]
+
+
+def track_crosses(a,b,c,d):
+    i,j = (0 if a[1]==b[1] else 1), (0 if c[1]==d[1] else 1)
+    lo,hi = sorted((a[i],b[i]))
+    low,high = sorted((c[j],d[j]))
+    if i == j:
+        return a[1-i]==c[1-i] and min(hi,high)>max(lo,low)
+    return (lo <= c[i] <= hi and low <= a[j] <= high
+            and (lo < c[i] < hi or low < a[j] < high))
 
 
 def layout_rows(entries, width, start_y, h, pad=14):
@@ -375,6 +412,7 @@ class Model:
     def __init__(self, data, resolved):
         self.data, self.states, self.steps = data, resolved, data["steps"]
         self.nodes = {n["id"]: n for n in data["nodes"]}
+        self.ko = data.get("lang") == "ko"
         self.index = {n: i for i, n in enumerate(self.nodes)}
         self.links = data.get("links", [])
         self.words = dict(WORDS[data.get("lang", "en")])
@@ -397,6 +435,10 @@ class Model:
                 w, h = w*1.6, h+30
             elif node["kind"] == "store":
                 h += 10
+            if node.get("actor_role"):
+                badge_w = text_width(ROLES[node["actor_role"]][int(self.ko)],11)+16
+                w = max(w, badge_w+20 if node["kind"] != "decide" else badge_w*2)
+                h += 22
             sizes[nid] = w, h
         px = max(w for w, _ in sizes.values())/2+24
         py = max(h for _, h in sizes.values())/2
@@ -406,6 +448,32 @@ class Model:
             cx = min(px, self.sw/2)+node["x"]/100*max(0, self.sw-2*px)
             cy = top+py+node["y"]/100*max(0, self.sh-top-2*py-42)
             self.box[nid] = (cx-w/2, cy-h/2, cx+w/2, cy+h/2)
+        # Allocate distinct ports by all declared links, not a frame's
+        # visible set, to keep the tracks stable as boxes are added/removed.
+        groups = defaultdict(list)
+        for i, link in enumerate(self.links):
+            a,b = link["from"],link["to"]
+            ax = connection_axis(self.box[a],self.box[b])
+            for node,other in ((a,b),(b,a)):
+                side = 1 if center(self.box[other])[ax] >= center(self.box[node])[ax] else -1
+                groups[node,ax,side].append((center(self.box[other])[1-ax],i))
+        self.ports = {}
+        when = {j: {i for i,state in enumerate(self.states) if j in state["links"]}
+                for j in range(len(self.links))}
+        for (node,ax,_), group in groups.items():
+            slots = []
+            for _,link in sorted(group):
+                for used,links in slots:
+                    if not when[link] & used:
+                        used.update(when[link])
+                        links.append(link)
+                        break
+                else:
+                    slots.append((set(when[link]),[link]))
+            spacing = min(14,(self.box[node][3-ax]-self.box[node][1-ax]-12)/max(1,len(slots)))
+            for j,(_,links) in enumerate(slots):
+                for link in links:
+                    self.ports[node,link] = (j-(len(slots)-1)/2)*spacing
         self.legend = self.legend_layout()
         self.columns = [self.column_layout(i) for i in range(len(self.steps))]
         self.height = math.ceil(max(self.sh+30, max((b[3]+14 for _, b in self.legend), default=0),
@@ -481,40 +549,50 @@ class Model:
             zone = self.data["zones"][z]
             occupied.append(self.zone_label_box(zone, i))
         occupied += list(self.tag_boxes(i).values())
-        segments = []
+        routes = []
         moves = state["moves"]
         counts = Counter(m[2] for m in moves)
         seen = defaultdict(int)
         for j, (a, b, link, kind, label) in enumerate(moves):
             offset = (seen[link]-(counts[link]-1)/2)*14
             seen[link] += 1
-            if a != self.links[link]["from"]:
-                offset = -offset
-            p, q = connection(self.box[a], self.box[b], offset, self.nodes[a]["kind"], self.nodes[b]["kind"])
-            segments.append((a, b, p, q, kind, label, j+1))
+            # Parallel flows share the original route orientation for port
+            # assignment even if one goes in the reverse direction.
+            source,target = self.links[link]["from"],self.links[link]["to"]
+            points = connection(self.box[source], self.box[target], offset,
+                                self.nodes[source]["kind"], self.nodes[target]["kind"],
+                                self.ports[source,link], self.ports[target,link])
+            routes.append((a,b,points if a==source else points[::-1],kind,label,j+1))
         for j in sorted(state["links"]-set(counts)):
             ln = self.links[j]
             a, b = ln["from"], ln["to"]
-            p, q = connection(self.box[a], self.box[b], 0, self.nodes[a]["kind"], self.nodes[b]["kind"])
-            segments.append((a, b, p, q, "dashed" if ln.get("dash") else "inactive", ln.get("label", ""), 0))
+            points = connection(self.box[a], self.box[b], 0, self.nodes[a]["kind"], self.nodes[b]["kind"],
+                                self.ports[a,j], self.ports[b,j])
+            routes.append((a,b,points,"dashed" if ln.get("dash") else "inactive",ln.get("label",""),0))
+        segments = [(a,b,p,q) for a,b,pts,_,_,_ in routes for p,q in track_segments(pts)]
         pills = []
-        for a, b, p, q, kind, label, num in segments:
+        for a,b,points,kind,label,num in routes:
             if not num and not label:
                 continue
             w = (max(22, 14+text_width(str(num), 12)) if num else 0)+text_width(label, 12)*1.05+(10 if label else 0)
             h = 22 if num else 20
-            length = math.hypot(q[0]-p[0], q[1]-p[1]) or 1
-            nx, ny = -(q[1]-p[1])/length, (q[0]-p[0])/length
             options = []
-            for offset in (18, -18, 32, -32, 46, -46):
-                for t in (0.5, 0.35, 0.65):
-                    x, y = p[0]+(q[0]-p[0])*t+nx*offset, p[1]+(q[1]-p[1])*t+ny*offset
-                    options.append((x-w/2, y-h/2, x+w/2, y+h/2))
+            horizontal = [(p,q) for p,q in track_segments(points) if p[1]==q[1]]
+            choices = horizontal or track_segments(points)
+            for p,q in sorted(choices,key=lambda s:-math.hypot(s[1][0]-s[0][0],s[1][1]-s[0][1])):
+                x,y = (p[0]+q[0])/2,(p[1]+q[1])/2
+                if p[1]==q[1]:
+                    options.append((x-w/2,y-h-5,x+w/2,y-5))
+                else:
+                    options += [(x+7,y-h/2,x+7+w,y+h/2),(x-7-w,y-h/2,x-7,y+h/2)]
+            if not options:
+                x,y = points[0]
+                options = [(x-w/2,y-h-5,x+w/2,y-5)]
             rect = next((r for r in options if inside(r, self.sw, self.sh)
                          and not any(overlap(r, box, 3) for box in occupied+[p[0] for p in pills])
                          and not any(crosses(s[2], s[3], r, 2) for s in segments)), options[0])
             pills.append((rect, kind, label, num))
-        return segments, pills, occupied
+        return routes, pills, occupied
 
 
 def lint_model(model, out):
@@ -570,7 +648,8 @@ def lint_model(model, out):
         if sig == previous:
             finding(out, "S18", where, "same picture as the previous step", "warn")
         previous = sig
-        segments, pills, occupied = model.frame_geometry(i)
+        routes, pills, occupied = model.frame_geometry(i)
+        segments = [(a,b,p,q) for a,b,pts,_,_,_ in routes for p,q in track_segments(pts)]
         drawn = state["vis"] | state["removed"]
         tags = model.tag_boxes(i)
         badges = model.badge_boxes(i)
@@ -604,9 +683,13 @@ def lint_model(model, out):
                     or any(crosses(a, b, box, 1) for a, b in zone_edges)):
                 finding(out, "S17", where+".tags",
                         "tag for nodes[{}] leaves the stage or overlaps another drawing element".format(model.index[nid]), "warn")
-        for j, (a, b, p, q, _, _, _) in enumerate(segments):
+        for j, (a,b,p,q) in enumerate(segments):
             if any(crosses(p, q, model.box[n], 1) for n in drawn-{a, b}):
                 finding(out, "S17", where, "line {} crosses another box".format(j+1), "warn")
+            if any(track_crosses(p,q,r,s) for _,_,r,s in segments[:j]):
+                finding(out, "S17", where, "connector {} crosses or overlaps another connector".format(j+1), "warn")
+            if any(crosses(p,q,r,1) for r in badges+zone_labels+[b for _,b in model.chips]):
+                finding(out, "S17", where, "connector {} crosses an annotation".format(j+1), "warn")
         for j, (rect, _, _, _) in enumerate(pills):
             if not inside(rect, model.sw, model.sh) or any(overlap(rect, box, 2) for box in occupied):
                 finding(out, "S17", where, "flow label {} does not fit outside boxes or annotations".format(j+1), "warn")
@@ -671,12 +754,13 @@ def shape(parent, kind, box, fill, stroke, sw=1.5, dash="none"):
     if kind == "store":
         arc = min(8, h/4)
         element(parent, "path", d="M {} {} A {} {} 0 0 1 {} {} V {} A {} {} 0 0 1 {} {} Z".format(
-            x, y+arc, w/2, arc, r, y+arc, b-arc, w/2, arc, x, b-arc), **style)
+            x, y+arc, w/2, arc, r, y+arc, b-arc, w/2, arc, x, b-arc),
+                data_diagram_box=" ".join(map(str,box)), **style)
         element(parent, "path", d="M {} {} A {} {} 0 0 0 {} {}".format(x, y+arc, w/2, arc, r, y+arc),
-                fill="none", stroke=stroke, stroke_width=sw)
+                fill="none", stroke=stroke, stroke_width=sw, data_diagram_decoration="true")
     elif kind == "doc":
         element(parent, "path", d="M {} {} H {} V {} Q {} {} {} {} Z".format(
-            x, y, r, b-6, x+w/2, b+6, x, b-6), **style)
+            x, y, r, b-6, x+w/2, b+6, x, b-6), data_diagram_box=" ".join(map(str,box)), **style)
     elif kind == "decide":
         element(parent, "polygon", points="{},{} {},{} {},{} {},{}".format(
             x+w/2, y, r, y+h/2, x+w/2, b, x, y+h/2), **style)
@@ -691,16 +775,35 @@ def badge(parent, x, y, glyph, colour=INK):
     text(parent, x, y+5, glyph, 14, 700, "middle", colour)
 
 
-def arrow(parent, a, b, colour, width):
+def route_line(parent, points, colour, width, dash="none"):
+    points = [points[0]]+[q for _,q in track_segments(points)]
+    if len(points) < 2:
+        return
+    if len(points)==2:
+        a,b=points
+        element(parent,"line",x1=a[0],y1=a[1],x2=b[0],y2=b[1],stroke=colour,stroke_width=width,
+                stroke_dasharray=dash,data_diagram_edge="true")
+    else:
+        element(parent,"polyline",points=" ".join("{},{}".format(*p) for p in points),
+                fill="none",stroke=colour,stroke_width=width,stroke_dasharray=dash,
+                stroke_linejoin="miter",data_diagram_edge="true")
+
+
+def arrow(parent, points, colour, width):
+    points = [points[0]]+[q for _,q in track_segments(points)]
+    if len(points)<2:
+        return
+    a,b = points[-2:]
     length = math.hypot(b[0]-a[0], b[1]-a[1])
     if length < 2:
         return
     dx, dy = (b[0]-a[0])/length, (b[1]-a[1])/length
     head = min(10, length/2)
     p = (b[0]-dx*head, b[1]-dy*head)
-    line(parent, a, p, colour, width)
+    route_line(parent,points[:-1]+[p],colour,width)
     element(parent, "polygon", points="{},{} {},{} {},{}".format(
-        b[0], b[1], p[0]-dy*head/2, p[1]+dx*head/2, p[0]+dy*head/2, p[1]-dx*head/2), fill=colour)
+        b[0], b[1], p[0]-dy*head/2, p[1]+dx*head/2, p[0]+dy*head/2, p[1]-dx*head/2),
+            fill=colour,data_diagram_decoration="true")
 
 
 def draw_node(root, m, i, nid):
@@ -720,9 +823,20 @@ def draw_node(root, m, i, nid):
     shape(group, kind, box, "none" if ghost else fill, KEY if key else stroke,
           4 if key else 1.5, "5 4" if ghost else "none")
     drop = 3 if kind == "store" else 0
-    text(group, cx, cy+(5 if not node.get("sub") else -3)+drop, node["label"], 14, 600, "middle", MUTED if faded else INK)
+    role = node.get("actor_role")
+    lift = 11 if role else 0
+    text(group, cx, cy+(5 if not node.get("sub") else -3)+drop-lift, node["label"], 14, 600, "middle", MUTED if faded else INK)
     if node.get("sub"):
-        text(group, cx, cy+16+drop, node["sub"], 12, anchor="middle", fill=MUTED)
+        text(group, cx, cy+16+drop-lift, node["sub"], 12, anchor="middle", fill=MUTED)
+    if role:
+        word = ROLES[role][int(m.ko)]
+        colour, ink = ROLES[role][2:]
+        if faded:
+            colour, ink = QUIET_ROLES[role]
+        w = text_width(word,11)+16
+        top = cy+(16 if node.get("sub") else 8)+drop
+        rect(group,(cx-w/2,top,cx+w/2,top+17),colour,"none",rx=3)
+        text(group,cx,top+12,word,11,700,"middle",ink)
     for bx, by, glyph, colour in node_badges(m, i, nid):
         badge(group, bx, by, glyph, colour)
     if not ghost:
@@ -806,13 +920,13 @@ def frame(m, i, **extra):
         box = m.zone_box(zone, i)
         rect(root, box, "none", BORDER, 1.5, rx=4, dash="5 4").set("data-zone-index", str(z))
         text(root, box[0]+8, box[1]+15, zone["label"], 12, fill=MUTED)
-    segments, pills, _ = m.frame_geometry(i)
+    routes, pills, _ = m.frame_geometry(i)
     # Inactive links precede arrows; node shapes and labels are painted last.
-    for _, _, a, b, kind, _, num in sorted(segments, key=lambda s: bool(s[-1])):
+    for _,_,points,kind,_,num in sorted(routes,key=lambda s: bool(s[-1])):
         if num:
-            arrow(root, a, b, *LINES[kind])
+            arrow(root,points,*LINES[kind])
         else:
-            line(root, a, b, FAINT, 1.5, "5 4" if kind == "dashed" else "none")
+            route_line(root,points,FAINT,1.5,"5 4" if kind == "dashed" else "none")
     for nid in m.nodes:
         if nid in state["vis"] or nid in state["removed"]:
             draw_node(root, m, i, nid)

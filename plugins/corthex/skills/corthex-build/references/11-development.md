@@ -2,7 +2,7 @@
 
 | Slot | This stage |
 | --- | --- |
-| Inputs | Tasks (TASK), functional spec (SPEC), API contract (API), schema (TBL); for front end, also domain/glossary (CTX, TERM), requirements (REQ), flows (FL), sitemap (SCR), screen definitions (SCR states), approved stage 09 interactive mockups, frozen tokens/resolver and coverage evidence |
+| Inputs | Tasks (TASK), functional spec (SPEC), API contract (API), schema (TBL); for front end, also domain/glossary (CTX, TERM), brief, requirements (REQ), policies (POL), flows (FL), sitemap (SCR), screen definitions (SCR states), approved stage 09 interactive mockups, frozen tokens/resolver and coverage evidence |
 | Outputs | Code and tests on a branch, in a pull request whose title or description names the TASK and SPEC IDs |
 | Human view | Pull request review on the code host, by default GitHub; on a project on NEXUS, with the stage's record, talk and checkpoint in NEXUS |
 | Sync | The pull request moves the task's status. Merged counts as done only after the review and the checks pass |

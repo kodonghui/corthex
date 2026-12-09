@@ -424,6 +424,8 @@ The real screens of the product projects under way were not read in this work, s
 | 19 | A click demo for a presentation: take the order of the stage 13 scene table (SCENE) as the path and demonstrate along the numbered arrows. A spare demo for when the real app is unsteady | 13 | Low to medium | Public `corthex-present` |
 | 20 | Replay a path in a headless browser while recording, to make a draft of a demo video | 13 | Medium | Public `corthex-uxui` (video) |
 
+The video-production route in this table is superseded by [corthex-video](../../plugins/corthex/skills/corthex-video/SKILL.md) in core 0.25.0: agree on the scene document first and use the actual product recording for evidence.
+
 ### E. QA and TCs
 
 | # | What | Stage | Difficulty | Where |

@@ -25,7 +25,7 @@ PICTURE_STAGES = ("01-domain", "05-erd", "07-sitemap")
 STAGE_KEYS = ("01-domain", "02-prd", "03-user-flow", "04-functional-spec", "05-erd", "06-api", "07-sitemap",
               "08-screen-states", "09-mockup", "10-wbs", "11-development", "12-qa", "13-presentation")
 ASKS = ("answer", "recommended", "checkpoint")
-TRACE = re.compile(r"[A-Z][A-Z0-9]*-[0-9]{1,6}\Z")
+TRACE = re.compile(r"[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)*-[0-9]{1,6}\Z")
 COMMIT = re.compile(r"[0-9a-f]{40}(?:[0-9a-f]{24})?\Z")
 ENTRY = re.compile(r"n([cpdek])_[0-9a-hjkmnp-tv-z]{12}\Z")
 SESSION = re.compile(r"[A-Za-z0-9._:-]{1,100}\Z")
