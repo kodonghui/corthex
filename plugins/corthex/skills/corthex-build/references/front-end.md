@@ -19,7 +19,7 @@ Derive expectations from sources first. Explain skips/inapplicability. Name affe
 ## Checks
 
 - Against the mock API, assert client requests, validation boundaries, each applicable response/relevant named example, state and safe user-facing message. Verify real development/staging traffic and effects against the contract. Report mock-only and real-server agreement separately; backend-only tests do not establish client acceptance.
-- Run stage 09's chosen interaction plan on implementation, adapting selectors/addresses without changing expectations. Compare renders at supported widths with the approved mockup. Use project tokens/mode names; run `corthex-uxui` page/interaction and token checks. Preserve and rerun kept E2E cases on rework; stage 12 performs independent QA.
+- Run stage 09's chosen interaction plan on implementation, adapting selectors/addresses without changing expectations. Compare renders at supported widths with the approved mockup. If 09 was skipped, derive the interaction plan from stage 08's definitions and compare with the approved screen specification and design policy baseline instead. Use project tokens/mode names; run `corthex-uxui` page/interaction and token checks. Preserve and rerun kept E2E cases on rework; stage 12 performs independent QA.
 - Compare missing and unexpected fields/actions/transitions/responses/states/routes. Missing required items fail despite passing scenes; unreachable/unmeasured items are not run with a reason. Count screen types, routes, applicable states and API operations separately. Keep source and commit evidence per result.
 - Run `corthex-screen`'s `scripts/coverage-check.py --development` on source-derived and observed inventories per its `references/screen-inputs.md`. Reconcile expectations independently; the script checks declared evidence and revisions, not actual reading or semantic correctness.
 
@@ -33,4 +33,4 @@ Add a short source/revision inventory and per-item rows alongside the normal TAS
 | Approved API + screen, commit A | API-002#403 leads to SCR-002#permission, no change to order | Mock test and real staging request, state and data assertions | pass |
 | Approved 09, export B / token commit A | Detail route (SCR-002) shares shell and matches approved mode, typography and layout | Render comparison, plan and token check | not run: preview unavailable |
 
-Link the actual 09 artifact, resolver, coverage report, deviation decisions and remaining checks. Visual measurements or generic server tests cannot cover missing rows. Backend-only tasks mark extra front-end inputs inapplicable, not screen coverage.
+Link the actual 09 artifact (or the documented skip and approved baseline), resolver, coverage report, deviation decisions and remaining checks. Visual measurements or generic server tests cannot cover missing rows. Backend-only tasks mark extra front-end inputs inapplicable, not screen coverage.

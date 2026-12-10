@@ -55,7 +55,7 @@ Group questions into **Decide first** (blocks the data model, first build step o
 1. Every row has ID, Policy, Context, Source, Status and Used by. No duplicate or reused IDs. The hub detects duplicate IDs, missing fields in policy rows and broken references; people check reuse against history.
 2. Each row has one decision, uses glossary terms and neither duplicates nor contradicts another rule. Exceptions name the policy they override.
 3. Numerical rules and periods have units, boundaries, reference events and time zones where applicable; state whether existing data is affected where it matters.
-4. Policy statements have no screen or implementation details. Screen-wide display rules such as error-message wording and date formats belong in stage 08 screen states; stage 09 may keep shared design conventions. Only rules carrying a business decision become POL rows.
+4. Policy statements have no screen or implementation details. Each screen's own copy and display details belong in stage 08 screen states; shared display rules such as the form of error messages and date formats belong in the stage 09 design policy, even when 09 is skipped. Only rules carrying a business decision become POL rows.
 5. An active rule is named by at least one REQ or SPEC, or its Used by cell gives a reason why not. The hub warns if no REQ or SPEC names it and no reason is recorded, when Used by is still `pending:`, and if a REQ, SPEC or TC names an open or removed rule.
 6. Legal sources give the provision and check date.
 7. A roles-and-permissions table, if included, has every cell filled and agrees with its policy rows; check any state-transition table or state diagram against the same rules.

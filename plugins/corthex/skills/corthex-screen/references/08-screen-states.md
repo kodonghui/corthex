@@ -58,7 +58,7 @@ A definition that lists only what a screen shows leaves what it does to chance, 
 
 Give each main task the number of presses it may take from the screen's entry, and give each control a name that says what it does in the user's words: a reader who has never seen the product should say what it does from its label alone.
 
-Name the component that draws each region, from the component list in the project's design policy, such as a data table, a side panel or a tag. A region no listed component fits is marked `new`, with what it needs, so the design policy adds it once rather than each build inventing its own.
+Name the component that draws each region, from the component list in the project's design policy, such as a data table, a side panel or a tag. If the baseline has not been drafted yet, use the base system to draft its component list and copy rules alongside the screen definitions; approve the baseline before the first candidate (or first built screen when 09 is skipped). A region no listed component fits is marked `new`, with what it needs, so the design policy adds it once rather than each build inventing its own.
 
 ## Copy
 
