@@ -11,7 +11,7 @@
 
 ## Steps
 
-1. List the data each SPEC row reads or writes.
+1. List the data each SPEC row reads or writes, starting from its `Data` column.
 2. Group it into tables named with the glossary's words and one naming convention.
 3. Write keys, foreign keys with their on-delete behaviour, unique rules and indexes for the reads the spec needs. Translate aggregate rules the database can enforce into unique, foreign-key or check constraints, and name each rule in a comment.
 4. Write a migration for every change; never edit a migration that has been applied somewhere.
@@ -22,6 +22,7 @@
 
 - Every data need in the spec maps to a table and a column.
 - Every table has a primary key and a TBL ID, and no table is unused.
+- Every table has a SPEC row that creates its rows and one that reads them. For a table whose rows nothing updates or deletes, the functional spec gives the reason.
 - The migrations rebuild the schema from an empty database.
 - The repository and the ERD tool's latest export agree, or their differences are listed with the export's date.
 
