@@ -4,7 +4,7 @@ description: "Use when designing or reworking web/app screens, dashboards, landi
 license: Apache-2.0
 metadata:
   author: kodonghui
-  version: "0.26.0"
+  version: "0.27.0"
 ---
 
 # Screens and UI motion
@@ -32,7 +32,7 @@ Turn feeling words, such as "clean" or "make it pop", into the **names and numbe
 
 - For a moving presentation screen, write the project-designated scene review document first: whole storyboard overview table (section number, title, intended content, duration), then each section in the order title → one-line narration → screen, with motion (what moves, where and how during the line) and durations, and sources or bases for numbers. Agree on this document before generating assets, building a moving screen or rendering even a preview. Timed video or MP4 needs the ordered cuts and their durations, the user's personal agreement and the separate production gates in `corthex-video`; route that work there, not to UX/UI. A routine small UI motion edit follows the screen procedure, not video production.
 - Write the purpose in one sentence: "[who] looks at this screen [where] to [do what]".
-- Agree what each new slide or screen contains before making it. Where direction is open, offer two or three distinct directions, except in stage 09 where its own candidate procedure applies; do not reopen an approved direction.
+- Agree what each new slide or screen contains before making it. Where direction is open, offer two or three distinct directions, except in stage 09 where its own candidate procedure applies; do not reopen an approved direction. Show each direction rendered on the same content at actual size, not only described, and record which one the user picked in their words.
 - What to build comes from the request and the project's documents: requirements, user flows, screen definitions. Never add a feature, a screen or copy because a reference has it.
 - Ask what you do not know in one go. The devices, the widths to check, the real copy and data. Without an answer, go on with the defaults below and say in the report which defaults you used.
 

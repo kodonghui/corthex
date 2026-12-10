@@ -34,7 +34,7 @@ Record stage and workflow boundaries as they occur, by the [event dictionary](st
 | `13-presentation` | Presentation | `corthex-present` | SCENE | `docs/13-presentation/script.md` |
 | `record` | Meetings, decisions, progress | `corthex-record` | DEC | the project's records location |
 
-09's optional design policy and vote/coverage records are linked evidence, not changes to its source or IDs.
+09's design policy and vote/coverage records are linked evidence, not changes to its source or IDs. The design policy's baseline is written before the first candidate, or before the first built screen when a project skips 09.
 
 In the `feature` cycle, 01 and 02 run once, after stage 0's starting conversation, and 03 to 13 once per feature, which is no feature change while it changes no approved item ([feature-cycle.md](feature-cycle.md)).
 
