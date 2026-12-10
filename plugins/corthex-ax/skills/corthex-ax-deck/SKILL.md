@@ -4,7 +4,7 @@ description: Stage 7 of a CORTHEX AX engagement. Use when building the presentat
 license: Apache-2.0
 metadata:
   author: kodonghui
-  version: "0.1.0"
+  version: "0.2.0"
 ---
 
 # AX presentation deck
@@ -21,8 +21,9 @@ Stage 7 of `corthex-ax`. The deck is the client's own talk: a client executive p
 6. **Independent review** of the spec by a worker other than the author; answer with a reflection table. Later decisions by the user go into a section that overrides earlier ones, not into silent edits.
 7. **Build** from [assets/deck-template.html](assets/deck-template.html), or [scripts/spec_to_deck.py](scripts/spec_to_deck.py) for a first skeleton from the spec (planned times as `data-time`, spoken lines in `.talk-script` apart from sources, silent and missing lines marked) ([references/deck-engineering.md](references/deck-engineering.md)).
 8. **Check** with [scripts/deck_check.py](scripts/deck_check.py), `ax_lint.py deck`, and `corthex-uxui`'s page and interaction checks at 1920, 1536 and 1366 wide; look at every capture.
-9. **PowerPoint copy** with [scripts/export_pptx.py](scripts/export_pptx.py) from the final-state captures and the speaker notes, when the client asks for one.
-10. Gate: the user approves slides 1–3, then the whole deck.
+9. **Per-screen line check.** Hand the checked final captures, including the relevant beats and the spoken lines, to `corthex-ax-script-voice` for polishing, timing and the user's recorded agreement against the final screens. Complete that check before any narration audio; keep the fixed deck template. If a demo picture changes, check its affected lines again.
+10. **PowerPoint copy** with [scripts/export_pptx.py](scripts/export_pptx.py) from the final-state captures and the agreed speaker notes, when the client asks for one.
+11. Gate: the user approves slides 1–3, then the final screens with their polished lines before narration, then the whole deck.
 
 ```bash
 python3 '<skill>/scripts/spec_to_deck.py' spec.md --out deck/index.html
@@ -42,6 +43,6 @@ python3 '<skill>/scripts/export_pptx.py' shots/ --notes-from-deck deck/index.htm
 
 - From stage 5: one pipeline figure per demo slide (left 45%) and per task for the appendix.
 - From stage 6: the code excerpt for the package slide and each demo's node IDs.
-- To `corthex-ax-script-voice`: the spoken lines for polishing and narration, after the screens are final.
+- To `corthex-ax-script-voice`: the checked final screen captures, the spoken lines for polishing and timing, and the review sheet; get the user's agreement against those screens before any narration audio.
 - From stage 8: the demo videos and the cue table with real seconds; the deck lights each pipeline node at its cue.
 - To stage 9: the deck folder, the PowerPoint copy, the captures and the check report.

@@ -16,4 +16,4 @@ While writing:
 
 Before handing back:
 - Run `ax_lint.py slide-spec` from `corthex-ax` and the `corthex` term check; fix or explain every finding.
-- Report the slide count, the total time and the open decisions. Stop only for sign-in, payment, external sending or merging.
+- Report the slide count, the total time and the open decisions. Stop for sign-in, payment, external sending or merging; if the assignment includes narration, hand the final screens and lines to the coordinator for the user's recorded agreement before any narration audio.

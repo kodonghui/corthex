@@ -2,11 +2,13 @@
 
 ## Choosing
 
+- Before generating a voice sample or line, require the user's recorded agreement on the polished lines alongside the final screens or the edited demo picture. Until then estimate the duration or read the lines aloud; do not generate paid scratch narration.
 - Offer two or three voices from the service's library with the same 20-second sample from the script. The first engagement used a warm, clear Korean female voice from the library for both the deck narration and the demo voice-overs.
 - Record the choice (voice name, model, date) in the working document; never put account keys or tokens there.
 
 ## Making
 
+- Make the narration last, from the agreed revision; a changed line or screen needs renewed agreement and new audio for that scene.
 - One file per slide for the deck (`audio/s01.mp3` …), one file per cue line for a demo voice-over.
 - Generation spends the user's credits: generate each line once; if a line is wrong, change the text and generate that line again, not the whole set.
 - Pronunciation: write numbers and English terms the way they should be read when the service reads them wrongly ("열두 장" rather than "12장" if needed), and keep the screen text unchanged.
