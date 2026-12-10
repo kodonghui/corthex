@@ -3,13 +3,15 @@
 | Slot | This stage |
 | --- | --- |
 | Inputs | The sitemap (SCR), user flows (FL), the functional spec (SPEC) and the API contract (API) |
-| Outputs | One screen definition per screen in the stage's `source` folder, by default `docs/08-screens/SCR-001.md`: its purpose, the data it shows and the API it comes from, its states, the state each API response leads to, its actions, what each of its regions does when used, and its rules |
+| Outputs | One screen definition per screen in the stage's `source` folder, by default `docs/08-screens/SCR-001.md`: its purpose, the data it shows and the API it comes from, its states, the state each API response leads to, its actions, what each of its regions does when used and which component draws it, the copy it shows, and its rules |
 | Human view | On a project on NEXUS, by default NEXUS's list of the screens and their states, with the wireframes or built screens to press; otherwise by default grayscale wireframes drawn from the screen definitions, as set in `human`. See Wireframes below |
 | Sync | The definition is written or updated before the screen's code changes |
 | Human checkpoints | The screen definition is approved before implementation |
 | Trace IDs | SCR IDs, with states written as `SCR-001#empty` |
 
-Keep screen-wide display rules such as error-message wording and date formats here; stage 09 may keep shared design conventions. Only rules carrying a business decision belong in the stage 02 policy definition (POL).
+The screen definitions are the project's screen specification: a project that names its steps differently, such as a storyboard or a screen design document, still keeps one definition per screen with everything listed in Outputs. A definition can start as a draft beside the wireframes, with its purpose, regions, actions, states and draft copy, and is completed once the API contract is approved, with the data paths, the state for each response and the error copy.
+
+Keep screen-wide display rules such as error-message wording and date formats in the project's design policy ([design-policy.md](design-policy.md)), and each screen's own copy here. Only rules carrying a business decision belong in the stage 02 policy definition (POL).
 
 ## States
 
@@ -56,14 +58,21 @@ A definition that lists only what a screen shows leaves what it does to chance, 
 
 Give each main task the number of presses it may take from the screen's entry, and give each control a name that says what it does in the user's words: a reader who has never seen the product should say what it does from its label alone.
 
+Name the component that draws each region, from the component list in the project's design policy, such as a data table, a side panel or a tag. A region no listed component fits is marked `new`, with what it needs, so the design policy adds it once rather than each build inventing its own.
+
+## Copy
+
+A screen built without its copy gets placeholder words, and each build then writes its own. List every text the screen shows that is not data: titles, labels, button names, helper text, and the empty, error and permission messages. Give each a short local key, the text, the state it shows in, and its longest length where space is tight. Use the stage 01 glossary's terms for product words and the design policy's copy rules for tone and message form, and run the `corthex` skill's `scripts/term-check.py` on Korean copy. The keys are local labels, not trace IDs.
+
 ## Steps
 
 1. Write the screen's purpose in one sentence, from the flows that pass through it.
 2. List each piece of data it shows, the API operation and exact schema property path it comes from, and the SPEC rule when applicable. Name derived values and their source fields; do not add storage-only fields to the client.
 3. List the actions, each with its result and its failure.
 4. Describe each state: what the user sees and what they can do, and which responses lead to it, such as `API-002#404`, starting from the defaults above.
-5. Name each region's kind and what it does when used, as Interactions above says.
-6. For a screen that already exists, first list what it does today: each region's behaviours, each control, and each address that leads in or out. Mark each one kept, changed or dropped. An item that people use is dropped or changed only by the `corthex` skill's change procedure, never by leaving it out of the new definition.
+5. Name each region's kind, what it does when used and its component, as Interactions above says.
+6. Write the screen's copy, as Copy above says.
+7. For a screen that already exists, first list what it does today: each region's behaviours, each control, and each address that leads in or out. Mark each one kept, changed or dropped. An item that people use is dropped or changed only by the `corthex` skill's change procedure, never by leaving it out of the new definition.
 
 ## Kinds of cases
 
@@ -93,6 +102,8 @@ Stages 04, 06 and 12 use the same kinds. For each kind that reaches the screen, 
 - Every kind of case that reaches the screen has what the user sees.
 - Every described state has a wireframe.
 - Every region names its kind and what it does when used, and every difference from that kind's defaults has a reason.
+- Every region names a component from the design policy's list, or is marked `new` with what it needs.
+- Every text the wireframes show that is not data is in the copy table, every described state has its message, and Korean copy passes `term-check.py`.
 - Every main task has its number of presses, and no control's name is a term only the makers know.
 - A definition that reworks an existing screen lists what that screen does today, each item marked kept, changed or dropped.
 
@@ -100,7 +111,7 @@ Stages 04, 06 and 12 use the same kinds. For each kind that reaches the screen, 
 
 Wireframes show structure and states, not looks, so the review stays on what each screen does.
 
-- Draw them from the screen definitions, one frame per state, labelled with the state's ID, such as `SCR-002#empty`. Use greys, the system font and placeholder text only; design tokens come in stage 09.
+- Draw them from the screen definitions, one frame per state, labelled with the state's ID, such as `SCR-002#empty`. Use greys and the system font, the copy table's text for labels and messages, and placeholder text only for data; design tokens come in stage 09.
 - Draw the loading frame in the normal frame's layout, with grey shapes in the space of the content they stand for, so the review can see that nothing moves when the data arrives.
 - Show each frame at the narrowest and the widest width the project supports, such as 360 and 1280 pixels.
 - Put all the frames on one page, by default `docs/08-screens/wireframes.html`, and draw it again in the same change as the definitions. Where the host can publish a page, such as an artifact in Claude Code, publish it and put its link in `link`.
@@ -133,10 +144,18 @@ Purpose: the customer checks one order and can cancel it while it is unpaid. (FL
 | SCR-002#permission | A sign-in prompt, then back here (401); "This order belongs to another account" and a link home (403) | API-002#401, API-002#403, API-003#401, API-003#403 |
 | SCR-002#stale | Reload before trying the cancel action again | API-003#409 |
 
-| Region | Kind | When used |
-| --- | --- | --- |
-| Order items | List | The page scrolls; the header row stays. A long item name wraps |
-| Receipt | Side panel | From 840 px it pushes the list; under that it covers it over a scrim. Its title and close button stay while it scrolls; Escape closes it |
+| Region | Kind | Component | When used |
+| --- | --- | --- | --- |
+| Order items | List | Data table | The page scrolls; the header row stays. A long item name wraps |
+| Receipt | Side panel | Side panel | From 840 px it pushes the list; under that it covers it over a scrim. Its title and close button stay while it scrolls; Escape closes it |
+
+| Copy key | Text | Shows in | Longest |
+| --- | --- | --- | --- |
+| `title` | Order details | every state | |
+| `cancel` | Cancel order | SCR-002#normal | 16 characters |
+| `gone` | This order no longer exists | SCR-002#error | |
+| `paid` | This order has already been paid | SCR-002#error | |
+| `reload` | This order changed. Reload it and try again | SCR-002#stale | |
 
 Main task: cancel an unpaid order, in 2 presses from this screen.
 
