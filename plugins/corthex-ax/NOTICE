@@ -1,0 +1,24 @@
+CORTHEX
+Copyright 2026 kodonghui
+
+The corthex plugin of this product includes design tokens from the IBM Carbon
+Design System (https://github.com/carbon-design-system/carbon), Copyright 2015
+IBM Corp., licensed under the Apache License, Version 2.0. They are unchanged
+copies in plugins/corthex/skills/corthex-screen/assets/carbon/ of the CORTHEX
+repository, with their license and sources. The other plugins do not include them.
+
+The corthex plugin's starting conversation question method draws on grill-me
+and grilling (https://github.com/mattpocock/skills), MIT,
+Copyright (c) 2026 Matt Pocock. The method is rewritten for CORTHEX; no upstream
+skill text or code is bundled. The checked source revision and license are
+linked in skills/corthex/references/starting-conversation.md in that plugin.
+The other plugins do not include this method.
+
+The corthex-build formal verification reference adapts the approach of
+Cursor's pstack create-formal-verification-skill
+(https://github.com/cursor/plugins), source commit
+ab87fbc2134ca71833bfb23e44ac4cb398960053, under the MIT License.
+The original notice and license are retained beside the reference in
+skills/corthex-build/references/formal-verification-source-LICENSE.txt in the
+corthex plugin.
+The other plugins do not include that reference.

@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><title>deck</title>
+<style>
+[data-step]{opacity:0;transition:opacity .45s}
+[data-step].in{opacity:1}
+@media (prefers-reduced-motion: reduce){ [data-step]{opacity:1;transition:none} }
+</style></head>
+<body>
+<section class="slide" aria-label="문제의식"><h2>문제의식</h2><p data-step="1">같은 값을 여섯 번</p></section>
+<script>
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
+let k = 0;
+function stepAll(){ document.querySelectorAll('[data-step]').forEach(e => e.classList.add('in')); }
+if (reduceMotion.matches) { stepAll(); }
+document.addEventListener('keydown', e => { if (e.key === 'ArrowRight') { k++; } });
+</script>
+</body></html>
