@@ -922,6 +922,23 @@ class DefaultHumanViewTest(unittest.TestCase):
                     self.assertIn("(%s)" % guides[key], view)
                     self.assertTrue((SKILLS / skill / "references" / guides[key]).is_file())
 
+    def test_task_board_round_trip_preserves_ownership_and_wave(self):
+        board = read_text(SKILLS / "corthex-build/references/task-board.md")
+        github = section(board, "## GitHub Projects")
+        self.assertIn("`Owns` as a text field", github)
+        self.assertIn("`Wave` as a number field", github)
+        self.assertIn("0 for the contract pack", github)
+        self.assertIn("`none` for a task that owns no table or file", github)
+        notion = section(board, "## Notion database")
+        self.assertIn("Owns as text", notion)
+        self.assertIn("Wave as a number", notion)
+        sync = section(board, "## Board and file")
+        self.assertIn("read `Owns` and `Wave` from their actual board fields", sync)
+        self.assertIn("do not infer them from the dependencies", sync)
+        self.assertIn("a missing wave is not wave 0", sync)
+        self.assertIn("write both fields", sync)
+        self.assertIn("compare both with the file", sync)
+
     def test_each_mcp_server_is_added_one_way(self):
         added = {}
         for path in sorted(SKILLS.glob("*/**/*.md")):
