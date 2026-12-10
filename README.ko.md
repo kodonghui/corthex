@@ -10,9 +10,9 @@ CORTHEX는 한 사람이 AI와 함께 소프트웨어 프로젝트를 단계별�
 - **13단계 작업 흐름**: 모든 단계가 같은 여섯 칸(입력, 산출물, 사람 화면, 동기화, 사람 체크포인트, 추적 ID)을 채워서, 각 산출물을 앞 단계까지 거슬러 따라갈 수 있습니다. 기능 단위 반복에서는 시작 대화, 도메인 발견, PRD를 한 번 하고, 사용자 흐름부터 발표까지는 기능마다 반복합니다.
 - **프로필과 프로젝트 등록**: 같은 플러그인을 사람마다, 그리고 여러 프로젝트에 함께 쓸 수 있습니다.
 
-선택해서 더하는 플러그인이 둘 있습니다. `corthex-memory`는 세션마다 처음에 원칙, 프로필, 현재 프로젝트 설정을 넣어 줍니다. `corthex-nexus`는 모든 프로젝트의 단계, 점검, 추적 링크를 한 페이지에 보여 줍니다.
+선택해서 더하는 플러그인이 셋 있습니다. `corthex-memory`는 세션마다 처음에 원칙, 프로필, 현재 프로젝트 설정을 넣어 줍니다. `corthex-nexus`는 모든 프로젝트의 단계, 점검, 추적 링크를 한 페이지에 보여 줍니다. `corthex-ax`는 AX(AI 전환) 컨설팅 수행의 워크플로를 묶은 패키지입니다.
 
-> 상태: 핵심 `corthex`는 0.26.0, `corthex-memory` 0.2.2은 프로젝트별 확인 목록을 반영한 C1 패키지이며 출시 결정과 알려진 한계는 MEMORY 작업·시험 계획에서 추적하고, `corthex-nexus`는 0.8.1입니다. 단계 스킬은 실제 사용으로 채워 갑니다. 기억의 모델 정리·회상은 C2 작업이고, NEXUS에는 로컬 허브와 직접 배포하는 첫 서버가 있습니다.
+> 상태: 핵심 `corthex`는 0.26.0, `corthex-memory` 0.2.2은 프로젝트별 확인 목록을 반영한 C1 패키지이며 출시 결정과 알려진 한계는 MEMORY 작업·시험 계획에서 추적하고, `corthex-nexus`는 0.8.1, 한 건의 수행에서 묶은 `corthex-ax`는 0.1.0입니다. 단계 스킬은 실제 사용으로 채워 갑니다. 기억의 모델 정리·회상은 C2 작업이고, NEXUS에는 로컬 허브와 직접 배포하는 첫 서버가 있습니다.
 
 설치부터 요구사항 하나를 검토하고 진행 기록을 남기기까지는 [첫 프로젝트](docs/first-project.ko.md)를 따라 해 보세요.
 
@@ -67,6 +67,17 @@ codex plugin add corthex-nexus@corthex        # Codex, corthex를 추가한 뒤
 설치한 뒤 허브를 보여 달라고 하거나 `/corthex-nexus:corthex-hub`를 실행하세요. Python 3.8 이상이 필요합니다. 내 도메인의 NEXUS 서버로 프로젝트 스냅샷을 보낼 수도 있지만, 목록에 적어 둔 프로젝트만 보냅니다. 서버와 브라우저 화면은 별도 제품 저장소에 있습니다. Access·Tunnel 뒤의 Node/SQLite 실행부를 만들며 Worker 호환성도 유지합니다: [nexus/](https://github.com/kodonghui/corthex-nexus/blob/codex/nexus-0.2/nexus/README.ko.md). 자세한 내용은 [프로젝트 허브](docs/architecture.ko.md#프로젝트-허브)에 있습니다.
 
 허용된 서버가 있으면 코어 진입·단계 스킬이 세션을 시작할 때, 단계 작업 단위를 시작하거나 끝낼 때(하루에 한 번), 체크포인트를 요청하거나 병합하기 전에, 요청이 답을 기다리는 동안 턴마다 할 일을 읽고, 사용자가 직접 요청한 일을 먼저 합니다. 허브로 맡음, 승인된 변경의 반영 PR, 체크포인트의 기록을 조율합니다. 인증 정보가 없어도 로컬 작업은 이어 갑니다. 첫 실제 스냅샷 보내기는 여전히 사용자 확인이 필요합니다. [NEXUS 작업 흐름](plugins/corthex/skills/corthex/references/nexus-work.md)을 따릅니다.
+
+### 선택: AX 컨설팅 수행
+
+`corthex-ax`는 AX 컨설팅 한 건을 첫 문의부터 회고까지 이어 갑니다. 접수, 견적과 회신, 고객 요구사항, 파이프라인 그림이 있는 과제 설계, 가상 데이터로 만든 데모 스킬 패키지, 발표 대사에서 시작하는 발표 자료, 대본과 음성, Windows 머신에서 찍는 데모 녹화, 납품과 회고입니다. 진입 스킬 `corthex-ax`가 단계 스킬 여덟 개로 안내하고, 첫 수행에서 나온 규칙을 지킵니다. 고객 문서에는 고객이 말한 것만 쓰고, 단계 납품 메일은 그 단계의 결과로만 끝내며, 발표자가 자동·수동 공개를 바꿀 수 있게 하되 운영체제의 동작 줄이기 설정은 움직임만 없애고, 상태 보고는 원본을 다시 읽은 뒤에만 합니다. 단계 스킬마다 견적 계산, 덱 점검, 영상 점검, 납품 압축처럼 시험이 붙은 표준 라이브러리 Python 스크립트가 있습니다. 에이전트 다섯과 명령 넷(`/ax-start`, `/ax-status`, `/ax-handoff`, `/ax-deliver`)이 자주 하는 단계를 시작하고, `evals/`에는 첫 수행의 실수가 재발 점검으로 들어 있습니다.
+
+```bash
+claude plugin install corthex-ax@corthex   # Claude Code, corthex도 함께 설치
+codex plugin add corthex-ax@corthex        # Codex, corthex를 추가한 뒤
+```
+
+Codex는 스킬을 읽습니다. 플러그인의 에이전트와 명령을 Codex가 쓰는지는 확인하지 않았습니다. 가상의 이름과 금액으로 정리한 사례는 [examples/case-2026-12](plugins/corthex-ax/examples/case-2026-12/README.md)에 있습니다. 자세한 내용은 [AX 컨설팅 플러그인](docs/architecture.ko.md#ax-컨설팅-플러그인)에 있습니다.
 
 ## 스킬
 
@@ -130,6 +141,7 @@ claude plugin validate --strict .
 claude plugin validate --strict plugins/corthex
 claude plugin validate --strict plugins/corthex-memory
 claude plugin validate --strict plugins/corthex-nexus
+claude plugin validate --strict plugins/corthex-ax
 ```
 
 ## 라이선스

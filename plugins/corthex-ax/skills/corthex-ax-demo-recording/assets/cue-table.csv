@@ -1,0 +1,3 @@
+slide,scene,planned_seconds,actual_seconds,node_id,on_screen,bubble,pause,note
+13,1,0,,say1,typed line,{the line the presenter types},,
+13,2,2,,read,{reading the input; source total matches},,,
