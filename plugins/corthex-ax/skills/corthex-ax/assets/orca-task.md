@@ -21,7 +21,7 @@ Read '{absolute path of the corthex skill}/references/worker.md' before anything
 - Virtual data only. No real client or staff names, cost prices or account addresses.
 - No external sending. Demo mail only between the user's own accounts.
 - Sign-in, passwords and codes are entered by the user.
-- Stop only for sign-in, payment, external sending or merging. Everything else continues.
+- Stop for sign-in, payment, external sending, merging or the final-line agreement before narration. For that gate hand the checked picture and lines to the coordinator for the user's recorded agreement. Independent work continues.
 - Never delete. Move to trash only after approval.
 - Ask before: {the ask_before list in force}
 

@@ -44,11 +44,11 @@ One demo skill per business flow, on virtual data, with templates, calculation a
 
 ## 7. Presentation
 
-Problem statement, then the client's agenda, then spoken lines, then per-slide spec, then the deck. Slides 1–3 are built with the user to fix the standard; the rest is delegated with that standard attached.
+Problem statement, then the client's agenda, then spoken lines, then per-slide spec, then the deck's screens. Slides 1–3 are built with the user to fix the standard; the rest is delegated with that standard attached. After checking the screens, polish the lines and get the user's agreement on them against the final screens in `corthex-ax-script-voice`. Make narration last, only from that agreed revision, then check and agree the whole deck.
 
 ## 8. Demo recording
 
-Scripted demos are recorded by a worker in the real desktop app on a separate Windows machine; the user films the voice demo on their own computer.
+Scripted demos are recorded by a worker in the real desktop app on a separate Windows machine; the user films the voice demo on their own computer. For a demo voice-over, lock the edited picture and check the lines against its real cues with the user before making narration; check the final composed version too.
 
 ## 9. Delivery and retrospective
 
@@ -64,7 +64,7 @@ A list of what was promised against what exists, an archive with a manifest, an 
 | 5 Task design | 7 Deck | pipeline figures for the demo slides and the appendix |
 | 6 Demo packages | 8 Recording | the skill archives, the expected-values table, the input sentences |
 | 7 Deck spec | 8 Recording | the scenes each demo slide needs, with cue points |
-| 7 Spoken lines | script and voice | the final lines per slide; narration is made last |
+| 7 Deck and 8 edited recording | script and voice | checked final screen captures or edited picture, lines and real cues; get the user's recorded line agreement before audio, then make narration last |
 | 8 Recording | 7 Deck | QA'd MP4s and the cue table |
 | all | 9 Delivery | the promised list from the quote, the replies and the meeting |
 
@@ -81,7 +81,7 @@ A list of what was promised against what exists, an archive with a manifest, an 
 | Server recording | signs in | hands off, checks | recorder, then reviewer for video QA |
 | Voice demo | films | prepares the script | seeds data, builds the skill, rehearses |
 | Drive tidy-up, archive | approves the list | hands off | drive keeper |
-| Narration | picks the voice | makes it last | — |
+| Narration | agrees final screens and lines, then picks the voice and accepts playback | records the agreement and makes narration last | — |
 
 ## The example engagement in time
 

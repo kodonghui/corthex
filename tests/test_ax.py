@@ -101,6 +101,49 @@ class PluginShapeTest(unittest.TestCase):
                 self.assertTrue(read_text(path).startswith("#!/usr/bin/env python3"))
 
 
+class PresentationGateTest(unittest.TestCase):
+    def test_spoken_lines_set_the_message_before_screens(self):
+        entry = read_text(SKILLS / "corthex-ax/SKILL.md")
+        self.assertIn("The lines decide what each slide must convey before anyone decides how it looks", entry)
+        self.assertIn("Write the spoken lines for every slide first, then the screen spec, then build", entry)
+        self.assertIn("the lines against the checked screens before narration", entry)
+        self.assertIn("edited picture and lines before any requested voice-over", entry)
+
+    def test_final_lines_are_personally_agreed_before_any_audio(self):
+        voice = read_text(SKILLS / "corthex-ax-script-voice/SKILL.md")
+        order = ["2. **Time it.**", "3. **Check the lines against the screens with the user.**",
+                 "4. **Choose the voice with the user.**", "5. **Make the audio**",
+                 "6. **Check the audio.**", "7. **Fit voice-overs to demo videos.**", "8. Gate:"]
+        positions = [voice.index(item) for item in order]
+        self.assertEqual(positions, sorted(positions))
+        gate = voice[positions[1]:positions[2]]
+        for phrase in ("each final screen with its polished line", "before any audio is made",
+                       "the user's words and time", "exact reviewed revision",
+                       "Even unchanged lines need this agreement", "no paid scratch narration or generated voice samples"):
+            self.assertIn(phrase, gate)
+        self.assertIn("from the revision agreed in step 3", voice)
+        self.assertIn("renewing the line agreement and making the affected audio again", voice)
+        refs = read_text(SKILLS / "corthex-ax-script-voice/references/voice.md")
+        self.assertIn("Before generating a voice sample or line, require the user's recorded agreement", refs)
+
+    def test_deck_recording_and_worker_handoffs_keep_the_voice_gate(self):
+        deck = read_text(SKILLS / "corthex-ax-deck/SKILL.md")
+        self.assertIn("checked final captures", deck)
+        self.assertIn("before any narration audio; keep the fixed deck template", deck)
+        recording = read_text(SKILLS / "corthex-ax-demo-recording/SKILL.md")
+        self.assertIn("locked picture, its cue table and lines", recording)
+        self.assertIn("user's recorded picture-and-line agreement before any narration audio", recording)
+        self.assertIn("Recheck the composed voice version before the final video gate", recording)
+        approval = read_text(SKILLS / "corthex-ax/references/approval.md")
+        self.assertIn("| Deck narration and demo voice-overs | the user |", approval)
+        for ref in ("references/delegation.md", "assets/orca-task.md", "SKILL.md"):
+            with self.subTest(ref=ref):
+                text = read_text(SKILLS / "corthex-ax" / ref)
+                self.assertIn("final-line agreement before narration", text)
+        self.assertIn("never generate audio while that agreement is missing",
+                      read_text(SKILLS / "corthex-ax/SKILL.md"))
+
+
 class EvalCasesTest(unittest.TestCase):
     def test_bad_cases_raise_their_rule_and_good_cases_pass(self):
         lint = load("corthex-ax", "ax_lint")

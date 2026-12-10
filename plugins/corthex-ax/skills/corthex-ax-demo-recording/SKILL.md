@@ -4,7 +4,7 @@ description: Stage 8 of a CORTHEX AX engagement. Use when recording demo videos 
 license: Apache-2.0
 metadata:
   author: kodonghui
-  version: "0.1.0"
+  version: "0.2.0"
 ---
 
 # AX demo recording
@@ -19,7 +19,7 @@ Stage 8 of `corthex-ax`. The demo slides show the real app doing the work on vir
 4. **Rehearse and record** from the filming script ([assets/demo-script.md](assets/demo-script.md)): the exact lines to type, what must be on screen, and the expected numbers. [scripts/obs_control.py](scripts/obs_control.py) starts and stops the recorder without leaving a console window on screen. One take that succeeds end to end is better than stitched takes.
 5. **Edit only by cutting.** Typing, questions and results at 1×; waits at 2 to 3× or cut with a jump; masks over model names, the Windows activation mark and any account name; no result made in the edit ([references/recording-and-edit.md](references/recording-and-edit.md)).
 6. **Check every frame** with [scripts/video_qa.py](scripts/video_qa.py) (format, profile, constant frame rate, faststart, length, size, decoding, black and frozen stretches, contact sheets, masks; local files only, and a check that cannot run is a failure, not a pass), then an independent reviewer looks at the sheets and the app's real result files. The example engagement took three rounds (v1, v2, v3) before the videos passed.
-7. **Fill the cue table** with the real seconds of each step in the edited video and hand it with the videos to `corthex-ax-deck`.
+7. **Fill the cue table** with the real seconds of each step in the edited video and hand it with the videos to `corthex-ax-deck`. For a voice-over, hand the locked picture, its cue table and lines to `corthex-ax-script-voice` for the user's recorded picture-and-line agreement before any narration audio. Recheck the composed voice version before the final video gate.
 8. **The voice demo** the user films on their own computer is prepared the same way, with a filming script and a rehearsal checklist ([references/voice-demo.md](references/voice-demo.md)).
 9. Gate: the user accepts the QA'd videos.
 
@@ -37,4 +37,4 @@ python3 '<skill>/scripts/video_qa.py' final/ --ffmpeg /usr/bin/ffmpeg --ffprobe 
 ## Hand-off
 
 - From stage 6: the skill zips, the demo inputs, the exact chat lines and the expected results.
-- To stage 7: the final videos (no sound, plus a voice version from `corthex-ax-script-voice` when wanted), the cue table with real seconds, and the QA report. The raw recording stays private: it shows accounts and other conversations.
+- To stage 7: the final videos (no sound, plus a voice version from `corthex-ax-script-voice` when wanted and only after its line gate), the cue table with real seconds, and the QA report. The raw recording stays private: it shows accounts and other conversations.
