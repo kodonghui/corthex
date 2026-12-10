@@ -28,8 +28,8 @@ This skill covers one stage. Its contract, ways of working, steps, checks and ou
 ## Notes for this stage
 
 - Start from the user's purpose in their own words, not from what is already built. Existing code and documents are material for the steps, not the goal.
-- Run the steps in order, one frame per step, and stop where the chosen way of working says. By default the AI drafts each step on the board, people correct it there, and the AI stops after steps 1-b, 7-b and 9.
-- From step 7-b through 9, fill the same context cards; in NEXUS these are the Context view.
+- Run the steps in order and stop where the chosen way of working says. By default the AI drafts each step on the board, people correct it there, and the AI stops after steps 1-b, 7-b and 9. The optional step-by-step draft also stops after each other step for a short step note (at most two questions); these are not new checkpoints. A standing user preference can select this way without changing the core default.
+- Copy the preceding frame for each new step through 7-b, with its own step title and one line of additions, in the board's chosen direction (down by default). From step 7-b through 9, fill the same context cards without copying them again; keep a dated capture at each step. In NEXUS these are the Context view.
 - The steps run on a Miro board, also on a project on NEXUS: NEXUS draws a DDD board only once the contexts have their IDs, and it cannot be edited yet. Check before step 0 that the session has Miro's tools. Once the contexts have IDs, NEXUS draws the board step by step from the domain source, and checkpoint 3 and every later review happen there ([references/event-storming-board.md](references/event-storming-board.md)).
 - A board is a picture of a conversation. Turn it into text, but keep its hotspots as questions, not as decisions.
 - Label the AI's confidence and keep checkpoint notes to the three bundles in the reference: guesses, two or three questions and, at checkpoints 2 and 3, core aggregate rules. Record the human participation.
