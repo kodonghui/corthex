@@ -1,10 +1,10 @@
 ---
 name: corthex-screen
-description: CORTHEX stages 07 to 09, screens. Use when building or changing a sitemap (SCR IDs), writing screen definitions with their states (normal, loading, empty, error, permission and stale), or producing mockups and design tokens, including how many design candidates to make and when to fix one direction.
+description: CORTHEX stages 07 to 09, screens. Use when building or changing a sitemap (SCR IDs), writing screen definitions (the screen specification) with their states (normal, loading, empty, error, permission and stale), copy and components, writing the project's design policy, or producing mockups and design tokens, including how many design candidates to make and when to fix one direction.
 license: Apache-2.0
 metadata:
   author: kodonghui
-  version: "0.26.0"
+  version: "0.27.0"
 ---
 
 # Screens
@@ -29,7 +29,8 @@ This skill covers three stages. Read the current stage reference, its required l
 
 ## Notes for these stages
 
-- Write or update the screen definition before changing a screen's code.
+- Write or update the screen definition before changing a screen's code. It is the project's screen specification, whatever the project calls it: with its copy and components, not only its layout.
+- Write the design policy's baseline before the first candidate or the first built screen, and add the approved taste rules after the vote; see [design-policy.md](references/design-policy.md).
 - Before making a stage 09 mockup, read and reconcile the actual sources of stages 01–08. Keep an input/coverage record, not just a list of IDs. For an open visual direction, compare distinct methods in a blind vote, then freeze the chosen direction and tokens; follow [09-mockup.md](references/09-mockup.md).
 - Stage 09 starts from a default base, IBM Carbon's design tokens with a CORTHEX layer of rounded corners, fonts and the colours of AI proposals, stages and stickies. [scripts/tokens.py](scripts/tokens.py) copies it into the project, writes CSS from it and finds colours outside it; see Default base in [references/09-mockup.md](references/09-mockup.md).
 - A passing design check is not a screen review. Say which widths and states you actually looked at.

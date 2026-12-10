@@ -47,7 +47,7 @@ When neither the documents nor the request set colours and fonts, screens made i
 
 1. **One scene sentence**: who looks at this screen, where, under what light, to do what. That sentence decides between a light and a dark screen, not a default.
 2. **Materials**: 8–12 real objects, places, documents and printed things from the product's world. When four or more share one material (all paper, all screens), look further until there are at least three families.
-3. **Five paths**: one idea each from the material world, the emotion, the audience, the common answer turned around and an unfamiliar format. Outside stage 09 narrow to two candidates unless asked for more; at least one should not be the first obvious answer. In CORTHEX stage 09 use its distinct-method candidates, controlled one-axis pair and blind comparison. Candidates with the same main layout count as one direction; the controlled pair is a deliberate experiment, not a second direction.
+3. **Five paths**: one idea each from the material world, the emotion, the audience, the common answer turned around and an unfamiliar format. Narrow these ideas before rendering: outside stage 09 use two or three candidates; at least one should not be the first obvious answer. In CORTHEX stage 09 use its distinct-method candidates and blind comparison: three by default, two when the direction is narrow, at most three. Candidates with the same main layout count as one direction; a controlled one-axis pair can test a specific preference within the limit, but is not a second direction.
 4. **Colour strategy first**: pick one and start from it.
    - Restrained: neutrals and one accent
    - Committed: one colour over 30–60% of the screen

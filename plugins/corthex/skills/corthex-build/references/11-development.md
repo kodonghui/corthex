@@ -2,7 +2,7 @@
 
 | Slot | This stage |
 | --- | --- |
-| Inputs | Tasks (TASK), functional spec (SPEC), API contract (API), schema (TBL); for front end, also domain/glossary (CTX, TERM), brief, requirements (REQ), policies (POL), flows (FL), sitemap (SCR), screen definitions (SCR states), approved stage 09 interactive mockups, frozen tokens/resolver and coverage evidence |
+| Inputs | Tasks (TASK), functional spec (SPEC), API contract (API), schema (TBL); for front end, also domain/glossary (CTX, TERM), brief, requirements (REQ), policies (POL), flows (FL), sitemap (SCR), screen definitions (SCR states), approved stage 09 interactive mockups, frozen tokens/resolver, design policy and coverage evidence, or the approved baseline and documented skip when 09 is skipped |
 | Outputs | Code and tests on a branch, in a pull request whose title or description names the TASK and SPEC IDs |
 | Human view | Pull request review on the code host, by default GitHub; on a project on NEXUS, with the stage's record, talk and checkpoint in NEXUS |
 | Sync | The pull request moves the task's status. Merged counts as done only after the review and the checks pass |
@@ -32,7 +32,7 @@
 - The diff holds only the intended files and no secrets.
 - When the product calls an AI model's API, Git ignores `.env` (`git check-ignore -q .env`), neither `.env` nor `.env.example` sets a key and no front-end variable holds one (look at the names only and never print the values), and the tests pass with no key in the environment.
 - Screen changes match their screen definitions, including the state each response leads to and what each region does when used. A reworked screen still does everything its list of behaviours marks as kept.
-- For front-end work, the PR records the actual source revisions, approved 09 artifact and tokens used, and coverage evidence against the expected field/action/flow/response/state/route set; apply the checks in [front-end.md](front-end.md). Missing or stale evidence is not a pass.
+- For front-end work, the PR records the actual source revisions, approved 09 artifact and tokens used (or the documented skip, approved design policy baseline and its token files), and coverage evidence against the expected field/action/flow/response/state/route set; apply the checks in [front-end.md](front-end.md). Missing or stale evidence is not a pass.
 - A screen-changing pull request has an independent try result recorded before it is ready to merge.
 - A change to a live AI service checked the live version first, and has its regression run and its record.
 - A bug fix has a regression test that failed before the fix and passes after it, each with its commit.

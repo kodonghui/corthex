@@ -105,6 +105,7 @@ class StageContractTest(unittest.TestCase):
         self.assertIn("screen-wide display rules", read_text(SKILLS / "corthex-screen" / "references" / "08-screen-states.md").lower())
         self.assertIn("only rules carrying a business decision", policies.lower())
         self.assertIn("belong in stage 08 screen states", checks)
+        self.assertIn("belong in the stage 09 design policy, even when 09 is skipped", checks)
         for heading in ("### Decide first", "### Others", "### Decided", "## Policy flow at a glance (optional)"):
             self.assertIn(heading, policies.split("## Output template", 1)[1])
         self.assertIn("pending:", policies)
