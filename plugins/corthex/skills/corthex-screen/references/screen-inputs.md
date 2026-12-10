@@ -15,7 +15,7 @@ Resolve configured sources, part, repository aliases and custom trace prefixes f
 | 05 · TBL | Relevant type, nullability, length, precision, ranges, enums, relations and defaults; distinguish stored data from data exposed by the API |
 | 06 · API | Operation and exact request/response schema paths, examples, constraints, permissions and error codes/messages; map every applicable response/example to a state and action |
 | 07 · SCR | Active paths, other addresses, access, common shell and its documented exceptions; removed paths stay removed |
-| 08 · SCR#state | Data, actions, normal/loading/empty/error/permission/stale and other applicable states, regions, widths, transitions and press counts |
+| 08 · SCR#state | Data, actions, normal/loading/empty/error/permission/stale and other applicable states, regions and components, copy table, widths, transitions and press counts |
 
 Record location, IDs, commit or dated export, and passed checkpoint per source. Explain skips and inapplicability. Name inaccessible, stale, contradictory or unapproved inputs as gaps; ask before proceeding without them, without treating permission as approval. Correct discrepancies in the owning source through the change procedure before approving them.
 

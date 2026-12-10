@@ -239,9 +239,34 @@ class StageDesignTest(unittest.TestCase):
         self.assertIn("freeze the chosen revision", section(stage, "## Steps"))
         self.assertIn("No failed contract check or missing approval is cleared by a vote", stage)
         self.assertIn("at most three finalists", stage)
-        self.assertIn("one pair where only one method or design axis changes", stage)
+        self.assertIn("a controlled pair where only one method or design axis changes", stage)
         self.assertIn("Never update a project with approved tokens", stage)
         self.assertIn("scripts/interaction-check.py", section(stage, "## Steps"))
+
+    def test_open_direction_uses_two_or_three_distinct_candidates(self):
+        rules = section(read_text(SCREEN / "references/09-mockup.md"), "## Rules for candidates")
+        self.assertIn("three distinct candidates by default", rules)
+        self.assertIn("two when the direction is narrow", rules)
+        self.assertIn("at most three in a comparison", rules)
+        self.assertIn("Never count mere recolours as distinct directions", rules)
+        self.assertIn("Keep that pair within the limit", rules)
+        uxui = SKILLS / "corthex-uxui"
+        self.assertIn("three by default, two when narrow, at most three",
+                      read_text(uxui / "SKILL.md"))
+        self.assertIn("three by default, two when the direction is narrow, at most three",
+                      read_text(uxui / "references/design-references.md"))
+
+    def test_design_policy_baseline_applies_even_without_mockups(self):
+        states = read_text(SCREEN / "references/08-screen-states.md")
+        self.assertIn("draft its component list and copy rules alongside the screen definitions", states)
+        self.assertIn("before the first candidate (or first built screen when 09 is skipped)", states)
+        mockup = read_text(SCREEN / "references/09-mockup.md")
+        self.assertIn("have it approved before building a candidate", section(mockup, "## Steps"))
+        development = read_text(BUILD / "references/11-development.md")
+        self.assertIn("the approved baseline and documented skip when 09 is skipped", development)
+        front_end = read_text(BUILD / "references/front-end.md")
+        self.assertIn("written and approved before the first screen is built", front_end)
+        self.assertIn("compare with the approved screen specification and design policy baseline instead", front_end)
 
     def test_screen_example_maps_all_action_responses(self):
         stage = read_text(SCREEN / "references/08-screen-states.md")
