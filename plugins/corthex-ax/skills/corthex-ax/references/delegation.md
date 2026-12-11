@@ -19,7 +19,7 @@ Use [the brief template](../assets/orca-task.md).
 2. Context files. Export the working-document tabs as Markdown into one shared folder and list them by number and title; attach the standard samples (slides 1–3 spec and HTML) and the client requirement table.
 3. Output: exact files, where they go, the format. Keep an artifact link stable across versions.
 4. Review: an independent worker on a different model; a reflection table with applied, partly applied or not applied and a reason for each.
-5. Limits: virtual data only; no external sending; the user signs in; stop only for sign-in, payment, external sending or merging; never delete, move to trash only after approval.
+5. Limits: virtual data only; no external sending; the user signs in; stop for sign-in, payment, external sending, merging or the user's recorded final-line agreement before narration; continue independent work while the coordinator obtains that agreement; never delete, move to trash only after approval.
 6. Report: the receipt (engine, model, effort), what was checked and what was not, links.
 7. Deadline with time zone.
 

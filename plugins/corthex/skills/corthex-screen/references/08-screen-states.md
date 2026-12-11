@@ -11,7 +11,7 @@
 
 The screen definitions are the project's screen specification: a project that names its steps differently, such as a storyboard or a screen design document, still keeps one definition per screen with everything listed in Outputs. A definition can start as a draft beside the wireframes, with its purpose, regions, actions, states and draft copy, and is completed once the API contract is approved, with the data paths, the state for each response and the error copy.
 
-Keep screen-wide display rules such as error-message wording and date formats in the project's design policy ([design-policy.md](design-policy.md)), and each screen's own copy here. Only rules carrying a business decision belong in the stage 02 policy definition (POL).
+Keep screen-wide display rules such as the form of error messages and date formats in the project's design policy ([design-policy.md](design-policy.md)), and each screen's own copy here. Only rules carrying a business decision belong in the stage 02 policy definition (POL).
 
 ## States
 
