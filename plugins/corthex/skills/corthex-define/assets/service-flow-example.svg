@@ -45,7 +45,9 @@
       <path d="M 860 130 V 115 H 1115" fill="none" stroke="#868e96" stroke-width="1.5" marker-end="url(#arrow)" data-diagram-edge="true"/>
       <path d="M 860 310 V 345 H 1115" fill="none" stroke="#868e96" stroke-width="1.5" marker-end="url(#arrow)" data-diagram-edge="true"/>
     </g>
+    <rect x="283.5" y="190" width="118" height="24" fill="#f8f9fa" data-diagram-decoration="true"/>
     <text x="342.5" y="208" text-anchor="middle" font-size="15">Loan request</text>
+    <rect x="632" y="190" width="126" height="24" fill="#f8f9fa" data-diagram-decoration="true"/>
     <text x="695" y="208" text-anchor="middle" font-size="15">Eligibility result</text>
     <text x="987.5" y="103" text-anchor="middle" font-size="15">yes</text>
     <text x="987.5" y="333" text-anchor="middle" font-size="15">no / timeout</text>
