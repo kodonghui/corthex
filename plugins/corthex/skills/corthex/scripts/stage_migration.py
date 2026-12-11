@@ -226,7 +226,7 @@ def present(files, source):
     return source and any(rel == source.rstrip("/") or rel.startswith(source.rstrip("/") + "/") for rel in files)
 
 
-def migrate_settings(data, files, questions):
+def migrate_settings(data, files, questions, warnings, details):
     old = data.get("stages", {})
     result = {}
     entries = {}
@@ -263,23 +263,42 @@ def migrate_settings(data, files, questions):
         merged = copy.deepcopy(left)
         if "source" in right:
             merged["screens"] = right["source"]
-        conflicts = []
-        if all(key in entries for key in SCREEN):
-            for field in ("human", "link", "truth", "skip"):
-                default = {"skip": False, "truth": "source"}.get(field)
-                if left.get(field, default) != right.get(field, default):
-                    conflicts.append(field)
-            if conflicts:
-                questions.append("wireframe: choose the conflicting settings (%s); reconcile the old settings before apply." %
-                                 ", ".join(conflicts))
+        conflict = (all(key in entries for key in SCREEN) and
+                    left.get("truth", "source") != right.get("truth", "source"))
+        if conflict:
+            questions.append("wireframe: choose the conflicting truth setting; reconcile it before apply.")
+        # The screen specification's human view is the normal merged view.
+        # Preserve both original values, report the selected key rather than
+        # printing potentially private links or notes.
+        selected = {}
+        for field in ("human", "link", "note"):
+            chosen = next((key for key, entry in zip(reversed(SCREEN), (right, left))
+                           if entry.get(field) not in (None, "")), None)
+            if chosen is not None:
+                merged[field] = copy.deepcopy(entries[chosen][field])
+                selected[field] = chosen
+                details.append({"file": SETTINGS, "stage": "wireframe", "field": field,
+                                "chosen_from": chosen})
+        if "skip" in left or "skip" in right:
+            merged["skip"] = left.get("skip") is True and right.get("skip") is True
+            details.append({"file": SETTINGS, "stage": "wireframe", "field": "skip",
+                            "value": merged["skip"],
+                            "chosen_from": [key for key, entry in zip(SCREEN, (left, right))
+                                            if "skip" in entry and (entry.get("skip") is True) == merged["skip"]],
+                            "default_from": [key for key, entry in zip(SCREEN, (left, right))
+                                             if "skip" not in entry and not merged["skip"]]})
+        if selected.get("human") and selected.get("link") and selected["human"] != selected["link"]:
+            warnings.append("wireframe: human and link use different legacy settings; review the selected view and link.")
+        if merged.get("skip") is not True and any(
+                entry.get("skip") is True and ("source" in entry or key in selected.values())
+                for key, entry in entries.items() if key in SCREEN):
+            warnings.append("wireframe: selected settings include a skipped legacy scope; review the active view and retained sources.")
         # Keep both original scopes and settings verbatim, even when one side had no entry.
         merged["legacy"] = {key: copy.deepcopy(old[key]) for key in SCREEN if key in old}
-        if SCREEN[0] not in entries:
-            for field in ("human", "link", "truth", "skip", "note"):
-                if field in right:
-                    merged[field] = right[field]
+        if "truth" not in left and "truth" in right:
+            merged["truth"] = right["truth"]
         result["wireframe"] = merged
-        if conflicts:
+        if conflict:
             return result, True
     return result, False
 
@@ -465,7 +484,7 @@ def link_spans(line, markdown):
                 yield start, end, match.group(1)
 
 
-def links(root, files, moves, changes, questions, details):
+def links(root, files, moves, changes, blockers, warnings, details):
     final = (files - set(moves)) | set(moves.values())
     for rel in sorted(files):
         if PurePosixPath(rel).suffix.lower() not in (".md", ".markdown", ".html", ".htm"):
@@ -477,7 +496,9 @@ def links(root, files, moves, changes, questions, details):
             raw = path.read_bytes()
             text = raw.decode("utf-8")
         except UnicodeError:
-            questions.append("Cannot check links in non-UTF-8 document: " + describe_path(rel))
+            warnings.append("Cannot check links in non-UTF-8 document: " + describe_path(rel))
+            if moves:
+                warnings.append("Relocation needs manual link review in unreadable document: " + describe_path(rel))
             continue
         new_rel = moves.get(rel, rel)
         edits = []
@@ -531,7 +552,7 @@ def links(root, files, moves, changes, questions, details):
                     target = posixpath.normpath(posixpath.join(posixpath.dirname(rel), unquote(url.path)))
                     dest = moves.get(target, target)
                     if target != "." and target not in files and not present(files, target):
-                        questions.append("Broken local link: %s:%s" % (describe_path(rel), number))
+                        warnings.append("Pre-existing broken local link: %s:%s" % (describe_path(rel), number))
                         continue
                     if dest != "." and not present(final, dest):
                         # Directory links follow a directory move only when every child moved together.
@@ -540,7 +561,7 @@ def links(root, files, moves, changes, questions, details):
                         if children and all(p in moves for p in children) and len(mapped) == 1:
                             dest = mapped.pop()
                         else:
-                            questions.append("Broken local link after move: %s:%s" % (describe_path(rel), number))
+                            blockers.append("Broken local link after move: %s:%s" % (describe_path(rel), number))
                             continue
                     if dest != target or new_rel != rel:
                         relative = posixpath.relpath(dest, posixpath.dirname(new_rel) or ".")
@@ -593,7 +614,17 @@ def workflows(root, files, args, changes, questions, blockers, details):
                 blockers.append("Cannot verify the new pin's 0.4 schema offline; supply --hub-checkout containing that commit.")
 
 
-def check_sources(stages, files, questions, blockers):
+def local_source_problem(value, files):
+    if not isinstance(value, str) or not value or ":" in value:
+        return None
+    try:
+        rel = path_name(value)
+    except ValueError:
+        return "not a plain repository path."
+    return None if present(files, rel) else "local target is missing."
+
+
+def check_sources(before, before_files, stages, files, questions, blockers, warnings):
     for key, entry in stages.items():
         if entry.get("skip") is True:
             continue
@@ -605,13 +636,13 @@ def check_sources(stages, files, questions, blockers):
                 if field != "link" and "://" not in value:
                     questions.append(key + "." + field + ": verify the source in its other repository; it was not moved.")
                 continue
-            try:
-                rel = path_name(value)
-            except ValueError:
-                blockers.append(key + "." + field + ": not a plain repository path.")
-                continue
-            if not present(files, rel):
-                blockers.append(key + "." + field + ": local target is missing.")
+            problem = local_source_problem(value, files)
+            if problem:
+                prior = local_source_problem(before.get(key, {}).get(field), before_files)
+                if prior:
+                    warnings.append(key + "." + field + ": pre-existing " + problem)
+                else:
+                    blockers.append(key + "." + field + ": after move, " + problem)
 
 
 def plan(root, args, home):
@@ -627,25 +658,25 @@ def plan(root, args, home):
         hints.add(validate_record(record, args.project, PurePosixPath(rel).stem if "/stages/" in rel else ""))
     if "new" in hints and "old" in hints:
         raise ValueError("settings and records have mixed layouts; reconcile first")
-    questions, blockers, changes, mapping, details = [], [], {}, {}, []
+    questions, blockers, warnings, changes, mapping, details = [], [], [], {}, {}, []
     if not records:
         device = home / ".corthex/hub/status" / (args.project + ".json")
         if device.is_file() and layout(read_json(device.read_bytes()).get("stages", {})) == "old":
             blockers.append("Legacy device-only status exists; preserve its evidence in repository records before migrating.")
     if "new" in hints:
-        return changes, {}, questions, blockers, mapping, details
+        return changes, {}, questions, blockers, warnings, mapping, details
     old_paths = {row[1] for row in OLD.values() if row[1]}
     old_only = any(present(files, path) for path in old_paths - NEW_PATHS)
     new_only = any(present(files, path) for path in NEW_PATHS - old_paths)
     if "old" not in hints and new_only and not old_only:
-        return changes, {}, questions, blockers, mapping, details
+        return changes, {}, questions, blockers, warnings, mapping, details
     if old_only and new_only:
         questions.append("Both old and new default source locations exist; confirm which is authoritative.")
         blockers.append("Resolve old/new default path coexistence before migration.")
     moves = move_map(root, files, args.move, blockers)
-    stages, conflict = migrate_settings(data, files, questions)
+    stages, conflict = migrate_settings(data, files, questions, warnings, details)
     if conflict:
-        blockers.append("Resolve wireframe settings conflicts before applying; retained original settings are shown by key only.")
+        blockers.append("Resolve wireframe truth conflict before applying; both original settings remain in legacy.")
     if stages or "old" in hints:
         # Record-only stages without a legacy source still need an explicit
         # entry; otherwise a new default could become their approved source.
@@ -653,13 +684,14 @@ def plan(root, args, home):
             for key in record["stages"]:
                 canonical = OLD[key][0]
                 stages.setdefault(canonical, {"legacy": {} if key in SCREEN else key})
+        before = copy.deepcopy(stages)
         for entry in stages.values():
             for field in ("source", "screens", "policies", "page", "link"):
                 if field in entry:
                     entry[field] = relocate(entry[field], args.move)
         changes[SETTINGS] = encoded(dict(data, stages=stages))
         mapping[SETTINGS] = {key: OLD[key][0] for key in data.get("stages", {})}
-        check_sources(stages, (files - set(moves)) | set(moves.values()), questions, blockers)
+        check_sources(before, files, stages, (files - set(moves)) | set(moves.values()), questions, blockers, warnings)
         for key, entry in stages.items():
             for field in ("source", "screens", "policies", "page"):
                 if field in entry:
@@ -681,8 +713,8 @@ def plan(root, args, home):
     if moves and SETTINGS not in changes:
         blockers.append("No old stage settings or records were identified; use an ordinary source-only change instead.")
     if changes or moves:
-        links(root, files, moves, changes, blockers, details)
-    return changes, moves, questions, blockers, mapping, details
+        links(root, files, moves, changes, blockers, warnings, details)
+    return changes, moves, questions, blockers, warnings, mapping, details
 
 
 def atomic(path, raw, mode):
@@ -996,9 +1028,10 @@ def main(args, home):
         else:
             if args.hub_pin and not PIN.fullmatch(args.hub_pin):
                 raise ValueError("--hub-pin must be a full lowercase commit SHA")
-            changes, moves, questions, blockers, mapping, details = plan(root, args, home)
+            changes, moves, questions, blockers, warnings, mapping, details = plan(root, args, home)
             report = {"state": "preview", "files": sorted(set(changes) | set(moves) | set(moves.values())),
                       "keys": mapping, "git_mv": moves, "changes": details, "questions": questions, "blockers": blockers,
+                      "warnings": warnings,
                       "next": "Commit all migration changes and the hub pin together; verify hub snapshot --format corthex-hub/0.4 after the default branch includes the commit."}
             if changes:
                 report["git_metadata"] = ("backup already ignored" if ignored(root, ".corthex/project.json.20000101T000000000000Z.bak")
@@ -1007,7 +1040,7 @@ def main(args, home):
                 with transaction(root):
                     # Replan under the lock before writing, including all link and pin checks.
                     actual = plan(root, args, home)
-                    if actual != (changes, moves, questions, blockers, mapping, details):
+                    if actual != (changes, moves, questions, blockers, warnings, mapping, details):
                         raise ValueError("checkout or plan changed during review; preview again")
                     backup = apply(root, changes, moves, payload(root, changes, moves, args.project)) if changes or moves else None
                 report.update(state="applied" if backup else "unchanged", backup=backup)
