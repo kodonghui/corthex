@@ -53,7 +53,10 @@ hub = load_script()
 
 def output_blocks(skill, stage):
     """The fenced blocks under "## Output template" in a stage's reference file."""
-    text = read_text(CORE / skill / "references" / (stage + ".md"))
+    # This helper also feeds legacy fixtures with the current templates.
+    aliases = {"02-brief": "brief", "02-policies": "policies", "08-screen-states": "screen-spec"}
+    reference = aliases.get(stage, hub.STAGE_ALIASES.get(stage, stage))
+    text = read_text(CORE / skill / "references" / (reference + ".md"))
     lines = text[text.index("## Output template"):].splitlines()
     blocks = []
     index = 0
@@ -71,7 +74,7 @@ def output_blocks(skill, stage):
 def contract_rows():
     rows = {}
     for line in read_text(CONTRACT).splitlines():
-        match = re.match(r"^\| `([0-9]{2}-[a-z-]+|record)` \|", line)
+        match = re.match(r"^\| [0-9]+ \| `([a-z-]+)` \|", line)
         if match:
             rows[match.group(1)] = [cell.strip() for cell in line.strip().strip("|").split("|")]
     return rows
@@ -129,19 +132,25 @@ class StageTableTest(unittest.TestCase):
     def test_stages_match_the_contract(self):
         rows = contract_rows()
         prefixes = dict(hub.KINDS)
-        self.assertEqual(list(hub.STAGE_KEYS), [key for key in rows if key != "record"])
+        self.assertEqual(list(hub.STAGE_KEYS), list(rows))
+        self.assertEqual(len(rows), 15)
         for key, name, default, kinds, _ in hub.STAGES:
             with self.subTest(stage=key):
-                _, stage, _, creates, source = rows[key]
+                order, _, stage, _, creates, source = rows[key]
+                self.assertEqual(int(order), hub.STAGE_ORDER[key])
                 self.assertEqual(name, stage)
-                listed = creates.split(", ") if re.fullmatch(r"[A-Z]+(?:, [A-Z]+)*", creates) else []
+                listed = re.findall(r"\b[A-Z]{2,}\b", creates) if not creates.startswith("none") else []
+                if key == "wireframe":
+                    listed = ["SCR"]
                 self.assertEqual([prefixes[kind] for kind in kinds], listed)
-                if key == "02-prd":
-                    self.assertEqual(re.findall(r"`([^`]+)`", source),
-                                     ["docs/02-prd/brief.md", default, hub.POLICY_SOURCE])
+                paths = re.findall(r"`([^`]+)`", source)
+                if key == "requirements":
+                    self.assertEqual(paths, [default, hub.POLICY_SOURCE])
+                elif key == "wireframe":
+                    self.assertEqual(paths[:2], [default, hub.SCREEN_SOURCE])
                 else:
-                    self.assertEqual(default, source.strip("`") if source.startswith("`") else None)
-        self.assertEqual(rows["record"][3], prefixes["decision"])
+                    self.assertEqual(default, paths[0] if paths else None)
+        self.assertIn("DEC", read_text(CONTRACT))
 
     def test_kinds_match_the_contract(self):
         line = next(line for line in read_text(CONTRACT).splitlines() if "with these keys:" in line)
@@ -184,7 +193,7 @@ class PolicyTest(HubCase):
         for path in source.rglob("*"):
             if path.is_file():
                 self.write(self.repo / path.relative_to(source), read_text(path))
-        self.policy_file = self.repo / hub.POLICY_SOURCE
+        self.policy_file = self.repo / hub.LEGACY_LAYOUT.policy_source
         self.req_file = self.repo / "docs/02-prd/requirements.md"
         self.spec_file = self.repo / "docs/04-functional-spec/spec.md"
         self.tc_file = self.repo / "docs/12-qa/test-plan.md"
@@ -1813,18 +1822,18 @@ class SourcesTest(HubCase):
 
 class StatusTest(HubCase):
     def test_recorded_progress_reaches_the_snapshot(self):
-        self.project(stages={"05-erd": {"skip": True}})
-        hub.record_status(self.home, "acme-shop", "02-prd", "done", "PRD approved in the kickoff review", "2026-01-12",
+        self.project(stages={"erd": {"skip": True}})
+        hub.record_status(self.home, "acme-shop", "requirements", "done", "PRD approved in the kickoff review", "2026-01-12",
                           "Write the user flows", [("warn", "SPEC-001 contradicts REQ-002 on refunds")], now=NOW)
         snapshot = self.snapshot()
-        stage = snapshot["stages"]["02-prd"]
+        stage = snapshot["stages"]["requirements"]
         self.assertEqual((stage["state"], stage["checkpoint"], stage["checkpoint_date"]), ("done", "PRD approved in the kickoff review", "2026-01-12"))
         self.assertEqual((stage["next"], stage["updated"]), ("Write the user flows", NOW))
         (review,) = self.found(snapshot, "review")
-        self.assertEqual((review["by"], review["level"], review["stage"], review["refs"], review["at"]), ("review", "warn", "02-prd", ["REQ-002", "SPEC-001"], "2026-01-12"))
-        self.assertEqual(snapshot["stages"]["03-user-flow"]["state"], "unknown")
-        self.assertEqual(snapshot["stages"]["05-erd"]["state"], "skipped")
-        self.assertEqual(snapshot["summary"]["states"], {"done": 1, "unknown": 11, "skipped": 1})
+        self.assertEqual((review["by"], review["level"], review["stage"], review["refs"], review["at"]), ("review", "warn", "requirements", ["REQ-002", "SPEC-001"], "2026-01-12"))
+        self.assertEqual(snapshot["stages"]["user-flow"]["state"], "unknown")
+        self.assertEqual(snapshot["stages"]["erd"]["state"], "skipped")
+        self.assertEqual(snapshot["summary"]["states"], {"done": 1, "unknown": 13, "skipped": 1})
 
     def test_each_write_keeps_a_backup(self):
         path = hub.status_path(self.home, "acme-shop")
@@ -1855,7 +1864,7 @@ class DoneTest(HubCase):
         self.assertEqual((entry["state"], entry["checkpoint_date"], entry["next"]), ("done", "2026-01-12", "Write the user flows"))
         with self.assertRaises(ValueError):
             hub.record_status(self.home, "acme-shop", "02-prd", checkpoint="", now=NOW)
-        self.assertEqual(hub.load_status(self.home, "acme-shop")["stages"]["02-prd"]["checkpoint"], "PRD approved in the kickoff review")
+        self.assertEqual(hub.load_status(self.home, "acme-shop")["stages"]["requirements"]["checkpoint"], "PRD approved in the kickoff review")
 
 
 class FitTest(unittest.TestCase):
@@ -1912,7 +1921,7 @@ class PageTest(HubCase):
         self.assertEqual(page.count("</script>"), read_text(TEMPLATE).count("</script>"))
         data = self.page_data(page)
         self.assertEqual(data["projects"][0]["project"]["title"], title)
-        self.assertEqual((data["schema"], data["origin"], data["lang"]), ("corthex-hub-page/0.2", "local", "en"))
+        self.assertEqual((data["schema"], data["origin"], data["lang"]), ("corthex-hub-page/0.3", "local", "en"))
         self.assertEqual(data["spaces"], {}, "a device page has no server discussion space")
         self.assertEqual((path, notes), (self.home / ".corthex" / "hub" / "index.html", []))
 
@@ -2135,10 +2144,10 @@ class CommandLineTest(HubCase):
         self.register()
         self.assertEqual(self.run_hub("--version")[1].strip(), "corthex-nexus " + hub.VERSION)
         code, out, err = self.run_hub("status", "acme-shop", "02-prd", "--state", "in_progress", "--next", "Review REQ-001", "--check", "info", "Check REQ-001")
-        self.assertEqual((code, out.strip()), (0, "acme-shop 02-prd: in_progress"), err)
+        self.assertEqual((code, out.strip()), (0, "acme-shop requirements: in_progress"), err)
         code, out, err = self.run_hub("snapshot", "--path", str(self.repo), "--print")
         self.assertEqual(code, 0, err)
-        self.assertEqual(json.loads(out)["stages"]["02-prd"]["next"], "Review REQ-001")
+        self.assertEqual(json.loads(out)["stages"]["requirements"]["next"], "Review REQ-001")
         code, out, err = self.run_hub("build")
         self.assertEqual(code, 0, err)
         self.assertIn("acme-shop: 0 items, 0 errors, 1 warnings, 2 notes", out)

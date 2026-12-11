@@ -17,23 +17,29 @@ class RuntimeVersionPinTest(unittest.TestCase):
         self.root = Path(self.temp.name)
         self.scripts = self.root / fixture.PREFIX
         self.scripts.mkdir(parents=True)
-        for name in fixture.RUNTIME:
+        for name in fixture.RUNTIME + tuple(fixture.ADDED_RUNTIME):
             shutil.copyfile(ROOT / fixture.PREFIX / name, self.scripts / name)
 
     def test_actual_version_hashes_are_retained_with_the_old_protocol_anchor(self):
         _, rows = fixture.verify_runtime(self.root)
         changed = {row['file'] for row in rows if row['reviewedNormalization']}
-        self.assertEqual(changed, {'hub.py', 'transport.py', 'snapshot02.py', 'commands.py', 'outbox.py', 'records.py', 'domain.py'})
+        self.assertEqual(changed, {'hub.py', 'transport.py', 'snapshot02.py', 'commands.py', 'outbox.py', 'records.py', 'domain.py', 'erd.py', 'sitemap.py'})
         manifest = json.loads((ROOT / 'plugins/corthex-nexus/plugin.json').read_text(encoding='utf-8'))
-        self.assertEqual(manifest['version'], '0.8.1')
-        self.assertIn('VERSION = "0.8.1"', (self.scripts / 'hub.py').read_text(encoding='utf-8'))
-        self.assertIn('version="0.8.1", timeout=30', (self.scripts / 'transport.py').read_text(encoding='utf-8'))
+        self.assertEqual(manifest['version'], '0.9.0')
+        self.assertIn('VERSION = "0.9.0"', (self.scripts / 'hub.py').read_text(encoding='utf-8'))
+        self.assertIn('version="0.9.0", timeout=30', (self.scripts / 'transport.py').read_text(encoding='utf-8'))
+
+    def test_new_snapshot_negotiation_remains_pinned(self):
+        path = self.scripts / 'snapshot04.py'
+        path.write_text(path.read_text(encoding='utf-8').replace('NEW not in formats', 'False', 1), encoding='utf-8')
+        with self.assertRaisesRegex(ValueError, 'runtime differs'):
+            fixture.verify_runtime(self.root)
 
     def test_a_wire_schema_change_is_still_refused(self):
         path = self.scripts / 'hub.py'
         source = path.read_text(encoding='utf-8')
-        self.assertIn('SCHEMA = "corthex-hub/0.2"', source)
-        path.write_text(source.replace('SCHEMA = "corthex-hub/0.2"', 'SCHEMA = "corthex-hub/9.9"', 1), encoding='utf-8')
+        self.assertIn('SCHEMA = "corthex-hub/0.4"', source)
+        path.write_text(source.replace('SCHEMA = "corthex-hub/0.4"', 'SCHEMA = "corthex-hub/9.9"', 1), encoding='utf-8')
         with self.assertRaisesRegex(ValueError, 'runtime differs'):
             fixture.verify_runtime(self.root)
 
@@ -45,7 +51,7 @@ class RuntimeVersionPinTest(unittest.TestCase):
 
     def test_an_unreviewed_version_field_is_still_refused(self):
         path = self.scripts / 'transport.py'
-        path.write_text(path.read_text(encoding='utf-8').replace('version="0.8.1"', 'version="0.8.2"', 1), encoding='utf-8')
+        path.write_text(path.read_text(encoding='utf-8').replace('version="0.9.0"', 'version="0.9.1"', 1), encoding='utf-8')
         with self.assertRaisesRegex(ValueError, 'runtime differs'):
             fixture.verify_runtime(self.root)
 
@@ -87,8 +93,8 @@ class RuntimeVersionPinTest(unittest.TestCase):
         # 0.6.0 sends 0.3 only to a server that lists it; any other change to that choice is not reviewed.
         path = self.scripts / 'commands.py'
         source = path.read_text(encoding='utf-8')
-        self.assertIn('schema=h.companion("snapshot03").choose(held.get("answer"))', source)
-        path.write_text(source.replace('choose(held.get("answer"))', 'NEW', 1), encoding='utf-8')
+        self.assertIn('offered=offered, negotiate=True, first=first', source)
+        path.write_text(source.replace('offered=offered, negotiate=True, first=first', 'schema=h.SCHEMA', 1), encoding='utf-8')
         with self.assertRaisesRegex(ValueError, 'runtime differs'):
             fixture.verify_runtime(self.root)
 

@@ -215,6 +215,25 @@ class SourcePathTest(HubCase):
         self.settings()
         self.assertEqual(self.sent("07-sitemap", "--source-file", str(path))["source_path"], "docs/07-sitemap/site.yaml")
 
+    def test_wireframe_proposal_reads_sitemap_and_independent_screens_source(self):
+        wire = {"source": "docs/navigation/site.yaml", "screens": "docs/screens/"}
+        self.project(stages={"wireframe": wire})
+        files = [self.file("docs/navigation/site.yaml"), self.file("docs/screens/SCR-001.md"),
+                 self.file("docs/screens/wireframes.html")]
+        for path in files:
+            with self.subTest(path=path.name):
+                body = self.sent("wireframe", "--source-file", str(path))
+                self.assertEqual(body["source_path"], path.relative_to(self.repo).as_posix())
+        self.refused("wireframe", "--source-file", str(self.file("docs/navigation/SCR-001.md")), says="is not under")
+        self.refused("wireframe", "--source-file", str(self.file("docs/screens/SCR-001.ko.md")), says="translation")
+        self.refused("wireframe", "--source-file", str(self.file("docs/screens/other.yaml")), says="is not under")
+        self.project(stages={"wireframe": dict(wire, screens="design:docs/screens/")})
+        self.refused("wireframe", "--source-file", str(files[1]), says="in another repository")
+        self.project(stages={"wireframe": {"screens": "docs/screens/", "skip": True}})
+        self.refused("wireframe", "--source-file", str(files[1]), says="is skipped")
+        self.project(stages={"wireframe": {"screens": "docs/screens/"}})
+        self.assertEqual(self.sent("wireframe", "--source-file", str(files[1]))["source_path"], "docs/screens/SCR-001.md")
+
     def test_a_project_without_a_checkout_here_is_refused(self):
         source = self.base / "schema.sql"
         self.write(source, "text\n")
@@ -265,19 +284,19 @@ class StatusLinkTest(HubCase):
         self.known(True, "HTTPS://Nexus.Example.com")
         checkpoint, said = self.status()
         self.assertEqual(checkpoint, {"approved": "ERD passed in NEXUS", "by": "the maintainer", "nexus": CHECKPOINT,
-                                      "where": "https://nexus.example.com/p/acme-shop/orders/05-erd", "date": "2026-11-24"})
+                                      "where": "https://nexus.example.com/p/acme-shop/orders/erd", "date": "2026-11-24"})
         self.assertEqual(said, "")
 
     def test_a_project_without_parts_gets_the_underscore(self):
         self.project()
         self.known(True)
-        self.assertEqual(self.status(part=None)[0]["where"], "https://nexus.example.com/p/acme-shop/_/05-erd")
+        self.assertEqual(self.status(part=None)[0]["where"], "https://nexus.example.com/p/acme-shop/_/erd")
         self.known(False)
-        self.assertEqual(self.status(part=None)[0]["where"], "https://nexus.example.com/overview/acme-shop/_/05-erd#" + CHECKPOINT)
+        self.assertEqual(self.status(part=None)[0]["where"], "https://nexus.example.com/overview/acme-shop/_/erd#" + CHECKPOINT)
 
     def test_an_older_server_keeps_its_overview_link(self):
         self.known(False)
-        self.assertEqual(self.status()[0]["where"], "https://nexus.example.com/overview/acme-shop/orders/05-erd#" + CHECKPOINT)
+        self.assertEqual(self.status()[0]["where"], "https://nexus.example.com/overview/acme-shop/orders/erd#" + CHECKPOINT)
 
     def test_without_a_record_of_the_server_status_records_no_link_and_says_how(self):
         for other in (None, "https://other.example.com"):

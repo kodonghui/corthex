@@ -18,9 +18,9 @@
 
 ## 브랜치 변경 내용
 
-- [09 목업 계약](../../plugins/corthex/skills/corthex-screen/references/09-mockup.md), [입력과 커버리지](../../plugins/corthex/skills/corthex-screen/references/screen-inputs.md), [정책서 템플릿](../../plugins/corthex/skills/corthex-screen/references/design-policy.md), [취향 증거](../../plugins/corthex/skills/corthex-screen/references/taste-log.md), [검사 게이트와 모델 권고](../../plugins/corthex/skills/corthex-screen/references/design-review.md).
+- [09 목업 계약](https://github.com/kodonghui/corthex/blob/fc1401c0fb4c22201fe285a5005c4fc7d911b800/plugins/corthex/skills/corthex-screen/references/09-mockup.md), [입력과 커버리지](../../plugins/corthex/skills/corthex-screen/references/screen-inputs.md), [정책서 템플릿](../../plugins/corthex/skills/corthex-screen/references/design-policy.md), [취향 증거](../../plugins/corthex/skills/corthex-screen/references/taste-log.md), [검사 게이트와 모델 권고](../../plugins/corthex/skills/corthex-screen/references/design-review.md).
 - [11 프론트엔드 인수인계](../../plugins/corthex/skills/corthex-build/references/front-end.md)와 사이트맵·화면 정의·WBS 규칙 정렬. `coverage-check.py`는 명시된 소스 인벤토리와 항목 결과를 오프라인에서 읽기 전용으로 대조한다. 일부 검사 통과가 누락된 필드·응답·라우트나 이전 09 버전을 덮지 못함을 테스트한다.
-- [화면 조판·부품](../../plugins/corthex/skills/corthex-uxui/references/ui-terms.md), [트리·인터랙션 직접 사용](../../plugins/corthex/skills/corthex-uxui/references/interaction.md), [증거·비평](../../plugins/corthex/skills/corthex-uxui/references/checklist.md), [발표](../../plugins/corthex/skills/corthex-present/references/13-presentation.md). 지원되는 Claude Code 세션의 공식 `/design` 명령 안내는 유지한다.
+- [화면 조판·부품](../../plugins/corthex/skills/corthex-uxui/references/ui-terms.md), [트리·인터랙션 직접 사용](../../plugins/corthex/skills/corthex-uxui/references/interaction.md), [증거·비평](../../plugins/corthex/skills/corthex-uxui/references/checklist.md), [발표](https://github.com/kodonghui/corthex/blob/fc1401c0fb4c22201fe285a5005c4fc7d911b800/plugins/corthex/skills/corthex-present/references/13-presentation.md). 지원되는 Claude Code 세션의 공식 `/design` 명령 안내는 유지한다.
 - 신규 프로젝트 CORTHEX 토큰 층, 테스트 픽스처, 두 코어 매니페스트 및 스킬 메타데이터에 이번 변경의 마이너 버전을 반영한다. 기본 단계 소스, 추적 ID 유형, 스냅샷 형식, 승인된 프로젝트 데이터는 변경하지 않는다. 릴리스 태그나 폰트 파일도 추가하지 않는다.
 
 ## 파일럿 한계와 공개 근거

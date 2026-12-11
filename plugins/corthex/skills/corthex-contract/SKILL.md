@@ -1,10 +1,10 @@
 ---
 name: corthex-contract
-description: CORTHEX stages 05 and 06, the data and API contracts. Use when designing or changing the database schema or ERD (DDL, migrations, TBL IDs), comparing the schema in the repository with an ERD tool, or writing and reviewing an OpenAPI contract before implementation (API IDs), including breaking-change checks against the functional spec.
+description: CORTHEX data and API contracts. Use when designing or changing the database schema or ERD (DDL, migrations, TBL IDs), comparing the schema in the repository with an ERD tool, or writing and reviewing an OpenAPI contract before implementation (API IDs), including breaking-change checks against the functional spec.
 license: Apache-2.0
 metadata:
   author: kodonghui
-  version: "0.27.1"
+  version: "0.28.0"
 ---
 
 # Data and API contracts
@@ -13,13 +13,13 @@ This skill covers two stages. Each stage's contract, steps, checks and output te
 
 | Key | Stage | Contract |
 | --- | --- | --- |
-| `05-erd` | ERD | [references/05-erd.md](references/05-erd.md) |
-| `06-api` | API | [references/06-api.md](references/06-api.md) |
+| `erd` | ERD | [references/erd.md](references/erd.md) |
+| `api` | API | [references/api.md](references/api.md) |
 
 ## How a stage runs
 
 1. **Settings.** Read the stage's entry under `stages` in `.corthex/project.json`: `human` (where people look), `source` (the text in the repository) and `truth` (`source` or `human`, the side that wins when they differ). If there is no project file, use the `corthex` skill first. If the stage has no entry yet, propose the default human view that the stage's reference file names; when the user picks another, record the choice as a decision and write the entry with a `note`. On a project on NEXUS, NEXUS shows the stage whatever `human` names: give the stage's NEXUS address whenever you show its work ([references/nexus-work.md](references/nexus-work.md)).
-2. **Inputs.** Read the inputs in the stage contract, with their trace IDs. Name any missing input and ask whether to go on without it. In a feature cycle, stages 03 to 13 read the feature's inputs and the shared sources whole (`corthex` feature cycle).
+2. **Inputs.** Read the inputs in the stage contract, with their trace IDs. Name any missing input and ask whether to go on without it. In a feature cycle, stages `user-flow` through `presentation` read the feature's inputs and the shared sources whole (`corthex` feature cycle).
 3. **Outputs.** Write the outputs to `source` with the stage's trace IDs. Never reuse or renumber an ID; mark removed items as removed.
 4. **Checks.** Run the stage's checks. Report what passed, what failed and what you could not check.
 5. **Sync.** Bring the human view and the source into line in the direction `truth` gives. When `truth` is `human`, refresh the source from the human view and do not edit the source directly. If this session cannot reach the human view through an MCP server, a connector or an API, work from a person's latest export: ask for a new export at the start and before each checkpoint, and give the date of the copy you used. With `truth: human`, hand over each change as steps a person can apply in the tool or as a file the tool can import, and report it as proposed, not as done, until a newer export shows it. With `truth: source`, a change is done once it is in the source: give the person the file or the steps for the tool, and report the tool as not yet updated until a newer export shows the change.

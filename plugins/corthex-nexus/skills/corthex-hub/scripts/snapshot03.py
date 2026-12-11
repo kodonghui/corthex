@@ -68,7 +68,7 @@ def completes(held, schema):
 
 def reading(key, name, h):
     """The hub's reading of one file of stage 03 or 08, to tell a listing such as a README by its name."""
-    return h.Source(key, next(stage[3] for stage in h.STAGES if stage[0] == key), ".", name)
+    return h.Source(key, next(stage[3] for stage in h.LEGACY_STAGES if stage[0] == key), ".", name)
 
 
 def defines(text, name, key, h):
@@ -100,22 +100,30 @@ def source_of(key, given, default, h):
 
 def pictures(snapshot, project, parts, tree, default, checks, h, home=None):
     """Add the pictures of stages 03, 08 and 09 from the default commit's tree to a 0.3 snapshot."""
-    scrub = h.companion("commands").scrub
-    part_of = h.companion("snapshot02").part_of
     settings = project.settings.get("stages")
     settings = settings if isinstance(settings, dict) else {}
-    read = 0  # the UTF-8 bytes of the texts added so far
-    for key, _, default_source, _, _ in h.STAGES:
+    specs = []
+    for key, _, default_source, _, _ in h.LEGACY_STAGES:
         if key not in TEXT_STAGES:
             continue
         given = settings.get(key) if isinstance(settings.get(key), dict) else None
         if given is not None and given.get("skip") is True:
             continue
         source, extensions = source_of(key, given, default_source, h)
+        specs.append((key, source, extensions, key if key in DEFINES else None, key == "09-mockup"))
+    text_pictures(snapshot, parts, tree, default, checks, h, specs, home)
+
+
+def text_pictures(snapshot, parts, tree, default, checks, h, specs, home=None):
+    """Shared 0.3/0.4 text-source reader; a definition role is separate from its wire stage key."""
+    scrub = h.companion("commands").scrub
+    part_of = h.companion("snapshot02").part_of
+    read = 0
+    for key, source, extensions, definition_role, mockup in specs:
         if source is None:
             continue
         if not isinstance(source, str) or not source.strip():
-            if key == "09-mockup":
+            if mockup:
                 checks.append(h.check("mockup-page-invalid", "warn", "page must name an HTML file or a folder of them", stage=key))
             continue
         alias, rel = h.split_source(source.strip())
@@ -124,11 +132,11 @@ def pictures(snapshot, project, parts, tree, default, checks, h, home=None):
                 leave_out(snapshot, checks, h, part, key, "other-repository", "the picture source is in another repository")
             continue
         if h.is_absolute(rel) or "\\" in rel or ".." in PurePosixPath(rel).parts:
-            if key == "09-mockup":
+            if mockup:
                 checks.append(h.check("mockup-page-invalid", "warn", "page must be a relative path with forward slashes", stage=key))
             continue
         names = tree.source_files(rel, extensions)
-        if key == "09-mockup" and not names:
+        if mockup and not names:
             checks.append(h.check("mockup-page-missing", "warn", h.one_line(rel, 200) + ": no HTML page there on the default branch", stage=key))
         if len(names) > h.MAX_FILES:
             checks.append(h.check("picture-partial", "warn", names[h.MAX_FILES] + ":1: first of " +
@@ -144,7 +152,9 @@ def pictures(snapshot, project, parts, tree, default, checks, h, home=None):
                     (str(MAX_PICTURES) + " pictures" if full else "size limit"), stage=key,
                     args={"limit": MAX_PICTURES if full else h.MAX_SNAPSHOT_BYTES, "omitted": rest}))
                 break
-            if key in DEFINES and reading(key, name, h).listing:
+            # Only 0.4 carries the overall user-flow map alongside FL definitions.
+            flow_map = key == "user-flow" and PurePosixPath(name).name == "map.md"
+            if definition_role and not flow_map and reading(definition_role, name, h).listing:
                 continue
             part = part_of(name, rel, parts)
             text = tree.read(name)
@@ -156,7 +166,7 @@ def pictures(snapshot, project, parts, tree, default, checks, h, home=None):
                 else:
                     checks.append(h.check("picture-partial", "warn", name + ": source object is unreadable", stage=key))
                 continue
-            if key in DEFINES and not defines(text, name, key, h):
+            if definition_role and not flow_map and not defines(text, name, definition_role, h):
                 continue
             if parts and not part:
                 checks.append(h.check("part-unknown", "info", name + ": document belongs to no declared part", stage=key))

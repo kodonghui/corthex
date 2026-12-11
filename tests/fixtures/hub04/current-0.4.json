@@ -1,0 +1,572 @@
+{
+  "schema": "corthex-hub/0.4",
+  "generated_at": "2026-01-12T10:00:00+09:00",
+  "project": {
+    "name": "acme-shop",
+    "title": "Acme Shop",
+    "team": true,
+    "language": "",
+    "records": {
+      "kind": "",
+      "link": ""
+    }
+  },
+  "ids": {
+    "API": "api",
+    "BUG": "bug",
+    "CTX": "context",
+    "DEC": "decision",
+    "FL": "flow",
+    "POL": "policy",
+    "REQ": "requirement",
+    "SCENE": "scene",
+    "SCR": "screen",
+    "SPEC": "spec",
+    "TASK": "task",
+    "TBL": "table",
+    "TC": "test",
+    "TERM": "term"
+  },
+  "repos": {
+    ".": {
+      "commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "branch": "main",
+      "dirty": false,
+      "url": "https://example.com/team/shop",
+      "default": {
+        "branch": "main",
+        "commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "time": "2026-01-12T10:00:00+09:00"
+      }
+    }
+  },
+  "stages": {
+    "brief": {
+      "name": "Product brief",
+      "truth": "source",
+      "source": "docs/brief/brief.md",
+      "source_state": "found",
+      "read": true,
+      "files": 1,
+      "items": 0,
+      "order": 1,
+      "state": "unknown"
+    },
+    "domain": {
+      "name": "Domain discovery",
+      "truth": "source",
+      "source": "docs/domain/",
+      "default_source": true,
+      "source_state": "found",
+      "read": true,
+      "files": 1,
+      "items": 1,
+      "order": 2,
+      "state": "unknown"
+    },
+    "requirements": {
+      "name": "Requirements and policies",
+      "truth": "source",
+      "source": "docs/requirements/requirements.md",
+      "default_source": true,
+      "source_state": "found",
+      "read": true,
+      "files": 2,
+      "items": 1,
+      "order": 3,
+      "state": "done",
+      "checkpoints": [
+        {
+          "approved": "Old PRD agreed",
+          "by": "reviewer",
+          "date": "2026-01-04",
+          "legacy": "02-prd"
+        }
+      ],
+      "next": "Write flows",
+      "updated": "2026-01-12T10:00:00+09:00",
+      "checkpoint": "Old PRD agreed",
+      "checkpoint_date": "2026-01-04"
+    },
+    "user-flow": {
+      "name": "User flow",
+      "truth": "source",
+      "source": "docs/user-flow/",
+      "default_source": true,
+      "source_state": "found",
+      "read": true,
+      "files": 2,
+      "items": 1,
+      "order": 4,
+      "state": "unknown"
+    },
+    "service-flow": {
+      "name": "Service flow",
+      "truth": "source",
+      "source": "docs/service-flow/",
+      "default_source": true,
+      "source_state": "found",
+      "read": true,
+      "files": 2,
+      "items": 0,
+      "order": 5,
+      "state": "unknown"
+    },
+    "wireframe": {
+      "name": "Wireframe",
+      "truth": "source",
+      "source": "docs/screens/sitemap.yaml",
+      "source_state": "found",
+      "read": true,
+      "files": 1,
+      "screen_source": {
+        "source": "docs/screens/",
+        "source_state": "found",
+        "read": true,
+        "files": 1,
+        "skipped": {
+          "format": 2,
+          "translation": 1
+        },
+        "items": 1
+      },
+      "screens": "docs/screens/",
+      "items": 1,
+      "order": 6,
+      "state": "done",
+      "checkpoints": [
+        {
+          "approved": "Navigation agreed",
+          "by": "product owner",
+          "date": "2026-01-05",
+          "legacy": "07-sitemap"
+        },
+        {
+          "approved": "Definitions agreed",
+          "by": "reviewer",
+          "date": "2026-01-06",
+          "where": "https://example.invalid/approval/definitions",
+          "legacy": "08-screen-states"
+        }
+      ],
+      "next": "Write the specification",
+      "updated": "2026-01-12T10:00:00+09:00",
+      "checkpoint": "Definitions agreed",
+      "checkpoint_date": "2026-01-06"
+    },
+    "functional-spec": {
+      "name": "Functional spec",
+      "truth": "source",
+      "source": "docs/spec/spec.md",
+      "default_source": true,
+      "source_state": "found",
+      "read": true,
+      "files": 1,
+      "items": 1,
+      "order": 7,
+      "state": "unknown"
+    },
+    "erd": {
+      "name": "ERD",
+      "truth": "source",
+      "source": "db/schema.sql",
+      "default_source": true,
+      "source_state": "found",
+      "read": true,
+      "files": 1,
+      "items": 1,
+      "order": 8,
+      "state": "unknown"
+    },
+    "api": {
+      "name": "API",
+      "truth": "source",
+      "source": "api/openapi.yaml",
+      "default_source": true,
+      "source_state": "missing",
+      "order": 9,
+      "state": "unknown"
+    },
+    "integration": {
+      "name": "Integration",
+      "truth": "source",
+      "source": "docs/integration/integration.md",
+      "default_source": true,
+      "source_state": "found",
+      "read": true,
+      "files": 1,
+      "items": 0,
+      "order": 10,
+      "state": "unknown"
+    },
+    "wbs": {
+      "name": "WBS",
+      "truth": "source",
+      "source": "docs/wbs/wbs.md",
+      "default_source": true,
+      "source_state": "missing",
+      "order": 11,
+      "state": "unknown"
+    },
+    "mockup": {
+      "name": "Mockup",
+      "truth": "source",
+      "source": "design/base.tokens.json",
+      "source_state": "found",
+      "order": 12,
+      "state": "unknown"
+    },
+    "development": {
+      "name": "Development",
+      "truth": "source",
+      "source_state": "none",
+      "order": 13,
+      "state": "unknown"
+    },
+    "qa": {
+      "name": "QA",
+      "truth": "source",
+      "source": "docs/qa/",
+      "default_source": true,
+      "source_state": "missing",
+      "order": 14,
+      "state": "unknown"
+    },
+    "presentation": {
+      "name": "Presentation",
+      "truth": "source",
+      "source": "docs/presentation/script.md",
+      "default_source": true,
+      "source_state": "missing",
+      "order": 15,
+      "state": "unknown"
+    }
+  },
+  "items": [
+    {
+      "id": "CTX-001",
+      "kind": "context",
+      "stage": "domain",
+      "where": "docs/domain/domain.md:1",
+      "title": "Lending"
+    },
+    {
+      "id": "REQ-001",
+      "kind": "requirement",
+      "stage": "requirements",
+      "where": "docs/requirements/requirements.md:3",
+      "title": "Borrow book",
+      "type": "functional",
+      "priority": "Must",
+      "links": [
+        "CTX-001"
+      ]
+    },
+    {
+      "id": "FL-001",
+      "kind": "flow",
+      "stage": "user-flow",
+      "where": "docs/user-flow/FL-001.md:1",
+      "title": "Borrow book",
+      "links": [
+        "REQ-001"
+      ]
+    },
+    {
+      "id": "SCR-001",
+      "kind": "screen",
+      "stage": "wireframe",
+      "where": "docs/screens/sitemap.yaml:1",
+      "title": "Books",
+      "screen_doc": "docs/screens/SCR-001.md:1",
+      "states": [
+        "empty",
+        "normal"
+      ],
+      "links": [
+        "API-001",
+        "FL-001"
+      ]
+    },
+    {
+      "id": "SPEC-001",
+      "kind": "spec",
+      "stage": "functional-spec",
+      "where": "docs/spec/spec.md:3",
+      "title": "Borrow book",
+      "links": [
+        "API-001",
+        "FL-001",
+        "REQ-001",
+        "SCR-001",
+        "TBL-001",
+        "TC-001",
+        "TC-002"
+      ]
+    },
+    {
+      "id": "TBL-001",
+      "kind": "table",
+      "stage": "erd",
+      "where": "db/schema.sql:1",
+      "title": "original | CTX-001 | terms: TERM-001",
+      "links": [
+        "CTX-001",
+        "TERM-001"
+      ]
+    }
+  ],
+  "checks": [
+    {
+      "rule": "unknown-ref",
+      "level": "warn",
+      "message": "TERM-001 is mentioned but not defined in domain: db/schema.sql:1",
+      "by": "scan",
+      "stage": "domain",
+      "refs": [
+        "TERM-001"
+      ],
+      "args": {
+        "id": "TERM-001",
+        "stage": "domain",
+        "places": [
+          "db/schema.sql:1"
+        ]
+      }
+    },
+    {
+      "rule": "unknown-ref",
+      "level": "warn",
+      "message": "POL-001 is mentioned but not defined in requirements: docs/service-flow/borrow.md:16, docs/service-flow/borrow.md:19",
+      "by": "scan",
+      "stage": "requirements",
+      "refs": [
+        "POL-001"
+      ],
+      "args": {
+        "id": "POL-001",
+        "stage": "requirements",
+        "places": [
+          "docs/service-flow/borrow.md:16",
+          "docs/service-flow/borrow.md:19"
+        ]
+      }
+    },
+    {
+      "rule": "unknown-ref",
+      "level": "warn",
+      "message": "REQ-002 is mentioned but not defined in requirements: docs/service-flow/borrow.md:3, docs/service-flow/borrow.md:21",
+      "by": "scan",
+      "stage": "requirements",
+      "refs": [
+        "REQ-002"
+      ],
+      "args": {
+        "id": "REQ-002",
+        "stage": "requirements",
+        "places": [
+          "docs/service-flow/borrow.md:3",
+          "docs/service-flow/borrow.md:21"
+        ]
+      }
+    }
+  ],
+  "summary": {
+    "items": 6,
+    "kinds": {
+      "context": 1,
+      "requirement": 1,
+      "flow": 1,
+      "screen": 1,
+      "spec": 1,
+      "table": 1
+    },
+    "checks": {
+      "error": 0,
+      "warn": 3,
+      "info": 0
+    },
+    "states": {
+      "unknown": 13,
+      "done": 2
+    }
+  },
+  "truncated": false,
+  "ask_before": {
+    "entries": [
+      "external messages",
+      "deploys",
+      "payments",
+      "deletions",
+      "publishing"
+    ],
+    "source": "default",
+    "left_out": []
+  },
+  "pictures": [
+    {
+      "part": "",
+      "stage": "domain",
+      "commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "time": "2026-01-12T10:00:00+09:00",
+      "source": {
+        "format": 1,
+        "contexts": [
+          {
+            "id": "CTX-001",
+            "name": "Lending",
+            "type": "",
+            "purpose": "lend books",
+            "removed": false,
+            "external": "",
+            "rows": [],
+            "rules": [],
+            "where": "docs/domain/domain.md:1"
+          }
+        ],
+        "aggregates": [],
+        "read_models": [],
+        "dependencies": [],
+        "hotspots": [],
+        "glossary": []
+      }
+    },
+    {
+      "part": "",
+      "stage": "wireframe",
+      "commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "time": "2026-01-12T10:00:00+09:00",
+      "source": {
+        "format": 1,
+        "screens": [
+          {
+            "id": "SCR-001",
+            "name": "Books",
+            "path": "/books",
+            "access": "",
+            "flows": [
+              "FL-001"
+            ],
+            "context": "",
+            "removed": false,
+            "where": "docs/screens/sitemap.yaml:1",
+            "terms": []
+          }
+        ],
+        "without_screen": []
+      }
+    },
+    {
+      "part": "",
+      "stage": "erd",
+      "commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "time": "2026-01-12T10:00:00+09:00",
+      "source": {
+        "format": 1,
+        "tables": [
+          {
+            "id": "TBL-001",
+            "name": "original",
+            "context": "CTX-001",
+            "removed": false,
+            "columns": [
+              {
+                "name": "id",
+                "type": "INTEGER",
+                "null": false,
+                "where": "db/schema.sql:2"
+              }
+            ],
+            "primary_key": [
+              "id"
+            ],
+            "unique": [],
+            "foreign_keys": [],
+            "where": "db/schema.sql:1",
+            "terms": [
+              "TERM-001"
+            ]
+          }
+        ],
+        "without_table": []
+      }
+    },
+    {
+      "part": "",
+      "stage": "user-flow",
+      "key": "docs/user-flow/FL-001.md",
+      "commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "time": "2026-01-12T10:00:00+09:00",
+      "source": {
+        "text": "# FL-001 Borrow book\n\nGoal: Borrow book.\n\n```mermaid\nflowchart TD\n  A([\"Start<br/>REQ-001\"]) e1@--> B[\"Borrow book<br/>REQ-001\"]\n  B e2@--> Z([\"End\"])\n```\n"
+      }
+    },
+    {
+      "part": "",
+      "stage": "user-flow",
+      "key": "docs/user-flow/map.md",
+      "commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "time": "2026-01-12T10:00:00+09:00",
+      "source": {
+        "text": "# User flow map\n\n```mermaid\n---\nconfig:\n  flowchart:\n    curve: linear\n---\nflowchart LR\n  %% grammar: structure\n  A[Entry] --> B[FL-001 Borrow book]\n```\n"
+      }
+    },
+    {
+      "part": "",
+      "stage": "service-flow",
+      "key": "docs/service-flow/borrow.md",
+      "commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "time": "2026-01-12T10:00:00+09:00",
+      "source": {
+        "text": "# Borrow a book\n\nServes: FL-001, REQ-001, REQ-002\n\n```mermaid\n---\nconfig:\n  flowchart:\n    curve: step\n---\nflowchart LR\n  subgraph customer[\"① Customer\"]\n    A[\"Request loan<br/>REQ-001<br/><span style='background-color:rgb(45,91,211);color:rgb(255,255,255) !important;'>Person</span>\"]\n  end\n  subgraph staff[\"② Library staff\"]\n    B[\"Check eligibility<br/>POL-001 · wait for review<br/><span style='background-color:rgb(45,91,211);color:rgb(255,255,255) !important;'>Person</span>\"]\n  end\n  subgraph system[\"③ Library system\"]\n    C{\"Eligible?<br/>POL-001<br/><span style='background-color:rgb(94,99,107);color:rgb(255,255,255) !important;'>System</span>\"}\n    D([\"Loan receipt issued<br/>REQ-001<br/><span style='background-color:rgb(94,99,107);color:rgb(255,255,255) !important;'>Automatic</span>\"])\n    E([\"Refusal notified<br/>REQ-002<br/><span style='background-color:rgb(94,99,107);color:rgb(255,255,255) !important;'>Automatic</span>\"])\n  end\n  A e1@-->|Loan request| B\n  B e2@-->|Eligibility result| C\n  C e3@-->|yes| D\n  C e4@-->|no / timeout| E\n  %% legend: below\n  classDef proc fill:#f8f9fa,stroke:#495057,color:#212529\n  classDef term fill:#e7f5ff,stroke:#1c7ed6,color:#212529\n  classDef decide fill:#f3f0ff,stroke:#7048e8,color:#212529\n  classDef pass stroke:#868e96,stroke-width:1.5px\n  class A,B proc\n  class D,E term\n  class C decide\n  class e1,e2,e3,e4 pass\n```\n\n| Shape or line | Means |\n| --- | --- |\n| Rectangle | Action |\n| Diamond | Decision |\n| Stadium | Result / end |\n| Grey arrow | Handoff or next action |\n\n| Sender | Recipient | Handoff | Wait / failure |\n| --- | --- | --- | --- |\n| Customer | Library staff | Loan request | Wait for review; if no review by the deadline, refuse and notify |\n| Library staff | Library system | Eligibility result | Automatically issue the receipt or notify refusal; a missing result at the deadline follows refusal |\n"
+      }
+    },
+    {
+      "part": "",
+      "stage": "wireframe",
+      "key": "docs/screens/SCR-001.md",
+      "commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "time": "2026-01-12T10:00:00+09:00",
+      "source": {
+        "text": "# SCR-001 Books\n\nPath: `/books`. Flows: FL-001.\n\n## States\n\n| State | What the user sees | From responses |\n| --- | --- | --- |\n| SCR-001#normal | The books list. | API-001#200 |\n| SCR-001#empty | No books yet. | API-001#200 |\n"
+      }
+    },
+    {
+      "part": "",
+      "stage": "wireframe",
+      "key": "docs/screens/wireframes.html",
+      "commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "time": "2026-01-12T10:00:00+09:00",
+      "source": {
+        "text": "<!doctype html><title>Library wireframe</title><p>SCR-001</p>\n"
+      }
+    },
+    {
+      "part": "",
+      "stage": "integration",
+      "key": "docs/integration/integration.md",
+      "commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "time": "2026-01-12T10:00:00+09:00",
+      "source": {
+        "text": "# Integration\n\n[Final cases in the functional spec](../spec/spec.md#final-cases)\n"
+      }
+    },
+    {
+      "part": "",
+      "stage": "mockup",
+      "key": "design/mockup/library.html",
+      "commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "time": "2026-01-12T10:00:00+09:00",
+      "source": {
+        "text": "<!doctype html>\n<html lang=\"en\">\n<head><meta charset=\"utf-8\"><title>Shop mockup</title>\n<style>:root { --brand: #0f62fe; } body { color: var(--brand); }</style></head>\n<body><main>Library loans</main><script>document.title = \"Shop\";</script></body>\n</html>\n"
+      }
+    }
+  ],
+  "left_out": [],
+  "records": {
+    "from": "repository",
+    "commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "time": "2026-01-12T10:00:00+09:00"
+  },
+  "generator": "corthex-nexus 0.9.0"
+}
