@@ -46,5 +46,5 @@ REVIEWED_MIGRATION = {
 }
 
 MIGRATION_RUNTIME = {
-    "stage_migration.py": "9afe420d5e14443acad60f7cec9d31a6fd5b297ee3d7491ebb257b68ac19aab7",
+    "stage_migration.py": "f27fb74de6ce2472d2253492bad1eb8660be3252f208d0a4cec3ac81a2174d84",
 }
