@@ -15,6 +15,7 @@ import tempfile
 from urllib.parse import urlsplit, urlunsplit
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import profile_guard
+import stage_migration
 
 
 def merge(old, new):
@@ -209,8 +210,11 @@ def main():
     accept.add_argument('digest', help='digest from check or session warning')
     restore = sub.add_parser('restore', help='restore a last-seen settings file'); restore.add_argument('target', choices=['profile', 'projects']); restore.add_argument('digest')
     project = sub.add_parser('project'); project.add_argument('action', choices=['add', 'update', 'remove']); project.add_argument('value', help='JSON object with name for add/update, name for remove')
+    stage_migration.configure(sub.add_parser('migrate-stages', help='preview, apply or roll back a project stage migration'))
     args = parser.parse_args()
     folder = Path.home() / '.corthex'
+    if args.command == 'migrate-stages':
+        return stage_migration.main(args, folder.parent)
     if args.command == 'check':
         print(profile_guard.observe(folder) or 'No external changes')
         return
@@ -508,6 +512,6 @@ def run(args, folder):
     print(json.dumps(report, ensure_ascii=True))
 
 if __name__ == '__main__':
-    try: main()
+    try: sys.exit(main())
     except (ValueError, OSError) as error:
         print('profile guard: ' + str(error), file=sys.stderr); sys.exit(1)

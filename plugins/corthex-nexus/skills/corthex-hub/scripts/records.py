@@ -89,10 +89,11 @@ def valid_legacy(stage, value, h):
     return isinstance(value, str) and h.STAGE_ALIASES.get(value) == stage
 
 
-def wireframe_pass(checkpoints):
+def wireframe_pass(checkpoints, legacy_scope_unconfirmed=False):
     """A legacy sitemap pass alone is not an approval of the merged scope."""
     return (any("legacy" not in cp for cp in checkpoints) or
-            {"07-sitemap", "08-screen-states"} <= {cp["legacy"] for cp in checkpoints if "legacy" in cp})
+            (not legacy_scope_unconfirmed and
+             {"07-sitemap", "08-screen-states"} <= {cp["legacy"] for cp in checkpoints if "legacy" in cp}))
 
 
 def guard_home():
@@ -287,7 +288,7 @@ def update(project, home, args, h, target, part, now, link=None):
                     ("nexus" in cp and (not isinstance(cp["nexus"], str) or not re.fullmatch(CHECKPOINT, cp["nexus"]))) or
                     ("legacy" in cp and not valid_legacy(args.stage, cp["legacy"], h))):
                 raise ValueError("the existing checkpoint list is invalid; preserve and repair it before writing")
-        if state == "done" and args.stage == "wireframe" and not wireframe_pass(checkpoints):
+        if state == "done" and args.stage == "wireframe" and not wireframe_pass(checkpoints, old.get("legacy_scope_unconfirmed") is True):
             raise ValueError("a wireframe pass needs both old screen checkpoints or a new pass")
         if getattr(args, "next") is None and not isinstance(old.get("next", ""), str):
             raise ValueError("the existing next action is invalid; set --next or repair it before writing")
@@ -312,6 +313,15 @@ def update(project, home, args, h, target, part, now, link=None):
                 checkpoints[-1] = {"approved": checkpoint["approved"], "by": by, "nexus": nexus, "where": where, "date": args.date}
         entry["updated"] = now
         entry = h.companion("commands").scrub(entry, home, os.environ, h)
+        # Migration evidence is already present in the repository, and must
+        # not be dropped or rewritten by an ordinary progress update.
+        if "legacy" in old:
+            entry["legacy"] = old["legacy"]
+        for index, previous in enumerate(old.get("checkpoints", [])):
+            if "legacy" in previous:
+                entry["checkpoints"][index] = previous
+        if old.get("legacy_scope_unconfirmed") is True:
+            entry["legacy_scope_unconfirmed"] = True
         stages[args.stage] = entry
     # Rebuild only the envelope, preserving every other stage and part file.
     ordered = {"format": 1, "project": project.name}

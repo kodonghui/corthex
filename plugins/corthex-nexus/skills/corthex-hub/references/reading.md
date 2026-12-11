@@ -2,6 +2,14 @@
 
 `hub.py` reads each project's stage sources as plain text. It does not run a project's code, and it does not need the tools of the human views.
 
+## Stage migration
+
+`hub.py migrate-records PROJECT` is the same offline, read-only preview as the core skill's `settings.py migrate-stages PROJECT`. Use either to migrate settings and all repository stage records as a single transaction, never one at a time. It retains original checkpoint evidence under the old key in `legacy`, all part records and feature text, and does not invent approval for brief, service flow or integration. A single old screen pass is not wireframe approval. Questions identify incomplete scope, conflicting settings, source collisions and the workflow pin.
+
+Check the owner's answers and a clean Git checkout, then use the same options with `--apply`. Use repeatable `--move OLD NEW` only for an agreed relocation (old paths are kept by default), and `--hub-pin FULL_SHA --hub-checkout FOLDER` when the project has a push workflow. The pin is checked for the 0.4 schema in the local supplied repository, not fetched. The private timestamped backup beside project.json includes original bytes of every touched file. Apply adds a local Git exclude rule if needed, as preview reports; never force-add the backup. `--rollback BACKUP` restores those bytes and paths, including the old workflow pin, without committing; it rejects unrelated uncommitted changes or a later edit to the migrated files, and retains the backup and exclude rule. An incomplete scope's `legacy_scope_unconfirmed` marker prevents even a later status-only write from promoting historical passes to done without a new combined checkpoint.
+
+Use `--path FOLDER` to preview a disposable review checkout. Check local source links and records at its proposed commit, with its default-branch reference pointing at that commit. The command checks relative path destinations in Markdown and HTML; inspect dynamic, fragment, external and other-repository links separately. Commit all files in the plan together, including the push workflow pin. After the real default-branch commit is fetched, run `hub.py snapshot PROJECT --format corthex-hub/0.4 --print` and check the stage keys, record warnings and trace/source-link checks before any push. The profile and local device status are never written; if the only records are in an old device status file, preserve them in the repository first.
+
 ## Stages and files
 
 - A stage is read when it has a text source: its `source` in `.corthex/project.json`, or the default path of the stage contract when the stage has no entry. A stage with `skip: true`, or with an entry but no `source` (even an empty `{}`), is not read.
