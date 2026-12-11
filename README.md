@@ -122,6 +122,8 @@ The current NEXUS hub is 0.9.0. Server/browser setup, migration and rollback bel
 
 The 15 stage keys are unnumbered; the [stage contract](plugins/corthex/skills/corthex/references/stage-contract.md) supplies their order. Service flow shows work and handoffs across customers, staff and systems. Wireframe combines sitemap and screen specification draft; API and the design policy baseline converge at integration, which finalizes the functional spec before WBS and parallel mockup/development. Old projects keep their 13-stage records and 0.2/0.3 snapshots until explicit migration. New-key projects send only [snapshot 0.4](docs/nexus-snapshot-04.md) to a server that advertises it.
 
+For an existing project, `settings.py migrate-stages PROJECT` or `hub.py migrate-records PROJECT` previews the same settings and record migration without making changes. Review the questions before `--apply`; `--rollback BACKUP` restores the old bytes. See the [migration procedure](plugins/corthex/skills/corthex/references/project.md#stage-migration), including the push workflow pin and snapshot checks.
+
 ## Development
 
 See [Contributing](CONTRIBUTING.md) for the branch, commit, PR and release rules.

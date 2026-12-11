@@ -280,7 +280,7 @@ DEFERRED = {"deferred", "postponed", "보류", "연기"}
 _COMPANIONS = {}
 
 def companion(name):
-    if name not in {"snapshot02", "snapshot03", "snapshot04", "domain", "erd", "sitemap", "records", "transport", "outbox", "commands", "ci", "publication_v2"}:
+    if name not in {"snapshot02", "snapshot03", "snapshot04", "domain", "erd", "sitemap", "records", "transport", "outbox", "commands", "ci", "publication_v2", "stage_migration"}:
         raise ValueError("unknown hub companion")
     if name not in _COMPANIONS:
         path = Path(__file__).resolve().with_name(name + ".py")
@@ -1893,7 +1893,9 @@ def read_stages(project, scan, problems, policy):
         screen_definition = key == layout.screen_docs if layout.legacy else source_field == "screens"
         if not layout.legacy and key == layout.sitemap:
             extensions = MARKDOWN if screen_definition else YAML
-        files = source_files(target, root, skipped, qa_default=key == layout.qa and given is None, extensions=extensions)
+        qa_default = key == layout.qa and (given is None or
+                     (not layout.legacy and given.get("legacy") == "12-qa" and given.get("legacy_default") is True))
+        files = source_files(target, root, skipped, qa_default=qa_default, extensions=extensions)
         if key == layout.requirements:
             prd_files.update(path.resolve() for path in files)
         stage["read"] = True
@@ -2888,6 +2890,7 @@ def parser():
     companion("commands").configure(top, commands, {"snapshot":snap, "status":stat, "build":build, "push":send_cmd, "remove":drop}, None)
     companion("ci").configure(commands)
     companion("publication_v2").configure(commands)
+    companion("stage_migration").configure(commands.add_parser("migrate-records", help="preview, apply or roll back a project stage migration"))
     return top
 
 
@@ -2897,6 +2900,8 @@ def main(argv=None):
     home = Path(args.home).expanduser().resolve() if args.home else Path.home()
     commands = {"snapshot": run_snapshot, "status": run_status, "build": run_build, "push": run_push, "remove": run_remove}
     try:
+        if args.command == "migrate-records":
+            return companion("stage_migration").main(args, home)
         if args.command in ("preview-v2", "publish-v2"):
             return companion("publication_v2").main(args, home, SimpleNamespace(**globals()))
         if args.command == "setup-ci":
@@ -2922,4 +2927,5 @@ def main(argv=None):
 
 
 if __name__ == "__main__":
+    sys.dont_write_bytecode = True
     sys.exit(main())
