@@ -25,7 +25,7 @@ LEGACY_PICTURE_STAGES = ("01-domain", "05-erd", "07-sitemap")
 # Keep legacy command-line keys readable during the migration.
 LEGACY_STAGE_KEYS = ("01-domain", "02-prd", "03-user-flow", "04-functional-spec", "05-erd", "06-api", "07-sitemap",
               "08-screen-states", "09-mockup", "10-wbs", "11-development", "12-qa", "13-presentation")
-STAGE_KEYS = ("brief", "domain", "requirements", "user-flow", "wireframe", "functional-spec", "erd", "api", "integration", "wbs", "mockup", "development", "qa", "presentation")
+STAGE_KEYS = ("brief", "domain", "requirements", "user-flow", "service-flow", "wireframe", "functional-spec", "erd", "api", "integration", "wbs", "mockup", "development", "qa", "presentation")
 ALL_STAGE_KEYS = STAGE_KEYS + LEGACY_STAGE_KEYS
 ASKS = ("answer", "recommended", "checkpoint")
 TRACE = re.compile(r"[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)*-[0-9]{1,6}\Z")

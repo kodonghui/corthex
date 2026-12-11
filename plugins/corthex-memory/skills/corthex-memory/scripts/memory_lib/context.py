@@ -41,7 +41,7 @@ ALIAS = re.compile(r"[a-z0-9][a-z0-9-]{0,39}")
 # The hub's stage keys. A stage record may name anything, so only these are shown.
 LEGACY_STAGE_KEYS = ("01-domain", "02-prd", "03-user-flow", "04-functional-spec", "05-erd", "06-api", "07-sitemap",
               "08-screen-states", "09-mockup", "10-wbs", "11-development", "12-qa", "13-presentation")
-STAGE_KEYS = ("brief", "domain", "requirements", "user-flow", "wireframe", "functional-spec", "erd", "api", "integration", "wbs", "mockup", "development", "qa", "presentation")
+STAGE_KEYS = ("brief", "domain", "requirements", "user-flow", "service-flow", "wireframe", "functional-spec", "erd", "api", "integration", "wbs", "mockup", "development", "qa", "presentation")
 ALL_STAGE_KEYS = STAGE_KEYS + LEGACY_STAGE_KEYS
 STAGE = re.compile("|".join(re.escape(key) for key in ALL_STAGE_KEYS))
 LANGUAGE = re.compile(r"[A-Za-z]{2,8}(-[A-Za-z0-9]{1,8}){0,3}")

@@ -7,7 +7,7 @@ CORTHEX is a plugin for Claude Code and Codex that helps one person run software
 It does not add a service of its own. Installation and updates use the hosts' plugin marketplaces, and the core plugin is skills only. On top of that, CORTHEX adds three things:
 
 - **Working principles** for the AI: lead with the result, keep facts and guesses apart, ask before anything that cannot be undone, keep records, use the field's standard terms, and describe work in words with links to titled sources.
-- **A 14-stage workflow** in which every stage fills the same six slots (inputs, outputs, human view, sync, human checkpoints, trace IDs), so each artifact can be traced to the one before it. In the feature cycle, a starting conversation, product brief, domain discovery and requirements come once, and the stages from user flow to presentation repeat for each feature.
+- **A 15-stage workflow** in which every stage fills the same six slots (inputs, outputs, human view, sync, human checkpoints, trace IDs), so each artifact can be traced to the one before it. In the feature cycle, a starting conversation, product brief, domain discovery and requirements come once, and the stages from user flow to presentation repeat for each feature.
 - **A profile and a project registry**, so the same plugin fits different people and several projects at once.
 
 Three optional plugins build on it. `corthex-memory` starts each session with the principles, your profile and the current project's settings. `corthex-nexus` puts the stages, checks and trace links of all your projects on one page. `corthex-ax` packages the workflow of an AX (AI transformation) consulting engagement.
@@ -57,7 +57,7 @@ In Codex, open `/hooks` and review and trust the plugin's hooks. Manage recordin
 
 A hub decision can include the user’s exact answer from outside NEXUS, with its source and time, as external evidence. Use `--session SESSION` (or set `CORTHEX_NEXUS_SESSION`); evidence times may be UTC seconds or milliseconds, and seconds are sent with `.000Z`.
 
-`corthex-nexus` reads the stage sources of every registered project and writes one page, `~/.corthex/hub/index.html`, with each project's 14 stages (13 in unmigrated projects), the checks on its trace IDs and the links between its items. Each stage shows the progress you recorded, such as its last checkpoint. The page works offline and loads nothing from the network.
+`corthex-nexus` reads the stage sources of every registered project and writes one page, `~/.corthex/hub/index.html`, with each project's 15 stages (13 in unmigrated projects), the checks on its trace IDs and the links between its items. Each stage shows the progress you recorded, such as its last checkpoint. The page works offline and loads nothing from the network.
 
 ```bash
 claude plugin install corthex-nexus@corthex   # Claude Code; installs corthex too
@@ -131,7 +131,7 @@ For a configured NEXUS project, the entry and stage skills use the installed hub
 
 The current NEXUS hub is 0.9.0. Server/browser setup, migration and rollback belong to [the separate product repository](https://github.com/kodonghui/corthex-nexus/blob/codex/nexus-0.2/nexus/README.md). Upgrade NEXUS to accept snapshot 0.4 before upgrading the hub. A comment on a stage without a picture and the hub's `--asks` need the redesign's server; a 0.2 server refuses them and takes the rest as before. The design revision's commands of 0.4.0 also work with a server of before: there `todo` keeps no session read, a checkpoint request goes without `look_first`, with the thing to look at first as the text's last line, and `remove` shows the server's dry run, each with the remark `server-older`. Until the server of the revision runs, a project cannot be removed with this hub; after it, the user removes a project in NEXUS under their own sign-in. The Node/SQLite runtime stays behind Access and a Tunnel, with the Worker/D1 compatibility path retained. Package numbers here do not assert a published tag or a production switch.
 
-The 14 stage keys are unnumbered; the [stage contract](plugins/corthex/skills/corthex/references/stage-contract.md) supplies their order. Wireframe combines sitemap and screen specification draft; API and the design policy baseline converge at integration before WBS and parallel mockup/development. Old projects keep their 13-stage records and 0.2/0.3 snapshots until explicit migration. New-key projects send only [snapshot 0.4](docs/nexus-snapshot-04.md) to a server that advertises it.
+The 15 stage keys are unnumbered; the [stage contract](plugins/corthex/skills/corthex/references/stage-contract.md) supplies their order. Service flow shows work and handoffs across customers, staff and systems. Wireframe combines sitemap and screen specification draft; API and the design policy baseline converge at integration, which finalizes the functional spec before WBS and parallel mockup/development. Old projects keep their 13-stage records and 0.2/0.3 snapshots until explicit migration. New-key projects send only [snapshot 0.4](docs/nexus-snapshot-04.md) to a server that advertises it.
 
 ## Development
 

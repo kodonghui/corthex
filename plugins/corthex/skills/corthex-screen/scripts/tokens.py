@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Design tokens for stage 09: start a project from the default base, write CSS and find off-token colours.
+"""Design tokens for the mockup stage: start a project from the default base, write CSS and find off-token colours.
 
     tokens.py init DEST [--light THEME] [--dark THEME] [--update]
     tokens.py init DEST --update-layer {carbon,corthex}

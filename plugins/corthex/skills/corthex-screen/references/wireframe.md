@@ -2,7 +2,7 @@
 
 | Slot | This stage |
 | --- | --- |
-| Inputs | User flows (FL), requirements (REQ), policies (POL), domain contexts, glossary and read models (CTX, TERM) |
+| Inputs | User flows (FL), service flows (or their recorded skip), requirements (REQ), policies (POL), domain contexts, glossary and read models (CTX, TERM) |
 | Outputs | `sitemap.yaml`, by default `docs/screens/sitemap.yaml`: the screen tree, one SCR ID per screen with its parent, path, who can see it and the flows that pass through it; screen specification drafts in `screens` (default `docs/screens/`), grayscale frames and wireflows linking each action to its destination |
 | Human view | On a project on NEXUS, by default the sitemap drawn from the YAML together with screen specifications and wireframe pages when supported; otherwise a board, a list and slides drawn from the YAML and the grayscale frames, as set in `human`. See Views below |
 | Sync | The YAML is the data and the views are drawn from it, so the default `truth` is `source`. Draw the views again after every change |
@@ -24,7 +24,7 @@
 
 ## Checks
 
-- Every flow step that shows something maps to a screen.
+- Every flow step that shows something maps to a screen; check the service flows for missing staff/operator screens.
 - Every screen is reachable from the root, and no two screens share a path.
 - Every screen states who can see it.
 - Every screen in the YAML appears once in each view. Each applicable state has a frame; every wireflow action reaches its intended destination.

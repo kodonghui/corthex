@@ -3,7 +3,7 @@
 | Slot | This stage |
 | --- | --- |
 | Inputs | Requirements (REQ) and policies (POL) from stage `requirements`, contexts and glossary (CTX, TERM) |
-| Outputs | One file per flow in the stage's `source` folder, by default `docs/user-flow/`. Each file holds one Mermaid flowchart with an FL ID; each step names the REQ IDs it serves, and the SCR IDs once the wireframe sitemap exists |
+| Outputs | One file per flow in the stage's `source` folder, by default `docs/user-flow/`. Add an overall Mermaid map in `map.md` in the same folder (one overview covering all FLs, optional for a single FL), with no new ID. Each individual flow file holds one Mermaid flowchart with an FL ID; each step names the REQ IDs it serves, and the SCR IDs once the wireframe sitemap exists |
 | Human view | On a project on NEXUS, by default NEXUS's list of the flows; otherwise by default a Notion database with one row per flow and its diagram, as set in `human`; for a workshop, a board such as Miro. See Diagrams below and [notion-database.md](notion-database.md) |
 | Sync | Diagrams are text, so changes show in the repository's history. Apply changes in the direction `truth` gives |
 | Human checkpoints | Each flow's main path and its main failure paths are reviewed |
@@ -14,11 +14,11 @@
 1. Pick the goals users come with; each goal is one flow.
 2. Draw the main path first, then the failure paths the requirements imply: invalid input, missing permission, network or payment failure.
 3. Label each step with the requirements it serves. At a decision point, name the POL IDs that decide the branches.
-4. List requirements that no flow uses; they are gaps or out of scope.
+4. Draw the overall map from entry points to FLs and the transitions between them; use FL IDs as references, never definitions, and list requirements that no flow uses as gaps or out of scope.
 
 ## Checks
 
-- Every Must requirement appears in at least one flow.
+- Every Must requirement appears in at least one flow. Every FL appears in the overall map and is reachable from an entry point, unless the single-flow map is omitted.
 - Every policy-governed decision names the applicable POL IDs.
 - Every decision has all of its branches, and every flow has an end.
 - Failure paths exist wherever a requirement describes unwanted behaviour.
@@ -67,4 +67,21 @@ flowchart TD
 | Rectangle | A step |
 | Diamond | A decision; each branch is labelled |
 | Stadium | Where the flow ends |
+````
+
+The optional single-flow or required multi-flow map has no ID of its own (example `map.md`):
+
+````markdown
+# User flow map
+
+```mermaid
+---
+config:
+  flowchart:
+    curve: linear
+---
+flowchart LR
+  %% grammar: structure
+  A["Entry: shop"] --> B["FL-001 Place an order"] --> C["FL-002 Track an order"]
+```
 ````

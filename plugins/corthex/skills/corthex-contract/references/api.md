@@ -16,7 +16,7 @@
 3. Define request and response schemas from the schema (stage `erd`) and the glossary. Give each field the limits of the column it fills: length, range, format and allowed values (`maxLength`, `minimum`, `maximum`, `pattern`, `enum`). Contract tests try only the limits the contract states.
 4. Define the error shape and the error codes once for the whole API (see Errors below), and the security rule of each operation.
 5. Decide where errors end and successes begin, and record each decision (DEC): for example, whether a request that changes nothing succeeds, whether an ID that does not exist gets 404 and an ID in the wrong format 400, and whether a reached limit is an error or a success with a notice. Until a decision closes it, mark an open question, such as a token lifetime, with `Open:` in the description it concerns.
-6. Write each operation's responses before any code, from the table below. Give every response at least one named example; the mock server, the front end and the tests use them.
+6. Write each operation's responses before any code, from the table below. Give every response at least one named example using the shared case name; the mock server, the front end and the tests use them.
 7. Compare with the previous contract and list breaking changes: removed operations, fields, responses or error codes, changed types, new required inputs, changed meanings.
 8. Give integration the reviewed contract, named response examples, errors, mock server and compatibility results. The handoff and QA drafts are frozen at integration, not by API review alone.
 
@@ -68,7 +68,7 @@ Functional spec, integration and QA use the same kinds. For each kind that appli
 | Outside services | 502, 503 or 504, or the fallback response the spec decides |
 | Data exposure | Response schemas that hold only what the screens and clients need |
 | Empty and streamed answers | 204 and empty lists, and for a stream its events and how it ends |
-| Screen states | Nothing more; integration leads each response to a state |
+| Screen states | Nothing more; integration links each OpenAPI response to its shared case name and screen state in the original functional spec |
 | AI answers | The responses of the AI call entry, such as `ai_unavailable` or `ai_limit_reached`, and the response to a failed check before a write tool |
 
 ## Checks
@@ -76,7 +76,7 @@ Functional spec, integration and QA use the same kinds. For each kind that appli
 - Every operation has an API ID and at least one SPEC ID.
 - Every SPEC row that needs the server has an operation.
 - No update operation sets a state field directly; each state change has its own operation.
-- Every operation accounts for each response in the table, and every response has an example that matches its schema.
+- Every operation accounts for each response in the table, and every response has an example that matches its schema; at integration every response is linked to a named case in the final functional spec, with no invented status codes.
 - Every kind of case that applies to an operation has its responses.
 - Every error response uses the error shape, and every error code in an example is in the list with the same status.
 - Every request field has the limits of its column.

@@ -4,7 +4,7 @@ import argparse
 import json
 from pathlib import Path
 
-STAGE_KEYS = ("brief", "domain", "requirements", "user-flow", "wireframe", "functional-spec", "erd", "api", "integration", "wbs", "mockup", "development", "qa", "presentation")
+STAGE_KEYS = ("brief", "domain", "requirements", "user-flow", "service-flow", "wireframe", "functional-spec", "erd", "api", "integration", "wbs", "mockup", "development", "qa", "presentation")
 ALIASES = {
     "01-domain": "domain",
     "02-prd": "requirements",

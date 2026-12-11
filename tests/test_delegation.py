@@ -91,7 +91,7 @@ class CheckpointOwnerTest(unittest.TestCase):
         self.assertEqual(sorted(setting["delegate"]), ["reach", "role"])
         contract = read_text(SKILLS / "corthex" / "references" / "stage-contract.md")
         keys = re.findall(r"(?m)^\| [0-9]+ \| `([a-z-]+)` \|", section(contract, "## Stages"))
-        self.assertEqual(len(keys), 14)
+        self.assertEqual(len(keys), 15)
         self.assertTrue(setting["user"])
         self.assertLessEqual(set(setting["user"]), set(keys))
 

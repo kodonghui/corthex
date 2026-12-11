@@ -48,18 +48,21 @@ for (const lang of ["en", "ko"]) {
   for (const key of ["07-sitemap", "08-screen-states"]) {
     assert.ok(old.stageDetail(old.projects[0], key).some(el => el.textContent.includes("Agreed " + key)));
   }
-  const currentKeys = ["brief", "domain", "requirements", "user-flow", "wireframe", "functional-spec", "erd", "api",
+  const currentKeys = ["brief", "domain", "requirements", "user-flow", "service-flow", "wireframe", "functional-spec", "erd", "api",
     "integration", "wbs", "mockup", "development", "qa", "presentation"];
   const current = {schema: "corthex-hub/0.4", project: {name: "library-loans"}, stages: {}, items: [], checks: []};
   currentKeys.forEach((key, i) => current.stages[key] = {order: i + 1, state: "unknown"});
-  current.stages.wireframe = {order: 5, state: "done", source: "docs/screens/sitemap.yaml", screens: "docs/screens/",
+  current.stages.wireframe = {order: 6, state: "done", source: "docs/screens/sitemap.yaml", screens: "docs/screens/",
     screen_source: {source: "docs/screens/", source_state: "found", files: 1}, checkpoints: [
       {approved: "Navigation agreed", date: "2026-01-05", legacy: "07-sitemap"},
       {approved: "Definitions agreed", date: "2026-01-06", legacy: "08-screen-states"}]};
   const next = runtime(lang, [current], [], "corthex-hub-page/0.3").api;
   const currentCard = next.card(next.projects[0]);
   assert.deepEqual(buttons(currentCard).map(el => el.attributes["data-stage"]), currentKeys);
-  assert.equal(buttons(currentCard).length, 14);
+  assert.equal(buttons(currentCard).length, 15);
+  assert.ok(buttons(currentCard)[4].attributes["aria-label"].startsWith(lang === "ko" ? "05 서비스 흐름:" : "05 Service flow:"));
+  assert.ok(buttons(currentCard)[14].attributes["aria-label"].startsWith("15 "));
+  assert.ok(next.stageDetail(next.projects[0], "service-flow").some(el => el.textContent.includes(lang === "ko" ? "고객·직원·시스템이 하는 일" : "Work done by customers, staff and systems")));
   const wire = next.stageDetail(next.projects[0], "wireframe").map(el => el.textContent).join("\n");
   assert.ok(wire.includes("docs/screens/sitemap.yaml") && wire.includes("docs/screens/"));
   assert.ok(wire.includes("07-sitemap") && wire.includes("08-screen-states"));

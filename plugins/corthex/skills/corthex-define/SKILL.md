@@ -1,6 +1,6 @@
 ---
 name: corthex-define
-description: CORTHEX product definition and integration. Use when writing or reviewing a PRD, product brief, requirements (EARS wording, REQ IDs) or policy definition (POL IDs), user flows or a user flow map (Mermaid, FL IDs), or a functional specification (SPEC rows with exceptions and acceptance criteria) or the integration freeze (connections, CRUD matrix, contract pack), and when checking requirements and specs for gaps, duplicates and contradictions. Also use when a feature change adds, defers, removes or changes approved requirements, flows or spec rows.
+description: CORTHEX product definition and integration. Use when writing or reviewing a PRD, product brief, requirements (EARS wording, REQ IDs) or policy definition (POL IDs), user flows or a user flow map (Mermaid, FL IDs), service flow (서비스 흐름도, 업무 흐름도), or a functional specification (SPEC rows with exceptions and acceptance criteria) or the integration freeze (final spec cases, CRUD matrix, contract pack), and when checking requirements and specs for gaps, duplicates and contradictions. Also use when a feature change adds, defers, removes or changes approved requirements, flows or spec rows.
 license: Apache-2.0
 metadata:
   author: kodonghui
@@ -9,13 +9,14 @@ metadata:
 
 # Defining the product
 
-This skill covers five stages. Each stage's contract, steps, checks and output template are in its reference file. Read only the files for the stage at hand. How to connect a Notion database, sync it with the source and work through its comments is in [references/notion-database.md](references/notion-database.md).
+This skill covers six stages. Each stage's contract, steps, checks and output template are in its reference file. Read only the files for the stage at hand. How to connect a Notion database, sync it with the source and work through its comments is in [references/notion-database.md](references/notion-database.md).
 
 | Key | Stage | Contract |
 | --- | --- | --- |
 | `brief` | Product brief | [references/brief.md](references/brief.md) |
 | `requirements` | Requirements and policies | [references/requirements.md](references/requirements.md) and [references/policies.md](references/policies.md) |
 | `user-flow` | User flow | [references/user-flow.md](references/user-flow.md) |
+| `service-flow` | Service flow | [references/service-flow.md](references/service-flow.md) |
 | `functional-spec` | Functional spec | [references/functional-spec.md](references/functional-spec.md) |
 | `integration` | Integration | [references/integration.md](references/integration.md) |
 

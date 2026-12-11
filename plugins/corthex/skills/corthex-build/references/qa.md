@@ -11,7 +11,7 @@
 
 ## Steps
 
-1. Derive cases from flows and acceptance criteria. Name each stage `user-flow` flow arrow (transition) by its flow and connected steps. Cover every transition in the run list and add failure transitions for risky states. Use a pairwise table for role, device, permission, network and sign-in states rather than a path for each combination. Use three-way combinations only in gate areas.
+1. Derive cases from flows and acceptance criteria; reuse the named cases in the integration-approved final functional spec and test interrupted service-flow handoffs (failure, timeout or missing response). Name each stage `user-flow` flow arrow (transition) by its flow and connected steps. Cover every transition in the run list and add failure transitions for risky states. Use a pairwise table for role, device, permission, network and sign-in states rather than a path for each combination. Use three-way combinations only in gate areas.
 2. Add a case for each response in the API contract, such as `API-001#401`, and for each screen state, such as `SCR-002#permission`. One case can cover several of them, and the contract tests (stage `development`) cover many responses at once. Use controlled fault injection on disposable development/staging targets to trigger framework and internal errors, including 500s. If a response cannot safely be triggered, mark the server path untested with its reason; a mock-server screen check (stage `api`) covers only the client.
 3. Name the checked POL in each TC's `From`. For each behaviour, add cases from [the kinds below](#kinds-of-cases); mark a kind that cannot happen as not applicable, with the reason. For each entity that several behaviours write, as the functional spec's `Data` column shows, add a life-cycle case across them: create, read, each update with a read after it, delete, read. It checks that what one behaviour writes is right where another reads it.
 4. Write each expected result as the response and its effects: the status, the error code from the contract's list, and what changed in the data or that nothing did, such as no order saved, counts unchanged or no AI call made. Contract tests check only the response, so check the data separately.
@@ -98,7 +98,7 @@ The `functional-spec`, `api` and `integration` stages use the same kinds, so tha
 
 ## Checks
 
-- Every transition has a test case in the run list, including failure transitions for risky states. The pairwise table covers environment factors, with three-way combinations only in gate areas.
+- Every transition has a test case in the run list, including failure transitions for risky states and interrupted service-flow handoffs. The pairwise table covers environment factors, with three-way combinations only in gate areas.
 - Every acceptance criterion has a test case.
 - Every entity that several behaviours write has a life-cycle case.
 - Every checkable active POL has a TC; numeric boundaries have just-before, exactly-at and just-after cases.
@@ -125,7 +125,7 @@ Write the plan as `docs/qa/test-plan.md` by default. The hub reads the `Status` 
 ```markdown
 | ID | Case | From | Runs as | Gate | Steps | Expected | Status | Run evidence |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| TC-001 | Order with a failing payment | FL-001, SPEC-001, API-001#422 | api, agent | gate | As a signed-in user, pay with a declined card | 422 `payment_failed` and its message by the card; the order is cancelled and nothing is charged | pass | Staging, commit abc1234. See run R01 for the screenshot and data check |
+| TC-001 | Order with a failing payment | FL-001, SPEC-001, API-001#422 | api, agent | gate | card-declined: As a signed-in user, pay with a declined card | 422 `payment_failed` and its message by the card; the order is cancelled and nothing is charged | pass | Staging, commit abc1234. See run R01 for the screenshot and data check |
 | TC-002 | Open another account's order | FL-002, API-002#403, SCR-002#permission | contract, agent, e2e | gate | As another user, open the order | 403 `forbidden`; "This order belongs to another account" and a link home; the order is unchanged | not run | Planned for staging on commit abc1234. No qualifying run |
 
 Coverage at commit abc1234: passing cases cover 1 of 2 flows, 1 of 1 acceptance criteria, 1 of 9 API responses and 0 of 3 screen states. The walk covered 1 of 2 transitions on commit abc1234 with Aside. Not run: TC-002.
@@ -144,7 +144,7 @@ severity: S2
 priority: P1
 found_in: production
 defect_type: Spec
-cause_stage: "08"
+cause_stage: wireframe
 ---
 
 From: TC-004 · SCR-002 · SPEC-005
