@@ -37,6 +37,7 @@ hub.py status <project> erd --part orders --repository --state done --checkpoint
 ```
 
 - States are `done`, `in_progress`, `not_started` and `skipped`. Current stage keys are `brief` through `presentation`, as the core stage contract lists. Old aliases are readable; old-key projects keep their old table and original records. Status writes only new keys: migrate an old-key project and its records before recording another checkpoint. Use the explicit `wireframe` key to change its merged record, not either old screen key.
+- [`hub.py migrate-records PROJECT`](references/reading.md#stage-migration) previews a project's settings and repository record migration together; apply only after the owner reviews the questions, or restore its backup.
 - Record `done` only when the stage's human checkpoint was passed and recorded: say what was approved, by whom and where with `--checkpoint`, and when with `--date`. The script refuses `done` without both. An AI recommendation, a read receipt or an edit time is not a checkpoint.
 - Record a state when the user tells you one, or after a stage's work as the stage skill says. Do not record what you only infer.
 - `--check LEVEL MESSAGE` adds a finding from your own review, such as a spec row that contradicts its requirement. LEVEL is `error`, `warn` or `info`. Describe the finding first, then include the relevant IDs in parentheses so the page links them. `--clear-checks` removes the stage's earlier findings first, and `--reset` removes everything recorded for the stage.

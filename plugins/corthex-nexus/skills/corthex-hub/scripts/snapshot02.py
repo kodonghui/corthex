@@ -244,7 +244,7 @@ def read_record(text, project, part, rel, checks, h, keys=None):
         if state == "done" and not checkpoints:
             state = "in_progress"
             record_check(checks, h, rel, "done needs a checkpoint and its date", stage, part)
-        if state == "done" and stage == "wireframe" and not h.companion("records").wireframe_pass(checkpoints):
+        if state == "done" and stage == "wireframe" and not h.companion("records").wireframe_pass(checkpoints, raw.get("legacy_scope_unconfirmed") is True):
             state = "in_progress"
             record_check(checks, h, rel, "a wireframe pass needs both old screen checkpoints or a new pass", stage, part)
         row = {"state": state, "checkpoints": checkpoints, "next": h.one_line(raw.get("next"), 300)}

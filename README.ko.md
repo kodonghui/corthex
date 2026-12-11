@@ -133,6 +133,8 @@ NEXUS를 쓰도록 설정한 프로젝트에서는 핵심·단계 스킬이 설�
 
 단계 키 15개는 번호 없는 이름을 쓰며 [단계 계약](plugins/corthex/skills/corthex/references/stage-contract.md)의 순서를 따릅니다. 서비스 흐름에서 고객·직원·시스템이 하는 일과 인계를 정리합니다. 와이어프레임에서 사이트맵과 화면 설계서 초안을 만들고 API와 디자인 정책 기본안을 통합 명세에서 기능 명세 확정본과 함께 확정합니다. WBS 승인 뒤 목업과 개발을 병행할 수 있습니다. 기존 프로젝트는 명시적으로 이전할 때까지 13단계 기록과 0.2·0.3 스냅샷을 유지합니다. 새 키 프로젝트는 지원 형식 목록에 0.4를 포함한 서버에만 [스냅샷 0.4](docs/nexus-snapshot-04.ko.md)를 전송합니다.
 
+기존 프로젝트는 `settings.py migrate-stages PROJECT` 또는 `hub.py migrate-records PROJECT`로 설정과 기록의 이전 결과를 미리 확인할 수 있습니다. 질문을 검토한 뒤 `--apply`로 적용하고, `--rollback BACKUP`으로 원본을 복구합니다. 푸시 워크플로의 고정 커밋과 스냅샷 점검은 [이전 절차](plugins/corthex/skills/corthex/references/project.md#stage-migration)를 따릅니다.
+
 ## 개발
 
 브랜치, 커밋, PR, 릴리스 규칙은 [기여 안내](CONTRIBUTING.ko.md)에 있습니다.
