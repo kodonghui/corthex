@@ -7,11 +7,12 @@ Before coding screens, resolve sources through stage settings, part, feature, al
 | `brief` | Approved goals, users and scope |
 | `domain` · CTX, TERM | Domain boundaries, roles, aggregate rules and glossary names; UI copy and code/model names |
 | `requirements` · REQ, POL | Business rules, priority, feature status/dependencies, non-functional requirements |
-| `user-flow` · FL | Entry, main and failure transitions, roles, back/exit; pin E2E assertions for touched transitions |
+| `user-flow` · FL | Entry, main/failure transitions, roles, back/exit; pin E2E assertions |
+| `service-flow` | Staff/operator screens and handoffs or recorded skip |
 | `wireframe` · SCR, SCR#state | Active and alternate addresses, router/access, shell exceptions; open every route and check removed routes stay removed; preserve structure and kept behaviours |
-| `functional-spec` · SPEC | Each touched action and field, preconditions, rules, exceptions and criteria; denied actions have specified results and no prohibited data effects |
+| `functional-spec` · SPEC | Each action/field, preconditions, rules, exceptions, criteria and final cases; denied actions have no prohibited effects |
 | `erd` · TBL / `api` · API | Storage type, length, range, precision, nullability, enum, relation/default versus client property paths, examples, validation, permissions and errors. No storage-only data in client |
-| `integration` | Frozen pack, completed screen specification including response states, interaction/component and copy tables, widths/presses, and linked test drafts |
+| `integration` | Frozen pack, completed screen specification (states, components, copy, widths/presses) and linked test drafts |
 | `wbs` · TASK | Approved scope, dependencies, ownership/waves and done conditions; each screen task depends on its own approved mockup |
 | `mockup` · approved design | Exact pressable revision, frozen tokens/modes, shared frame and design policy. If skipped, the integration-approved baseline and completed screens govern |
 

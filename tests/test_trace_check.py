@@ -87,11 +87,8 @@ def load_script():
 class ContractTest(unittest.TestCase):
     def test_stage_contract_keeps_the_single_repository_text_source(self):
         text = read_text(CORE / "references" / "stage-contract.md")
-        self.assertIn("Every CORTHEX stage fills the same six slots. The slots make each stage's work "
-                      "traceable to the stage before it, and they separate what people look at from what "
-                      "the AI reads and writes.", text)
-        self.assertIn("The human view can change from team to team, but the text source stays in one place "
-                      "in the repository, joined to tools through MCP servers or exports.", text)
+        self.assertIn("Six shared slots distinguish human views from text sources and trace work to earlier stages.", text)
+        self.assertIn("each text source stays in one repository location, connected through MCP or exports.", text)
         self.assertIn("(stage-contract-events.md)", text)
 
     def test_storyboard_events_name_the_video_id_as_the_target(self):

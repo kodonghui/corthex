@@ -67,6 +67,11 @@
       "source": "design:user-flow/",
       "truth": "human"
     },
+    "service-flow": {
+      "human": "notion",
+      "source": "docs/service-flow/",
+      "truth": "source"
+    },
     "wireframe": {
       "human": "board",
       "source": "docs/screens/sitemap.yaml",

@@ -6,7 +6,7 @@ from pathlib import Path
 
 LEGACY_STAGES = ("01-domain", "02-prd", "03-user-flow", "04-functional-spec",
           "05-erd", "06-api", "07-sitemap", "08-screen-states")
-STAGES = ("brief", "domain", "requirements", "user-flow", "wireframe", "functional-spec", "erd", "api", "integration")
+STAGES = ("brief", "domain", "requirements", "user-flow", "service-flow", "wireframe", "functional-spec", "erd", "api", "integration")
 DEVELOPMENT_STAGES = ("mockup", "wbs")
 LEGACY_DEVELOPMENT_STAGES = ("09-mockup", "10-wbs")
 KINDS = ("term", "field", "action", "transition", "response", "state", "route")

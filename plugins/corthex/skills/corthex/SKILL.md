@@ -1,6 +1,6 @@
 ---
 name: corthex
-description: Entry point for CORTHEX project work. Use at the start of multi-step software project work, when the user wants to set up their CORTHEX profile, register or switch between projects, asks where a project stands or what to do next, wants to add, remove or change a feature or fix a bug in a project whose stages were approved, or names a project stage (product brief, domain discovery, requirements, user flow, wireframe, functional spec, ERD, API, integration, WBS, mockup, development, QA, presentation). Applies the working principles for the whole task and routes to the right stage skill.
+description: Entry point for CORTHEX project work. Use at the start of multi-step software project work, when the user wants to set up their CORTHEX profile, register or switch between projects, asks where a project stands or what to do next, wants to add, remove or change a feature or fix a bug in a project whose stages were approved, or names a project stage (product brief, domain discovery, requirements, user flow, service flow (서비스 흐름도, 업무 흐름도), wireframe, functional spec, ERD, API, integration, WBS, mockup, development, QA, presentation). Applies the working principles for the whole task and routes to the right stage skill.
 license: Apache-2.0
 metadata:
   author: kodonghui
@@ -70,6 +70,7 @@ When the work needs a desktop app, or a web page that the web search and fetch t
 | `domain` | Domain discovery | `corthex-discover` |
 | `requirements` | Requirements and policies | `corthex-define` |
 | `user-flow` | User flow | `corthex-define` |
+| `service-flow` | Service flow (service blueprint, 서비스 흐름도, 업무 흐름도) | `corthex-define` |
 | `wireframe` | Wireframe | `corthex-screen` |
 | `functional-spec` | Functional spec | `corthex-define` |
 | `erd` | ERD | `corthex-contract` |

@@ -1,17 +1,17 @@
-"""14-stage snapshot contract, using only temporary repositories and loopback peers."""
+"""15-stage snapshot contract, using only temporary repositories and loopback peers."""
 import json
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
 
-from test_hub import HubCase, NOW, hub
+from test_hub import HubCase, NOW, hub, output_blocks
 from test_hub02 import GitSourcesFixture
 from test_hub03 import SourcesFixture, FLOW, SCREEN, PAGE, OLD, NEW, DRAWN, SAME, CREATED
 from test_hub_revision import RevisionCase, TOKEN, problem
 
 
 CURRENT = "corthex-hub/0.4"
-KEYS = ("brief", "domain", "requirements", "user-flow", "wireframe", "functional-spec", "erd", "api",
+KEYS = ("brief", "domain", "requirements", "user-flow", "service-flow", "wireframe", "functional-spec", "erd", "api",
         "integration", "wbs", "mockup", "development", "qa", "presentation")
 
 
@@ -69,6 +69,9 @@ class CurrentSourcesTest(GitSourcesFixture):
         self.write(self.repo / "docs/brief/brief.md", "# Library brief\nGoal 1: lend books\n")
         self.write(self.repo / "docs/domain/domain.md", "## CTX-001 Lending\nPurpose: lend books\n")
         self.write(self.repo / "docs/user-flow/FL-001.md", FLOW.format(n="001", title="Borrow book"))
+        self.write(self.repo / "docs/user-flow/map.md", "# User flow map\n\n```mermaid\n---\nconfig:\n  flowchart:\n    curve: linear\n---\nflowchart LR\n  %% grammar: structure\n  A[Entry] --> B[FL-001 Borrow book]\n```\n")
+        self.write(self.repo / "docs/service-flow/borrow.md", output_blocks("corthex-define", "service-flow")[0])
+        self.write(self.repo / "docs/service-flow/borrow.ko.md", "# 도서 대여\n")
         self.write(self.repo / "docs/screens/sitemap.yaml", "- id: SCR-001\n  name: Books\n  path: /books\n  flows: [FL-001]\n  terms: none\n")
         self.write(self.repo / "docs/screens/SCR-001.md", SCREEN.format(n="001", title="Books", path="books"))
         self.write(self.repo / "docs/screens/SCR-001.ko.md", SCREEN.format(n="001", title="도서", path="books"))
@@ -76,8 +79,12 @@ class CurrentSourcesTest(GitSourcesFixture):
         self.write(self.repo / "docs/requirements/requirements.md", "| ID | Requirement | Type | Priority | Context |\n"
                    "| --- | --- | --- | --- | --- |\n| REQ-001 | Borrow book | functional | Must | CTX-001 |\n")
         self.write(self.repo / "docs/requirements/policies.md", "# Lending rules\n")
-        self.write(self.repo / "docs/spec/spec.md", "| ID | Behaviour | Trace |\n| --- | --- | --- |\n| SPEC-001 | Borrow book | REQ-001, FL-001, SCR-001 |\n")
-        self.write(self.repo / "docs/integration/integration.md", "# Integration\n\nSPEC-001 → API-001#200 → SCR-001#normal → TC-001\n")
+        self.write(self.repo / "docs/spec/spec.md", "| ID | Behaviour | Trace |\n| --- | --- | --- |\n| SPEC-001 | Borrow book | REQ-001, FL-001, SCR-001 |\n"
+                   "\n## Final cases\n\n| SPEC | Case | API | Status code | Error code / response | Tables (CRUD) | Screen state / copy | Test |\n"
+                   "| --- | --- | --- | --- | --- | --- | --- | --- |\n"
+                   "| SPEC-001 | Loan issued | API-001 | 201 | Loan | TBL-001 C | SCR-001#normal / Loan issued | TC-001 |\n"
+                   "| SPEC-001 | Loan refused | API-001 | 409 | ineligible | TBL-001 R | SCR-001#error / Loan refused | TC-002 |\n")
+        self.write(self.repo / "docs/integration/integration.md", "# Integration\n\n[Final cases in the functional spec](../spec/spec.md#final-cases)\n")
         self.write(self.repo / "design/base.tokens.json", '{"brand": {"$value":"#336699"}}\n')
         self.write(self.repo / "design/mockup/library.html", PAGE.format(body="Library loans"))
         self.cp1 = {"approved": "Navigation agreed", "by": "product owner", "date": "2026-01-05", "legacy": "07-sitemap"}
@@ -88,7 +95,7 @@ class CurrentSourcesTest(GitSourcesFixture):
             "requirements": {"state": "done", "checkpoints": [{"approved": "Old PRD agreed", "by": "reviewer",
                               "date": "2026-01-04", "legacy": "02-prd"}], "next": "Write flows", "updated": NOW}}}
         self.write(self.repo / ".corthex/stages.json", self.record)
-        self.head = self.commit("fourteen-stage sources")
+        self.head = self.commit("fifteen-stage sources")
         self.git("update-ref", "refs/remotes/origin/main", self.head)
 
     def update_records(self):
@@ -101,7 +108,7 @@ class CurrentSourcesTest(GitSourcesFixture):
         snap = self.snapshot()
         self.assertEqual(snap["schema"], CURRENT)
         self.assertEqual(tuple(snap["stages"]), KEYS)
-        self.assertEqual([row["order"] for row in snap["stages"].values()], list(range(1, 15)))
+        self.assertEqual([row["order"] for row in snap["stages"].values()], list(range(1, 16)))
         wire = snap["stages"]["wireframe"]
         self.assertEqual(wire["source"], "docs/screens/sitemap.yaml")
         self.assertEqual(wire["screens"], "docs/screens/")
@@ -111,7 +118,7 @@ class CurrentSourcesTest(GitSourcesFixture):
         self.assertEqual(wire["state"], "done")
         self.assertEqual(wire["checkpoints"], [self.cp1, self.cp2])
         self.assertEqual(snap["stages"]["requirements"]["checkpoints"][0]["legacy"], "02-prd")
-        for key in ("brief", "integration"):
+        for key in ("brief", "service-flow", "integration"):
             self.assertEqual(snap["stages"][key]["state"], "unknown")
             self.assertNotIn("checkpoint", snap["stages"][key])
         for group in ("items", "checks", "pictures", "left_out"):
@@ -119,11 +126,51 @@ class CurrentSourcesTest(GitSourcesFixture):
         self.assertEqual({p["stage"] for p in snap["pictures"] if "key" not in p}, {"domain", "erd", "wireframe"})
         text_pictures = {(p["stage"], p["key"]): p["source"]["text"] for p in snap["pictures"] if "key" in p}
         self.assertEqual(set(text_pictures), {("user-flow", "docs/user-flow/FL-001.md"),
+                        ("user-flow", "docs/user-flow/map.md"), ("service-flow", "docs/service-flow/borrow.md"),
                         ("wireframe", "docs/screens/SCR-001.md"), ("wireframe", "docs/screens/wireframes.html"),
                         ("integration", "docs/integration/integration.md"), ("mockup", "design/mockup/library.html")})
-        self.assertIn("SPEC-001 → API-001", text_pictures[("integration", "docs/integration/integration.md")])
+        self.assertIn("../spec/spec.md#final-cases", text_pictures[("integration", "docs/integration/integration.md")])
         self.assertNotIn("Uncommitted text", text_pictures[("integration", "docs/integration/integration.md")])
         self.assertFalse(self.found(snap, "duplicate-id"))
+        self.assertEqual(snap["stages"]["service-flow"]["items"], 0)
+        spec = next(item for item in snap["items"] if item["id"] == "SPEC-001")
+        self.assertTrue({"API-001", "TBL-001", "TC-001", "TC-002"} <= set(spec["links"]))
+
+    def test_service_flow_skip_keeps_order_and_note_but_omits_source(self):
+        self.project(stages={"service-flow": {"skip": True, "note": "No staff or external services; duplicates user flow"}})
+        self.update_records()
+        snap = self.snapshot()
+        stage = snap["stages"]["service-flow"]
+        self.assertEqual(stage["order"], 5)
+        self.assertEqual(stage["state"], "skipped")
+        self.assertEqual(stage["source_state"], "skipped")
+        self.assertIn("duplicates user flow", stage["note"])
+        self.assertFalse(any(p["stage"] == "service-flow" for p in snap["pictures"]))
+        self.assertNotIn("checkpoint", stage)
+
+    def test_legacy_aliases_unchanged(self):
+        self.assertEqual(tuple(hub.STAGE_ALIASES), hub.LEGACY_STAGE_KEYS)
+        self.assertEqual(tuple(hub.STAGE_ALIASES.values()), (
+            "domain", "requirements", "user-flow", "functional-spec", "erd", "api", "wireframe",
+            "wireframe", "mockup", "wbs", "development", "qa", "presentation"))
+        self.assertNotIn("service-flow", hub.STAGE_ALIASES.values())
+        self.assertEqual(hub.canonical_stage("service-flow"), "service-flow")
+
+    def test_final_case_output_template_references_the_existing_spec(self):
+        draft, final = output_blocks("corthex-define", "functional-spec")
+        source = self.repo / "docs/spec/spec.md"
+        self.write(source, draft + "\n" + final)
+        self.update_records()
+        snap = self.snapshot()
+        spec = [item for item in snap["items"] if item["id"] == "SPEC-001"]
+        self.assertEqual(len(spec), 1)
+        self.assertTrue({"API-001", "TC-001", "TC-003"} <= set(spec[0]["links"]))
+        self.assertFalse(self.found(snap, "duplicate-id"))
+
+        # An actual second definition must still report a duplicate.
+        self.write(source, draft + "\n" + final.replace("| SPEC |", "| SPEC ID |"))
+        self.update_records()
+        self.assertTrue(self.found(self.snapshot(), "duplicate-id"))
 
     def test_complete_api_example_matches_current_scanner(self):
         example = json.loads((Path(__file__).parent / "fixtures/hub04/current-0.4.json").read_text(encoding="utf8"))

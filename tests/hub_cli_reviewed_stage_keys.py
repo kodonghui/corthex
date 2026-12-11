@@ -34,6 +34,7 @@ REVIEWED_STAGE_KEYS = {
             b'    ("domain", "Domain discovery", "docs/domain/", ("context", "term"), True),\n'
             b'    ("requirements", "Requirements and policies", "docs/requirements/requirements.md", ("requirement", "policy"), True),\n'
             b'    ("user-flow", "User flow", "docs/user-flow/", ("flow",), True),\n'
+            b'    ("service-flow", "Service flow", "docs/service-flow/", (), True),\n'
             b'    ("wireframe", "Wireframe", "docs/screens/sitemap.yaml", ("screen",), True),\n'
             b'    ("functional-spec", "Functional spec", "docs/spec/spec.md", ("spec",), True),\n'
             b'    ("erd", "ERD", "db/schema.sql", ("table",), True),\n'
@@ -691,7 +692,7 @@ REVIEWED_STAGE_KEYS = {
             b'# Keep legacy command-line keys readable during the migration.\n'
             b'LEGACY_STAGE_KEYS = ("01-domain", "02-prd", "03-user-flow", "04-functional-spec", "05-erd", "06-api", "07-sitemap",\n'
             b'              "08-screen-states", "09-mockup", "10-wbs", "11-development", "12-qa", "13-presentation")\n'
-            b'STAGE_KEYS = ("brief", "domain", "requirements", "user-flow", "wireframe", "functional-spec", "erd", "api", "integration", "wbs", "mockup", "development", "qa", "presentation")\n'
+            b'STAGE_KEYS = ("brief", "domain", "requirements", "user-flow", "service-flow", "wireframe", "functional-spec", "erd", "api", "integration", "wbs", "mockup", "development", "qa", "presentation")\n'
             b'ALL_STAGE_KEYS = STAGE_KEYS + LEGACY_STAGE_KEYS\n'
             b'ASKS = ("answer", "recommended", "checkpoint")\n',
             b'SESSION_REQUIRED = WRITES | {"claim", "release"}\n'
@@ -1076,6 +1077,6 @@ REVIEWED_STAGE_KEYS = {
 }
 
 ADDED_RUNTIME = {
-    'snapshot03.py': '6dd5969fb8915191a968774a019756f8887c86ca702e694bbe39cc354839ade8',
-    'snapshot04.py': 'e365020c83827993d01c0c30d252c1b93e16e7b9a182a39c36f886b504172eb3',
+    'snapshot03.py': 'cd53d9f0fbe590481bc122aab97280e2f8d6fa2ecb4cec52849e9509c191e8bc',
+    'snapshot04.py': '6ee25b40d25262a2f3003408e29efeb423ec1f166c1ee08c2d4425ce121ba1b7',
 }

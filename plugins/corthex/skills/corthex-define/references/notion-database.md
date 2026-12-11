@@ -1,6 +1,6 @@
 # Notion database
 
-How the `requirements`, `user-flow` and `functional-spec` stages keep a Notion database and their text source in line. The stage's `truth` says which side wins.
+How the `requirements`, `user-flow`, `service-flow` and `functional-spec` stages keep a Notion database and their text source in line. The stage's `truth` says which side wins.
 
 ## Connect
 
@@ -12,9 +12,9 @@ Notion's hosted MCP server lets the AI read and write what the signed-in person 
 
 ## Set up the database
 
-- One database per stage, one row per item. Stage `requirements` also has a product brief page ([brief.md](brief.md)) and one project-wide policy database with one row per policy, or one policy page ([policies.md](policies.md)). Use the same truth and sync rules for these outputs, recording each page or database link at the top of its text source. In a new database, use a readable title, such as "Place an order", and keep the exact trace ID in a separate ID property. Reuse existing schemas. If an existing title property is the ID field, preserve the exact ID there and describe the item in the body or summary. If an existing title combines an ID and a name, extract the exact ID when syncing to the source. Match by that ID and follow the direction of sync and its approvals for title changes.
+- One database per stage, one row per item. Stage `requirements` also has a product brief page ([brief.md](brief.md)) and one project-wide policy database with one row per policy, or one policy page ([policies.md](policies.md)). Use the same truth and sync rules for these outputs, recording each page or database link at the top of its text source. In a new database, use a readable title, such as "Place an order", and keep the exact trace ID in a separate ID property. Reuse existing schemas. If an existing title property is the ID field, preserve the exact ID there and describe the item in the body or summary. If an existing title combines an ID and a name, extract the exact ID when syncing to the source. Match by that ID and follow the direction of sync and its approvals for title changes; for service-flow use the stable source path wherever this guide says ID, not a new trace ID.
 - One property per column of the stage's output template, with the same names, such as Type, Priority and Status as selects. Add a `Last edited time` property, so each row shows when it last changed. If the database also has a last changed date property, follow the datetime rule in `corthex-record` (Records in Notion) on every row write, in either direction of sync.
-- For stage `user-flow`, each row's page holds the flow's Mermaid code, as Diagrams in [user-flow.md](user-flow.md) says.
+- For `user-flow` and `service-flow`, each row holds its Mermaid code; the user-flow map is a separate overview, and service-flow rows match by stable source path instead of a new trace ID (see [user-flow.md](user-flow.md) and [service-flow.md](service-flow.md)).
 - Put the database's link in the stage's `link`. Ask before creating a database in a shared workspace.
 - Never renumber or delete a row. Mark a removed item as removed in its Status, with the date, and keep its ID.
 - A database in another language than the source is a translation: it keeps the source's IDs, and the original holds where the two differ.

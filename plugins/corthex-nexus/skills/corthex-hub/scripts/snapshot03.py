@@ -152,7 +152,9 @@ def text_pictures(snapshot, parts, tree, default, checks, h, specs, home=None):
                     (str(MAX_PICTURES) + " pictures" if full else "size limit"), stage=key,
                     args={"limit": MAX_PICTURES if full else h.MAX_SNAPSHOT_BYTES, "omitted": rest}))
                 break
-            if definition_role and reading(definition_role, name, h).listing:
+            # Only 0.4 carries the overall user-flow map alongside FL definitions.
+            flow_map = key == "user-flow" and PurePosixPath(name).name == "map.md"
+            if definition_role and not flow_map and reading(definition_role, name, h).listing:
                 continue
             part = part_of(name, rel, parts)
             text = tree.read(name)
@@ -164,7 +166,7 @@ def text_pictures(snapshot, parts, tree, default, checks, h, specs, home=None):
                 else:
                     checks.append(h.check("picture-partial", "warn", name + ": source object is unreadable", stage=key))
                 continue
-            if definition_role and not defines(text, name, definition_role, h):
+            if definition_role and not flow_map and not defines(text, name, definition_role, h):
                 continue
             if parts and not part:
                 checks.append(h.check("part-unknown", "info", name + ": document belongs to no declared part", stage=key))
