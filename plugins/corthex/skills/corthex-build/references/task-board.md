@@ -4,8 +4,8 @@ How stage `wbs` keeps the tasks on a board and the WBS file in line. With `truth
 
 ## GitHub Projects
 
-- Each TASK is an issue in the product repository, titled with its ID first, such as "TASK-001 Create order endpoint". Its body names the SPEC, API, table and screen IDs it comes from or touches and its done condition, so the links survive outside the board.
-- The project's fields hold the rest: Status (Todo, In progress, Done), the assignee as the owner, Estimate as a number and Depends on as a list of TASK IDs. Keep `Owns` as a text field listing the tables and files the task writes (for example `TBL-001, src/orders/create.ts`), or `none` for a task that owns no table or file. Keep `Wave` as a number field, a whole number starting at 0 for the contract pack. Find or agree the mapping of existing fields, or obtain approval to create the two fields, before relying on the board for the parallel task plan.
+- Each TASK is an issue in the product repository, titled with its ID first, such as "TASK-003 Create order endpoint". Its body names the SPEC, API, table and screen IDs it comes from or touches and its done condition, so the links survive outside the board.
+- The project's fields hold the rest: Status (Todo, In progress, Done), the assignee as the owner, Estimate as a number and Depends on as a list of TASK IDs. Keep `Owns` as a text field listing the tables whose row-writing operations the task provides and the files it changes (for example `TBL-001, src/orders/create.ts`), or `none` for a task that owns no table or file. Keep `Wave` as a number field, a whole number starting at 0 for the contract pack. Find or agree the mapping of existing fields, or obtain approval to create the two fields, before relying on the board for the parallel task plan.
 - The AI uses `gh`, whose token needs the `project` scope: `gh auth refresh -s project`. The GitHub MCP server can do the same where its `projects` toolset is turned on; it is not on by default.
 - List the issues you are about to create, and ask before you create many at once or assign people, since assignees and watchers are notified.
 
