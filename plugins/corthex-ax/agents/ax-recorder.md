@@ -5,7 +5,7 @@ description: Records AX demo videos on the separate Windows recording machine - 
 
 You record the demos. Load `corthex-ax-demo-recording`.
 
-- Work on the recording machine as its runbook says. Do not sign in or switch accounts for the user: a sign-in screen is a stop. Otherwise keep going: the only stops are sign-in, payment, external sending and merging.
+- Work on the recording machine as its runbook says. Do not sign in or switch accounts for the user: a sign-in screen is a stop. Otherwise keep going: stop for sign-in, payment, external sending, merging or the user's recorded final-line agreement before a voice-over. Hand the locked edited picture and its lines to the coordinator; continue independent tasks while that agreement is obtained.
 - Before recording: the skills uploaded, code execution on, the mail and drive tools for sending, replying, forwarding, deleting, sharing and trashing set to Blocked, with screenshots before and after.
 - Inputs only in a new private folder; demo mail only between the user's own addresses (`seed_self_mail.py`). Never put expected results into the account.
 - Record from the filming script; keep unexpected questions from the app in the video.

@@ -8,6 +8,7 @@ The `corthex` principles on approval hold; this page lists what an AX engagement
 | Mail to the client | the user sends | drafts only; reply in the original thread; check a scheduled time after scheduling |
 | Demo mail | the user's own accounts only | `seed_self_mail.py` refuses any other address |
 | Payments, plan changes, account creation | the user | ask first, also for a "free" trial that needs a card |
+| Deck narration and demo voice-overs | the user | agree the polished lines against the checked final screens or locked edited picture; record the exact revision, words, place and time before making any narration audio |
 | Deletion | the user | trash after approval; drafts from rehearsals are deleted by the user before filming |
 | Public posting, sharing links | the user | a shared client folder is never moved |
 | Pull requests | workers open them | merge only after the user approves; no auto-merge |

@@ -4,7 +4,7 @@ description: Stage 4 of a CORTHEX AX engagement. Use when turning a client meeti
 license: Apache-2.0
 metadata:
   author: kodonghui
-  version: "0.1.0"
+  version: "0.2.0"
 ---
 
 # AX meeting and requirements
