@@ -1,6 +1,6 @@
 # Walking every flow with browser agents
 
-QA (stage 12) walks flows on every QA run, without waiting for the user to ask, as step 9 of [12-qa.md](12-qa.md) says. This file says how: a real browser for web screens, agent-desktop for desktop windows and [device-agents.md](device-agents.md) for phones.
+QA (stage `qa`) walks flows on every QA run, without waiting for the user to ask, as step 9 of [qa.md](qa.md) says. This file says how: a real browser for web screens, agent-desktop for desktop windows and [device-agents.md](device-agents.md) for phones.
 
 ## Two passes
 
@@ -10,7 +10,7 @@ QA (stage 12) walks flows on every QA run, without waiting for the user to ask, 
 ## Where it runs
 
 - Run the QA plan, including its coverage walks and any write flows, on localhost or a deployed development or staging site, never on production. Use test accounts from the seed script, one per role and tester, so concurrent testers keep their data separate.
-- After each production release, use browser agents to walk only flows that change nothing on production, such as browsing and searching. Walk anonymously or use a production test account provided by the user. Never seed data or create accounts on production. Record it as the [after-release check](12-qa.md#after-release) says.
+- After each production release, use browser agents to walk only flows that change nothing on production, such as browsing and searching. Walk anonymously or use a production test account provided by the user. Never seed data or create accounts on production. Record it as the [after-release check](qa.md#after-release) says.
 
 ## Tools
 
@@ -67,14 +67,14 @@ A product whose screens are desktop windows, such as a native or an Electron app
 ## Who does what
 
 - **The orchestrator** is the agent the user works with. It builds the run list, starts the testers, merges their results into one report and files the bugs. It does not drive a browser itself.
-- **A tester** takes one flow, by default. It reads the flow, its test cases and the screen definitions (stage 08), and walks the flow's rows.
+- **A tester** takes one flow, by default. It reads the flow, its test cases and the screen definitions (stage `wireframe`), and walks the flow's rows.
 - **A tester's sub-agents**: where the host lets an agent start agents of its own, the tester gives each of its rows to one, so the paths, roles and personas of a flow run side by side. Otherwise the orchestrator starts one tester per row.
 
 Hosts cap how many agents run at once and how deeply agents can start others, for example Claude Code with `CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS` and `CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH`, and Codex with `agents.max_concurrent_threads_per_session`. Read the current limits and keep the run within them.
 
 ## The run list
 
-Build the coverage run list from the transitions and the pairwise table of step 1 in [12-qa.md](12-qa.md), failure transitions included. A row can walk several transitions along one path. Name the flow, the start and end steps of each transition, the TC IDs and their expected results. Development and staging rows that need data first get it from the seed script.
+Build the coverage run list from the transitions and the pairwise table of step 1 in [qa.md](qa.md), failure transitions included. A row can walk several transitions along one path. Name the flow, the start and end steps of each transition, the TC IDs and their expected results. Development and staging rows that need data first get it from the seed script.
 
 ## How wide
 
@@ -92,7 +92,7 @@ A tester:
 4. Gives the row a verdict: `works` when every step matched; `fails`, with the step, what was expected, what happened and the evidence; or `blocked` when the row could not run, such as at a sign-in wall, with missing data or after a tool error, with the reason.
 5. Writes down its impressions: what was hard to find, slow or confusing, and what looked wrong, such as text cut off on a narrow screen, parts out of line, low contrast or words that differ from the glossary. Each impression names its screen and has a screenshot.
 
-A tester's verdict is a claim, which step 10 of [12-qa.md](12-qa.md) settles. Where Aside runs, a persona tester may use `aside exec` to explore as a new user would and collect its own evidence.
+A tester's verdict is a claim, which step 10 of [qa.md](qa.md) settles. Where Aside runs, a persona tester may use `aside exec` to explore as a new user would and collect its own evidence.
 
 Every tester also keeps to these rules:
 
@@ -104,7 +104,7 @@ Every tester also keeps to these rules:
 
 ## The report
 
-The orchestrator writes one report per run, by default `docs/12-qa/runs/<date>-<where>.md`, with the evidence in a folder of the same name beside it. Use a run row ID in the first column and mention trace IDs in the descriptions, as in [12-qa.md](12-qa.md#output-template). Keep only the screenshots that the report cites, and link each bug's screenshots from its bug file.
+The orchestrator writes one report per run, by default `docs/qa/runs/<date>-<where>.md`, with the evidence in a folder of the same name beside it. Use a run row ID in the first column and mention trace IDs in the descriptions, as in [qa.md](qa.md#output-template). Keep only the screenshots that the report cites, and link each bug's screenshots from its bug file.
 
 ```markdown
 # Run 2026-10-24 on staging (commit abc1234)
@@ -137,8 +137,8 @@ Row R04 is blocked. The seed script makes no administrator for the FL-004 check.
 Coverage: 9 of 11 transitions on commit abc1234 with Aside. Rows: 14 work, 2 fail, 1 is blocked.
 ```
 
-A row that fails becomes a bug (BUG) with its test case. Impressions are not bugs (step 12 of [12-qa.md](12-qa.md)).
+A row that fails becomes a bug (BUG) with its test case. Impressions are not bugs (step 12 of [qa.md](qa.md)).
 
 ## Pinning what works
 
-Pin as step 10 of [12-qa.md](12-qa.md) says. Write each end-to-end test, such as with Playwright, from the steps the tester took, with the TC ID in the test's name. When a pinned test fails, file a bug as for any other failure.
+Pin as step 10 of [qa.md](qa.md) says. Write each end-to-end test, such as with Playwright, from the steps the tester took, with the TC ID in the test's name. When a pinned test fails, file a bug as for any other failure.

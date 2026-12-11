@@ -141,7 +141,7 @@ def parse(documents, checks, h, part):
     read_files = 0
 
     def issue(file, line, message):
-        row = h.check("picture-partial", "warn", file + ":" + str(line) + ": " + message, stage="07-sitemap")
+        row = h.check("picture-partial", "warn", file + ":" + str(line) + ": " + message, stage=getattr(h, "picture_stage", "07-sitemap"))
         if part:
             row["part"] = part
         checks.append(row)

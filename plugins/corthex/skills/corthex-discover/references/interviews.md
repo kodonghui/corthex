@@ -9,4 +9,4 @@ Use this when the domain knowledge comes from people, such as staff, operators o
 5. **Count what is new.** After each round, count the new facts. When the count falls, change how you ask, such as asking about the topics someone handles instead of asking for a contact.
 6. **Turn failures into questions.** For each case that failed in a test, write one question that would explain it, and ask it in the next round.
 
-Write each answer on the board with its source, its date and a confidence label, as the steps in [01-domain.md](01-domain.md) describe; an open answer is a hotspot. Comparing the answers with another model is an option, not a step.
+Write each answer on the board with its source, its date and a confidence label, as the steps in [domain.md](domain.md) describe; an open answer is a hotspot. Comparing the answers with another model is an option, not a step.

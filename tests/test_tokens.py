@@ -20,7 +20,7 @@ SCRIPT = SKILL / "scripts" / "tokens.py"
 ASSETS = SKILL / "assets"
 CARBON = ASSETS / "carbon"
 LAYER = ASSETS / "corthex"
-MOCKUP = SKILL / "references" / "09-mockup.md"
+MOCKUP = SKILL / "references" / "mockup.md"
 STICKIES = ("event", "command", "actor", "aggregate", "policy", "read-model", "external-system", "hotspot",
             "hotspot-answered")
 STAGES = ("done", "in-progress", "not-started", "skipped")

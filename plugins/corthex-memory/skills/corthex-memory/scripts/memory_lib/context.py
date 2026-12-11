@@ -38,10 +38,12 @@ NAME = re.compile(r"[a-z0-9][a-z0-9-]{0,59}")
 PART = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 STRUCK = re.compile(r"~~[^~\n]+~~")
 ALIAS = re.compile(r"[a-z0-9][a-z0-9-]{0,39}")
-STAGE = re.compile(r"[0-9]{2}-[a-z0-9-]{1,40}")
 # The hub's stage keys. A stage record may name anything, so only these are shown.
-STAGE_KEYS = ("01-domain", "02-prd", "03-user-flow", "04-functional-spec", "05-erd", "06-api", "07-sitemap",
+LEGACY_STAGE_KEYS = ("01-domain", "02-prd", "03-user-flow", "04-functional-spec", "05-erd", "06-api", "07-sitemap",
               "08-screen-states", "09-mockup", "10-wbs", "11-development", "12-qa", "13-presentation")
+STAGE_KEYS = ("brief", "domain", "requirements", "user-flow", "wireframe", "functional-spec", "erd", "api", "integration", "wbs", "mockup", "development", "qa", "presentation")
+ALL_STAGE_KEYS = STAGE_KEYS + LEGACY_STAGE_KEYS
+STAGE = re.compile("|".join(re.escape(key) for key in ALL_STAGE_KEYS))
 LANGUAGE = re.compile(r"[A-Za-z]{2,8}(-[A-Za-z0-9]{1,8}){0,3}")
 TOOL = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,39}")
 TRUTH = re.compile(r"source|human")
@@ -296,6 +298,9 @@ def stage_line(key, stage, values):
         truth and "truth " + truth,
         "source " + source if source else "no text source",
     ]
+    if key == "wireframe":
+        screens = values.get(stage.get("screens"), SOURCE)
+        parts.append("screens " + screens if screens else "no screen specification source")
     line = key + ": " + ", ".join(part for part in parts if part)
     return line + " (note in the file)" if clean(stage.get("note")) else line
 
@@ -546,10 +551,19 @@ def feature_cycle_lines(path, project, home):
     root = path.parent.parent.resolve()
     stages = project.get("stages")
     stages = stages if isinstance(stages, dict) else {}
-    prd = stages.get("02-prd")
+    current_keys = set(stages).intersection(STAGE_KEYS)
+    old_keys = set(stages).intersection(LEGACY_STAGE_KEYS)
+    if not current_keys and not old_keys:
+        current_keys = {"requirements"} if (root / "docs/requirements/requirements.md").is_file() else set()
+        old_keys = {"02-prd"} if (root / "docs/02-prd/requirements.md").is_file() else set()
+    if current_keys and old_keys:
+        return ["- Feature cycle: conflicting old and current stage layouts; read the project settings and stage records."]
+    current = bool(current_keys)
+    prd = stages.get("requirements" if current else "02-prd")
     if isinstance(prd, dict) and prd.get("skip") is True:
         return ["- Feature cycle: feature source unavailable; read the PRD and stage records."]
-    source = prd.get("source") if isinstance(prd, dict) else "docs/02-prd/requirements.md"
+    default_source = "docs/requirements/requirements.md" if current else "docs/02-prd/requirements.md"
+    source = prd.get("source") if isinstance(prd, dict) else default_source
     source = source.strip() if isinstance(source, str) else source
     if not isinstance(source, str) or not source or source.startswith("/") or ":" in source or "\\" in source:
         return ["- Feature cycle: feature source unavailable; read the PRD and stage records."]
@@ -675,6 +689,7 @@ def feature_cycle_lines(path, project, home):
         record_paths = [("", home / ".corthex" / "hub" / "status" / (project["name"] + ".json"))]
         device_record = True
     found = {}
+    mixed_records = False
     active_keys = set(active)
     for part, record_path in record_paths:
         # Repository records must stay inside the checkout even through links.
@@ -694,8 +709,10 @@ def feature_cycle_lines(path, project, home):
         entries = record.get("stages")
         if not isinstance(entries, dict):
             continue
+        if set(entries).intersection(LEGACY_STAGE_KEYS if current else STAGE_KEYS):
+            mixed_records = True
         for stage, entry in entries.items():
-            if stage not in STAGE_KEYS or not isinstance(entry, dict) or entry.get("state") != "in_progress":
+            if stage not in ALL_STAGE_KEYS or not isinstance(entry, dict) or entry.get("state") != "in_progress":
                 continue
             next_action = entry.get("next")
             key = next_action.split(":", 1)[0].strip() if isinstance(next_action, str) and ":" in next_action else ""
@@ -707,7 +724,7 @@ def feature_cycle_lines(path, project, home):
     for part, key in active[:LIST_LIMIT]:
         matches = found.get((part, key), []) if (part, key) not in ambiguous else []
         identifier = (part + "/" if part else "") + key
-        row = "  - %s: %s" % (identifier, ", ".join(sorted(matches)) or "stage unknown; read the stage records")
+        row = "  - %s: %s" % (identifier, ", ".join(sorted(matches, key=lambda value: ALL_STAGE_KEYS.index(value.rsplit("/", 1)[-1]))) or "stage unknown; read the stage records")
         size = len(row.encode("utf-8"))
         if size > 1800:
             row = "  - %s: stage list too long; read the stage records" % identifier
@@ -719,6 +736,8 @@ def feature_cycle_lines(path, project, home):
         lines.append(row)
     if not active:
         lines.append("  - No in-progress feature found in the readable Markdown sources; verify the feature list.")
+    if mixed_records:
+        lines.append("  - Stage record keys differ from the feature source layout; read the original records.")
     if omitted:
         lines.append("  - Some sources were omitted, unsupported or disagree; the list may be incomplete.")
     if unassigned:
@@ -785,7 +804,7 @@ def project_lines(path, project, alias, home=None):
     stages = project.get("stages")
     if isinstance(stages, dict) and stages:
         lines.append("- Stages (human view, truth, text source):")
-        keys = sorted(key for key in stages if values.match(key, STAGE))
+        keys = sorted((key for key in stages if values.match(key, STAGE)), key=ALL_STAGE_KEYS.index)
         lines.extend("  - " + stage_line(key, stages[key], values) for key in keys)
         lines.append("- Stages not listed use the defaults in the `corthex` skill's stage contract.")
     else:

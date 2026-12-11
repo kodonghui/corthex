@@ -1,6 +1,6 @@
 # Event storming board
 
-How the board of stage 01 is laid out, and how the AI reads and writes it. The steps are in [01-domain.md](01-domain.md).
+How the board of stage `domain` is laid out, and how the AI reads and writes it. The steps are in [domain.md](domain.md).
 
 ## Legend
 
@@ -54,7 +54,7 @@ On a project on NEXUS, NEXUS draws the DDD board from the domain document of the
 
 - NEXUS draws a board only once the document has a context heading with its CTX ID, and it cannot be edited yet. So steps 0 to 9 run on the Miro board, and so does a team's live workshop. Once the contexts have their IDs, write the document with its timeline table, merge it and push it as the NEXUS work says, and ask for checkpoint 3 there.
 - After the stage passes, NEXUS's board is the picture people look at. A later change goes into the document first, and NEXUS draws it after the merge and push. The Miro board stays as the record of how the model grew, and for a workshop that adds to it.
-- Link a step as `<nexus.url>/p/<project>/<part>/01-domain#step=<step>`, with `_` as the part of a project without parts, and an item with `#item=<ID>` (`#item=CTX-###` opens that context card). Keep these addresses in the conversation and the project's records, as the NEXUS work says.
+- Link a step as `<nexus.url>/p/<project>/<part>/domain#step=<step>`, with `_` as the part of a project without parts, and an item with `#item=<ID>` (`#item=CTX-###` opens that context card). Keep these addresses in the conversation and the project's records, as the NEXUS work says.
 
 ## Miro
 

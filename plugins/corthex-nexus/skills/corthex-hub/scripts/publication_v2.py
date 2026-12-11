@@ -88,7 +88,7 @@ def envelope(project, project_id, base, consent, pinned_commit, h):
         part, stage, paths = row["part"], row["stage"], row["files"]
         if (not isinstance(part, str) or not 0 < len(part) <= 80 or not part.strip() or part in (".", "..") or
                 any(ch in part for ch in "/\\?#%") or any(control(ch) for ch in part) or
-                stage not in h.STAGE_KEYS or not isinstance(paths, list) or (part, stage) in slots):
+                stage not in h.LEGACY_STAGE_KEYS or not isinstance(paths, list) or (part, stage) in slots):
             raise ValueError("a v2 source index row is invalid")
         slots.add((part, stage))
         parts.add(part)

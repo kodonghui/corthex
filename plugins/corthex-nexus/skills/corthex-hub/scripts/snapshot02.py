@@ -14,6 +14,8 @@ from urllib.parse import urlsplit, urlunsplit
 PICTURE_STAGES = ("01-domain", "05-erd", "07-sitemap")
 # The extensions of the files that each picture stage reads; propose checks a proposal's source_path by them.
 EXTENSIONS = {"01-domain": {".md", ".markdown"}, "05-erd": {".sql"}, "07-sitemap": {".yaml", ".yml"}}
+EXTENSIONS.update({"domain": EXTENSIONS["01-domain"], "erd": EXTENSIONS["05-erd"],
+                   "wireframe": EXTENSIONS["07-sitemap"]})
 DEFAULT_ASK_BEFORE = ["external messages", "deploys", "payments", "deletions", "publishing"]
 PART = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*\Z")
 COMMIT = re.compile(r"(?:[0-9a-f]{40}|[0-9a-f]{64})\Z")
@@ -194,20 +196,23 @@ def record_check(checks, h, rel, reason, stage=None, part=""):
     checks.append(row)
 
 
-def read_record(text, project, part, rel, checks, h):
+def read_record(text, project, part, rel, checks, h, keys=None):
     try:
-        data = json.loads(text)
-    except (ValueError, TypeError):
+        data = json.loads(text, object_pairs_hook=h.unique_object)
+    except (ValueError, TypeError, RecursionError):
         data = None
     if (not isinstance(data, dict) or type(data.get("format")) is not int or data.get("format") != 1 or data.get("project") != project or
             data.get("part", "") != part or not isinstance(data.get("stages"), dict)):
         record_check(checks, h, rel, "not a format-1 record for this project and part", part=part)
         return {}
+    keys = h.LEGACY_STAGE_KEYS if keys is None else keys
     result = {}
     for stage, raw in data["stages"].items():
-        if stage not in h.STAGE_KEYS:
+        if stage not in h.ALL_STAGE_KEYS:
             record_check(checks, h, rel, "unknown stage key", part=part)
             continue
+        if stage not in keys:
+            raise ValueError(h.MIXED_LAYOUT)
         if (not isinstance(raw, dict) or raw.get("state") not in h.STATES or
                 not isinstance(raw.get("checkpoints"), list) or not isinstance(raw.get("next"), str) or not zoned_time(raw.get("updated"))):
             record_check(checks, h, rel, "invalid recorded state, checkpoints, next action or timestamp", stage, part)
@@ -215,6 +220,7 @@ def read_record(text, project, part, rel, checks, h):
         checkpoints = []
         for cp in raw.get("checkpoints", []) if isinstance(raw.get("checkpoints"), list) else []:
             if not isinstance(cp, dict):
+                record_check(checks, h, rel, "checkpoint must be an object", stage, part)
                 continue
             approved, role = h.one_line(cp.get("approved"), 2000), h.one_line(cp.get("by"), 120)
             recorded_date = cp.get("date")
@@ -228,11 +234,19 @@ def read_record(text, project, part, rel, checks, h):
                 row["where"] = link
             if re.fullmatch(r"nk_[0-9a-hjkmnp-tv-z]{12}", cp.get("nexus", "") if isinstance(cp.get("nexus"), str) else ""):
                 row["nexus"] = cp["nexus"]
+            if "legacy" in cp:
+                if stage not in h.STAGE_KEYS or not h.companion("records").valid_legacy(stage, cp["legacy"], h):
+                    record_check(checks, h, rel, "invalid legacy checkpoint key", stage, part)
+                    continue
+                row["legacy"] = cp["legacy"]
             checkpoints.append(row)
         state = raw["state"]
         if state == "done" and not checkpoints:
             state = "in_progress"
             record_check(checks, h, rel, "done needs a checkpoint and its date", stage, part)
+        if state == "done" and stage == "wireframe" and not h.companion("records").wireframe_pass(checkpoints):
+            state = "in_progress"
+            record_check(checks, h, rel, "a wireframe pass needs both old screen checkpoints or a new pass", stage, part)
         row = {"state": state, "checkpoints": checkpoints, "next": h.one_line(raw.get("next"), 300)}
         if zoned_time(raw.get("updated")):
             row["updated"] = raw["updated"]
@@ -281,7 +295,7 @@ def records(snapshot, project, parts, tree, default, checks, h):
         if parts:
             stage["parts"] = {}
     for part, rel in present:
-        for key, record in read_record(tree.read(rel), project.name, part, rel, checks, h).items():
+        for key, record in read_record(tree.read(rel), project.name, part, rel, checks, h, snapshot["stages"]).items():
             if parts:
                 snapshot["stages"][key]["parts"][part] = record
             else:
@@ -289,7 +303,7 @@ def records(snapshot, project, parts, tree, default, checks, h):
                 if record["checkpoints"]:
                     last = record["checkpoints"][-1]
                     snapshot["stages"][key].update(checkpoint=last["approved"], checkpoint_date=last["date"])
-def augment(snapshot, project, home, api, parse_picture):
+def augment(snapshot, project, home, api, parse_picture, tree_default=None):
     h = SimpleNamespace(**api)
     # A legacy project may already use POL as another kind's custom prefix.
     # Use the same policy activation as the item scan.
@@ -302,14 +316,17 @@ def augment(snapshot, project, home, api, parse_picture):
     if "on_nexus" in project.settings and not isinstance(project.settings["on_nexus"], bool):
         # 0.4.0: on_nexus says only whether the project is expected on a NEXUS server (SPEC-190).
         checks.append(h.check("on-nexus-invalid", "warn", "on_nexus is not true or false, so it counts as not set"))
-    tree, default = default_tree(project, snapshot, h)
+    tree, default = tree_default if tree_default is not None else default_tree(project, snapshot, h)
     snapshot["pictures"], snapshot["left_out"] = [], []
     records(snapshot, project, parts, tree, default, checks, h)
     if tree is None:
         checks.append(h.check("pictures-not-sent", "warn", "no readable origin default branch; run git remote set-head origin --auto after fetching"))
     else:
-        for key, _, default_source, _, _ in h.STAGES:
-            if key not in PICTURE_STAGES:
+        current = snapshot["schema"] == h.SCHEMA
+        stage_rows = h.STAGES if current else h.LEGACY_STAGES
+        picture_stages = h.companion("snapshot04").PICTURE_STAGES if current else PICTURE_STAGES
+        for key, _, default_source, _, _ in stage_rows:
+            if key not in picture_stages:
                 continue
             stages = project.settings.get("stages")
             given = stages.get(key) if isinstance(stages, dict) else None
@@ -348,7 +365,9 @@ def augment(snapshot, project, home, api, parse_picture):
                 picture = parse_picture(key, documents, checks, h, part)
                 if picture is not None:
                     snapshot["pictures"].append({"part": part, "stage": key, "commit": default["commit"], "time": default["time"], "source": picture})
-        if snapshot["schema"] != "corthex-hub/0.2":
+        if current:
+            h.companion("snapshot04").pictures(snapshot, project, parts, tree, default, checks, h, home)
+        elif snapshot["schema"] != "corthex-hub/0.2":
             # 0.6.0: corthex-hub/0.3 adds the sources of stages 03, 08 and 09, one picture per file (snapshot03).
             h.companion("snapshot03").pictures(snapshot, project, parts, tree, default, checks, h, home)
     snapshot["checks"].extend(checks)

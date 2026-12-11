@@ -28,6 +28,7 @@ from hub_cli_reviewed_nexus_v3 import REVIEWED_NEXUS_V3
 from hub_cli_reviewed_context_view import REVIEWED_CONTEXT_VIEW
 from hub_cli_reviewed_feature_cycle import REVIEWED_FEATURE_CYCLE
 from hub_cli_reviewed_policies import REVIEWED_POLICIES
+from hub_cli_reviewed_stage_keys import REVIEWED_STAGE_KEYS, ADDED_RUNTIME
 
 HERE = Path(__file__).resolve().parent
 FIXTURES = HERE / "fixtures" / "hub_cli"
@@ -159,7 +160,7 @@ def verify_runtime(checkout):
     for name in RUNTIME:
         source = (checkout / PREFIX / name).read_bytes().replace(b"\r\n", b"\n")
         actual = sha(source)
-        for new, old in REVIEWED_POLICIES.get(name, ()) + REVIEWED_FEATURE_CYCLE.get(name, ()) + REVIEWED_CONTEXT_VIEW.get(name, ()) + tuple(REVIEWED_EVIDENCE.get(name, ())) + tuple(REVIEWED_BUG006.get(name, ())) + REVIEWED_NEXUS_V3.get(name, ()) + REVIEWED_060.get(name, ()) + REVIEWED_051.get(name, ()) + REVIEWED_DEFERRED.get(name, ()) + REVIEWED_V2.get(name, ()) + REVIEWED_050.get(name, ()) + REVIEWED_040.get(name, ()) + REVIEWED.get(name, ()):
+        for new, old in REVIEWED_STAGE_KEYS.get(name, ()) + REVIEWED_POLICIES.get(name, ()) + REVIEWED_FEATURE_CYCLE.get(name, ()) + REVIEWED_CONTEXT_VIEW.get(name, ()) + tuple(REVIEWED_EVIDENCE.get(name, ())) + tuple(REVIEWED_BUG006.get(name, ())) + REVIEWED_NEXUS_V3.get(name, ()) + REVIEWED_060.get(name, ()) + REVIEWED_051.get(name, ()) + REVIEWED_DEFERRED.get(name, ()) + REVIEWED_V2.get(name, ()) + REVIEWED_050.get(name, ()) + REVIEWED_040.get(name, ()) + REVIEWED.get(name, ()):
             if source.count(new) == 1:
                 source = source.replace(new, old, 1)
         if sha(source) != pin["files"][name]:
@@ -167,6 +168,12 @@ def verify_runtime(checkout):
         rows.append({"file": name, "lfSha256": actual,
                      "auditedBaselineLfSha256": pin["files"][name],
                      "reviewedNormalization": actual != sha(source)})
+    for name, expected in sorted(ADDED_RUNTIME.items()):
+        actual = sha((checkout / PREFIX / name).read_bytes().replace(b"\r\n", b"\n"))
+        if actual != expected:
+            raise ValueError("CLI fixture runtime differs from the 0.9.0 snapshot pin: " + name)
+        rows.append({"file": name, "lfSha256": actual, "auditedBaselineLfSha256": expected,
+                     "reviewedNormalization": False})
     git = None
     for entry in os.environ.get("PATH", "").split(os.pathsep):
         folder = Path(entry)

@@ -16,7 +16,7 @@ Files are written through a temporary file, so a failed write keeps the old one.
 
 ## Snapshot `corthex-hub/0.2`
 
-`snapshot`, `build`, a dry run and a push to a server that does not list a newer format make 0.2. It keeps the legacy fields below and adds:
+For an old-key project, `snapshot`, `build`, a dry run and a push to a server that does not list 0.3 make 0.2. It keeps the legacy fields below and adds:
 
 | Field | Meaning |
 | --- | --- |
@@ -47,11 +47,30 @@ Picture formats are described in [reading.md](reading.md). A 0.2 snapshot carrie
 
 Which files are sent, and the mockup page that stage 09's `page` setting names, are in [reading.md](reading.md). A translation beside its original is not sent. A file over 1 MiB is left out with `why: size` and its `key`. A snapshot holds at most 1,000 pictures and 1,000 `left_out` entries; files are not read past 1,000 pictures, or once the texts read pass the budget. The budget is 8,000,000 compact UTF-8 bytes, under the 8 MiB that a server taking 0.3 accepts; whole pictures of every stage go first, largest first, before items and checks. `hub.py snapshot --format corthex-hub/0.3 --print` prints the 0.3 snapshot that a push would send.
 
+## Snapshot `corthex-hub/0.4`
+
+0.4 is the current layout, not a lossy conversion of 0.2/0.3. The `stages` object holds all fourteen keys in this order: `brief`, `domain`, `requirements`, `user-flow`, `wireframe`, `functional-spec`, `erd`, `api`, `integration`, `wbs`, `mockup`, `development`, `qa`, `presentation`. Each stage has numeric `order` (1–14). Every structured stage reference in an item, check, picture or omission uses those keys. The existing state, item, check, ID and repository shapes and 0.3 limits remain.
+
+| Addition or change | Meaning |
+| --- | --- |
+| `stages.wireframe.source` | Sitemap path, with the regular source metadata |
+| `stages.wireframe.screens` | The separate screen-specification source path, absent when none is set |
+| `stages.wireframe.screen_source` | Separate source metadata: `source_state`, optional `source`, `repo`, `default_source`, `files`, `read`, `skipped`, `items` (number of screen definitions). The stage counts unique SCR IDs |
+| `stages.<stage>.order` | Display order, irrespective of object property order |
+| `checkpoints[].legacy` | Optional original legacy key; must map to this stage. Keep approval, role, date, NEXUS ID and link. Applies also to part records |
+| `pictures` | Unkeyed interpreted `domain`, `erd`, `wireframe`; keyed whole text of `user-flow`, `wireframe`, `integration`, `mockup` (see reading.md) |
+
+A wireframe record whose only approvals have legacy keys counts as done only when both `07-sitemap` and `08-screen-states` have evidence; otherwise it stays in progress with a warning. A new pass on the whole wireframe is sufficient. The old PRD approval maps only to requirements, never to brief; integration has no old approval. The alias table is the core stage contract.
+
+An old-key project still produces precisely the older table, paths, approvals and 0.2/0.3 data. Its project and records are not automatically migrated. A new registration uses current keys explicitly. The layout is identified from stage settings and repository records (or device status when there are none), then distinct default source paths if unconfigured; ambiguous unversioned projects without such evidence stay old. Conflicting old/new layouts are refused with a migration diagnostic. No key or approval is silently discarded to fit another format.
+
+A sending push chooses 0.4 only if the server's held answer explicitly lists `corthex-hub/0.4` in `formats`. For a first push of a new-key project, the `project_not_found` Problem Details response must also list it in `formats`; this is a capability advertisement, not first-push authorization. Without that evidence the hub refuses to send and asks to upgrade NEXUS. An old project keeps its existing choice of 0.3 or 0.2; old first pushes remain 0.2. The same rules apply to `push --job`, which never makes a first push. `snapshot --format corthex-hub/0.4 --print` previews the current project format without contacting the server; asking for an older format of a new project is refused.
+
 ## Repository stage records
 
 `status --repository` creates the first `.corthex/stages/<part>.json` (`--part` required when the project declares parts), or `.corthex/stages.json` without parts. Once repository records exist, `status` writes there automatically. It writes ordered two-space JSON with a final LF through a unique temporary file and atomic replacement; it preserves other stages and part files. It never commits, pushes or opens a pull request.
 
-The format is `{"format":1,"project":"acme-shop","part":"orders","stages":{...}}`; `part` is absent for a project without parts. A stage has `state`, a `checkpoints` list, `next`, optional `checks` and zoned `updated`. A checkpoint has `approved`, `by` (a role), calendar `date`, optional safe HTTPS `where` and optional NEXUS `nexus` ID. Add one with `--checkpoint TEXT --by ROLE --date YYYY-MM-DD [--where LINK] [--nexus ID]`. Without `--where`, a NEXUS checkpoint's link comes from this device's last read of `nexus.url` by `push`, `push --job` or `todo`, offline: NEXUS v3's stage page, `<nexus.url>/p/<project>/<part or _>/<stage>`, or an older server's stage overview, as before; without a record of that server, the checkpoint has no link until `--where` gives one. `done` needs a dated checkpoint.
+The format is `{"format":1,"project":"acme-shop","part":"orders","stages":{...}}`; `part` is absent for a project without parts. A stage has `state`, a `checkpoints` list, `next`, optional `checks` and zoned `updated`. A checkpoint has `approved`, `by` (a role), calendar `date`, optional safe HTTPS `where` and optional NEXUS `nexus` ID. In the current layout it may have a migration-preserved `legacy` key. Status accepts one-to-one old CLI aliases but writes only current keys; for the merged wireframe record use the explicit `wireframe` key. It refuses to change a file or project still using old keys. Add one with `--checkpoint TEXT --by ROLE --date YYYY-MM-DD [--where LINK] [--nexus ID]`. Without `--where`, a NEXUS checkpoint's link comes from this device's last read of `nexus.url` by `push`, `push --job` or `todo`, offline: NEXUS v3's stage page, `<nexus.url>/p/<project>/<part or _>/<stage>`, or an older server's stage overview, as before; without a record of that server, the checkpoint has no link until `--where` gives one. `done` needs a dated checkpoint.
 
 The snapshot reads these records from the fetched default commit, not from this write's working tree. Invalid records show unknown with `records-invalid`; they do not restore an old device approval. Only when no repository records exist does it use the legacy status file, with `records-in-status-file`. It retains legacy approval text without inventing a role or NEXUS ID. A legacy `done` without a checkpoint and valid date becomes `in_progress` with a warning.
 
@@ -149,10 +168,10 @@ Use `hub.py status` to change it. The file is kept on the machine; it is not par
 `index.html` holds its data in `<script id="hub-data" type="application/json">`:
 
 ```json
-{ "schema": "corthex-hub-page/0.2", "generated_at": "…", "lang": "en", "origin": "local", "projects": [], "missing": [] }
+{ "schema": "corthex-hub-page/0.3", "generated_at": "…", "lang": "en", "origin": "local", "projects": [], "missing": [] }
 ```
 
-`projects` holds the snapshots. `lang` is `ko` when the profile's `language` starts with `ko`, otherwise `en`. A NEXUS server serves the same page with `origin` set to `server`. The page loads nothing from the network: its Content Security Policy allows no requests, and it shows text only as text.
+`projects` holds the snapshots, old (13 stages in their original order) or current (14 stages with numeric order). The template also reads page/0.2 for old server pages. `lang` is `ko` when the profile's `language` starts with `ko`, otherwise `en`. A NEXUS server serves the same page with `origin` set to `server`. The page loads nothing from the network: its Content Security Policy allows no requests, and it shows text only as text.
 
 ## NEXUS push
 
@@ -168,7 +187,7 @@ Settings in `~/.corthex/profile.json`:
 - `hub.py remove` sends no removal: for each project it names, listed in `push` or not, it reads `GET /api/spaces/<project>/data` and gives the address of the project's data, `<url>/p/<project>#data`, where the user removes the project under their own sign-in.
 - The service token is read from `CORTHEX_NEXUS_CLIENT_ID` and `CORTHEX_NEXUS_CLIENT_SECRET` and sent as one pair: `Nexus-Agent-Client-Id` and `Nexus-Agent-Client-Secret` by default, or `CF-Access-Client-Id` and `CF-Access-Client-Secret` for a locally recorded v2 server. Set profile `nexus.auth_headers` to `cf-access` or `nexus-agent` to override the record; `CORTHEX_NEXUS_AUTH_HEADERS` overrides the profile; an empty environment value is treated as unset. Invalid values are refused. A server on this machine may be used without a token.
 
-Each push first drains the outbox and reads `GET /api/snapshots/<project>/held`, then makes a fresh snapshot in the newest format that the answer lists in `formats` and the hub makes: 0.3 when it lists `corthex-hub/0.3`, otherwise 0.2. A server from before lists no formats, and a project that the server does not hold has no answer, so a first push goes as 0.2. No held snapshot or the same commit needs no `replaces`; a descendant replaces the held commit. `push --job` sends the held commit again when the answer's `format` is older than the one it chose, which completes that commit's revision; the server then names the new format, so it does this once. An older or missing commit needs a fetch; divergence needs explicit user agreement before `--replace-held`. Commit times never decide ancestry. `--dry-run` sends nothing, including the outbox and held question. A server from before the design revision has no project's data, so `remove` reads its removal preview, `GET /api/snapshots/<project>/removal`, with the remark `server-older`. `remove` keeps the local queue; a write for a removed project is dropped with its `404` at the next contact.
+Each push first drains the outbox and reads `GET /api/snapshots/<project>/held`, then negotiates by layout as specified in the 0.4 section above. For old-key projects the newest compatible format is 0.3, otherwise 0.2. New-key projects require an explicit 0.4 offer; they are never downgraded. No held snapshot or the same commit needs no `replaces`; a descendant replaces the held commit. `push --job` sends the held commit again when the answer's `format` is older than the one it chose, which completes that commit's revision; the server then names the new format, so it does this once. An older or missing commit needs a fetch; divergence needs explicit user agreement before `--replace-held`. Commit times never decide ancestry. `--dry-run` sends nothing, including the outbox and held question. A server from before the design revision has no project's data, so `remove` reads its removal preview, `GET /api/snapshots/<project>/removal`, with the remark `server-older`. `remove` keeps the local queue; a write for a removed project is dropped with its `404` at the next contact.
 
 `POST <url>/api/snapshots` sends compact JSON and returns the revision and the server's counts of what it stored or drew. Redirects are not followed. A phase-1 held endpoint without a Problem code requires a server upgrade. The hub reports the server's Problem Details and retains only retryable agent writes, never pushes.
 

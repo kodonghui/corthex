@@ -22,7 +22,7 @@ What it measures, on every scene
 
 Use
   python3 interaction-check.py http://localhost:3000/
-  python3 interaction-check.py http://localhost:3000/ --plan docs/12-qa/interaction-plan.json --json
+  python3 interaction-check.py http://localhost:3000/ --plan docs/qa/interaction-plan.json --json
   python3 interaction-check.py http://localhost:3000/ --route /a --route /b --width 1440 --width 390
   python3 interaction-check.py http://localhost:3000/ --save before.json      (before reworking a screen)
   python3 interaction-check.py http://localhost:3000/ --baseline before.json  (after it)

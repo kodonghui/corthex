@@ -9,7 +9,7 @@ SKILLS = PLUGINS / "corthex" / "skills"
 VIDEO = SKILLS / "corthex-video"
 REFS = VIDEO / "references"
 PRESENT = SKILLS / "corthex-present"
-STAGE = PRESENT / "references" / "13-presentation.md"
+STAGE = PRESENT / "references" / "presentation.md"
 UXUI = SKILLS / "corthex-uxui"
 
 
@@ -21,11 +21,12 @@ class VideoContractTest(unittest.TestCase):
     def test_video_is_routed_to_a_production_skill_not_a_stage(self):
         entry = section(read_text(SKILLS / "corthex" / "SKILL.md"), "## 4. Route to a stage")
         rows = [cells(line) for line in entry.splitlines() if line.startswith("|")]
-        video_rows = [row for row in rows if row[1] == "`corthex-video`"]
+        video_rows = [row for row in rows if row[2] == "`corthex-video`"]
         self.assertEqual(len(video_rows), 1)
-        self.assertTrue(video_rows[0][0].startswith("Video or MP4 production"))
-        self.assertIn("at any stage or on its own", video_rows[0][0])
-        self.assertIn(["13 Presentation", "`corthex-present`"], rows)
+        self.assertEqual(video_rows[0][0], "—")
+        self.assertTrue(video_rows[0][1].startswith("Video or MP4 production"))
+        self.assertIn("at any stage or on its own", video_rows[0][1])
+        self.assertIn(["`presentation`", "Presentation", "`corthex-present`"], rows)
         contract = read_text(SKILLS / "corthex" / "references" / "stage-contract.md")
         self.assertNotIn("corthex-video", contract)
         self.assertTrue((VIDEO / "scripts" / "media-check.py").is_file())

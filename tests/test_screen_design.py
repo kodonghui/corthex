@@ -23,7 +23,7 @@ spec.loader.exec_module(coverage)
 
 
 def inventories(development=False):
-    stages = coverage.STAGES + (("09-mockup", "10-wbs") if development else ())
+    stages = coverage.STAGES + (("mockup", "wbs") if development else ())
     sources = {key: {"status": "read", "where": "part-a/" + key,
                      "revision": "commit-a", "checkpoint": "approved-a"} for key in stages}
     expected = {"sources": sources, "rows": [
@@ -45,6 +45,19 @@ def inventories(development=False):
 
 
 class CoverageTest(unittest.TestCase):
+    def test_legacy_inventory_keeps_both_screen_receipts(self):
+        expected, observed = inventories()
+        keys = coverage.LEGACY_STAGES + coverage.LEGACY_DEVELOPMENT_STAGES
+        expected["sources"] = {key: {"status": "read", "where": "part-a/" + key,
+                                      "revision": "commit-a", "checkpoint": "approved-a"} for key in keys}
+        observed["sources"] = copy.deepcopy(expected["sources"])
+        self.assertEqual(coverage.compare(expected, observed, True)[1], [])
+        observed["sources"]["08-screen-states"]["revision"] = "old"
+        self.assertIn("input evidence differs or is stale: 08-screen-states", coverage.compare(expected, observed, True)[1])
+        observed["sources"]["wireframe"] = observed["sources"]["07-sitemap"]
+        with self.assertRaisesRegex(ValueError, "mixed stage layouts"):
+            coverage.compare(expected, observed, True)
+
     def test_covered_declared_expectations_and_custom_prefix(self):
         expected, observed = inventories()
         counts, issues = coverage.compare(expected, observed)
@@ -64,28 +77,28 @@ class CoverageTest(unittest.TestCase):
     def test_development_needs_current_approved_design_and_task(self):
         expected, observed = inventories(development=True)
         self.assertEqual(coverage.compare(expected, observed, True)[1], [])
-        observed["sources"]["09-mockup"]["revision"] = "old-token-and-artifact"
-        self.assertIn("input evidence differs or is stale: 09-mockup",
+        observed["sources"]["mockup"]["revision"] = "old-token-and-artifact"
+        self.assertIn("input evidence differs or is stale: mockup",
                       coverage.compare(expected, observed, True)[1])
         expected, observed = inventories()
-        self.assertIn("missing input: 10-wbs", coverage.compare(expected, observed, True)[1])
+        self.assertIn("missing input: wbs", coverage.compare(expected, observed, True)[1])
 
     def test_source_receipts_must_match_exactly(self):
         expected, observed = inventories()
-        observed["sources"]["02-prd"]["note"] = "checked again"
-        self.assertIn("input evidence differs or is stale: 02-prd", coverage.compare(expected, observed)[1])
-        del observed["sources"]["02-prd"]["note"]
+        observed["sources"]["requirements"]["note"] = "checked again"
+        self.assertIn("input evidence differs or is stale: requirements", coverage.compare(expected, observed)[1])
+        del observed["sources"]["requirements"]["note"]
         observed["notes"] = "checked again"
         self.assertEqual(coverage.compare(expected, observed)[1], [])
 
     def test_explicit_skip_is_not_a_missing_or_unapproved_input(self):
         expected, observed = inventories()
         skipped = {"status": "skipped", "reason": "project uses no database"}
-        expected["sources"]["05-erd"] = skipped
-        observed["sources"]["05-erd"] = copy.deepcopy(skipped)
+        expected["sources"]["erd"] = skipped
+        observed["sources"]["erd"] = copy.deepcopy(skipped)
         self.assertEqual(coverage.compare(expected, observed)[1], [])
-        expected["sources"]["05-erd"] = {"status": "unapproved"}
-        self.assertIn("input not established: 05-erd", coverage.compare(expected, observed)[1])
+        expected["sources"]["erd"] = {"status": "unapproved"}
+        self.assertIn("input not established: erd", coverage.compare(expected, observed)[1])
 
     def test_unknown_or_not_run_row_is_not_passed(self):
         expected, observed = inventories()
@@ -189,7 +202,7 @@ class CoverageTest(unittest.TestCase):
 
 class StageDesignTest(unittest.TestCase):
     def test_stage_09_and_front_end_explicitly_name_upstream_kinds(self):
-        for skill, reference in ((SCREEN, "09-mockup"), (BUILD, "11-development")):
+        for skill, reference in ((SCREEN, "mockup"), (BUILD, "development")):
             text = read_text(skill / "references" / (reference + ".md"))
             inputs = next(line for line in text.splitlines() if line.startswith("| Inputs |"))
             self.assertIn("brief", inputs)
@@ -197,14 +210,14 @@ class StageDesignTest(unittest.TestCase):
                 with self.subTest(stage=reference, ident=ident):
                     self.assertRegex(inputs, r"\b" + ident + r"\b")
             self.assertIn("coverage", section(text, "## Checks"))
-        inputs_11 = next(line for line in read_text(BUILD / "references/11-development.md").splitlines()
+        inputs_11 = next(line for line in read_text(BUILD / "references/development.md").splitlines()
                          if line.startswith("| Inputs |"))
         self.assertIn("TASK", inputs_11)
-        self.assertIn("approved stage 09 interactive mockups", inputs_11)
+        self.assertIn("approved stage `mockup` interactive mockups", inputs_11)
         self.assertIn("frozen tokens/resolver", inputs_11)
         for skill, reference in ((SCREEN, "screen-inputs"), (BUILD, "front-end")):
-            row = next(line for line in read_text(skill / "references" / (reference + ".md")).splitlines()
-                       if line.startswith("| 02 ·"))
+            row = " ".join(line for line in read_text(skill / "references" / (reference + ".md")).splitlines()
+                           if line.startswith(("| `brief`", "| `requirements`")))
             for term in ("brief", "REQ", "POL", "goals", "users", "business rules"):
                 self.assertIn(term, row.lower() if term.islower() else row)
 
@@ -234,7 +247,7 @@ class StageDesignTest(unittest.TestCase):
         self.assertIn("comparison record, not `taste-log.jsonl`", text)
 
     def test_stage_09_does_not_replace_token_source_or_approval(self):
-        stage = read_text(SCREEN / "references/09-mockup.md")
+        stage = read_text(SCREEN / "references/mockup.md")
         self.assertIn("`design/base.tokens.json`", stage)
         self.assertIn("freeze the chosen revision", section(stage, "## Steps"))
         self.assertIn("No failed contract check or missing approval is cleared by a vote", stage)
@@ -244,7 +257,7 @@ class StageDesignTest(unittest.TestCase):
         self.assertIn("scripts/interaction-check.py", section(stage, "## Steps"))
 
     def test_open_direction_uses_two_or_three_distinct_candidates(self):
-        rules = section(read_text(SCREEN / "references/09-mockup.md"), "## Rules for candidates")
+        rules = section(read_text(SCREEN / "references/mockup.md"), "## Rules for candidates")
         self.assertIn("three distinct candidates by default", rules)
         self.assertIn("two when the direction is narrow", rules)
         self.assertIn("at most three in a comparison", rules)
@@ -257,19 +270,19 @@ class StageDesignTest(unittest.TestCase):
                       read_text(uxui / "references/design-references.md"))
 
     def test_design_policy_baseline_applies_even_without_mockups(self):
-        states = read_text(SCREEN / "references/08-screen-states.md")
+        states = read_text(SCREEN / "references/screen-spec.md")
         self.assertIn("draft its component list and copy rules alongside the screen definitions", states)
-        self.assertIn("before the first candidate (or first built screen when 09 is skipped)", states)
-        mockup = read_text(SCREEN / "references/09-mockup.md")
-        self.assertIn("have it approved before building a candidate", section(mockup, "## Steps"))
-        development = read_text(BUILD / "references/11-development.md")
-        self.assertIn("the approved baseline and documented skip when 09 is skipped", development)
+        self.assertIn("approve the baseline before integration freeze even when mockup is skipped", states)
+        mockup = read_text(SCREEN / "references/mockup.md")
+        self.assertIn("Read the design policy baseline approved before integration", section(mockup, "## Steps"))
+        development = read_text(BUILD / "references/development.md")
+        self.assertIn("the approved baseline and documented skip when mockup is skipped", development)
         front_end = read_text(BUILD / "references/front-end.md")
-        self.assertIn("written and approved before the first screen is built", front_end)
+        self.assertIn("the integration-approved baseline", front_end)
         self.assertIn("compare with the approved screen specification and design policy baseline instead", front_end)
 
     def test_screen_example_maps_all_action_responses(self):
-        stage = read_text(SCREEN / "references/08-screen-states.md")
+        stage = read_text(SCREEN / "references/screen-spec.md")
         template = section(stage, "## Output template")
         action = next(line for line in template.splitlines() if line.startswith("| Cancel order"))
         action_responses = set(re.findall(r"API-003#(?:\d{3}|default)", action))
@@ -278,7 +291,7 @@ class StageDesignTest(unittest.TestCase):
         self.assertIn("illustrative", template)
 
     def test_presentation_keeps_rehearsal_backup_and_accessible_narration(self):
-        stage = read_text(SKILLS / "corthex-present/references/13-presentation.md")
+        stage = read_text(SKILLS / "corthex-present/references/presentation.md")
         steps = section(stage, "## Steps")
         checks = section(stage, "## Checks")
         self.assertIn("Choose the presentation path", steps)

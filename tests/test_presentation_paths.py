@@ -6,7 +6,7 @@ import unittest
 from _common import PLUGINS, load_json, read_text, section
 
 SKILLS = PLUGINS / "corthex" / "skills"
-PRESENT = SKILLS / "corthex-present" / "references" / "13-presentation.md"
+PRESENT = SKILLS / "corthex-present" / "references" / "presentation.md"
 UXUI = SKILLS / "corthex-uxui" / "references"
 VIDEO = SKILLS / "corthex-video" / "references"
 DECK_TOOLS = PRESENT.parent / "deck-tools.md"
@@ -33,7 +33,7 @@ class PresentationPathsTest(unittest.TestCase):
         contract = read_text(SKILLS / "corthex" / "references" / "stage-contract.md")
         self.assertIn("presentation files from the scene table after agreement", contract)
         example = load_json(SKILLS / "corthex" / "assets" / "project.example.json")
-        self.assertEqual(example["stages"]["13-presentation"]["human"], "presentation-files")
+        self.assertEqual(example["stages"]["presentation"]["human"], "presentation-files")
         self.assertIn("An existing `human: slides` entry may reflect approval of the former default even without a separate decision or note", text)
         self.assertIn("ask its owner before replacing slides or switching to `presentation-files`", text)
         self.assertIn("This protection holds even on NEXUS", text)
@@ -82,7 +82,7 @@ class PresentationPathsTest(unittest.TestCase):
         stage = read_text(PRESENT)
         self.assertIn("unmodified program in an approved separate folder", engines)
         self.assertIn("may render only the first slide", stage)
-        self.assertIn("./.external-tools/npm/node_modules/.bin/marp docs/13-presentation/slides.md", stage)
+        self.assertIn("./.external-tools/npm/node_modules/.bin/marp docs/presentation/slides.md", stage)
 
     def test_video_commands_use_the_pinned_local_cli(self):
         tools = read_text(VIDEO / "compose.md")

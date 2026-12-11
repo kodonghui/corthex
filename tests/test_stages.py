@@ -1,4 +1,4 @@
-"""Checks the 13-stage contract: every stage has the six slots and a home skill."""
+"""Checks the 14-stage contract: every stage has the six slots and a home skill."""
 
 import json
 import re
@@ -8,19 +8,20 @@ from _common import KEBAB, PLUGINS, read_text, section
 
 SKILLS = PLUGINS / "corthex" / "skills"
 STAGES = [
-    ("01-domain", "corthex-discover"),
-    ("02-prd", "corthex-define"),
-    ("03-user-flow", "corthex-define"),
-    ("04-functional-spec", "corthex-define"),
-    ("05-erd", "corthex-contract"),
-    ("06-api", "corthex-contract"),
-    ("07-sitemap", "corthex-screen"),
-    ("08-screen-states", "corthex-screen"),
-    ("09-mockup", "corthex-screen"),
-    ("10-wbs", "corthex-build"),
-    ("11-development", "corthex-build"),
-    ("12-qa", "corthex-build"),
-    ("13-presentation", "corthex-present"),
+    ("brief", "corthex-define"),
+    ("domain", "corthex-discover"),
+    ("requirements", "corthex-define"),
+    ("user-flow", "corthex-define"),
+    ("wireframe", "corthex-screen"),
+    ("functional-spec", "corthex-define"),
+    ("erd", "corthex-contract"),
+    ("api", "corthex-contract"),
+    ("integration", "corthex-define"),
+    ("wbs", "corthex-build"),
+    ("mockup", "corthex-screen"),
+    ("development", "corthex-build"),
+    ("qa", "corthex-build"),
+    ("presentation", "corthex-present"),
 ]
 SLOTS = ["Inputs", "Outputs", "Human view", "Sync", "Human checkpoints", "Trace IDs"]
 STAGE_SKILLS = sorted({skill for _, skill in STAGES})
@@ -30,7 +31,7 @@ ID_KINDS = [
     "screen", "task", "test", "bug", "decision", "scene",
 ]
 PROJECT_FIELDS = {"name", "title", "team", "language", "records", "ask_before", "parts", "cycle", "on_nexus", "repos", "ids", "stages"}
-STAGE_FIELDS = {"human", "link", "source", "truth", "note", "skip", "page", "policies", "brief"}
+STAGE_FIELDS = {"human", "link", "source", "truth", "note", "skip", "page", "policies", "screens"}
 PREFIX = re.compile(r"^[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)*$")
 # Sticky colours a Miro board accepts by name.
 MIRO_COLOURS = {
@@ -94,18 +95,18 @@ class StageContractTest(unittest.TestCase):
 
     def test_stage_02_policy_definition_is_an_output(self):
         skill = SKILLS / "corthex-define"
-        policies = read_text(skill / "references" / "02-policies.md")
-        prd = read_text(skill / "references" / "02-prd.md")
-        self.assertIn("references/02-policies.md", read_text(skill / "SKILL.md"))
-        self.assertIn("(02-policies.md)", prd)
+        policies = read_text(skill / "references" / "policies.md")
+        prd = read_text(skill / "references" / "requirements.md")
+        self.assertIn("references/policies.md", read_text(skill / "SKILL.md"))
+        self.assertIn("(policies.md)", prd)
         for slot in SLOTS:
             self.assertEqual(sum(line.startswith("| %s |" % slot) for line in policies.splitlines()), 1)
         checks = section(policies, "## Checks")
         self.assertEqual(re.findall(r"(?m)^([1-9][0-9]*)\.", checks), [str(n) for n in range(1, 11)])
-        self.assertIn("screen-wide display rules", read_text(SKILLS / "corthex-screen" / "references" / "08-screen-states.md").lower())
+        self.assertIn("screen-wide display rules", read_text(SKILLS / "corthex-screen" / "references" / "screen-spec.md").lower())
         self.assertIn("only rules carrying a business decision", policies.lower())
-        self.assertIn("belong in stage 08 screen states", checks)
-        self.assertIn("belong in the stage 09 design policy, even when 09 is skipped", checks)
+        self.assertIn("belong in the screen specification", checks)
+        self.assertIn("belong in the stage `mockup` design policy, even when mockup is skipped", checks)
         for heading in ("### Decide first", "### Others", "### Decided", "## Policy flow at a glance (optional)"):
             self.assertIn(heading, policies.split("## Output template", 1)[1])
         self.assertIn("pending:", policies)
@@ -115,10 +116,11 @@ class StageContractTest(unittest.TestCase):
 
     def test_stage_02_brief_has_no_new_trace_kind(self):
         skill = SKILLS / "corthex-define"
-        brief = read_text(skill / "references" / "02-brief.md")
-        prd = read_text(skill / "references" / "02-prd.md")
-        self.assertIn("references/02-brief.md", read_text(skill / "SKILL.md"))
-        self.assertIn("(02-brief.md)", prd)
+        brief = read_text(skill / "references" / "brief.md")
+        prd = read_text(skill / "references" / "requirements.md")
+        self.assertIn("references/brief.md", read_text(skill / "SKILL.md"))
+        self.assertNotIn("docs/brief/brief.md", next(line for line in prd.splitlines() if line.startswith("| Outputs |")))
+        self.assertIn("approved product brief", prd)
         for slot in SLOTS:
             self.assertEqual(sum(line.startswith("| %s |" % slot) for line in brief.splitlines()), 1)
         self.assertIn("| Trace IDs | No new kind.", brief)
@@ -128,7 +130,7 @@ class StageContractTest(unittest.TestCase):
         for heading in ("One-line summary", "Problem and evidence", "Target users", "Goals", "Success metrics", "Non-goals", "Open questions"):
             self.assertIn("## " + heading, brief.split("## Output template", 1)[1])
         self.assertIn("not release-gate tests", checks)
-        self.assertEqual(len(STAGES), 13)
+        self.assertEqual(len(STAGES), 14)
 
     def test_stage_skills_share_one_procedure(self):
         blocks = {skill: section(read_text(SKILLS / skill / "SKILL.md"), "## How a stage runs") for skill in STAGE_SKILLS}
@@ -169,7 +171,7 @@ class StageContractTest(unittest.TestCase):
 
     def test_domain_step_by_step_draft_adds_stops_not_checkpoints(self):
         skill = SKILLS / "corthex-discover"
-        domain = read_text(skill / "references/01-domain.md")
+        domain = read_text(skill / "references/domain.md")
         ways = table(section(domain, "## Ways of working"))
         self.assertEqual([row[0] for row in ways],
                          ["Draft and correct (default)", "Workshop", "One-pass draft", "Step-by-step draft"])
@@ -191,7 +193,7 @@ class StageContractTest(unittest.TestCase):
 
     def test_domain_frame_copies_keep_history_and_step_receipts(self):
         skill = SKILLS / "corthex-discover"
-        domain = read_text(skill / "references/01-domain.md")
+        domain = read_text(skill / "references/domain.md")
         board = read_text(skill / "references/event-storming-board.md")
         layout = section(board, "## Layout")
         for phrase in ("board's single frame direction: down (default) or right",
@@ -210,7 +212,7 @@ class StageContractTest(unittest.TestCase):
                       domain.split("## Output template", 1)[1])
 
     def test_domain_context_tables_start_with_aggregate_rules(self):
-        domain = read_text(SKILLS / "corthex-discover" / "references" / "01-domain.md")
+        domain = read_text(SKILLS / "corthex-discover" / "references" / "domain.md")
         contexts = re.split(r"(?m)^### (CTX-[0-9]{3}[^\n]*)\n", section(domain, "## 4. Context tables"))
         self.assertGreater(len(contexts), 1, "the template has context examples")
         for title, body in zip(contexts[1::2], contexts[2::2]):
@@ -225,13 +227,13 @@ class StageContractTest(unittest.TestCase):
                 self.assertRegex(after[1], r"^  - [^:]+:\s*\S", "the named aggregate's rule is not empty")
 
     def test_domain_checks_keep_aggregate_rules_and_external_patterns(self):
-        domain = read_text(SKILLS / "corthex-discover" / "references" / "01-domain.md")
+        domain = read_text(SKILLS / "corthex-discover" / "references" / "domain.md")
         checks = section(domain, "## Checks")
         self.assertRegex(checks, r"Every aggregate.*at least one rule or a hotspot")
         self.assertRegex(checks, r"Every link to or from an external system.*relationship pattern")
 
     def test_glossary_and_entry_summary_keep_standard_terms(self):
-        domain = read_text(SKILLS / "corthex-discover" / "references" / "01-domain.md")
+        domain = read_text(SKILLS / "corthex-discover" / "references" / "domain.md")
         checks = section(domain, "## Checks")
         self.assertIn("Every glossary term is the field's standard term", checks)
         self.assertIn("no Avoid cell holds the standard term of its row", checks)
@@ -250,7 +252,7 @@ class StageContractTest(unittest.TestCase):
                 self.assertIn(term, summary)
 
     def test_domain_confidence_labels_are_documented_for_steps_and_board(self):
-        for reference in ("01-domain", "event-storming-board"):
+        for reference in ("domain", "event-storming-board"):
             text = read_text(SKILLS / "corthex-discover" / "references" / (reference + ".md"))
             with self.subTest(reference=reference):
                 for label in ("sure", "inferred", "guess"):
@@ -265,7 +267,7 @@ class StageContractTest(unittest.TestCase):
         contract = read_text(SKILLS / "corthex" / "references" / "stage-contract.md")
         for key, skill in STAGES:
             with self.subTest(stage=key):
-                row = next(line for line in contract.splitlines() if line.startswith("| `%s` |" % key))
+                row = next(line for line in contract.splitlines() if re.match(r"^\| [0-9]+ \| `%s` \|" % key, line))
                 self.assertIn("`%s`" % skill, row)
 
     def test_id_kinds_are_documented(self):
@@ -308,19 +310,19 @@ class StageContractTest(unittest.TestCase):
                     self.assertRegex(prefix, PREFIX)
                 self.assertIn(value["digits"], range(1, 7))
         keys = {key for key, _ in STAGES}
-        self.assertNotIn("12-qa", project["stages"], "the example inherits the default QA plan and bug file scan")
+        self.assertNotIn("qa", project["stages"], "the example inherits the default QA plan and bug file scan")
         for key, stage in project["stages"].items():
             with self.subTest(stage=key):
                 self.assertIn(key, keys)
                 self.assertLessEqual(set(stage), STAGE_FIELDS)
                 if "page" in stage:
                     # The mockup page that NEXUS shows is a setting of stage 09 only (project.md).
-                    self.assertEqual(key, "09-mockup")
+                    self.assertEqual(key, "mockup")
                     self.assertNotIn("\\", stage["page"])
                     self.assertFalse(stage["page"].startswith("/"), "page paths are relative")
                 for field in ("brief", "policies"):
                     if field in stage:
-                        self.assertEqual(key, "02-prd")
+                        self.assertEqual(key, "requirements")
                         alias, sep, path = stage[field].rpartition(":")
                         if sep:
                             self.assertIn(alias, repos)
@@ -350,13 +352,13 @@ class ContractFirstTest(unittest.TestCase):
     """The back end, the front end and QA work from the responses in the API contract."""
 
     def reference(self, key):
-        return read_text(SKILLS / dict(STAGES)[key] / "references" / (key + ".md"))
+        return read_text(SKILLS / dict(STAGES + [("screen-spec", "corthex-screen")])[key] / "references" / (key + ".md"))
 
     def responses(self):
-        return table(section(self.reference("06-api"), "## Responses"))
+        return table(section(self.reference("api"), "## Responses"))
 
     def template(self):
-        text = self.reference("06-api")
+        text = self.reference("api")
         block = text[text.index("```yaml", text.index("## Output template")):]
         return block[:block.index("\n```\n")].splitlines()
 
@@ -397,7 +399,7 @@ class ContractFirstTest(unittest.TestCase):
                         self.assertEqual(status, int(response))
 
     def test_every_response_leads_to_a_screen_state(self):
-        text = self.reference("08-screen-states")
+        text = self.reference("screen-spec")
         states = {row[0] for row in table(section(text, "## States"))}
         mapping = table(section(text, "## Responses and states"))
         self.assertLessEqual({row[1] for row in mapping}, states)
@@ -408,20 +410,20 @@ class ContractFirstTest(unittest.TestCase):
                 self.assertLessEqual(set(codes(row[0])), mapped)
 
     def test_qa_has_a_case_for_each_response_and_state(self):
-        text = self.reference("12-qa")
+        text = self.reference("qa")
         self.assertIn("Every response in the API contract and every applicable screen state has a test case.", section(text, "## Checks"))
         template = text[text.index("## Output template"):]
         self.assertRegex(template, r"\bAPI-[0-9]{3}#[0-9]{3}\b")
         self.assertRegex(template, r"\bSCR-[0-9]{3}#[a-z]+\b")
 
     def test_development_reports_provided_and_accepted_apart(self):
-        checks = section(self.reference("11-development"), "## Checks")
+        checks = section(self.reference("development"), "## Checks")
         self.assertIn("contract tests pass", checks)
         self.assertIn("provided, when the back end passes its contract tests", checks)
         self.assertIn("accepted, when the front end works against the real server", checks)
 
     def test_screen_pr_needs_independent_walk_before_merge_readiness(self):
-        development = self.reference("11-development")
+        development = self.reference("development")
         self.assertIn("someone other than its maker try the changed screens", development)
         self.assertIn("A missing result leaves the pull request not ready to merge", development)
         walk = read_text(SKILLS / "corthex-build" / "references" / "interaction-walk.md")
@@ -429,7 +431,7 @@ class ContractFirstTest(unittest.TestCase):
         self.assertIn("the maker's plan, notes, pull request, code or reasoning", walk)
 
     def test_tests_never_run_against_production(self):
-        for key in ("06-api", "11-development", "12-qa"):
+        for key in ("api", "development", "qa"):
             with self.subTest(stage=key):
                 self.assertRegex(self.reference(key), r"development or staging server[^.]*, never (on )?production")
 
@@ -438,10 +440,10 @@ class CaseKindsTest(unittest.TestCase):
     """Stages 04, 06, 08 and 12 go through one list of kinds of cases, and QA walks every flow."""
 
     def reference(self, key):
-        return read_text(SKILLS / dict(STAGES)[key] / "references" / (key + ".md"))
+        return read_text(SKILLS / dict(STAGES + [("screen-spec", "corthex-screen")])[key] / "references" / (key + ".md"))
 
     def test_the_stages_share_one_list(self):
-        for key in ("04-functional-spec", "06-api", "08-screen-states", "12-qa"):
+        for key in ("functional-spec", "api", "integration", "screen-spec", "qa"):
             with self.subTest(stage=key):
                 rows = table(section(self.reference(key), "## Kinds of cases"))
                 self.assertEqual([row[0] for row in rows], KINDS)
@@ -452,7 +454,7 @@ class CaseKindsTest(unittest.TestCase):
         self.assertEqual(at, sorted(at), "the contract names the kinds in the same order")
 
     def test_qa_says_how_each_kind_runs(self):
-        text = self.reference("12-qa")
+        text = self.reference("qa")
         steps = section(text, "## Steps")
         for way in RUNS_AS:
             self.assertIn("`%s`" % way, steps)
@@ -467,7 +469,7 @@ class CaseKindsTest(unittest.TestCase):
                 self.assertLessEqual({way.strip() for way in row[3].split(",")}, RUNS_AS)
 
     def test_qa_fires_every_response_and_walks_every_flow(self):
-        text = self.reference("12-qa")
+        text = self.reference("qa")
         checks = section(text, "## Checks")
         self.assertIn("Every response the contract lists is fired by an API test in the repository", checks)
         self.assertIn("which is checked against the mock server", checks)
@@ -529,7 +531,7 @@ class CaseKindsTest(unittest.TestCase):
         self.assertNotRegex(report, r"\|\s*(?:TC|BUG|FL|SCR)-\d+\s*\|")
 
     def test_qa_keeps_five_statuses_and_unforced_platform_evidence(self):
-        qa = self.reference("12-qa")
+        qa = self.reference("qa")
         results = section(qa, "## Results")
         self.assertEqual([row[0] for row in table(results)], ["`pass`", "`fail`", "`blocked`", "`not run`", "`waived`"])
         self.assertIn("any other wording", results)
@@ -545,7 +547,7 @@ class CaseKindsTest(unittest.TestCase):
                 self.assertIn(rule, forced)
 
     def test_qa_release_gate_and_after_release_check(self):
-        qa = self.reference("12-qa")
+        qa = self.reference("qa")
         gate = section(qa, "## Release gate")
         self.assertEqual([line for line in gate.splitlines() if line.startswith("- ")], [
             "- Any `fail`.",
@@ -567,10 +569,10 @@ class CaseKindsTest(unittest.TestCase):
         build = SKILLS / "corthex-build"
         self.assertTrue((build / "references" / "device-agents.md").is_file())
         self.assertIn("(references/device-agents.md)", read_text(build / "SKILL.md"))
-        self.assertIn("(device-agents.md)", section(self.reference("12-qa"), "## Steps"))
+        self.assertIn("(device-agents.md)", section(self.reference("qa"), "## Steps"))
 
     def test_mobile_qa_owns_on_demand_pool_lifecycle(self):
-        qa = self.reference("12-qa")
+        qa = self.reference("qa")
         build = SKILLS / "corthex-build" / "references"
         device = read_text(build / "device-agents.md")
         self.assertIn("[on-demand device pool](device-agents.md)", section(qa, "## Steps"))
@@ -759,7 +761,7 @@ class ChangeProcedureTest(unittest.TestCase):
         self.assertIn("This does not hold for a feature change or a bug fix", line)
         change = section(entry, "## 5. Change approved work")
         for rule in (
-            "(references/changes.md)", "Go through every stage again from 01", "never skip a stage",
+            "(references/changes.md)", "Go through every stage again from `brief`", "never skip a stage",
             "as its own question", "stays as approved until the user answers for it", "Use `corthex-build`",
             "regression test that fails before fixing the code", "is a feature change",
         ):
@@ -770,7 +772,7 @@ class ChangeProcedureTest(unittest.TestCase):
         text = self.changes()
         feature = section(text, "## Feature change")
         for rule in (
-            "from 01 domain discovery to 12 QA", "\"no change\" and one line of reason", "never assumed",
+            "from the brief through QA", "\"no change\" and one line of reason", "never assumed",
             "Do not skip a stage because it looks unaffected", "do not start the new design at a later stage",
             "`skip: true` stays skipped", "never reused or renumbered",
             "its approved text quoted", "Each item needs an answer that names it", "answers none of them",
@@ -809,14 +811,14 @@ class ChangeProcedureTest(unittest.TestCase):
 
     def test_the_define_and_build_skills_send_changes_and_bugs_on(self):
         define = section(read_text(SKILLS / "corthex-define" / "SKILL.md"), "## Changing approved requirements")
-        for rule in ("`corthex` skill's change procedure", "starts again at stage 01", "no stage is skipped",
+        for rule in ("`corthex` skill's change procedure", "starts again at stage `brief`", "no stage is skipped",
                      "asked about on its own", "stays as approved", "the status `deferred`"):
             with self.subTest(rule=rule):
                 self.assertIn(rule, define)
         build = read_text(SKILLS / "corthex-build" / "SKILL.md")
         self.assertIn("(references/bug-fix.md)", section(build, "## Fixing a bug"))
         self.assertIn("is a feature change: follow the `corthex` skill's change procedure", build)
-        development = self.reference_steps("11-development")
+        development = self.reference_steps("development")
         self.assertIn("[bug-fix.md](bug-fix.md)", development)
         self.assertIn("is a feature change: follow the `corthex` skill's change procedure", development)
 
@@ -832,8 +834,8 @@ class ChangeProcedureTest(unittest.TestCase):
         self.assertEqual([row[0] for row in table(severities)], ["S1 critical", "S2 major", "S3 minor", "S4 trivial"])
         steps = section(text, "## Steps")
         for rule in (
-            "04 functional spec", "05 ERD or 06 API", "07 to 09 screens", "11 development",
-            "(02, 03) makes it a feature change", "as a hypothesis", "Fix that document first",
+            "`functional-spec`", "`erd` or `api`", "`wireframe`, `integration` or `mockup`", "`development`",
+            "domain rule or term, requirement or user flow makes it a feature change", "as a hypothesis", "Fix that document first",
             "Prepare the regression check first", "It must fail", "the commit it failed on",
             "`manual` or `agent` steps with evidence", "stays in the suite for good",
         ):
@@ -849,7 +851,7 @@ class ChangeProcedureTest(unittest.TestCase):
                 self.assertIn(rule, incidents)
 
     def test_the_bug_report_carries_its_status_and_regression_test(self):
-        qa = read_text(SKILLS / "corthex-build" / "references" / "12-qa.md")
+        qa = read_text(SKILLS / "corthex-build" / "references" / "qa.md")
         template = qa[qa.index("\n---\nid: BUG-001"):].split("\n```", 1)[0]
         _, meta, body = template.split("\n---\n")
         fields = [line.split(":", 1)[0] for line in meta.splitlines()]
@@ -893,10 +895,10 @@ class ChangeProcedureTest(unittest.TestCase):
         self.assertIn("has a `Stopped by:` line with the layer that now stops it, and why no stronger layer could hold it",
                       section(text, "## Checks"))
         self.assertIn("for a repeat follow [A mistake seen twice](#a-mistake-seen-twice)", section(text, "## Steps"))
-        qa = read_text(SKILLS / "corthex-build" / "references" / "12-qa.md")
+        qa = read_text(SKILLS / "corthex-build" / "references" / "qa.md")
         self.assertIn("A repeated bug has its `Stopped by:` line", section(qa, "## Checks"))
         self.assertIn("as [bug-fix.md](bug-fix.md#a-mistake-seen-twice) says, instead of adding text",
-                      self.reference_steps("11-development"))
+                      self.reference_steps("development"))
         # The same rule holds where CORTHEX itself may need the change.
         self.assertIn("CORTHEX itself may need a change, at the strongest layer that can hold it",
                       section(text, "## Defect types"))
@@ -923,13 +925,13 @@ class DefaultHumanViewTest(unittest.TestCase):
         return read_text(SKILLS / "corthex" / "references" / "stage-contract.md")
 
     def reference(self, key):
-        return read_text(SKILLS / dict(STAGES)[key] / "references" / (key + ".md"))
+        return read_text(SKILLS / dict(STAGES + [("screen-spec", "corthex-screen")])[key] / "references" / (key + ".md"))
 
     def test_every_stage_has_a_default_human_view(self):
         contract = self.contract()
-        names = {row[0].strip("`"): row[1] for row in table(section(contract, "## Stages"))}
+        names = {row[1].strip("`"): row[2] for row in table(section(contract, "## Stages").split("### Overlapping stages", 1)[0])}
         rows = table(section(contract, "## Default human views"))
-        self.assertEqual([row[0] for row in rows], ["%s %s" % (key[:2], names[key]) for key, _ in STAGES])
+        self.assertEqual([row[0] for row in rows], ["`%s`" % key for key, _ in STAGES])
         for row in rows:
             with self.subTest(stage=row[0]):
                 self.assertEqual(len(row), 4)
@@ -953,8 +955,8 @@ class DefaultHumanViewTest(unittest.TestCase):
 
     def test_stage_references_name_their_default(self):
         guides = {
-            "01-domain": "event-storming-board.md", "02-prd": "notion-database.md", "03-user-flow": "notion-database.md",
-            "04-functional-spec": "notion-database.md", "09-mockup": "design-tools.md", "10-wbs": "task-board.md",
+            "domain": "event-storming-board.md", "requirements": "notion-database.md", "user-flow": "notion-database.md",
+            "functional-spec": "notion-database.md", "mockup": "design-tools.md", "wbs": "task-board.md",
         }
         for key, skill in STAGES:
             with self.subTest(stage=key):
@@ -997,7 +999,7 @@ class DefaultHumanViewTest(unittest.TestCase):
         self.assertLessEqual({"notion", "figma", "erd-editor"}, set(added))
 
     def test_the_resolver_example_follows_the_schema(self):
-        text = self.reference("09-mockup")
+        text = self.reference("mockup")
         modes = section(text, "## Modes")
         block = modes[modes.index("```json\n") + len("```json\n"):]
         resolver = json.loads(block[:block.index("```")])
@@ -1023,7 +1025,7 @@ class DefaultHumanViewTest(unittest.TestCase):
 
 class PresentationDocumentTest(unittest.TestCase):
     def test_overview_and_section_detail_precede_assets_and_renders(self):
-        present = read_text(SKILLS / "corthex-present" / "references" / "13-presentation.md")
+        present = read_text(SKILLS / "corthex-present" / "references" / "presentation.md")
         uxui = read_text(SKILLS / "corthex-uxui" / "SKILL.md")
         video = read_text(SKILLS / "corthex-video" / "references" / "workflow.md")
         # Preserve the existing trace format and the separate, linked human-facing storyboard.
@@ -1043,7 +1045,7 @@ class PresentationDocumentTest(unittest.TestCase):
 
     def test_screens_and_recorded_line_check_precede_final_narration(self):
         skill = SKILLS / "corthex-present"
-        present = read_text(skill / "references/13-presentation.md")
+        present = read_text(skill / "references/presentation.md")
         summary = section(read_text(skill / "SKILL.md"), "## Notes for this stage")
         self.assertIn("narration, scene review document, screens, per-screen line check, then narration audio and the final video", summary)
         self.assertIn("a third time for narration audio", summary)

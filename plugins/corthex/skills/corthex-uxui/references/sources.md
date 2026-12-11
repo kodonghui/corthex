@@ -33,7 +33,7 @@ Most of these are `[default]`: when the person asking sets a value, theirs wins.
 | Target size | 24 px floor; aim for 44 pt and 48 dp | checklist.md section 1 |
 | The unit of large text | WCAG's points: 24 px, or 18.7 px bold | checklist.md section 1 |
 | keep-all in narrow boxes | Keep it, and fix the box or the copy | ui-terms.md section 3 |
-| Widths to check | The project's widths first; otherwise 390, 768 and 1440, plus 320 for reflow (1280 when many users are on laptops). Stage 08's 360 and 1280 are its example of a project's narrowest and widest widths | checklist.md section 1 |
+| Widths to check | The project's widths first; otherwise 390, 768 and 1440, plus 320 for reflow (1280 when many users are on laptops). Stage `wireframe`'s 360 and 1280 are its example of a project's narrowest and widest widths | checklist.md section 1 |
 | One curve name, different values | Write `cubic-bezier` values | motion-values.md section 2 |
 | Squash on text | 0% on names, numbers and prices; up to 3% on decorative text | motion-terms.md section 2 |
 | M3's "emphasized" curve | Pick by value, not by name | motion-values.md section 2 |

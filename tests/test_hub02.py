@@ -639,7 +639,7 @@ class SettingsAndRecordsTest(HubCase):
         self.register()
         self.record_target = self.repo / ".corthex/stages/nexus.json"
         data = {"format": 1, "project": "acme-shop", "part": "nexus", "stages": {
-            "05-erd": {"state": "in_progress", "checkpoints": [], "next": "Original", "updated": NOW}}}
+            "erd": {"state": "in_progress", "checkpoints": [], "next": "Original", "updated": NOW}}}
         self.write(self.record_target, data)
         self.write(self.repo / ".corthex/stages/other.json", dict(data, part="other"))
         return hub.select_projects(self.home, ["acme-shop"])[0][1]
@@ -675,7 +675,7 @@ class SettingsAndRecordsTest(HubCase):
         try:
             self.assertFalse(root.is_symlink())
             with self.assertRaisesRegex(ValueError, "redirected"):
-                RECORD.write(project, self.home, self.record_args("02-prd"), vars(hub), NOW)
+                RECORD.write(project, self.home, self.record_args("requirements"), vars(hub), NOW)
             self.assertEqual(self.record_target.read_bytes(), before)
             self.assertEqual(list(destination.iterdir()), [])
         finally:
@@ -689,7 +689,7 @@ class SettingsAndRecordsTest(HubCase):
         os.link(str(unrelated), str(guard))
         before = self.record_target.read_bytes()
         with self.assertRaisesRegex(ValueError, "another hub"):
-            RECORD.write(project, self.home, self.record_args("02-prd"), vars(hub), NOW)
+            RECORD.write(project, self.home, self.record_args("requirements"), vars(hub), NOW)
         self.assertEqual(unrelated.read_bytes(), b"")
         self.assertEqual(self.record_target.read_bytes(), before)
 
@@ -698,7 +698,7 @@ class SettingsAndRecordsTest(HubCase):
         before = self.record_target.read_bytes()
         with mock.patch.object(RECORD, "guard_home", return_value=self.repo):
             with self.assertRaisesRegex(ValueError, "outside the repository"):
-                RECORD.write(project, self.home, self.record_args("02-prd"), vars(hub), NOW)
+                RECORD.write(project, self.home, self.record_args("requirements"), vars(hub), NOW)
         self.assertEqual(self.record_target.read_bytes(), before)
         self.assertFalse(list(self.repo.rglob("*.guard")))
 
@@ -722,8 +722,8 @@ class SettingsAndRecordsTest(HubCase):
                 RECORD.write(project, self.home, self.record_args(stage), vars(hub), NOW)
             except Exception as error:
                 errors.append(type(error).__name__)
-        first = threading.Thread(name="record-first", target=update, args=("02-prd",))
-        second = threading.Thread(name="record-second", target=update, args=("03-user-flow",))
+        first = threading.Thread(name="record-first", target=update, args=("requirements",))
+        second = threading.Thread(name="record-second", target=update, args=("user-flow",))
         with mock.patch.object(hub, "load_json", side_effect=read):
             try:
                 first.start()
@@ -737,7 +737,7 @@ class SettingsAndRecordsTest(HubCase):
                     second.join(5)
         self.assertFalse(first.is_alive() or second.is_alive())
         self.assertEqual(errors, [])
-        self.assertEqual(set(hub.load_json(self.record_target)["stages"]), {"02-prd", "03-user-flow", "05-erd"})
+        self.assertEqual(set(hub.load_json(self.record_target)["stages"]), {"requirements", "user-flow", "erd"})
 
     def start_record_writer(self, home, stage, tag, wait=False):
         probe = self.base / "record-writer.py"
@@ -781,11 +781,11 @@ raise SystemExit(hub.main(["--home", str(home), "--json", "status", "acme-shop",
         other = self.base / "other-profile"
         self.write(other / ".corthex/projects.json", {"projects": [{"name": "acme-shop", "path": str(self.repo)}]})
         sibling = (self.repo / ".corthex/stages/other.json").read_bytes()
-        first = self.start_record_writer(self.home, "02-prd", "first", True)
+        first = self.start_record_writer(self.home, "requirements", "first", True)
         second = None
         try:
             self.wait_record_marker("first-read")
-            second = self.start_record_writer(other, "03-user-flow", "second")
+            second = self.start_record_writer(other, "user-flow", "second")
             self.wait_record_marker("second-ready")
             time.sleep(0.25)
             self.assertFalse((self.base / "second-read").exists(), "a second profile bypassed the record guard")
@@ -798,21 +798,21 @@ raise SystemExit(hub.main(["--home", str(home), "--json", "status", "acme-shop",
                 if process is not None and process.poll() is None:
                     process.terminate()
                     process.communicate(timeout=10)
-        self.assertEqual(set(hub.load_json(self.record_target)["stages"]), {"02-prd", "03-user-flow", "05-erd"})
+        self.assertEqual(set(hub.load_json(self.record_target)["stages"]), {"requirements", "user-flow", "erd"})
         self.assertEqual((self.repo / ".corthex/stages/other.json").read_bytes(), sibling)
         self.assertFalse(list(self.repo.rglob("*.guard")))
 
     def test_killed_record_writer_releases_native_guard_without_partial_data(self):
         project = self.record_fixture()
         original = self.record_target.read_bytes()
-        first = self.start_record_writer(self.home, "02-prd", "crashed", True)
+        first = self.start_record_writer(self.home, "requirements", "crashed", True)
         try:
             self.wait_record_marker("crashed-read")
             first.terminate()
             first.communicate(timeout=10)
             self.assertEqual(self.record_target.read_bytes(), original)
-            RECORD.write(project, self.home, self.record_args("03-user-flow"), vars(hub), NOW)
-            self.assertEqual(set(hub.load_json(self.record_target)["stages"]), {"03-user-flow", "05-erd"})
+            RECORD.write(project, self.home, self.record_args("user-flow"), vars(hub), NOW)
+            self.assertEqual(set(hub.load_json(self.record_target)["stages"]), {"user-flow", "erd"})
         finally:
             if first.poll() is None:
                 first.terminate()
@@ -901,7 +901,7 @@ raise SystemExit(hub.main(["--home", str(home), "--json", "status", "acme-shop",
         self.assertTrue(raw.endswith(b"\n"))
         self.assertNotIn(b"\r", raw)
         self.assertEqual(list(json.loads(raw)), ["format", "project", "part", "stages"])
-        self.assertNotIn("where", json.loads(raw)["stages"]["05-erd"]["checkpoints"][0])
+        self.assertNotIn("where", json.loads(raw)["stages"]["erd"]["checkpoints"][0])
 
     def test_bad_part_paths_are_refused_without_writes(self):
         self.project(parts=["../outside"])
