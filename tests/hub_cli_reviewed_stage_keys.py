@@ -1080,3 +1080,177 @@ ADDED_RUNTIME = {
     'snapshot03.py': 'cd53d9f0fbe590481bc122aab97280e2f8d6fa2ecb4cec52849e9509c191e8bc',
     'snapshot04.py': '6ee25b40d25262a2f3003408e29efeb423ec1f166c1ee08c2d4425ce121ba1b7',
 }
+
+# Review fixes: reverse these exact changes before the original stage-key normalization.
+REVIEW_FOLLOWUP = {
+    'hub.py': (
+        (
+            b'    ("task", "TASK"), ("test", "TC"), ("bug", "BUG"), ("decision", "DEC"), ("scene", "SCENE"),\n'
+            b')\n'
+            b'KIND_NAMES = tuple(kind for kind, _ in KINDS)\n'
+            b'# Each item of these kinds names at least one item of the kinds it comes from.\n'
+            b'UPSTREAM = {\n'
+            b'    "flow": ("requirement",),\n',
+            b'    ("task", "TASK"), ("test", "TC"), ("bug", "BUG"), ("decision", "DEC"), ("scene", "SCENE"),\n'
+            b')\n'
+            b'KIND_NAMES = tuple(kind for kind, _ in KINDS)\n'
+            b'DEFINED_IN = {kind: stage[0] for stage in STAGES for kind in stage[3]}\n'
+            b'# Each item of these kinds names at least one item of the kinds it comes from.\n'
+            b'UPSTREAM = {\n'
+            b'    "flow": ("requirement",),\n'),
+        (
+            b'    if isinstance(recorded, dict) and set(recorded) - set(ALL_STAGE_KEYS):\n'
+            b'        found.append(check("records-invalid", "warn", "device status file: unknown stage key",\n'
+            b'                           args={"source": "device status file"}))\n'
+            b'    if isinstance(recorded, dict) and (set(recorded) & set(ALL_STAGE_KEYS)) - set(stages):\n'
+            b'        found.append(check("records-invalid", "warn", "device status file: stage keys from the other layout are not used",\n'
+            b'                           args={"source": "device status file"}))\n'
+            b'    for key, stage in stages.items():\n'
+            b'        entry = stage_status(status, key)\n'
+            b'        state = entry.get("state")\n',
+            b'    if isinstance(recorded, dict) and set(recorded) - set(ALL_STAGE_KEYS):\n'
+            b'        found.append(check("records-invalid", "warn", "device status file: unknown stage key",\n'
+            b'                           args={"source": "device status file"}))\n'
+            b'    for key, stage in stages.items():\n'
+            b'        entry = stage_status(status, key)\n'
+            b'        state = entry.get("state")\n'),
+        (
+            b'                found.append(entry_check)\n'
+            b'    return found\n'
+            b'\n'
+            b'\n'
+            b'MIGRATE_FIRST = "legacy stage keys are still present; use the per-project stage migration before writing new-key records"\n'
+            b'MIXED_LAYOUT = "old and new stage layouts differ; finish the per-project stage migration and fetch the default branch"\n',
+            b'                found.append(entry_check)\n'
+            b'    return found\n'
+            b'\n'
+            b'\n'
+            b'def stage_order(item):\n'
+            b'    keys = LEGACY_STAGE_KEYS if item["stage"] in LEGACY_STAGE_KEYS else STAGE_KEYS\n'
+            b'    return (keys.index(item["stage"]) if item["stage"] in keys else 99,) + id_key(item["id"])\n'
+            b'\n'
+            b'MIGRATE_FIRST = "legacy stage keys are still present; use the per-project stage migration before writing new-key records"\n'
+            b'MIXED_LAYOUT = "old and new stage layouts differ; finish the per-project stage migration and fetch the default branch"\n'),
+        (
+            b'    if not wanted and environment_mode(home):\n'
+            b'        own = select_projects(home, [], None)[0]\n'
+            b'        wanted = [own[0]] if own[1] is not None else []\n'
+            b'    failed = set()\n'
+            b'    if scan and wanted:\n'
+            b'        for name, project, reason in select_projects(home, wanted):\n'
+            b'            if project is None:\n'
+            b'                notes.append("%s: %s" % (name, reason))\n'
+            b'                continue\n'
+            b'            try:\n'
+            b'                snapshot = make_snapshot(project, load_status(home, project.name), now, home=home)\n'
+            b'                save_snapshot(home, snapshot)\n'
+            b'            except ValueError as error:\n'
+            b'                notes.append("%s: %s" % (name, error))\n'
+            b'                failed.add(name)\n'
+            b'    stored = stored_snapshots(home)\n'
+            b'    snapshots = [stored[n] for n in wanted if n in stored and n not in failed]\n'
+            b'    if not names:\n'
+            b'        for name in sorted(n for n in stored if n not in wanted):\n'
+            b'            notes.append("%s: left off the page because it is not in ~/.corthex/projects.json; its saved snapshot stays in %s" % (name, snapshot_path(home, name).parent))\n'
+            b'    missing = [{"name": n, "reason": "refresh failed" if n in failed else "no snapshot"}\n'
+            b'               for n in wanted if n in failed or n not in stored]\n'
+            b'    path = Path(out).expanduser().resolve() if out else hub_dir(home) / "index.html"\n'
+            b'    write_file(path, render_page(page_data(home, snapshots, missing, now)))\n'
+            b'    return path, snapshots, notes\n',
+            b'    if not wanted and environment_mode(home):\n'
+            b'        own = select_projects(home, [], None)[0]\n'
+            b'        wanted = [own[0]] if own[1] is not None else []\n'
+            b'    if scan and wanted:\n'
+            b'        for name, project, reason in select_projects(home, wanted):\n'
+            b'            if project is None:\n'
+            b'                notes.append("%s: %s" % (name, reason))\n'
+            b'                continue\n'
+            b'            snapshot = make_snapshot(project, load_status(home, project.name), now, home=home)\n'
+            b'            save_snapshot(home, snapshot)\n'
+            b'    stored = stored_snapshots(home)\n'
+            b'    snapshots = [stored[n] for n in wanted if n in stored]\n'
+            b'    if not names:\n'
+            b'        for name in sorted(n for n in stored if n not in wanted):\n'
+            b'            notes.append("%s: left off the page because it is not in ~/.corthex/projects.json; its saved snapshot stays in %s" % (name, snapshot_path(home, name).parent))\n'
+            b'    missing = [{"name": n, "reason": "no snapshot"} for n in wanted if n not in stored]\n'
+            b'    path = Path(out).expanduser().resolve() if out else hub_dir(home) / "index.html"\n'
+            b'    write_file(path, render_page(page_data(home, snapshots, missing, now)))\n'
+            b'    return path, snapshots, notes\n'),
+        (
+            b'    results = select_projects(home, args.project, args.path, repo_args(args.repo))\n'
+            b'    status = 0\n'
+            b'    for name, project, reason in results:\n'
+            b'        if project is not None:\n'
+            b'            try:\n'
+            b'                snapshot = make_snapshot(project, load_status(home, project.name), home=home, schema=args.format)\n'
+            b'            except ValueError as error:\n'
+            b'                reason = str(error)\n'
+            b'                project = None\n'
+            b'        if project is None:\n'
+            b'            if args.json:\n'
+            b'                _local_result(args, home, name, {"failure": reason}, "failed")\n',
+            b'    results = select_projects(home, args.project, args.path, repo_args(args.repo))\n'
+            b'    status = 0\n'
+            b'    for name, project, reason in results:\n'
+            b'        if project is None:\n'
+            b'            if args.json:\n'
+            b'                _local_result(args, home, name, {"failure": reason}, "failed")\n'),
+        (
+            b'                say("%s: %s" % (name or "project", reason), sys.stderr)\n'
+            b'            status = 1\n'
+            b'            continue\n'
+            b'        if args.json:\n'
+            b'            if not args.print:\n'
+            b'                save_snapshot(home, snapshot)\n',
+            b'                say("%s: %s" % (name or "project", reason), sys.stderr)\n'
+            b'            status = 1\n'
+            b'            continue\n'
+            b'        snapshot = make_snapshot(project, load_status(home, project.name), home=home, schema=args.format)\n'
+            b'        if args.json:\n'
+            b'            if not args.print:\n'
+            b'                save_snapshot(home, snapshot)\n'),
+    ),
+    'commands.py': (
+        (
+            b'        return path.is_file() and not self.h.secret_path(path, self.root)\n'
+            b'\n'
+            b'\n'
+            b'def route_stage(stage, command, checkout, home, h):\n'
+            b'    """Use the snapshot\'s layout when a checkout is known; otherwise keep the explicit key."""\n'
+            b'    if checkout is None:\n'
+            b'        return stage\n'
+            b'    tree, _ = h.companion("snapshot02").default_tree(checkout, {"repos": {}}, h)\n'
+            b'    layout = h.snapshot_layout(checkout, h.load_status(home, checkout.name), tree)\n'
+            b'    if layout is h.CURRENT_LAYOUT:\n'
+            b'        return h.canonical_stage(stage)\n'
+            b'    if layout is h.LEGACY_LAYOUT and stage in h.STAGE_KEYS:\n',
+            b'        return path.is_file() and not self.h.secret_path(path, self.root)\n'
+            b'\n'
+            b'\n'
+            b'def route_stage(stage, command, checkout, h):\n'
+            b'    """Use the source layout, not a guessed approval scope, when a checkout is known."""\n'
+            b'    if checkout is None:\n'
+            b'        return stage\n'
+            b'    layout = h.source_layout(checkout)\n'
+            b'    if layout is h.CURRENT_LAYOUT:\n'
+            b'        return h.canonical_stage(stage)\n'
+            b'    if layout is h.LEGACY_LAYOUT and stage in h.STAGE_KEYS:\n'),
+        (
+            b'        if command == "propose" and args.source_file and checkout is None:\n'
+            b'            raise CommandLine("--source-file needs the project\'s checkout on this device, to check the file\'s path: " + reason)\n'
+            b'        args = argparse.Namespace(**vars(args))\n'
+            b'        args.stage = route_stage(args.stage, command, checkout, home, h)\n'
+            b'    request = write_request(args, names[0], home, env, h, place.url, checkout) if command in WRITES else None\n'
+            b'    asks_checkpoint = request is not None and request[2].get("asks") == "checkpoint"\n'
+            b'    reaches = not (command == "outbox" and not args.send)\n',
+            b'        if command == "propose" and args.source_file and checkout is None:\n'
+            b'            raise CommandLine("--source-file needs the project\'s checkout on this device, to check the file\'s path: " + reason)\n'
+            b'        args = argparse.Namespace(**vars(args))\n'
+            b'        args.stage = route_stage(args.stage, command, checkout, h)\n'
+            b'    request = write_request(args, names[0], home, env, h, place.url, checkout) if command in WRITES else None\n'
+            b'    asks_checkpoint = request is not None and request[2].get("asks") == "checkpoint"\n'
+            b'    reaches = not (command == "outbox" and not args.send)\n'),
+    ),
+}
+for _name, _pairs in REVIEW_FOLLOWUP.items():
+    REVIEWED_STAGE_KEYS[_name] = _pairs + REVIEWED_STAGE_KEYS[_name]
