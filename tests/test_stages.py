@@ -984,6 +984,65 @@ class DefaultHumanViewTest(unittest.TestCase):
         self.assertIn("write both fields", sync)
         self.assertIn("compare both with the file", sync)
 
+    def test_crud_and_ownership_templates_keep_their_columns_and_example_dependency(self):
+        spec = section(self.reference("functional-spec"), "## Output template").split("```markdown")[1].split("```")[0]
+        wbs = section(self.reference("wbs"), "## Output template")
+        for template, columns in (
+            (spec, ["ID", "Behaviour", "From", "Preconditions", "Main behaviour", "Data",
+                    "Exceptions", "Acceptance criteria", "Status"]),
+            (wbs, ["ID", "Task", "From", "Touches", "Owns", "Depends on", "Wave", "Owner",
+                   "Estimate", "Done when"]),
+        ):
+            with self.subTest(columns=columns):
+                header = next(line for line in template.splitlines() if line.startswith("|"))
+                self.assertEqual([cell.strip() for cell in header.strip("|").split("|")], columns)
+                for row in table(template):
+                    self.assertEqual(len(row), len(columns))
+        rows = {row[0]: row for row in table(wbs)}
+        pack, close_pack, task, close_wave = (rows[ident] for ident in
+                                             ("TASK-001", "TASK-002", "TASK-003", "TASK-004"))
+        self.assertEqual((pack[5], pack[6]), ("none", "0"))
+        self.assertIn("migrations/", pack[4])
+        self.assertNotIn("TBL-001", pack[4])
+        self.assertEqual((close_pack[4], close_pack[5], close_pack[6]), ("none", pack[0], "0"))
+        self.assertIn("mock server", close_pack[9])
+        self.assertEqual((set(task[5].split(", ")), task[6]), ({pack[0], close_pack[0]}, "1"))
+        self.assertIn("TBL-001", task[4])
+        self.assertEqual((close_wave[4], close_wave[5], close_wave[6]), ("none", task[0], "1"))
+        for row in rows.values():
+            self.assertLessEqual(set(re.findall(r"\bTBL-\d+\b", row[4])),
+                                 set(re.findall(r"\bTBL-\d+\b", row[3])))
+
+    def test_crud_and_wave_checks_allow_the_intended_exceptions(self):
+        spec = section(self.reference("functional-spec"), "## Checks")
+        self.assertIn("creating behaviour or a recorded source of its rows", spec)
+        self.assertIn("reading behaviour or a recorded reader or use", spec)
+        self.assertIn("once below the table by entity", spec)
+        self.assertIn("keep distinct creators when their rules, roles or tests differ", spec)
+        self.assertIn("reasons when nothing updates or deletes an entity", spec)
+        erd = section(self.reference("erd"), "## Checks")
+        self.assertIn("creating SPEC row or a recorded row source", erd)
+        self.assertIn("seed migration, system job or external integration", erd)
+        self.assertIn("Through the entity-to-table mapping", erd)
+        self.assertIn("reading SPEC row or a recorded reader or use", erd)
+        api = section(self.reference("api"), "## Checks")
+        self.assertIn("state field governed by transition rules directly", api)
+        wbs = self.reference("wbs")
+        steps = section(wbs, "## Steps")
+        self.assertIn("`none` when it owns neither", steps)
+        self.assertIn("its callers list the table in `Touches` only and depend on the owning task", steps)
+        self.assertIn("each direct writer lists the table in `Owns` and runs in a different wave", steps)
+        checks = section(wbs, "## Checks")
+        self.assertIn("No two parallel tasks in a wave depend on each other or own the same table or file", checks)
+        self.assertIn("the contract pack may follow dependency order", checks)
+        self.assertIn("integration task in the same wave, depending on its work and required by the next wave", checks)
+        self.assertIn("not counted in the parallel width", checks)
+        qa = section(self.reference("qa"), "## Steps")
+        self.assertIn("life-cycle case using only its specified behaviours", qa)
+        self.assertIn("an update or delete ruled out by the spec is not offered or is refused", qa)
+        self.assertIn("including reads after applicable writes and the absence or refusal",
+                      section(self.reference("qa"), "## Checks"))
+
     def test_each_mcp_server_is_added_one_way(self):
         added = {}
         for path in sorted(SKILLS.glob("*/**/*.md")):

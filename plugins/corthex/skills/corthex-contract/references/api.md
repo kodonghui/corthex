@@ -12,7 +12,7 @@
 ## Steps
 
 1. Use OpenAPI 3.1 unless the project's generators and tools already support a newer version.
-2. Write one operation per behaviour the screens or clients need, with an `operationId` for code and an `x-corthex` extension for the trace IDs. Use the standard methods (get, list, create, update, delete) where a behaviour maps cleanly to one. A state change, such as approve, cancel or retry, gets an operation of its own, such as `POST /orders/{id}/cancel`, rather than an update that sets the state field, so that the contract lists the states it is allowed from and the 409 for the others.
+2. Write one operation per behaviour the screens or clients need, with an `operationId` for code and an `x-corthex` extension for the trace IDs. Use the standard methods (get, list, create, update, delete) where a behaviour maps cleanly to one. A state change governed by transition rules, such as approve, cancel or retry, gets an operation of its own, such as `POST /orders/{id}/cancel`, rather than an update that sets the state field, so that the contract lists the states it is allowed from and the 409 for the others.
 3. Define request and response schemas from the schema (stage `erd`) and the glossary. Give each field the limits of the column it fills: length, range, format and allowed values (`maxLength`, `minimum`, `maximum`, `pattern`, `enum`). Contract tests try only the limits the contract states.
 4. Define the error shape and the error codes once for the whole API (see Errors below), and the security rule of each operation.
 5. Decide where errors end and successes begin, and record each decision (DEC): for example, whether a request that changes nothing succeeds, whether an ID that does not exist gets 404 and an ID in the wrong format 400, and whether a reached limit is an error or a success with a notice. Until a decision closes it, mark an open question, such as a token lifetime, with `Open:` in the description it concerns.
@@ -75,7 +75,7 @@ Functional spec, integration and QA use the same kinds. For each kind that appli
 
 - Every operation has an API ID and at least one SPEC ID.
 - Every SPEC row that needs the server has an operation.
-- No update operation sets a state field directly; each state change has its own operation.
+- No update operation sets a state field governed by transition rules directly; each such transition has its own operation.
 - Every operation accounts for each response in the table, and every response has an example that matches its schema; at integration every response is linked to a named case in the final functional spec, with no invented status codes.
 - Every kind of case that applies to an operation has its responses.
 - Every error response uses the error shape, and every error code in an example is in the list with the same status.
