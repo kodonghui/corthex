@@ -219,10 +219,135 @@ class MigrationTest(unittest.TestCase):
         self.commit()
         preview = self.cli("--move", "docs/08-screens", "docs/screens")
         self.assertTrue(any("collision" in row for row in preview["blockers"]))
-        self.assertTrue(any("Broken local link" in row for row in preview["blockers"]))
-        self.assertTrue(any("conflicting settings" in row for row in preview["questions"]))
+        self.assertTrue(any("Pre-existing broken local link" in row for row in preview["warnings"]))
+        self.assertTrue(any("conflicting truth" in row for row in preview["questions"]))
         original = self.bytes()
         self.assertEqual(self.cli("--apply", expected=1)["state"], "refused")
+        self.assertEqual(self.bytes(), original)
+
+    def test_preexisting_missing_links_and_sources_are_warnings_and_roundtrip(self):
+        self.write("README.md", b"[Old missing](docs/previous.md)\n")
+        self.write("docs/legacy.md", b"\xff\xfe\x00")
+        self.project["stages"]["01-domain"] = {"source": "docs/01-domain/missing.md"}
+        self.project["stages"]["13-presentation"] = {"source": "../outside.md"}
+        self.write_json(migration.SETTINGS, self.project)
+        self.commit()
+        original = self.bytes()
+        preview = self.cli()
+        self.assertEqual(preview["blockers"], [])
+        warnings = preview["warnings"]
+        self.assertTrue(any("Pre-existing broken local link" in row for row in warnings))
+        self.assertTrue(any("non-UTF-8" in row for row in warnings))
+        self.assertIn("domain.source: pre-existing local target is missing.", warnings)
+        self.assertIn("presentation.source: pre-existing not a plain repository path.", warnings)
+        self.assertEqual(self.bytes(), original)
+        applied = self.cli("--apply")
+        self.assertEqual(applied["warnings"], warnings)
+        self.assertEqual(applied["state"], "applied")
+        self.assertEqual(self.cli("--rollback", applied["backup"])["state"], "restored")
+        self.assertEqual(self.bytes(), original)
+
+    def test_newly_broken_folder_link_and_source_block_moves(self):
+        self.write("docs/loans/a.md", b"# A\n")
+        self.write("docs/loans/b.md", b"# B\n")
+        self.write("README.md", b"[Folder](docs/loans/)\n")
+        self.project["stages"]["01-domain"] = {"source": "docs/loans/"}
+        self.write_json(migration.SETTINGS, self.project)
+        self.commit()
+        flags = ("--move", "docs/loans/a.md", "docs/other/a.md", "--move", "docs/loans/b.md", "docs/more/b.md")
+        preview = self.cli(*flags)
+        self.assertIn("domain.source: after move, local target is missing.", preview["blockers"])
+        self.assertTrue(any("Broken local link after move" in row for row in preview["blockers"]))
+        self.assertEqual(preview["warnings"], [])
+        original = self.bytes()
+        self.assertEqual(self.cli(*flags, "--apply", expected=1)["state"], "refused")
+        self.assertEqual(self.bytes(), original)
+
+    def test_wireframe_prefers_screen_view_and_non_skipped_scope(self):
+        left = self.project["stages"]["07-sitemap"]
+        right = self.project["stages"]["08-screen-states"]
+        left.update(human="diagram", link="https://example.invalid/map", note="map scope", skip=True)
+        right.update(human="notion", link="https://example.invalid/screens", note="screen scope", skip=False)
+        self.write_json(migration.SETTINGS, self.project)
+        self.commit()
+        preview = self.cli()
+        self.assertEqual(preview["blockers"], [])
+        chosen = {row["field"]: row["chosen_from"] for row in preview["changes"] if "chosen_from" in row}
+        for field in ("human", "link", "note"):
+            self.assertEqual(chosen[field], "08-screen-states")
+        self.assertEqual(chosen["skip"], ["08-screen-states"])
+        backup = self.cli("--apply")["backup"]
+        merged = self.read_json(migration.SETTINGS)["stages"]["wireframe"]
+        for field in ("human", "link", "note", "skip"):
+            self.assertEqual(merged[field], right[field])
+        self.assertEqual(merged["legacy"], {"07-sitemap": left, "08-screen-states": right})
+        self.cli("--rollback", backup)
+        # Missing screen-view fields fall back to the sitemap; a skip on
+        # the screen side must not hide the non-skipped sitemap scope.
+        for field in ("human", "link", "note"):
+            right.pop(field)
+        right["skip"], left["skip"] = True, False
+        self.write_json(migration.SETTINGS, self.project)
+        self.commit()
+        preview = self.cli()
+        self.assertEqual(preview["blockers"], [])
+        chosen = {row["field"]: row["chosen_from"] for row in preview["changes"] if "chosen_from" in row}
+        self.assertEqual(chosen["human"], "07-sitemap")
+        self.assertEqual(chosen["skip"], ["07-sitemap"])
+        backup = self.cli("--apply")["backup"]
+        merged = self.read_json(migration.SETTINGS)["stages"]["wireframe"]
+        self.assertEqual(merged["human"], left["human"])
+        self.assertEqual(merged["link"], left["link"])
+        self.assertFalse(merged["skip"])
+        self.cli("--rollback", backup)
+
+    def test_wireframe_explicit_precedence_reports_skipped_and_mixed_view_choices(self):
+        left = self.project["stages"]["07-sitemap"]
+        right = self.project["stages"]["08-screen-states"]
+        left.update(human="diagram", link="https://example.invalid/map", skip=False)
+        right.update(human="notion", note="old screen scope skipped", skip=True)
+        self.write_json(migration.SETTINGS, self.project)
+        self.commit()
+        preview = self.cli()
+        self.assertEqual(preview["blockers"], [])
+        self.assertTrue(any("different legacy settings" in warn for warn in preview["warnings"]))
+        self.assertTrue(any("skipped legacy scope" in warn for warn in preview["warnings"]))
+        backup = self.cli("--apply")["backup"]
+        actual = self.read_json(migration.SETTINGS)["stages"]["wireframe"]
+        self.assertEqual(actual["human"], right["human"])
+        self.assertEqual(actual["link"], left["link"])
+        self.assertEqual(actual["note"], right["note"])
+        self.assertFalse(actual["skip"])
+        self.assertEqual(actual["legacy"], {"07-sitemap": left, "08-screen-states": right})
+        self.cli("--rollback", backup)
+
+    def test_absent_screen_setting_is_reported_as_default_not_explicit_skip(self):
+        self.project["stages"].pop("07-sitemap")
+        self.git("rm", "docs/07-sitemap/sitemap.yaml")
+        self.project["stages"]["08-screen-states"]["skip"] = True
+        self.write_json(migration.SETTINGS, self.project)
+        self.commit()
+        preview = self.cli()
+        skip = next(row for row in preview["changes"] if row.get("field") == "skip")
+        self.assertFalse(skip["value"])
+        self.assertEqual(skip["chosen_from"], [])
+        self.assertEqual(skip["default_from"], ["07-sitemap"])
+        self.assertEqual(preview["blockers"], [])
+        backup = self.cli("--apply")["backup"]
+        self.assertFalse(self.read_json(migration.SETTINGS)["stages"]["wireframe"]["skip"])
+        self.cli("--rollback", backup)
+
+    def test_unreadable_document_warns_on_move_without_preventing_roundtrip(self):
+        self.write("docs/legacy.md", b"\xff[Plan](08-screens/loan.md)\n")
+        self.commit()
+        original = self.bytes()
+        flags = ("--move", "docs/08-screens", "docs/screens")
+        preview = self.cli(*flags)
+        self.assertEqual(preview["blockers"], [])
+        self.assertTrue(any("non-UTF-8" in warn for warn in preview["warnings"]))
+        self.assertTrue(any("manual link review" in warn for warn in preview["warnings"]))
+        backup = self.cli(*flags, "--apply")["backup"]
+        self.cli("--rollback", backup)
         self.assertEqual(self.bytes(), original)
 
     def test_explicit_source_move_keeps_translations_and_checks_real_links(self):
@@ -324,7 +449,7 @@ class MigrationTest(unittest.TestCase):
         exclude = (self.root / ".git/info/exclude").read_bytes()
         args = SimpleNamespace(project=self.name, move=[("docs/08-screens", "docs/screens")],
                                hub_pin=None, hub_checkout=None)
-        changes, moves, _, blockers, _, _ = migration.plan(self.root, args, self.home)
+        changes, moves, _, blockers, _, _, _ = migration.plan(self.root, args, self.home)
         self.assertEqual(blockers, [])
         archive = migration.payload(self.root, changes, moves, self.name)
         real = migration.atomic
@@ -347,7 +472,7 @@ class MigrationTest(unittest.TestCase):
     def test_partial_archive_recovers_an_interrupted_write(self):
         original = self.bytes()
         args = SimpleNamespace(project=self.name, move=[], hub_pin=None, hub_checkout=None)
-        changes, moves, _, _, _, _ = migration.plan(self.root, args, self.home)
+        changes, moves, _, _, _, _, _ = migration.plan(self.root, args, self.home)
         archive = migration.payload(self.root, changes, moves, self.name)
         backup = "project.json.20260102T123456123456Z.bak"
         self.write_json(".corthex/" + backup, archive)
