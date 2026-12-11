@@ -2,7 +2,9 @@
 """Read checkpoint-owner lists without changing them or revealing delegation details."""
 import argparse
 import json
+import re
 from pathlib import Path
+from urllib.parse import urlsplit
 
 STAGE_KEYS = ("brief", "domain", "requirements", "user-flow", "service-flow", "wireframe", "functional-spec", "erd", "api", "integration", "wbs", "mockup", "development", "qa", "presentation")
 ALIASES = {
@@ -47,6 +49,24 @@ def nonempty(value):
     return True
 
 
+def decision_reference(value):
+    """Check the reference's form offline, not the authority of its content."""
+    if not nonempty(value):
+        return False
+    value = value.strip()
+    if re.search(r"(?:^|[ \t])[a-z0-9]+(?:-[a-z0-9]+)*[ \t]+DEC-(?:[A-Z0-9]+-)*[0-9]{3,}\Z", value):
+        return not any(ord(c) < 32 or ord(c) == 127 for c in value)
+    if any(c.isspace() or ord(c) < 32 or ord(c) == 127 for c in value):
+        return False
+    try:
+        parts = urlsplit(value)
+        return (parts.scheme in ("https", "http") and bool(parts.hostname) and
+                parts.username is None and parts.password is None and
+                (parts.port is None or parts.port > 0))
+    except ValueError:
+        return False
+
+
 def owners(profile, project):
     """This is membership, not permission to act or proof of a delegate's answer."""
     user = set(STAGE_KEYS)
@@ -58,7 +78,7 @@ def owners(profile, project):
         kept = user_stages(setting.get("user")) if isinstance(setting, dict) else None
         delegate = setting.get("delegate") if isinstance(setting, dict) else None
         if (kept is None or not isinstance(delegate, dict) or not nonempty(delegate.get("role")) or
-                ("reach" in delegate and not nonempty(delegate["reach"])) or not nonempty(setting.get("decision"))):
+                ("reach" in delegate and not nonempty(delegate["reach"])) or not decision_reference(setting.get("decision"))):
             reason = "invalid profile checkpoints"
         else:
             extra = project.get("checkpoints", {"user": []})

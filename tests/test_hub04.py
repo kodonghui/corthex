@@ -44,6 +44,30 @@ class LegacyGoldenTest(SourcesFixture):
         self.head = self.commit("synthetic approval history")
         self.git("update-ref", "refs/remotes/origin/main", self.head)
 
+    def test_device_first_write_respects_fetched_legacy_evidence(self):
+        # A local checkout may no longer have the legacy settings or records,
+        # but the fetched default branch still owns the approval layout.
+        self.project()
+        (self.repo / ".corthex/stages.json").unlink()
+        # Remove the local distinct old paths, leaving shared paths intact.
+        import shutil
+        for row in hub.LEGACY_STAGES:
+            source = row[2]
+            if source and source not in {r[2] for r in hub.STAGES}:
+                path = self.repo / source
+                if path.is_dir():
+                    shutil.rmtree(path)
+                elif path.is_file():
+                    path.unlink()
+        project, _ = hub.open_project(self.repo)
+        self.assertIsNone(hub.source_layout(project))
+        self.assertEqual(self.snapshot()["schema"], OLD)
+        code, out, err = test_hub.CommandLineTest.run_hub(
+            self, "status", "acme-shop", "01-domain", "--state", "in_progress")
+        self.assertEqual(code, 1, out)
+        self.assertIn("per-project stage migration", err)
+        self.assertFalse(hub.status_path(self.home, "acme-shop").exists())
+
     def test_legacy_wire_formats_and_table_equal_0270(self):
         for schema in (OLD, NEW):
             with self.subTest(schema=schema):
@@ -313,6 +337,22 @@ class LegacyDeviceStatusTest(HubCase):
         self.assertEqual(route("05-erd", "comment", project, self.home, h), "erd")
         self.assertEqual(route("service-flow", "comment", project, self.home, h), "service-flow")
         self.assertEqual(route("05-erd", "comment", None, self.home, h), "05-erd")
+
+    def test_legacy_first_status_write_requires_migration(self):
+        run_hub = test_hub.CommandLineTest.run_hub
+        self.register()
+        path = hub.status_path(self.home, "acme-shop")
+        self.project(stages={"01-domain": {"source": "docs/01-domain/"}})
+        code, out, err = run_hub(self, "status", "acme-shop", "01-domain", "--state", "done",
+                                 "--checkpoint", "Domain agreed", "--date", "2026-01-05")
+        self.assertEqual(code, 1, out)
+        self.assertIn("per-project stage migration", err)
+        self.assertFalse(path.exists())
+        self.assertEqual(self.snapshot()["schema"], OLD)
+        self.project(stages={"domain": {"source": "docs/domain/"}})
+        code, out, err = run_hub(self, "status", "acme-shop", "01-domain", "--state", "in_progress")
+        self.assertEqual(code, 0, err)
+        self.assertEqual(set(hub.load_status(self.home, "acme-shop")["stages"]), {"domain"})
 
     def test_duplicate_status_keys_are_not_silently_reset(self):
         path = hub.status_path(self.home, "acme-shop")

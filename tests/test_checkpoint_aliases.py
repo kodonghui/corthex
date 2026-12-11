@@ -20,7 +20,7 @@ spec.loader.exec_module(checkpoint_owners)
 class CheckpointAliasTest(unittest.TestCase):
     def setting(self, stages):
         return {"checkpoints": {"user": stages, "delegate": {"role": "reviewer", "reach": "local role"},
-                                "decision": "DEC-001"}}
+                                "decision": "acme-shop DEC-001"}}
 
     def test_key_and_alias_tables_are_one_contract(self):
         self.assertEqual(checkpoint_owners.STAGE_KEYS, hub.STAGE_KEYS)
@@ -62,6 +62,22 @@ class CheckpointAliasTest(unittest.TestCase):
                 result = checkpoint_owners.owners(profile, project)
                 self.assertEqual(result["user"], list(hub.STAGE_KEYS))
                 self.assertEqual(result["delegate"], [])
+
+    def test_delegation_needs_a_record_reference(self):
+        for value in ("approved", "DEC-001", "https://", "http://example.invalid:not-a-port",
+                      "https://name@example.invalid/record", None, "approved\nacme-shop DEC-001"):
+            with self.subTest(value=value):
+                setting = self.setting([])
+                setting["checkpoints"]["decision"] = value
+                result = checkpoint_owners.owners(setting, {})
+                self.assertEqual(result["reason"], "invalid profile checkpoints")
+                self.assertEqual(result["user"], list(hub.STAGE_KEYS))
+        for value in ("https://example.invalid/records/dec-001", "acme-shop DEC-001",
+                      "Coordinator thread, under acme-shop DEC-012", "acme-shop DEC-WEB-003"):
+            with self.subTest(value=value):
+                setting = self.setting([])
+                setting["checkpoints"]["decision"] = value
+                self.assertEqual(checkpoint_owners.owners(setting, {})["reason"], "delegation configured")
 
     def test_cli_leaves_both_files_byte_identical(self):
         with tempfile.TemporaryDirectory() as tmp:

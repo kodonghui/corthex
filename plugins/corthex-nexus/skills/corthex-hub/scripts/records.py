@@ -172,14 +172,18 @@ def write(project, home, args, api, now=None):
     part = getattr(args, "part", "") or ""
     if part and part not in parts:
         raise ValueError("--part must name a part declared in the project settings")
-    # Without --repository the original device status remains available until
-    # the checkout actually has repository records. Do not infer from Git.
+    # Without --repository the device status remains available until the
+    # checkout has repository records; use the snapshot's layout for it.
     folder = project.root / ".corthex" / "stages"
     global_file = project.root / ".corthex" / "stages.json"
     existing = global_file.exists() or any((folder / (p + ".json")).exists() for p in parts)
     if not getattr(args, "repository", False) and not existing:
         if part:
             raise ValueError("part records need --repository for their first write")
+        # A device-only write must not implicitly migrate a legacy snapshot.
+        tree, _ = h.companion("snapshot02").default_tree(project, {"repos": {}}, h)
+        if h.snapshot_layout(project, h.load_status(home, project.name), tree, fallback=None) is h.LEGACY_LAYOUT:
+            raise ValueError(h.MIGRATE_FIRST)
         return None
     if parts and not part:
         raise ValueError("use --part for a repository record in a project with parts")

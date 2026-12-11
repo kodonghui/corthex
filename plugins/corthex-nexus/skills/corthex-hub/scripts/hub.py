@@ -2232,7 +2232,7 @@ def tree_json(tree, rel):
         return None
 
 
-def snapshot_layout(project, status, tree):
+def snapshot_layout(project, status, tree, *, fallback=LEGACY_LAYOUT):
     """Keep an old snapshot old, including its approval scopes and defaults.
 
     The default commit's repository records outrank the device's status file,
@@ -2258,7 +2258,8 @@ def snapshot_layout(project, status, tree):
         raise ValueError(MIXED_LAYOUT)
     # Unversioned projects with no evidence of either layout remain legacy.
     # Registration of a new project explicitly uses the current stage keys.
-    return next(iter(known)) if known else source_layout(project) or LEGACY_LAYOUT
+    # A first device write may distinguish no evidence from a known legacy layout.
+    return next(iter(known)) if known else source_layout(project) or fallback
 
 
 def make_snapshot(project, status=None, now=None, home=None, schema=None, *, offered=None, negotiate=False, first=False):
