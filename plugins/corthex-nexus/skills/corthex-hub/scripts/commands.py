@@ -274,6 +274,13 @@ def source_path(args, project, h):
     entry = stages.get(stage) if isinstance(stages, dict) else None
     stage_rows = h.LEGACY_STAGES if stage in h.LEGACY_STAGE_KEYS else h.STAGES
     source = entry.get("source") if isinstance(entry, dict) else next(row[2] for row in stage_rows if row[0] == stage)
+    extensions = pictures.EXTENSIONS[stage]
+    suffix = PurePosixPath(path).suffix.lower()
+    if stage == "wireframe":
+        pages = h.companion("snapshot03").PAGES
+        if suffix in h.MARKDOWN or suffix in pages:
+            source = entry.get("screens") if isinstance(entry, dict) else h.SCREEN_SOURCE
+            extensions = h.MARKDOWN if suffix in h.MARKDOWN else pages
     if isinstance(entry, dict) and entry.get("skip") is True:
         raise CommandLine("%s is skipped in the project's settings, so NEXUS has no picture of it" % stage)
     if not isinstance(source, str) or not source:
@@ -287,12 +294,12 @@ def source_path(args, project, h):
     base = "" if base == "." else base
     if base and path != base and not path.startswith(base + "/"):
         raise CommandLine("%s is not under %s's source in the project's settings, %s" % (path, stage, source))
-    if PurePosixPath(path).suffix.lower() not in pictures.EXTENSIONS[stage]:
+    if suffix not in extensions:
         raise CommandLine("%s is not a file that %s's picture reads, which ends in %s" %
-                          (path, stage, " or ".join(sorted(pictures.EXTENSIONS[stage]))))
+                          (path, stage, " or ".join(sorted(extensions))))
     if h.secret_path(root.joinpath(*PurePosixPath(path).parts), root):
         raise CommandLine("%s has a name that looks like a secret's, so the picture never reads it and the hub does not send it" % path)
-    original = h.original_of(PurePosixPath(path), Beside(root, base, pictures.EXTENSIONS[stage], h))
+    original = h.original_of(PurePosixPath(path), Beside(root, base, extensions, h))
     if original is not None:
         raise CommandLine("%s is a translation of %s, which the picture reads instead: propose on the original" %
                           (path, original.as_posix()))
