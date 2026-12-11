@@ -12,7 +12,7 @@
 ## Steps
 
 1. List the data each SPEC row reads or writes, starting from its `Data` column.
-2. Group it into tables named with the glossary's words and one naming convention.
+2. Group it into tables named with the glossary's words and one naming convention; map each entity's applicable CRUD letters and SPEC links to its implementing tables, including split and join tables.
 3. Write keys, foreign keys with their on-delete behaviour, unique rules and indexes for the reads the spec needs. Translate aggregate rules the database can enforce into unique, foreign-key or check constraints, and name each rule in a comment.
 4. Write a migration for every change; never edit a migration that has been applied somewhere.
 5. When the product calls an AI model (see the AI call entries in stage 04), add a table that records each call: when it was sent, the model and the prompt version, the token counts, the time to the first token and to the end, the result (success, failure or a reached limit) and the request's trace ID. Keep personal data and secrets out of it, and keep the prompt and the answer only when the product needs them. Record also why the model stopped (the provider's stop reason), the cached tokens read and written, the reasoning settings, such as effort or thinking, each tool call with its name, result, conversation ID and target ID and its arguments with personal data masked, and why a fallback answer was used. The same personal-data and secret exclusions apply to all these fields.
@@ -22,7 +22,7 @@
 
 - Every data need in the spec maps to a table and a column.
 - Every table has a primary key and a TBL ID, and no table is unused.
-- Every table has a SPEC row that creates its rows and one that reads them. For a table whose rows nothing updates or deletes, the functional spec gives the reason.
+- Through the entity-to-table mapping, every table has a creating SPEC row or a recorded row source, such as a seed migration, system job or external integration, and a reading SPEC row or a recorded reader or use. If nothing updates or deletes the table's rows, carry the entity's reason from the spec or record a table-specific reason in its SQL comment.
 - The migrations rebuild the schema from an empty database.
 - The repository and the ERD tool's latest export agree, or their differences are listed with the export's date.
 
