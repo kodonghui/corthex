@@ -210,7 +210,7 @@ class HubBuildOutcomeTest(unittest.TestCase):
         self.check("one HTML document", text.lower().count("<!doctype html>"), 1)
         start = text.index(marker) + len(marker)
         data = json.loads(text[start:text.index("</script>", start)])
-        self.check("documented page schema", data["schema"], "corthex-hub-page/0.2")
+        self.check("documented page schema", data["schema"], "corthex-hub-page/0.3")
         self.check("local page origin", data["origin"], "local")
         self.check("local page has no server spaces", data["spaces"], {})
         self.check("one synthetic project", [item["project"]["name"] for item in data["projects"]], [PROJECT])

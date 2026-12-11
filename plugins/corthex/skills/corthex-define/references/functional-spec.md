@@ -1,9 +1,9 @@
-# Stage 04 · Functional spec
+# Functional spec (`functional-spec`)
 
 | Slot | This stage |
 | --- | --- |
-| Inputs | Requirements (REQ), policies (POL) and user flows (FL); the glossary (TERM) for names |
-| Outputs | `spec.md`, by default `docs/04-functional-spec/spec.md`: one SPEC row per behaviour, with its REQ, FL and applicable POL links in `From`, preconditions, main behaviour, the data it touches in `Data`, exceptions and acceptance criteria |
+| Inputs | Requirements (REQ), policies (POL) and user flows (FL) and wireframe/screen specification drafts (SCR); the glossary (TERM) for names |
+| Outputs | `spec.md`, by default `docs/spec/spec.md`: one SPEC row per behaviour, with SCR links where it reaches a screen, with its REQ, FL and applicable POL links in `From`, preconditions, main behaviour, the data it touches in `Data`, exceptions and acceptance criteria |
 | Human view | On a project on NEXUS, by default NEXUS's list of the SPEC rows; otherwise by default a Notion database with one row per SPEC, as set in `human`. See [notion-database.md](notion-database.md) |
 | Sync | When the shared database is the truth, the repository copy is read-only. Refresh it at each checkpoint and before a later stage reads it, and note the refresh time |
 | Human checkpoints | Spec freeze for the release. A later change to a frozen row needs a decision of its own, from the user or, for a row that a delegate froze, from whoever the `corthex` skill's stage contract names |
@@ -21,7 +21,7 @@
 
 ## Kinds of cases
 
-Stages 06, 08 and 12 use the same kinds, so that every case written here gets a response, a screen state and a test.
+The API, integration and QA stages use the same kinds, so that every case written here gets a response, a screen state and a test.
 
 | Kind | What the spec writes |
 | --- | --- |
@@ -35,12 +35,12 @@ Stages 06, 08 and 12 use the same kinds, so that every case written here gets a 
 | Outside services | What happens when a service it calls fails, is slow or has no key |
 | Data exposure | What the result must never carry, such as personal data or internal details |
 | Empty and streamed answers | What an empty result is, and what an interrupted stream leaves behind |
-| Screen states | What the user must be told in each outcome; stage 08 decides how it looks |
+| Screen states | What the user must be told in each outcome; integration completes the response-to-state mapping |
 | AI answers | The AI call entry, with the requests in scope, out of scope and forbidden. In a conversation, also what happens when more messages from the same person arrive while it answers, such as waiting and combining them, starting again before any write, or adding to the answer, with each write run once; and the other ways in, such as a photo with text, voice, or a button that sends the message to a human inbox instead of the AI |
 
 ## Checks
 
-- Each SPEC row links at least one REQ, and each functional Must REQ has at least one SPEC row. Non-functional requirements are checked in QA (stage 12) instead.
+- Each SPEC row links at least one REQ, and each functional Must REQ has at least one SPEC row. Non-functional requirements are checked in QA (stage `qa`) instead.
 - Each row has acceptance criteria and its exceptions, and its exceptions cover each kind of case that applies to it.
 - Each applicable policy is linked in `From`, its acceptance criteria check the rule's result, and every policy gap is recorded as an `open` POL with an owner and decide-by date. Do not treat an open or removed policy as approved.
 - Names match the glossary.
@@ -64,7 +64,7 @@ A behaviour that calls an AI model gets an AI call entry, below the table or in 
 | Failure | What happens when the model fails, is too slow, the server has no key for it or a usage limit is reached, and what the user sees |
 | Human decision | Where a person accepts or rejects the result before it counts |
 
-Stage 05 records each call, stage 06 lists the failures as responses, and stage 12 tests questions inside and outside the behaviour's scope.
+Stage `erd` records each call, stage `api` lists the failures as responses, and stage `qa` tests questions inside and outside the behaviour's scope.
 
 ## Output template
 

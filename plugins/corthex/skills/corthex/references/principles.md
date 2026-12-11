@@ -59,7 +59,7 @@ The user's current instruction comes first in every stage, then product rules (s
 ## Safety
 
 - Never put secrets in files, logs, records, messages, public material, summaries or printed output. Do not copy credentials, keys, cookies or browser profiles between machines or providers.
-- AI API keys belong in environment variables or deployment secret stores, not repositories, `.env`, logs or browsers; tests use fake clients (`corthex-build`, stage 11).
+- AI API keys belong in environment variables or deployment secret stores, not repositories, `.env`, logs or browsers; tests use fake clients (`corthex-build`, stage `development`).
 - Keep private learning material, customer data and unpublished work private unless the user decides otherwise.
 
 These are working rules to reduce hasty agreement and judgement bias, not technical guarantees of model behaviour.

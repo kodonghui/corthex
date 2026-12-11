@@ -20,10 +20,13 @@ REMARKS = {"push-variable-ignored": "CORTHEX_NEXUS_PUSH is ignored, since this d
            "sent-as-reply": "the stage had an open checkpoint request, so the request went as a reply on it"}
 WRITES = {"comment", "reply", "answered", "decide", "propose", "withdraw", "reflect", "record"}
 SESSION_REQUIRED = WRITES | {"claim", "release"}
-PICTURE_STAGES = ("01-domain", "05-erd", "07-sitemap")
-# 0.3.0: a comment takes any of the 13 stages, and the agent's comment or reply says what it asks of the user.
-STAGE_KEYS = ("01-domain", "02-prd", "03-user-flow", "04-functional-spec", "05-erd", "06-api", "07-sitemap",
+PICTURE_STAGES = ("domain", "erd", "wireframe")
+LEGACY_PICTURE_STAGES = ("01-domain", "05-erd", "07-sitemap")
+# Keep legacy command-line keys readable during the migration.
+LEGACY_STAGE_KEYS = ("01-domain", "02-prd", "03-user-flow", "04-functional-spec", "05-erd", "06-api", "07-sitemap",
               "08-screen-states", "09-mockup", "10-wbs", "11-development", "12-qa", "13-presentation")
+STAGE_KEYS = ("brief", "domain", "requirements", "user-flow", "wireframe", "functional-spec", "erd", "api", "integration", "wbs", "mockup", "development", "qa", "presentation")
+ALL_STAGE_KEYS = STAGE_KEYS + LEGACY_STAGE_KEYS
 ASKS = ("answer", "recommended", "checkpoint")
 TRACE = re.compile(r"[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)*-[0-9]{1,6}\Z")
 COMMIT = re.compile(r"[0-9a-f]{40}(?:[0-9a-f]{24})?\Z")
@@ -227,6 +230,23 @@ class Beside:
         return path.is_file() and not self.h.secret_path(path, self.root)
 
 
+def route_stage(stage, command, checkout, h):
+    """Use the source layout, not a guessed approval scope, when a checkout is known."""
+    if checkout is None:
+        return stage
+    layout = h.source_layout(checkout)
+    if layout is h.CURRENT_LAYOUT:
+        return h.canonical_stage(stage)
+    if layout is h.LEGACY_LAYOUT and stage in h.STAGE_KEYS:
+        old = [key for key, current in h.STAGE_ALIASES.items() if current == stage]
+        if command == "propose":
+            old = [key for key in old if key in LEGACY_PICTURE_STAGES]
+        if len(old) != 1:
+            raise CommandLine("this stage has no single equivalent in the old project; use its exact old key or migrate first")
+        return old[0]
+    return stage
+
+
 def source_path(args, project, h):
     """API-256's source_path for --source-file, checked as the stage's picture reads its files (snapshot02).
 
@@ -251,7 +271,8 @@ def source_path(args, project, h):
     stage, pictures = args.stage, h.companion("snapshot02")
     stages = project.settings.get("stages")
     entry = stages.get(stage) if isinstance(stages, dict) else None
-    source = entry.get("source") if isinstance(entry, dict) else next(row[2] for row in h.STAGES if row[0] == stage)
+    stage_rows = h.LEGACY_STAGES if stage in h.LEGACY_STAGE_KEYS else h.STAGES
+    source = entry.get("source") if isinstance(entry, dict) else next(row[2] for row in stage_rows if row[0] == stage)
     if isinstance(entry, dict) and entry.get("skip") is True:
         raise CommandLine("%s is skipped in the project's settings, so NEXUS has no picture of it" % stage)
     if not isinstance(source, str) or not source:
@@ -420,6 +441,12 @@ def transport_env(home, url, env, h):
     return dict(env, CORTHEX_NEXUS_AUTH_HEADERS=mode)
 
 
+def note_server_formats(home, url, offered, h):
+    formats = offered.get("formats") if isinstance(offered, dict) else None
+    v3 = isinstance(formats, list) and any(name in formats for name in ("corthex-hub/0.3", "corthex-hub/0.4"))
+    h.companion("records").remember_server(home, url, v3, h)
+
+
 def push_job(args, home, env, h, client_factory=None):
     """API-136 push --job: the push of a repository's push job, by the contract guide's table (SPEC-193).
 
@@ -452,7 +479,10 @@ def push_job(args, home, env, h, client_factory=None):
     except transport.AuthHeaderError:
         return outcome("push", own, {"outcome": "refused", "failure": "auth_headers must be cf-access or nexus-agent"})
     if args.dry_run:
-        snapshot = h.make_snapshot(project, h.load_status(home, own), home=home)
+        try:
+            snapshot = h.make_snapshot(project, h.load_status(home, own), home=home)
+        except ValueError as error:
+            return outcome("push", own, {"outcome": "refused", "failure": str(error)})
         h.save_snapshot(home, snapshot)
         return outcome("push", own, {"outcome": "done", "answer": {
             "bytes": len(h.dump(snapshot, compact=True).encode("utf8")), "summary": snapshot["summary"],
@@ -477,8 +507,11 @@ def push_job(args, home, env, h, client_factory=None):
     # 0.6.0: the newest format that the server lists; a commit held in an older one goes again once (API-243).
     formats = h.companion("snapshot03")
     # NEXUS v3: status builds a checkpoint's link offline from this device's record of the server.
-    h.companion("records").remember_server(home, url, formats.choose(answer) == formats.NEW, h)
-    snapshot = h.make_snapshot(project, h.load_status(home, own), home=home, schema=formats.choose(answer))
+    note_server_formats(home, url, answer, h)
+    try:
+        snapshot = h.make_snapshot(project, h.load_status(home, own), home=home, offered=answer, negotiate=True)
+    except ValueError as error:
+        return outcome("push", own, {"outcome": "refused", "failure": str(error)})
     h.save_snapshot(home, snapshot)
     current = answer.get("default_commit")
     incoming = snapshot.get("repos", {}).get(".", {}).get("default", {}).get("commit")
@@ -655,7 +688,7 @@ def comment_stage(client, lease, project, comment, read):
         lease.renew()
         shown = client.call("GET", "/api/spaces/" + project + "/comments/" + comment)
         found = shown.get("answer") if shown["outcome"] == "done" else None
-    if (not isinstance(found, dict) or found.get("stage") not in STAGE_KEYS or not isinstance(found.get("part"), str) or
+    if (not isinstance(found, dict) or found.get("stage") not in ALL_STAGE_KEYS or not isinstance(found.get("part"), str) or
             len(found["part"]) > 100 or not PART.fullmatch(found["part"])):
         return None
     return found["part"], found["stage"]
@@ -781,10 +814,12 @@ def execute(args, home, api, env=None, client_factory=None):
         return [outcome(command, "", {"outcome": "refused", "failure": "no project is listed in nexus.push"})]
     # NEXUS v3: a proposal's source path is checked against the project's checkout and settings before anything goes.
     checkout = None
-    if command == "propose" and args.source_file:
+    if command in ("comment", "propose"):
         checkout, reason = project_checkout(names[0], home, h, place)
-        if checkout is None:
+        if command == "propose" and args.source_file and checkout is None:
             raise CommandLine("--source-file needs the project's checkout on this device, to check the file's path: " + reason)
+        args = argparse.Namespace(**vars(args))
+        args.stage = route_stage(args.stage, command, checkout, h)
     request = write_request(args, names[0], home, env, h, place.url, checkout) if command in WRITES else None
     asks_checkpoint = request is not None and request[2].get("asks") == "checkpoint"
     reaches = not (command == "outbox" and not args.send)
@@ -831,7 +866,10 @@ def execute(args, home, api, env=None, client_factory=None):
             if args.dry_run:
                 if setup_failure:
                     rows.append(outcome(command, name, {"outcome": "refused", "failure": setup_failure}, remarks=remarks)); continue
-                snapshot = h.make_snapshot(project, h.load_status(home, name), home=home)
+                try:
+                    snapshot = h.make_snapshot(project, h.load_status(home, name), home=home)
+                except ValueError as error:
+                    rows.append(outcome(command, name, {"outcome": "refused", "failure": str(error)}, remarks=remarks)); continue
                 h.save_snapshot(home, snapshot)
                 answer = {"bytes": len(h.dump(snapshot, compact=True).encode("utf8")), "summary": snapshot["summary"],
                     "pictures": [{"part": p["part"], "stage": p["stage"]} for p in snapshot["pictures"]], "left_out": snapshot["left_out"],
@@ -890,20 +928,25 @@ def execute(args, home, api, env=None, client_factory=None):
                         # The server holds no such project, also after a removal: its first push waits for the user's yes.
                         value = {"outcome": "refused", "failure": FIRST_PUSH}
                     else:
-                        # 0.6.0: the newest format that the server lists; a first push has no answer to read, so 0.2.
-                        if held["outcome"] == "done":
-                            formats = h.companion("snapshot03")
-                            # NEXUS v3: status builds a checkpoint's link offline from this device's record of the server.
-                            h.companion("records").remember_server(home, place.url, formats.choose(held.get("answer")) == formats.NEW, h)
-                        snapshot =h.make_snapshot(project, h.load_status(home, name), home=home,
-                                                   schema=h.companion("snapshot03").choose(held.get("answer")))
-                        h.save_snapshot(home, snapshot)
-                        failure = commit_replacement(snapshot, held.get("answer") or {}, project, args.replace_held, h)
-                        if failure:
-                            value = {"outcome": "refused", "failure": failure}
+                        # First pushes in the current layout require an explicit 0.4 advertisement in the
+                        # project_not_found Problem Details; legacy first pushes keep their old 0.2 contract.
+                        first = held["outcome"] != "done"
+                        offered = problem if first else held.get("answer")
+                        if not first or isinstance(problem.get("formats"), list):
+                            note_server_formats(home, place.url, offered, h)
+                        try:
+                            snapshot = h.make_snapshot(project, h.load_status(home, name), home=home,
+                                                       offered=offered, negotiate=True, first=first)
+                        except ValueError as error:
+                            value = {"outcome": "refused", "failure": str(error)}
                         else:
-                            lease.renew()
-                            value = client.call("POST", "/api/snapshots", snapshot)
+                            h.save_snapshot(home, snapshot)
+                            failure = commit_replacement(snapshot, held.get("answer") or {}, project, args.replace_held, h)
+                            if failure:
+                                value = {"outcome": "refused", "failure": failure}
+                            else:
+                                lease.renew()
+                                value = client.call("POST", "/api/snapshots", snapshot)
                 elif command == "remove":
                     # 0.4.0: remove sends no removal. It reads the project's data and gives the address of its
                     # panel, where the user removes the project under their own sign-in (SPEC-115, SPEC-202).
@@ -1043,7 +1086,7 @@ def configure(top, commands, existing, h):
             parser.add_argument("entry")
         if name in ("comment", "propose"):
             parser.add_argument("--part", default="")
-            parser.add_argument("--stage", required=True, choices=STAGE_KEYS if name == "comment" else PICTURE_STAGES)
+            parser.add_argument("--stage", required=True, choices=ALL_STAGE_KEYS if name == "comment" else PICTURE_STAGES + LEGACY_PICTURE_STAGES)
             parser.add_argument("--item", action="append" if name == "propose" else "store", required=name == "propose")
             parser.add_argument("--commit")
             if name == "comment":

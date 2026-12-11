@@ -1,23 +1,23 @@
-# Stage 02 · Policy definition
+# Policy definition (`policies`)
 
-The policy definition is a stage 02 output, written after the brief, feature list (where applicable) and requirements, not another stage. Keep one living file for the whole project, even across releases and feature cycles. A policy says what the business allows, requires or determines; a requirement says what the system shall do.
+The policy definition is a stage `requirements` output, written after domain discovery, the feature list (where applicable) and requirements, not another stage. Keep one living file for the whole project, even across releases and feature cycles. A policy says what the business allows, requires or determines; a requirement says what the system shall do.
 
 | Slot | Policy definition |
 | --- | --- |
-| Inputs | Stage 01 contexts, terms, aggregate rules and hotspots; stage 0's conversation and summary; decisions (DEC); applicable laws and contracts |
-| Outputs | `policies.md`, by default `docs/02-prd/policies.md`, with one POL per rule; optional roles and permissions, business-level policy flow figures or state-transition tables, open questions and change history |
+| Inputs | Stage `domain` contexts, terms, aggregate rules and hotspots; stage 0's conversation and summary; decisions (DEC); applicable laws and contracts |
+| Outputs | `policies.md`, by default `docs/requirements/policies.md`, with one POL per rule; optional roles and permissions, business-level policy flow figures or state-transition tables, open questions and change history |
 | Human view | On a project on NEXUS, by default the stage's policy items where supported; otherwise by default a Notion database with one row per policy or a single policy page |
-| Sync | Follow stage 02's `truth`: a refreshed read-only copy when the human view is the truth; otherwise edit the file first and update the view. Keep the policy view link and refresh time in its copy |
+| Sync | Follow stage `requirements`'s `truth`: a refreshed read-only copy when the human view is the truth; otherwise edit the file first and update the view. Keep the policy view link and refresh time in its copy |
 | Human checkpoints | At scope freeze approve the active policies and each open policy's owner and decide-by date alongside the requirements; a later change to the meaning of an active policy is a feature change |
 | Trace IDs | POL-001… (kind `policy`); the project's `ids.policy` may set area prefixes such as POL-ROLE and POL-FORM and a digit count |
 
 ## Steps
 
-1. Collect candidate rules from stage 01 and the stage 0 conversation, the decisions and the applicable external sources. Read the existing policy definition before adding rules.
+1. Collect candidate rules from stage `domain` and the stage 0 conversation, the decisions and the applicable external sources. Read the existing policy definition before adding rules.
 2. Write a row per rule using the forms below. Record its scope, evidence and status. If no source answers a question, mark it open, name the owner and decide-by date and ask; never invent a rule.
 3. Check shared rules across requirements and features. Link REQ rows to the POLs they follow; later the flow's decision points, SPEC's From and TC's From name those same IDs. Usually ERD, API and screen states link through SPEC; they may name POL directly when a constraint, response or screen state expresses the rule itself.
 4. Review the checks with the domain experts and sync the file and the human view in the direction of truth. At scope freeze, promote approved proposals to active, and record the active list and the owner and decide-by date of every open policy. Do not approve an unanswered question as a rule.
-5. Keep the file current in later stages. Record a source or change as a DEC. A gap discovered later is an open POL. An approved active policy changed in meaning, removed or deferred goes through the feature-change procedure from 01, with each affected approved item answered separately. Answering an open policy for the first time is not a feature change unless it changes an approved REQ, FL or SPEC. Record the decision and set the approved rule active. Keep IDs, replacements and history.
+5. Keep the file current in later stages. Record a source or change as a DEC. A gap discovered later is an open POL. An approved active policy changed in meaning, removed or deferred goes through the feature-change procedure from the brief, with each affected approved item answered separately. Answering an open policy for the first time is not a feature change unless it changes an approved REQ, FL or SPEC. Record the decision and set the approved rule active. Keep IDs, replacements and history.
 
 ## Writing a policy
 
@@ -42,7 +42,7 @@ Approval and effective date are different facts. For teams using four statuses, 
 
 ## Optional policy flow at a glance
 
-When three or more policies chain across a life cycle, state change or time period, draw a few business-level Mermaid figures: the main life-cycle flow, the main entity's state diagram or a deadline/period line, as applicable. Skip the figures for a handful of independent rules. Name the governing POL IDs on each step or transition. No screens, buttons or API calls; those belong to 03 and 04.
+When three or more policies chain across a life cycle, state change or time period, draw a few business-level Mermaid figures: the main life-cycle flow, the main entity's state diagram or a deadline/period line, as applicable. Skip the figures for a handful of independent rules. Name the governing POL IDs on each step or transition. No screens, buttons or API calls; those belong to user flows and functional specs.
 
 Use the corthex-diagram skill's grammar, legend and checks. The rows are the source of truth; the figures show only order. Update the figures in the same change as their rows. A state diagram may replace or accompany a state-transition table; check 7 applies to it. A figure cannot define a rule or establish Used by coverage.
 
@@ -55,12 +55,12 @@ Group questions into **Decide first** (blocks the data model, first build step o
 1. Every row has ID, Policy, Context, Source, Status and Used by. No duplicate or reused IDs. The hub detects duplicate IDs, missing fields in policy rows and broken references; people check reuse against history.
 2. Each row has one decision, uses glossary terms and neither duplicates nor contradicts another rule. Exceptions name the policy they override.
 3. Numerical rules and periods have units, boundaries, reference events and time zones where applicable; state whether existing data is affected where it matters.
-4. Policy statements have no screen or implementation details. Each screen's own copy and display details belong in stage 08 screen states; shared display rules such as the form of error messages and date formats belong in the stage 09 design policy, even when 09 is skipped. Only rules carrying a business decision become POL rows.
+4. Policy statements have no screen or implementation details. Each screen's own copy and display details belong in the screen specification; shared display rules such as the form of error messages and date formats belong in the stage `mockup` design policy, even when mockup is skipped. Only rules carrying a business decision become POL rows.
 5. An active rule is named by at least one REQ or SPEC, or its Used by cell gives a reason why not. The hub warns if no REQ or SPEC names it and no reason is recorded, when Used by is still `pending:`, and if a REQ, SPEC or TC names an open or removed rule.
 6. Legal sources give the provision and check date.
 7. A roles-and-permissions table, if included, has every cell filled and agrees with its policy rows; check any state-transition table or state diagram against the same rules.
 8. Every open policy has an owner and decide-by date.
-9. At stage 12, every checkable active policy has a TC; numeric boundaries have just-before, exactly-at and just-after cases.
+9. At stage `qa`, every checkable active policy has a TC; numeric boundaries have just-before, exactly-at and just-after cases.
 10. Every POL a figure names exists and is not removed; a figure shows no rule that is not a row. The hub warns about unknown or removed POL IDs in fenced Mermaid figures; review the rule meanings manually.
 
 The hub can check structure and trace gaps; the other checks need the agent and people. Neither a clean scan nor a completed checklist is approval.
@@ -72,7 +72,7 @@ Keep the six required columns (ID, Policy, Context, Source, Status, Used by) and
 ````markdown
 # Policy definition
 
-As of 2026-01-05. Use the stage 01 glossary. Change a rule here first, record its decision and update its affected REQ, SPEC and TC.
+As of 2026-01-05. Use the stage `domain` glossary. Change a rule here first, record its decision and update its affected REQ, SPEC and TC.
 
 Source label: Scope freeze question 2 = the unresolved retention question raised at the 2026-01-05 scope freeze.
 

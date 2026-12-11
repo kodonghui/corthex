@@ -265,19 +265,19 @@ class StatusLinkTest(HubCase):
         self.known(True, "HTTPS://Nexus.Example.com")
         checkpoint, said = self.status()
         self.assertEqual(checkpoint, {"approved": "ERD passed in NEXUS", "by": "the maintainer", "nexus": CHECKPOINT,
-                                      "where": "https://nexus.example.com/p/acme-shop/orders/05-erd", "date": "2026-11-24"})
+                                      "where": "https://nexus.example.com/p/acme-shop/orders/erd", "date": "2026-11-24"})
         self.assertEqual(said, "")
 
     def test_a_project_without_parts_gets_the_underscore(self):
         self.project()
         self.known(True)
-        self.assertEqual(self.status(part=None)[0]["where"], "https://nexus.example.com/p/acme-shop/_/05-erd")
+        self.assertEqual(self.status(part=None)[0]["where"], "https://nexus.example.com/p/acme-shop/_/erd")
         self.known(False)
-        self.assertEqual(self.status(part=None)[0]["where"], "https://nexus.example.com/overview/acme-shop/_/05-erd#" + CHECKPOINT)
+        self.assertEqual(self.status(part=None)[0]["where"], "https://nexus.example.com/overview/acme-shop/_/erd#" + CHECKPOINT)
 
     def test_an_older_server_keeps_its_overview_link(self):
         self.known(False)
-        self.assertEqual(self.status()[0]["where"], "https://nexus.example.com/overview/acme-shop/orders/05-erd#" + CHECKPOINT)
+        self.assertEqual(self.status()[0]["where"], "https://nexus.example.com/overview/acme-shop/orders/erd#" + CHECKPOINT)
 
     def test_without_a_record_of_the_server_status_records_no_link_and_says_how(self):
         for other in (None, "https://other.example.com"):

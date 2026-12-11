@@ -146,7 +146,7 @@ def parse(documents, checks, h, part):
     made, statements, annotations = {}, [], {}
 
     def issue(file, line, detail):
-        row = h.check("picture-partial", "warn", file + ":" + str(line) + ": " + detail, stage="05-erd")
+        row = h.check("picture-partial", "warn", file + ":" + str(line) + ": " + detail, stage=getattr(h, "picture_stage", "05-erd"))
         if part:
             row["part"] = part
         checks.append(row)

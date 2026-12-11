@@ -1,26 +1,25 @@
 ---
 name: corthex-screen
-description: CORTHEX stages 07 to 09, screens. Use when building or changing a sitemap (SCR IDs), writing screen definitions (the screen specification) with their states (normal, loading, empty, error, permission and stale), copy and components, writing the project's design policy, or producing mockups and design tokens, including how many design candidates to make and when to fix one direction.
+description: CORTHEX wireframe and mockup stages. Use when building or changing a sitemap or wireframes (SCR IDs), writing screen definitions (the screen specification) with their states (normal, loading, empty, error, permission and stale), copy and components, writing the project's design policy, or producing mockups and design tokens, including how many design candidates to make and when to fix one direction.
 license: Apache-2.0
 metadata:
   author: kodonghui
-  version: "0.27.0"
+  version: "0.28.0"
 ---
 
 # Screens
 
-This skill covers three stages. Read the current stage reference, its required linked references and the product sources in its Inputs slot; skip unrelated procedures. Stage 09 also uses [design-tools.md](references/design-tools.md) when working in Figma or Claude Design.
+This skill covers two stages. It drafts the screen structure and specification at wireframe; completion of the specification belongs to integration. Read the current stage reference, its required linked references and the product sources in its Inputs slot; skip unrelated procedures. Stage `mockup` also uses [design-tools.md](references/design-tools.md) when working in Figma or Claude Design.
 
 | Key | Stage | Contract |
 | --- | --- | --- |
-| `07-sitemap` | Sitemap | [references/07-sitemap.md](references/07-sitemap.md) |
-| `08-screen-states` | Screen states | [references/08-screen-states.md](references/08-screen-states.md) |
-| `09-mockup` | Mockup | [references/09-mockup.md](references/09-mockup.md) |
+| `wireframe` | Wireframe | [references/wireframe.md](references/wireframe.md), [references/screen-spec.md](references/screen-spec.md) |
+| `mockup` | Mockup | [references/mockup.md](references/mockup.md) |
 
 ## How a stage runs
 
 1. **Settings.** Read the stage's entry under `stages` in `.corthex/project.json`: `human` (where people look), `source` (the text in the repository) and `truth` (`source` or `human`, the side that wins when they differ). If there is no project file, use the `corthex` skill first. If the stage has no entry yet, propose the default human view that the stage's reference file names; when the user picks another, record the choice as a decision and write the entry with a `note`. On a project on NEXUS, NEXUS shows the stage whatever `human` names: give the stage's NEXUS address whenever you show its work ([references/nexus-work.md](references/nexus-work.md)).
-2. **Inputs.** Read the inputs in the stage contract, with their trace IDs. Name any missing input and ask whether to go on without it. In a feature cycle, stages 03 to 13 read the feature's inputs and the shared sources whole (`corthex` feature cycle).
+2. **Inputs.** Read the inputs in the stage contract, with their trace IDs. Name any missing input and ask whether to go on without it. In a feature cycle, stages `user-flow` through `presentation` read the feature's inputs and the shared sources whole (`corthex` feature cycle).
 3. **Outputs.** Write the outputs to `source` with the stage's trace IDs. Never reuse or renumber an ID; mark removed items as removed.
 4. **Checks.** Run the stage's checks. Report what passed, what failed and what you could not check.
 5. **Sync.** Bring the human view and the source into line in the direction `truth` gives. When `truth` is `human`, refresh the source from the human view and do not edit the source directly. If this session cannot reach the human view through an MCP server, a connector or an API, work from a person's latest export: ask for a new export at the start and before each checkpoint, and give the date of the copy you used. With `truth: human`, hand over each change as steps a person can apply in the tool or as a file the tool can import, and report it as proposed, not as done, until a newer export shows it. With `truth: source`, a change is done once it is in the source: give the person the file or the steps for the tool, and report the tool as not yet updated until a newer export shows the change.
@@ -30,9 +29,9 @@ This skill covers three stages. Read the current stage reference, its required l
 ## Notes for these stages
 
 - Write or update the screen definition before changing a screen's code. It is the project's screen specification, whatever the project calls it: with its copy and components, not only its layout.
-- Write the design policy's baseline before the first candidate or the first built screen, and add the approved taste rules after the vote; see [design-policy.md](references/design-policy.md).
-- Before making a stage 09 mockup, read and reconcile the actual sources of stages 01–08. Keep an input/coverage record, not just a list of IDs. For an open visual direction, compare distinct methods in a blind vote, then freeze the chosen direction and tokens; follow [09-mockup.md](references/09-mockup.md).
-- Stage 09 starts from a default base, IBM Carbon's design tokens with a CORTHEX layer of rounded corners, fonts and the colours of AI proposals, stages and stickies. [scripts/tokens.py](scripts/tokens.py) copies it into the project, writes CSS from it and finds colours outside it; see Default base in [references/09-mockup.md](references/09-mockup.md).
+- Draft the design policy's baseline alongside API, after the wireframe checkpoint; approve it before integration freeze even when mockup is skipped, and add the approved taste rules after the vote; see [design-policy.md](references/design-policy.md).
+- Before making a stage `mockup` mockup, read and reconcile the actual sources from brief through integration. Keep an input/coverage record, not just a list of IDs. For an open visual direction, compare distinct methods in a blind vote, then freeze the chosen direction and tokens; follow [mockup.md](references/mockup.md).
+- Stage `mockup` starts from a default base, IBM Carbon's design tokens with a CORTHEX layer of rounded corners, fonts and the colours of AI proposals, stages and stickies. [scripts/tokens.py](scripts/tokens.py) copies it into the project, writes CSS from it and finds colours outside it; see Default base in [references/mockup.md](references/mockup.md).
 - A passing design check is not a screen review. Say which widths and states you actually looked at.
 - A capture is not a screen either. A screen definition says what each region does when used, a mockup is a link to press, and every route of the sitemap wears the same shell; say what you used by hand and what only a script opened.
 - For the craft inside a screen, use the `corthex-uxui` skill: names and numbers for parts, spacing, type and motion, and the checks on a real render (line breaks, including Korean, contrast, target size and what the screen does when used). The project's tokens and screen definitions win over its numbers.

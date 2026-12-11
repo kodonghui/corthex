@@ -4,7 +4,7 @@ Write a screen instruction in four slots: **[which screen, where] + [part name] 
 
 ## Turning feeling words into candidates [proposal]
 
-When the request uses a feeling word, show two candidates made of names and numbers, and let the person pick. In CORTHEX stage 09 follow its candidate and blind-vote procedure instead.
+When the request uses a feeling word, show two candidates made of names and numbers, and let the person pick. In CORTHEX stage `mockup` follow its candidate and blind-vote procedure instead.
 
 | Feeling word | Candidate A | Candidate B |
 | --- | --- | --- |
@@ -128,7 +128,7 @@ For web screens, start primary button height at 44 CSS px and secondary at 40 CS
 | Chip, tag | A small pill-shaped label for filters or categories | "Filter chips 'All · In progress · Done', several selectable" |
 | Switch | Turns something on or off at once | "'Email notifications' switch, applied at once with no save button" |
 
-**Eight states to decide together** for each control: default; hover (none on touch devices); pressed (`:active`, such as `scale(0.97)` over 160 ms); focus (`:focus-visible`, a 2 px outline at 3:1 against the background); disabled (with the reason in words); loading (no second submit); selected; and error (a red border and the cause). Before disabling a control, consider letting it be pressed and saying what is missing [proposal]. These are the states of a control; the states of a whole screen (normal, loading, empty, error, permission, stale) come from its screen definition, stage 08 in CORTHEX.
+**Eight states to decide together** for each control: default; hover (none on touch devices); pressed (`:active`, such as `scale(0.97)` over 160 ms); focus (`:focus-visible`, a 2 px outline at 3:1 against the background); disabled (with the reason in words); loading (no second submit); selected; and error (a red border and the cause). Before disabling a control, consider letting it be pressed and saying what is missing [proposal]. These are the states of a control; the states of a whole screen (normal, loading, empty, error, permission, stale) come from its screen definition, stage `wireframe` in CORTHEX.
 
 Unselected does not mean disabled. Keep ordinary text on unselected rows, diagram nodes and tabs at least 4.5:1 against the actual background (large text 3:1); use the selected indicator, not heavy dimming of other items, to signal selection. Check [WCAG text contrast](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html) on both states.
 
@@ -186,7 +186,7 @@ A loading state is the loaded screen with its content not yet in: when the data 
 
 - Give each placeholder the exact space of what it stands for: the same width, height and number of lines. Images get a `width` and `height`, or an `aspect-ratio`, so their space is known before they load.
 - Show a skeleton only once the data has taken about 150 ms; data that comes sooner appears at once, with no grey flash in between. The 1 s rule for spinners stays (the table above).
-- Skeletons are for the first load only. A refetch keeps the content on screen; if what is shown may now be out of date, that is the stale state (stage 08 in CORTHEX).
+- Skeletons are for the first load only. A refetch keeps the content on screen; if what is shown may now be out of date, that is the stale state (stage `wireframe` in CORTHEX).
 - Draw the shapes from samples of typical length in the screen's language. Korean breaks lines at different points from English, so a skeleton drawn from English samples has the wrong number of lines.
 - If skeletons shimmer, they all shimmer together, in one phase. The swap from skeleton to content is a crossfade within the 300 ms cap ([motion-values.md](motion-values.md) section 3). Under reduced motion, skeletons hold still and the crossfade stays.
 - Mark the loading region `aria-busy="true"` until its content is in, hide the skeleton from screen readers (`aria-hidden="true"`), and give the region a label that says what is loading, such as "Loading profile". Move focus to the content only when the person was waiting for it [proposal].

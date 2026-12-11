@@ -107,7 +107,7 @@ def auth_headers(env, configured=None, known=None):
 
 
 class Client:
-    def __init__(self, base, env, version="0.8.1", timeout=30, publisher=None):
+    def __init__(self, base, env, version="0.9.0", timeout=30, publisher=None):
         parsed = urllib.parse.urlsplit(base)
         local = parsed.hostname in ("localhost", "127.0.0.1", "::1")
         if (parsed.scheme not in ("https", "http") or not parsed.hostname or

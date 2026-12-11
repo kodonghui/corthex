@@ -4,14 +4,14 @@ description: "Use when designing or reworking web/app screens, dashboards, landi
 license: Apache-2.0
 metadata:
   author: kodonghui
-  version: "0.27.0"
+  version: "0.28.0"
 ---
 
 # Screens and UI motion
 
 Turn feeling words, such as "clean" or "make it pop", into the **names and numbers** of parts and motions, build from them, and **measure** before you show anything. The skill works on its own. Inside a CORTHEX project it serves the screen stages (08 screen states, 09 mockup) and the screen implementation and checks of an approved presentation (13).
 
-- The project's own design contract comes first: its design tokens (stage 09, by default `design/base.tokens.json` over IBM Carbon's tokens with the CORTHEX layer, from the `corthex-screen` skill), its screen definitions (stage 08) or a `DESIGN.md`. Their values win over the numbers in this skill.
+- The project's own design contract comes first: its design tokens (stage `mockup`, by default `design/base.tokens.json` over IBM Carbon's tokens with the CORTHEX layer, from the `corthex-screen` skill), its screen definitions (stage `wireframe`) or a `DESIGN.md`. Their values win over the numbers in this skill.
 - `[default]` marks a value this skill chose where sources disagree ([sources.md](references/sources.md)). `[proposal]` marks a rule of thumb with no source behind it; treat it as a starting point. When the person asking sets a value, use theirs.
 - A small edit, such as one colour or one gap, does not go through every step below. Use the terms and checks it needs.
 
@@ -28,12 +28,12 @@ Turn feeling words, such as "clean" or "make it pop", into the **names and numbe
 
 ### 1. Purpose
 
-- For a CORTHEX project presentation, follow stage 13 in `corthex-present`: use its script, linked scene review document and five-column scene table and obtain its checkpoint approval before making assets or building or rendering the deck. Stage 13 owns the presentation story, slide content, path and rehearsal; route timed media and MP4 requests to `corthex-video`. This skill adds craft and checks, not a replacement for the stage.
+- For a CORTHEX project presentation, follow stage `presentation` in `corthex-present`: use its script, linked scene review document and five-column scene table and obtain its checkpoint approval before making assets or building or rendering the deck. Stage `presentation` owns the presentation story, slide content, path and rehearsal; route timed media and MP4 requests to `corthex-video`. This skill adds craft and checks, not a replacement for the stage.
 
 - For a moving presentation screen, write the project-designated scene review document first: whole storyboard overview table (section number, title, intended content, duration), then each section in the order title → one-line narration → screen, with motion (what moves, where and how during the line) and durations, and sources or bases for numbers. Agree on this document before generating assets, building a moving screen or rendering even a preview. Timed video or MP4 needs the ordered cuts and their durations, the user's personal agreement and the separate production gates in `corthex-video`; route that work there, not to UX/UI. A routine small UI motion edit follows the screen procedure, not video production.
 - For a presentation, screens come before the final lines and the voice, not before the agreed scene review document. When a deck's screens pass the checks below, hand them back to `corthex-present` for its per-screen line check with a review sheet: one row per screen or beat with its SCENE ID, final capture, its line from the scene review document and what changes on screen while the line plays. This skill does not make narration audio.
 - Write the purpose in one sentence: "[who] looks at this screen [where] to [do what]".
-- Agree what each new slide or screen contains before making it. Where direction is open, offer two or three distinct directions; in stage 09 follow its candidate procedure (three by default, two when narrow, at most three). Do not reopen an approved direction. Show each direction rendered on the same content at actual size, not only described, and record which one the user picked in their words.
+- Agree what each new slide or screen contains before making it. Where direction is open, offer two or three distinct directions; in stage `mockup` follow its candidate procedure (three by default, two when narrow, at most three). Do not reopen an approved direction. Show each direction rendered on the same content at actual size, not only described, and record which one the user picked in their words.
 - What to build comes from the request and the project's documents: requirements, user flows, screen definitions. Never add a feature, a screen or copy because a reference has it.
 - Ask what you do not know in one go. The devices, the widths to check, the real copy and data. Without an answer, go on with the defaults below and say in the report which defaults you used.
 
@@ -42,7 +42,7 @@ Turn feeling words, such as "clean" or "make it pop", into the **names and numbe
 - References decide **how** to make something, never **what**. Take structural principles, such as grouping, order, proportions and timing/curves of motion, not their exact colours or layout. Never put their captures, copy, logos or numbers into the result.
 - Settle the likeness first: 30, 50, 70 or 85%. Ask when the request does not say; without an answer, 50% `[default]`. "Not too different" starts at 70%.
 - Ask for colours and fonts as values. Naming only what to avoid, such as "not a dark background", moves the result to the next most common answer.
-- When a new visual direction is needed, explore one idea along each of five paths: the product's material world, emotion, audience, the common answer turned around, and an unfamiliar format. Narrow these ideas before rendering the two or three candidates; for CORTHEX stage 09 follow its distinct-method blind comparison and token freeze. When a colour or font is what anyone would guess from the field's name alone, write why this product needs it.
+- When a new visual direction is needed, explore one idea along each of five paths: the product's material world, emotion, audience, the common answer turned around, and an unfamiliar format. Narrow these ideas before rendering the two or three candidates; for CORTHEX stage `mockup` follow its distinct-method blind comparison and token freeze. When a colour or font is what anyone would guess from the field's name alone, write why this product needs it.
 
 ### 3. Name it
 
@@ -51,7 +51,7 @@ Rewrite the request in the form below and build from that sentence. When the dir
 - Screen: **[which screen, where] + [part name] + [content] + [numbers and states]**. See [ui-terms.md](references/ui-terms.md).
 - Motion: **[on what] + [motion name] + [time in milliseconds] + [curve values and order]**. See [motion-terms.md](references/motion-terms.md), with the numbers in [motion-values.md](references/motion-values.md).
 - Write curves as `cubic-bezier` values, not names. "ease-out" is a different curve in different tools.
-- Turn a feeling word into alternatives made of names and numbers, and compare them (the tables at the top of ui-terms.md and motion-terms.md); in stage 09 use its candidate procedure.
+- Turn a feeling word into alternatives made of names and numbers, and compare them (the tables at the top of ui-terms.md and motion-terms.md); in stage `mockup` use its candidate procedure.
 
 ### 4. Build
 
