@@ -1,6 +1,6 @@
 # Front-end contract handoff
 
-Before coding screens, resolve sources through stage settings, part, feature, aliases and custom IDs. Read approved items, refresh exports by truth direction, and read shared feature-cycle sources whole. Record location, checkpoint and revision or dated export. Reconcile mockup coverage; mockups are not contracts.
+Resolve stage sources, part, feature, aliases and custom IDs. Read approved items and whole shared feature sources; refresh exports by truth. Record location, checkpoint and revision/export date. Reconcile mockup coverage; mockups are not contracts.
 
 | Read | Compare and test before accepting implementation |
 | --- | --- |
@@ -14,9 +14,9 @@ Before coding screens, resolve sources through stage settings, part, feature, al
 | `erd` · TBL / `api` · API | Storage type, length, range, precision, nullability, enum, relation/default versus client property paths, examples, validation, permissions and errors. No storage-only data in client |
 | `integration` | Frozen pack, completed screen specification (states, components, copy, widths/presses) and linked test drafts |
 | `wbs` · TASK | Approved scope, dependencies, ownership/waves and done conditions; each screen task depends on its own approved mockup |
-| `mockup` · approved design | Exact pressable revision, frozen tokens/modes, shared frame and design policy. If skipped, the integration-approved baseline and completed screens govern |
+| `mockup` · approved design | Exact pressable revision, frozen tokens/modes, shared frame and design policy. If skipped, use the tokens and component list of the design policy's baseline and completed screens (the integration-approved baseline). Use `tokens.py init` only when the approved baseline names the CORTHEX default and the base is uninitialized; never replace approved tokens |
 
-Derive expectations from sources first. Explain skips/inapplicability. Name affected work for missing, stale, conflicting or unapproved inputs; ask before proceeding without them. Never resolve disagreements silently in code, substitute unapproved mockups/captures or mistake permission for approval. Follow owning-stage updates/checkpoints. Re-read changes; withdrawn checkpoints stop dependent work.
+Derive expectations from sources. Explain skips/inapplicability. Identify work affected by missing, stale, conflicting or unapproved inputs; ask before proceeding. Never silently resolve disagreements in code, use unapproved mockups/captures or treat permission as approval. Follow owning-stage updates/checkpoints; reread changes, stop on withdrawal.
 
 ## Checks
 
@@ -27,7 +27,7 @@ Derive expectations from sources first. Explain skips/inapplicability. Name affe
 
 ## Front-end PR evidence
 
-Add a short source/revision inventory and per-item rows alongside the normal TASK and SPEC links. Illustrative excerpt:
+With TASK/SPEC links, add a source/revision inventory and per-item evidence:
 
 | Source / revision | Expected item | Evidence on PR commit | Outcome |
 | --- | --- | --- | --- |
@@ -35,4 +35,4 @@ Add a short source/revision inventory and per-item rows alongside the normal TAS
 | Approved API + screen, commit A | API-002#403 leads to SCR-002#permission, no change to order | Mock test and real staging request, state and data assertions | pass |
 | Approved mockup, export B / token commit A | Detail route (SCR-002) shares shell and matches approved mode, typography and layout | Render comparison, plan and token check | not run: preview unavailable |
 
-Link the actual mockup artifact (or the documented skip and approved baseline), resolver, coverage report, deviation decisions and remaining checks. Visual measurements or generic server tests cannot cover missing rows. Backend-only tasks mark extra front-end inputs inapplicable, not screen coverage.
+Link the actual mockup artifact (or the documented skip and approved baseline), resolver, coverage report, deviation decisions and remaining checks. Visual measurements and generic server tests cannot fill missing rows. Backend-only tasks mark extra front-end inputs inapplicable, not screen coverage.

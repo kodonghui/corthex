@@ -11,7 +11,7 @@
 
 The screen definitions are the project's screen specification: a project that names its steps differently, such as a storyboard or a screen design document, still keeps one definition per screen with everything listed in Outputs. At wireframe draft the purpose, regions, components, actions, states, data needs and copy. In the Data Source, Action result/failure and From responses columns mark SPEC/API links and exact property paths still unknown as pending integration. Do not invent them. At integration, once API and the baseline are approved, complete those cells, the response-to-state mapping and error copy, using the same case names as the final functional spec tables rather than a separate cross-contract table; reconcile every changed frame and get the integration checkpoint.
 
-Keep screen-wide display rules such as error-message wording and date formats in the project's design policy ([design-policy.md](design-policy.md)), and each screen's own copy here. Only rules carrying a business decision belong in the stage `requirements` policy definition (POL).
+Keep screen-wide display rules such as the form of error messages and date formats in the project's design policy ([design-policy.md](design-policy.md)), and each screen's own copy here. Only rules carrying a business decision belong in the stage `requirements` policy definition (POL).
 
 ## States
 
