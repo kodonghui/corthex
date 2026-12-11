@@ -939,6 +939,49 @@ class DefaultHumanViewTest(unittest.TestCase):
         self.assertIn("write both fields", sync)
         self.assertIn("compare both with the file", sync)
 
+    def test_crud_and_ownership_templates_keep_their_columns_and_example_dependency(self):
+        spec = section(self.reference("04-functional-spec"), "## Output template")
+        wbs = section(self.reference("10-wbs"), "## Output template")
+        for template, columns in (
+            (spec, ["ID", "Behaviour", "From", "Preconditions", "Main behaviour", "Data",
+                    "Exceptions", "Acceptance criteria", "Status"]),
+            (wbs, ["ID", "Task", "From", "Touches", "Owns", "Depends on", "Wave", "Owner",
+                   "Estimate", "Done when"]),
+        ):
+            with self.subTest(columns=columns):
+                header = next(line for line in template.splitlines() if line.startswith("|"))
+                self.assertEqual([cell.strip() for cell in header.strip("|").split("|")], columns)
+                for row in table(template):
+                    self.assertEqual(len(row), len(columns))
+        pack, task = table(wbs)
+        self.assertEqual((pack[5], pack[6]), ("none", "0"))
+        self.assertIn("migrations/", pack[4])
+        self.assertNotIn("TBL-001", pack[4])
+        self.assertEqual((task[5], task[6]), (pack[0], "1"))
+        self.assertIn("TBL-001", task[4])
+
+    def test_crud_and_wave_checks_allow_the_intended_exceptions(self):
+        spec = section(self.reference("04-functional-spec"), "## Checks")
+        self.assertIn("creating behaviour or a recorded source of its rows", spec)
+        self.assertIn("keep distinct creators when their rules, roles or tests differ", spec)
+        self.assertIn("An entity that nothing updates or deletes has its reason written", spec)
+        erd = section(self.reference("05-erd"), "## Checks")
+        self.assertIn("creating SPEC row or a recorded row source", erd)
+        self.assertIn("seed migration, system job or external integration", erd)
+        api = section(self.reference("06-api"), "## Checks")
+        self.assertIn("state field governed by transition rules directly", api)
+        wbs = self.reference("10-wbs")
+        steps = section(wbs, "## Steps")
+        self.assertIn("`none` when it owns neither", steps)
+        self.assertIn("its callers list the table in `Touches` only and depend on the owner task", steps)
+        checks = section(wbs, "## Checks")
+        self.assertIn("No two parallel tasks in a wave depend on each other or own the same table or file", checks)
+        self.assertIn("The contract pack may follow dependency order", checks)
+        self.assertIn("integration task that depends on its work and is not counted in the parallel width", checks)
+        qa = section(self.reference("12-qa"), "## Steps")
+        self.assertIn("life-cycle case using only its specified behaviours", qa)
+        self.assertIn("an update or delete ruled out by the spec is not offered or is refused", qa)
+
     def test_each_mcp_server_is_added_one_way(self):
         added = {}
         for path in sorted(SKILLS.glob("*/**/*.md")):

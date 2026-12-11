@@ -22,7 +22,7 @@
 
 - Every data need in the spec maps to a table and a column.
 - Every table has a primary key and a TBL ID, and no table is unused.
-- Every table has a SPEC row that creates its rows and one that reads them. For a table whose rows nothing updates or deletes, the functional spec gives the reason.
+- Every table has a creating SPEC row or a recorded row source, such as a seed migration, system job or external integration, and a SPEC row that reads its rows. For a table whose rows nothing updates or deletes, the functional spec gives the reason.
 - The migrations rebuild the schema from an empty database.
 - The repository and the ERD tool's latest export agree, or their differences are listed with the export's date.
 
