@@ -5,6 +5,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from test_hub import HubCase, NOW, hub, output_blocks
+import test_hub
 from test_hub02 import GitSourcesFixture
 from test_hub03 import SourcesFixture, FLOW, SCREEN, PAGE, OLD, NEW, DRAWN, SAME, CREATED
 from test_hub_revision import RevisionCase, TOKEN, problem
@@ -233,6 +234,29 @@ class CurrentSourcesTest(GitSourcesFixture):
             hub.companion("records").write(project, self.home, SimpleNamespace(**args), vars(hub), NOW)
         self.assertEqual(path.read_bytes(), original)
 
+    def test_routing_uses_committed_records_and_reports_incompatible_device_status(self):
+        # Without a configured stage or any unambiguous source path, the
+        # fetched records still establish the scope. Do not map wireframe to
+        # either of the two old approvals.
+        self.project()
+        self.update_records()
+        path = hub.status_path(self.home, "acme-shop")
+        self.write(path, {"project": "acme-shop", "stages": {
+            "07-sitemap": {"state": "done", "checkpoint": "Old device approval"}}})
+        project, _ = hub.open_project(self.repo)
+        route = hub.companion("commands").route_stage
+        h = SimpleNamespace(**vars(hub))
+        self.assertEqual(route("05-erd", "propose", project, self.home, h), "erd")
+        self.assertEqual(route("wireframe", "comment", project, self.home, h), "wireframe")
+        snapshot = self.snapshot()
+        self.assertEqual(snapshot["stages"]["wireframe"]["checkpoints"], [self.cp1, self.cp2])
+        self.assertTrue(any("other layout" in c["message"] for c in self.found(snapshot, "records-invalid")))
+
+        self.record["stages"]["08-screen-states"] = {"state": "done"}
+        self.update_records()
+        with self.assertRaisesRegex(ValueError, "old and new stage layouts differ"):
+            route("wireframe", "comment", project, self.home, h)
+
     def test_no_downgrade(self):
         project, _ = hub.open_project(self.repo)
         for schema in (OLD, NEW):
@@ -273,6 +297,23 @@ class LegacyDeviceStatusTest(HubCase):
             hub.record_status(self.home, "acme-shop", "wireframe", "in_progress")
         self.assertEqual(path.read_bytes(), before)
 
+    def test_route_uses_device_status_and_legacy_fallback_without_guessing(self):
+        self.project()
+        route = hub.companion("commands").route_stage
+        command_line = hub.companion("commands").CommandLine
+        h = SimpleNamespace(**vars(hub))
+        project, _ = hub.open_project(self.repo)
+        self.assertEqual(route("erd", "comment", project, self.home, h), "05-erd")
+        with self.assertRaisesRegex(command_line, "no single equivalent"):
+            route("wireframe", "comment", project, self.home, h)
+        with self.assertRaisesRegex(command_line, "no single equivalent"):
+            route("service-flow", "comment", project, self.home, h)
+        self.write(hub.status_path(self.home, "acme-shop"), {"project": "acme-shop", "stages": {
+            "service-flow": {"state": "in_progress"}}})
+        self.assertEqual(route("05-erd", "comment", project, self.home, h), "erd")
+        self.assertEqual(route("service-flow", "comment", project, self.home, h), "service-flow")
+        self.assertEqual(route("05-erd", "comment", None, self.home, h), "05-erd")
+
     def test_duplicate_status_keys_are_not_silently_reset(self):
         path = hub.status_path(self.home, "acme-shop")
         self.write(path, '{"project":"acme-shop","stages":{"07-sitemap":{},"07-sitemap":{}}}')
@@ -280,6 +321,41 @@ class LegacyDeviceStatusTest(HubCase):
         with self.assertRaisesRegex(ValueError, "device status file is invalid"):
             hub.record_status(self.home, "acme-shop", "wireframe", "in_progress")
         self.assertEqual(path.read_bytes(), before)
+
+
+class MultiProjectRefreshTest(HubCase):
+    run_hub = test_hub.CommandLineTest.run_hub
+
+    def test_failed_refresh_is_isolated_and_preserves_saved_snapshot(self):
+        self.project()
+        self.register()
+        old = self.snapshot()
+        saved = hub.save_snapshot(self.home, old)
+        before = saved.read_bytes()
+        blog = self.base / "work" / "blog"
+        self.write(blog / ".corthex/project.json", {"name": "blog"})
+        self.write(self.home / ".corthex/projects.json", {"projects": [
+            {"name": "acme-shop", "path": str(self.repo)}, {"name": "blog", "path": str(blog)}]})
+        self.project(stages={"07-sitemap": {}, "wireframe": {}})
+        path, snapshots, notes = hub.build_hub(self.home, now=NOW)
+        data = test_hub.PageTest.page_data(self, path.read_text(encoding="utf8"))
+        self.assertEqual([s["project"]["name"] for s in snapshots], ["blog"])
+        self.assertEqual(data["missing"], [{"name": "acme-shop", "reason": "refresh failed"}])
+        self.assertEqual(notes, ["acme-shop: " + hub.MIXED_LAYOUT])
+        self.assertEqual(saved.read_bytes(), before)
+        for extra in ((), ("--json",)):
+            with self.subTest(extra=extra):
+                code, out, err = self.run_hub("snapshot", "acme-shop", "blog", *extra)
+                self.assertEqual(code, 1)
+                if extra:
+                    rows = [json.loads(line) for line in out.splitlines()]
+                    self.assertEqual([(r["project"], r["outcome"]) for r in rows],
+                                     [("acme-shop", "failed"), ("blog", "done")])
+                    self.assertEqual(rows[0]["failure"], hub.MIXED_LAYOUT)
+                else:
+                    self.assertIn("acme-shop: " + hub.MIXED_LAYOUT, err)
+                    self.assertIn("blog:", out)
+                self.assertEqual(saved.read_bytes(), before)
 
 
 class Push04Test(RevisionCase):
