@@ -49,7 +49,7 @@ Which files are sent, and the mockup page that stage 09's `page` setting names, 
 
 ## Snapshot `corthex-hub/0.4`
 
-0.4 is the current layout, not a lossy conversion of 0.2/0.3. The `stages` object holds all fourteen keys in this order: `brief`, `domain`, `requirements`, `user-flow`, `wireframe`, `functional-spec`, `erd`, `api`, `integration`, `wbs`, `mockup`, `development`, `qa`, `presentation`. Each stage has numeric `order` (1–14). Every structured stage reference in an item, check, picture or omission uses those keys. The existing state, item, check, ID and repository shapes and 0.3 limits remain.
+0.4 is the current layout, not a lossy conversion of 0.2/0.3. The `stages` object holds all fifteen keys in this order: `brief`, `domain`, `requirements`, `user-flow`, `service-flow`, `wireframe`, `functional-spec`, `erd`, `api`, `integration`, `wbs`, `mockup`, `development`, `qa`, `presentation`. Each stage has numeric `order` (1–15). Every structured stage reference in an item, check, picture or omission uses those keys. The existing state, item, check, ID and repository shapes and 0.3 limits remain.
 
 | Addition or change | Meaning |
 | --- | --- |
@@ -58,9 +58,9 @@ Which files are sent, and the mockup page that stage 09's `page` setting names, 
 | `stages.wireframe.screen_source` | Separate source metadata: `source_state`, optional `source`, `repo`, `default_source`, `files`, `read`, `skipped`, `items` (number of screen definitions). The stage counts unique SCR IDs |
 | `stages.<stage>.order` | Display order, irrespective of object property order |
 | `checkpoints[].legacy` | Optional original legacy key; must map to this stage. Keep approval, role, date, NEXUS ID and link. Applies also to part records |
-| `pictures` | Unkeyed interpreted `domain`, `erd`, `wireframe`; keyed whole text of `user-flow`, `wireframe`, `integration`, `mockup` (see reading.md) |
+| `pictures` | Unkeyed interpreted `domain`, `erd`, `wireframe`; keyed whole text of `user-flow` (including map.md), `service-flow`, `wireframe`, `integration`, `mockup` (see reading.md) |
 
-A wireframe record whose only approvals have legacy keys counts as done only when both `07-sitemap` and `08-screen-states` have evidence; otherwise it stays in progress with a warning. A new pass on the whole wireframe is sufficient. The old PRD approval maps only to requirements, never to brief; integration has no old approval. The alias table is the core stage contract.
+A wireframe record whose only approvals have legacy keys counts as done only when both `07-sitemap` and `08-screen-states` have evidence; otherwise it stays in progress with a warning. A new pass on the whole wireframe is sufficient. The old PRD approval maps only to requirements, never to brief; service-flow and integration have no old approval. The alias table is the core stage contract.
 
 An old-key project still produces precisely the older table, paths, approvals and 0.2/0.3 data. Its project and records are not automatically migrated. A new registration uses current keys explicitly. The layout is identified from stage settings and repository records (or device status when there are none), then distinct default source paths if unconfigured; ambiguous unversioned projects without such evidence stay old. Conflicting old/new layouts are refused with a migration diagnostic. No key or approval is silently discarded to fit another format.
 
@@ -171,7 +171,7 @@ Use `hub.py status` to change it. The file is kept on the machine; it is not par
 { "schema": "corthex-hub-page/0.3", "generated_at": "…", "lang": "en", "origin": "local", "projects": [], "missing": [] }
 ```
 
-`projects` holds the snapshots, old (13 stages in their original order) or current (14 stages with numeric order). The template also reads page/0.2 for old server pages. `lang` is `ko` when the profile's `language` starts with `ko`, otherwise `en`. A NEXUS server serves the same page with `origin` set to `server`. The page loads nothing from the network: its Content Security Policy allows no requests, and it shows text only as text.
+`projects` holds the snapshots, old (13 stages in their original order) or current (15 stages with numeric order). The template also reads page/0.2 for old server pages. `lang` is `ko` when the profile's `language` starts with `ko`, otherwise `en`. A NEXUS server serves the same page with `origin` set to `server`. The page loads nothing from the network: its Content Security Policy allows no requests, and it shows text only as text.
 
 ## NEXUS push
 

@@ -13,7 +13,7 @@
 - These files are read: `.md`, `.markdown`, `.mdx`, `.yaml`, `.yml`, `.json`, `.sql`, `.csv`, `.tsv`, `.txt`, `.mmd`, `.mermaid`, `.feature`, `.rst` and `.adoc`. Other files are only counted.
 - These are skipped: hidden files and folders, `node_modules`, `__pycache__` and `venv`, files over 1 MB, files after the first 400 of a stage, files whose names look like secrets or that sit in a folder whose name does (such as `secrets.yaml`, `api-key.txt`, `*.pem` or anything under `credentials/`), also when a link leads to them, and links that lead outside the repository. The stage's `files-skipped` note says how many and why.
 
-Old-key projects preserve the 13-stage layout and its defaults. New projects use the 14-key layout; neither reader rewrites a configuration or approval.
+Old-key projects preserve the 13-stage layout and its defaults. New projects use the 15-key layout; neither reader rewrites a configuration or approval.
 
 ## Trace IDs
 
@@ -139,6 +139,6 @@ A file over 1 MiB is left out, named in `left_out` with `why: size` and counted 
 
 ## Picture sources in 0.4
 
-The interpreted domain, ERD and sitemap drawings use the keys `domain`, `erd` and `wireframe`. The keyed text sources are `user-flow` (flow definitions), `wireframe` (Markdown screen definitions from `screens` and HTML wireframe pages there), `integration` (Markdown documents), and `mockup` (HTML pages from `page`). The unkeyed sitemap drawing and keyed text files of wireframe are distinct pictures. Text is selected from the fetched default commit using the same bounds, translation and redaction rules as 0.3. The scan's screen definition is still a reference to the existing SCR ID, not a second ID. Brief contributes a source path and recorded state, not a whole-text picture.
+The interpreted domain, ERD and sitemap drawings use the keys `domain`, `erd` and `wireframe`. The keyed text sources are `user-flow` (flow definitions and a `map.md` overall map, including part folders), `service-flow` (Markdown flows that reference FL/REQ/POL without defining new IDs), `wireframe` (Markdown screen definitions from `screens` and HTML wireframe pages there), `integration` (Markdown documents), and `mockup` (HTML pages from `page`). The unkeyed sitemap drawing and keyed text files of wireframe are distinct pictures. Text is selected from the fetched default commit using the same bounds, translation and redaction rules as 0.3. The scan's screen definition is still a reference to the existing SCR ID, not a second ID. Brief contributes a source path and recorded state, not a whole-text picture.
 
 See [snapshot.md](snapshot.md#snapshot-corthex-hub04) for negotiation, ordering and approval provenance.

@@ -60,6 +60,7 @@ STAGES = (
     ("domain", "Domain discovery", "docs/domain/", ("context", "term"), True),
     ("requirements", "Requirements and policies", "docs/requirements/requirements.md", ("requirement", "policy"), True),
     ("user-flow", "User flow", "docs/user-flow/", ("flow",), True),
+    ("service-flow", "Service flow", "docs/service-flow/", (), True),
     ("wireframe", "Wireframe", "docs/screens/sitemap.yaml", ("screen",), True),
     ("functional-spec", "Functional spec", "docs/spec/spec.md", ("spec",), True),
     ("erd", "ERD", "db/schema.sql", ("table",), True),

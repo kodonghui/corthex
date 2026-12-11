@@ -1,4 +1,4 @@
-"""CORTHEX snapshot 0.4: the fourteen current stage keys and separate wireframe sources.
+"""CORTHEX snapshot 0.4: the fifteen current stage keys and separate wireframe sources.
 
 Never convert a new layout to an older wire format: the approval scopes differ.
 The text transport, limits, sanitization and immutable Git-object reader are
@@ -7,7 +7,7 @@ shared with snapshot03. Only the stage keys and source selection change.
 
 NEW = "corthex-hub/0.4"
 PICTURE_STAGES = ("domain", "erd", "wireframe")
-TEXT_STAGES = ("user-flow", "wireframe", "integration", "mockup")
+TEXT_STAGES = ("user-flow", "service-flow", "wireframe", "integration", "mockup")
 UPGRADE = "new-key projects require corthex-hub/0.4; upgrade NEXUS first (nothing sent)"
 
 

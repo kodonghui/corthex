@@ -1,6 +1,6 @@
 # Stage contract
 
-Every CORTHEX stage fills the same six slots. The slots make each stage's work traceable to the stage before it, and they separate what people look at from what the AI reads and writes.
+Six shared slots distinguish human views from text sources and trace work to earlier stages.
 
 | Slot | Meaning |
 | --- | --- |
@@ -11,7 +11,7 @@ Every CORTHEX stage fills the same six slots. The slots make each stage's work t
 | Human checkpoints | Approval by the user, or the delegate that the user named for the stage, before downstream use; first ask separately about each approved item dropped or changed |
 | Trace IDs | IDs this stage creates and passes on |
 
-The human view can change from team to team, but the text source stays in one place in the repository, joined to tools through MCP servers or exports.
+Teams choose human views; each text source stays in one repository location, connected through MCP or exports.
 
 Record stage and workflow boundaries as they occur, by the [event dictionary](stage-contract-events.md).
 
@@ -25,24 +25,25 @@ Numbers are display order, never keys. Stage 0 and records (`record`, DEC) have 
 | 2 | `domain` | Domain discovery | `corthex-discover` | CTX, TERM | `docs/domain/` |
 | 3 | `requirements` | Requirements and policies | `corthex-define` | REQ, POL | `docs/requirements/requirements.md`; `docs/requirements/policies.md` |
 | 4 | `user-flow` | User flow | `corthex-define` | FL | `docs/user-flow/` |
-| 5 | `wireframe` | Wireframe | `corthex-screen` | SCR, screen states under SCR | `docs/screens/sitemap.yaml`; `docs/screens/` (`screens`) |
-| 6 | `functional-spec` | Functional spec | `corthex-define` | SPEC | `docs/spec/spec.md` |
-| 7 | `erd` | ERD | `corthex-contract` | TBL | `db/schema.sql` |
-| 8 | `api` | API | `corthex-contract` | API | `api/openapi.yaml` |
-| 9 | `integration` | Integration | `corthex-define` | none; links existing IDs | `docs/integration/integration.md` |
-| 10 | `wbs` | WBS | `corthex-build` | TASK | `docs/wbs/wbs.md` |
-| 11 | `mockup` | Mockup | `corthex-screen` | design tokens | `design/base.tokens.json` |
-| 12 | `development` | Development | `corthex-build` | none; links TASK and SPEC | the code and its tests |
-| 13 | `qa` | QA | `corthex-build` | TC, BUG | `docs/qa/` |
-| 14 | `presentation` | Presentation | `corthex-present` | SCENE | `docs/presentation/script.md` |
+| 5 | `service-flow` | Service flow | `corthex-define` | none; links existing IDs | `docs/service-flow/` |
+| 6 | `wireframe` | Wireframe | `corthex-screen` | SCR, screen states under SCR | `docs/screens/sitemap.yaml`; `docs/screens/` (`screens`) |
+| 7 | `functional-spec` | Functional spec | `corthex-define` | SPEC | `docs/spec/spec.md` |
+| 8 | `erd` | ERD | `corthex-contract` | TBL | `db/schema.sql` |
+| 9 | `api` | API | `corthex-contract` | API | `api/openapi.yaml` |
+| 10 | `integration` | Integration | `corthex-define` | none; links existing IDs | `docs/integration/integration.md` |
+| 11 | `wbs` | WBS | `corthex-build` | TASK | `docs/wbs/wbs.md` |
+| 12 | `mockup` | Mockup | `corthex-screen` | design tokens | `design/base.tokens.json` |
+| 13 | `development` | Development | `corthex-build` | none; links TASK and SPEC | the code and its tests |
+| 14 | `qa` | QA | `corthex-build` | TC, BUG | `docs/qa/` |
+| 15 | `presentation` | Presentation | `corthex-present` | SCENE | `docs/presentation/script.md` |
 
 In a `feature` cycle, stage 0, `brief`, `domain` and `requirements` run once; `user-flow` through `presentation` run per feature, which is no feature change while it changes no approved item ([feature-cycle.md](feature-cycle.md)). Policies stay project-wide; design and coverage evidence introduce no ID kind.
 
 ### Overlapping stages
 
 - After wireframe approval, draft the design policy baseline alongside API; the `mockup` owner approves before integration freeze, even if mockup is skipped.
-- Integration freezes the SPEC–TBL–API–SCR links, CRUD matrix, write ownership, completed screens, contract pack and QA drafts. After integration and WBS approval, backend and mockup overlap. Shell work uses approved baseline tokens/components; screen work waits for its mockup pass, or uses the integration-approved screens/baseline when mockup is explicitly skipped. Mark unapproved inputs, reconcile a difference table at approval and retest.
-- After the fork, update spec/API → integration links → screen specification → mock responses → affected design policy/tokens → test drafts → both tracks → DEC. Renew approvals ([changes.md](changes.md)).
+- Integration freezes the final functional spec case tables, CRUD matrix, write ownership, completed screens, contract pack and QA drafts. After integration and WBS approval, backend and mockup overlap. Shell work uses approved baseline tokens/components; screen work waits for its mockup pass, or uses the integration-approved screens/baseline when mockup is explicitly skipped. Mark unapproved inputs, reconcile a difference table at approval and retest.
+- After the fork, update the owning SPEC/API/screen sources → final functional spec case tables → mock responses → affected design policy/tokens → test drafts → both tracks → DEC. Renew approvals ([changes.md](changes.md)).
 - Record variant order, equivalent outputs and skip decisions; never silently omit outputs or checkpoints.
 
 ### Legacy stage aliases
@@ -65,7 +66,7 @@ Keep an unmigrated project's old 13-stage layout, paths and approvals. Aliases r
 | `12-qa` | `qa` |
 | `13-presentation` | `presentation` |
 
-No old pass implies brief or integration approval. Wireframe needs both old passes; keep original evidence (`legacy`) and surface conflicts. Before new-key writes, use explicit migration ([project.md](project.md)).
+No old pass implies brief, service-flow or integration approval. Wireframe needs both old passes; keep original evidence (`legacy`) and surface conflicts. Before new-key writes, use explicit migration ([project.md](project.md)).
 
 ## Trace IDs
 
@@ -105,9 +106,9 @@ After a stage's checkpoint, a feature change goes through every stage again from
 
 At registration or stage setup, propose the default human view.
 
-On a project on the user's NEXUS server, NEXUS is every stage's default human view. It draws the DDD board of `domain`, ERD of `erd` and sitemap of `wireframe` as pictures, other stages as item lists, from default-branch sources. Checkpoints and discussion happen there; NEXUS cannot edit yet (`truth: source`). Name a hand-editing/workshop tool in `human`, e.g. Miro before domain context IDs exist, and note that NEXUS also shows it. See [nexus-work.md](nexus-work.md).
+On a project on the user's NEXUS server, NEXUS is every stage's default human view. It draws the DDD board of `domain`, ERD of `erd` and sitemap of `wireframe` as pictures, user and service flows as flow lists, other stages as item lists, from default-branch sources. Checkpoints and discussion happen there; NEXUS cannot edit yet (`truth: source`). Name a hand-editing/workshop tool in `human`, e.g. Miro before domain context IDs exist, and note that NEXUS also shows it. See [nexus-work.md](nexus-work.md).
 
-Without a NEXUS server, or for a project kept off it, propose the tool in this table. Preserve existing team tools unless the team chooses a change; record tool choices with the user's words and date as a decision and in `note`.
+Off NEXUS, propose the tool below. Preserve team tools unless changed by agreement; record the user's words/date as a decision and in `note`.
 
 | Stage key | Default human view without NEXUS, or for editing by hand | How the AI reaches it | Default `truth` |
 | --- | --- | --- | --- |
@@ -115,11 +116,12 @@ Without a NEXUS server, or for a project kept off it, propose the tool in this t
 | `domain` | An event storming board in Miro | Miro's MCP server | `source` once the last checkpoint is passed |
 | `requirements` | A Notion requirement database and policy database (or page) | Notion's MCP server | `human` in a team project, otherwise `source` |
 | `user-flow` | A Notion database, one row per flow with its Mermaid diagram; a Miro board for a workshop | Notion's or Miro's MCP server | `source` |
+| `service-flow` | A Notion database, one row per service flow with its Mermaid diagram | Notion's MCP server | `source` |
 | `wireframe` | Sitemap views from YAML and grayscale wireframes from the screen specification | The AI draws them from the files | `source` |
 | `functional-spec` | A Notion database, one row per SPEC | Notion's MCP server | `human` in a team project, otherwise `source` |
 | `erd` | ERD Editor, with the diagram in the repository | ERD Editor's MCP server | `human` |
 | `api` | Swagger UI, or another viewer of the contract file | The contract file | `source` |
-| `integration` | A document and connection matrices with the completed screen specification | The repository files | `source` |
+| `integration` | A document and CRUD matrix with the final functional and screen specifications | The repository files | `source` |
 | `wbs` | GitHub Projects, or a Notion database | `gh project`, or Notion's MCP server | `human` |
 | `mockup` | Figma or Claude Design | Figma's MCP server; Claude Design in Claude Code | `source` for the tokens |
 | `development` | Pull requests | `gh` or the GitHub MCP server | `source` |

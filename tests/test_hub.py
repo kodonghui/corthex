@@ -133,7 +133,7 @@ class StageTableTest(unittest.TestCase):
         rows = contract_rows()
         prefixes = dict(hub.KINDS)
         self.assertEqual(list(hub.STAGE_KEYS), list(rows))
-        self.assertEqual(len(rows), 14)
+        self.assertEqual(len(rows), 15)
         for key, name, default, kinds, _ in hub.STAGES:
             with self.subTest(stage=key):
                 order, _, stage, _, creates, source = rows[key]
@@ -1827,7 +1827,7 @@ class StatusTest(HubCase):
         self.assertEqual((review["by"], review["level"], review["stage"], review["refs"], review["at"]), ("review", "warn", "requirements", ["REQ-002", "SPEC-001"], "2026-01-12"))
         self.assertEqual(snapshot["stages"]["user-flow"]["state"], "unknown")
         self.assertEqual(snapshot["stages"]["erd"]["state"], "skipped")
-        self.assertEqual(snapshot["summary"]["states"], {"done": 1, "unknown": 12, "skipped": 1})
+        self.assertEqual(snapshot["summary"]["states"], {"done": 1, "unknown": 13, "skipped": 1})
 
     def test_each_write_keeps_a_backup(self):
         path = hub.status_path(self.home, "acme-shop")

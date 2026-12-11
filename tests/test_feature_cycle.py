@@ -41,7 +41,7 @@ class CycleTest(unittest.TestCase):
         stages = section(self.text, "## Stages and checkpoints")
         rows = [row[0] for row in table(stages)]
         self.assertEqual(rows, ["0 Starting conversation", "`brief`", "`domain`", "`requirements`", "`user-flow`",
-                                "`wireframe`", "`functional-spec`, `erd`, `api`, `integration`, `wbs`",
+                                "`service-flow`", "`wireframe`", "`functional-spec`, `erd`, `api`, `integration`, `wbs`",
                                 "`mockup`", "`development`", "`qa`", "`presentation`"])
         for rule in (
             "Without that setting the user answers every checkpoint, in either cycle",

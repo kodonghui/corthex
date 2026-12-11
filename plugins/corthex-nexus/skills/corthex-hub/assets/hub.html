@@ -163,7 +163,7 @@ html:lang(ko) body{word-break:keep-all;overflow-wrap:break-word}
 
   var LEGACY_STAGE_KEYS = ["01-domain", "02-prd", "03-user-flow", "04-functional-spec", "05-erd", "06-api",
     "07-sitemap", "08-screen-states", "09-mockup", "10-wbs", "11-development", "12-qa", "13-presentation"];
-  var STAGE_KEYS = ["brief","domain","requirements","user-flow","wireframe","functional-spec","erd","api","integration","wbs","mockup","development","qa","presentation"];
+  var STAGE_KEYS = ["brief","domain","requirements","user-flow","service-flow","wireframe","functional-spec","erd","api","integration","wbs","mockup","development","qa","presentation"];
   var STAGE_ALIASES = {"01-domain":"domain","02-prd":"requirements","03-user-flow":"user-flow","04-functional-spec":"functional-spec","05-erd":"erd","06-api":"api","07-sitemap":"wireframe","08-screen-states":"wireframe","09-mockup":"mockup","10-wbs":"wbs","11-development":"development","12-qa":"qa","13-presentation":"presentation"};
   var KIND_ORDER = ["context", "term", "requirement", "flow", "spec", "table", "api", "screen",
     "task", "test", "bug", "scene"];
@@ -195,9 +195,9 @@ html:lang(ko) body{word-break:keep-all;overflow-wrap:break-word}
       level: { error: "Error", warn: "Warning", info: "Note" },
       states: { done: "Done", in_progress: "In progress", not_started: "Not started", skipped: "Skipped", unknown: "Not recorded" },
       sourceStates: { found: "found", missing: "not found", none: "no text source", "no-checkout": "repository not on this machine", skipped: "stage skipped", invalid: "setting needs a fix" },
-      currentStages: ["Product brief","Domain discovery","Requirements and policies","User flow","Wireframe","Functional spec","ERD","API","Integration","WBS","Mockup","Development","QA","Presentation"],
-      currentShort: ["Brief", "Domain", "Requirements", "Flow", "Wireframe", "Spec", "ERD", "API", "Integration", "WBS", "Mockup", "Dev", "QA", "Present"],
-      legacyApproval: "Legacy stage approval", screenSource: "Screen specification",
+      currentStages: ["Product brief","Domain discovery","Requirements and policies","User flow","Service flow","Wireframe","Functional spec","ERD","API","Integration","WBS","Mockup","Development","QA","Presentation"],
+      currentShort: ["Brief", "Domain", "Requirements", "Flow", "Service", "Wireframe", "Spec", "ERD", "API", "Integration", "WBS", "Mockup", "Dev", "QA", "Present"],
+      legacyApproval: "Legacy stage approval", screenSource: "Screen specification", serviceFlowDescription: "Work done by customers, staff and systems",
       stages: ["Domain discovery", "PRD", "User flow", "Functional spec", "ERD", "API", "Sitemap", "Screen states", "Mockup", "WBS", "Development", "QA", "Presentation"],
       short: ["Domain", "PRD", "Flow", "Spec", "ERD", "API", "Sitemap", "States", "Mockup", "WBS", "Dev", "QA", "Present"],
       kinds: { context: "context", term: "term", requirement: "requirement", flow: "user flow", spec: "spec", table: "table", api: "API", screen: "screen", task: "task", test: "test case", bug: "bug", decision: "decision", scene: "scene" }
@@ -229,9 +229,9 @@ html:lang(ko) body{word-break:keep-all;overflow-wrap:break-word}
       level: { error: "오류", warn: "경고", info: "참고" },
       states: { done: "완료", in_progress: "진행 중", not_started: "시작 전", skipped: "건너뜀", unknown: "기록 없음" },
       sourceStates: { found: "있음", missing: "없음", none: "텍스트 원본 없음", "no-checkout": "이 기기에 저장소 없음", skipped: "단계 건너뜀", invalid: "설정을 고쳐야 함" },
-      currentStages: ["기획서", "도메인 탐색", "요구사항·정책", "유저 플로우", "와이어프레임", "기능 명세", "ERD", "API", "통합 명세", "WBS", "목업", "개발", "QA", "발표"],
-      currentShort: ["기획서", "도메인", "요구사항", "플로우", "와이어프레임", "명세", "ERD", "API", "통합", "WBS", "목업", "개발", "QA", "발표"],
-      legacyApproval: "옛 단계 승인", screenSource: "화면 설계서",
+      currentStages: ["기획서", "도메인 탐색", "요구사항·정책", "유저 플로우", "서비스 흐름", "와이어프레임", "기능 명세", "ERD", "API", "통합 명세", "WBS", "목업", "개발", "QA", "발표"],
+      currentShort: ["기획서", "도메인", "요구사항", "플로우", "서비스 흐름", "와이어프레임", "명세", "ERD", "API", "통합", "WBS", "목업", "개발", "QA", "발표"],
+      legacyApproval: "옛 단계 승인", screenSource: "화면 설계서", serviceFlowDescription: "고객·직원·시스템이 하는 일",
       stages: ["도메인 탐색", "PRD", "유저 플로우", "기능 명세", "ERD", "API", "사이트맵", "화면 상태", "목업", "WBS", "개발", "QA", "발표"],
       short: ["도메인", "PRD", "플로우", "명세", "ERD", "API", "사이트맵", "화면 상태", "목업", "WBS", "개발", "QA", "발표"],
       kinds: { context: "컨텍스트", term: "용어", requirement: "요구사항", flow: "유저 플로우", spec: "기능 명세", table: "테이블", api: "API", screen: "화면", task: "작업", test: "테스트", bug: "버그", decision: "결정", scene: "장면" }
@@ -635,7 +635,9 @@ html:lang(ko) body{word-break:keep-all;overflow-wrap:break-word}
       fact(S.screenSource, details.filter(Boolean).join(" · "));
     }
     fact(S.note, stage.note);
-    var parts = [el("h3", { text: stageName(key) + " · " + (S.states[state] || state) }), facts];
+    var parts = [el("h3", { text: stageName(key) + " · " + (S.states[state] || state) })];
+    if (key === "service-flow") parts.push(el("p", { text: S.serviceFlowDescription }));
+    parts.push(facts);
     partKeys(p).forEach(function(part){var record=recordOf(p,key,part),section=el("section",{class:"part-record"});if(part)section.appendChild(el("h4",{text:part}));section.appendChild(el("p",{text:(S.states[record.state] || S.states.unknown)+(record.next?" · "+fmt(S.next,{text:record.next}):"")}));(record.checkpoints || []).forEach(function(c){section.appendChild(el("p",null,[c.approved || c.date || "",c.date?" · "+c.date:"",c.legacy?" · "+S.legacyApproval+" ("+c.legacy+")":"",safeUrl(c.where)?link(c.where,S.open):null]));});
       if(remote){section.appendChild(viewLink(p,part,key,false));var picture=(spaceOf(p).pictures || []).filter(function(pic){return pic.part===part&&pic.stage===key;})[0];if(picture){section.appendChild(viewLink(p,part,key,true));section.appendChild(el("p",{class:"note",text:picture.commit+(picture.not_current?" · "+N.notCurrent[picture.not_current]:"")}));}spaceNotes(p,part,key).forEach(function(n){section.appendChild(n);});}else section.appendChild(el("p",{class:"note",text:N.onServer}));parts.push(section);
     });

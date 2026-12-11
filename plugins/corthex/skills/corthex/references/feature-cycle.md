@@ -20,6 +20,7 @@ A project goes through its stages in one of two cycles, set by `cycle` in `.cort
 | `domain` | Once; a later changed context returns through a feature change | The user |
 | `requirements` | Once; holds the feature list | The delegate against the transcript; undecided product direction goes to the user |
 | `user-flow` | Per feature | The delegate |
+| `service-flow` | Per feature | The delegate |
 | `wireframe` | Per feature | The user |
 | `functional-spec`, `erd`, `api`, `integration`, `wbs` | Per feature | The delegate |
 | `mockup` | Per feature; baseline before integration | The user |

@@ -286,9 +286,9 @@ class NexusWorkTest(unittest.TestCase):
         contract = section(read_text(SKILLS / "corthex" / "references" / "stage-contract.md"), "## Default human views")
         for rule in (
             "On a project on the user's NEXUS server, NEXUS is every stage's default human view.",
-            "the DDD board of `domain`, ERD of `erd` and sitemap of `wireframe` as pictures, other stages as item lists",
+            "the DDD board of `domain`, ERD of `erd` and sitemap of `wireframe` as pictures, user and service flows as flow lists, other stages as item lists",
             "(nexus-work.md)",
-            "Without a NEXUS server, or for a project kept off it, propose the tool in this table.",
+            "Off NEXUS, propose the tool below.",
         ):
             with self.subTest(rule=rule):
                 self.assertIn(rule, contract)

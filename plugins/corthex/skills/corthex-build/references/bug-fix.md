@@ -44,7 +44,7 @@ Set priority separately from severity:
 | --- | --- | --- |
 | Implementation | The documents are right and the code differs | Fix the code, add a regression test and record “no document change” |
 | Spec | A functional spec, data, API, integration or screen document is wrong or silent | Fix it first, then update the later documents it affects |
-| Missing requirement | A brief, domain, requirements or user-flow document lacks the required rule, requirement or flow | Follow the feature change procedure |
+| Missing requirement | A brief, domain, requirements, user-flow or service-flow document lacks the required rule, requirement or flow | Follow the feature change procedure |
 | Platform assumption | A document assumed OS or device behaviour that does not hold, such as a scheduled job finishing within 15 minutes | Fix the requirement or spec that made the assumption, record the assumption and how it was checked, and add a `device` case |
 | Test or gate | A case was wrong or the gate let a failure through | Fix the test plan. When the same kind recurs in two or more projects, tell the user that CORTHEX itself may need a change, at the strongest layer that can hold it, and cite the bugs |
 

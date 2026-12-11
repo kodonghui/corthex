@@ -1,4 +1,4 @@
-"""Checks the 14-stage contract: every stage has the six slots and a home skill."""
+"""Checks the 15-stage contract: every stage has the six slots and a home skill."""
 
 import json
 import re
@@ -12,6 +12,7 @@ STAGES = [
     ("domain", "corthex-discover"),
     ("requirements", "corthex-define"),
     ("user-flow", "corthex-define"),
+    ("service-flow", "corthex-define"),
     ("wireframe", "corthex-screen"),
     ("functional-spec", "corthex-define"),
     ("erd", "corthex-contract"),
@@ -130,7 +131,7 @@ class StageContractTest(unittest.TestCase):
         for heading in ("One-line summary", "Problem and evidence", "Target users", "Goals", "Success metrics", "Non-goals", "Open questions"):
             self.assertIn("## " + heading, brief.split("## Output template", 1)[1])
         self.assertIn("not release-gate tests", checks)
-        self.assertEqual(len(STAGES), 14)
+        self.assertEqual(len(STAGES), 15)
 
     def test_stage_skills_share_one_procedure(self):
         blocks = {skill: section(read_text(SKILLS / skill / "SKILL.md"), "## How a stage runs") for skill in STAGE_SKILLS}

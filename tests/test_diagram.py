@@ -365,6 +365,13 @@ class RenderedGeometryTest(unittest.TestCase):
     def codes(self, body):
         return {rule for _,rule,level,_ in self.check_svg(body)[0] if level == "error"}
 
+    def test_service_flow_example_has_checked_orthogonal_geometry(self):
+        path = SKILLS / "corthex-define" / "assets" / "service-flow-example.svg"
+        findings, _, edges, complete = diagram_check.svg_check(read_text(path))
+        self.assertEqual(findings, [])
+        self.assertEqual(edges, 4)
+        self.assertTrue(complete)
+
     def test_orthogonal_paths_transforms_and_shapes(self):
         body = """
           <rect width="400" height="300"/>

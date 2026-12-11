@@ -11,12 +11,13 @@ Resolve configured sources, part, repository aliases and custom trace prefixes f
 | `brief` | Problem, users, goals, non-goals and metric targets |
 | `domain` · CTX, TERM | Domain boundaries, roles, aggregate rules, glossary definitions, permitted names and names to avoid; UI labels and code names |
 | `requirements` · REQ, POL | Active scope, business rules, priorities, feature dependencies/status, devices, accessibility and other non-functional requirements |
-| `user-flow` · FL | Entry, main and failure transitions, roles, back/exit; every applicable step is reachable |
+| `user-flow` · FL | Entry, main/failure transitions, roles, back/exit; reachability |
+| `service-flow` | Staff/operator screens and handoffs, or recorded skip |
 | `wireframe` · SCR, SCR#state | Active/alternate paths, roles and shell exceptions, frames, actions, regions/components, draft copy and press counts; removed paths stay removed |
-| `functional-spec` · SPEC | Actions, preconditions, required inputs, business rules, criteria, exceptions and refused actions |
+| `functional-spec` · SPEC | Actions, preconditions, inputs, rules, criteria, exceptions and final case tables |
 | `erd` · TBL | Relevant type, nullability, length, precision, ranges, enums, relations and defaults; distinguish stored data from data exposed by the API |
 | `api` · API | Exact request/response schema paths, examples, constraints, permissions and error codes |
-| `integration` | Completed screen specification (including final copy/regions/states), response-to-state and QA links, approved baseline and frozen contract pack |
+| `integration` | Completed screen specification, approved baseline and frozen contract pack |
 
 Record location, IDs, commit or dated export, and passed checkpoint per source. Explain skips and inapplicability. Name inaccessible, stale, contradictory or unapproved inputs as gaps; ask before proceeding without them, without treating permission as approval. Correct discrepancies in the owning source through the change procedure before approving them.
 
