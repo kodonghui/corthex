@@ -167,6 +167,48 @@ class StageContractTest(unittest.TestCase):
         # One colour per kind, so the kind of a sticky can be read from its colour.
         self.assertEqual(len(set(colours.values())), len(colours))
 
+    def test_domain_step_by_step_draft_adds_stops_not_checkpoints(self):
+        skill = SKILLS / "corthex-discover"
+        domain = read_text(skill / "references/01-domain.md")
+        ways = table(section(domain, "## Ways of working"))
+        self.assertEqual([row[0] for row in ways],
+                         ["Draft and correct (default)", "Workshop", "One-pass draft", "Step-by-step draft"])
+        self.assertEqual(ways[0][2], "After steps 1-b, 7-b and 9")
+        self.assertIn("After every step from 1-a to 9", ways[3][2])
+        self.assertIn("full checkpoints stay at 1-b, 7-b and 9", ways[3][2])
+        self.assertEqual(re.findall(r"\*\*Checkpoint ([123]):", section(domain, "## Steps")), list("123"))
+        self.assertIn("A standing, recorded user preference can select another way", domain)
+        note = domain.split("### Step notes between checkpoints", 1)[1].split("## Board and document", 1)[0]
+        for phrase in ("at most two numbered questions", "whose answers the next step depends on",
+                       "two choices and a recommended answer", "other questions as hotspots",
+                       "missing-items question remains at checkpoints 1 and 2",
+                       "Step 0 preparation questions", "not a checkpoint pass",
+                       "Silence is not approval", "continue to the next checkpoint",
+                       "skip only the interim step-note stops", "resume step-by-step stops after it",
+                       "Never fast-forward past a checkpoint"):
+            self.assertIn(phrase, note)
+        self.assertIn("these are not new checkpoints", read_text(skill / "SKILL.md"))
+
+    def test_domain_frame_copies_keep_history_and_step_receipts(self):
+        skill = SKILLS / "corthex-discover"
+        domain = read_text(skill / "references/01-domain.md")
+        board = read_text(skill / "references/event-storming-board.md")
+        layout = section(board, "## Layout")
+        for phrase in ("board's single frame direction: down (default) or right",
+                       "`Step <number> <name>`", "Directly below the title give one line",
+                       "previous answers incorporated, with their times and decision IDs",
+                       "earlier frames stay unchanged", "steps 8 and 9 fill the same context cards without copying them again",
+                       "dated capture or export of this shared frame"):
+            self.assertIn(phrase, layout)
+        copy = section(board, "## Miro")
+        for phrase in ("`canvas_read_as_svg`", "`data-miro-id`", "`canvas_create_from_svg`",
+                       "batches of about 100 items", "compare the sticky count and text",
+                       "reconnect the connectors to the new items", "Never send the old board item IDs"):
+            self.assertIn(phrase, copy)
+        self.assertIn("Steps 8 and 9 fill the same context cards", section(domain, "## Steps"))
+        self.assertIn("| Step | Frame / capture | Started | Stopped | Answered | Stickies added | Human edits | Questions | Decisions / resume |",
+                      domain.split("## Output template", 1)[1])
+
     def test_domain_context_tables_start_with_aggregate_rules(self):
         domain = read_text(SKILLS / "corthex-discover" / "references" / "01-domain.md")
         contexts = re.split(r"(?m)^### (CTX-[0-9]{3}[^\n]*)\n", section(domain, "## 4. Context tables"))
@@ -1057,6 +1099,41 @@ class PresentationDocumentTest(unittest.TestCase):
         self.assertIn("separate gates A–C still apply", present)
         self.assertIn("before gate A", video)
         self.assertIn("Do not generate any asset, video or render anything before that agreement", video)
+
+    def test_screens_and_recorded_line_check_precede_final_narration(self):
+        skill = SKILLS / "corthex-present"
+        present = read_text(skill / "references/13-presentation.md")
+        summary = section(read_text(skill / "SKILL.md"), "## Notes for this stage")
+        self.assertIn("narration, scene review document, screens, per-screen line check, then narration audio and the final video", summary)
+        self.assertIn("a third time for narration audio", summary)
+        self.assertIn("The user's personal agreement is required for lines that become narration audio or video", summary)
+        steps = section(present, "## Steps")
+        order = ["3. Write the one-line narration of every section first",
+                 "4. Choose the presentation path", "Render two or three candidates",
+                 "5. **Per-screen line check.**", "6. **Narration audio last.**",
+                 "7. For a live demo"]
+        positions = [steps.index(item) for item in order]
+        self.assertEqual(positions, sorted(positions))
+        gate = steps[positions[3]:positions[4]]
+        for phrase in ("final capture beside its line", "new revision, then **stop**",
+                       "the checkpoint owner's agreement", "the user's own for lines that become narration audio or video",
+                       "before making narration audio or rendering the final video",
+                       "When nothing changes, still get and record agreement", "exact reviewed screen/picture revision",
+                       "`checkpoint_passed`", "`storyboard_agreed`"):
+            self.assertIn(phrase, gate)
+        audio = steps[positions[4]:positions[5]]
+        self.assertIn("do not make paid scratch narration", audio)
+        self.assertIn("only from the revision agreed in step 5", audio)
+        self.assertIn("going back to step 5 and making that scene's audio again", audio)
+        self.assertIn("agreement is recorded before them", section(present, "## Checks"))
+        uxui = SKILLS / "corthex-uxui"
+        handoff = read_text(uxui / "SKILL.md")
+        for phrase in ("not before the agreed scene review document", "one row per screen or beat",
+                       "SCENE ID, final capture", "what changes on screen while the line plays",
+                       "This skill does not make narration audio"):
+            self.assertIn(phrase, handoff)
+        self.assertIn("narration audio and the final video wait for its line check",
+                      read_text(uxui / "references/checklist.md"))
 
 
 if __name__ == "__main__":

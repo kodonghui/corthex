@@ -60,6 +60,8 @@ Reduced motion: in the developer tools, Rendering → Emulate CSS media feature 
 
 Before producing a moving presentation screen, verify the agreed project-designated storyboard and section-detail document and that approval predates assets, building and rendering. For video or MP4, use the separate `corthex-video` checks.
 
+After the screen checks, give `corthex-present` the per-screen review sheet (one row per screen or beat: SCENE ID, final capture, its line and what changes on screen); narration audio and the final video wait for its line check.
+
 ## 2. Running the scripts
 
 ### page-check.js (in the browser; changes nothing on the page)

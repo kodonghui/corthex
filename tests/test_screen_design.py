@@ -267,6 +267,19 @@ class StageDesignTest(unittest.TestCase):
         front_end = read_text(BUILD / "references/front-end.md")
         self.assertIn("written and approved before the first screen is built", front_end)
         self.assertIn("compare with the approved screen specification and design policy baseline instead", front_end)
+        skipped = next(line for line in front_end.splitlines() if line.startswith("| 09 · approved design |"))
+        self.assertIn("use the tokens and component list of the design policy's baseline", skipped)
+        self.assertIn("Use `tokens.py init` only when the approved baseline names the CORTHEX default", skipped)
+        self.assertIn("never replace approved tokens", skipped)
+
+    def test_shared_message_form_and_screen_copy_have_separate_homes(self):
+        states = read_text(SCREEN / "references/08-screen-states.md")
+        policies = read_text(SKILLS / "corthex-define/references/02-policies.md")
+        self.assertIn("the form of error messages and date formats", policies)
+        self.assertIn("the form of error messages and date formats", states)
+        self.assertNotIn("error-message wording", states)
+        self.assertIn("and each screen's own copy here", states)
+        self.assertIn("Give each a short local key, the text, the state it shows in", section(states, "## Copy"))
 
     def test_screen_example_maps_all_action_responses(self):
         stage = read_text(SCREEN / "references/08-screen-states.md")
