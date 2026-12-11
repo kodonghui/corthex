@@ -130,7 +130,6 @@ KINDS = (
     ("task", "TASK"), ("test", "TC"), ("bug", "BUG"), ("decision", "DEC"), ("scene", "SCENE"),
 )
 KIND_NAMES = tuple(kind for kind, _ in KINDS)
-DEFINED_IN = {kind: stage[0] for stage in STAGES for kind in stage[3]}
 # Each item of these kinds names at least one item of the kinds it comes from.
 UPSTREAM = {
     "flow": ("requirement",),
@@ -2168,6 +2167,9 @@ def apply_status(stages, status, ids):
     if isinstance(recorded, dict) and set(recorded) - set(ALL_STAGE_KEYS):
         found.append(check("records-invalid", "warn", "device status file: unknown stage key",
                            args={"source": "device status file"}))
+    if isinstance(recorded, dict) and (set(recorded) & set(ALL_STAGE_KEYS)) - set(stages):
+        found.append(check("records-invalid", "warn", "device status file: stage keys from the other layout are not used",
+                           args={"source": "device status file"}))
     for key, stage in stages.items():
         entry = stage_status(status, key)
         state = entry.get("state")
@@ -2189,10 +2191,6 @@ def apply_status(stages, status, ids):
                 found.append(entry_check)
     return found
 
-
-def stage_order(item):
-    keys = LEGACY_STAGE_KEYS if item["stage"] in LEGACY_STAGE_KEYS else STAGE_KEYS
-    return (keys.index(item["stage"]) if item["stage"] in keys else 99,) + id_key(item["id"])
 
 MIGRATE_FIRST = "legacy stage keys are still present; use the per-project stage migration before writing new-key records"
 MIXED_LAYOUT = "old and new stage layouts differ; finish the per-project stage migration and fetch the default branch"
@@ -2542,19 +2540,25 @@ def build_hub(home, names=(), out=None, scan=True, now=None):
     if not wanted and environment_mode(home):
         own = select_projects(home, [], None)[0]
         wanted = [own[0]] if own[1] is not None else []
+    failed = set()
     if scan and wanted:
         for name, project, reason in select_projects(home, wanted):
             if project is None:
                 notes.append("%s: %s" % (name, reason))
                 continue
-            snapshot = make_snapshot(project, load_status(home, project.name), now, home=home)
-            save_snapshot(home, snapshot)
+            try:
+                snapshot = make_snapshot(project, load_status(home, project.name), now, home=home)
+                save_snapshot(home, snapshot)
+            except ValueError as error:
+                notes.append("%s: %s" % (name, error))
+                failed.add(name)
     stored = stored_snapshots(home)
-    snapshots = [stored[n] for n in wanted if n in stored]
+    snapshots = [stored[n] for n in wanted if n in stored and n not in failed]
     if not names:
         for name in sorted(n for n in stored if n not in wanted):
             notes.append("%s: left off the page because it is not in ~/.corthex/projects.json; its saved snapshot stays in %s" % (name, snapshot_path(home, name).parent))
-    missing = [{"name": n, "reason": "no snapshot"} for n in wanted if n not in stored]
+    missing = [{"name": n, "reason": "refresh failed" if n in failed else "no snapshot"}
+               for n in wanted if n in failed or n not in stored]
     path = Path(out).expanduser().resolve() if out else hub_dir(home) / "index.html"
     write_file(path, render_page(page_data(home, snapshots, missing, now)))
     return path, snapshots, notes
@@ -2738,6 +2742,12 @@ def run_snapshot(args, home):
     results = select_projects(home, args.project, args.path, repo_args(args.repo))
     status = 0
     for name, project, reason in results:
+        if project is not None:
+            try:
+                snapshot = make_snapshot(project, load_status(home, project.name), home=home, schema=args.format)
+            except ValueError as error:
+                reason = str(error)
+                project = None
         if project is None:
             if args.json:
                 _local_result(args, home, name, {"failure": reason}, "failed")
@@ -2745,7 +2755,6 @@ def run_snapshot(args, home):
                 say("%s: %s" % (name or "project", reason), sys.stderr)
             status = 1
             continue
-        snapshot = make_snapshot(project, load_status(home, project.name), home=home, schema=args.format)
         if args.json:
             if not args.print:
                 save_snapshot(home, snapshot)

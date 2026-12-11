@@ -230,11 +230,12 @@ class Beside:
         return path.is_file() and not self.h.secret_path(path, self.root)
 
 
-def route_stage(stage, command, checkout, h):
-    """Use the source layout, not a guessed approval scope, when a checkout is known."""
+def route_stage(stage, command, checkout, home, h):
+    """Use the snapshot's layout when a checkout is known; otherwise keep the explicit key."""
     if checkout is None:
         return stage
-    layout = h.source_layout(checkout)
+    tree, _ = h.companion("snapshot02").default_tree(checkout, {"repos": {}}, h)
+    layout = h.snapshot_layout(checkout, h.load_status(home, checkout.name), tree)
     if layout is h.CURRENT_LAYOUT:
         return h.canonical_stage(stage)
     if layout is h.LEGACY_LAYOUT and stage in h.STAGE_KEYS:
@@ -819,7 +820,7 @@ def execute(args, home, api, env=None, client_factory=None):
         if command == "propose" and args.source_file and checkout is None:
             raise CommandLine("--source-file needs the project's checkout on this device, to check the file's path: " + reason)
         args = argparse.Namespace(**vars(args))
-        args.stage = route_stage(args.stage, command, checkout, h)
+        args.stage = route_stage(args.stage, command, checkout, home, h)
     request = write_request(args, names[0], home, env, h, place.url, checkout) if command in WRITES else None
     asks_checkpoint = request is not None and request[2].get("asks") == "checkpoint"
     reaches = not (command == "outbox" and not args.send)
