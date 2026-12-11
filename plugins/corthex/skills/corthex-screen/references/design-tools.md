@@ -1,6 +1,6 @@
 # Design tools
 
-How stage 09 works with Figma and Claude Design. Whichever tool people use, give it the reconciled stage 01–08 brief, synthetic fixtures, candidate method/controlled axis and tokens, not a reference screenshot in place of the contract. Compare its result with the brief and run the same checks. A design tool's export alone does not approve an interaction. Keep project data local unless the user authorizes sending it.
+How stage `mockup` works with Figma and Claude Design. Whichever tool people use, give it the reconciled brief through integration brief, synthetic fixtures, candidate method/controlled axis and tokens, not a reference screenshot in place of the contract. Compare its result with the brief and run the same checks. A design tool's export alone does not approve an interaction. Keep project data local unless the user authorizes sending it.
 
 ## Figma
 
@@ -17,7 +17,7 @@ Figma's MCP server lets the AI read a file's frames, variables and screenshots a
 
 Claude Design drafts designs, prototypes and slides with Claude. Its documentation names no MCP server or API for other hosts, so outside Claude Code treat it as a human view without an API.
 
-- In Claude Code v2.1.265 or later, where artifacts are available, `/design <brief>` creates a Claude Design canvas artifact ([official artifact documentation](https://code.claude.com/docs/en/artifacts#draft-a-design-canvas)). Give it the screen coverage brief, token file and contract-shaped fixtures. Keep the stable blind labels and compare each artboard at the same size. Each artboard can be exported as PNG or PDF; a pressable preview is still needed for stage 09 approval.
+- In Claude Code v2.1.265 or later, where artifacts are available, `/design <brief>` creates a Claude Design canvas artifact ([official artifact documentation](https://code.claude.com/docs/en/artifacts#draft-a-design-canvas)). Give it the screen coverage brief, token file and contract-shaped fixtures. Keep the stable blind labels and compare each artboard at the same size. Each artboard can be exported as PNG or PDF; a pressable preview is still needed for stage `mockup` approval.
 - `/design-sync` uploads the repository's React design system to Claude Design, so its designs use the real components and tokens. Without a React design system, give it the token file and the brand assets instead.
 - A design made in Claude Design can be handed to Claude Code from its Export menu, on this machine or on the web, so the work continues from the design rather than from a screenshot. Other exports include PDF, PPTX, standalone HTML and a ZIP file.
 - In any other host, such as Codex, work from an export a person makes, as step 5 of the procedure in [SKILL.md](../SKILL.md) says.

@@ -85,6 +85,28 @@ class ActivationTest(unittest.TestCase):
                 found[command] = (value["code"], bool(calls), calls[0] if calls else None)
         return found
 
+    def test_stage_key_release_keeps_c1_without_activating_c2(self):
+        self.turn_on("0.2.2")
+        original = (self.root / "store.json").read_bytes()
+        manifest = load_json(ROOT / "plugins/corthex-memory/.codex-plugin/plugin.json")
+        self.assertEqual(manifest["version"], "0.2.3")
+        with mock.patch.object(activation, "_release", []):
+            self.assertFalse(activation.c2())
+        observations = []
+        for version in ("0.2.2", manifest["version"]):
+            with release(version), mock.patch.object(activation, "store_kind") as kind:
+                self.assertFalse(activation.c2())
+                status_result = self.run_command("status")
+                later = [(name, self.run_command(name, *ARGV[name])["code"])
+                         for name in sorted(commands.LATER)]
+                kind.assert_not_called()
+                observations.append((status_result["outcome"], status_result["code"], later,
+                                     set(commands._handlers(False, None))))
+        self.assertEqual(observations[0], observations[1])
+        self.assertEqual(observations[1][-1], C1_HANDLERS)
+        self.assertTrue(all(code == "usage" for _, code in observations[1][2]))
+        self.assertEqual((self.root / "store.json").read_bytes(), original)
+
     def test_tc425_the_version_condition(self):
         self.assertFalse(activation.c2("0.2.1"))
         for version in ("0.3.0", "0.3.1", "0.10.0", "1.0"):

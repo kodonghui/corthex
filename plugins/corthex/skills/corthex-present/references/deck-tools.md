@@ -8,7 +8,7 @@ Tools and their terms change. The tables give the date their published terms wer
 
 ## Presentation tools
 
-Use the stage's [path selection](13-presentation.md#choose-the-path). Choose a local engine for the approved deck; no engine is installed by CORTHEX. A click-controlled slideshow is not a timed video, and the MP4 deliverable goes to `corthex-video`.
+Use the stage's [path selection](presentation.md#choose-the-path). Choose a local engine for the approved deck; no engine is installed by CORTHEX. A click-controlled slideshow is not a timed video, and the MP4 deliverable goes to `corthex-video`.
 
 | Tool | License and cost | Data leaving the device | When | Checked (UTC) |
 | --- | --- | --- | --- | --- |

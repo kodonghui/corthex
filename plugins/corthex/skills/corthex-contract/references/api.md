@@ -1,9 +1,9 @@
-# Stage 06 · API
+# API (`api`)
 
 | Slot | This stage |
 | --- | --- |
-| Inputs | The functional spec (SPEC), the schema (TBL), and the sitemap (SCR) when screens exist |
-| Outputs | `openapi.yaml`, by default `api/openapi.yaml`: an OpenAPI contract in which each operation carries an API ID and the SPEC IDs it implements and lists every response it can return, each with an example, and which lists the API's error codes |
+| Inputs | The functional spec (SPEC), the schema (TBL), and wireframe/screen specification draft (SCR) when screens exist |
+| Outputs | `openapi.yaml`, by default `api/openapi.yaml`: an OpenAPI contract in which each operation carries an API ID and the SPEC IDs it implements and lists every response it can return, each with an example, the API's error codes and the contract's mock server |
 | Human view | On a project on NEXUS, by default NEXUS's list of the operations, with a contract viewer beside it; otherwise a contract viewer, by default Swagger UI, as set in `human` |
 | Sync | Contract first: change the contract, then the code. The contract file is the source; a document generated from the code is for reference. The front end builds against a mock server made from the contract, contract tests check the back end against it, and test cases come from its responses |
 | Human checkpoints | Contract review before implementation, response by response, and every breaking change |
@@ -13,12 +13,12 @@
 
 1. Use OpenAPI 3.1 unless the project's generators and tools already support a newer version.
 2. Write one operation per behaviour the screens or clients need, with an `operationId` for code and an `x-corthex` extension for the trace IDs. Use the standard methods (get, list, create, update, delete) where a behaviour maps cleanly to one. A state change, such as approve, cancel or retry, gets an operation of its own, such as `POST /orders/{id}/cancel`, rather than an update that sets the state field, so that the contract lists the states it is allowed from and the 409 for the others.
-3. Define request and response schemas from the schema (stage 05) and the glossary. Give each field the limits of the column it fills: length, range, format and allowed values (`maxLength`, `minimum`, `maximum`, `pattern`, `enum`). Contract tests try only the limits the contract states.
+3. Define request and response schemas from the schema (stage `erd`) and the glossary. Give each field the limits of the column it fills: length, range, format and allowed values (`maxLength`, `minimum`, `maximum`, `pattern`, `enum`). Contract tests try only the limits the contract states.
 4. Define the error shape and the error codes once for the whole API (see Errors below), and the security rule of each operation.
 5. Decide where errors end and successes begin, and record each decision (DEC): for example, whether a request that changes nothing succeeds, whether an ID that does not exist gets 404 and an ID in the wrong format 400, and whether a reached limit is an error or a success with a notice. Until a decision closes it, mark an open question, such as a token lifetime, with `Open:` in the description it concerns.
 6. Write each operation's responses before any code, from the table below. Give every response at least one named example; the mock server, the front end and the tests use them.
 7. Compare with the previous contract and list breaking changes: removed operations, fields, responses or error codes, changed types, new required inputs, changed meanings.
-8. Hand the contract over: the front end works against the mock server, the back end against the contract tests (stage 11), and QA writes a test case for each response (stage 12). Guidance for the front end, including instructions for an AI, comes from the contract, the screen definitions and the design tokens, not from the back-end code.
+8. Give integration the reviewed contract, named response examples, errors, mock server and compatibility results. The handoff and QA drafts are frozen at integration, not by API review alone.
 
 ## Responses
 
@@ -34,13 +34,13 @@ Every operation accounts for each response in this table: it lists the response,
 | 409 | The request can clash with the current state, such as a duplicate or an outdated version |
 | `default` | Always, for any other error, with the error shape |
 
-Add 429 where the project limits request rates, and any other code a SPEC row needs. An operation that calls an AI model also lists what the caller gets when the model fails, is too slow, the server has no key for it or a usage limit is reached, each with an error code of its own, such as 503 `ai_unavailable` or 429 `ai_limit_reached`, as the AI call entry in the functional spec (stage 04) says. When the server's check before a write tool fails, such as on identity, ownership or evidence, the operation lists that response too, such as 403 or 409 with an error code of its own, and nothing is written.
+Add 429 where the project limits request rates, and any other code a SPEC row needs. An operation that calls an AI model also lists what the caller gets when the model fails, is too slow, the server has no key for it or a usage limit is reached, each with an error code of its own, such as 503 `ai_unavailable` or 429 `ai_limit_reached`, as the AI call entry in the functional spec (stage `functional-spec`) says. When the server's check before a write tool fails, such as on identity, ownership or evidence, the operation lists that response too, such as 403 or 409 with an error code of its own, and nothing is written.
 
 ## Errors
 
 Every error response has one shape. By default it is Problem Details (RFC 9457), sent as `application/problem+json`, with the members `type`, `title`, `status`, `detail` and `instance` and two more: `code`, the error code, and `traceId`, the ID the server writes to its log for the request. `status` is always the HTTP status of the response. Framework defaults do not necessarily use this shape. Adapt validation errors, routing errors such as 404 and 405, application errors and unexpected 500s at their appropriate boundaries; preserve required headers such as `Allow`. Test the actual response status, media type, schema, code and trace ID. A stream needs its own error/end protocol once headers have been sent.
 
-The error codes are listed once, under `components.x-corthex.errors`: for each code, its HTTP status, what it means, the message the user sees and what the client does. The `code` member allows only these codes, so the contract tests fail when the server sends another one. The back end returns these codes, the screens show their messages (stage 08), and test cases expect them (stage 12).
+The error codes are listed once, under `components.x-corthex.errors`: for each code, its HTTP status, what it means, the message the user sees and what the client does. The `code` member allows only these codes, so the contract tests fail when the server sends another one. The back end returns these codes, the completed screen specification shows their messages (integration), and test cases expect them (stage `qa`).
 
 Validation diagnostics expose only approved field locations and safe codes: omit submitted values, arbitrary field names, exception context, secrets and internal messages. Map provider SDK exceptions to application errors inside the provider adapter, with specific subclasses before their base class; the HTTP renderer consumes application errors. Do not turn an upstream provider rate limit into the product's user quota error without the contract saying so. Log safe codes and trace IDs, not raw SDK exceptions or request/response dumps.
 
@@ -49,12 +49,12 @@ Validation diagnostics expose only approved field locations and safe codes: omit
 These tools read the contract file in the repository. The ones named here are suggestions; the project may use others that do the same.
 
 - **Mock server**, so the front end and QA can start before the back end: for example Prism, `prism mock api/openapi.yaml`. A request gets the success response. The header `Prefer: code=401` returns the 401 response, and `Prefer: code=422, example=card-declined` one named example of the 422 response. A request without credentials or with invalid input gets the documented 401 or validation response with its first example, so put a general example first.
-- **Contract tests**, run in stage 11 against a development or staging server, never production: for example Schemathesis, `schemathesis run api/openapi.yaml --url <server>`. It generates requests from the contract and fails on status codes the contract does not list, responses that break their schema, invalid input or missing credentials the server accepts, and server errors. A mock server passes most of these checks by design, so only a real server proves the contract.
+- **Contract tests**, run in stage `development` against a development or staging server, never production: for example Schemathesis, `schemathesis run api/openapi.yaml --url <server>`. It generates requests from the contract and fails on status codes the contract does not list, responses that break their schema, invalid input or missing credentials the server accepts, and server errors. A mock server passes most of these checks by design, so only a real server proves the contract.
 - **Traffic check**, between the front end and a real server: `prism proxy api/openapi.yaml <server>` reports requests and responses that break the contract.
 
 ## Kinds of cases
 
-Stages 04, 08 and 12 use the same kinds. For each kind that applies to an operation, the contract lists:
+Functional spec, integration and QA use the same kinds. For each kind that applies to an operation, the contract lists:
 
 | Kind | What the contract lists |
 | --- | --- |
@@ -68,7 +68,7 @@ Stages 04, 08 and 12 use the same kinds. For each kind that applies to an operat
 | Outside services | 502, 503 or 504, or the fallback response the spec decides |
 | Data exposure | Response schemas that hold only what the screens and clients need |
 | Empty and streamed answers | 204 and empty lists, and for a stream its events and how it ends |
-| Screen states | Nothing more; stage 08 leads each response to a state |
+| Screen states | Nothing more; integration leads each response to a state |
 | AI answers | The responses of the AI call entry, such as `ai_unavailable` or `ai_limit_reached`, and the response to a failed check before a write tool |
 
 ## Checks

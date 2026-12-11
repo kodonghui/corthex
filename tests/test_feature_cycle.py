@@ -21,8 +21,8 @@ class CycleTest(unittest.TestCase):
     def test_two_cycles_and_the_old_order_stays_for_a_project_without_one(self):
         cycles = {row[0]: row for row in table(self.text.split("## Stages and checkpoints", 1)[0])}
         self.assertEqual(set(cycles), {"`feature`", "`project`, or not set"})
-        self.assertIn("01 domain discovery; 02 PRD", cycles["`feature`"][1])
-        self.assertIn("03 user flow to 13 presentation", cycles["`feature`"][2])
+        self.assertIn("`brief`, `domain`, `requirements`", cycles["`feature`"][1])
+        self.assertIn("`user-flow` through `presentation`", cycles["`feature`"][2])
         self.assertIn("so an upgrade does not change the order of a project under way", self.text)
         # Registering a repository whose stages have started keeps its order too.
         self.assertIn("Propose `feature` when a project is registered before any of its stages has started", self.text)
@@ -40,16 +40,17 @@ class CycleTest(unittest.TestCase):
     def test_the_arrangement_names_every_stage_and_keeps_the_owner_rules(self):
         stages = section(self.text, "## Stages and checkpoints")
         rows = [row[0] for row in table(stages)]
-        self.assertEqual(rows, ["0 Starting conversation", "01 Domain discovery", "02 PRD", "03 User flow to 08 Screen states",
-                                "09 Mockup", "10 WBS and 11 Development", "12 QA", "13 Presentation"])
+        self.assertEqual(rows, ["0 Starting conversation", "`brief`", "`domain`", "`requirements`", "`user-flow`",
+                                "`wireframe`", "`functional-spec`, `erd`, `api`, `integration`, `wbs`",
+                                "`mockup`", "`development`", "`qa`", "`presentation`"])
         for rule in (
             "Without that setting the user answers every checkpoint, in either cycle",
-            "`\"user\": [\"01-domain\", \"09-mockup\", \"12-qa\"]`",
+            "`\"user\": [\"brief\", \"domain\", \"wireframe\", \"mockup\", \"qa\"]`",
             "The session that wrote a stage never passes it",
             "never placeholder text alone",
             "Keep personal data and secrets out of the page",
-            "The delegate, against the transcript",
-            "is product direction and goes up to the user",
+            "The delegate against the transcript",
+            "undecided product direction goes to the user",
         ):
             with self.subTest(rule=rule):
                 self.assertIn(rule, stages)
@@ -62,7 +63,7 @@ class CycleTest(unittest.TestCase):
         self.assertIn("Start the stage's next action with the feature key and a colon", records)
         for rule in ("set the stage's record back to `in_progress` with that feature in its next action",
                      "also record each pass with `corthex-record`", "the records of each pass",
-                     "With parts, each part's 02 lists that part's features, and each part goes through its own list"):
+                     "With parts, each part's `requirements` lists that part's features, and each part goes through its own list"):
             with self.subTest(rule=rule):
                 self.assertIn(rule, records)
         # A mockup shows data shaped like the product's, and real records only on the user's word.
@@ -84,16 +85,16 @@ class CycleTest(unittest.TestCase):
     def test_the_entry_skill_and_the_contract_point_to_it(self):
         self.assertIn("(references/feature-cycle.md)", read_text(SKILLS / "corthex" / "SKILL.md"))
         # A listed feature's own run is not a feature change, in the always-read text as in changes.md.
-        self.assertIn("a listed feature's run from 03 is not one while it changes no approved item",
+        self.assertIn("a listed feature's run from `user-flow` is not one while it changes no approved item",
                       section(read_text(SKILLS / "corthex" / "SKILL.md"), "## 5. Change approved work"))
-        self.assertIn("03 to 13 once per feature, which is no feature change while it changes no approved item",
+        self.assertIn("`user-flow` through `presentation` run per feature, which is no feature change while it changes no approved item",
                       read_text(CORE / "stage-contract.md"))
         self.assertIn("(references/starting-conversation.md)", read_text(SKILLS / "corthex" / "SKILL.md"))
         self.assertIn("(feature-cycle.md)", section(read_text(CORE / "stage-contract.md"), "## Stages"))
         for skill in STAGE_SKILLS:
             steps = section(read_text(SKILLS / skill / "SKILL.md"), "## How a stage runs")
             with self.subTest(skill=skill):
-                self.assertIn("In a feature cycle, stages 03 to 13 read the feature's inputs and the shared sources whole", steps)
+                self.assertIn("In a feature cycle, stages `user-flow` through `presentation` read the feature's inputs and the shared sources whole", steps)
                 self.assertIn("Then wait for the answer; a withdrawn pass goes by the `corthex` change procedure", steps)
 
 
@@ -116,7 +117,7 @@ class StartingConversationTest(unittest.TestCase):
                      "The records location is the project's, or else the profile's",
                      "When it is a path in the repository, or neither names one, ask the user",
                      # Before 01 passes nothing is approved, so a later conversation is no feature change yet.
-                     "Before 01's checkpoint has passed, it is one more input of the stage under way",
+                     "Before the brief's checkpoint has passed, it is one more input of the stage under way",
                      "In a public repository, ask before committing the summary as well"):
             with self.subTest(rule=rule):
                 self.assertIn(rule, where)
@@ -151,7 +152,7 @@ class StartingConversationTest(unittest.TestCase):
                      "instead of repeating the questions",
                      "Keep them open until the user names the numbers",
                      "if the clarification does not settle them, leave them open without asking again in the same round",
-                     "in 01, a person's answer on the board still counts as its checkpoint procedure says",
+                     "in `domain`, a person's answer on the board still counts as its checkpoint procedure says",
                      "Do not keep asking in stage 0 about questions the user leaves open",
                      "A later stage asks again when it needs that input"):
             with self.subTest(rule=rule):
@@ -166,18 +167,18 @@ class StartingConversationTest(unittest.TestCase):
                      "These are decisions, not facts to infer from what is built",
                      "For facts, look up what can be found in the repository, documents or primary sources instead of asking the user",
                      "In stage 0, put the findings with their sources in the summary's Evidence, apart from guesses",
-                     "in 01, cite them on the board as the domain reference says",
+                     "in `domain`, cite them on the board as the domain reference says",
                      "only if the host provides one and the work permits it",
                      "Leave decisions to the user",
                      "Keep the question open and name the stage that can settle it",
-                     "decide from the mockup candidates in stage 09"):
+                     "decide from the mockup candidates in stage `mockup`"):
             with self.subTest(rule=rule):
                 self.assertIn(rule, how)
 
     def test_questions_end_without_an_extra_gate_and_keep_the_existing_records(self):
         how = section(self.text, "## How to ask")
         for rule in ("When there are no more useful questions to ask now, say so and show the remaining open questions",
-                     "The user still ends stage 0 by ending the conversation or saying to go on to 01, even if questions remain",
+                     "The user still ends stage 0 by ending the conversation or saying to go on to `brief`, even if questions remain",
                      "The method adds no checkpoint or required parts",
                      "every round, including the AI's recommendations and the user's answers, belongs in the whole transcript",
                      "Only the user's deciding words, quoted with their turns, enter the summary's Decisions"):
@@ -185,7 +186,7 @@ class StartingConversationTest(unittest.TestCase):
                 self.assertIn(rule, how)
 
     def test_domain_preparation_and_hotspots_use_the_question_method(self):
-        domain = read_text(SKILLS / "corthex-discover" / "references" / "01-domain.md")
+        domain = read_text(SKILLS / "corthex-discover" / "references" / "domain.md")
         steps = section(domain, "## Steps")
         prepare = next(line for line in steps.splitlines() if line.startswith("- **Step 0 "))
         hotspots = next(line for line in steps.splitlines() if line.startswith("- **Step 4 "))
@@ -214,7 +215,7 @@ class StartingConversationTest(unittest.TestCase):
         self.assertIn("keeping the question limits, owners and timing of this stage's checkpoints and its rule for answers on the board; do not add or bypass a checkpoint", hotspots)
 
     def test_01_and_02_follow_the_transcript_and_ask_about_unclear_passages(self):
-        reading = section(self.text, "## Reading it in 01 and 02")
+        reading = section(self.text, "## Reading it in brief, domain and requirements")
         for rule in ("The transcript is the source, and the summary is a map to it",
                      "Where the summary and the transcript differ, follow the transcript",
                      "Where a passage could be a decision or could be talk", "ask the user",
@@ -225,8 +226,8 @@ class StartingConversationTest(unittest.TestCase):
                      "do not treat a deferred question as a settled input"):
             with self.subTest(rule=rule):
                 self.assertIn(rule, reading)
-        for path in (SKILLS / "corthex-discover" / "references" / "01-domain.md",
-                     SKILLS / "corthex-define" / "references" / "02-prd.md"):
+        for path in (SKILLS / "corthex-discover" / "references" / "domain.md",
+                     SKILLS / "corthex-define" / "references" / "requirements.md"):
             inputs = next(line for line in read_text(path).splitlines() if line.startswith("| Inputs |"))
             with self.subTest(stage=path.stem):
                 self.assertIn("the transcript of stage 0", inputs.lower())
@@ -234,14 +235,14 @@ class StartingConversationTest(unittest.TestCase):
                 # A project without stage 0 has another input in its place.
                 self.assertTrue("or else the product idea" in inputs or "where there is one" in inputs)
         self.assertIn("that the user did not decide in their own words in the transcript is asked of the user",
-                      read_text(SKILLS / "corthex-define" / "references" / "02-prd.md"))
+                      read_text(SKILLS / "corthex-define" / "references" / "requirements.md"))
         # A private records link stays out of a public copy, header included.
         self.assertIn("where the records page's link is private, the copy's header gives its title alone",
                       section(self.text, "## Where it lives"))
         # The brief is written first; the feature list still precedes its requirements.
-        prd = read_text(SKILLS / "corthex-define" / "references" / "02-prd.md")
-        self.assertIn("First write the product brief", prd)
-        self.assertIn("\n2. In a feature cycle, write the feature list next", prd)
+        prd = read_text(SKILLS / "corthex-define" / "references" / "requirements.md")
+        self.assertIn("Read the approved product brief", prd)
+        self.assertIn("\n2. In a feature cycle, reconcile the draft feature list", prd)
         self.assertIn("its context (CTX), in a feature cycle its feature,", prd)
         # The template names the turns that a requirement comes from, as the reading rules ask.
         rows = table(test_hub.output_blocks("corthex-define", "02-prd")[1].split("## Requirements", 1)[1])
@@ -340,7 +341,7 @@ class WaitTest(unittest.TestCase):
         self.assertIn("in each later stage the items of other features that the answers change, defer or remove",
                       read_text(CORE / "changes.md"))
         # A feature that a change adds waits for its turn, since features go one at a time.
-        for rule in ("goes through its own cycle from 03 in its turn", "a feature not yet released at its place in the list's order",
+        for rule in ("goes through its own cycle from `user-flow` in its turn", "a feature not yet released at its place in the list's order",
                      "a released one after the feature under way has passed its release gate"):
             with self.subTest(rule=rule):
                 self.assertIn(rule, read_text(CORE / "changes.md"))
@@ -356,7 +357,7 @@ class WaitTest(unittest.TestCase):
 
 class NumberedAnswerTest(unittest.TestCase):
     def test_a_question_the_answer_does_not_name_stays_open(self):
-        domain = read_text(SKILLS / "corthex-discover" / "references" / "01-domain.md")
+        domain = read_text(SKILLS / "corthex-discover" / "references" / "domain.md")
         self.assertIn("a question that the answer does not name stays open", domain)
         self.assertIn("apply the starting conversation reference's Facts and decisions rule before counting an intent decision", domain)
         self.assertNotIn("name only the numbers to change", domain)

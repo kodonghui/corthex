@@ -85,6 +85,16 @@ def role(value, h, home=None):
             h.companion("commands").scrub(value, home or Path.home(), os.environ, h) == value)
 
 
+def valid_legacy(stage, value, h):
+    return isinstance(value, str) and h.STAGE_ALIASES.get(value) == stage
+
+
+def wireframe_pass(checkpoints):
+    """A legacy sitemap pass alone is not an approval of the merged scope."""
+    return (any("legacy" not in cp for cp in checkpoints) or
+            {"07-sitemap", "08-screen-states"} <= {cp["legacy"] for cp in checkpoints if "legacy" in cp})
+
+
 def guard_home():
     """Per-user serialization also spans separate --home configuration roots."""
     return Path.home()
@@ -147,6 +157,14 @@ def guard_path(target, repository=None):
 def write(project, home, args, api, now=None):
     h = SimpleNamespace(**api)
     settings = project.settings
+    if h.source_layout(project) is h.LEGACY_LAYOUT:
+        raise ValueError(h.MIGRATE_FIRST)
+    args = SimpleNamespace(**vars(args))
+    if args.stage in ("07-sitemap", "08-screen-states"):
+        raise ValueError("write the merged stage with the explicit wireframe key; old screen keys name different approval scopes")
+    args.stage = h.canonical_stage(args.stage)
+    if args.stage is None:
+        raise ValueError("unknown stage")
     raw_parts = settings.get("parts")
     parts = raw_parts if (isinstance(raw_parts, list) and 1 <= len(raw_parts) <= 50 and
                           all(isinstance(x, str) and len(x) <= 100 and h.NAME.fullmatch(x) for x in raw_parts) and
@@ -166,6 +184,18 @@ def write(project, home, args, api, now=None):
     if parts and not part:
         raise ValueError("use --part for a repository record in a project with parts")
     target = folder / (part + ".json") if part else global_file
+    # Keep a project in one layout, including records in other declared parts.
+    for other in [global_file] + [folder / (p + ".json") for p in parts]:
+        if other == target or not other.is_file():
+            continue
+        if (other.is_symlink() or folder.is_symlink() or
+                not h.inside(other.resolve(), project.root.resolve())):
+            raise ValueError("repository records must not follow a symbolic link")
+        other_data = h.load_json(other)
+        if other_data is None:
+            raise ValueError("existing repository records are invalid; preserve and repair them before writing")
+        if h.layout_hint(other_data) is h.LEGACY_LAYOUT:
+            raise ValueError(h.MIGRATE_FIRST)
     if not h.inside(target.resolve(), project.root.resolve()):
         raise ValueError("the records path leaves the project repository")
     current_path = target
@@ -198,6 +228,10 @@ def update(project, home, args, h, target, part, now, link=None):
         data["stages"] = {}
     now = now or h.now_text()
     stages = data["stages"]
+    if set(stages) - set(h.ALL_STAGE_KEYS):
+        raise ValueError("the existing file contains unknown stages; preserve and repair it before writing")
+    if set(stages).intersection(h.LEGACY_STAGE_KEYS):
+        raise ValueError(h.MIGRATE_FIRST)
     old = stages.get(args.stage, {})
     if not isinstance(old, dict) and not args.reset:
         raise ValueError("the existing stage record is invalid")
@@ -246,8 +280,11 @@ def update(project, home, args, h, target, part, now, link=None):
                     len(cp["approved"]) > 2000 or not role(cp.get("by"), h, home) or
                     not h.companion("snapshot02").calendar_date(cp.get("date")) or
                     ("where" in cp and not safe_link(cp["where"], h, home)) or
-                    ("nexus" in cp and (not isinstance(cp["nexus"], str) or not re.fullmatch(CHECKPOINT, cp["nexus"])))):
+                    ("nexus" in cp and (not isinstance(cp["nexus"], str) or not re.fullmatch(CHECKPOINT, cp["nexus"]))) or
+                    ("legacy" in cp and not valid_legacy(args.stage, cp["legacy"], h))):
                 raise ValueError("the existing checkpoint list is invalid; preserve and repair it before writing")
+        if state == "done" and args.stage == "wireframe" and not wireframe_pass(checkpoints):
+            raise ValueError("a wireframe pass needs both old screen checkpoints or a new pass")
         if getattr(args, "next") is None and not isinstance(old.get("next", ""), str):
             raise ValueError("the existing next action is invalid; set --next or repair it before writing")
         entry = {"state": state, "checkpoints": checkpoints,
@@ -277,8 +314,5 @@ def update(project, home, args, h, target, part, now, link=None):
     if part:
         ordered["part"] = part
     ordered["stages"] = {key: stages[key] for key in h.STAGE_KEYS if key in stages}
-    unknown = set(stages) - set(h.STAGE_KEYS)
-    if unknown:
-        raise ValueError("the existing file contains unknown stages; preserve and repair it before writing")
     h.companion("outbox").atomic(target, ordered)
     return entry, target

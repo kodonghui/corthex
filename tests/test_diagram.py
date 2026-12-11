@@ -525,7 +525,7 @@ class LinksTest(unittest.TestCase):
     def test_other_skills_hand_diagrams_to_this_one(self):
         for path in (SKILLS / "corthex" / "SKILL.md", SKILLS / "corthex-record" / "SKILL.md",
                      SKILLS / "corthex-study" / "references" / "structure.md",
-                     SKILLS / "corthex-define" / "references" / "03-user-flow.md",
+                     SKILLS / "corthex-define" / "references" / "user-flow.md",
                      SKILLS / "corthex-uxui" / "SKILL.md"):
             with self.subTest(path=path.relative_to(SKILLS).as_posix()):
                 self.assertIn("`corthex-diagram`", read_text(path))

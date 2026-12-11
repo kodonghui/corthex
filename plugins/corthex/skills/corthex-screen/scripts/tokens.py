@@ -749,7 +749,7 @@ def resolver_plan(target, light, dark):
     state = "kept"
     if requested:
         state, note = "not applied", note + "; the themes asked for were not set, so change its theme lists by hand"
-    return None, state, note + " (see Default base in references/09-mockup.md)"
+    return None, state, note + " (see Default base in references/mockup.md)"
 
 
 def init(dest, light, dark, update, out, update_layer=None):

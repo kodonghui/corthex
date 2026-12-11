@@ -3,29 +3,119 @@
   "title": "Acme Shop",
   "team": true,
   "language": "en",
-  "parts": ["catalog", "orders"],
+  "parts": [
+    "catalog",
+    "orders"
+  ],
   "cycle": "feature",
   "on_nexus": false,
-  "ask_before": ["external messages", "payments", "deletions", "publishing"],
-  "records": { "kind": "notion", "location": "<link to the project's records database>" },
-  "repos": { "design": "https://github.com/example/acme-shop-design" },
+  "ask_before": [
+    "external messages",
+    "payments",
+    "deletions",
+    "publishing"
+  ],
+  "records": {
+    "kind": "notion",
+    "location": "<link to the project's records database>"
+  },
+  "repos": {
+    "design": "https://github.com/example/acme-shop-design"
+  },
   "ids": {
-    "requirement": { "prefix": "REQ", "digits": 2 },
-    "policy": { "prefix": ["POL-ROLE", "POL-FORM"], "digits": 2 },
-    "spec": { "prefix": ["ORDER", "PAY"], "digits": 3 }
+    "requirement": {
+      "prefix": "REQ",
+      "digits": 2
+    },
+    "policy": {
+      "prefix": [
+        "POL-ROLE",
+        "POL-FORM"
+      ],
+      "digits": 2
+    },
+    "spec": {
+      "prefix": [
+        "ORDER",
+        "PAY"
+      ],
+      "digits": 3
+    }
   },
   "stages": {
-    "01-domain": { "human": "miro", "link": "<link to the board>", "source": "design:domain/", "truth": "human", "note": "The team keeps working on the event storming board, so the board is the truth. The AI drafts each step and the team corrects it there." },
-    "02-prd": { "human": "notion", "link": "<link to the database>", "source": "design:prd/", "brief": "design:brief.md", "policies": "design:policies.md", "truth": "human" },
-    "03-user-flow": { "human": "notion", "source": "design:user-flow/", "truth": "human" },
-    "04-functional-spec": { "human": "notion", "source": "design:functional-spec/", "truth": "human" },
-    "05-erd": { "human": "erd-editor", "link": "db/schema.erd.json", "source": "db/schema.sql", "truth": "human", "note": "The team and the AI edit the diagram; the DDL in this repository is read from it." },
-    "06-api": { "human": "swagger-ui", "source": "api/openapi.yaml", "truth": "source" },
-    "07-sitemap": { "human": "board", "source": "docs/07-sitemap/sitemap.yaml", "truth": "source" },
-    "08-screen-states": { "human": "wireframes", "source": "docs/08-screens/", "truth": "source" },
-    "09-mockup": { "human": "figma", "link": "<link to the file>", "source": "design/base.tokens.json", "page": "design/mockup/shop.html", "truth": "human" },
-    "10-wbs": { "human": "github", "truth": "human", "note": "Tasks live only in the project board for now." },
-    "11-development": { "human": "github", "source": ".", "truth": "source" },
-    "13-presentation": { "human": "presentation-files", "source": "docs/13-presentation/script.md", "truth": "source" }
+    "brief": {
+      "human": "notion",
+      "source": "design:brief.md",
+      "truth": "human"
+    },
+    "domain": {
+      "human": "miro",
+      "link": "<link to the board>",
+      "source": "design:domain/",
+      "truth": "human",
+      "note": "The team keeps working on the event storming board, so the board is the truth. The AI drafts each step and the team corrects it there."
+    },
+    "requirements": {
+      "human": "notion",
+      "link": "<link to the database>",
+      "source": "design:prd/",
+      "policies": "design:policies.md",
+      "truth": "human"
+    },
+    "user-flow": {
+      "human": "notion",
+      "source": "design:user-flow/",
+      "truth": "human"
+    },
+    "wireframe": {
+      "human": "board",
+      "source": "docs/screens/sitemap.yaml",
+      "truth": "source",
+      "screens": "docs/screens/"
+    },
+    "functional-spec": {
+      "human": "notion",
+      "source": "design:functional-spec/",
+      "truth": "human"
+    },
+    "erd": {
+      "human": "erd-editor",
+      "link": "db/schema.erd.json",
+      "source": "db/schema.sql",
+      "truth": "human",
+      "note": "The team and the AI edit the diagram; the DDL in this repository is read from it."
+    },
+    "api": {
+      "human": "swagger-ui",
+      "source": "api/openapi.yaml",
+      "truth": "source"
+    },
+    "integration": {
+      "human": "repository",
+      "source": "docs/integration/integration.md",
+      "truth": "source"
+    },
+    "wbs": {
+      "human": "github",
+      "truth": "human",
+      "note": "Tasks live only in the project board for now."
+    },
+    "mockup": {
+      "human": "figma",
+      "link": "<link to the file>",
+      "source": "design/base.tokens.json",
+      "page": "design/mockup/shop.html",
+      "truth": "human"
+    },
+    "development": {
+      "human": "github",
+      "source": ".",
+      "truth": "source"
+    },
+    "presentation": {
+      "human": "presentation-files",
+      "source": "docs/presentation/script.md",
+      "truth": "source"
+    }
   }
 }

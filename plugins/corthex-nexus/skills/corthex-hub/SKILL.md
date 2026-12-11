@@ -1,11 +1,11 @@
 ---
 name: corthex-hub
-description: One page with every CORTHEX project's 13 stages, checks and trace links. Use when the user wants an overview of all their projects, asks where each project stands, what a trace ID such as REQ-003 connects to, or which IDs are missing, duplicated or unlinked; when a stage's progress, last checkpoint or next action should be recorded; and when sending project snapshots to their own NEXUS server or removing them from it.
+description: One page with every CORTHEX project's 14 stages, checks and trace links. Use when the user wants an overview of all their projects, asks where each project stands, what a trace ID such as REQ-003 connects to, or which IDs are missing, duplicated or unlinked; when a stage's progress, last checkpoint or next action should be recorded; and when sending project snapshots to their own NEXUS server or removing them from it.
 license: Apache-2.0
 compatibility: Needs Python 3.8 or later and uses installed Git. Local snapshot, build and status work offline; explicit server commands use only the configured NEXUS address and allowed projects.
 metadata:
   author: kodonghui
-  version: "0.8.1"
+  version: "0.9.0"
 ---
 
 # CORTHEX hub
@@ -32,11 +32,11 @@ The page shows each stage's state only as recorded. It never guesses from files,
 
 ```bash
 hub.py status <project> <stage> --state in_progress --next "Review the password reset specification with the team (SPEC-014)"
-hub.py status <project> 02-prd --state done --checkpoint "PRD approved in the kickoff review" --date 2026-01-12
-hub.py status <project> 05-erd --part orders --repository --state done --checkpoint "Order tables approved" --by "the maintainer" --date 2026-11-03
+hub.py status <project> requirements --state done --checkpoint "PRD approved in the kickoff review" --date 2026-01-12
+hub.py status <project> erd --part orders --repository --state done --checkpoint "Order tables approved" --by "the maintainer" --date 2026-11-03
 ```
 
-- States are `done`, `in_progress`, `not_started` and `skipped`. Stage keys are `01-domain` to `13-presentation`.
+- States are `done`, `in_progress`, `not_started` and `skipped`. Current stage keys are `brief` through `presentation`, as the core stage contract lists. Old aliases are readable; old-key projects keep their old table and original records. Status writes only new keys: migrate an old-key project and its records before recording another checkpoint. Use the explicit `wireframe` key to change its merged record, not either old screen key.
 - Record `done` only when the stage's human checkpoint was passed and recorded: say what was approved, by whom and where with `--checkpoint`, and when with `--date`. The script refuses `done` without both. An AI recommendation, a read receipt or an edit time is not a checkpoint.
 - Record a state when the user tells you one, or after a stage's work as the stage skill says. Do not record what you only infer.
 - `--check LEVEL MESSAGE` adds a finding from your own review, such as a spec row that contradicts its requirement. LEVEL is `error`, `warn` or `info`. Describe the finding first, then include the relevant IDs in parentheses so the page links them. `--clear-checks` removes the stage's earlier findings first, and `--reset` removes everything recorded for the stage.
@@ -54,16 +54,16 @@ The checks and the forms of source the hub reads are in [references/reading.md](
 
 ## Send snapshots to a NEXUS server (optional)
 
-`hub.py push` takes a fresh snapshot and sends it to the configured server. It includes interpreted DDD/ERD/sitemap picture data and repository stage records from the last fetched default commit, with IDs, titles, checks and relative file locations. It sends no other files or local paths, except that a server whose held-commit answer lists `corthex-hub/0.3` gets that format, which adds the whole text of each user flow, screen definition and mockup page; other servers and a first push get 0.2. Read [references/snapshot.md](references/snapshot.md) for formats, redaction and limits.
+`hub.py push` takes a fresh snapshot and sends it to the configured server. It includes interpreted DDD/ERD/sitemap picture data and repository stage records from the last fetched default commit, with IDs, titles, checks and relative file locations. For an unmigrated project it sends exactly the old 0.2/0.3 layout. For a new-key project it requires an explicit `corthex-hub/0.4` in the server's advertised formats; it never downgrades new scopes or drops their approvals. The text sources of user flows, screen definitions/wireframes, integration and mockup pages are included in 0.4. Upgrade NEXUS before sending a new-key project. Read [references/snapshot.md](references/snapshot.md) for formats, redaction and limits.
 
 1. The user lists the projects that may be sent in `nexus.push` in `~/.corthex/profile.json`, and the address in `nexus.url`. Ask before the first push of each project.
 2. The service token goes in the environment variables `CORTHEX_NEXUS_CLIENT_ID` and `CORTHEX_NEXUS_CLIENT_SECRET`, never in a file, the profile, a command line or a message.
    The hub uses the Nexus-Agent header pair by default and the CF-Access pair for a server recorded locally as v2. Override with profile `nexus.auth_headers` (`cf-access` or `nexus-agent`), or `CORTHEX_NEXUS_AUTH_HEADERS` (which takes precedence). Use `cf-access` for a v2 server without a local record, including CI. Only one pair is sent.
-3. Run `hub.py push --dry-run` first and show what would be sent. Then run `hub.py push`. The dry run asks the server nothing, so whether the push is the project's first, and its format, are checked when it is sent; it shows 0.2. To show what a 0.3 push adds, run `hub.py snapshot PROJECT --format corthex-hub/0.3 --print`.
-4. A push that the server answers by holding no such project, also after the user removed it, is the project's first: the hub sends nothing and refuses it with `first push needs --first`. Explain that the first upload also configures GitHub Actions through `gh` when available, and ask; after their yes for that project, run `hub.py push PROJECT --first`, which takes exactly one project. On a project that the server holds, `--first` changes nothing.
+3. Run `hub.py push --dry-run` first and show what would be sent. Then run `hub.py push`. The dry run asks the server nothing, so whether the push is the project's first, and its format, are checked when it is sent; it shows 0.2 for old-key projects and 0.4 for new ones. To show what an old project's 0.3 push adds, run `hub.py snapshot PROJECT --format corthex-hub/0.3 --print`.
+4. A push that the server answers by holding no such project, also after the user removed it, is the project's first: the hub sends nothing and refuses it with `first push needs --first`. Explain that the first upload also configures GitHub Actions through `gh` when available, and ask; after their yes for that project, run `hub.py push PROJECT --first`, which takes exactly one project. On a project that the server holds, `--first` changes nothing. For a first push in the new layout, the server must advertise 0.4 in its project-not-found response too; no advertisement means no send.
 5. The hub drains pending writes, asks for the held commit and compares ancestry before sending. A descendant replaces it; an older or missing commit needs a fetch. Divergence names both commits: use `--replace-held` only after the user agrees. A phase-1 server needs the 0.2 release. Report the actual refusal; for a refused token, check the header selection as well as the token and Access setup.
 
-For an owner-authenticated v2 NEXUS service, `hub.py preview-v2 PROJECT --project-id ID` builds the first-publication preview and its digest from the registered origin's fetched default-branch commit. The committed `.corthex/nexus-v2-sources.json` has format `nexus.sources/1` and an `artifacts` array. Each entry gives `part`, `stage` and an ordered `files` list of relative UTF-8 source paths. An empty list records a missing source. The preview prints paths and digests without sending anything.
+For an owner-authenticated v2 NEXUS service, `hub.py preview-v2 PROJECT --project-id ID` builds the first-publication preview and its digest from the registered origin's fetched default-branch commit. The committed `.corthex/nexus-v2-sources.json` has format `nexus.sources/1` and an `artifacts` array. Each entry gives `part`, `stage` and an ordered `files` list of relative UTF-8 source paths. This distinct v2 publication format keeps the old 13 stage keys and exact digest until its own server contract changes. An empty list records a missing source. The preview prints paths and digests without sending anything.
 
 The owner checks the preview and records its digest in NEXUS. With the resulting consent ID, run `hub.py publish-v2 PROJECT --project-id ID --consent CONSENT_ID`. Later publications use `--base-commit HELD_COMMIT`. Both commands accept `--commit COMMIT` to preserve the exact preview when the branch advances. The scoped publisher credential comes from `CORTHEX_NEXUS_PUBLISHER_TOKEN` over the configured HTTPS origin. The command uses the same idempotency key for up to three attempts and confirms the receipt's held commit. Treat a missing or mismatched receipt as an unresolved publication. The existing Access-based `push`, `push --job` and `setup-ci` keep their established contract.
 
@@ -96,7 +96,7 @@ Use these commands only for a project in `nexus.push`. They contact the configur
 | Command | Purpose |
 | --- | --- |
 | `todo PROJECT [--session LABEL] [--if-due]` | Read ordered agent work and waiting/taken counts; a missing space is empty. `--if-due` reads only when the session's last read is due |
-| `comment PROJECT --stage STAGE --text TEXT [--item ID]` | Comment on an item of any of the 13 stages, or on the stage as a whole without `--item`; optional `--quote`, `--asks`, and `--look-first` with `--asks checkpoint` |
+| `comment PROJECT --stage STAGE --text TEXT [--item ID]` | Comment on an item of any stage in the project, or on the stage as a whole without `--item`; optional `--quote`, `--asks`, and `--look-first` with `--asks checkpoint` |
 | `reply PROJECT COMMENT --text TEXT` | Reply to a comment; optional `--asks`, and `--look-first` with `--asks checkpoint` |
 | `answered PROJECT COMMENT` | Mark it answered |
 | `decide PROJECT COMMENT --link HTTPS_URL --session SESSION [--text TEXT]` | Report where the user's decision was recorded; external evidence options are described below |
@@ -120,7 +120,7 @@ When the user answered outside NEXUS, include all four external evidence options
 
 ### Propose a change
 
-A proposal puts a change on a stage's picture, 01, 05 or 07, for the user to accept or reject: `--change` says what changes and `--reason` why. NEXUS has no field for another way. When you have another way worth weighing, write it inside `--reason`, as its last sentence, in the form NEXUS shows, in the user's language: `Other way: …` in English, `다른 방법: …` in Korean.
+A proposal puts a change on a stage's picture, domain, ERD or wireframe (the sitemap), for the user to accept or reject: `--change` says what changes and `--reason` why. NEXUS has no field for another way. When you have another way worth weighing, write it inside `--reason`, as its last sentence, in the form NEXUS shows, in the user's language: `Other way: …` in English, `다른 방법: …` in Korean.
 
 `--source-file` gives the whole proposed text of one file, from which NEXUS works out the changes. The hub sends it with that file's repository path, `source_path`, which tells NEXUS which of the drawing's files the text replaces. The path is the file's own in the project's checkout, found as `can-send` finds it, or `--source-path` for a file outside it. Before anything is sent or kept, the hub checks the path, and refuses the command line (exit 2) when:
 

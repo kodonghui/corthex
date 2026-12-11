@@ -282,7 +282,7 @@ This is the record of the gate's fifth rule. A candidate decided (c) or (d) from
 **Our stages 0 and 01 today.**
 
 - Stage 0, the starting conversation, has rules for keeping the whole conversation word for word and writing a summary ([starting-conversation.md](../plugins/corthex/skills/corthex/references/starting-conversation.md)). It does not say what the AI asks, or in what order. It has no required parts and no checkpoint.
-- Stage 01 asks, in its preparation step, what the product is for, who it is for and what they want, and keeps what is not settled as hotspots ([01-domain.md](../plugins/corthex/skills/corthex-discover/references/01-domain.md)).
+- Stage 01 asks, in its preparation step, what the product is for, who it is for and what they want, and keeps what is not settled as hotspots ([01-domain.md](https://github.com/kodonghui/corthex/blob/fc1401c0fb4c22201fe285a5005c4fc7d911b800/plugins/corthex/skills/corthex-discover/references/01-domain.md)).
 
 **How it goes in (decision).** The original's method is rewritten as a new section, "How to ask", in the stage 0 reference, and stage 01 refers to that section by name.
 
@@ -533,12 +533,12 @@ These are not made into pull requests now; each starts after the work before it 
 
 **This repository**
 
-- [Starting conversation reference](../plugins/corthex/skills/corthex/references/starting-conversation.md), [stage 01 reference](../plugins/corthex/skills/corthex-discover/references/01-domain.md)
+- [Starting conversation reference](../plugins/corthex/skills/corthex/references/starting-conversation.md), [stage 01 reference](https://github.com/kodonghui/corthex/blob/fc1401c0fb4c22201fe285a5005c4fc7d911b800/plugins/corthex/skills/corthex-discover/references/01-domain.md)
 - [corthex-uxui tool table](../plugins/corthex/skills/corthex-uxui/references/tools.md), [video workflow](../plugins/corthex/skills/corthex-video/references/workflow.md), [video composition tools](../plugins/corthex/skills/corthex-video/references/compose.md), [video checklist](../plugins/corthex/skills/corthex-video/references/checklist.md), [deck tools](../plugins/corthex/skills/corthex-present/references/deck-tools.md), [checklist](../plugins/corthex/skills/corthex-uxui/references/checklist.md), [page check script](../plugins/corthex/skills/corthex-uxui/scripts/page-check.js)
-- [Stage 09 mockup reference](../plugins/corthex/skills/corthex-screen/references/09-mockup.md), [stage 08 screen states reference](../plugins/corthex/skills/corthex-screen/references/08-screen-states.md)
-- [Stage 12 QA reference](../plugins/corthex/skills/corthex-build/references/12-qa.md), [device agents reference](../plugins/corthex/skills/corthex-build/references/device-agents.md)
-- [Diagram targets reference](../plugins/corthex/skills/corthex-diagram/references/targets.md), [stage 13 presentation reference](../plugins/corthex/skills/corthex-present/references/13-presentation.md), [computer and web reference](../plugins/corthex/skills/corthex/references/computer-and-web.md)
-- [corthex-study structure reference](../plugins/corthex/skills/corthex-study/references/structure.md), [corthex-study writing reference](../plugins/corthex/skills/corthex-study/references/writing.md), [stage 06 API reference](../plugins/corthex/skills/corthex-contract/references/06-api.md)
+- [Stage 09 mockup reference](https://github.com/kodonghui/corthex/blob/fc1401c0fb4c22201fe285a5005c4fc7d911b800/plugins/corthex/skills/corthex-screen/references/09-mockup.md), [stage 08 screen states reference](https://github.com/kodonghui/corthex/blob/fc1401c0fb4c22201fe285a5005c4fc7d911b800/plugins/corthex/skills/corthex-screen/references/08-screen-states.md)
+- [Stage 12 QA reference](https://github.com/kodonghui/corthex/blob/fc1401c0fb4c22201fe285a5005c4fc7d911b800/plugins/corthex/skills/corthex-build/references/12-qa.md), [device agents reference](../plugins/corthex/skills/corthex-build/references/device-agents.md)
+- [Diagram targets reference](../plugins/corthex/skills/corthex-diagram/references/targets.md), [stage 13 presentation reference](https://github.com/kodonghui/corthex/blob/fc1401c0fb4c22201fe285a5005c4fc7d911b800/plugins/corthex/skills/corthex-present/references/13-presentation.md), [computer and web reference](../plugins/corthex/skills/corthex/references/computer-and-web.md)
+- [corthex-study structure reference](../plugins/corthex/skills/corthex-study/references/structure.md), [corthex-study writing reference](../plugins/corthex/skills/corthex-study/references/writing.md), [stage 06 API reference](https://github.com/kodonghui/corthex/blob/fc1401c0fb4c22201fe285a5005c4fc7d911b800/plugins/corthex/skills/corthex-contract/references/06-api.md)
 - [NOTICE](../NOTICE)
 
 **Source texts read in depth**

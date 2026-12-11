@@ -161,8 +161,10 @@ html:lang(ko) body{word-break:keep-all;overflow-wrap:break-word}
 (function () {
   "use strict";
 
-  var STAGE_KEYS = ["01-domain", "02-prd", "03-user-flow", "04-functional-spec", "05-erd", "06-api",
+  var LEGACY_STAGE_KEYS = ["01-domain", "02-prd", "03-user-flow", "04-functional-spec", "05-erd", "06-api",
     "07-sitemap", "08-screen-states", "09-mockup", "10-wbs", "11-development", "12-qa", "13-presentation"];
+  var STAGE_KEYS = ["brief","domain","requirements","user-flow","wireframe","functional-spec","erd","api","integration","wbs","mockup","development","qa","presentation"];
+  var STAGE_ALIASES = {"01-domain":"domain","02-prd":"requirements","03-user-flow":"user-flow","04-functional-spec":"functional-spec","05-erd":"erd","06-api":"api","07-sitemap":"wireframe","08-screen-states":"wireframe","09-mockup":"mockup","10-wbs":"wbs","11-development":"development","12-qa":"qa","13-presentation":"presentation"};
   var KIND_ORDER = ["context", "term", "requirement", "flow", "spec", "table", "api", "screen",
     "task", "test", "bug", "scene"];
   var STR = {
@@ -193,6 +195,9 @@ html:lang(ko) body{word-break:keep-all;overflow-wrap:break-word}
       level: { error: "Error", warn: "Warning", info: "Note" },
       states: { done: "Done", in_progress: "In progress", not_started: "Not started", skipped: "Skipped", unknown: "Not recorded" },
       sourceStates: { found: "found", missing: "not found", none: "no text source", "no-checkout": "repository not on this machine", skipped: "stage skipped", invalid: "setting needs a fix" },
+      currentStages: ["Product brief","Domain discovery","Requirements and policies","User flow","Wireframe","Functional spec","ERD","API","Integration","WBS","Mockup","Development","QA","Presentation"],
+      currentShort: ["Brief", "Domain", "Requirements", "Flow", "Wireframe", "Spec", "ERD", "API", "Integration", "WBS", "Mockup", "Dev", "QA", "Present"],
+      legacyApproval: "Legacy stage approval", screenSource: "Screen specification",
       stages: ["Domain discovery", "PRD", "User flow", "Functional spec", "ERD", "API", "Sitemap", "Screen states", "Mockup", "WBS", "Development", "QA", "Presentation"],
       short: ["Domain", "PRD", "Flow", "Spec", "ERD", "API", "Sitemap", "States", "Mockup", "WBS", "Dev", "QA", "Present"],
       kinds: { context: "context", term: "term", requirement: "requirement", flow: "user flow", spec: "spec", table: "table", api: "API", screen: "screen", task: "task", test: "test case", bug: "bug", decision: "decision", scene: "scene" }
@@ -224,6 +229,9 @@ html:lang(ko) body{word-break:keep-all;overflow-wrap:break-word}
       level: { error: "오류", warn: "경고", info: "참고" },
       states: { done: "완료", in_progress: "진행 중", not_started: "시작 전", skipped: "건너뜀", unknown: "기록 없음" },
       sourceStates: { found: "있음", missing: "없음", none: "텍스트 원본 없음", "no-checkout": "이 기기에 저장소 없음", skipped: "단계 건너뜀", invalid: "설정을 고쳐야 함" },
+      currentStages: ["기획서", "도메인 탐색", "요구사항·정책", "유저 플로우", "와이어프레임", "기능 명세", "ERD", "API", "통합 명세", "WBS", "목업", "개발", "QA", "발표"],
+      currentShort: ["기획서", "도메인", "요구사항", "플로우", "와이어프레임", "명세", "ERD", "API", "통합", "WBS", "목업", "개발", "QA", "발표"],
+      legacyApproval: "옛 단계 승인", screenSource: "화면 설계서",
       stages: ["도메인 탐색", "PRD", "유저 플로우", "기능 명세", "ERD", "API", "사이트맵", "화면 상태", "목업", "WBS", "개발", "QA", "발표"],
       short: ["도메인", "PRD", "플로우", "명세", "ERD", "API", "사이트맵", "화면 상태", "목업", "WBS", "개발", "QA", "발표"],
       kinds: { context: "컨텍스트", term: "용어", requirement: "요구사항", flow: "유저 플로우", spec: "기능 명세", table: "테이블", api: "API", screen: "화면", task: "작업", test: "테스트", bug: "버그", decision: "결정", scene: "장면" }
@@ -276,7 +284,7 @@ html:lang(ko) body{word-break:keep-all;overflow-wrap:break-word}
   };
   var KO_RECORDS = {
     "not a format-1 record for this project and part": "이 프로젝트와 부분의 형식 1 기록이 아니어서 읽지 않았습니다",
-    "unknown stage key": "13단계에 없는 단계 이름이 있어 그 단계는 건너뛰었습니다",
+    "unknown stage key": "단계 계약에 없는 키가 있어 그 기록을 읽지 않았습니다",
     "invalid recorded state, checkpoints, next action or timestamp": "상태, 확인 지점, 다음 행동, 시각 가운데 잘못된 값이 있어 이 단계를 읽지 않았습니다",
     "checkpoint needs approval, role and date": "확인 지점에는 승인한 말, 역할, 날짜가 모두 있어야 해서 이 확인 지점은 뺐습니다",
     "done needs a checkpoint and its date": "‘완료’에는 확인 지점과 그 날짜가 있어야 해서 ‘진행 중’으로 보입니다",
@@ -291,7 +299,7 @@ html:lang(ko) body{word-break:keep-all;overflow-wrap:break-word}
   } catch (error) {
     data = { projects: [], missing: [], broken: true, lang: document.documentElement.lang };
   }
-  if (data.schema !== "corthex-hub-page/0.2" || !Array.isArray(data.projects)) { data.broken = true; data.projects = []; }
+  if (["corthex-hub-page/0.2", "corthex-hub-page/0.3"].indexOf(data.schema) < 0 || !Array.isArray(data.projects)) { data.broken = true; data.projects = []; }
   var lang = data.lang === "ko" ? "ko" : "en";
   var S = STR[lang];
   // A server page shows snapshots made on other machines, where "this machine" would be wrong.
@@ -303,7 +311,7 @@ html:lang(ko) body{word-break:keep-all;overflow-wrap:break-word}
     notCurrent:{size:"최신 아님: 최신 원본이 스냅샷에 담을 수 있는 크기보다 큼.","source-gone":"최신 아님: 최신 원본이 저장소에서 사라짐.","other-repository":"최신 아님: 최신 원본이 다른 저장소에 있음."},
     ask:"먼저 물어볼 것", askSource:{project:"프로젝트 설정",profile:"프로필",default:"기본 목록"}, irreversible:"되돌릴 수 없는 일은 어느 경우에도 먼저 묻습니다.", onlyIrreversible:"되돌릴 수 없는 일만 먼저 묻습니다.", more:"설정에 {n}개 더 있음", notAsked:"이 프로젝트에서 먼저 묻지 않는 것: {list}", original:"원문",
     record:"기록 출처", repository:"저장소의 기본 브랜치", statusFile:"기기의 상태 파일",
-    broken:"이 페이지의 데이터를 읽지 못했습니다. 페이지를 다시 불러와 주세요. 기기에서는 허브를 다시 만들어 주세요.", noProject:"이 프로젝트는 이 페이지에 없습니다.", noStage:"13단계에 없는 단계입니다.",
+    broken:"이 페이지의 데이터를 읽지 못했습니다. 페이지를 다시 불러와 주세요. 기기에서는 허브를 다시 만들어 주세요.", noProject:"이 프로젝트는 이 페이지에 없습니다.", noStage:"단계 계약에 없는 단계입니다.",
     emptyServer:"아직 이 서버에 올라온 프로젝트가 없습니다. 이 서버는 올라온 프로젝트마다 단계, 점검, 그림을 보여 줍니다. 프로젝트를 올리려면 corthex 스킬로 등록하고, nexus.push에 넣고 nexus.url에 이 서버의 주소를 적고, 서비스 토큰의 환경 변수 두 개 CORTHEX_NEXUS_CLIENT_ID와 CORTHEX_NEXUS_CLIENT_SECRET을 설정한 뒤, 에이전트에게 미리 보기를 보이고 올려 달라고 하세요."
   } : {
     picture:"Picture", overview:"Stage overview", mark:"picture in NEXUS", onServer:"The pictures, comments and stage overviews are on the NEXUS server.",
@@ -312,7 +320,7 @@ html:lang(ko) body{word-break:keep-all;overflow-wrap:break-word}
     notCurrent:{size:"Not current: its newest source is larger than a snapshot may hold.","source-gone":"Not current: its newest source is gone from the repository.","other-repository":"Not current: its newest source is in another repository."},
     ask:"Ask first", askSource:{project:"the project's settings",profile:"the profile",default:"the default list"}, irreversible:"Anything that cannot be undone is asked in any case.", onlyIrreversible:"Only what cannot be undone is asked.", more:"{n} more in the settings", notAsked:"Not asked in this project: {list}", original:"as written",
     record:"Records from", repository:"the repository's default branch", statusFile:"the device's status file",
-    broken:"This page's data could not be read. Load the page again. On a device: Build the hub again.", noProject:"This project is not on this page.", noStage:"This stage is not one of the 13.",
+    broken:"This page's data could not be read. Load the page again. On a device: Build the hub again.", noProject:"This project is not on this page.", noStage:"This stage is not in the stage contract.",
     emptyServer:"Nothing has been pushed to this server yet. It shows each pushed project's stages, checks and pictures. To push a project: register it with the corthex skill; list it in nexus.push with this server's address in nexus.url; set the service token's two environment variables, CORTHEX_NEXUS_CLIENT_ID and CORTHEX_NEXUS_CLIENT_SECRET; then have the agent show a dry run and push."
   };
   document.documentElement.lang = lang;
@@ -329,10 +337,24 @@ html:lang(ko) body{word-break:keep-all;overflow-wrap:break-word}
     return fmt(n === 1 ? pair[0] : pair[1], params);
   }
   function list(values) { return (values || []).join(", "); }
-  function stageIndex(key) { return STAGE_KEYS.indexOf(key); }
+  function stageKeys(p) {
+    return p.schema === "corthex-hub/0.4" || STAGE_KEYS.some(function(key){return Object.prototype.hasOwnProperty.call(p.stages || {}, key);})
+      ? STAGE_KEYS : LEGACY_STAGE_KEYS;
+  }
+  function stageIndex(key) {
+    var index = STAGE_KEYS.indexOf(key);
+    return index >= 0 ? index : LEGACY_STAGE_KEYS.indexOf(key);
+  }
+  function stageNames(key, short) {
+    var current = STAGE_KEYS.indexOf(key) >= 0;
+    return (current ? (short ? S.currentShort : S.currentStages) : (short ? S.short : S.stages))[stageIndex(key)];
+  }
+  function stageNumber(key, p) {
+    var order = p && p.stages && p.stages[key] && p.stages[key].order;
+    return pad(Number.isInteger(order) && order >= 1 && order <= STAGE_KEYS.length ? order : stageIndex(key) + 1);
+  }
   function stageName(key) {
-    var index = stageIndex(key);
-    return index < 0 ? String(key || "") : key.slice(0, 2) + " " + S.stages[index];
+    return stageIndex(key) < 0 ? String(key || "") : stageNumber(key) + " " + stageNames(key, false);
   }
   function kindName(kind) { return S.kinds[kind] || kind; }
   function koPlace(c) { return c.stage ? stageName(c.stage) + ": " : ""; }
@@ -502,13 +524,13 @@ html:lang(ko) body{word-break:keep-all;overflow-wrap:break-word}
     ]);
     var strip = el("ol", { class: "stages", "aria-label": S.stage });
     var detail = el("div", { class: "detail", hidden: true });
-    STAGE_KEYS.forEach(function (key, index) {
+    stageKeys(p).forEach(function (key, index) {
       var found = stageInfo(p, key);
       var stage = found.stage;
       var state = stage.state || "unknown";
       var errors = found.checks.filter(function (c) { return c.level === "error"; }).length;
       var warns = found.checks.filter(function (c) { return c.level === "warn"; }).length;
-      var label = fmt(S.stageLabel, { num: key.slice(0, 2), name: S.stages[index], state: S.states[state] || state });
+      var label = fmt(S.stageLabel, { num: stageNumber(key,p), name: stageNames(key,false), state: S.states[state] || state });
       var hasPicture = remote && (spaceOf(p).pictures || []).some(function(pic){return pic.stage===key;});
       if(hasPicture)label += ", " + N.mark;
       if (stage.items) { label += ", " + count(S.itemsN, stage.items); }
@@ -520,8 +542,8 @@ html:lang(ko) body{word-break:keep-all;overflow-wrap:break-word}
         "data-stage": key,
         onclick: function () { go(button.getAttribute("aria-pressed") === "true" ? { p: info.name } : { p: info.name, s: key }); }
       }, [
-        el("span", { class: "sn", "aria-hidden": "true", text: key.slice(0, 2) + " " + symbol }),
-        el("span", { class: "sl", "aria-hidden": "true", text: S.short[index] + (hasPicture ? " ◇" : "") }),
+        el("span", { class: "sn", "aria-hidden": "true", text: stageNumber(key,p) + " " + symbol }),
+        el("span", { class: "sl", "aria-hidden": "true", text: stageNames(key,true) + (hasPicture ? " ◇" : "") }),
         el("span", { class: "sc", "aria-hidden": "true" }, [
           stage.items ? String(stage.items) : "",
           errors ? el("span", { class: "se", text: " ✕" + errors }) : null,
@@ -547,13 +569,13 @@ html:lang(ko) body{word-break:keep-all;overflow-wrap:break-word}
   }
 
   function nowLine(p) {
-    if((p.project.parts || []).length){var all=el("div");p.project.parts.forEach(function(part){var current=STAGE_KEYS.filter(function(k){return recordOf(p,k,part).state==="in_progress";})[0] || STAGE_KEYS.filter(function(k){return recordOf(p,k,part).state==="not_started";})[0];var recorded=STAGE_KEYS.some(function(k){var state=recordOf(p,k,part).state;return state&&state!=="unknown";});if(!current&&recorded)return;var record=current?recordOf(p,current,part):null;all.appendChild(el("p",{class:"now",text:part+" · "+(record?fmt(S.now,{stage:stageName(current)})+(record.next?" · "+fmt(S.next,{text:record.next}):""):S.noProgress)}));});return all;}
+    if((p.project.parts || []).length){var all=el("div");p.project.parts.forEach(function(part){var current=stageKeys(p).filter(function(k){return recordOf(p,k,part).state==="in_progress";})[0] || stageKeys(p).filter(function(k){return recordOf(p,k,part).state==="not_started";})[0];var recorded=stageKeys(p).some(function(k){var state=recordOf(p,k,part).state;return state&&state!=="unknown";});if(!current&&recorded)return;var record=current?recordOf(p,current,part):null;all.appendChild(el("p",{class:"now",text:part+" · "+(record?fmt(S.now,{stage:stageName(current)})+(record.next?" · "+fmt(S.next,{text:record.next}):""):S.noProgress)}));});return all;}
     var stages = p.stages || {};
-    var recorded = STAGE_KEYS.filter(function (key) { return stages[key] && stages[key].state && stages[key].state !== "unknown" && stages[key].state !== "skipped"; });
+    var recorded = stageKeys(p).filter(function (key) { return stages[key] && stages[key].state && stages[key].state !== "unknown" && stages[key].state !== "skipped"; });
     if (!recorded.length) { return el("p", { class: "now note", text: S.noProgress }); }
-    var current = STAGE_KEYS.filter(function (key) { return stages[key] && stages[key].state === "in_progress"; })[0];
+    var current = stageKeys(p).filter(function (key) { return stages[key] && stages[key].state === "in_progress"; })[0];
     if (!current) {
-      current = STAGE_KEYS.filter(function (key) { return stages[key] && stages[key].state === "not_started"; })[0];
+      current = stageKeys(p).filter(function (key) { return stages[key] && stages[key].state === "not_started"; })[0];
     }
     if (!current) { return null; }
     var parts = [fmt(S.now, { stage: stageName(current) })];
@@ -606,9 +628,15 @@ html:lang(ko) body{word-break:keep-all;overflow-wrap:break-word}
     if (stage.copied) { sourceParts.push(fmt(S.copied, { time: when(stage.copied.oldest) + (stage.copied.newest !== stage.copied.oldest ? "–" + when(stage.copied.newest) : "") })); }
     if (stage.skipped) { sourceParts.push(fmt(S.notRead, { list: Object.keys(stage.skipped).map(function (r) { return r + " " + stage.skipped[r]; }).join(", ") })); }
     fact(S.source, sourceParts.filter(Boolean).join(" · "));
+    if (stage.screen_source) {
+      var screens = stage.screen_source;
+      var details = [screens.source || "", S.sourceStates[screens.source_state] || screens.source_state || ""];
+      if (screens.files !== undefined) details.push(count(S.files, screens.files));
+      fact(S.screenSource, details.filter(Boolean).join(" · "));
+    }
     fact(S.note, stage.note);
     var parts = [el("h3", { text: stageName(key) + " · " + (S.states[state] || state) }), facts];
-    partKeys(p).forEach(function(part){var record=recordOf(p,key,part),section=el("section",{class:"part-record"});if(part)section.appendChild(el("h4",{text:part}));section.appendChild(el("p",{text:(S.states[record.state] || S.states.unknown)+(record.next?" · "+fmt(S.next,{text:record.next}):"")}));(record.checkpoints || []).forEach(function(c){section.appendChild(el("p",null,[c.approved || c.date || "",c.date?" · "+c.date:"",safeUrl(c.where)?link(c.where,S.open):null]));});
+    partKeys(p).forEach(function(part){var record=recordOf(p,key,part),section=el("section",{class:"part-record"});if(part)section.appendChild(el("h4",{text:part}));section.appendChild(el("p",{text:(S.states[record.state] || S.states.unknown)+(record.next?" · "+fmt(S.next,{text:record.next}):"")}));(record.checkpoints || []).forEach(function(c){section.appendChild(el("p",null,[c.approved || c.date || "",c.date?" · "+c.date:"",c.legacy?" · "+S.legacyApproval+" ("+c.legacy+")":"",safeUrl(c.where)?link(c.where,S.open):null]));});
       if(remote){section.appendChild(viewLink(p,part,key,false));var picture=(spaceOf(p).pictures || []).filter(function(pic){return pic.part===part&&pic.stage===key;})[0];if(picture){section.appendChild(viewLink(p,part,key,true));section.appendChild(el("p",{class:"note",text:picture.commit+(picture.not_current?" · "+N.notCurrent[picture.not_current]:"")}));}spaceNotes(p,part,key).forEach(function(n){section.appendChild(n);});}else section.appendChild(el("p",{class:"note",text:N.onServer}));parts.push(section);
     });
     if (found.checks.length) {
@@ -813,6 +841,10 @@ html:lang(ko) body{word-break:keep-all;overflow-wrap:break-word}
       Array.prototype.forEach.call(c.strip.querySelectorAll(".stage"), function (b) { b.setAttribute("aria-pressed", "false"); });
     });
     var p = byName[params.get("p")];
+    var requested = params.get("s");
+    if (p && stageKeys(p) === STAGE_KEYS && Object.prototype.hasOwnProperty.call(STAGE_ALIASES, requested)) {
+      params.set("s", STAGE_ALIASES[requested]);
+    }
     var focus = null;
     if (params.get("q")) {
       view.appendChild(searchView(params.get("q")));
@@ -820,7 +852,7 @@ html:lang(ko) body{word-break:keep-all;overflow-wrap:break-word}
     } else if (p && params.get("id")) {
       view.appendChild(traceView(p, params.get("id")));
       focus = view.querySelector("h2");
-    } else if (p && params.get("s") && stageIndex(params.get("s")) >= 0) {
+    } else if (p && params.get("s") && stageKeys(p).indexOf(params.get("s")) >= 0) {
       var c = cards[p.project.name];
       stageDetail(p, params.get("s")).forEach(function (part) { c.detail.appendChild(part); });
       c.detail.hidden = false;
