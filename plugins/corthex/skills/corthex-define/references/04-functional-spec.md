@@ -45,7 +45,7 @@ Stages 06, 08 and 12 use the same kinds, so that every case written here gets a 
 - Each applicable policy is linked in `From`, its acceptance criteria check the rule's result, and every policy gap is recorded as an `open` POL with an owner and decide-by date. Do not treat an open or removed policy as approved.
 - Names match the glossary.
 - Every behaviour that calls an AI model has an AI call entry.
-- Read the `Data` column entity by entity, as a CRUD matrix: some behaviour creates each entity and some behaviour reads it. An entity that nothing updates or deletes has its reason written once below the table, such as append-only records or a deletion rule left out of the release. An entity that several behaviours create is either one behaviour written twice or a duplicate to resolve.
+- Read the `Data` column entity by entity, as a CRUD matrix: each entity has a creating behaviour or a recorded source of its rows, and a reading behaviour or a recorded reader or use (such as an audit duty). Record sources and readers or uses outside the behaviours, and reasons when nothing updates or deletes an entity (such as append-only records or a deletion rule left out of the release), once below the table by entity. When several behaviours create an entity, check for the same behaviour written twice; keep distinct creators when their rules, roles or tests differ, as in step 7.
 
 ## AI calls
 
