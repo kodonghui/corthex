@@ -1,0 +1,563 @@
+{
+  "schema": "corthex-hub/0.2",
+  "generated_at": "2026-01-12T10:00:00+09:00",
+  "project": {
+    "name": "acme-shop",
+    "title": "Acme Shop",
+    "team": true,
+    "language": "",
+    "records": {
+      "kind": "",
+      "link": ""
+    }
+  },
+  "ids": {
+    "API": "api",
+    "BUG": "bug",
+    "CTX": "context",
+    "DEC": "decision",
+    "FL": "flow",
+    "REQ": "requirement",
+    "SCENE": "scene",
+    "SCR": "screen",
+    "SPEC": "spec",
+    "TASK": "task",
+    "TBL": "table",
+    "TC": "test",
+    "TERM": "term"
+  },
+  "repos": {
+    ".": {
+      "commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "branch": "main",
+      "dirty": false,
+      "url": "https://example.com/team/shop",
+      "default": {
+        "branch": "main",
+        "commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "time": "2026-01-12T10:00:00+09:00"
+      }
+    }
+  },
+  "stages": {
+    "01-domain": {
+      "name": "Domain discovery",
+      "truth": "source",
+      "source": "docs/01-domain/",
+      "source_state": "found",
+      "read": true,
+      "files": 1,
+      "items": 1,
+      "state": "done",
+      "checkpoints": [
+        {
+          "approved": "Agreed 01-domain",
+          "by": "product owner",
+          "date": "2026-01-01",
+          "where": "https://example.invalid/records/01-domain"
+        }
+      ],
+      "next": "Next 01-domain",
+      "updated": "2026-01-12T10:00:00+09:00",
+      "checkpoint": "Agreed 01-domain",
+      "checkpoint_date": "2026-01-01"
+    },
+    "02-prd": {
+      "name": "PRD",
+      "truth": "source",
+      "source": "docs/02-prd/requirements.md",
+      "default_source": true,
+      "source_state": "found",
+      "read": true,
+      "files": 1,
+      "items": 1,
+      "state": "done",
+      "checkpoints": [
+        {
+          "approved": "Agreed 02-prd",
+          "by": "reviewer",
+          "date": "2026-01-02",
+          "where": "https://example.invalid/records/02-prd"
+        }
+      ],
+      "next": "Next 02-prd",
+      "updated": "2026-01-12T10:00:00+09:00",
+      "checkpoint": "Agreed 02-prd",
+      "checkpoint_date": "2026-01-02"
+    },
+    "03-user-flow": {
+      "name": "User flow",
+      "truth": "source",
+      "source": "docs/03-user-flow/",
+      "default_source": true,
+      "source_state": "found",
+      "read": true,
+      "files": 5,
+      "skipped": {
+        "translation": 1
+      },
+      "items": 2,
+      "state": "done",
+      "checkpoints": [
+        {
+          "approved": "Agreed 03-user-flow",
+          "by": "product owner",
+          "date": "2026-01-03",
+          "where": "https://example.invalid/records/03-user-flow"
+        }
+      ],
+      "next": "Next 03-user-flow",
+      "updated": "2026-01-12T10:00:00+09:00",
+      "checkpoint": "Agreed 03-user-flow",
+      "checkpoint_date": "2026-01-03"
+    },
+    "04-functional-spec": {
+      "name": "Functional spec",
+      "truth": "source",
+      "source": "docs/04-functional-spec/spec.md",
+      "default_source": true,
+      "source_state": "missing",
+      "state": "done",
+      "checkpoints": [
+        {
+          "approved": "Agreed 04-functional-spec",
+          "by": "reviewer",
+          "date": "2026-01-04",
+          "where": "https://example.invalid/records/04-functional-spec"
+        }
+      ],
+      "next": "Next 04-functional-spec",
+      "updated": "2026-01-12T10:00:00+09:00",
+      "checkpoint": "Agreed 04-functional-spec",
+      "checkpoint_date": "2026-01-04"
+    },
+    "05-erd": {
+      "name": "ERD",
+      "truth": "source",
+      "source": "db/schema.sql",
+      "source_state": "found",
+      "read": true,
+      "files": 1,
+      "items": 1,
+      "state": "done",
+      "checkpoints": [
+        {
+          "approved": "Agreed 05-erd",
+          "by": "product owner",
+          "date": "2026-01-05",
+          "where": "https://example.invalid/records/05-erd"
+        }
+      ],
+      "next": "Next 05-erd",
+      "updated": "2026-01-12T10:00:00+09:00",
+      "checkpoint": "Agreed 05-erd",
+      "checkpoint_date": "2026-01-05"
+    },
+    "06-api": {
+      "name": "API",
+      "truth": "source",
+      "source": "api/openapi.yaml",
+      "default_source": true,
+      "source_state": "missing",
+      "state": "done",
+      "checkpoints": [
+        {
+          "approved": "Agreed 06-api",
+          "by": "reviewer",
+          "date": "2026-01-06",
+          "where": "https://example.invalid/records/06-api"
+        }
+      ],
+      "next": "Next 06-api",
+      "updated": "2026-01-12T10:00:00+09:00",
+      "checkpoint": "Agreed 06-api",
+      "checkpoint_date": "2026-01-06"
+    },
+    "07-sitemap": {
+      "name": "Sitemap",
+      "truth": "source",
+      "source": "docs/07-sitemap/",
+      "source_state": "found",
+      "read": true,
+      "files": 1,
+      "items": 1,
+      "state": "done",
+      "checkpoints": [
+        {
+          "approved": "Agreed 07-sitemap",
+          "by": "product owner",
+          "date": "2026-01-07",
+          "where": "https://example.invalid/records/07-sitemap"
+        }
+      ],
+      "next": "Next 07-sitemap",
+      "updated": "2026-01-12T10:00:00+09:00",
+      "checkpoint": "Agreed 07-sitemap",
+      "checkpoint_date": "2026-01-07"
+    },
+    "08-screen-states": {
+      "name": "Screen states",
+      "truth": "source",
+      "source": "docs/08-screens/",
+      "default_source": true,
+      "source_state": "found",
+      "read": true,
+      "files": 3,
+      "skipped": {
+        "format": 1,
+        "translation": 1
+      },
+      "items": 2,
+      "state": "done",
+      "checkpoints": [
+        {
+          "approved": "Agreed 08-screen-states",
+          "by": "reviewer",
+          "date": "2026-01-08",
+          "where": "https://example.invalid/records/08-screen-states"
+        }
+      ],
+      "next": "Next 08-screen-states",
+      "updated": "2026-01-12T10:00:00+09:00",
+      "checkpoint": "Agreed 08-screen-states",
+      "checkpoint_date": "2026-01-08"
+    },
+    "09-mockup": {
+      "name": "Mockup",
+      "truth": "source",
+      "source": "design/base.tokens.json",
+      "source_state": "found",
+      "state": "done",
+      "checkpoints": [
+        {
+          "approved": "Agreed 09-mockup",
+          "by": "product owner",
+          "date": "2026-01-09",
+          "where": "https://example.invalid/records/09-mockup"
+        }
+      ],
+      "next": "Next 09-mockup",
+      "updated": "2026-01-12T10:00:00+09:00",
+      "checkpoint": "Agreed 09-mockup",
+      "checkpoint_date": "2026-01-09"
+    },
+    "10-wbs": {
+      "name": "WBS",
+      "truth": "source",
+      "source": "docs/10-wbs/wbs.md",
+      "default_source": true,
+      "source_state": "missing",
+      "state": "done",
+      "checkpoints": [
+        {
+          "approved": "Agreed 10-wbs",
+          "by": "reviewer",
+          "date": "2026-01-10",
+          "where": "https://example.invalid/records/10-wbs"
+        }
+      ],
+      "next": "Next 10-wbs",
+      "updated": "2026-01-12T10:00:00+09:00",
+      "checkpoint": "Agreed 10-wbs",
+      "checkpoint_date": "2026-01-10"
+    },
+    "11-development": {
+      "name": "Development",
+      "truth": "source",
+      "source_state": "none",
+      "state": "done",
+      "checkpoints": [
+        {
+          "approved": "Agreed 11-development",
+          "by": "product owner",
+          "date": "2026-01-11",
+          "where": "https://example.invalid/records/11-development"
+        }
+      ],
+      "next": "Next 11-development",
+      "updated": "2026-01-12T10:00:00+09:00",
+      "checkpoint": "Agreed 11-development",
+      "checkpoint_date": "2026-01-11"
+    },
+    "12-qa": {
+      "name": "QA",
+      "truth": "source",
+      "source": "docs/12-qa/",
+      "default_source": true,
+      "source_state": "missing",
+      "state": "done",
+      "checkpoints": [
+        {
+          "approved": "Agreed 12-qa",
+          "by": "reviewer",
+          "date": "2026-01-12",
+          "where": "https://example.invalid/records/12-qa"
+        }
+      ],
+      "next": "Next 12-qa",
+      "updated": "2026-01-12T10:00:00+09:00",
+      "checkpoint": "Agreed 12-qa",
+      "checkpoint_date": "2026-01-12"
+    },
+    "13-presentation": {
+      "name": "Presentation",
+      "truth": "source",
+      "source": "docs/13-presentation/script.md",
+      "default_source": true,
+      "source_state": "missing",
+      "state": "done",
+      "checkpoints": [
+        {
+          "approved": "Agreed 13-presentation",
+          "by": "product owner",
+          "date": "2026-01-13",
+          "where": "https://example.invalid/records/13-presentation"
+        }
+      ],
+      "next": "Next 13-presentation",
+      "updated": "2026-01-12T10:00:00+09:00",
+      "checkpoint": "Agreed 13-presentation",
+      "checkpoint_date": "2026-01-13"
+    }
+  },
+  "items": [
+    {
+      "id": "CTX-001",
+      "kind": "context",
+      "stage": "01-domain",
+      "where": "docs/01-domain/domain.md:1",
+      "title": "Original"
+    },
+    {
+      "id": "REQ-001",
+      "kind": "requirement",
+      "stage": "02-prd",
+      "where": "docs/02-prd/requirements.md:3",
+      "title": "Borrow book",
+      "type": "functional",
+      "priority": "Must",
+      "links": [
+        "CTX-001"
+      ]
+    },
+    {
+      "id": "FL-001",
+      "kind": "flow",
+      "stage": "03-user-flow",
+      "where": "docs/03-user-flow/FL-001-sign-up.md:1",
+      "title": "Sign up",
+      "links": [
+        "REQ-001"
+      ]
+    },
+    {
+      "id": "FL-002",
+      "kind": "flow",
+      "stage": "03-user-flow",
+      "where": "docs/03-user-flow/FL-002-check-out.md:1",
+      "title": "Check out",
+      "links": [
+        "REQ-001"
+      ]
+    },
+    {
+      "id": "TBL-001",
+      "kind": "table",
+      "stage": "05-erd",
+      "where": "db/schema.sql:1",
+      "title": "original | CTX-001 | terms: TERM-001",
+      "links": [
+        "CTX-001",
+        "TERM-001"
+      ]
+    },
+    {
+      "id": "SCR-001",
+      "kind": "screen",
+      "stage": "07-sitemap",
+      "where": "docs/07-sitemap/site.yaml:1",
+      "title": "Original",
+      "screen_doc": "docs/08-screens/SCR-001.md:1",
+      "states": [
+        "empty",
+        "normal"
+      ],
+      "links": [
+        "API-001",
+        "FL-001"
+      ]
+    },
+    {
+      "id": "SCR-002",
+      "kind": "screen",
+      "stage": "08-screen-states",
+      "where": "docs/08-screens/SCR-002.md:1",
+      "title": "Cart",
+      "screen_doc": "docs/08-screens/SCR-002.md:1",
+      "states": [
+        "empty",
+        "normal"
+      ],
+      "links": [
+        "API-001",
+        "FL-001"
+      ]
+    }
+  ],
+  "checks": [
+    {
+      "rule": "unknown-ref",
+      "level": "warn",
+      "message": "TERM-001 is mentioned but not defined in 01-domain: db/schema.sql:1",
+      "by": "scan",
+      "stage": "01-domain",
+      "refs": [
+        "TERM-001"
+      ],
+      "args": {
+        "id": "TERM-001",
+        "stage": "01-domain",
+        "places": [
+          "db/schema.sql:1"
+        ]
+      }
+    },
+    {
+      "rule": "screen-not-in-sitemap",
+      "level": "warn",
+      "message": "SCR-002 has a screen definition but is not in the sitemap",
+      "by": "scan",
+      "stage": "08-screen-states",
+      "refs": [
+        "SCR-002"
+      ],
+      "args": {
+        "id": "SCR-002"
+      }
+    }
+  ],
+  "summary": {
+    "items": 7,
+    "kinds": {
+      "context": 1,
+      "requirement": 1,
+      "flow": 2,
+      "table": 1,
+      "screen": 2
+    },
+    "checks": {
+      "error": 0,
+      "warn": 2,
+      "info": 0
+    },
+    "states": {
+      "done": 13
+    }
+  },
+  "truncated": false,
+  "ask_before": {
+    "entries": [
+      "external messages",
+      "deploys",
+      "payments",
+      "deletions",
+      "publishing"
+    ],
+    "source": "default",
+    "left_out": []
+  },
+  "pictures": [
+    {
+      "part": "",
+      "stage": "01-domain",
+      "commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "time": "2026-01-12T10:00:00+09:00",
+      "source": {
+        "format": 1,
+        "contexts": [
+          {
+            "id": "CTX-001",
+            "name": "Original",
+            "type": "",
+            "purpose": "baseline",
+            "removed": false,
+            "external": "",
+            "rows": [],
+            "rules": [],
+            "where": "docs/01-domain/domain.md:1"
+          }
+        ],
+        "aggregates": [],
+        "read_models": [],
+        "dependencies": [],
+        "hotspots": [],
+        "glossary": []
+      }
+    },
+    {
+      "part": "",
+      "stage": "05-erd",
+      "commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "time": "2026-01-12T10:00:00+09:00",
+      "source": {
+        "format": 1,
+        "tables": [
+          {
+            "id": "TBL-001",
+            "name": "original",
+            "context": "CTX-001",
+            "removed": false,
+            "columns": [
+              {
+                "name": "id",
+                "type": "INTEGER",
+                "null": false,
+                "where": "db/schema.sql:2"
+              }
+            ],
+            "primary_key": [
+              "id"
+            ],
+            "unique": [],
+            "foreign_keys": [],
+            "where": "db/schema.sql:1",
+            "terms": [
+              "TERM-001"
+            ]
+          }
+        ],
+        "without_table": []
+      }
+    },
+    {
+      "part": "",
+      "stage": "07-sitemap",
+      "commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "time": "2026-01-12T10:00:00+09:00",
+      "source": {
+        "format": 1,
+        "screens": [
+          {
+            "id": "SCR-001",
+            "name": "Original",
+            "path": "/original",
+            "access": "everyone",
+            "flows": [],
+            "context": "",
+            "removed": false,
+            "where": "docs/07-sitemap/site.yaml:1",
+            "terms": []
+          }
+        ],
+        "without_screen": []
+      }
+    }
+  ],
+  "left_out": [],
+  "records": {
+    "from": "repository",
+    "commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "time": "2026-01-12T10:00:00+09:00"
+  },
+  "generator": "corthex-nexus 0.8.1"
+}

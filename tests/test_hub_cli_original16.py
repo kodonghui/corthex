@@ -306,6 +306,9 @@ class HubOriginalCli16Test(unittest.TestCase):
         for mode in ("plain", "json"):
             with self.subTest(mode=mode):
                 self.prepare("reply", mode)
+                settings = json.loads((self.repo / ".corthex/project.json").read_text(encoding="utf8"))
+                settings["stages"] = {"erd": {"source": "db/schema.sql"}}
+                fixture.write_json(self.repo / ".corthex/project.json", settings)
                 other = self.repo / ".corthex/stages/other.json"
                 fixture.write_json(other, {"format": 1, "project": PROJECT, "part": "other", "stages": {}})
                 other_before, home_before, repo_before = other.read_bytes(), home_data_state(self.home), file_state(self.repo)
@@ -324,13 +327,13 @@ class HubOriginalCli16Test(unittest.TestCase):
                         target = self.repo / ".corthex/stages/sample.json"
                         self.check("actual repository record exists", target.is_file())
                         data = json.loads(target.read_text(encoding="utf8"))
-                        entry = data["stages"]["05-erd"]
-                        self.check("exact status record identity", (data["format"], data["project"], data["part"], list(data["stages"])), (1, PROJECT, "sample", ["05-erd"]))
+                        entry = data["stages"]["erd"]
+                        self.check("exact status record identity", (data["format"], data["project"], data["part"], list(data["stages"])), (1, PROJECT, "sample", ["erd"]))
                         self.check("exact status record data", (entry["state"], entry["next"], entry["checkpoints"]), ("in_progress", "Review [redacted] ~", []))
                         if row is not None:
-                            self.check("JSON status equals saved record", row["answer"], {"stage": "05-erd", "record": entry, "from": "repository"})
+                            self.check("JSON status equals saved record", row["answer"], {"stage": "erd", "record": entry, "from": "repository"})
                         else:
-                            self.check("plain status saved diagnostic", stdout.strip(), PROJECT + " 05-erd: repository record saved")
+                            self.check("plain status saved diagnostic", stdout.strip(), PROJECT + " erd: repository record saved")
                         self.check("one target record only", len(list(target.parent.glob("sample*.json"))), 1)
                         self.check("other part preserved", other.read_bytes(), other_before)
                         self.check("status home data unchanged", home_data_state(self.home), home_before)

@@ -208,13 +208,15 @@ class HookActivationTest(unittest.TestCase):
         (self.root / "curation.json").write_bytes(base.json_bytes(
             {"logs": {}, "applies": 0, "recent": [], "consolidation": {"failures": 0}}, "TBL-009"))
         found = {}
-        for release in ("0.2.1", "0.3.0"):
+        for release in ("0.2.1", "0.2.2", "0.2.3", "0.3.0"):
             before, timed = len(self.entries()), len(self.timings())
             for hook in ("prompt", "end-of-turn", "end"):
                 self.assertEqual(self.run_hook(hook, release=release, patch=LATE), b"")
             text = self.context(self.run_hook("start", release=release), "SessionStart")
             found[release] = (len(self.entries()) - before, self.timings()[timed:], text)
         self.assertEqual(found["0.3.0"], found["0.2.1"])
+        self.assertEqual(found["0.2.3"], found["0.2.2"])
+        self.assertEqual(found["0.2.3"], found["0.2.1"])
         self.assertEqual(found["0.3.0"][:2], (4, [("prompt", "ok"), ("end-of-turn", "ok"), ("end", "ok"),
                                                   ("start", "ok")]))
 

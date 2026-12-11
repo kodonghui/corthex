@@ -1,8 +1,8 @@
 {
   "name": "corthex-nexus",
   "displayName": "CORTHEX Nexus",
-  "version": "0.8.1",
-  "description": "One page with the 13 stages, checks and trace links of all your CORTHEX projects, built from local files. It can also send project snapshots to a NEXUS server you run yourself.",
+  "version": "0.9.0",
+  "description": "One page with the 15 stages, checks and trace links of all your CORTHEX projects, built from local files. It can also send project snapshots to a NEXUS server you run yourself.",
   "author": {
     "name": "kodonghui",
     "url": "https://github.com/kodonghui"

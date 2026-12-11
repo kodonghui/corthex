@@ -1,9 +1,9 @@
-# Stage 12 · QA
+# QA (`qa`)
 
 | Slot | This stage |
 | --- | --- |
-| Inputs | Flows (FL), spec acceptance criteria (SPEC), API responses and error codes (API), screen states (SCR), non-functional requirements (REQ), active policies (POL) |
-| Outputs | By default `docs/12-qa/` holds `test-plan.md`, with TC IDs mapped to FL, SPEC, API responses, SCR, non-functional REQ and applicable POL; `bugs/`, with one Markdown file per BUG; `runs/`, with walk reports, release gate reports and after-release records; and `verify/`, with the verification runbook. Keep contract tests, API tests that fire every listed response (by default in `tests/api/`) and pinned end-to-end tests in the repository |
+| Inputs | Integration QA case drafts, completed screen specification and frozen tokens; flows (FL), spec acceptance criteria (SPEC), API responses and error codes (API), screen states (SCR), non-functional requirements (REQ), active policies (POL) |
+| Outputs | By default `docs/qa/` holds `test-plan.md`, with TC IDs mapped to FL, SPEC, API responses, SCR, non-functional REQ and applicable POL; `bugs/`, with one Markdown file per BUG; `runs/`, with walk reports, release gate reports and after-release records; and `verify/`, with the verification runbook. Keep contract tests, API tests that fire every listed response (by default in `tests/api/`) and pinned end-to-end tests in the repository |
 | Human view | On a project on NEXUS, by default NEXUS's list of the cases and bugs; otherwise the test plan, test and run reports and bug files in the repository, as set in `human` |
 | Sync | Test runs update the plan. Each bug links the TC, SCR, SPEC, API response and applicable POL it violates. The agent reads the plan and bug files to apply the release gate |
 | Human checkpoints | The go/no-go release decision after the release gate, with its known risks and recorded waivers. The user answers it, whatever `checkpoints` says |
@@ -11,9 +11,9 @@
 
 ## Steps
 
-1. Derive cases from flows and acceptance criteria. Name each stage 03 flow arrow (transition) by its flow and connected steps. Cover every transition in the run list and add failure transitions for risky states. Use a pairwise table for role, device, permission, network and sign-in states rather than a path for each combination. Use three-way combinations only in gate areas.
-2. Add a case for each response in the API contract, such as `API-001#401`, and for each screen state, such as `SCR-002#permission`. One case can cover several of them, and the contract tests (stage 11) cover many responses at once. Use controlled fault injection on disposable development/staging targets to trigger framework and internal errors, including 500s. If a response cannot safely be triggered, mark the server path untested with its reason; a mock-server screen check (stage 06) covers only the client.
-3. Name the checked POL in each TC's `From`. For each behaviour, add cases from [the kinds below](#kinds-of-cases); mark a kind that cannot happen as not applicable, with the reason. For each entity that several behaviours write, as the functional spec's `Data` column shows, add a life-cycle case using only its specified behaviours: create or prepare rows from their recorded source, read, each specified update with a read after it, and delete and read when deletion is specified. Check that an update or delete ruled out by the spec is not offered or is refused, so what one behaviour writes is right where another reads it.
+1. Derive cases from flows and acceptance criteria; reuse the named cases in the integration-approved final functional spec and test interrupted service-flow handoffs (failure, timeout or missing response). Name each stage `user-flow` flow arrow (transition) by its flow and connected steps. Cover every transition in the run list and add failure transitions for risky states. Use a pairwise table for role, device, permission, network and sign-in states rather than a path for each combination. Use three-way combinations only in gate areas.
+2. Add a case for each response in the API contract, such as `API-001#401`, and for each screen state, such as `SCR-002#permission`. One case can cover several of them, and the contract tests (stage `development`) cover many responses at once. Use controlled fault injection on disposable development/staging targets to trigger framework and internal errors, including 500s. If a response cannot safely be triggered, mark the server path untested with its reason; a mock-server screen check (stage `api`) covers only the client.
+3. Name the checked POL in each TC's `From`. For each behaviour, add applicable [case kinds](#kinds-of-cases); explain each inapplicable kind. For each entity with multiple writers in SPEC `Data`, add a life-cycle case using only its specified behaviours: create or prepare rows from their recorded source, read, each specified update with a read after it, and delete and read when deletion is specified. Check that an update or delete ruled out by the spec is not offered or is refused; verify cross-behaviour reads.
 4. Write each expected result as the response and its effects: the status, the error code from the contract's list, and what changed in the data or that nothing did, such as no order saved, counts unchanged or no AI call made. Contract tests check only the response, so check the data separately.
 5. For a behaviour that calls an AI model, add the cases that [ai-cases.md](ai-cases.md) asks for.
 6. Say how each case runs in `Runs as`: `contract` for contract tests, `api` for an API test that sends the request itself, `e2e` for an end-to-end test that drives the screens, `agent` for an agent walk, `manual` for human execution, or `device` for a real-device check. In the `Gate` column, mark a case `gate` if it covers a release path or an S1-class risk. Include install and update, sign-in and access, payment and money, data migration, deletion and backup, and any case whose failure would be S1 ([bug-fix.md](bug-fix.md)). Automate the cases that run often or guard money, data or access.
@@ -79,26 +79,26 @@ List the other cases without a `pass` as known risks in the release report, with
 
 ## Kinds of cases
 
-Stages 04, 06 and 08 use the same kinds, so that every case the spec names has a response, a screen state and a test.
+The `functional-spec`, `api` and `integration` stages use the same kinds, so that every case the spec names has a response, a screen state and a test.
 
 | Kind | Cases | Expected, for example | Runs as |
 | --- | --- | --- | --- |
 | Access | Signed out; an expired sign-in; another user's item; a user calling an administrator's operation; an administrator | 401; 401 and sign in again; 403, or 404 where the contract hides the item; 403; success. A refused request changes nothing | `contract`, `api`, `agent` |
-| Input | An empty required value; a value too long; the wrong format; a number out of range; a dangerous value, such as a URL with a script scheme or a negative position; each sent straight to the API as well as through the screen | 400 or 422 with its error code, and nothing saved. The server's limits equal the columns' (stage 05) | `contract`, `api` |
+| Input | An empty required value; a value too long; the wrong format; a number out of range; a dangerous value, such as a URL with a script scheme or a negative position; each sent straight to the API as well as through the screen | 400 or 422 with its error code, and nothing saved. The server's limits equal the columns' (stage `erd`) | `contract`, `api` |
 | Target | An ID that does not exist; an ID in the wrong format; an item already deleted | 404; 400; 404 or the code the contract decides. Never 500, and nothing changes | `contract`, `api` |
-| State changes | A change the state does not allow; going back a step; reopening a closed item; changing to the state it already has | 409 with its error code. The same state again does what stage 04 decides, such as success with nothing changed | `api` |
+| State changes | A change the state does not allow; going back a step; reopening a closed item; changing to the state it already has | 409 with its error code. The same state again does what stage `functional-spec` decides, such as success with nothing changed | `api` |
 | Repeats | Sending again after a lost response; a double click; the same update twice | One result, and the second request gets the same answer | `api`, `agent` |
 | Concurrency | Two users changing one item at once; two users claiming one resource at once | 409, or one change applied. Nothing is broken or duplicated | `api` |
 | Limits | Too many requests; the free uses of an AI feature used up; a cost limit reached | 429 or the code the contract decides. A refused request makes no AI call and uses no tokens, and the screen says why | `api`, `agent` |
 | Outside services | A service with controlled delay, phase timeout, exhausted total deadline including SDK retry/backoff, provider failure or no key; cancellation and disconnects | The fallback the spec decides, or 502, 503 or 504. The rest keeps working | `api`, `agent` |
 | Data exposure | Personal data, internal error details, and fields the screen hides but the response carries | None of them in the response body | `api`, `manual` |
 | Empty and streamed answers | 204 with no body; an empty list; a stream cut off midway; a closed connection | The screen shows its empty state or a retry, and does not hang | `api`, `e2e` |
-| Screen states | Loading, empty, error, permission and stale; back to sign-in after a 401; a narrow screen and long text | What the screen definition (stage 08) says, and every action still usable | `agent`, `e2e` |
-| AI answers | A question in scope; a question out of scope; a forbidden request, such as one asking for a guarantee; messages sent at their real intervals while it answers; a photo with text; voice; a way in that skips the AI | The format of the AI call entry (stage 04). A forbidden request gets its fixed answer without a model call. Messages that arrive while it answers get what stage 04 decides, and each write runs once | `api`, `manual` |
+| Screen states | Loading, empty, error, permission and stale; back to sign-in after a 401; a narrow screen and long text | What the screen definition (stage `wireframe`) says, and every action still usable | `agent`, `e2e` |
+| AI answers | A question in scope; a question out of scope; a forbidden request, such as one asking for a guarantee; messages sent at their real intervals while it answers; a photo with text; voice; a way in that skips the AI | The format of the AI call entry (stage `functional-spec`). A forbidden request gets its fixed answer without a model call. Messages that arrive while it answers get what stage `functional-spec` decides, and each write runs once | `api`, `manual` |
 
 ## Checks
 
-- Every transition has a test case in the run list, including failure transitions for risky states. The pairwise table covers environment factors, with three-way combinations only in gate areas.
+- Every transition has a test case in the run list, including failure transitions for risky states and interrupted service-flow handoffs. The pairwise table covers environment factors, with three-way combinations only in gate areas.
 - Every acceptance criterion has a test case.
 - Every entity that several behaviours write has the life-cycle case in step 3, including reads after applicable writes and the absence or refusal of updates and deletes ruled out by the spec.
 - Every checkable active POL has a TC; numeric boundaries have just-before, exactly-at and just-after cases.
@@ -120,12 +120,12 @@ Stages 04, 06 and 08 use the same kinds, so that every case the spec names has a
 
 ## Output template
 
-Write the plan as `docs/12-qa/test-plan.md` by default. The hub reads the `Status` column. `Gate`, `Runs as` and `Run evidence` stay in the plan for the agent to read.
+Write the plan as `docs/qa/test-plan.md` by default. The hub reads the `Status` column. `Gate`, `Runs as` and `Run evidence` stay in the plan for the agent to read.
 
 ```markdown
 | ID | Case | From | Runs as | Gate | Steps | Expected | Status | Run evidence |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| TC-001 | Order with a failing payment | FL-001, SPEC-001, API-001#422 | api, agent | gate | As a signed-in user, pay with a declined card | 422 `payment_failed` and its message by the card; the order is cancelled and nothing is charged | pass | Staging, commit abc1234. See run R01 for the screenshot and data check |
+| TC-001 | Order with a failing payment | FL-001, SPEC-001, API-001#422 | api, agent | gate | card-declined: As a signed-in user, pay with a declined card | 422 `payment_failed` and its message by the card; the order is cancelled and nothing is charged | pass | Staging, commit abc1234. See run R01 for the screenshot and data check |
 | TC-002 | Open another account's order | FL-002, API-002#403, SCR-002#permission | contract, agent, e2e | gate | As another user, open the order | 403 `forbidden`; "This order belongs to another account" and a link home; the order is unchanged | not run | Planned for staging on commit abc1234. No qualifying run |
 
 Coverage at commit abc1234: passing cases cover 1 of 2 flows, 1 of 1 acceptance criteria, 1 of 9 API responses and 0 of 3 screen states. The walk covered 1 of 2 transitions on commit abc1234 with Aside. Not run: TC-002.
@@ -133,7 +133,7 @@ Coverage at commit abc1234: passing cases cover 1 of 2 flows, 1 of 1 acceptance 
 Release gate: 1 blocking item (TC-002), 0 known risks, 0 waivers.
 ```
 
-Write each bug in its own file, such as `docs/12-qa/bugs/BUG-001.md`. The hub reads the ID, title, status and priority from the front matter and the trace IDs from the body. Keep `severity`, `found_in`, `defect_type` and `cause_stage` in the file for QA. Without a stage override, the hub reads `test-plan.md` and the Markdown bug files in `docs/12-qa/bugs/`. Existing projects can keep an explicit `source` of `docs/12-qa/test-plan.md` and their in-plan BUG entries. Explicit sources continue to follow the project's settings.
+Write each bug in its own file, such as `docs/qa/bugs/BUG-001.md`. The hub reads the ID, title, status and priority from the front matter and the trace IDs from the body. Keep `severity`, `found_in`, `defect_type` and `cause_stage` in the file for QA. Without a stage override, the hub reads `test-plan.md` and the Markdown bug files in `docs/qa/bugs/`. Existing projects can keep an explicit `source` of `docs/qa/test-plan.md` and their in-plan BUG entries. Explicit sources continue to follow the project's settings.
 
 ```markdown
 ---
@@ -144,7 +144,7 @@ severity: S2
 priority: P1
 found_in: production
 defect_type: Spec
-cause_stage: "08"
+cause_stage: wireframe
 ---
 
 From: TC-004 · SCR-002 · SPEC-005
@@ -160,4 +160,4 @@ Escape: TC-004 checked the payment response alone. The gate accepted a pass with
 Regression test: TC-004 failed on commit abc1234 and passes on commit def5678.
 ```
 
-Keep run reports under `docs/12-qa/runs/`. Name reports after the run. The default hub scan leaves out run reports and their evidence. When writing a report, mention trace IDs in sentences or use a run row ID as the first column of a table, with trace IDs inside descriptive text. Reserve headings led by a trace ID, columns of bare trace IDs and item front matter for source definitions and trace tables. See the [run report template](browser-agents.md#the-report).
+Keep run reports under `docs/qa/runs/`. Name reports after the run. The default hub scan leaves out run reports and their evidence. When writing a report, mention trace IDs in sentences or use a run row ID as the first column of a table, with trace IDs inside descriptive text. Reserve headings led by a trace ID, columns of bare trace IDs and item front matter for source definitions and trace tables. See the [run report template](browser-agents.md#the-report).

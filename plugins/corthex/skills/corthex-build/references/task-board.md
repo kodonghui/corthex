@@ -1,6 +1,6 @@
 # Task board
 
-How stage 10 keeps the tasks on a board and the WBS file in line. With `truth: human`, the board leads and `wbs.md` is a refreshed list.
+How stage `wbs` keeps the tasks on a board and the WBS file in line. With `truth: human`, the board leads and `wbs.md` is a refreshed list.
 
 ## GitHub Projects
 

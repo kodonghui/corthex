@@ -4,8 +4,11 @@ import json
 import sys
 from pathlib import Path
 
-STAGES = ("01-domain", "02-prd", "03-user-flow", "04-functional-spec",
+LEGACY_STAGES = ("01-domain", "02-prd", "03-user-flow", "04-functional-spec",
           "05-erd", "06-api", "07-sitemap", "08-screen-states")
+STAGES = ("brief", "domain", "requirements", "user-flow", "service-flow", "wireframe", "functional-spec", "erd", "api", "integration")
+DEVELOPMENT_STAGES = ("mockup", "wbs")
+LEGACY_DEVELOPMENT_STAGES = ("09-mockup", "10-wbs")
 KINDS = ("term", "field", "action", "transition", "response", "state", "route")
 
 
@@ -33,7 +36,15 @@ def compare(expected, observed, development=False):
     actual_sources = observed.get("sources")
     if not isinstance(sources, dict) or not isinstance(actual_sources, dict):
         raise ValueError("both inventories need a sources object")
-    required = STAGES + (("09-mockup", "10-wbs") if development else ())
+    # Keep both old screen receipts and the old PRD receipt in an old-key
+    # inventory. They are not equivalent to the new merged/split approvals.
+    old = set(LEGACY_STAGES + LEGACY_DEVELOPMENT_STAGES)
+    new = set(STAGES + DEVELOPMENT_STAGES)
+    keys = set(sources) | set(actual_sources)
+    if keys & old and keys & new:
+        raise ValueError("mixed stage layouts in inventories; reconcile the original receipts first")
+    required = ((LEGACY_STAGES + (LEGACY_DEVELOPMENT_STAGES if development else ())) if keys & old
+                else (STAGES + (DEVELOPMENT_STAGES if development else ())))
     issues = []
     for stage in required:
         record = sources.get(stage)
@@ -101,7 +112,7 @@ def main(argv=None):
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(encoding="utf-8", errors="replace")
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--development", action="store_true", help="also require stages 09 and 10")
+    parser.add_argument("--development", action="store_true", help="also require mockup and WBS inputs")
     parser.add_argument("expected", help="source inventory and expected rows JSON")
     parser.add_argument("observed", help="actual source revisions and observed rows JSON")
     opts = parser.parse_args(argv)

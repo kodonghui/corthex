@@ -125,7 +125,7 @@ class Snapshot03Test(SourcesFixture):
 
     def test_one_picture_per_flow_screen_and_page_with_the_files_whole_text(self):
         snapshot = self.make()
-        self.assertEqual((snapshot["schema"], snapshot["generator"]), (NEW, "corthex-nexus 0.8.1"))
+        self.assertEqual((snapshot["schema"], snapshot["generator"]), (NEW, "corthex-nexus 0.9.0"))
         self.assertEqual(self.keys(snapshot), self.EXPECTED)
         for picture in self.texts(snapshot):
             with self.subTest(key=picture["key"]):
@@ -415,8 +415,8 @@ class SnapshotCommandTest(SourcesFixture):
                 snapshot = json.loads(result.stdout)
                 self.assertEqual((snapshot["schema"], len(self.texts(snapshot))), (schema, count))
         result = self.run_hub("snapshot", "--path", str(self.repo), "--print", "--format", "corthex-hub/0.4")
-        self.assertEqual((result.returncode, result.stdout), (2, ""))
-        self.assertIn("invalid choice", result.stderr)
+        self.assertEqual((result.returncode, result.stdout), (1, ""))
+        self.assertIn("legacy projects use snapshot 0.2 or 0.3", result.stderr)
 
     def test_a_saved_03_snapshot_is_read_back(self):
         self.register()
@@ -787,17 +787,17 @@ class ProductTreeTest(unittest.TestCase):
 
 
 class VersionsTest(unittest.TestCase):
-    """TASK-430 (SPEC-014): every version field of the hub plugin at 0.8.1."""
+    """TASK-430 (SPEC-014): every version field of the hub plugin at 0.9.0."""
 
-    def test_the_hub_and_its_client_say_0_6_0(self):
-        self.assertEqual(hub.VERSION, "0.8.1")
+    def test_the_hub_and_its_client_say_0_9_0(self):
+        self.assertEqual(hub.VERSION, "0.9.0")
         client = hub.companion("transport").Client("http://127.0.0.1:1", {})
-        self.assertEqual(client.version, "0.8.1")
+        self.assertEqual(client.version, "0.9.0")
         root = SCRIPT.parents[3]
         for manifest in ("plugin.json", ".claude-plugin/plugin.json"):
             with self.subTest(manifest=manifest):
-                self.assertEqual(json.loads((root / manifest).read_text(encoding="utf8"))["version"], "0.8.1")
-        self.assertIn('\n  version: "0.8.1"\n', (SCRIPT.parents[1] / "SKILL.md").read_text(encoding="utf8"))
+                self.assertEqual(json.loads((root / manifest).read_text(encoding="utf8"))["version"], "0.9.0")
+        self.assertIn('\n  version: "0.9.0"\n', (SCRIPT.parents[1] / "SKILL.md").read_text(encoding="utf8"))
 
 
 if __name__ == "__main__":
