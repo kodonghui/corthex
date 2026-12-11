@@ -1254,3 +1254,77 @@ REVIEW_FOLLOWUP = {
 }
 for _name, _pairs in REVIEW_FOLLOWUP.items():
     REVIEWED_STAGE_KEYS[_name] = _pairs + REVIEWED_STAGE_KEYS[_name]
+
+# Final review: reverse the exact review follow-up changes first.
+FINAL_REVIEW = {
+    'hub.py': (
+        (
+            b'\n'
+            b'def snapshot_layout(project, status, tree, *, fallback=LEGACY_LAYOUT):\n'
+            b'    """Keep an old snapshot old, including its approval scopes and defaults.\n',
+            b'\n'
+            b'def snapshot_layout(project, status, tree):\n'
+            b'    """Keep an old snapshot old, including its approval scopes and defaults.\n'),
+        (
+            b'    # Registration of a new project explicitly uses the current stage keys.\n'
+            b'    # A first device write may distinguish no evidence from a known legacy layout.\n'
+            b'    return next(iter(known)) if known else source_layout(project) or fallback\n'
+            b'\n',
+            b'    # Registration of a new project explicitly uses the current stage keys.\n'
+            b'    return next(iter(known)) if known else source_layout(project) or LEGACY_LAYOUT\n'
+            b'\n'),
+    ),
+    'commands.py': (
+        (
+            b'    source = entry.get("source") if isinstance(entry, dict) else next(row[2] for row in stage_rows if row[0] == stage)\n'
+            b'    extensions = pictures.EXTENSIONS[stage]\n'
+            b'    suffix = PurePosixPath(path).suffix.lower()\n'
+            b'    if stage == "wireframe":\n'
+            b'        pages = h.companion("snapshot03").PAGES\n'
+            b'        if suffix in h.MARKDOWN or suffix in pages:\n'
+            b'            source = entry.get("screens") if isinstance(entry, dict) else h.SCREEN_SOURCE\n'
+            b'            extensions = h.MARKDOWN if suffix in h.MARKDOWN else pages\n'
+            b'    if isinstance(entry, dict) and entry.get("skip") is True:\n',
+            b'    source = entry.get("source") if isinstance(entry, dict) else next(row[2] for row in stage_rows if row[0] == stage)\n'
+            b'    if isinstance(entry, dict) and entry.get("skip") is True:\n'),
+        (
+            b'        raise CommandLine("%s is not under %s\'s source in the project\'s settings, %s" % (path, stage, source))\n'
+            b'    if suffix not in extensions:\n'
+            b'        raise CommandLine("%s is not a file that %s\'s picture reads, which ends in %s" %\n'
+            b'                          (path, stage, " or ".join(sorted(extensions))))\n'
+            b'    if h.secret_path(root.joinpath(*PurePosixPath(path).parts), root):\n'
+            b'        raise CommandLine("%s has a name that looks like a secret\'s, so the picture never reads it and the hub does not send it" % path)\n'
+            b'    original = h.original_of(PurePosixPath(path), Beside(root, base, extensions, h))\n'
+            b'    if original is not None:\n',
+            b'        raise CommandLine("%s is not under %s\'s source in the project\'s settings, %s" % (path, stage, source))\n'
+            b'    if PurePosixPath(path).suffix.lower() not in pictures.EXTENSIONS[stage]:\n'
+            b'        raise CommandLine("%s is not a file that %s\'s picture reads, which ends in %s" %\n'
+            b'                          (path, stage, " or ".join(sorted(pictures.EXTENSIONS[stage]))))\n'
+            b'    if h.secret_path(root.joinpath(*PurePosixPath(path).parts), root):\n'
+            b'        raise CommandLine("%s has a name that looks like a secret\'s, so the picture never reads it and the hub does not send it" % path)\n'
+            b'    original = h.original_of(PurePosixPath(path), Beside(root, base, pictures.EXTENSIONS[stage], h))\n'
+            b'    if original is not None:\n'),
+    ),
+    'records.py': (
+        (
+            b'        raise ValueError("--part must name a part declared in the project settings")\n'
+            b'    # Without --repository the device status remains available until the\n'
+            b"    # checkout has repository records; use the snapshot's layout for it.\n"
+            b'    folder = project.root / ".corthex" / "stages"\n',
+            b'        raise ValueError("--part must name a part declared in the project settings")\n'
+            b'    # Without --repository the original device status remains available until\n'
+            b'    # the checkout actually has repository records. Do not infer from Git.\n'
+            b'    folder = project.root / ".corthex" / "stages"\n'),
+        (
+            b'            raise ValueError("part records need --repository for their first write")\n'
+            b'        # A device-only write must not implicitly migrate a legacy snapshot.\n'
+            b'        tree, _ = h.companion("snapshot02").default_tree(project, {"repos": {}}, h)\n'
+            b'        if h.snapshot_layout(project, h.load_status(home, project.name), tree, fallback=None) is h.LEGACY_LAYOUT:\n'
+            b'            raise ValueError(h.MIGRATE_FIRST)\n'
+            b'        return None\n',
+            b'            raise ValueError("part records need --repository for their first write")\n'
+            b'        return None\n'),
+    ),
+}
+for _name, _pairs in FINAL_REVIEW.items():
+    REVIEWED_STAGE_KEYS[_name] = _pairs + REVIEWED_STAGE_KEYS[_name]
