@@ -27,7 +27,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: kodonghui/corthex
-          ref: dc99a275d884ed0371720454275a13001dbaa72f
+          ref: e62f0dfae2b316ecfefde0912de1c00b57cce505
           path: hub
           persist-credentials: false
       - name: Push the snapshot
