@@ -4,7 +4,7 @@ description: Stage 9 of a CORTHEX AX engagement. Use when delivering the results
 license: Apache-2.0
 metadata:
   author: kodonghui
-  version: "0.2.0"
+  version: "0.2.1"
 ---
 
 # AX delivery and retrospective

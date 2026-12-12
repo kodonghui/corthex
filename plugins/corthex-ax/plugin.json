@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "corthex-ax",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "A workflow package for AX (AI transformation) consulting engagements on top of CORTHEX: intake, quote and reply, client requirements, task designs with pipeline diagrams, demo skill packages, a presentation built from its spoken lines, demo recordings, delivery and a retrospective.",
   "author": {
     "name": "kodonghui",
