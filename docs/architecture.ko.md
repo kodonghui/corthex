@@ -57,14 +57,6 @@ CORTHEX가 어떻게 짜여 있고 왜 그렇게 했는지 설명합니다. 파�
 │   │   ├── context/principles.md        일하는 원칙의 짧은 버전
 │   │   ├── skills/corthex-memory/scripts/memory_lib/   C1 공용 저장·문맥·훅 모듈
 │   │   └── LICENSE, NOTICE
-│   ├── corthex-ax/                      AX 컨설팅 수행: 스킬, 에이전트, 명령, 평가
-│   │   ├── .claude-plugin/plugin.json   Claude Code용 매니페스트
-│   │   ├── plugin.json                  Agent Plugins 1.0 매니페스트, Codex가 읽음
-│   │   ├── skills/corthex-ax*/          진입 스킬 하나와 단계 스킬 여덟, 각각 스크립트와 예시
-│   │   ├── agents/, commands/           Claude Code용 에이전트 다섯과 명령 넷
-│   │   ├── evals/                       가상 수행 예시의 실수를 담은 재발 점검
-│   │   ├── examples/worked-case/       사례 색인
-│   │   └── LICENSE, NOTICE
 │   └── corthex-nexus/                   프로젝트 허브, 스크립트가 든 스킬
 │       ├── .claude-plugin/plugin.json   Claude Code용 매니페스트
 │       ├── plugin.json                  Agent Plugins 1.0 매니페스트, Codex가 읽음
@@ -103,7 +95,7 @@ Claude Code는 플러그인 매니페스트를 `.claude-plugin/plugin.json`에�
 
 두 파일은 같은 마켓플레이스 이름 아래 같은 플러그인을 싣습니다. 그래서 두 도구 모두 설치 이름이 `corthex@corthex`입니다.
 
-선택 플러그인도 같은 방식으로 `corthex-memory@corthex`, `corthex-nexus@corthex`, `corthex-ax@corthex`를 설치합니다. 셋 다 `corthex`를 의존 플러그인으로 밝혀 두어 Claude Code는 `corthex`도 함께 설치하고, Codex에서는 `corthex`를 먼저 추가합니다.
+선택 플러그인도 같은 방식으로 `corthex-memory@corthex`와 `corthex-nexus@corthex`를 설치합니다. 둘 다 `corthex`를 의존 플러그인으로 밝혀 두어 Claude Code는 `corthex`도 함께 설치하고, Codex에서는 `corthex`를 먼저 추가합니다.
 
 ## 핵심 플러그인을 스킬만으로 만드는 이유
 
@@ -317,17 +309,6 @@ Windows 폴더는 기본 생성 모드로 부모의 권한을 상속합니다. P
 
 위의 Windows/macOS 미실행 문장은 초기0.1 검증 이력입니다. 2026-11-04 CLI 보완은 PR117의59명명 메서드를 세 OS/Python 양끝6셀에서 확인했고 build3개는 별도 PR118의6메서드×6셀에서 확인했습니다. 실제 사용자·서버·전체 원래 인수 범위는 각 실행 보고서에서 별도로 판정합니다.
 
-## AX 컨설팅 플러그인
-
-`corthex-ax` 0.2.1은 AX(AI 전환) 컨설팅 절차를 담았습니다. 핵심 플러그인은 스킬만 담는데 이 플러그인에는 에이전트와 명령도 있고, 컨설팅 수행은 소프트웨어 프로젝트의 15단계와 다른 종류의 일이라서 별도 플러그인으로 둡니다. `corthex`를 의존 플러그인으로 밝히고, 만드는 일은 핵심 스킬에 넘깁니다. 그림은 `corthex-diagram`, 덱 화면은 `corthex-uxui`, 발표 흐름은 `corthex-present`, 영상 편집은 `corthex-video`, 결정과 인계는 `corthex-record`가 맡습니다. 납품 폴더나 봇처럼 한 사람에게 매인 설정은 여기가 아니라 그 사람의 비공개 플러그인에 둡니다.
-
-- **스킬.** 진입 스킬 `corthex-ax`는 단계 순서, 단계마다 다음 단계에 넘기는 것, 에이전트 위임, 가상 수행 예시의 실수와 이후 작업 방식에 관한 결정에서 나온 규칙을 담습니다. 단계 스킬은 `corthex-ax-intake`(문의, 견적, 회신), `corthex-ax-requirements`(고객이 말한 것과 그 출처), `corthex-ax-task-design`(4열 과제 설계와 파이프라인 그림), `corthex-ax-demo-package`(가상 데이터로 만든 데모 스킬과 패키지), `corthex-ax-deck`(대사에서 시작하는 슬라이드 명세, 덱 엔진과 점검), `corthex-ax-script-voice`(대본과 음성), `corthex-ax-demo-recording`(Windows 머신 녹화, 편집, 영상 점검), `corthex-ax-delivery`(압축, 업로드 확인, 납품 메일, 회고)입니다.
-- **스크립트.** 모든 스크립트는 Python 표준 라이브러리만 쓰고 Python 3.8 이상에서 돕니다. 브라우저, Mermaid CLI, FFmpeg, OBS가 필요한 스크립트는 사용자가 준 절대 경로나 PATH의 절대 경로 폴더에서 프로그램을 찾고, 현재 폴더에서는 찾지 않습니다. 그림 렌더러는 웹 자원을 부르는 그림을 거부하고, Mermaid CLI가 띄우는 브라우저까지 이름 풀이를 막고 프록시를 닫힌 로컬 포트로 돌려 실행합니다. Mermaid CLI 자체의 Node 프로세스는 격리하지 않습니다. 영상 점검은 로컬 MP4 파일만 읽습니다. 데모 메일 스크립트는 `--send`를 줄 때만, 사용자가 적은 주소 사이에서만 보내고, 사용자가 이름을 준 환경 변수의 계정과 비밀번호로 로그인합니다. 가상 수행 예시에서 쓴 셸, PowerShell, JavaScript 보조 도구는 이 규칙에 맞춰 Python 스크립트로 바꿨습니다.
-- **발표와 내레이션.** 화면 명세서를 작성하기 전에 대사로 각 슬라이드의 메시지를 정합니다. 점검을 마친 화면이나 편집을 마친 데모 영상과 다듬은 대사를 사용자가 함께 확인하고, 합의를 기록한 뒤 음성을 만듭니다. 덱 템플릿은 그대로 유지하며 내레이션은 마지막에 제작합니다.
-- **동작 줄이기.** 덱 틀은 운영체제 설정과 상관없이 슬라이드마다 단계별로 공개합니다. 동작 줄이기 설정에서는 떠오르기와 확대 같은 움직임만 빼고, 나타나기, 순서, 강조 빛, 선 그리기는 남깁니다. 발표자는 M으로 자동·수동 공개를 바꿉니다. `corthex-uxui`와 `corthex-present`는 각자의 기본값을 유지하고, AX 덱 스킬이 이 예외와 이유를 밝힙니다. 발표장에서 속도를 정하는 사람은 발표자이기 때문입니다.
-- **평가.** `evals/ax-mistakes.json`에는 가상 수행 예시의 실수 네 가지가 나쁜 파일과 좋은 파일 한 쌍씩 들어 있습니다. 고객이 말하지 않은 고객 계획, 다음 단계 조건을 적은 납품 메일, 동작 줄이기 설정을 따라 공개가 바뀌는 덱, 원본을 다시 읽지 않은 상태 보고입니다. `ax_lint.py`는 나쁜 파일마다 규칙을 알리고 좋은 파일은 통과시켜야 하며, 시험이 양쪽을 확인합니다.
-- **사례.** 가상의 회사명과 인명, .invalid 메일 주소, 견적과 계약 조건으로 컨설팅 각 단계를 예시합니다.
-
 ## 버전과 릴리스
 
 - 버전은 유의적 버전을 씁니다. 버전은 두 매니페스트와 모든 스킬의 `metadata.version`에 있고, 검사가 셋을 같게 유지합니다.
@@ -338,7 +319,7 @@ Windows 폴더는 기본 생성 모드로 부모의 권한을 상속합니다. P
 
 | 검사 | 명령 | 범위 |
 | --- | --- | --- |
-| 저장소 검사 | `python -m unittest discover -s tests -v` | 매니페스트와 마켓플레이스, 스킬 형식, 단계 계약, 체크포인트에 답하는 쪽, 작업자 규칙, 검증 런북, 단계가 읽는 글의 양, 필요할 때만 읽는 형식 검증 참고 문서, 기억 훅과 그 스크립트, 허브 스크립트와 페이지와 보내기, `corthex-uxui`의 페이지·인터랙션 검사(Chromium 계열 브라우저가 있으면 만든 페이지로), `corthex-video`의 제작·승인·합성 계약 및 미디어 검사(FFmpeg가 있으면 시험 영상으로), 진입점 스킬의 용어 점검, `corthex-diagram`의 문법과 소스·렌더링 기하 린트, 개념 그림 스크립트와 HNSW 검색을 실제로 돌려 맞춘 예시, 컨텍스트·노선도·층 쌓기·행렬 예시, 명세·비공개 정보·기하 검사, 위치가 고정된 발표 강조 단계, 단계별 그림 스크립트의 고정 좌표·보이는 경로·변경 목록 검사와 SVG 시트 출력, 세 생성기의 안전한 SVG 출력 경로 검사, `corthex-study`의 비밀값·자료·게시·예산·기록·표준 용어·주장 태그 규칙, 만든 파일과 가짜 프로그램으로 돌리는 `corthex-ax` 스크립트와 평가 사례, `hub.py`, 설명서 링크와 번역 짝, 비밀값과 개인 정보 |
+| 저장소 검사 | `python -m unittest discover -s tests -v` | 매니페스트와 마켓플레이스, 스킬 형식, 단계 계약, 체크포인트에 답하는 쪽, 작업자 규칙, 검증 런북, 단계가 읽는 글의 양, 필요할 때만 읽는 형식 검증 참고 문서, 기억 훅과 그 스크립트, 허브 스크립트와 페이지와 보내기, `corthex-uxui`의 페이지·인터랙션 검사(Chromium 계열 브라우저가 있으면 만든 페이지로), `corthex-video`의 제작·승인·합성 계약 및 미디어 검사(FFmpeg가 있으면 시험 영상으로), 진입점 스킬의 용어 점검, `corthex-diagram`의 문법과 소스·렌더링 기하 린트, 개념 그림 스크립트와 HNSW 검색을 실제로 돌려 맞춘 예시, 컨텍스트·노선도·층 쌓기·행렬 예시, 명세·비공개 정보·기하 검사, 위치가 고정된 발표 강조 단계, 단계별 그림 스크립트의 고정 좌표·보이는 경로·변경 목록 검사와 SVG 시트 출력, 세 생성기의 안전한 SVG 출력 경로 검사, `corthex-study`의 비밀값·자료·게시·예산·기록·표준 용어·주장 태그 규칙, `hub.py`, 설명서 링크와 번역 짝, 비밀값과 개인 정보 |
 | Claude Code 검증 | `claude plugin validate --strict .` 다음 플러그인마다 `claude plugin validate --strict plugins/<플러그인>` | 마켓플레이스와 플러그인에 대한 Claude Code 자체 스키마 |
 
 CI는 리뷰 준비가 된 모든 풀 리퀘스트와 `main`에 올라오는 모든 push에서 저장소 검사와 허브 검사를 Linux, Windows, macOS에서, Claude Code 검증을 Linux에서 돌립니다. Windows Python 3.8에서 전체 시험이 작업당 한 시간 제한에 닿아서, 운영체제와 Python 조합마다 저장소 검사를 세 작업으로 나누고 시험을 세 개마다 하나씩 맡깁니다. Linux와 Windows에는 FFmpeg를 설치해 미디어 점검을 만든 영상으로 돌리고, macOS에서는 그 검사를 건너뜁니다. 페이지 점검과 상호작용 점검의 브라우저 시험은 모든 운영체제에서 러너에 있는 Chrome으로 돌리고, 브라우저가 없거나 뜨지 않으면 실패합니다. 기억 훅도 Claude Code와 Codex로 돌립니다. Linux와 macOS에서, 그리고 Windows에서 Git Bash가 있을 때, PowerShell 7만 있을 때, Windows PowerShell 5.1만 있을 때를 로컬 가짜 모델 API로 돌립니다. 초안 풀 리퀘스트는 push마다 결과를 더 빨리 받도록 Linux 작업만 돌립니다. 이때 마지막 작업은 `main`이 요구하는 `all-checks`가 아니라 `linux-checks`로 보고되며, 초안을 리뷰 준비로 바꾸면 전부 돌립니다.

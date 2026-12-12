@@ -43,19 +43,6 @@
         "dashboard",
         "traceability"
       ]
-    },
-    {
-      "name": "corthex-ax",
-      "source": "./plugins/corthex-ax",
-      "description": "A workflow package for AX consulting engagements: intake and quote, requirements, task designs, demo skill packages, a presentation built from spoken lines, demo recordings and delivery.",
-      "category": "productivity",
-      "tags": [
-        "ax",
-        "consulting",
-        "presentation",
-        "demo",
-        "workflow"
-      ]
     }
   ]
 }
