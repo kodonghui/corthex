@@ -1,0 +1,8 @@
+{
+  "_comment": "The Seoul server seoul-cleanup archive-db helper reads this only for labelled test DB volumes. This repository has no DB; empty commands defer archival and volume deletion.",
+  "db_archive": {
+    "repository_slug": "",
+    "dump": [],
+    "check": []
+  }
+}

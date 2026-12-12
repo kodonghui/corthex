@@ -136,6 +136,15 @@ claude plugin validate --strict plugins/corthex-memory
 claude plugin validate --strict plugins/corthex-nexus
 ```
 
+On the Seoul server, `./dev` separates development environments and reduces accidents; it does not fully isolate malicious code. Matching containers are reused for concurrent `./dev run` commands. If a configuration change requires recreation, finish active commands or use `./dev down` before retrying.
+
+- A container can create absent top-level settings or instruction paths such as `.mcp.json`, `.envrc`, `CLAUDE.local.md`, or `.agents/`; inspect them before starting host tools.
+- A container can change tracked executables and launcher files; review `git diff` before running them on the host.
+- Do not run host Git inside a nested repository in a workspace subdirectory; run it at the workspace root.
+
 ## License
 
 [Apache-2.0](LICENSE). See [NOTICE](NOTICE), which also credits the IBM Carbon design tokens that mockup copies.
+
+
+개발 컨테이너는 필요한 공용 캐시가 없으면 rootless Docker에 생성하고 현재 의존성 해시와 컨테이너를 기준으로 준비 상태를 확인한다.
