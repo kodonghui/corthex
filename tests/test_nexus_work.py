@@ -3,6 +3,7 @@
 import unittest
 
 from _common import PLUGINS, read_text, section
+from test_stages import STAGES
 
 SKILLS = PLUGINS / "corthex" / "skills"
 # The entry skill and the stage skills, each with its own copy, since a skill's links stay inside its folder.
@@ -99,9 +100,9 @@ class NexusWorkTest(unittest.TestCase):
         for rule in (
             "Say each of these once",
             "A notice asks nothing.",
-            "A plan of tasks is agreed on its own, at stage 10's checkpoint",
+            "A plan of tasks is agreed on its own, at stage `wbs`'s checkpoint",
             "no task of it starts before the user passes that checkpoint",
-            "When building starts (stage 11), say so in one line",
+            "When building starts (stage `development`), say so in one line",
             "Each time a stage passes or a group of tasks ends, send one short notice",
             "in at most ten lines, and one thing to look at first",
         ):
@@ -275,7 +276,7 @@ class NexusWorkTest(unittest.TestCase):
             "`#step=` with `1-b`, `2`, `3`, `4`, `5`, `6` or `7` opens Flow board; `7-b`, `8` or `9` opens Context view (the default). Earlier `8-a` and `8-b–9` links still open; `#item=CTX-###`",
             "Work on a branch shows there only after its merge and push",
             "NEXUS cannot edit yet",
-            "the Miro board on which stage 01's steps run",
+            "the Miro board on which stage `domain`'s steps run",
             "ask before writing one into a file of a public repository",
         ):
             with self.subTest(rule=rule):
@@ -285,16 +286,17 @@ class NexusWorkTest(unittest.TestCase):
         contract = section(read_text(SKILLS / "corthex" / "references" / "stage-contract.md"), "## Default human views")
         for rule in (
             "On a project on the user's NEXUS server, NEXUS is every stage's default human view.",
-            "the DDD board of 01, the ERD of 05 and the sitemap of 07 as pictures and every other stage as a list",
+            "the DDD board of `domain`, ERD of `erd` and sitemap of `wireframe` as pictures, user and service flows as flow lists, other stages as item lists",
             "(nexus-work.md)",
-            "Without a NEXUS server, or for a project kept off it, propose the tool in this table.",
+            "Off NEXUS, propose the tool below.",
         ):
             with self.subTest(rule=rule):
                 self.assertIn(rule, contract)
-        self.assertLess(contract.index("NEXUS is every stage's default human view"), contract.index("| Stage |"))
+        self.assertLess(contract.index("NEXUS is every stage's default human view"), contract.index("| Stage key |"))
         entry = read_text(SKILLS / "corthex" / "SKILL.md")
         self.assertIn("On a project on the user's NEXUS server, that default is NEXUS for every stage.", entry)
-        for path in sorted(SKILLS.glob("corthex-*/references/[01][0-9]-*.md")):
+        for key, skill in STAGES:
+            path = SKILLS / skill / 'references' / (key + '.md')
             row = next((line for line in read_text(path).splitlines() if line.startswith("| Human view |")), None)
             if row is None:
                 continue
@@ -319,12 +321,12 @@ class NexusWorkTest(unittest.TestCase):
             "NEXUS draws a board only once the document has a context heading with its CTX ID",
             "steps 0 to 9 run on the Miro board, and so does a team's live workshop",
             "ask for checkpoint 3 there",
-            "`<nexus.url>/p/<project>/<part>/01-domain#step=<step>`",
+            "`<nexus.url>/p/<project>/<part>/domain#step=<step>`",
         ):
             with self.subTest(rule=rule):
                 self.assertIn(rule, nexus)
         self.assertIn("Before step 0, check that this session has Miro's tools", section(board, "## Miro"))
-        domain = read_text(SKILLS / "corthex-discover" / "references" / "01-domain.md")
+        domain = read_text(SKILLS / "corthex-discover" / "references" / "domain.md")
         self.assertIn("Check that this session has Miro's tools", domain)
         self.assertIn("ask for checkpoint 3 with the board's NEXUS address", domain)
         self.assertIn("| Lane | Events |", domain[domain.index("## Output template"):])

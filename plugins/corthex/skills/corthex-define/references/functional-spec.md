@@ -1,25 +1,27 @@
-# Stage 04 · Functional spec
+# Functional spec (`functional-spec`)
 
 | Slot | This stage |
 | --- | --- |
-| Inputs | Requirements (REQ), policies (POL) and user flows (FL); the glossary (TERM) for names |
-| Outputs | `spec.md`, by default `docs/04-functional-spec/spec.md`: one SPEC row per behaviour, with its REQ, FL and applicable POL links in `From`, preconditions, main behaviour, exceptions and acceptance criteria |
+| Inputs | Requirements (REQ), policies (POL) and user flows (FL), service flows (or their recorded skip), and wireframe/screen specification drafts (SCR); the glossary (TERM) for names |
+| Outputs | `spec.md`, by default `docs/spec/spec.md`: draft: one SPEC row per behaviour, with SCR links where it reaches a screen, with its REQ, FL and applicable POL links in `From`, preconditions, main behaviour, the data it touches in `Data`, exceptions and acceptance criteria |
 | Human view | On a project on NEXUS, by default NEXUS's list of the SPEC rows; otherwise by default a Notion database with one row per SPEC, as set in `human`. See [notion-database.md](notion-database.md) |
 | Sync | When the shared database is the truth, the repository copy is read-only. Refresh it at each checkpoint and before a later stage reads it, and note the refresh time |
-| Human checkpoints | Spec freeze for the release. A later change to a frozen row needs a decision of its own, from the user or, for a row that a delegate froze, from whoever the `corthex` skill's stage contract names |
+| Human checkpoints | Behaviour and acceptance criteria are reviewed here; integration approves the completed case tables. A later change to an approved behaviour or acceptance criterion needs a decision of its own, from the user or, for a row that a delegate froze, from whoever the `corthex` skill's stage contract names |
 | Trace IDs | SPEC-001… |
 
 ## Steps
 
-1. Walk each flow step by step and write the behaviour the system needs at each step.
+1. Walk user and service flows step by step and write the customer, staff and system behaviours, so that staff and system actions are not missed.
 2. For every input, write the exceptions: empty, invalid, too long, duplicate, not allowed, failed on the server. Then go through the kinds of cases below and write what the behaviour does in each one that applies.
 3. Write acceptance criteria as Given, When, Then: the checkable results of the applicable policies. Name a policy in `From` when it governs the behaviour. A policy gap found here becomes an `open` POL in the policy definition, not an invented rule in the SPEC.
 4. Report behaviour that no requirement asks for; it is either a missing requirement or scope creep.
 5. For a behaviour that calls an AI model, write its AI call entry (see AI calls below).
+6. In `Data`, name each glossary entity the behaviour touches with what it does to it: C create, R read, U update, D delete, such as `order: C; cart: R, D`. A state change, such as approve, cancel or retry, is a behaviour of its own and writes the state it moves to, such as `order: U (paid)`.
+7. Split a row whose name says manage, edit or handle into one row per operation when the operations differ in rules, roles or tests; keep one row when they share all three. Split by those differences, not by the CRUD letters alone.
 
 ## Kinds of cases
 
-Stages 06, 08 and 12 use the same kinds, so that every case written here gets a response, a screen state and a test.
+The API, integration and QA stages use the same kinds, so that every case written here gets a response, a screen state and a test.
 
 | Kind | What the spec writes |
 | --- | --- |
@@ -33,16 +35,17 @@ Stages 06, 08 and 12 use the same kinds, so that every case written here gets a 
 | Outside services | What happens when a service it calls fails, is slow or has no key |
 | Data exposure | What the result must never carry, such as personal data or internal details |
 | Empty and streamed answers | What an empty result is, and what an interrupted stream leaves behind |
-| Screen states | What the user must be told in each outcome; stage 08 decides how it looks |
+| Screen states | What the user must be told in each outcome; integration completes the final case table |
 | AI answers | The AI call entry, with the requests in scope, out of scope and forbidden. In a conversation, also what happens when more messages from the same person arrive while it answers, such as waiting and combining them, starting again before any write, or adding to the answer, with each write run once; and the other ways in, such as a photo with text, voice, or a button that sends the message to a human inbox instead of the AI |
 
 ## Checks
 
-- Each SPEC row links at least one REQ, and each functional Must REQ has at least one SPEC row. Non-functional requirements are checked in QA (stage 12) instead.
+- Each SPEC row links at least one REQ, and each functional Must REQ has at least one SPEC row. Non-functional requirements are checked in QA (stage `qa`) instead.
 - Each row has acceptance criteria and its exceptions, and its exceptions cover each kind of case that applies to it.
 - Each applicable policy is linked in `From`, its acceptance criteria check the rule's result, and every policy gap is recorded as an `open` POL with an owner and decide-by date. Do not treat an open or removed policy as approved.
 - Names match the glossary.
 - Every behaviour that calls an AI model has an AI call entry.
+- Read the `Data` column entity by entity, as a CRUD matrix: each entity has a creating behaviour or a recorded source of its rows, and a reading behaviour or a recorded reader or use (such as an audit duty). Record sources and readers or uses outside the behaviours, and reasons when nothing updates or deletes an entity (such as append-only records or a deletion rule left out of the release), once below the table by entity. When several behaviours create an entity, check for the same behaviour written twice; keep distinct creators when their rules, roles or tests differ, as in step 7.
 
 ## AI calls
 
@@ -61,12 +64,28 @@ A behaviour that calls an AI model gets an AI call entry, below the table or in 
 | Failure | What happens when the model fails, is too slow, the server has no key for it or a usage limit is reached, and what the user sees |
 | Human decision | Where a person accepts or rejects the result before it counts |
 
-Stage 05 records each call, stage 06 lists the failures as responses, and stage 12 tests questions inside and outside the behaviour's scope.
+Stage `erd` records each call, stage `api` lists the failures as responses, and stage `qa` tests questions inside and outside the behaviour's scope.
+
+## Final case tables at integration
+
+In the original functional spec source, add the table below for each applicable case of every Must SPEC, with the same case name used in the API, screen specification and QA; use references to the owning sources, not duplicate schemas or test definitions; for an OpenAPI default response name `default` and its named example, not an invented status. The first column is `SPEC` (not `ID` or `SPEC ID`), a reference to the existing row, not another definition. Integration approves this completion; changing an approved behaviour or acceptance criterion still requires its own decision. After approval, change the owning SPEC, API or screen source first and reconcile the final case table.
 
 ## Output template
 
 ```markdown
-| ID | Behaviour | From | Preconditions | Main behaviour | Exceptions | Acceptance criteria | Status |
+| ID | Behaviour | From | Preconditions | Main behaviour | Data | Exceptions | Acceptance criteria | Status |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| SPEC-001 | Place order | REQ-001, FL-001 | Signed in, cart not empty | Creates the order and sends a confirmation | order: C; cart: R, D | Payment fails → cancel and explain (REQ-002) | Given a full cart, when the customer confirms, then an order exists and a confirmation is sent within one minute | active |
+
+```
+
+Append this second block at integration, not when drafting the functional spec:
+
+```markdown
+## Final cases
+
+| SPEC | Case | API | Status code | Error code / response | Tables (CRUD) | Screen state / copy | Test |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| SPEC-001 | Place order | REQ-001, FL-001 | Signed in, cart not empty | Creates the order and sends a confirmation | Payment fails → cancel and explain (REQ-002) | Given a full cart, when the customer confirms, then an order exists and a confirmation is sent within one minute | active |
+| SPEC-001 | created | API-001#201 | 201 | Order / created example | TBL-001 C | SCR-001#normal / Order confirmed | TC-003 |
+| SPEC-001 | card-declined | API-001#422 | 422 | payment_failed / card-declined example | TBL-001 none: no order saved | SCR-001#error / Your card was declined. Try another card. | TC-001 |
 ```

@@ -4,7 +4,7 @@ description: "Use when producing a video or MP4, such as a presentation opener, 
 license: Apache-2.0
 metadata:
   author: kodonghui
-  version: "0.26.0"
+  version: "0.28.0"
 ---
 
 # Video
@@ -29,6 +29,10 @@ Make the picture first, make it move, then edit and compose it with exact inform
 9. **Choose a current and authorized provider.** The dated table in [providers.md](references/providers.md) is a snapshot, not an availability guarantee. Recheck official documentation, model ID, limits, region, terms, price and the specific account's entitlement before production. The starting route, as checked on 2026-12-08, is Nano Banana 2.1 or GPT Image 2.6 for assets and the paid Gemini API `gemini-omni-1.2-flash` for first/last-frame motion; Kling 4.0, Seedance 2.5 and Runway Gen-4.5 are alternatives to evaluate. Do not start a call solely because a tool is named here.
 10. **API or website:** use a documented API for approved batch production. Where a tool's feature is available only in its web UI (such as Flow's project editor), use the user's approved browser/automation route (such as Aside where configured), only if the service permits that use. Otherwise the user operates it and provides the file. Never bypass sign-in, access, regional, moderation or automation restrictions. Do not presume a host or credentials are available. No global installs or access changes.
 11. **Secrets stay in the host secret store or environment variables.** Do not read or print key values, put them in the manifest, prompt, logs or report, or retain authorization headers or signed temporary URLs. Keep only non-secret task IDs, approved asset paths/hashes, model settings and the relevant cost and rights records. Do not upload source files or logs unless that transfer was authorized.
+
+## Picture lock and final narration
+
+Work with estimated or read-aloud timing until the picture is locked; do not generate paid scratch narration. For a presentation, hand the locked picture (with exact overlays in its checked preview) and its lines back to `corthex-present` for the per-screen line check. For standalone video, do that check here with the user. In either case get the user's personal agreement on the final picture and its lines, and record `storyboard_agreed` for the reviewed storyboard revision and video ID before making final narration audio or rendering the final video. Check the final voice against the approved words and duration. A later change to a line or a screen reopens that agreement and requires new audio for the affected scene. This is after picture lock and does not replace the first scene-document approval or gates A–C.
 
 ## Deliver and verify
 

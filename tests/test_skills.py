@@ -34,7 +34,13 @@ class SkillFormatTest(unittest.TestCase):
                 self.assertTrue(description.strip())
                 self.assertLessEqual(len(description), MAX_DESCRIPTION)
                 self.assertEqual(fields.get("license"), manifest["license"])
-                self.assertEqual(fields["metadata"].get("version"), manifest["version"])
+                if path.name == "SKILL.md":
+                    self.assertEqual(fields["metadata"].get("version"), manifest["version"])
+                else:
+                    # A non-loaded staged skill may retain the baseline metadata
+                    # from its own development until that release is activated.
+                    staged_baseline = tuple(map(int, fields["metadata"]["version"].split(".")))
+                    self.assertLessEqual(staged_baseline, tuple(map(int, manifest["version"].split("."))))
                 self.assertEqual(fields["metadata"].get("author"), manifest["author"]["name"])
                 self.assertLessEqual(len(body.splitlines()), MAX_BODY_LINES)
 

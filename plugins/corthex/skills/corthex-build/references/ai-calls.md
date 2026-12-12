@@ -1,6 +1,6 @@
 # AI model calls in the product
 
-Read this in stage 11 when the product itself calls an AI model's API, such as OpenAI's or Anthropic's. The stage's steps and checks are in [11-development.md](11-development.md).
+Read this in stage `development` when the product itself calls an AI model's API, such as OpenAI's or Anthropic's. The stage's steps and checks are in [development.md](development.md).
 
 ## Reading a response
 

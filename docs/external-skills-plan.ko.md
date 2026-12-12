@@ -282,7 +282,7 @@ OpenMontage의 [LICENSE](https://github.com/OpenMontageInc/OpenMontage/blob/ba0f
 **지금 우리 0단계와 01단계.**
 
 - 0단계(시작 대화)는 대화 전체를 글자 그대로 남기고 요약을 쓰는 규칙이 있어요([starting-conversation.md](../plugins/corthex/skills/corthex/references/starting-conversation.md)). AI가 무엇을 어떤 순서로 물을지는 정하지 않았어요. 필수 항목과 체크포인트가 없어요.
-- 01단계는 준비 단계에서 제품의 목적, 사용자, 바라는 것을 묻고, 정해지지 않은 것을 핫스팟으로 남겨요([01-domain.md](../plugins/corthex/skills/corthex-discover/references/01-domain.md)).
+- 01단계는 준비 단계에서 제품의 목적, 사용자, 바라는 것을 묻고, 정해지지 않은 것을 핫스팟으로 남겨요([01-domain.md](https://github.com/kodonghui/corthex/blob/fc1401c0fb4c22201fe285a5005c4fc7d911b800/plugins/corthex/skills/corthex-discover/references/01-domain.md)).
 
 **넣는 방법 (결정).** 원본의 방법을 0단계 참조 문서의 새 절 '묻는 방법'으로 다시 쓰고, 01단계는 그 절을 이름으로 가리켜요.
 
@@ -533,12 +533,12 @@ CORTHEX 밖의 일(글, 사업 판단)에 원본을 쓰고 싶으면 개인 기�
 
 **우리 저장소**
 
-- [시작 대화 참조 문서](../plugins/corthex/skills/corthex/references/starting-conversation.md), [01단계 참조 문서](../plugins/corthex/skills/corthex-discover/references/01-domain.md)
+- [시작 대화 참조 문서](../plugins/corthex/skills/corthex/references/starting-conversation.md), [01단계 참조 문서](https://github.com/kodonghui/corthex/blob/fc1401c0fb4c22201fe285a5005c4fc7d911b800/plugins/corthex/skills/corthex-discover/references/01-domain.md)
 - [corthex-uxui 도구 표](../plugins/corthex/skills/corthex-uxui/references/tools.md), [영상 제작 절차](../plugins/corthex/skills/corthex-video/references/workflow.md), [영상 합성 도구](../plugins/corthex/skills/corthex-video/references/compose.md), [영상 검사 목록](../plugins/corthex/skills/corthex-video/references/checklist.md), [덱 도구](../plugins/corthex/skills/corthex-present/references/deck-tools.md), [검사 목록](../plugins/corthex/skills/corthex-uxui/references/checklist.md), [페이지 검사 스크립트](../plugins/corthex/skills/corthex-uxui/scripts/page-check.js)
-- [09단계 목업 참조 문서](../plugins/corthex/skills/corthex-screen/references/09-mockup.md), [08단계 화면 상태 참조 문서](../plugins/corthex/skills/corthex-screen/references/08-screen-states.md)
-- [12단계 QA 참조 문서](../plugins/corthex/skills/corthex-build/references/12-qa.md), [기기 에이전트 참조 문서](../plugins/corthex/skills/corthex-build/references/device-agents.md)
-- [도식 대상 참조 문서](../plugins/corthex/skills/corthex-diagram/references/targets.md), [13단계 발표 참조 문서](../plugins/corthex/skills/corthex-present/references/13-presentation.md), [컴퓨터와 웹 조작 참조 문서](../plugins/corthex/skills/corthex/references/computer-and-web.md)
-- [corthex-study 구조 참조 문서](../plugins/corthex/skills/corthex-study/references/structure.md), [corthex-study 작성 참조 문서](../plugins/corthex/skills/corthex-study/references/writing.md), [06단계 API 참조 문서](../plugins/corthex/skills/corthex-contract/references/06-api.md)
+- [09단계 목업 참조 문서](https://github.com/kodonghui/corthex/blob/fc1401c0fb4c22201fe285a5005c4fc7d911b800/plugins/corthex/skills/corthex-screen/references/09-mockup.md), [08단계 화면 상태 참조 문서](https://github.com/kodonghui/corthex/blob/fc1401c0fb4c22201fe285a5005c4fc7d911b800/plugins/corthex/skills/corthex-screen/references/08-screen-states.md)
+- [12단계 QA 참조 문서](https://github.com/kodonghui/corthex/blob/fc1401c0fb4c22201fe285a5005c4fc7d911b800/plugins/corthex/skills/corthex-build/references/12-qa.md), [기기 에이전트 참조 문서](../plugins/corthex/skills/corthex-build/references/device-agents.md)
+- [도식 대상 참조 문서](../plugins/corthex/skills/corthex-diagram/references/targets.md), [13단계 발표 참조 문서](https://github.com/kodonghui/corthex/blob/fc1401c0fb4c22201fe285a5005c4fc7d911b800/plugins/corthex/skills/corthex-present/references/13-presentation.md), [컴퓨터와 웹 조작 참조 문서](../plugins/corthex/skills/corthex/references/computer-and-web.md)
+- [corthex-study 구조 참조 문서](../plugins/corthex/skills/corthex-study/references/structure.md), [corthex-study 작성 참조 문서](../plugins/corthex/skills/corthex-study/references/writing.md), [06단계 API 참조 문서](https://github.com/kodonghui/corthex/blob/fc1401c0fb4c22201fe285a5005c4fc7d911b800/plugins/corthex/skills/corthex-contract/references/06-api.md)
 - [NOTICE](../NOTICE)
 
 **자세히 읽은 원문**

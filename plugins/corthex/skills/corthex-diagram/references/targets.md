@@ -102,7 +102,7 @@ Use these only when a person wants to move boxes by hand, and ask before one sen
 | --- | --- | --- |
 | draw.io's MCP server (`@drawio/mcp`, Apache-2.0) | Turns Mermaid into an editable `.drawio` file | The tool server runs locally; opening the diagram in draw.io's own app server sends it out |
 | Excalidraw's MCP server | Draws a hand-drawn style whiteboard | A remote server, so the diagram leaves the machine |
-| Miro, through its MCP server | The project's board, as stage 01 sets it up in `corthex-discover` | The user's Miro account |
+| Miro, through its MCP server | The project's board, as stage `domain` sets it up in `corthex-discover` | The user's Miro account |
 | Kroki | One API that renders many diagram languages | The public kroki.io receives the source; use only a server the user runs |
 
 None of these checks the grammar. Bring the result back to the Mermaid source, which stays the source.

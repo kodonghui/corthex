@@ -9,7 +9,7 @@ SKILLS = PLUGINS / "corthex" / "skills"
 VIDEO = SKILLS / "corthex-video"
 REFS = VIDEO / "references"
 PRESENT = SKILLS / "corthex-present"
-STAGE = PRESENT / "references" / "13-presentation.md"
+STAGE = PRESENT / "references" / "presentation.md"
 UXUI = SKILLS / "corthex-uxui"
 
 
@@ -21,11 +21,12 @@ class VideoContractTest(unittest.TestCase):
     def test_video_is_routed_to_a_production_skill_not_a_stage(self):
         entry = section(read_text(SKILLS / "corthex" / "SKILL.md"), "## 4. Route to a stage")
         rows = [cells(line) for line in entry.splitlines() if line.startswith("|")]
-        video_rows = [row for row in rows if row[1] == "`corthex-video`"]
+        video_rows = [row for row in rows if row[2] == "`corthex-video`"]
         self.assertEqual(len(video_rows), 1)
-        self.assertTrue(video_rows[0][0].startswith("Video or MP4 production"))
-        self.assertIn("at any stage or on its own", video_rows[0][0])
-        self.assertIn(["13 Presentation", "`corthex-present`"], rows)
+        self.assertEqual(video_rows[0][0], "—")
+        self.assertTrue(video_rows[0][1].startswith("Video or MP4 production"))
+        self.assertIn("at any stage or on its own", video_rows[0][1])
+        self.assertIn(["`presentation`", "Presentation", "`corthex-present`"], rows)
         contract = read_text(SKILLS / "corthex" / "references" / "stage-contract.md")
         self.assertNotIn("corthex-video", contract)
         self.assertTrue((VIDEO / "scripts" / "media-check.py").is_file())
@@ -140,6 +141,29 @@ class VideoContractTest(unittest.TestCase):
                             "title → spoken sentence → screen", "No assets, video generation or rendering before that agreement",
                             "not new columns or trace IDs", "full-length rehearsal"):
             self.assertIn(requirement, video)
+
+    def test_final_narration_follows_picture_lock_and_line_agreement(self):
+        workflow = read_text(REFS / "workflow.md")
+        steps = section(workflow, "## 0–8: what moves the work forward")
+        rows = {cells(line)[0]: cells(line) for line in steps.splitlines() if line.startswith("|")}
+        self.assertIn("scratch narration timed from the agreed lines or read aloud, not the final voice",
+                      rows["4. Animatic"][1])
+        self.assertIn("scratch narration and approved sound", rows["6. Edit"][1])
+        self.assertIn("lock the picture, then return the lines to `corthex-present`", rows["6. Edit"][3])
+        self.assertIn("final narration made from the lines agreed after picture lock", rows["7. Compose"][1])
+        self.assertIn("recorded agreement to the locked picture and its lines predates final narration", rows["7. Compose"][3])
+        for requirement in ("For standalone video, do that check here with the user",
+                            "the user's personal agreement on the final picture and its lines",
+                            "record `storyboard_agreed`", "before making final narration audio or rendering the final video",
+                            "do not generate paid scratch narration", "does not replace the first scene-document approval or gates A–C"):
+            self.assertIn(requirement, section(read_text(VIDEO / "SKILL.md"), "## Picture lock and final narration"))
+        compose = section(read_text(REFS / "compose.md"), "## 3. Sound and delivery")
+        self.assertIn("Make the final narration last, from the lines agreed after the picture is locked", compose)
+        self.assertIn("with no paid scratch narration", compose)
+        self.assertIn("renew the agreement and remake the affected scene's audio", compose)
+        checks = section(read_text(REFS / "checklist.md"), "## 1. Gates")
+        self.assertIn("after picture lock and before final narration or the final video", checks.lower())
+        self.assertIn("Compare the final voice files' words and lengths", checks)
 
     def test_provider_snapshot_is_dated_not_permission_to_call(self):
         for name in ("providers.md", "rights-and-cost.md"):

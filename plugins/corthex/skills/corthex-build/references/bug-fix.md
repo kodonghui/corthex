@@ -18,7 +18,7 @@ A bug is the product doing something other than an approved document says. Fix e
 | S3 minor | Something fails, with a way around it |
 | S4 trivial | Something looks or reads wrong and still works |
 
-Open S1 and S2 bugs block a release under the [release gate](12-qa.md#release-gate). A `fixed` S1 or S2 production-incident bug with steps still owed also blocks, except for further fixes for that incident.
+Open S1 and S2 bugs block a release under the [release gate](qa.md#release-gate). A `fixed` S1 or S2 production-incident bug with steps still owed also blocks, except for further fixes for that incident.
 
 Set priority separately from severity:
 
@@ -30,12 +30,12 @@ Set priority separately from severity:
 
 ## Steps
 
-1. **Record.** Write one Markdown file per bug using the [bug file template](12-qa.md#output-template). Give the bug a BUG ID, the status `open`, a severity and a priority. Set `found_in` to a QA run with its ID, production, or a user's report in their own words. Keep when it was found and the environment in the file.
+1. **Record.** Write one Markdown file per bug using the [bug file template](qa.md#output-template). Give the bug a BUG ID, the status `open`, a severity and a priority. Set `found_in` to a QA run with its ID, production, or a user's report in their own words. Keep when it was found and the environment in the file.
 2. **Reproduce.** Write steps that make it happen on a development or staging target, or where it was seen when it happens only there, and keep the evidence. When it does not happen again, record what was tried, keep it `open` and ask the reporter for more.
-3. **Find the stage of the cause.** Compare what happens with the approved documents from the top down, and name the first one that is wrong or silent: 04 functional spec (a missing exception or a wrong acceptance criterion), 05 ERD or 06 API (a column, a limit or a response), 07 to 09 screens (a missing or wrong screen state), 10 WBS (a spec row no task covers, or a task that leaves part of one out), 11 development (the code differs from documents that are right), or 12 QA (a case or gate was wrong). A wrong domain rule or term (01), or a missing or wrong requirement or user flow (02, 03) makes it a feature change. Record the stage as a hypothesis, with what supports it, until the regression test confirms it. Set `defect_type` using the table below. For a bug found after release, also record the escape analysis. Look through the earlier bug files for one of the same kind, and for a repeat follow [A mistake seen twice](#a-mistake-seen-twice).
+3. **Find the stage of the cause.** Compare what happens with the approved documents from the top down, and name the first one that is wrong or silent: `functional-spec` (a missing exception or a wrong acceptance criterion), `erd` or `api` (a column, a limit or a response), `wireframe`, `integration` or `mockup` (a missing or wrong screen state), `wbs` (a spec row no task covers, or a task that leaves part of one out), `development` (the code differs from documents that are right), or `qa` (a case or gate was wrong). A wrong brief goal, domain rule or term, requirement or user flow makes it a feature change. Record the stage as a hypothesis, with what supports it, until the regression test confirms it. Set `defect_type` using the table below. For a bug found after release, also record the escape analysis. Look through the earlier bug files for one of the same kind, and for a repeat follow [A mistake seen twice](#a-mistake-seen-twice).
 4. **Fix that document first.** Change the cause stage's source with its stage skill, its checks and its checkpoint, then each later document it affects, in order. When only the code was wrong, record “no document change”.
 5. **Prepare the regression check first.** For a Test or gate defect, save the evidence the old case or gate let through. For other bugs, add a test case (TC) naming the BUG, the spec row and the response or screen state it checks. It must fail against the current code. Record the commit it failed on. Automate the regression as `contract`, `api` or `e2e` where possible. Otherwise write `manual` or `agent` steps with evidence of the failure and explain why they are manual. Mark a check that needs a real device, such as sound on a phone, `device`.
-6. **Apply and check the fix.** Fix the code if its behaviour needs to change. In a pull request that names the BUG and the SPEC IDs (stage 11), make the regression test pass or check the corrected case or gate against the evidence it should have caught. Run the tests of the area the fix touches. Set the status to `fixed` when the fix is merged, with the pull request and the commit.
+6. **Apply and check the fix.** Fix the code if its behaviour needs to change. In a pull request that names the BUG and the SPEC IDs (stage `development`), make the regression test pass or check the corrected case or gate against the evidence it should have caught. Run the tests of the area the fix touches. Set the status to `fixed` when the fix is merged, with the pull request and the commit.
 7. **Verify.** Check the fix where the bug was seen, or in the closest environment allowed, and set `verified` with the evidence. The regression test stays in the suite for good.
 
 ## Defect types
@@ -43,8 +43,8 @@ Set priority separately from severity:
 | Type | Means | Do |
 | --- | --- | --- |
 | Implementation | The documents are right and the code differs | Fix the code, add a regression test and record “no document change” |
-| Spec | A stage 04 to 09 document is wrong or silent | Fix it first, then update the later documents it affects |
-| Missing requirement | A stage 01 to 03 document lacks the required rule, requirement or flow | Follow the feature change procedure |
+| Spec | A functional spec, data, API, integration or screen document is wrong or silent | Fix it first, then update the later documents it affects |
+| Missing requirement | A brief, domain, requirements, user-flow or service-flow document lacks the required rule, requirement or flow | Follow the feature change procedure |
 | Platform assumption | A document assumed OS or device behaviour that does not hold, such as a scheduled job finishing within 15 minutes | Fix the requirement or spec that made the assumption, record the assumption and how it was checked, and add a `device` case |
 | Test or gate | A case was wrong or the gate let a failure through | Fix the test plan. When the same kind recurs in two or more projects, tell the user that CORTHEX itself may need a change, at the strongest layer that can hold it, and cite the bugs |
 

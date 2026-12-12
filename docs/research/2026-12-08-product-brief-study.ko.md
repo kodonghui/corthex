@@ -242,10 +242,10 @@ P28은 기획서 내 현재/목표 동작과 API 명세의 비교에 대한 QA �
 - [시작 대화](../../plugins/corthex/skills/corthex/references/starting-conversation.md), 1~48행. 특히 3행, 8행, 12~24행, 30~35행, 41~48행.
 - [기능 주기](../../plugins/corthex/skills/corthex/references/feature-cycle.md), 3~12행, 16~27행, 33~39행, 50~56행.
 - [단계 계약](../../plugins/corthex/skills/corthex/references/stage-contract.md), 3~44행, 46~58행, 64~92행.
-- [01 도메인 발견](../../plugins/corthex/skills/corthex-discover/references/01-domain.md), 3~10행, 32~44행, 58~100행, 117~230행. [이벤트 스토밍 보드](../../plugins/corthex/skills/corthex-discover/references/event-storming-board.md)의 Layout, [인터뷰](../../plugins/corthex/skills/corthex-discover/references/interviews.md)의 정책 지식 질문.
-- [02 PRD](../../plugins/corthex/skills/corthex-define/references/02-prd.md), 3~10행, 12~46행, 48~76행.
-- [04 기능 명세](../../plugins/corthex/skills/corthex-define/references/04-functional-spec.md), 3~18행, 20~44행, 65~71행.
-- 보충: [승인된 작업의 변경](../../plugins/corthex/skills/corthex/references/changes.md), [12 QA](../../plugins/corthex/skills/corthex-build/references/12-qa.md)의 Inputs/Outputs, Step 11·14, Release gate/After release.
+- [01 도메인 발견](https://github.com/kodonghui/corthex/blob/fc1401c0fb4c22201fe285a5005c4fc7d911b800/plugins/corthex/skills/corthex-discover/references/01-domain.md), 3~10행, 32~44행, 58~100행, 117~230행. [이벤트 스토밍 보드](../../plugins/corthex/skills/corthex-discover/references/event-storming-board.md)의 Layout, [인터뷰](../../plugins/corthex/skills/corthex-discover/references/interviews.md)의 정책 지식 질문.
+- [02 PRD](https://github.com/kodonghui/corthex/blob/fc1401c0fb4c22201fe285a5005c4fc7d911b800/plugins/corthex/skills/corthex-define/references/02-prd.md), 3~10행, 12~46행, 48~76행.
+- [04 기능 명세](https://github.com/kodonghui/corthex/blob/fc1401c0fb4c22201fe285a5005c4fc7d911b800/plugins/corthex/skills/corthex-define/references/04-functional-spec.md), 3~18행, 20~44행, 65~71행.
+- 보충: [승인된 작업의 변경](../../plugins/corthex/skills/corthex/references/changes.md), [12 QA](https://github.com/kodonghui/corthex/blob/fc1401c0fb4c22201fe285a5005c4fc7d911b800/plugins/corthex/skills/corthex-build/references/12-qa.md)의 Inputs/Outputs, Step 11·14, Release gate/After release.
 
 ### 6.1 핵심 다섯 항목
 

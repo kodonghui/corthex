@@ -10,7 +10,7 @@ References decide **how** to make something. **What** to make, the features, scr
 - When comparing what one tool does, do not mix in references. Bring references in to refine a direction already chosen, and to give feedback on a screen with shared names.
 - Put the references you used in the report, on one line. Without that record nobody can tell later what helped.
 - Some sites do not open from every working environment. A person can pick three to five per screen on their own computer and collect the links and captures on one page, so "something like this" can be matched by picture.
-- To settle structure before colour takes over, draw grayscale wireframes without colours or fonts first and agree on them. In a CORTHEX project these are stage 08's wireframes.
+- To settle structure before colour takes over, draw grayscale wireframes without colours or fonts first and agree on them. In a CORTHEX project these are stage `wireframe`'s wireframes.
 
 ## 2. Galleries
 
@@ -47,7 +47,7 @@ When neither the documents nor the request set colours and fonts, screens made i
 
 1. **One scene sentence**: who looks at this screen, where, under what light, to do what. That sentence decides between a light and a dark screen, not a default.
 2. **Materials**: 8–12 real objects, places, documents and printed things from the product's world. When four or more share one material (all paper, all screens), look further until there are at least three families.
-3. **Five paths**: one idea each from the material world, the emotion, the audience, the common answer turned around and an unfamiliar format. Outside stage 09 narrow to two candidates unless asked for more; at least one should not be the first obvious answer. In CORTHEX stage 09 use its distinct-method candidates, controlled one-axis pair and blind comparison. Candidates with the same main layout count as one direction; the controlled pair is a deliberate experiment, not a second direction.
+3. **Five paths**: one idea each from the material world, the emotion, the audience, the common answer turned around and an unfamiliar format. Narrow these ideas before rendering: outside stage `mockup` use two or three candidates; at least one should not be the first obvious answer. In CORTHEX stage `mockup` use its distinct-method candidates and blind comparison: three by default, two when the direction is narrow, at most three. Candidates with the same main layout count as one direction; a controlled one-axis pair can test a specific preference within the limit, but is not a second direction.
 4. **Colour strategy first**: pick one and start from it.
    - Restrained: neutrals and one accent
    - Committed: one colour over 30–60% of the screen
@@ -70,5 +70,5 @@ Naming only what to avoid moves the result to the next most common answer. Name 
 | --- | --- |
 | Web app screens | Whole frame: navbar.gallery → empty and error states: 404s.design, cta.gallery → motion: 60fps.design → names: [ui-terms.md](ui-terms.md) → motion values: [motion-values.md](motion-values.md) → checks: [checklist.md](checklist.md) |
 | Landing or about page | Section order: unsection.com, jiro.build (structure only) → footer.design |
-| Approved interactive deck screens | Use the approved stage 13 content and visual direction; implement and check each screen and its keyboard and pointer states |
+| Approved interactive deck screens | Use the approved stage `presentation` content and visual direction; implement and check each screen and its keyboard and pointer states |
 | Comparing what one tool does | That tool only. Do not look at results made another way either |

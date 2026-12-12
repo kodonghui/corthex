@@ -319,7 +319,7 @@ class RuleTextTest(unittest.TestCase):
                         "두 번째 장 · 문제의식", "단순히 ~가 아니라 ~입니다"):
             self.assertIn(example, full)
         for skill, reference in (
-                ("corthex-present", "references/13-presentation.md"),
+                ("corthex-present", "references/presentation.md"),
                 ("corthex-uxui", "references/checklist.md"),
                 ("corthex-record", "references/progress.md")):
             with self.subTest(skill=skill):

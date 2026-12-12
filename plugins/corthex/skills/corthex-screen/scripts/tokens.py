@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Design tokens for stage 09: start a project from the default base, write CSS and find off-token colours.
+"""Design tokens for the mockup stage: start a project from the default base, write CSS and find off-token colours.
 
     tokens.py init DEST [--light THEME] [--dark THEME] [--update]
     tokens.py init DEST --update-layer {carbon,corthex}
@@ -749,7 +749,7 @@ def resolver_plan(target, light, dark):
     state = "kept"
     if requested:
         state, note = "not applied", note + "; the themes asked for were not set, so change its theme lists by hand"
-    return None, state, note + " (see Default base in references/09-mockup.md)"
+    return None, state, note + " (see Default base in references/mockup.md)"
 
 
 def init(dest, light, dark, update, out, update_layer=None):

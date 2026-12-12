@@ -1,8 +1,8 @@
 {
   "name": "corthex",
   "displayName": "CORTHEX",
-  "version": "0.26.0",
-  "description": "Working principles, a 13-stage project workflow with one shared six-slot contract, and a profile and project registry for one person running several projects.",
+  "version": "0.28.0",
+  "description": "Working principles, a 15-stage project workflow with one shared six-slot contract, and a profile and project registry for one person running several projects.",
   "author": {
     "name": "kodonghui",
     "url": "https://github.com/kodonghui"
