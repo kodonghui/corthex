@@ -1,0 +1,24 @@
+services:
+  dev:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+    image: ${SEOUL_DEV_IMAGE:?run through ./dev}
+    pull_policy: build
+    command: ["sleep", "infinity"]
+    init: true
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
+    working_dir: ${SEOUL_DEV_WORKTREE:?run through ./dev}
+    volumes:
+      - ${SEOUL_DEV_WORKTREE}:${SEOUL_DEV_WORKTREE}
+      - ${SEOUL_DEV_WORKTREE}/.git:${SEOUL_DEV_WORKTREE}/.git:ro
+      - ${SEOUL_DEV_GIT_COMMON}:${SEOUL_DEV_GIT_COMMON}:ro
+    labels:
+      com.corthex.seoul-dev: "1"
+      com.corthex.worktree: ${SEOUL_DEV_WORKTREE}
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: ${SEOUL_DEV_SUBNET:?run through ./dev}

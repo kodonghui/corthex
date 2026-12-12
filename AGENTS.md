@@ -7,6 +7,7 @@ This repository is a plugin marketplace for Claude Code and Codex. Read [docs/ar
 - The core plugin, `plugins/corthex`, holds skills only: no hooks, commands, agents, MCP servers or user settings. Anything that needs them is a separate plugin.
 - A plugin with hooks has `.claude-plugin/plugin.json` and `.codex-plugin/plugin.json` and no root `plugin.json`, because Codex skips a plugin's hooks when a root `plugin.json` exists.
 - Scripts use the Python standard library only, run on Python 3.8 or later on Windows, macOS and Linux, and write only under `~/.corthex/` or where the user says. A script may call a program the user installed, such as Git or FFmpeg; it takes the program from a path the user gave or from an absolute folder on PATH, never from the current folder, and says what is missing when it cannot run without it. Hook scripts also keep their output under the hosts' limits, and add nothing and exit 0 when they fail.
+- The repository-root `dev`, `dev-network`, `dev-host-mounts`, and `dev-mount-guard` are exceptions to the preceding script rule: they are development tools for the Seoul server, run on Linux, and use host tools. Project state uses `${XDG_STATE_HOME:-~/.local/state}/seoul-dev/`; the shared network lock uses `~/.local/state/seoul-dev/`.
 - A check that runs inside a web page, such as `corthex-uxui`'s `page-check.js`, is one plain JavaScript file with no dependencies. It reads the page and sends and changes nothing, and `tests/test_uxui.py` keeps it that way. A check that uses a page, such as `interaction-check.py`, drives a browser the user installed: it opens only the address the user gives, lets that browser reach no other host, talks to it over the loopback interface alone, and is for a local or staging copy, never production.
 - Nothing leaves the user's machine unless they ask: a script uses the network only in a command made for sending, to an address the user set, for projects the user listed.
 - Skills follow the Agent Skills format: only the portable frontmatter fields, the name equal to the folder name, a body under 500 lines, and links that stay inside the skill's folder.
@@ -35,3 +36,13 @@ In CI, a draft pull request runs only the Linux jobs, and its gate reports as `l
 ## Releases
 
 A release is a tag named `<plugin>--v<version>`. After the checks pass on `main`, create it with `claude plugin tag plugins/<plugin>`, which also checks that the manifest and the marketplace entry agree.
+
+## Development environment
+
+On the Seoul server, run project code, tests, and project package installation in the development container with `./dev run <command>`; prepare it with `./dev setup`. Add system packages to `Dockerfile.dev`. The checks above still apply: run unittest through `./dev run`, and run Git, gh, Orca, and Claude plugin validation on the host. Plugin hooks and their scripts continue to run on the host Python as required by their host applications. Do not put secrets in the image or repository.
+
+This container separates development environments and reduces accidents; it does not fully isolate malicious code.
+
+- A container can create absent top-level settings or instruction paths such as `.mcp.json`, `.envrc`, `CLAUDE.local.md`, or `.agents/`; inspect them before starting host tools.
+- A container can change tracked executables and launcher files; review `git diff` before running them on the host.
+- Do not run host Git inside a nested repository in a workspace subdirectory; run it at the workspace root.
