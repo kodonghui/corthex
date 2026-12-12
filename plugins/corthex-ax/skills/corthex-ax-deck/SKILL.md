@@ -4,7 +4,7 @@ description: Stage 7 of a CORTHEX AX engagement. Use when building the presentat
 license: Apache-2.0
 metadata:
   author: kodonghui
-  version: "0.2.0"
+  version: "0.2.1"
 ---
 
 # AX presentation deck

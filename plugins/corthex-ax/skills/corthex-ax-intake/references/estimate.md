@@ -15,11 +15,11 @@
 | Stage 1 days | 10: design 3, deck 2, prototypes 2, video 2, revisions 1 |
 | Day rate | 360,000 KRW (3,600,000 ÷ 10) |
 | Reference | 480,000 KRW per day as an illustrative comparison rate |
-| Stage 1 price | 3,600,000 KRW before tax. Optional script and narration costs 180,000 KRW and is quoted separately. |
-| Stage 2 | Any later implementation receives its own quote after the requirements are confirmed. |
+| Stage 1 price | 3,600,000 KRW before tax. Quote the optional script and narration package separately at 180,000 KRW. |
+| Stage 2 | Quote implementation separately once the customer confirms the requirements. |
 | Payment | Stage 1: 30% at kickoff and 70% at acceptance. Stage 2: one invoice at acceptance under its own agreement. |
 
-If a customer asks for hosting, clarify that the quote covers the prototype and demonstration. List hosting and ongoing operations as optional work and ask the customer to confirm the resulting scope.
+If the customer asks about hosting, confirm that the current quote covers a prototype and demonstration. List hosting and ongoing operations as optional work and ask the customer to confirm which options they want quoted.
 
 ## quote_calc.py
 

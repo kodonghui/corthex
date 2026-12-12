@@ -4,7 +4,7 @@ description: Stages 1 to 3 of a CORTHEX AX engagement. Use when reading a client
 license: Apache-2.0
 metadata:
   author: kodonghui
-  version: "0.2.0"
+  version: "0.2.1"
 ---
 
 # AX intake, discussion, quote and reply

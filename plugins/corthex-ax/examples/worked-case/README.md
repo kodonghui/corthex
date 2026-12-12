@@ -1,6 +1,6 @@
 # Fictional consulting example
 
-Each row links to the skill that uses the example.
+The examples follow a consulting engagement from the quote through delivery.
 
 | Stage | Artefact | File |
 | --- | --- | --- |
@@ -9,7 +9,7 @@ Each row links to the skill that uses the example.
 | 5 | Its pipeline figure, drawn with `corthex-diagram`, 1920×1080 | [pipeline-sales-quote.svg](../../skills/corthex-ax-task-design/examples/pipeline-sales-quote.svg) |
 | 6 | The quote-to-order demo skill: tree, SKILL.md, expected amounts, tests | [sales-quote-skill.md](../../skills/corthex-ax-demo-package/examples/sales-quote-skill.md) |
 | 7 | Slides 1–4: cover, opening, agenda, problem; spoken lines and spec | [slides-01-04.md](../../skills/corthex-ax-deck/examples/slides-01-04.md) |
-| 7 | The MCP slide added on 9/10 | [slide-mcp.md](../../skills/corthex-ax-deck/examples/slide-mcp.md) |
+| 7 | Slide on the MCP connection and permissions | [slide-mcp.md](../../skills/corthex-ax-deck/examples/slide-mcp.md) |
 | 7–8 | Voice-over of a demo video: cues, lines, freezes | [voiceover-demo.md](../../skills/corthex-ax-script-voice/examples/voiceover-demo.md) |
 | 8 | Filming script of the voice demo (slide 15) | [voice-demo-script.md](../../skills/corthex-ax-demo-recording/examples/voice-demo-script.md) |
 | all | Three delegation briefs with their receipts | [orca-tasks.md](../../skills/corthex-ax/examples/orca-tasks.md) |
