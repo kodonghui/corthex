@@ -7,7 +7,7 @@ One row per decision. The log lives in the project's records location, or in `do
 ```markdown
 | ID | When | Decision | Decided by | Their words | Where | Replaces | Affects | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| DEC-001 | 2026-01-05 14:20 KST | The spec database is the source of truth for stage 04 | Product owner | "Let's keep the spec in the shared database" | Kickoff meeting minutes | none | 04-functional-spec | in force |
+| DEC-001 | 2026-01-05 14:20 KST | The spec database is the source of truth for stage `functional-spec` | Product owner | "Let's keep the spec in the shared database" | Kickoff meeting minutes | none | functional-spec | in force |
 ```
 
 Add the corresponding machine-readable event by [events.md](events.md) without changing these DEC columns. For an approval use the specific approval, checkpoint or storyboard activity rather than a second generic decision event. Keep the exact approved `version`, `quote`, `where` and `decision_at` (the time of the words) alongside the event's own recording time. A withdrawal also gets an event; it must not overwrite the original approval in the event log.

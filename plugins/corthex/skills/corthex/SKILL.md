@@ -1,10 +1,10 @@
 ---
 name: corthex
-description: Entry point for CORTHEX project work. Use at the start of multi-step software project work, when the user wants to set up their CORTHEX profile, register or switch between projects, asks where a project stands or what to do next, wants to add, remove or change a feature or fix a bug in a project whose stages were approved, or names a project stage (domain discovery, PRD, product brief, user flow, functional spec, ERD, API, sitemap, screen states, mockup, WBS, development, QA, presentation). Applies the working principles for the whole task and routes to the right stage skill.
+description: Entry point for CORTHEX project work. Use at the start of multi-step software project work, when the user wants to set up their CORTHEX profile, register or switch between projects, asks where a project stands or what to do next, wants to add, remove or change a feature or fix a bug in a project whose stages were approved, or names a project stage (product brief, domain discovery, requirements, user flow, service flow (서비스 흐름도, 업무 흐름도), wireframe, functional spec, ERD, API, integration, WBS, mockup, development, QA, presentation). Applies the working principles for the whole task and routes to the right stage skill.
 license: Apache-2.0
 metadata:
   author: kodonghui
-  version: "0.26.0"
+  version: "0.28.0"
 ---
 
 # CORTHEX
@@ -25,7 +25,7 @@ Run [settings.py](scripts/settings.py) `check`; review changes before use. Read 
 
 Look for `.corthex/project.json` from the current directory up to the repository root; see [references/project.md](references/project.md).
 
-- If there is none and the work is project work, offer to register the project: create `.corthex/project.json` in the product repository, proposing a [cycle](references/feature-cycle.md), and add an entry to `~/.corthex/projects.json` with the script above.
+- If there is none and the work is project work, offer to register the project: create `.corthex/project.json` in the product repository, using explicit current stage keys for a new project, proposing a [cycle](references/feature-cycle.md), and add an entry to `~/.corthex/projects.json` with the script above.
 - When you register a project or set up a stage, propose each stage's default human view from [references/stage-contract.md](references/stage-contract.md). When the user picks another tool, record that as a decision and say it in the stage's `note`.
 - On a project on the user's NEXUS server, that default is NEXUS for every stage. Whether to put a project there is asked once, as Work in NEXUS below says, and the answer written as `on_nexus`.
 - If the user has several projects and the request does not say which one, ask once.
@@ -63,20 +63,31 @@ When the work needs a desktop app, or a web page that the web search and fetch t
 
 ## 4. Route to a stage
 
-| Stage | Skill |
-| --- | --- |
-| 0 Starting conversation, with no stage key | [references/starting-conversation.md](references/starting-conversation.md) |
-| 01 Domain discovery | `corthex-discover` |
-| 02 PRD · 03 User flow · 04 Functional spec | `corthex-define` |
-| 05 ERD · 06 API | `corthex-contract` |
-| 07 Sitemap · 08 Screen states · 09 Mockup | `corthex-screen` |
-| 10 WBS · 11 Development · 12 QA | `corthex-build` |
-| 13 Presentation | `corthex-present` |
-| Meetings, decisions and progress records, at any stage | `corthex-record` |
-| Web/app and approved deck screens, UI motion/checks (08, 09, 13 or standalone) | `corthex-uxui` |
-| Video or MP4 production, at any stage or on its own | `corthex-video` |
-| Study documents on one learning question, at any stage or on its own | `corthex-study` |
-| Diagrams explaining a flow, structure, comparison or change, at any stage or on its own | `corthex-diagram` |
+| Key | Stage | Skill |
+| --- | --- | --- |
+| — | Starting conversation (stage 0) | [references/starting-conversation.md](references/starting-conversation.md) |
+| `brief` | Product brief | `corthex-define` |
+| `domain` | Domain discovery | `corthex-discover` |
+| `requirements` | Requirements and policies | `corthex-define` |
+| `user-flow` | User flow | `corthex-define` |
+| `service-flow` | Service flow (service blueprint, 서비스 흐름도, 업무 흐름도) | `corthex-define` |
+| `wireframe` | Wireframe | `corthex-screen` |
+| `functional-spec` | Functional spec | `corthex-define` |
+| `erd` | ERD | `corthex-contract` |
+| `api` | API | `corthex-contract` |
+| `integration` | Integration | `corthex-define` |
+| `wbs` | WBS | `corthex-build` |
+| `mockup` | Mockup | `corthex-screen` |
+| `development` | Development | `corthex-build` |
+| `qa` | QA | `corthex-build` |
+| `presentation` | Presentation | `corthex-present` |
+| — | Meetings, decisions and progress records, at any stage | `corthex-record` |
+| — | Web/app and approved deck screens, UI motion/checks | `corthex-uxui` |
+| — | Video or MP4 production, at any stage or on its own | `corthex-video` |
+| — | Study documents on one learning question, at any stage or on its own | `corthex-study` |
+| — | Diagrams explaining a flow, structure, comparison or change, at any stage or on its own | `corthex-diagram` |
+
+Use the current key names and display order in the stage contract. An unmigrated project retains its old layout, paths and records until explicit migration; read the alias table, never infer a new pass from an old one.
 
 Every stage follows the six-slot [contract](references/stage-contract.md): inputs, outputs, human view, sync, human checkpoints and trace IDs. A project may skip stages or start in the middle; say which inputs are then missing. This does not hold for a feature change or a bug fix once a stage's checkpoint has been passed: follow section 5.
 
@@ -84,7 +95,7 @@ Every stage follows the six-slot [contract](references/stage-contract.md): input
 
 Once a stage's checkpoint has been passed, later work that changes its items goes by one of two procedures, in whatever stage it starts. The steps are in [references/changes.md](references/changes.md).
 
-- **Feature change.** A new feature, a feature removed or put off, a change of scope or a redesign: anything that adds, removes, defers or changes the meaning of a requirement, a user flow or a spec row, or changing an approved brief goal/non-goal or changing the meaning of, removing or deferring an active policy (first answers to open policies follow the change reference). In a feature cycle, a listed feature's run from 03 is not one while it changes no approved item ([references/feature-cycle.md](references/feature-cycle.md)). Go through every stage again from 01, in order, writing each stage's difference from its approved version, or "no change" with its reason; never skip a stage, however small the change. Each approved item the change removes, defers or changes, decisions and open pull requests included, goes to the user as its own question with its approved text and the reason, and stays as approved until the user answers for it. Close a dropped pull request, or write on it the date to look at it again and the owner.
+- **Feature change.** A new feature, a feature removed or put off, a change of scope or a redesign: anything that adds, removes, defers or changes the meaning of a requirement, a user flow or a spec row, or changing an approved brief goal/non-goal or changing the meaning of, removing or deferring an active policy (first answers to open policies follow the change reference). In a feature cycle, a listed feature's run from `user-flow` is not one while it changes no approved item ([references/feature-cycle.md](references/feature-cycle.md)). Go through every stage again from `brief`, in order, writing each stage's difference from its approved version, or "no change" with its reason; never skip a stage, however small the change. Each approved item the change removes, defers or changes, decisions and open pull requests included, goes to the user as its own question with its approved text and the reason, and stays as approved until the user answers for it. Close a dropped pull request, or write on it the date to look at it again and the owner.
 - **Bug fix.** The product does something other than an approved document says. Use `corthex-build`: record a BUG ID with its status and severity, reproduce it, fix the document of the stage with the cause first, write a regression test that fails before fixing the code, and after a production incident finish what the fast path skipped before anything else ships. A fix that needs a new or different requirement is a feature change.
 
 Every stage's checkpoint first lists the approved items that its work removes, defers, changes or leaves out, or says there are none, and asks about each on its own.

@@ -1,6 +1,6 @@
 # Event storming board
 
-How the board of stage 01 is laid out, and how the AI reads and writes it. The steps are in [01-domain.md](01-domain.md).
+How the board of stage `domain` is laid out, and how the AI reads and writes it. The steps are in [domain.md](domain.md).
 
 ## Legend
 
@@ -22,26 +22,26 @@ A bounded context is a boundary drawn around its aggregates, commands and events
 
 ## Layout
 
-- One board per project. A project with several parts gives each part a column of its own, side by side.
-- At the top of each column, a legend frame and a scope note: the user's purpose in their own words, what is in, what is out, the inputs and the way of working.
-- One frame per step, titled with the step, such as "Step 1-b Timeline". Each step starts as a copy of the previous step's frame, placed below it. The earlier frames stay as they were, so the board shows how the model grew.
-- In draft and correct, the AI makes the copy, so the copy's items are the AI's and it may tidy and merge them there.
+- One board per project. Give each project part its own lane of frames, with room for the selected direction (side-by-side columns when the steps run down, separate rows when they run right).
+- At the start of each lane, a legend frame and a scope note: the user's purpose in their own words, what is in, what is out, the inputs, the way of working and the board's single frame direction: down (default) or right.
+- One new frame per step through 7-b, titled `Step <number> <name>`, such as "Step 1-b Timeline". Start each step in a copy of the previous frame, in the recorded direction. Directly below the title give one line: copied from the previous step, what this step adds, and previous answers incorporated, with their times and decision IDs. For step 0 say what was prepared instead.
+- In draft and correct or step-by-step draft, the AI makes the copy, so it may tidy and merge its own items there. Carry people's corrections into the latest frame and the next copy; the earlier frames stay unchanged as the record of how the model grew.
 - In steps 1-b through 7, time runs from left to right, with one lane per flow. Each lane starts with a one-line story, in plain words, of what happens in it.
 - Each frame has a short term memo that explains, in plain words, the terms it uses for the first time, such as "aggregate" or a name from the product. People who are new to event storming or to the product read the board through these.
-- A checkpoint is a box at the bottom of its frame, with the numbered questions and the recommended answers. When the user answers, write the answer and the date in it and mark it passed.
-- When the work starts over from Step 0, the new column goes beside the old one, and the old frames stay as material.
-- Step 7-b Context view reorganizes the copied step 7 stickies into context cards; steps 8 and 9 start from copies of this card frame. Step 8 adds the context map: one box per context, with arrows between them. Step 9 fills the card tables at the depth set by the context's type.
+- A checkpoint is a box at the bottom of its frame, with the numbered questions and the recommended answers. When the user answers, write the answer and the date in it; mark it passed only on approval. A step note between checkpoints is not a checkpoint box.
+- When the work starts over from Step 0, the new lane stays clear of the old frames, which remain as material for the new run. Keep the same frame direction.
+- Step 7-b Context view reorganizes the copied step 7 stickies into context cards; steps 8 and 9 fill the same context cards without copying them again. Step 8 adds the context map: one box per context, with arrows between them. Step 9 fills the card tables at the depth set by the context's type. Save a dated capture or export of this shared frame and its step's one-line additions before advancing, and link it in the domain document's step log.
 
 ## Context view
 
-- Place the Step 7-b Context view frame below Step 7. Arrange bordered cards vertically, core, supporting, generic, in document order within each group. Leave at least one sticky height between cards.
+- Place the Step 7-b Context view frame after Step 7 in the board's recorded direction. Arrange bordered cards vertically, core, supporting, generic, in document order within each group. Leave at least one sticky height between cards.
 - Card header: name (with the CTX ID only after checkpoint 2), type, one-line purpose and the glossary distinctions. Put pink external-system stickies to its right. From step 8, show incoming and outgoing links as text, distinguishing confirmed context-map links from policy candidates whose kind is unknown.
 - Align the six column headings across cards: Aggregate, Read model, Actor or policy, Command, Events, Next (policy). Group an aggregate's commands even when separated in the source table; preserve their order. Put one yellow aggregate sticky at the group's first row with its rules, sources and confidence. A pale yellow background rectangle spans the group; do not assume the tool can stretch a sticky to that height.
 - Put actors in light yellow and triggering policies in violet before the blue command. Put the orange events to its right. Stack alternatives with the word "or" between them; stack events produced together with a brace and "together". Match event names to policy triggers exactly (ignoring case and spacing), and put the matched violet policy and target command to the right of the event. If it targets another context, name that context on a second line; draw connectors only within the card.
 - In step 7-b show "open (step 8)" in the read model column; from step 8 use light green for named models, text for explicitly not needed or still open. Never fill an unanswered cell with a guess.
 - Below each table put red open hotspots and then green answered hotspots (check mark, answer and source). Duplicate a shared hotspot on each affected card with its same number and the other context names.
 - Add a term memo: read each row left to right, from the aggregate and who or what asks for the command, to what happens and which policy follows. Card order is not a timeline.
-- Create large sets a few cards at a time (about 100 items per create call on the measured Miro tools); check boundaries and confidence before checkpoint 2. Steps 8 and 9 fill copies of the same cards.
+- Create large sets a few cards at a time (about 100 items per create call on the measured Miro tools); check boundaries and confidence before checkpoint 2. Steps 8 and 9 fill the same cards in that frame.
 
 ## Context map
 
@@ -54,7 +54,7 @@ On a project on NEXUS, NEXUS draws the DDD board from the domain document of the
 
 - NEXUS draws a board only once the document has a context heading with its CTX ID, and it cannot be edited yet. So steps 0 to 9 run on the Miro board, and so does a team's live workshop. Once the contexts have their IDs, write the document with its timeline table, merge it and push it as the NEXUS work says, and ask for checkpoint 3 there.
 - After the stage passes, NEXUS's board is the picture people look at. A later change goes into the document first, and NEXUS draws it after the merge and push. The Miro board stays as the record of how the model grew, and for a workshop that adds to it.
-- Link a step as `<nexus.url>/p/<project>/<part>/01-domain#step=<step>`, with `_` as the part of a project without parts, and an item with `#item=<ID>` (`#item=CTX-###` opens that context card). Keep these addresses in the conversation and the project's records, as the NEXUS work says.
+- Link a step as `<nexus.url>/p/<project>/<part>/domain#step=<step>`, with `_` as the part of a project without parts, and an item with `#item=<ID>` (`#item=CTX-###` opens that context card). Keep these addresses in the conversation and the project's records, as the NEXUS work says.
 
 ## Miro
 
@@ -67,7 +67,7 @@ Miro's official MCP server lets the AI read and write boards.
 - Search the board for the frame you need, then read only that area. Do not read the whole board.
 - Write each step's stickies in the step's frame, with the legend's colours. Use the language people work in on the board; when the document is in another language, put the document's word on a second line of the sticky, so the board and the glossary use the same words.
 - End each AI-made sticky with `[sure]` (supported by the user's words or a document), `[inferred]` or `[guess]`, in the board's language: `[확실]`, `[추론]` and `[추측]` on a Korean board. A guess is also a hotspot. Remove the label when a person corrects or confirms the item. Use text as the baseline; add Miro tags only when this session has verified that its MCP tools can write them.
-- To copy a frame, read it and create the copy from what you read, without the board's item IDs.
+- To copy a frame, read the preceding frame with `canvas_read_as_svg`. Remove its `data-miro-id` attributes and old item-ID references, shift the positions into the next frame in the recorded direction, and set the new title and one-line additions. Create fresh items in that frame's own group with `canvas_create_from_svg`, in batches of about 100 items. Before adding the next layer, read the copy back, compare the sticky count and text with the preceding frame and reconnect the connectors to the new items. Never send the old board item IDs as new item IDs or update the original frame while copying it.
 - The server acts as the signed-in person, so what the AI adds shows that person's name. Keep the AI's proposals in a strip labelled as AI proposals until people accept them, and start the AI's comments with "AI:".
 - Ask questions as comments on the sticky concerned. Before the next step, read the replies, carry each answer into the document, and resolve the comment.
 - Never delete what people made. The AI can delete only items it created, and only after the user agrees to the list of items. Leave locked items alone.

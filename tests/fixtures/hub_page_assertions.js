@@ -14,8 +14,8 @@ class Element {
   querySelector() { return null; }
 }
 const walk = node => [node, ...node.children.flatMap(walk)];
-function runtime(lang, projects = [], missing = []) {
-  const data = {schema: "corthex-hub-page/0.2", origin: "local", lang, projects, missing};
+function runtime(lang, projects = [], missing = [], schema = "corthex-hub-page/0.2") {
+  const data = {schema, origin: "local", lang, projects, missing};
   const nodes = {"hub-data": new Element("script", JSON.stringify(data))};
   const document = {
     documentElement: {},
@@ -24,7 +24,7 @@ function runtime(lang, projects = [], missing = []) {
   };
   const sandbox = {document, URLSearchParams, location: {hash: ""}, window: {addEventListener() {}}};
   assert.ok(script.includes("  render();\n"));
-  vm.runInNewContext(script.replace("  render();\n", "  globalThis.hubTest = {traceView:traceView,stageDetail:stageDetail,checkList:checkList,checkText:checkText,spaceSummary:spaceSummary,projects:projects,render:render};\n"), sandbox, {timeout: 2000});
+  vm.runInNewContext(script.replace("  render();\n", "  globalThis.hubTest = {card:card,traceView:traceView,stageDetail:stageDetail,checkList:checkList,checkText:checkText,spaceSummary:spaceSummary,projects:projects,render:render};\n"), sandbox, {timeout: 2000});
   return {api: sandbox.hubTest, nodes};
 }
 for (const lang of ["en", "ko"]) {
@@ -38,6 +38,35 @@ for (const lang of ["en", "ko"]) {
   ], ids: {REQ: "requirement"}};
   const {api} = runtime(lang, [project]);
   const p = api.projects[0], before = JSON.stringify(p);
+  // The old snapshot's ordered stage strip and both old checkpoint scopes survive.
+  const legacy = JSON.parse(fs.readFileSync(require("node:path").join(__dirname, "hub04", "legacy-0.3.json"), "utf8"));
+  const old = runtime(lang, [legacy], [], "corthex-hub-page/0.3").api;
+  const oldCard = old.card(old.projects[0]);
+  const buttons = node => walk(node).filter(el => el.attributes["data-stage"]);
+  assert.deepEqual(buttons(oldCard).map(el => el.attributes["data-stage"]), Object.keys(legacy.stages));
+  assert.equal(buttons(oldCard).length, 13);
+  for (const key of ["07-sitemap", "08-screen-states"]) {
+    assert.ok(old.stageDetail(old.projects[0], key).some(el => el.textContent.includes("Agreed " + key)));
+  }
+  const currentKeys = ["brief", "domain", "requirements", "user-flow", "service-flow", "wireframe", "functional-spec", "erd", "api",
+    "integration", "wbs", "mockup", "development", "qa", "presentation"];
+  const current = {schema: "corthex-hub/0.4", project: {name: "library-loans"}, stages: {}, items: [], checks: []};
+  currentKeys.forEach((key, i) => current.stages[key] = {order: i + 1, state: "unknown"});
+  current.stages.wireframe = {order: 6, state: "done", source: "docs/screens/sitemap.yaml", screens: "docs/screens/",
+    screen_source: {source: "docs/screens/", source_state: "found", files: 1}, checkpoints: [
+      {approved: "Navigation agreed", date: "2026-01-05", legacy: "07-sitemap"},
+      {approved: "Definitions agreed", date: "2026-01-06", legacy: "08-screen-states"}]};
+  const next = runtime(lang, [current], [], "corthex-hub-page/0.3").api;
+  const currentCard = next.card(next.projects[0]);
+  assert.deepEqual(buttons(currentCard).map(el => el.attributes["data-stage"]), currentKeys);
+  assert.equal(buttons(currentCard).length, 15);
+  assert.ok(buttons(currentCard)[4].attributes["aria-label"].startsWith(lang === "ko" ? "05 서비스 흐름:" : "05 Service flow:"));
+  assert.ok(buttons(currentCard)[14].attributes["aria-label"].startsWith("15 "));
+  assert.ok(next.stageDetail(next.projects[0], "service-flow").some(el => el.textContent.includes(lang === "ko" ? "고객·직원·시스템이 하는 일" : "Work done by customers, staff and systems")));
+  const wire = next.stageDetail(next.projects[0], "wireframe").map(el => el.textContent).join("\n");
+  assert.ok(wire.includes("docs/screens/sitemap.yaml") && wire.includes("docs/screens/"));
+  assert.ok(wire.includes("07-sitemap") && wire.includes("08-screen-states"));
+  assert.ok(wire.includes(lang === "ko" ? "옛 단계 승인" : "Legacy stage approval"));
   const empty = api.traceView(p, "SPEC-002");
   assert.ok(walk(empty).some(node => node.className === "note" && node.textContent === (lang === "ko" ? "없음" : "none")));
   const trace = api.traceView(p, "SPEC-001");

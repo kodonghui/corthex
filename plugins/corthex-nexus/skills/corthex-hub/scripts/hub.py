@@ -27,9 +27,10 @@ from datetime import datetime
 from pathlib import Path
 from types import SimpleNamespace
 
-VERSION = "0.8.1"
-SCHEMA = "corthex-hub/0.2"
-PAGE_SCHEMA = "corthex-hub-page/0.2"
+VERSION = "0.9.0"
+SCHEMA = "corthex-hub/0.4"
+LEGACY_SCHEMA = "corthex-hub/0.2"
+PAGE_SCHEMA = "corthex-hub-page/0.3"
 TEMPLATE = Path(__file__).resolve().parent.parent / "assets" / "hub.html"
 PLACEHOLDER = "__CORTHEX_HUB_DATA__"
 CONTROL = re.compile(r"[\x00-\x1f\x7f-\x9f]")
@@ -37,7 +38,7 @@ CONTROL = re.compile(r"[\x00-\x1f\x7f-\x9f]")
 # The stage contract of the `corthex` skill: key, name, default source, the ID
 # kinds the stage creates, and whether the hub reads the stage's files for IDs.
 # tests/test_hub.py keeps this table equal to references/stage-contract.md.
-STAGES = (
+LEGACY_STAGES = (
     ("01-domain", "Domain discovery", "docs/01-domain/", ("context", "term"), True),
     ("02-prd", "PRD", "docs/02-prd/requirements.md", ("requirement", "policy"), True),
     ("03-user-flow", "User flow", "docs/03-user-flow/", ("flow",), True),
@@ -52,10 +53,75 @@ STAGES = (
     ("12-qa", "QA", "docs/12-qa/", ("test", "bug"), True),
     ("13-presentation", "Presentation", "docs/13-presentation/script.md", ("scene",), True),
 )
+LEGACY_STAGE_KEYS = tuple(stage[0] for stage in LEGACY_STAGES)
+# Order is the position in this table, never parsed from a key.
+STAGES = (
+    ("brief", "Product brief", "docs/brief/brief.md", (), True),
+    ("domain", "Domain discovery", "docs/domain/", ("context", "term"), True),
+    ("requirements", "Requirements and policies", "docs/requirements/requirements.md", ("requirement", "policy"), True),
+    ("user-flow", "User flow", "docs/user-flow/", ("flow",), True),
+    ("service-flow", "Service flow", "docs/service-flow/", (), True),
+    ("wireframe", "Wireframe", "docs/screens/sitemap.yaml", ("screen",), True),
+    ("functional-spec", "Functional spec", "docs/spec/spec.md", ("spec",), True),
+    ("erd", "ERD", "db/schema.sql", ("table",), True),
+    ("api", "API", "api/openapi.yaml", ("api",), True),
+    ("integration", "Integration", "docs/integration/integration.md", (), True),
+    ("wbs", "WBS", "docs/wbs/wbs.md", ("task",), True),
+    ("mockup", "Mockup", "design/base.tokens.json", (), False),
+    ("development", "Development", None, (), False),
+    ("qa", "QA", "docs/qa/", ("test", "bug"), True),
+    ("presentation", "Presentation", "docs/presentation/script.md", ("scene",), True),
+)
 STAGE_KEYS = tuple(stage[0] for stage in STAGES)
-# Screen state files describe the screens of the sitemap instead of new items.
-SCREEN_STAGE = "08-screen-states"
-POLICY_SOURCE = "docs/02-prd/policies.md"
+STAGE_ALIASES = {
+    "01-domain": "domain",
+    "02-prd": "requirements",
+    "03-user-flow": "user-flow",
+    "04-functional-spec": "functional-spec",
+    "05-erd": "erd",
+    "06-api": "api",
+    "07-sitemap": "wireframe",
+    "08-screen-states": "wireframe",
+    "09-mockup": "mockup",
+    "10-wbs": "wbs",
+    "11-development": "development",
+    "12-qa": "qa",
+    "13-presentation": "presentation",
+}
+ALL_STAGE_KEYS = STAGE_KEYS + LEGACY_STAGE_KEYS
+STAGE_ORDER = {key: number for number, key in enumerate(STAGE_KEYS, 1)}
+POLICY_SOURCE = "docs/requirements/policies.md"
+SCREEN_SOURCE = "docs/screens/"
+
+
+def canonical_stage(key):
+    return STAGE_ALIASES.get(key, key) if isinstance(key, str) and key in ALL_STAGE_KEYS else None
+
+
+class StageLayout:
+    """The old table remains a wire contract until all projects have migrated."""
+
+    def __init__(self, legacy):
+        self.legacy = legacy
+        self.stages = LEGACY_STAGES if legacy else STAGES
+        self.keys = LEGACY_STAGE_KEYS if legacy else STAGE_KEYS
+        self.defined_in = {kind: row[0] for row in self.stages for kind in row[3]}
+        self.requirements = "02-prd" if legacy else "requirements"
+        self.spec = "04-functional-spec" if legacy else "functional-spec"
+        self.sitemap = "07-sitemap" if legacy else "wireframe"
+        self.screen_docs = "08-screen-states" if legacy else "wireframe"
+        self.qa = "12-qa" if legacy else "qa"
+        self.policy_source = "docs/02-prd/policies.md" if legacy else POLICY_SOURCE
+
+    def sources(self):
+        for row in self.stages:
+            yield row, "source"
+            if not self.legacy and row[0] == "wireframe":
+                yield (row[0], row[1], SCREEN_SOURCE, (), True), "screens"
+
+
+LEGACY_LAYOUT = StageLayout(True)
+CURRENT_LAYOUT = StageLayout(False)
 
 # ID kinds and their default prefixes, in the order of the stage contract.
 KINDS = (
@@ -64,7 +130,6 @@ KINDS = (
     ("task", "TASK"), ("test", "TC"), ("bug", "BUG"), ("decision", "DEC"), ("scene", "SCENE"),
 )
 KIND_NAMES = tuple(kind for kind, _ in KINDS)
-DEFINED_IN = {kind: stage[0] for stage in STAGES for kind in stage[3]}
 # Each item of these kinds names at least one item of the kinds it comes from.
 UPSTREAM = {
     "flow": ("requirement",),
@@ -215,7 +280,7 @@ DEFERRED = {"deferred", "postponed", "보류", "연기"}
 _COMPANIONS = {}
 
 def companion(name):
-    if name not in {"snapshot02", "snapshot03", "domain", "erd", "sitemap", "records", "transport", "outbox", "commands", "ci", "publication_v2"}:
+    if name not in {"snapshot02", "snapshot03", "snapshot04", "domain", "erd", "sitemap", "records", "transport", "outbox", "commands", "ci", "publication_v2", "stage_migration"}:
         raise ValueError("unknown hub companion")
     if name not in _COMPANIONS:
         path = Path(__file__).resolve().with_name(name + ".py")
@@ -226,7 +291,9 @@ def companion(name):
     return _COMPANIONS[name]
 
 def parse_picture(stage, documents, checks, helpers, part):
-    return companion({"01-domain":"domain", "05-erd":"erd", "07-sitemap":"sitemap"}[stage]).parse(documents, checks, helpers, part)
+    helper = SimpleNamespace(**vars(helpers))
+    helper.picture_stage = stage
+    return companion({"domain": "domain", "erd": "erd", "wireframe": "sitemap"}[canonical_stage(stage)]).parse(documents, checks, helper, part)
 
 
 def now_text():
@@ -243,12 +310,21 @@ def say(text, stream=None):
         stream.write(text.encode(encoding, "replace").decode(encoding) + "\n")
 
 
+def unique_object(pairs):
+    value = {}
+    for key, item in pairs:
+        if key in value:
+            raise ValueError("duplicate JSON key")
+        value[key] = item
+    return value
+
+
 def load_json(path):
     """The JSON object in a file, or None when it is missing or not an object."""
     try:
         with open(path, encoding="utf-8-sig") as handle:
-            data = json.load(handle)
-    except (OSError, ValueError):
+            data = json.load(handle, object_pairs_hook=unique_object)
+    except (OSError, ValueError, RecursionError):
         return None
     return data if isinstance(data, dict) else None
 
@@ -477,9 +553,10 @@ class IdFormat:
 class Source:
     """One file of a stage source: where it is, which IDs it can define and which it does."""
 
-    def __init__(self, stage, kinds, alias, rel):
+    def __init__(self, stage, kinds, alias, rel, screen_definition=None):
         self.stage = stage
         self.kinds = kinds
+        self.screen_definition = stage == "08-screen-states" if screen_definition is None else screen_definition
         self.alias = alias
         self.rel = rel
         self.defined = set()
@@ -497,8 +574,10 @@ class Source:
 class Scan:
     """What the stage sources of one project define, link and mention."""
 
-    def __init__(self, ids):
+    def __init__(self, ids, layout=LEGACY_LAYOUT):
         self.ids = ids
+        self.layout = layout
+        self.screen_sitemap = set()
         self.defs = {}
         self.links = {}
         self.mentions = {}
@@ -517,7 +596,7 @@ class Scan:
         self.policy_figures = {}
 
     def feature_row(self, src, row, header):
-        if src.stage != "02-prd" or not header or not getattr(src, "feature_row_allowed", True):
+        if src.stage != self.layout.requirements or not header or not getattr(src, "feature_row_allowed", True):
             return
         column = id_column(header)
         found = self.ids.whole(plain(row[column], 200)) if column is not None and column < len(row) else None
@@ -538,7 +617,9 @@ class Scan:
         """Define ident when the file's stage creates its kind. Returns the entry or None."""
         if kind in src.kinds:
             strong = not src.listing
-        elif kind == "screen" and src.stage == SCREEN_STAGE:
+            if kind == "screen":
+                self.screen_sitemap.add(ident)
+        elif kind == "screen" and src.screen_definition:
             strong = False
             self.screen_docs.setdefault(ident, src.where(line))
         else:
@@ -561,7 +642,7 @@ class Scan:
                 (not found or found[1] != "policy") and getattr(src, "feature_row_allowed", True)):
             message = "policy row has no valid policy ID"
             if "policy" not in self.ids.kind_of.values():
-                message += "; set stages.02-prd.policies to the policy file or configure ids.policy"
+                message += "; set stages.%s.policies to the policy file or configure ids.policy" % src.stage
             self.policy_issues.append(check("policy-fields", "warn",
                                             "%s: %s" % (src.where(line), message),
                                             stage=src.stage))
@@ -600,14 +681,14 @@ class Scan:
         for ident, kind, end in self.ids.find(text):
             self.mention(ident, src, line)
             self.link(subject, ident)
-            if kind == "screen" and src.stage == SCREEN_STAGE:
+            if kind == "screen" and src.screen_definition:
                 state = STATE.match(text, end)
                 if state:
                     self.states.setdefault(ident, set()).add(state.group(1))
 
     def add_state(self, ident, state, src):
         # Only screens have states; `API-001#default` names a response.
-        if state and src.stage == SCREEN_STAGE and self.ids.kind(ident) == "screen":
+        if state and src.screen_definition and self.ids.kind(ident) == "screen":
             self.states.setdefault(ident, set()).add(state)
 
 
@@ -839,7 +920,7 @@ def scan_sections(scan, src, lines, body):
     feature_header = False
     # Nested/indented fences need container parsing that this scanner lacks.
     # Refuse feature assignments from that file rather than trusting code rows.
-    feature_ambiguous = src.stage == "02-prd" and any(
+    feature_ambiguous = src.stage == scan.layout.requirements and any(
         (FENCE.match(line) and not re.match(r"^ {0,3}(?:`{3,}|~{3,})", line))
         or re.match(r"^ {0,3}(?:[-+*]|[0-9]{1,9}[.)])[ \t]+(?:`{3,}|~{3,})", line)
         for line in lines
@@ -1353,7 +1434,7 @@ def scan_file(scan, src, text):
         scan_text(scan, src, text)
 
 
-def source_files(target, root, skipped, qa_default=False):
+def source_files(target, root, skipped, qa_default=False, extensions=TEXT):
     """The text files of a stage source, in a stable order, counting what is skipped."""
     if is_file(target):
         candidates = [target]
@@ -1374,7 +1455,7 @@ def source_files(target, root, skipped, qa_default=False):
         reason = None
         try:
             real = path.resolve()
-            if path.suffix.lower() not in TEXT:
+            if path.suffix.lower() not in extensions:
                 reason = "format"
             elif secret_path(path, root) or secret_path(real, root):
                 # A link with a plain name can still lead into a secret folder.
@@ -1686,22 +1767,22 @@ def check(rule, level, message, refs=(), stage=None, args=None, by="scan"):
     return entry
 
 
-def policy_source(project):
+def policy_source(project, layout=LEGACY_LAYOUT):
     """The policy output of stage 02. Its default is optional for old projects."""
     stages = project.settings.get("stages")
-    given = stages.get("02-prd") if isinstance(stages, dict) else None
+    given = stages.get(layout.requirements) if isinstance(stages, dict) else None
     if isinstance(given, dict):
         if given.get("skip") is True:
             return None
         if "policies" in given:
             return given["policies"]
-    if is_file(project.root / POLICY_SOURCE):
-        return POLICY_SOURCE
+    if is_file(project.root / layout.policy_source):
+        return layout.policy_source
     # A custom primary file or folder can already contain the conventional
     # policy file. Discover it using the same limits and path checks as the scan.
     primary = given.get("source") if isinstance(given, dict) else None
     if isinstance(primary, str) and primary.strip():
-        alias, root, target, state = locate(primary.strip(), project, [], "02-prd")
+        alias, root, target, state = locate(primary.strip(), project, [], layout.requirements)
         if state == "found":
             for path in source_files(target, root, {}):
                 if path.name == "policies.md":
@@ -1713,19 +1794,19 @@ def policy_source(project):
 def read_policy_source(project, scan, problems, stage, prd_files, source):
     if source is None:
         return
-    key = "02-prd"
+    key = scan.layout.requirements
     if not isinstance(source, str) or not source.strip():
-        problems.append(check("source-invalid", "error", "02-prd: policies must name a relative file", stage=key))
+        problems.append(check("source-invalid", "error", "%s: policies must name a relative file" % key, stage=key))
         return
     alias, root, target, state = locate(source.strip(), project, problems, key)
     if state == "missing":
-        problems.append(check("source-missing", "warn", "02-prd: the policy source %s does not exist" % source, stage=key,
+        problems.append(check("source-missing", "warn", "%s: the policy source %s does not exist" % (key, source), stage=key,
                               args={"stage": key, "source": shown_source(source)}))
         return
     if state != "found":
         return
     if not is_file(target):
-        problems.append(check("source-invalid", "error", "02-prd: policies must name a file", stage=key))
+        problems.append(check("source-invalid", "error", "%s: policies must name a file" % key, stage=key))
         return
     if target in prd_files:
         return  # The primary source folder or file already included it.
@@ -1751,19 +1832,20 @@ def read_policy_source(project, scan, problems, stage, prd_files, source):
         for reason, count in skipped.items():
             stage.setdefault("skipped", {})[reason] = stage.get("skipped", {}).get(reason, 0) + count
         reasons = ", ".join("%d %s" % (count, reason) for reason, count in sorted(skipped.items()))
-        problems.append(check("files-skipped", "info", "02-prd: policy file not read (%s)" % reasons, stage=key,
+        problems.append(check("files-skipped", "info", "%s: policy file not read (%s)" % (key, reasons), stage=key,
                               args={"stage": key, "count": sum(skipped.values()), "reasons": skipped}))
 
 
 def read_stages(project, scan, problems, policy):
     stages = {}
+    layout = scan.layout
     prd_files = set()
     policy_target = None
     if isinstance(policy, str) and policy.strip():
-        _, _, policy_target, _ = locate(policy.strip(), project, [], "02-prd")
+        _, _, policy_target, _ = locate(policy.strip(), project, [], layout.requirements)
     settings = project.settings.get("stages")
     settings = settings if isinstance(settings, dict) else {}
-    for key, name, default, kinds, readable in STAGES:
+    for (key, name, default, kinds, readable), source_field in layout.sources():
         given = settings.get(key) if isinstance(settings.get(key), dict) else None
         stage = {"name": name, "truth": "source"}
         if given:
@@ -1777,18 +1859,25 @@ def read_stages(project, scan, problems, policy):
             note = one_line(given.get("note"))
             if note:
                 stage["note"] = note
-        stages[key] = stage
+        if source_field == "screens":
+            # Same stage, different source role: do not let a screen document claim a second SCR.
+            stage = {}
+            stages[key]["screen_source"] = stage
+        else:
+            stages[key] = stage
         if given and given.get("skip") is True:
             stage["skip"] = True
             stage["source_state"] = "skipped"
             continue
         # Only a stage without an entry takes the default path; an entry, even
         # an empty one, is read from its own `source` or not at all.
-        source = given.get("source") if given is not None else default
+        source = given.get(source_field) if given is not None else default
         if not isinstance(source, str) or not source.strip():
             stage["source_state"] = "none"
             continue
         stage["source"] = one_line(shown_source(source.strip()), 200)
+        if source_field == "screens":
+            stages[key]["screens"] = stage["source"]
         if given is None:
             stage["default_source"] = True
         alias, root, target, state = locate(source.strip(), project, problems, key)
@@ -1800,13 +1889,19 @@ def read_stages(project, scan, problems, policy):
         if state != "found" or not readable:
             continue
         skipped = {}
-        files = source_files(target, root, skipped, qa_default=key == "12-qa" and given is None)
-        if key == "02-prd":
+        extensions = TEXT
+        screen_definition = key == layout.screen_docs if layout.legacy else source_field == "screens"
+        if not layout.legacy and key == layout.sitemap:
+            extensions = MARKDOWN if screen_definition else YAML
+        qa_default = key == layout.qa and (given is None or
+                     (not layout.legacy and given.get("legacy") == "12-qa" and given.get("legacy_default") is True))
+        files = source_files(target, root, skipped, qa_default=qa_default, extensions=extensions)
+        if key == layout.requirements:
             prd_files.update(path.resolve() for path in files)
         stage["read"] = True
         present = set(files)
         originals = {path: original_of(path, present) for path in files}
-        policy_files = {path for path in files if key == "02-prd" and
+        policy_files = {path for path in files if key == layout.requirements and
                         (path.resolve() == policy_target or
                          (originals[path] and originals[path].resolve() == policy_target))}
         if policy_files and not present - policy_files:
@@ -1827,12 +1922,12 @@ def read_stages(project, scan, problems, policy):
             file_kinds = ("policy",) if path in policy_files else kinds
             if path in policy_files:
                 scan.policy_read = True
-            src = Source(key, file_kinds, alias, rel)
-            if key == "02-prd" and scan.feature_parts:
+            src = Source(key, file_kinds, alias, rel, screen_definition)
+            if key == layout.requirements and scan.feature_parts:
                 src.feature_part = companion("snapshot02").part_of(rel, target.relative_to(root).as_posix(), scan.feature_parts)
             original = originals[path]
             if original and original in defined:
-                candidate = Scan(scan.ids)
+                candidate = Scan(scan.ids, layout)
                 scan_file(candidate, src, text)
                 same_ids = src.defined and src.defined <= defined.get(original, set())
                 own_ids = bool(src.defined - defined.get(original, set()))
@@ -1849,8 +1944,8 @@ def read_stages(project, scan, problems, policy):
                             # feature: keep the warning rather than choosing one.
                             scan.requirement_features.setdefault(ident, []).append(None)
                 else:
-                    src = Source(key, file_kinds, alias, rel)
-                    if key == "02-prd" and scan.feature_parts:
+                    src = Source(key, file_kinds, alias, rel, screen_definition)
+                    if key == layout.requirements and scan.feature_parts:
                         src.feature_part = companion("snapshot02").part_of(rel, target.relative_to(root).as_posix(), scan.feature_parts)
                     scan_file(scan, src, text)
                     # Keep the file's other mentions and links, but compare its
@@ -1880,7 +1975,7 @@ def read_stages(project, scan, problems, policy):
                 total = sum(noted.values())
                 reasons = ", ".join("%d %s" % (count, reason) for reason, count in sorted(noted.items()))
                 problems.append(check("files-skipped", "info", "%s: files not read (%d): %s" % (key, total, reasons), stage=key, args={"stage": key, "count": total, "reasons": noted}))
-    read_policy_source(project, scan, problems, stages["02-prd"], prd_files, policy)
+    read_policy_source(project, scan, problems, stages[layout.requirements], prd_files, policy)
     for key, times in scan.copied.items():
         stages[key]["copied"] = {"oldest": min(times), "newest": max(times)}
     return stages
@@ -1941,7 +2036,7 @@ def item_checks(scan, items, stages):
             found.append(check("duplicate-id", "error", "%s is defined more than once: %s" % (ident, ", ".join(places[:MAX_PLACES])), [ident], defs[0]["stage"], {"id": ident, "places": places[:MAX_PLACES]}))
     for ident in sorted(scan.mentions, key=id_key):
         kind = scan.ids.kind(ident)
-        stage = DEFINED_IN.get(kind)
+        stage = scan.layout.defined_in.get(kind)
         if ident in items or (stage not in scanned and not (kind == "policy" and scan.policy_read)):
             continue
         places = scan.mentions[ident]
@@ -1952,8 +2047,9 @@ def item_checks(scan, items, stages):
         kind = item["kind"]
         if is_inactive(item):
             continue
-        if kind == "screen" and item["stage"] == SCREEN_STAGE and "07-sitemap" in scanned:
-            found.append(check("screen-not-in-sitemap", "warn", "%s has a screen definition but is not in the sitemap" % ident, [ident], SCREEN_STAGE, {"id": ident}))
+        if (kind == "screen" and scan.layout.sitemap in scanned and
+                (item["stage"] == scan.layout.screen_docs if scan.layout.legacy else ident not in scan.screen_sitemap)):
+            found.append(check("screen-not-in-sitemap", "warn", "%s has a screen definition but is not in the sitemap" % ident, [ident], scan.layout.screen_docs, {"id": ident}))
         wanted = [k for k in UPSTREAM.get(kind, ()) if k in kinds_with_items]
         linked = {scan.ids.kind(other) for other in near.get(ident, ()) if not (other in items and is_inactive(items[other]))}
         if wanted and not linked.intersection(UPSTREAM[kind]):
@@ -1962,11 +2058,12 @@ def item_checks(scan, items, stages):
     found.extend(requirement_checks(scan, items, near, scanned))
     found.extend(policy_checks(scan, items))
     found.extend(format_checks(scan, items))
-    if SCREEN_STAGE in scanned:
+    screen_source = stages[scan.layout.screen_docs] if scan.layout.legacy else stages["wireframe"].get("screen_source", {})
+    if screen_source.get("read") and screen_source.get("files"):
         bare = [i for i, item in items.items() if item["kind"] == "screen" and "screen_doc" not in item and not is_inactive(item)]
         if bare:
             bare.sort(key=id_key)
-            found.append(check("screen-without-states", "info", "Screens without a screen definition yet (%d): %s" % (len(bare), ", ".join(bare[:20])), bare, SCREEN_STAGE, {"count": len(bare), "ids": bare[:20]}))
+            found.append(check("screen-without-states", "info", "Screens without a screen definition yet (%d): %s" % (len(bare), ", ".join(bare[:20])), bare, scan.layout.screen_docs, {"count": len(bare), "ids": bare[:20]}))
     return found
 
 
@@ -2014,7 +2111,7 @@ def policy_checks(scan, items):
         reason = "unknown" if not item or item["kind"] != "policy" else "removed" if policy_status(item) in REMOVED else None
         if reason:
             found.append(check("policy-figure-ref", "warn", "Policy figure names %s, a policy that is %s: %s" %
-                               (ident, reason, ", ".join(places)), [ident], "02-prd"))
+                               (ident, reason, ", ".join(places)), [ident], scan.layout.requirements))
     return found
 
 
@@ -2022,7 +2119,7 @@ def requirement_checks(scan, items, near, scanned):
     found = []
     requirements = [items[i] for i in sorted(items, key=id_key) if items[i]["kind"] == "requirement"]
     in_scope = [r for r in requirements if not is_inactive(r) and norm(r.get("type", "")) not in OUT_OF_SCOPE]
-    if "04-functional-spec" in scanned:
+    if scan.layout.spec in scanned:
         for req in in_scope:
             features = scan.requirement_features.get(req["id"], [])
             if (scan.feature_cycle and features and None not in features and
@@ -2039,11 +2136,11 @@ def requirement_checks(scan, items, near, scanned):
                 continue
             unknown = not req.get("type")
             message = "%s is a %sMust requirement with no spec row" % (req["id"], "" if unknown else "functional ")
-            found.append(check("req-without-spec", "warn", message + (" (its type is not set)" if unknown else ""), [req["id"]], "04-functional-spec", {"id": req["id"], "type_unknown": unknown}))
+            found.append(check("req-without-spec", "warn", message + (" (its type is not set)" if unknown else ""), [req["id"]], scan.layout.spec, {"id": req["id"], "type_unknown": unknown}))
     if any(r.get("priority") for r in requirements):
         bare = [r["id"] for r in in_scope if not r.get("priority")]
         if bare:
-            found.append(check("req-without-priority", "info", "Requirements without a priority (%d): %s" % (len(bare), ", ".join(bare[:20])), bare, "02-prd", {"count": len(bare), "ids": bare[:20]}))
+            found.append(check("req-without-priority", "info", "Requirements without a priority (%d): %s" % (len(bare), ", ".join(bare[:20])), bare, scan.layout.requirements, {"count": len(bare), "ids": bare[:20]}))
     return found
 
 
@@ -2056,7 +2153,7 @@ def format_checks(scan, items):
         odd = sorted((i for i in seen if scan.ids.kind(i) == kind and len(i.rpartition("-")[2]) != digits), key=id_key)
         if odd:
             sample = "%s-%s" % (next(p for p, k in scan.ids.kind_of.items() if k == kind), "0" * digits)
-            found.append(check("id-format", "info", "IDs not in the format %s (%d): %s" % (sample, len(odd), ", ".join(odd[:20])), odd, DEFINED_IN.get(kind), {"kind": kind, "format": sample, "count": len(odd), "ids": odd[:20]}))
+            found.append(check("id-format", "info", "IDs not in the format %s (%d): %s" % (sample, len(odd), ", ".join(odd[:20])), odd, scan.layout.defined_in.get(kind), {"kind": kind, "format": sample, "count": len(odd), "ids": odd[:20]}))
     return found
 
 
@@ -2068,6 +2165,13 @@ def stage_status(status, key):
 def apply_status(stages, status, ids):
     """Copy recorded progress and review checks into the stages; returns the review checks."""
     found = []
+    recorded = status.get("stages", {}) if isinstance(status, dict) else {}
+    if isinstance(recorded, dict) and set(recorded) - set(ALL_STAGE_KEYS):
+        found.append(check("records-invalid", "warn", "device status file: unknown stage key",
+                           args={"source": "device status file"}))
+    if isinstance(recorded, dict) and (set(recorded) & set(ALL_STAGE_KEYS)) - set(stages):
+        found.append(check("records-invalid", "warn", "device status file: stage keys from the other layout are not used",
+                           args={"source": "device status file"}))
     for key, stage in stages.items():
         entry = stage_status(status, key)
         state = entry.get("state")
@@ -2090,18 +2194,96 @@ def apply_status(stages, status, ids):
     return found
 
 
-def stage_order(item):
-    return (STAGE_KEYS.index(item["stage"]) if item["stage"] in STAGE_KEYS else 99,) + id_key(item["id"])
+MIGRATE_FIRST = "legacy stage keys are still present; use the per-project stage migration before writing new-key records"
+MIXED_LAYOUT = "old and new stage layouts differ; finish the per-project stage migration and fetch the default branch"
 
 
-def make_snapshot(project, status=None, now=None, home=None, schema=SCHEMA):
-    """The snapshot of one project: settings, repositories, stages, items and checks, in 0.2 or in 0.3 (snapshot03)."""
+def layout_hint(data):
+    """Recognize the two layouts without interpreting or changing any stage record."""
+    stages = data.get("stages") if isinstance(data, dict) else None
+    if not isinstance(stages, dict):
+        return None
+    old = any(key in LEGACY_STAGE_KEYS for key in stages)
+    new = any(key in STAGE_KEYS for key in stages)
+    if old and new:
+        raise ValueError(MIXED_LAYOUT)
+    return LEGACY_LAYOUT if old else CURRENT_LAYOUT if new else None
+
+
+def source_layout(project):
+    """Unconfigured stages retain old default paths when those are the existing sources."""
+    hint = layout_hint(project.settings)
+    if hint is not None:
+        return hint
+    old_paths = {row[2] for row in LEGACY_STAGES if row[2]}
+    new_paths = {row[2] for row in STAGES if row[2]} | {SCREEN_SOURCE}
+    old = any((project.root / name).exists() for name in old_paths - new_paths)
+    new = any((project.root / name).exists() for name in new_paths - old_paths)
+    if old and new:
+        raise ValueError(MIXED_LAYOUT)
+    return LEGACY_LAYOUT if old else CURRENT_LAYOUT if new else None
+
+
+def tree_json(tree, rel):
+    if tree is None or rel not in tree.files:
+        return None
+    try:
+        data = json.loads(tree.read(rel), object_pairs_hook=unique_object)
+        return data if isinstance(data, dict) else None
+    except (TypeError, ValueError, RecursionError):
+        return None
+
+
+def snapshot_layout(project, status, tree, *, fallback=LEGACY_LAYOUT):
+    """Keep an old snapshot old, including its approval scopes and defaults.
+
+    The default commit's repository records outrank the device's status file,
+    just as in 0.2/0.3. A partially migrated project is refused instead of
+    losing (or silently combining) an approval. No files are modified.
+    """
+    hints = [layout_hint(project.settings)]
+    hints.append(layout_hint(tree_json(tree, ".corthex/project.json")))
+    records = companion("snapshot02")
+    parts = records.parts_of(project.settings, [], SimpleNamespace(check=check))
+    paths = [".corthex/stages/" + part + ".json" for part in parts] if parts else [".corthex/stages.json"]
+    present = [path for path in paths if tree is not None and path in tree.files]
+    # An orphaned global/part record from a partial migration must not be
+    # silently lost even if a different record file is authoritative now.
+    if tree is not None:
+        candidates = (path for path in tree.files if path == ".corthex/stages.json" or
+                      re.fullmatch(r"\.corthex/stages/[^/]+\.json", path))
+        hints.extend(layout_hint(tree_json(tree, path)) for path in candidates)
+    if not present:
+        hints.append(layout_hint(status))
+    known = {hint for hint in hints if hint is not None}
+    if len(known) > 1:
+        raise ValueError(MIXED_LAYOUT)
+    # Unversioned projects with no evidence of either layout remain legacy.
+    # Registration of a new project explicitly uses the current stage keys.
+    # A first device write may distinguish no evidence from a known legacy layout.
+    return next(iter(known)) if known else source_layout(project) or fallback
+
+
+def make_snapshot(project, status=None, now=None, home=None, schema=None, *, offered=None, negotiate=False, first=False):
+    """Scan in the project's own layout; negotiate before sending any snapshot."""
     settings = project.settings
+    repos = repos_of(project)
+    tree_default = companion("snapshot02").default_tree(project, {"repos": repos}, SimpleNamespace(**globals()))
+    layout = snapshot_layout(project, status, tree_default[0])
+    formats = companion("snapshot03")
+    if negotiate:
+        schema = formats.choose(None if first else offered) if layout.legacy else companion("snapshot04").choose(offered)
+    elif schema is None:
+        schema = LEGACY_SCHEMA if layout.legacy else SCHEMA
+    if layout.legacy and schema not in (LEGACY_SCHEMA, formats.NEW):
+        raise ValueError("legacy projects use snapshot 0.2 or 0.3 until migrated")
+    if not layout.legacy and schema != SCHEMA:
+        raise ValueError("new-key projects require snapshot corthex-hub/0.4; no downgrade is possible")
     configured = settings.get("ids")
-    policy = policy_source(project)
+    policy = policy_source(project, layout)
     ids = IdFormat(configured, include_policy=policy is not None or
                    (isinstance(configured, dict) and "policy" in configured))
-    scan = Scan(ids)
+    scan = Scan(ids, layout)
     cycle = settings.get("cycle")
     scan.feature_cycle = cycle == "feature"
     scan.feature_parts_declared = settings.get("parts") is not None
@@ -2113,13 +2295,22 @@ def make_snapshot(project, status=None, now=None, home=None, schema=SCHEMA):
     stages = read_stages(project, scan, problems, policy)
     items = build_items(scan)
     for key, stage in stages.items():
-        if stage.get("read") or (key == "02-prd" and scan.policy_read):
+        if stage.get("read") or (key == layout.requirements and scan.policy_read):
             stage["items"] = sum(1 for item in items.values() if item["stage"] == key)
-    if stages[SCREEN_STAGE].get("read"):
-        stages[SCREEN_STAGE]["items"] = len(scan.screen_docs)
+    if layout.legacy:
+        if stages[layout.screen_docs].get("read"):
+            stages[layout.screen_docs]["items"] = len(scan.screen_docs)
+    else:
+        for key, stage in stages.items():
+            stage["order"] = STAGE_ORDER[key]
+        screen_source = stages["wireframe"]["screen_source"]
+        if screen_source.get("read"):
+            screen_source["items"] = len(scan.screen_docs)
+            stages["wireframe"]["items"] = sum(1 for item in items.values() if item["stage"] == "wireframe")
     checks = problems + item_checks(scan, items, stages) + apply_status(stages, status, ids)
-    checks.sort(key=lambda c: (LEVELS.index(c["level"]), STAGE_KEYS.index(c["stage"]) if c.get("stage") in STAGE_KEYS else 99))
-    ordered = sorted(items.values(), key=stage_order)
+    checks.sort(key=lambda c: (LEVELS.index(c["level"]), layout.keys.index(c["stage"]) if c.get("stage") in layout.keys else 99))
+    ordered = sorted(items.values(), key=lambda item: (layout.keys.index(item["stage"]) if item["stage"] in layout.keys else 99,)
+                     + id_key(item["id"]))
     records = settings.get("records") if isinstance(settings.get("records"), dict) else {}
     snapshot = {
         "schema": schema,
@@ -2136,7 +2327,7 @@ def make_snapshot(project, status=None, now=None, home=None, schema=SCHEMA):
             },
         },
         "ids": dict(sorted(ids.kind_of.items())),
-        "repos": repos_of(project),
+        "repos": repos,
         "stages": stages,
         "items": ordered,
         "checks": checks,
@@ -2144,8 +2335,9 @@ def make_snapshot(project, status=None, now=None, home=None, schema=SCHEMA):
         "truncated": False,
     }
     # 0.6.0: corthex-hub/0.3 adds the sources of stages 03, 08 and 09 and has a larger budget (snapshot03).
-    limit = companion("snapshot03").budget(schema, MAX_SNAPSHOT_BYTES)
-    snapshot = companion("snapshot02").augment(snapshot, project, home, dict(globals(), MAX_SNAPSHOT_BYTES=limit), parse_picture)
+    limit = formats.budget(formats.NEW if schema == SCHEMA else schema, MAX_SNAPSHOT_BYTES)
+    snapshot = companion("snapshot02").augment(snapshot, project, home, dict(globals(), MAX_SNAPSHOT_BYTES=limit),
+                                               parse_picture, tree_default=tree_default)
     return fit(snapshot, limit)
 
 
@@ -2227,7 +2419,12 @@ def snapshot_path(home, name):
 
 
 def load_status(home, name):
-    return load_json(status_path(home, name)) or {"project": name, "stages": {}}
+    path = status_path(home, name)
+    data = load_json(path)
+    if os.path.lexists(str(path)) and (not isinstance(data, dict) or data.get("project") != name or
+                                       not isinstance(data.get("stages"), dict)):
+        raise ValueError("existing device status file is invalid; preserve and repair it before reading or writing")
+    return data or {"project": name, "stages": {}}
 
 
 def save_snapshot(home, snapshot):
@@ -2243,7 +2440,7 @@ def stored_snapshots(home):
         return result
     for path in sorted(folder.glob("*.json")):
         data = load_json(path)
-        if data and data.get("schema") in ("corthex-hub/0.1", SCHEMA, "corthex-hub/0.3") and isinstance(data.get("project"), dict):
+        if data and data.get("schema") in ("corthex-hub/0.1", LEGACY_SCHEMA, "corthex-hub/0.3", SCHEMA) and isinstance(data.get("project"), dict):
             name = data["project"].get("name")
             if isinstance(name, str) and NAME.match(name):
                 result[name] = data
@@ -2255,8 +2452,11 @@ def record_status(home, name, stage, state=None, checkpoint=None, date=None, nex
     """Update one stage in ~/.corthex/hub/status/<name>.json and return its entry."""
     if not NAME.match(name or ""):
         raise ValueError("the project name must be lowercase letters, digits and hyphens")
-    if stage not in STAGE_KEYS:
-        raise ValueError("unknown stage %s; use one of %s" % (stage, ", ".join(STAGE_KEYS)))
+    if stage in ("07-sitemap", "08-screen-states"):
+        raise ValueError("write the merged stage with the explicit wireframe key; old screen keys name different approval scopes")
+    stage = canonical_stage(stage)
+    if stage is None:
+        raise ValueError("unknown stage; use one of %s" % ", ".join(STAGE_KEYS))
     if state is not None and state not in STATES:
         raise ValueError("the state must be one of %s" % ", ".join(STATES))
     if date is not None and not DATE.match(date):
@@ -2270,7 +2470,11 @@ def record_status(home, name, stage, state=None, checkpoint=None, date=None, nex
     data = load_status(home, name)
     stages = data.setdefault("stages", {})
     if not isinstance(stages, dict):
-        stages = data["stages"] = {}
+        raise ValueError("the existing status file is invalid; preserve and repair it before writing")
+    if set(stages) - set(ALL_STAGE_KEYS):
+        raise ValueError("the existing status file contains unknown stages; preserve and repair it before writing")
+    if set(stages).intersection(LEGACY_STAGE_KEYS):
+        raise ValueError(MIGRATE_FIRST)
     if reset:
         stages.pop(stage, None)
         entry = {}
@@ -2339,19 +2543,25 @@ def build_hub(home, names=(), out=None, scan=True, now=None):
     if not wanted and environment_mode(home):
         own = select_projects(home, [], None)[0]
         wanted = [own[0]] if own[1] is not None else []
+    failed = set()
     if scan and wanted:
         for name, project, reason in select_projects(home, wanted):
             if project is None:
                 notes.append("%s: %s" % (name, reason))
                 continue
-            snapshot = make_snapshot(project, load_status(home, project.name), now, home=home)
-            save_snapshot(home, snapshot)
+            try:
+                snapshot = make_snapshot(project, load_status(home, project.name), now, home=home)
+                save_snapshot(home, snapshot)
+            except ValueError as error:
+                notes.append("%s: %s" % (name, error))
+                failed.add(name)
     stored = stored_snapshots(home)
-    snapshots = [stored[n] for n in wanted if n in stored]
+    snapshots = [stored[n] for n in wanted if n in stored and n not in failed]
     if not names:
         for name in sorted(n for n in stored if n not in wanted):
             notes.append("%s: left off the page because it is not in ~/.corthex/projects.json; its saved snapshot stays in %s" % (name, snapshot_path(home, name).parent))
-    missing = [{"name": n, "reason": "no snapshot"} for n in wanted if n not in stored]
+    missing = [{"name": n, "reason": "refresh failed" if n in failed else "no snapshot"}
+               for n in wanted if n in failed or n not in stored]
     path = Path(out).expanduser().resolve() if out else hub_dir(home) / "index.html"
     write_file(path, render_page(page_data(home, snapshots, missing, now)))
     return path, snapshots, notes
@@ -2429,6 +2639,8 @@ def push(home, names=(), url=None, dry_run=False, env=None, timeout=30):
     missing = [n for n in chosen if n not in stored]
     if missing:
         raise ValueError("no snapshot for %s yet; run `hub.py snapshot` or `hub.py build` first" % ", ".join(missing))
+    if not dry_run and any(stored[name].get("schema") == SCHEMA for name in chosen):
+        raise ValueError("new-key projects need the negotiated push command; no unnegotiated snapshot was sent")
     token = service_token(env, local, dry_run)
     opener = nexus_opener(local)
     lines = []
@@ -2533,6 +2745,12 @@ def run_snapshot(args, home):
     results = select_projects(home, args.project, args.path, repo_args(args.repo))
     status = 0
     for name, project, reason in results:
+        if project is not None:
+            try:
+                snapshot = make_snapshot(project, load_status(home, project.name), home=home, schema=args.format)
+            except ValueError as error:
+                reason = str(error)
+                project = None
         if project is None:
             if args.json:
                 _local_result(args, home, name, {"failure": reason}, "failed")
@@ -2540,7 +2758,6 @@ def run_snapshot(args, home):
                 say("%s: %s" % (name or "project", reason), sys.stderr)
             status = 1
             continue
-        snapshot = make_snapshot(project, load_status(home, project.name), home=home, schema=args.format)
         if args.json:
             if not args.print:
                 save_snapshot(home, snapshot)
@@ -2560,6 +2777,9 @@ def run_status(args, home):
     selected = select_projects(home, [args.project])[0]
     if selected[1] is None and (args.repository or args.part):
         raise ValueError(selected[2])
+    if args.stage in ("07-sitemap", "08-screen-states"):
+        raise ValueError("write the merged stage with the explicit wireframe key; old screen keys name different approval scopes")
+    args.stage = canonical_stage(args.stage)
     writer = companion("records")
     if args.by is not None and not writer.role(args.by, SimpleNamespace(**globals()), home):
         raise companion("commands").CommandLine("--by needs a role without secrets or email addresses")
@@ -2639,12 +2859,12 @@ def parser():
     snap.add_argument("--path", help="read the project in this folder instead")
     snap.add_argument("--repo", action="append", metavar="ALIAS=FOLDER", help="local checkout of another repository of the project")
     snap.add_argument("--print", action="store_true", help="print the snapshot instead of saving it")
-    snap.add_argument("--format", choices=(SCHEMA, "corthex-hub/0.3"), default=SCHEMA,
-                      help="the snapshot format (default: %(default)s); a push picks it from the server's answer")
+    snap.add_argument("--format", choices=(LEGACY_SCHEMA, "corthex-hub/0.3", SCHEMA),
+                      help="default: 0.2 for a legacy project, 0.4 for a new-key project; push negotiates the format")
 
     stat = commands.add_parser("status", help="record a stage's progress, last checkpoint and next action")
     stat.add_argument("project")
-    stat.add_argument("stage", choices=STAGE_KEYS)
+    stat.add_argument("stage", choices=ALL_STAGE_KEYS)
     stat.add_argument("--state", choices=STATES)
     stat.add_argument("--checkpoint", help="the last human checkpoint: what was approved, by whom, where")
     stat.add_argument("--date", help="the date of that checkpoint, YYYY-MM-DD")
@@ -2670,6 +2890,7 @@ def parser():
     companion("commands").configure(top, commands, {"snapshot":snap, "status":stat, "build":build, "push":send_cmd, "remove":drop}, None)
     companion("ci").configure(commands)
     companion("publication_v2").configure(commands)
+    companion("stage_migration").configure(commands.add_parser("migrate-records", help="preview, apply or roll back a project stage migration"))
     return top
 
 
@@ -2679,6 +2900,8 @@ def main(argv=None):
     home = Path(args.home).expanduser().resolve() if args.home else Path.home()
     commands = {"snapshot": run_snapshot, "status": run_status, "build": run_build, "push": run_push, "remove": run_remove}
     try:
+        if args.command == "migrate-records":
+            return companion("stage_migration").main(args, home)
         if args.command in ("preview-v2", "publish-v2"):
             return companion("publication_v2").main(args, home, SimpleNamespace(**globals()))
         if args.command == "setup-ci":
@@ -2704,4 +2927,5 @@ def main(argv=None):
 
 
 if __name__ == "__main__":
+    sys.dont_write_bytecode = True
     sys.exit(main())

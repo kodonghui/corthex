@@ -18,7 +18,7 @@ PATTERNS = {
     "Slack token": re.compile(r"xox[abprs]-[A-Za-z0-9-]{10,}"),
     "AWS key id": re.compile(r"AKIA[0-9A-Z]{16}"),
     "private key": re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----"),
-    "email address": re.compile(r"[A-Za-z0-9._%+-]+@(?!example\.(?:com|org)\b)[A-Za-z0-9.-]+\.[A-Za-z]{2,}"),
+    "email address": re.compile(r"[A-Za-z0-9._%+-]+@(?!example\.(?:com|org)\b)(?![A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.invalid(?![A-Za-z0-9-])(?!\.[A-Za-z0-9]))[A-Za-z0-9.-]+\.[A-Za-z]{2,}"),
     "personal home path": re.compile(r"/home/[a-z][a-z0-9_-]*/|/Users/[A-Za-z][^/\s]*/|[A-Za-z]:\\Users\\[^\\\s%]+"),
 }
 

@@ -2,17 +2,17 @@
 
 [한국어](README.ko.md)
 
-CORTHEX is a plugin for Claude Code and Codex that helps one person run software projects with an AI collaborator, stage by stage: from domain discovery and requirements to screens, building, QA and the final presentation.
+CORTHEX is a plugin for Claude Code and Codex that helps one person run software projects with an AI collaborator, stage by stage: from the product brief, domain discovery and requirements to screens, building, QA and the final presentation.
 
 It does not add a service of its own. Installation and updates use the hosts' plugin marketplaces, and the core plugin is skills only. On top of that, CORTHEX adds three things:
 
 - **Working principles** for the AI: lead with the result, keep facts and guesses apart, ask before anything that cannot be undone, keep records, use the field's standard terms, and describe work in words with links to titled sources.
-- **A 13-stage workflow** in which every stage fills the same six slots (inputs, outputs, human view, sync, human checkpoints, trace IDs), so each artifact can be traced to the one before it. In the feature cycle, a starting conversation, domain discovery and the PRD come once, and the stages from user flow to presentation repeat for each feature.
+- **A 15-stage workflow** in which every stage fills the same six slots (inputs, outputs, human view, sync, human checkpoints, trace IDs), so each artifact can be traced to the one before it. In the feature cycle, a starting conversation, product brief, domain discovery and requirements come once, and the stages from user flow to presentation repeat for each feature.
 - **A profile and a project registry**, so the same plugin fits different people and several projects at once.
 
-Two optional plugins build on it. `corthex-memory` starts each session with the principles, your profile and the current project's settings. `corthex-nexus` puts the stages, checks and trace links of all your projects on one page.
+Three optional plugins build on it. `corthex-memory` starts each session with the principles, your profile and the current project's settings. `corthex-nexus` puts the stages, checks and trace links of all your projects on one page. `corthex-ax` packages the workflow of an AX (AI transformation) consulting engagement.
 
-> Status: core `corthex` 0.26.0; `corthex-memory` 0.2.2 is the C1 package with project approval context; release decisions and known limits are tracked in the MEMORY WBS and QA report; `corthex-nexus` is 0.8.1. The stage skills grow with real use. Memory model curation/recall are C2 work; NEXUS has its local hub and a first server you deploy yourself.
+> Status: core `corthex` 0.28.0; `corthex-memory` 0.2.3 is the C1 package with project approval context; release decisions and known limits are tracked in the MEMORY WBS and QA report; `corthex-nexus` is 0.9.0; `corthex-ax` is 0.2.1, packaged from one engagement. The stage skills grow with real use. Memory model curation/recall are C2 work; NEXUS has its local hub and a first server you deploy yourself.
 
 For a first run from installation to one reviewed requirement and a progress record, follow [Your first project](docs/first-project.md).
 
@@ -57,7 +57,7 @@ In Codex, open `/hooks` and review and trust the plugin's hooks. Manage recordin
 
 A hub decision can include the user’s exact answer from outside NEXUS, with its source and time, as external evidence. Use `--session SESSION` (or set `CORTHEX_NEXUS_SESSION`); evidence times may be UTC seconds or milliseconds, and seconds are sent with `.000Z`.
 
-`corthex-nexus` reads the stage sources of every registered project and writes one page, `~/.corthex/hub/index.html`, with each project's 13 stages, the checks on its trace IDs and the links between its items. Each stage shows the progress you recorded, such as its last checkpoint. The page works offline and loads nothing from the network.
+`corthex-nexus` reads the stage sources of every registered project and writes one page, `~/.corthex/hub/index.html`, with each project's 15 stages (13 in unmigrated projects), the checks on its trace IDs and the links between its items. Each stage shows the progress you recorded, such as its last checkpoint. The page works offline and loads nothing from the network.
 
 ```bash
 claude plugin install corthex-nexus@corthex   # Claude Code; installs corthex too
@@ -68,21 +68,32 @@ Then ask for the hub, or run `/corthex-nexus:corthex-hub`. It needs Python 3.8 o
 
 For an authorized server, the core entry and stage skills read agent work at a session's start, once a day where a unit of stage work starts or ends, and afresh before each checkpoint request or merge and at each turn while a request waits, keep your explicit task first and coordinate claims, accepted changes and checkpoint records through the hub. Missing credentials leave local work available. The first real snapshot send still requires your confirmation. See the [NEXUS workflow](plugins/corthex/skills/corthex/references/nexus-work.md).
 
+### Optional: AX engagements
+
+`corthex-ax` carries one AX consulting engagement from the first inquiry to the retrospective: intake, quote and reply, the client's requirements, task designs with pipeline figures, demo skill packages on virtual data, a presentation written from its spoken lines, the script and voice-over, demo recordings on a Windows machine, delivery and the retrospective. An entry skill, `corthex-ax`, routes to eight stage skills and holds the rules that came out of the example engagement: put in a client document only what the client said, end a stage's delivery mail with this stage's results only, let the presenter switch automatic and manual reveal while the operating system's reduce-motion setting removes movement only, and report a status only after reading the source again. Each stage skill has standard-library Python scripts with tests, such as the quote, the deck check, the video check and the delivery archive. Five agents and four commands (`/ax-start`, `/ax-status`, `/ax-handoff`, `/ax-deliver`) start the common steps, and `evals/` holds the example engagement's mistakes as recurrence checks.
+
+```bash
+claude plugin install corthex-ax@corthex   # Claude Code; installs corthex too
+codex plugin add corthex-ax@corthex        # Codex, after corthex
+```
+
+Codex reads the skills; whether it uses the plugin's agents and commands has not been checked. The worked case, with virtual names and amounts, is in [examples/worked-case](plugins/corthex-ax/examples/worked-case/README.md). Details: [AX engagement plugin](docs/architecture.md#ax-engagement-plugin).
+
 ## Skills
 
 The core plugin contains 12 skills. Stage skills take verbs for the work of the stage (`discover`, `define`, `contract`, `screen`, `build`, `present`); independent production skills take nouns for what they make (`diagram`, `uxui`, `video`). The record skills are `record` and `study`, and the entry point is `corthex`.
 
 | Skill | Stages | Use it to |
 | --- | --- | --- |
-| `corthex` | entry | set up your profile, register a project, see where a project stands and what comes next, and change approved work: a feature change goes through every stage again from 01, and each approved item it drops is asked about on its own |
-| `corthex-discover` | 01 | run event storming with you on a board such as Miro, step by step, and write the domain design: contexts, context map and glossary, whose DDD board NEXUS then draws |
-| `corthex-define` | 02–04 | write the product brief, requirements, policy definition, user flows and functional spec |
-| `corthex-contract` | 05–06 | keep the database schema and the API contract in line with the spec |
-| `corthex-screen` | 07–09 | sitemap, screen states, source-checked mockups, blind design comparisons and approved tokens, starting from IBM Carbon's tokens |
-| `corthex-build` | 10–12 | work breakdown, development and QA with browser, desktop and Android walks, a release gate, after-release checks and one Markdown file per bug |
-| `corthex-present` | 13 | the overall presentation's claims, evidence, script, SCENE table, format selection and rehearsal; delegate deck screens to `corthex-uxui`, and video/MP4 to `corthex-video` |
+| `corthex` | entry | set up your profile, register a project, see where a project stands and what comes next, and change approved work: a feature change goes through every stage again from the brief, and each approved item it drops is asked about on its own |
+| `corthex-discover` | domain | run event storming with you on a board such as Miro, step by step, and write the domain design: contexts, context map and glossary, whose DDD board NEXUS then draws |
+| `corthex-define` | brief, requirements, user-flow, functional-spec, integration | write the product brief, requirements, policy definition, user flows, functional spec and integration |
+| `corthex-contract` | erd, api | keep the database schema and the API contract in line with the spec |
+| `corthex-screen` | wireframe, mockup | wireframes (sitemap and screen specification draft), source-checked mockups, blind design comparisons and approved tokens, starting from IBM Carbon's tokens |
+| `corthex-build` | wbs, development, qa | work breakdown, development and QA with browser, desktop and Android walks, a release gate, after-release checks and one Markdown file per bug |
+| `corthex-present` | presentation | the overall presentation's claims, evidence, script, SCENE table, format selection and rehearsal; delegate deck screens to `corthex-uxui`, and video/MP4 to `corthex-video` |
 | `corthex-record` | any | minutes, decision log, progress records and retrospectives |
-| `corthex-uxui` | 08, 09, 13, or on its own | web/app screens, UI motion and approved deck screen implementation, checking line breaks, contrast, target size and interaction |
+| `corthex-uxui` | wireframe, mockup, presentation, or on its own | web/app screens, UI motion and approved deck screen implementation, checking line breaks, contrast, target size and interaction |
 | `corthex-video` | any, or on its own | produce video/MP4 from generated images, footage or actual screen recordings after agreement on the storyboard and scene document; edit, compose exact sourced copy/numbers, captions and sound, and check playback |
 | `corthex-study` | any, or on its own | turn one learning question into a study page and a record: read your material, check primary sources, run code or a measured experiment, and write it plainly enough for a high-school student |
 | `corthex-diagram` | any, or on its own | draw flows, structures, comparisons and changes with horizontal/right-angle connectors, named role stickers and clear labels; use Mermaid when the rendered layout passes, fixed SVG for system context maps (inputs left, outputs right), presentation focus steps, concept figures and the other form or stepped figures; check every render before showing it |
@@ -118,7 +129,11 @@ When your profile names your NEXUS server, NEXUS is where you look at a project'
 
 For a configured NEXUS project, the entry and stage skills use the installed hub to read work at a session's start, once a day where a unit of stage work starts or ends, and afresh before each checkpoint request or merge and at each turn while a request waits. A session that cannot send for a project that is expected on a NEXUS server says so once, in one line that names what is missing, and goes on with your work. Do the user's current request first, then comments, discrepancies, reflections and checkpoints. Missing credentials or an unavailable server do not stop local work. Respect claims/open PRs and the repository's PR rules for decisions, reflections and stage records. The first real send has its own confirmation. A checkpoint is asked for one stage at a time, in at most ten lines with one thing to look at first, and a stage of screens comes with something to press; you are told once when building starts and each time a stage passes; and a browser walk of your NEXUS pages leaves your own presses to you. [NEXUS workflow](plugins/corthex/skills/corthex/references/nexus-work.md).
 
-The current NEXUS hub is 0.4.0. Server/browser setup, migration and rollback belong to [the separate product repository](https://github.com/kodonghui/corthex-nexus/blob/codex/nexus-0.2/nexus/README.md). Upgrade the server to a0.2-compatible runtime before the hub. A comment on a stage without a picture and the hub's `--asks` need the redesign's server; a 0.2 server refuses them and takes the rest as before. The design revision's commands of 0.4.0 also work with a server of before: there `todo` keeps no session read, a checkpoint request goes without `look_first`, with the thing to look at first as the text's last line, and `remove` shows the server's dry run, each with the remark `server-older`. Until the server of the revision runs, a project cannot be removed with this hub; after it, the user removes a project in NEXUS under their own sign-in. The Node/SQLite runtime stays behind Access and a Tunnel, with the Worker/D1 compatibility path retained. Package numbers here do not assert a published tag or a production switch.
+The current NEXUS hub is 0.9.0. Server/browser setup, migration and rollback belong to [the separate product repository](https://github.com/kodonghui/corthex-nexus/blob/codex/nexus-0.2/nexus/README.md). Upgrade NEXUS to accept snapshot 0.4 before upgrading the hub. A comment on a stage without a picture and the hub's `--asks` need the redesign's server; a 0.2 server refuses them and takes the rest as before. The design revision's commands of 0.4.0 also work with a server of before: there `todo` keeps no session read, a checkpoint request goes without `look_first`, with the thing to look at first as the text's last line, and `remove` shows the server's dry run, each with the remark `server-older`. Until the server of the revision runs, a project cannot be removed with this hub; after it, the user removes a project in NEXUS under their own sign-in. The Node/SQLite runtime stays behind Access and a Tunnel, with the Worker/D1 compatibility path retained. Package numbers here do not assert a published tag or a production switch.
+
+The 15 stage keys are unnumbered; the [stage contract](plugins/corthex/skills/corthex/references/stage-contract.md) supplies their order. Service flow shows work and handoffs across customers, staff and systems. Wireframe combines sitemap and screen specification draft; API and the design policy baseline converge at integration, which finalizes the functional spec before WBS and parallel mockup/development. Old projects keep their 13-stage records and 0.2/0.3 snapshots until explicit migration. New-key projects send only [snapshot 0.4](docs/nexus-snapshot-04.md) to a server that advertises it.
+
+For an existing project, `settings.py migrate-stages PROJECT` or `hub.py migrate-records PROJECT` previews the same settings and record migration without making changes. Review the questions before `--apply`; `--rollback BACKUP` restores the old bytes. See the [migration procedure](plugins/corthex/skills/corthex/references/project.md#stage-migration), including the push workflow pin and snapshot checks.
 
 ## Development
 
@@ -130,6 +145,7 @@ claude plugin validate --strict .
 claude plugin validate --strict plugins/corthex
 claude plugin validate --strict plugins/corthex-memory
 claude plugin validate --strict plugins/corthex-nexus
+claude plugin validate --strict plugins/corthex-ax
 ```
 
 On the Seoul server, `./dev` separates development environments and reduces accidents; it does not fully isolate malicious code. Matching containers are reused for concurrent `./dev run` commands. If a configuration change requires recreation, finish active commands or use `./dev down` before retrying.
@@ -140,6 +156,7 @@ On the Seoul server, `./dev` separates development environments and reduces acci
 
 ## License
 
-[Apache-2.0](LICENSE). See [NOTICE](NOTICE), which also credits the IBM Carbon design tokens that stage 09 copies.
+[Apache-2.0](LICENSE). See [NOTICE](NOTICE), which also credits the IBM Carbon design tokens that mockup copies.
+
 
 개발 컨테이너는 필요한 공용 캐시가 없으면 rootless Docker에 생성하고 현재 의존성 해시와 컨테이너를 기준으로 준비 상태를 확인한다.

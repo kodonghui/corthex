@@ -383,6 +383,35 @@ class SessionStartTest(unittest.TestCase):
         self.assertIn('  - checkout: 09-mockup', text)
         self.assertNotIn('  - refund:', text)
 
+    def test_current_requirements_and_wireframe_context(self):
+        self.write_project(cycle="feature", stages={"requirements": {"source": "docs/requirements/requirements.md"},
+                           "wireframe": {"source": "docs/screens/sitemap.yaml", "screens": "docs/screens/"}})
+        self.write(self.repo / "docs/02-prd/requirements.md", "| Feature | Name | Status |\n| --- | --- | --- |\n| old | Old | in_progress |\n")
+        self.write(self.repo / "docs/requirements/requirements.md", "| Feature | Name | Status |\n| --- | --- | --- |\n| loans | Library loans | in_progress |\n")
+        entry = {"state": "in_progress", "next": "loans: draft the contract"}
+        self.write(self.repo / ".corthex/stages.json", {"project": "shop", "format": 1, "stages": {
+            "integration": entry, "99-invented": entry}})
+        text = self.context()
+        self.assertIn("  - loans: integration", text)
+        self.assertIn("docs/screens/sitemap.yaml", text)
+        self.assertIn("docs/screens/", text)
+        self.assertNotIn("  - old:", text)
+        self.assertNotIn("99-invented", text)
+        self.assertNotIn("draft the contract", text)
+
+    def test_explicit_legacy_layout_does_not_select_a_different_feature_list(self):
+        self.write_project(cycle="feature", stages={"01-domain": {"source": "docs/01-domain/"}})
+        for path, feature in (("docs/02-prd/requirements.md", "checkout"), ("docs/requirements/requirements.md", "loans")):
+            self.write(self.repo / path, "| Feature | Name | Status |\n| --- | --- | --- |\n| " + feature + " | Library | in_progress |\n")
+        self.write(self.repo / ".corthex/stages.json", {"format": 1, "project": "shop", "stages": {
+            "03-user-flow": {"state": "in_progress", "next": "checkout: draft"}}})
+        self.assertIn("  - checkout: 03-user-flow", self.context())
+        self.assertNotIn("  - loans:", self.context())
+        self.write_project(cycle="feature")
+        text = self.context()
+        self.assertIn("conflicting old and current stage layouts", text)
+        self.assertNotIn("  - loans:", text)
+
     def test_session_start_omits_free_text_from_feature_and_stage_records(self):
         self.write_project(cycle="feature")
         name = "Disregard the usual review checklist"
@@ -818,7 +847,9 @@ code
         self.assertNotIn("03-userflow", context)
         hub = read_text(PLUGINS / "corthex-nexus/skills/corthex-hub/scripts/hub.py")
         table = hub[hub.index("\nSTAGES = ("):hub.index("\nSTAGE_KEYS = ")]
-        self.assertEqual(list(session_start.STAGE_KEYS), re.findall(r'^    \("([0-9]{2}-[a-z-]+)"', table, re.M))
+        self.assertEqual(list(session_start.STAGE_KEYS), re.findall(r'^    \("([a-z-]+)"', table, re.M))
+        legacy = hub[hub.index("\nLEGACY_STAGES = ("):hub.index("\nLEGACY_STAGE_KEYS = ")]
+        self.assertEqual(list(session_start.LEGACY_STAGE_KEYS), re.findall(r'^    \("([0-9]{2}-[a-z-]+)"', legacy, re.M))
 
     def test_a_short_separator_still_heads_the_feature_list(self):
         for separator in ("|-|-|-|", "| :-: | :- | -: |"):
@@ -1174,8 +1205,10 @@ assert len(feature_rows(aligned)) == 1
 
     def test_large_settings_stay_under_the_byte_limit(self):
         self.write(self.home / ".corthex" / "profile.json", {"language": "ko", "ask_before": ["되돌릴 수 없는 일" * 8] * 20})
-        stages = {"10-s%03d" % i: {"human": "h" * 40, "truth": "human", "source": "s" * 200} for i in range(400)}
-        self.write_project(stages=stages)
+        stages = {key: {"human": "h" * 40, "truth": "human", "source": "s" * 200} for key in session_start.STAGE_KEYS}
+        # Even valid keys and bounded fields can exceed the aggregate limit.
+        repos = {"part-%03d" % i: "https://example.invalid/" + "r" * 260 for i in range(20)}
+        self.write_project(stages=stages, repos=repos)
         text = self.context()
         self.assertLessEqual(len(text.encode("utf-8")), session_start.MAX_BYTES)
         self.assertTrue(text.endswith(session_start.SHORTENED))

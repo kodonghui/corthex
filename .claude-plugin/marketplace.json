@@ -9,7 +9,7 @@
     {
       "name": "corthex",
       "source": "./plugins/corthex",
-      "description": "Working principles, a 13-stage project workflow with one shared six-slot contract, and a profile and project registry for one person running several projects.",
+      "description": "Working principles, a 15-stage project workflow with one shared six-slot contract, and a profile and project registry for one person running several projects.",
       "category": "productivity",
       "tags": [
         "workflow",
@@ -42,6 +42,19 @@
         "hub",
         "dashboard",
         "traceability"
+      ]
+    },
+    {
+      "name": "corthex-ax",
+      "source": "./plugins/corthex-ax",
+      "description": "A workflow package for AX consulting engagements: intake and quote, requirements, task designs, demo skill packages, a presentation built from spoken lines, demo recordings and delivery.",
+      "category": "productivity",
+      "tags": [
+        "ax",
+        "consulting",
+        "presentation",
+        "demo",
+        "workflow"
       ]
     }
   ]

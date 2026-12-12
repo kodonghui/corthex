@@ -51,7 +51,7 @@ def tables(lines, h):
 
 
 def partial(checks, h, file, line, why, part):
-    row = h.check("picture-partial", "warn", file + ":" + str(line) + ": " + why, stage="01-domain")
+    row = h.check("picture-partial", "warn", file + ":" + str(line) + ": " + why, stage=getattr(h, "picture_stage", "01-domain"))
     if part:
         row["part"] = part
     checks.append(row)
@@ -69,7 +69,7 @@ class BoardWarnings:
         count = self.counts.get(rule, 0) + 1
         self.counts[rule] = count
         if count <= self.LIMIT:
-            row = self.h.check(rule, "warn", where + ": " + message, refs, "01-domain")
+            row = self.h.check(rule, "warn", where + ": " + message, refs, getattr(self.h, "picture_stage", "01-domain"))
             if self.part:
                 row["part"] = self.part
             self.checks.append(row)
@@ -444,7 +444,7 @@ def parse(documents, checks, h, part):
                 if candidates:
                     row["term"] = candidates[0]
                 if len(candidates) != 1:
-                    warning = h.check("board-term-missing", "warn", name + " has " + ("multiple" if candidates else "no") + " glossary terms", [context] if context else [], "01-domain", {"name": name, "context": context})
+                    warning = h.check("board-term-missing", "warn", name + " has " + ("multiple" if candidates else "no") + " glossary terms", [context] if context else [], getattr(h, "picture_stage", "01-domain"), {"name": name, "context": context})
                     if part:
                         warning["part"] = part
                     checks.append(warning)

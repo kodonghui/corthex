@@ -365,6 +365,13 @@ class RenderedGeometryTest(unittest.TestCase):
     def codes(self, body):
         return {rule for _,rule,level,_ in self.check_svg(body)[0] if level == "error"}
 
+    def test_service_flow_example_has_checked_orthogonal_geometry(self):
+        path = SKILLS / "corthex-define" / "assets" / "service-flow-example.svg"
+        findings, _, edges, complete = diagram_check.svg_check(read_text(path))
+        self.assertEqual(findings, [])
+        self.assertEqual(edges, 4)
+        self.assertTrue(complete)
+
     def test_orthogonal_paths_transforms_and_shapes(self):
         body = """
           <rect width="400" height="300"/>
@@ -525,7 +532,7 @@ class LinksTest(unittest.TestCase):
     def test_other_skills_hand_diagrams_to_this_one(self):
         for path in (SKILLS / "corthex" / "SKILL.md", SKILLS / "corthex-record" / "SKILL.md",
                      SKILLS / "corthex-study" / "references" / "structure.md",
-                     SKILLS / "corthex-define" / "references" / "03-user-flow.md",
+                     SKILLS / "corthex-define" / "references" / "user-flow.md",
                      SKILLS / "corthex-uxui" / "SKILL.md"):
             with self.subTest(path=path.relative_to(SKILLS).as_posix()):
                 self.assertIn("`corthex-diagram`", read_text(path))

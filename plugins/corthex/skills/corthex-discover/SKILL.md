@@ -1,10 +1,10 @@
 ---
 name: corthex-discover
-description: CORTHEX stage 01, domain discovery. Use when the user runs or summarizes event storming or a domain workshop, alone or with a team, on a board such as Miro, or reviews the domain's DDD board in NEXUS; wants bounded contexts, domain events, commands, aggregates, policies, read models, actors or a context map written down; or needs a shared glossary before requirements are written. Produces a domain design document with CTX and TERM IDs that later stages trace back to.
+description: CORTHEX domain discovery. Use when the user runs or summarizes event storming or a domain workshop, alone or with a team, on a board such as Miro, or reviews the domain's DDD board in NEXUS; wants bounded contexts, domain events, commands, aggregates, policies, read models, actors or a context map written down; or needs a shared glossary before requirements are written. Produces a domain design document with CTX and TERM IDs that later stages trace back to.
 license: Apache-2.0
 metadata:
   author: kodonghui
-  version: "0.26.0"
+  version: "0.28.0"
 ---
 
 # Domain discovery
@@ -13,12 +13,12 @@ This skill covers one stage. Its contract, ways of working, steps, checks and ou
 
 | Key | Stage | Contract |
 | --- | --- | --- |
-| `01-domain` | Domain discovery | [references/01-domain.md](references/01-domain.md) |
+| `domain` | Domain discovery | [references/domain.md](references/domain.md) |
 
 ## How a stage runs
 
 1. **Settings.** Read the stage's entry under `stages` in `.corthex/project.json`: `human` (where people look), `source` (the text in the repository) and `truth` (`source` or `human`, the side that wins when they differ). If there is no project file, use the `corthex` skill first. If the stage has no entry yet, propose the default human view that the stage's reference file names; when the user picks another, record the choice as a decision and write the entry with a `note`. On a project on NEXUS, NEXUS shows the stage whatever `human` names: give the stage's NEXUS address whenever you show its work ([references/nexus-work.md](references/nexus-work.md)).
-2. **Inputs.** Read the inputs in the stage contract, with their trace IDs. Name any missing input and ask whether to go on without it. In a feature cycle, stages 03 to 13 read the feature's inputs and the shared sources whole (`corthex` feature cycle).
+2. **Inputs.** Read the inputs in the stage contract, with their trace IDs. Name any missing input and ask whether to go on without it. In a feature cycle, stages `user-flow` through `presentation` read the feature's inputs and the shared sources whole (`corthex` feature cycle).
 3. **Outputs.** Write the outputs to `source` with the stage's trace IDs. Never reuse or renumber an ID; mark removed items as removed.
 4. **Checks.** Run the stage's checks. Report what passed, what failed and what you could not check.
 5. **Sync.** Bring the human view and the source into line in the direction `truth` gives. When `truth` is `human`, refresh the source from the human view and do not edit the source directly. If this session cannot reach the human view through an MCP server, a connector or an API, work from a person's latest export: ask for a new export at the start and before each checkpoint, and give the date of the copy you used. With `truth: human`, hand over each change as steps a person can apply in the tool or as a file the tool can import, and report it as proposed, not as done, until a newer export shows it. With `truth: source`, a change is done once it is in the source: give the person the file or the steps for the tool, and report the tool as not yet updated until a newer export shows the change.
@@ -28,8 +28,8 @@ This skill covers one stage. Its contract, ways of working, steps, checks and ou
 ## Notes for this stage
 
 - Start from the user's purpose in their own words, not from what is already built. Existing code and documents are material for the steps, not the goal.
-- Run the steps in order, one frame per step, and stop where the chosen way of working says. By default the AI drafts each step on the board, people correct it there, and the AI stops after steps 1-b, 7-b and 9.
-- From step 7-b through 9, fill the same context cards; in NEXUS these are the Context view.
+- Run the steps in order and stop where the chosen way of working says. By default the AI drafts each step on the board, people correct it there, and the AI stops after steps 1-b, 7-b and 9. The optional step-by-step draft also stops after each other step for a short step note (at most two questions); these are not new checkpoints. A standing user preference can select this way without changing the core default.
+- Copy the preceding frame for each new step through 7-b, with its own step title and one line of additions, in the board's chosen direction (down by default). From step 7-b through 9, fill the same context cards without copying them again; keep a dated capture at each step. In NEXUS these are the Context view.
 - The steps run on a Miro board, also on a project on NEXUS: NEXUS draws a DDD board only once the contexts have their IDs, and it cannot be edited yet. Check before step 0 that the session has Miro's tools. Once the contexts have IDs, NEXUS draws the board step by step from the domain source, and checkpoint 3 and every later review happen there ([references/event-storming-board.md](references/event-storming-board.md)).
 - A board is a picture of a conversation. Turn it into text, but keep its hotspots as questions, not as decisions.
 - Label the AI's confidence and keep checkpoint notes to the three bundles in the reference: guesses, two or three questions and, at checkpoints 2 and 3, core aggregate rules. Record the human participation.

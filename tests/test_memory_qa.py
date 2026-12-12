@@ -13,7 +13,7 @@ from test_memory_wbs import COLUMNS as TASK_COLUMNS
 DOCS = ROOT / "docs"
 DOC = DOCS / "12-qa" / "memory.md"
 TRANSLATION = DOCS / "12-qa" / "memory.ko.md"
-STAGE = ROOT / "plugins" / "corthex" / "skills" / "corthex-build" / "references" / "12-qa.md"
+STAGE = ROOT / "plugins" / "corthex" / "skills" / "corthex-build" / "references" / "qa.md"
 COLUMNS = ["ID", "Case", "From", "Task", "Runs as", "Steps", "Expected", "Last result"]
 RUNS = ["contract", "api", "e2e", "agent", "manual", "real"]
 # The From prefixes of the codes that every command, every model call, and the hooks and the memory worker
