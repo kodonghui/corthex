@@ -14,9 +14,11 @@ SECTIONS = ("Questions", "Decisions", "Rules", "Discrepancies", "Checks")
 BODY = re.compile(r"^<content>\n(.*?)\n</content>\n</page>\s*\Z", re.MULTILINE | re.DOTALL)
 ATTRIBUTE = re.compile(r' ([a-z][a-z0-9-]*)="([^"<>\n]*)"')
 DATABASE = re.compile(r"<database((?:" + ATTRIBUTE.pattern + r")+)>[^<]*</database>(?=\n|$)")
-NESTED_BLOCK = re.compile(r"^(?:#{1,6}\s|[>+*\-]\s|`{3,}|~{3,}|!\[|\||\d+[.)]\s|<(?!(?:mention|span|b|i|s|u)\b))")
-INLINE_TAG = re.compile(r"</?(?:mention|span|b|i|s|u)\b[^<>]*>")
+NESTED_BLOCK = re.compile(r"^(?:#{1,6}\s|[>+*\-]\s|`{3,}|~{3,}|!\[|\||\d+[.)]\s|<)")
+INLINE_STYLE = re.compile(r"</?(?:span|b|i|s|u)\b[^<>]*>")
 TITLED_LINK = re.compile(r"^\[[^\]\n]+\]\(")
+MENTION_LINK = re.compile(r'^<mention(?:-page|-database)?\s[^<>]*\burl="[^"<>]+"[^<>]*>')
+TRACE_ID = re.compile(r"[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)*-[0-9]{1,6}")
 EMPTY_BLOCK = re.compile(r"<(?:p|empty-block)\s*/>")
 
 
@@ -37,11 +39,13 @@ def check_outline(text, translations, keys):
         if line.startswith("## ") and line[3:] in labels and line[3:] not in seen:
             seen.add(line[3:])
             continue
-        bullet = line[2:].strip()
-        if seen and line.startswith("- ") and bullet and not NESTED_BLOCK.match(bullet):
-            plain = INLINE_TAG.sub("", bullet).lstrip()
-            first_word = re.split(r"\s+", plain, maxsplit=1)[0].strip("`*_[]():,.;")
-            if first_word not in keys or TITLED_LINK.match(plain) or bullet.startswith("<mention "):
+        if seen and line.startswith("- "):
+            bullet = INLINE_STYLE.sub("", line[2:]).strip()
+            if TITLED_LINK.match(bullet) or MENTION_LINK.match(bullet):
+                continue
+            first_word = re.split(r"\s+", bullet, maxsplit=1)[0].strip("`*_[]():,.;")
+            if (bullet and not NESTED_BLOCK.match(bullet)
+                    and first_word not in keys and not TRACE_ID.fullmatch(first_word)):
                 continue
         raise ValueError("keep only review headings and short review bullets below the database (line {})".format(number))
 

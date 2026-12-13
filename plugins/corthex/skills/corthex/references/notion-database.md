@@ -48,7 +48,7 @@ For an **existing** view, read its current visible properties first. Keep them i
 
 ## Review outline
 
-Keep only the following sections below the database, when they have something to report. Use plain level-two headings and one level of short bullets. Use links to point to rows or supporting files, including shared diagrams. Start a bullet with its subject or a titled link. Put a bare trace ID after its subject.
+Keep only the following sections below the database, when they have something to report. Use plain level-two headings and one level of short bullets. Use links to point to rows or supporting files, including shared diagrams. Start a bullet with its subject, a titled link or a Notion mention. Put a bare trace ID after its subject.
 
 - **Questions** — what the user needs to decide, unresolved assumptions and whether a change belongs in the PRD.
 - **Decisions** — decisions already made.

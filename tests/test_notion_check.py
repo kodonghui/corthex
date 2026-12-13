@@ -166,6 +166,8 @@ class NotionCheckTest(unittest.TestCase):
             "- [SPEC-001] Export every entry",
             "- SPEC-001, export every entry",
             "- <b>SPEC-001</b> Export every entry",
+            "- GOAL-001 Improve self-service",
+            "- <span color=\"blue\">LIBRARY-REQ-001</span> Export every entry",
             "- ## Detailed export procedure",
             "  - A nested detail",
             "- <toggle>Old item details</toggle>",
@@ -179,12 +181,19 @@ class NotionCheckTest(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "review headings"):
                     CHECK(evidence)
 
-    def test_review_outline_allows_a_titled_link_to_a_row(self):
-        evidence = example()
-        page = evidence["page"]
-        page["text"] = page["text"].replace("- Export verified in QA.",
-                                           "- [SPEC-001 Export](https://example.com/export) verified in QA.")
-        self.assertEqual(CHECK(evidence), 1)
+    def test_review_outline_allows_titled_links_and_mentions(self):
+        links = (
+            "[SPEC-001 Export](https://example.com/export)",
+            '<mention url="https://example.com/export">SPEC-001 Export</mention>',
+            '<mention-page url="https://example.com/export">SPEC-001 Export</mention-page>',
+            '<b><mention-database url="https://example.com/export" /></b>',
+        )
+        for link in links:
+            with self.subTest(link=link):
+                evidence = example()
+                page = evidence["page"]
+                page["text"] = page["text"].replace("- Export verified in QA.", "- " + link + " verified in QA.")
+                self.assertEqual(CHECK(evidence), 1)
 
 
 if __name__ == "__main__":

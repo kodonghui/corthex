@@ -68,7 +68,9 @@ An old-layout project retains its original stage sources, table, records and wir
 
 A [complete synthetic 0.4 payload](../tests/fixtures/hub04/current-0.4.json) and baseline [0.3](../tests/fixtures/hub04/legacy-0.3.json), [0.2](../tests/fixtures/hub04/legacy-0.2.json) payloads are checked in for receiver tests. The regression comparison normalizes the generator version and the synthetic commit ID, not any approval or source field.
 
-The complete key order and source defaults are in the [stage contract](../plugins/corthex/skills/corthex/references/stage-contract.md). No trace ID kind is added.
+The complete key order and source defaults are in the [stage contract](../plugins/corthex/skills/corthex/references/stage-contract.md). From hub 0.10.0, the `brief` stage can define `goal` and `metric` items.
+
+The default prefixes are GOAL and METRIC. The `ids` map includes the brief prefixes when the project defines an item of either kind or configures either kind. Each metric names its goal IDs in its own source row, which produces links to the goals. A metric with no goal link can trigger the existing `missing-upstream` check. Receivers read this content through the ordinary 0.4 item, link and ID-map fields.
 
 ## Snapshot fields
 
@@ -143,7 +145,7 @@ Keyed text picture entries preserve the 0.3 shape and add the following selectio
 }
 ```
 
-The interpreted sitemap and keyed screen files have the **same** stage `wireframe`; distinguish their identity and validation by the presence of `key`, not the stage alone. Keys are repository paths (up to 300 characters), not trace IDs. The interpreted picture's slot and each keyed file's slot are distinct. The same distinction applies to `left_out` (optional key, reason `size` or `other-repository`). No file contents for the brief or design token source are added to this wire format. The integration document links the final case tables in the original functional spec source; case rows use the bare `SPEC` column for references, not a second definition. A receiver can show the source path without claiming receipt of the file's text.
+The interpreted sitemap and keyed screen files have the **same** stage `wireframe`; distinguish their identity and validation by the presence of `key`, not the stage alone. Keys are repository paths (up to 300 characters), not trace IDs. The interpreted picture's slot and each keyed file's slot are distinct. The same distinction applies to `left_out` (optional key, reason `size` or `other-repository`). The file selections above define which sources contribute keyed pictures. Brief goals and metrics are items. The integration document links the final case tables in the original functional spec source; case rows use the bare `SPEC` column for references, not a second definition. A receiver can show the source path without claiming receipt of the file's text.
 
 Source text comes from regular blobs of the fetched default commit; no translated sibling, untracked file, other-repository text, private path or secret-named file is carried. One picture's text has at most 1,048,576 characters and raw files are limited to 1 MiB. The 8,000,000 compact UTF-8 byte limit, 1,000 pictures and 1,000 omissions, 3,000 items and 2,000 checks apply as in 0.3; whole pictures are omitted before items/checks are trimmed, with warnings. All strings use the existing redaction rules. Do not render carried HTML as trusted application code.
 

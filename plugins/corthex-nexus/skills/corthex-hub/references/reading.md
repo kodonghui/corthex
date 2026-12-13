@@ -29,7 +29,7 @@ An ID is a prefix, a hyphen and one to six digits, not inside a longer word: `RE
 
 The current brief defaults to `GOAL` and `METRIC`. The other stages recognize these kinds after the brief defines one of them or the project configures `ids.goal` or `ids.metric`.
 
-An ID is defined only in the stage that creates its kind, as the stage contract says: `REQ` in `requirements`, `FL` in `user-flow` and so on. Anywhere else it is a mention. A mention inside a defined item links the two items, and a link counts in both directions.
+An ID is defined only in the stage that creates its kind, as the stage contract says: `REQ` in `requirements`, `FL` in `user-flow` and so on. Anywhere else it is a mention. A mention inside a defined item links the two items. General trace checks can follow links in both directions. A metric must name its goal IDs in its own row.
 
 The wireframe uses two source roles: YAML sitemap (`source`) defines SCR IDs; Markdown screen definitions (`screens`) add states and links without claiming another strong definition of the same ID. The old `08-screen-states` role is unchanged. A screen ID there attaches the file to the screen as its definition, and a suffix such as `SCR-002#loading` adds a state to the screen.
 
