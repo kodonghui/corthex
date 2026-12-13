@@ -409,6 +409,25 @@ class CheckTest(unittest.TestCase):
 
 
 class ContextTest(unittest.TestCase):
+    def test_example_exchange_explains_an_alternative_in_focus_and_recap(self):
+        data = example("context-umbrella")
+        flow = data["flows"][0]
+        flow.update(example=True, alternative="현장에서 직접 신청할 수 있습니다.")
+        findings, recap = figure.evaluate(data)
+        self.assertEqual(findings, [])
+        for frame in (recap, figure.context(data, flow)):
+            root = ET.fromstring(frame.svg())
+            self.assertEqual((root.get("width"), root.get("height")), ("1600", "900"))
+            texts = [el.text for el in root.iter(SVG+"text")]
+            self.assertIn(flow["label"]+" (예시)", texts)
+            self.assertIn("{} (다른 방식): {}".format(flow["label"], flow["alternative"]), texts)
+            self.assertIn(flow["alternative"], root.find(SVG+"desc").text)
+        flow.pop("alternative")
+        self.assertIn("T14", codes(data))
+        flow.update(example=False, alternative="다른 방식을 씁니다.")
+        self.assertTrue(any(code == "T14" and level == "warn" and text.startswith("flows[0]")
+                            for code, level, text in figure.evaluate(data)[0]))
+
     def test_context_geometry_fixed_roles_and_narration_frames(self):
         from test_diagram import diagram_check
         data=example("context-umbrella")
@@ -426,6 +445,13 @@ class ContextTest(unittest.TestCase):
         all_edges=edges(roots[0])
         self.assertEqual(len(all_edges),len(data["flows"]))
         self.assertTrue(all(e.get("stroke")=="#212529" for e in all_edges))
+        for root in roots:
+            markers = list(root.iter(SVG + "marker"))
+            self.assertTrue(markers)
+            for marker in markers:
+                self.assertEqual(marker.get("markerUnits"), "userSpaceOnUse")
+                self.assertEqual(tuple(marker.get(key) for key in ("markerWidth", "markerHeight", "refX", "refY")),
+                                 ("10", "10", "5", "5"))
         for i,root in enumerate(roots[1:]):
             self.assertEqual(boxes(root),boxes(roots[0]))
             self.assertEqual([e.get("points") for e in edges(root)],[e.get("points") for e in all_edges])
@@ -450,11 +476,14 @@ class ContextTest(unittest.TestCase):
         text={e.text:e for e in roots[0].iter(SVG+"text")}
         for role in ("사람","AI","자동","시스템"):
             self.assertIn(role,text)
-        for flow,e in zip(data["flows"],all_edges):
+        for flow,e,track in zip(data["flows"],all_edges,full.segments):
             a,b=[tuple(map(float,p.split(","))) for p in e.get("points").split()]
+            start, tip, _, _ = track
             self.assertEqual(a[1],b[1])
+            self.assertEqual(a,start)
+            self.assertEqual(b,(tip[0] - (5 if a[0] < tip[0] else -5),tip[1]))
             label=text[flow["label"]]
-            self.assertEqual(float(label.get("x")),(a[0]+b[0])/2)
+            self.assertEqual(float(label.get("x")),(a[0]+tip[0])/2)
             self.assertLess(float(label.get("y")),a[1])
             actor=next(a for a in data["actors"] if a["id"]==flow["actor"])
             self.assertEqual(b[0]>a[0],actor["side"]==flow["direction"])

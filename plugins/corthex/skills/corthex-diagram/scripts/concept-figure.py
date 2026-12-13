@@ -22,7 +22,7 @@ FONT = "'IBM Plex Sans KR', 'Noto Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothi
 CJK_RE = re.compile(r"[ᄀ-ᇿ　-鿿가-힯豈-﫿＀-￯]")
 STATES = ("current", "candidates", "visited", "dropped", "result")
 FRAME_KEYS = {"title", "note", "layer", "current", "candidates", "visited", "dropped", "result",
-              "path", "descend", "distances", "list", "marks", "greedy"}
+              "path", "descend", "distances", "list", "marks", "greedy", "example", "alternative"}
 TOP_KEYS = {"title", "caption", "lang", "view", "layers", "nodes", "links", "relations", "query",
             "frames", "marks", "labels", "size"}
 
@@ -112,6 +112,21 @@ class Spec:
     def add(self, code, level, message):
         self.findings.append((code, level, message))
 
+    def frame_title(self, frame):
+        title = frame.get("title") or ""
+        suffix = " (예시)" if self.lang == "ko" else " (example)"
+        if title.strip() and frame.get("example") is True and not title.rstrip().endswith(suffix):
+            return title.rstrip() + suffix
+        return title
+
+    def frame_notes(self, frame):
+        notes = [frame["note"]] if frame.get("note") else []
+        alternative = frame.get("alternative", "")
+        if frame.get("example") is True and isinstance(alternative, str) and alternative.strip():
+            prefix = "다른 방식" if self.lang == "ko" else "Alternative"
+            notes.append("{}: {}".format(prefix, alternative.strip()))
+        return notes
+
     def top(self, nid):
         """Index of the highest layer a node reaches (0 is the top layer)."""
         node = self.nodes[nid]
@@ -192,6 +207,14 @@ def check_frame(s, no, frame):
     for key in frame:
         if key not in FRAME_KEYS:
             s.add("F1", "warn", "{}: unknown key '{}' is ignored".format(where, key))
+    if "example" in frame and type(frame["example"]) is not bool:
+        s.add("F13", "warn", "{}: use a boolean example flag".format(where))
+    elif frame.get("example") is True:
+        alternative = frame.get("alternative", "")
+        if not isinstance(alternative, str) or len(alternative.strip().splitlines()) != 1:
+            s.add("F13", "warn", "{}: give the example a one-line alternative".format(where))
+    elif "alternative" in frame:
+        s.add("F13", "warn", "{}: set example to true to show the alternative".format(where))
     if not frame.get("title"):
         s.add("F9", "warn", "{} has no title; each step needs one line".format(where))
     lid = frame.get("layer")
@@ -338,10 +361,23 @@ def t(x, y, text, size=13, fill=None, weight=400, anchor="start", extra=""):
 
 
 def line(a, b, colour, width=1.2, dash=None, marker=None, opacity=1.0):
+    arrow = ""
+    if marker:
+        dx, dy = b[0]-a[0], b[1]-a[1]
+        length = math.hypot(dx, dy)
+        if 0 < length <= 5:
+            # Fill the available span with a triangle when a shaft cannot fit.
+            return ('<polygon points="{:.1f},{:.1f} {:.1f},{:.1f} {:.1f},{:.1f}" '
+                    'fill="{}" data-diagram-decoration="true"/>').format(
+                        *b, a[0]-dy/2, a[1]+dx/2, a[0]+dy/2, a[1]-dx/2, colour)
+        if length > 5:
+            # Stop the shaft where the head is still wider than the line.
+            _, b = shorten(a, b, 0, 5)
+            arrow = ' marker-end="url(#arrow)"'
     return '<line x1="{:.1f}" y1="{:.1f}" x2="{:.1f}" y2="{:.1f}" stroke="{}" stroke-width="{}"{}{}{}/>'.format(
         a[0], a[1], b[0], b[1], colour, width,
         ' stroke-dasharray="{}"'.format(dash) if dash else "",
-        ' marker-end="url(#arrow)"' if marker else "",
+        arrow,
         ' opacity="{}"'.format(opacity) if opacity < 1 else "")
 
 
@@ -548,8 +584,9 @@ def draw(spec, frame_no=None):
     height = legend_y + legend_h + 14
 
     title = s.data.get("title", "")
-    if frame_no and frame.get("title"):
-        title = "{} · {}".format(title, frame["title"]) if title else frame["title"]
+    if frame_no and s.frame_title(frame):
+        frame_title = s.frame_title(frame)
+        title = "{} · {}".format(title, frame_title) if title else frame_title
     head = [
         '<svg xmlns="http://www.w3.org/2000/svg" width="{w:.0f}" height="{h:.0f}" viewBox="0 0 {w:.0f} {h:.0f}" role="img" font-family="{f}">'.format(
             w=lay.width, h=height, f=FONT.replace("'", "&apos;")),
@@ -557,7 +594,8 @@ def draw(spec, frame_no=None):
     ]
     if s.data.get("caption"):
         head.append("<desc>{}</desc>".format(escape(s.data["caption"])))
-    head.append('<defs><marker id="arrow" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse">'
+    head.append('<defs><marker id="arrow" viewBox="0 0 10 10" refX="5" refY="5" '
+                'markerWidth="10" markerHeight="10" orient="auto" markerUnits="userSpaceOnUse">'
                 '<path d="M0,0 L10,5 L0,10 z" fill="{}"/></marker></defs>'.format(COLOURS["path"]))
     head.append('<rect x="0" y="0" width="{:.0f}" height="{:.0f}" rx="10" fill="{}"/>'.format(lay.width, height, COLOURS["card"]))
     return "\n".join(head + out + legend + ["</svg>"]) + "\n"
@@ -575,15 +613,16 @@ def draw_panel(s, lay, frame_no, out):
         colour = COLOURS["step_on"] if now else (COLOURS["ink2"] if done else COLOURS["step_off"])
         out.append('<circle cx="{:.1f}" cy="{:.1f}" r="10" fill="{}"/>'.format(x + 10, y - 4, colour))
         out.append(t(x + 10, y + 0.5, str(no), 12, "#ffffff", 700, "middle"))
-        lines = wrap(frame.get("title", ""), 13.5, width - 30)
+        lines = wrap(s.frame_title(frame), 13.5, width - 30)
         for i, text in enumerate(lines):
             out.append(t(x + 28, y + i * 18, text, 13.5, COLOURS["ink"] if (now or done) else COLOURS["faint"], 700 if now else 400))
         y += 18 * max(1, len(lines)) + 4
-        if now and frame.get("note"):
-            for text in wrap(frame["note"], 12.5, width - 30):
-                out.append(t(x + 28, y, text, 12.5, COLOURS["ink2"]))
-                y += 17
-            y += 2
+        if now:
+            for paragraph in s.frame_notes(frame):
+                for text in wrap(paragraph, 12.5, width - 30):
+                    out.append(t(x + 28, y, text, 12.5, COLOURS["ink2"]))
+                    y += 17
+                y += 2
         if now and frame.get("list") and s.query:
             out.append(t(x + 28, y, s.words["list"], 12, COLOURS["ink2"], 700))
             y += 6

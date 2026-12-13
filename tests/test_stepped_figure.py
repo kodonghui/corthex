@@ -362,8 +362,67 @@ class SpecTest(unittest.TestCase):
             self.assertTrue(complete)
             self.assertEqual(found,[])
 
+    def test_small_row_offsets_use_straight_connectors_in_recap(self):
+        from test_diagram import diagram_check
+        data = small()
+        data["nodes"][1].update(x=50, y=34, sub="Process")
+        data["nodes"][2].update(y=30)
+        data["steps"][1]["flows"].append({"via": ["a", "b"]})
+        findings, model = figure.evaluate(data)
+        self.assertEqual(findings, [])
+        routes, _, _ = model.frame_geometry(1)
+        self.assertEqual(len(routes), 2)
+        for _, _, points, _, _, _ in routes:
+            self.assertEqual(len(points), 2)
+            self.assertEqual(points[0][1], points[1][1])
+        svg = figure.serialize(figure.frame(model, 1))
+        found, _, edges, complete = diagram_check.svg_check(svg)
+        self.assertEqual(found, [])
+        self.assertEqual(edges, 2)
+        self.assertTrue(complete)
+
+    def test_keeps_bend_when_straightening_would_hit_another_box(self):
+        data = small()
+        data["size"] = {"stage_width": 1000}
+        data["nodes"][1].update(x=100, y=34, sub="Process")
+        data["nodes"][2].update(x=25, y=44, kind="proc")
+        data["links"].pop()
+        data["steps"][1] = {"title": "Continue", "kind": "recap", "note": "Add a nearby node.",
+                            "flows": [{"via": ["a", "b"]}], "add": ["c"], "changes": ["+ C"]}
+        findings, model = figure.evaluate(data)
+        self.assertEqual(findings, [])
+        first, last = (model.frame_geometry(i)[0][0][2] for i in range(2))
+        self.assertEqual(len(first), 4)
+        self.assertEqual(first, last)
+
+    def test_aligned_port_ends_at_the_diamond_outline(self):
+        a, b = (0, 121.5, 90, 163.5), (180, 107.7, 324, 179.7)
+        start, end = figure.connection(a, b, a_kind="term", b_kind="decide", align=True)
+        self.assertEqual(start[1], end[1])
+        self.assertFalse(figure.contains_outline(b, "decide", end[0]+3, end[1]))
+        self.assertTrue(figure.contains_outline(b, "decide", end[0]+5, end[1]))
+
 
 class SvgTest(unittest.TestCase):
+    def test_example_step_and_node_name_their_alternatives_in_the_step_column(self):
+        data = small()
+        data["lang"] = "ko"
+        data["nodes"][0].update(label="도구 호출", example=True, alternative="답변 뒤 작업을 시작합니다.")
+        step = data["steps"][0]
+        step.update(title="바로 저장", example=True, alternative="백그라운드에서 저장합니다.")
+        findings, model = figure.evaluate(data)
+        self.assertEqual(findings, [])
+        root = parse(model, 0)
+        labels = [el.text for el in root.iter(SVG+"text")]
+        self.assertIn("도구 호출 (예시)", labels)
+        self.assertIn("바로 저장 (예시)", labels)
+        self.assertIn("다른 방식: 백그라운드에서 저장합니다.", labels)
+        self.assertIn("도구 호출 (다른 방식): 답변 뒤 작업을 시작합니다.", " ".join(labels))
+        self.assertIn(step["alternative"], root.find(SVG+"desc").text)
+        step.pop("alternative")
+        step.pop("title")
+        self.assertTrue({("S20", "warn"), ("S9", "warn")} <= codes(data))
+
     def test_fixed_positions_hidden_nodes_and_same_legend(self):
         data = example()
         findings, model = figure.evaluate(data)
@@ -488,8 +547,14 @@ class SvgTest(unittest.TestCase):
         self.assertNotIn("Store", labels)
 
     def test_sheet_keeps_requested_order_and_valid_xml(self):
+        from test_diagram import diagram_check
         _, model = figure.evaluate(example())
-        root = ET.fromstring(figure.serialize(figure.sheet(model, [0, 2, 4], 2)))
+        source = figure.serialize(figure.sheet(model, [0, 2, 4], 2))
+        findings, _, edges, complete = diagram_check.svg_check(source)
+        self.assertEqual(findings, [])
+        self.assertGreater(edges, 0)
+        self.assertTrue(complete)
+        root = ET.fromstring(source)
         nested = root.findall(SVG+"svg")
         self.assertEqual(len(nested), 3)
         self.assertIn("Step 1:", nested[0].find(SVG+"title").text)

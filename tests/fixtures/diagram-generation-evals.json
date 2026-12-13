@@ -1,0 +1,33 @@
+[
+  {
+    "prompt": "Show how a request moves as load balancing and caching are introduced, with one fixed picture per step.",
+    "generator": "stepped-figure.py",
+    "spec": "request-path.json"
+  },
+  {
+    "prompt": "Show who exchanges what with the umbrella rental system, and focus each exchange in turn for narration.",
+    "generator": "form-figure.py",
+    "spec": "context-umbrella.json",
+    "options": ["--steps"]
+  },
+  {
+    "prompt": "Make a fixed route map that shows the main search request, its branch and its fallback.",
+    "generator": "form-figure.py",
+    "spec": "route-request.json"
+  },
+  {
+    "prompt": "Show which search components run in each runtime layer in one fixed diagram.",
+    "generator": "form-figure.py",
+    "spec": "layers-runtime.json"
+  },
+  {
+    "prompt": "Show which components write and read each search artifact in a fixed matrix.",
+    "generator": "form-figure.py",
+    "spec": "matrix-files.json"
+  },
+  {
+    "prompt": "Show how nearest-neighbour search walks an HNSW index, with fixed point positions across frames.",
+    "generator": "concept-figure.py",
+    "spec": "hnsw-search.json"
+  }
+]

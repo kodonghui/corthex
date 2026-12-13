@@ -85,6 +85,18 @@ def hnsw_search(data, layer, entry, ef):
 
 
 class ExampleTest(unittest.TestCase):
+    def test_example_frame_names_an_alternative_in_its_note(self):
+        data = example()
+        data["frames"][0].update(title="Start at the top", example=True, alternative="Start on the base layer.")
+        spec = figure.Spec(data)
+        self.assertEqual(figure.check(spec), [])
+        root = ET.fromstring(figure.draw(spec, 1))
+        texts = [el.text for el in root.iter(SVG+"text")]
+        self.assertIn("Start at the top (example)", texts)
+        self.assertIn("Alternative: Start on the base layer.", texts)
+        data["frames"][0].pop("alternative")
+        self.assertIn(("F13", "warn"), codes(data))
+
     def test_the_worked_example_has_no_findings(self):
         self.assertEqual(codes(example()), [])
 
@@ -120,6 +132,10 @@ class ExampleTest(unittest.TestCase):
         spec = figure.Spec(example())
         structure = ET.fromstring(figure.draw(spec))
         self.assertEqual(structure.tag, SVG + "svg")
+        marker = structure.find(".//" + SVG + "marker")
+        self.assertEqual(marker.get("markerUnits"), "userSpaceOnUse")
+        self.assertEqual(tuple(marker.get(key) for key in ("markerWidth", "markerHeight", "refX", "refY")),
+                         ("10", "10", "5", "5"))
         placements = sum(1 for nid in spec.nodes for lid in spec.layers if spec.on_layer(nid, lid))
         self.assertEqual(len(structure.findall(".//" + SVG + "circle")), placements)
         for no, frame in enumerate(spec.frames, 1):

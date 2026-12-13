@@ -2,6 +2,7 @@
 
 import ast
 import importlib.util
+import json
 import os
 import re
 import subprocess
@@ -84,6 +85,28 @@ class ScriptShapeTest(unittest.TestCase):
         text = read_text(SKILL / "SKILL.md")
         self.assertIn("`python3 '<absolute skill directory>/scripts/diagram-check.py' -- '<file>'`", text)
 
+    def test_the_drawing_step_selects_a_generator_before_render_checks(self):
+        text = read_text(SKILL / "SKILL.md")
+        drawing = text.split("### 2. Draw by the grammar", 1)[1].split("### 3. Fit the target", 1)[0]
+        self.assertIn("For a simple diagram, start with Mermaid", drawing)
+        self.assertIn("When the chosen figure calls for fixed-position SVG, always generate it with the matching script", drawing)
+        self.assertIn("before writing the SVG by hand", drawing)
+        cases = json.loads(read_text(Path(__file__).with_name("fixtures") / "diagram-generation-evals.json"))
+        for case in cases:
+            script = case["generator"]
+            with self.subTest(prompt=case["prompt"]):
+                self.assertIn("(scripts/{})".format(script), drawing)
+                command = [sys.executable, str(SKILL / "scripts" / script)]
+                spec = str(SKILL / "assets" / case["spec"])
+                checked = subprocess.run(command + ["--check", "--", spec], capture_output=True, timeout=30)
+                self.assertEqual(checked.returncode, 0, checked.stdout + checked.stderr)
+                with tempfile.TemporaryDirectory() as tmp:
+                    path = Path(tmp).resolve() / "figure.svg"
+                    options = case.get("options", []) + ["-o", str(path), "--", spec]
+                    drawn = subprocess.run(command + options, capture_output=True, timeout=30)
+                    self.assertEqual(drawn.returncode, 0, drawn.stdout + drawn.stderr)
+                    self.assertTrue(list(path.parent.glob("figure*.svg")))
+
 
 class GrammarTest(unittest.TestCase):
     def test_the_worked_example_passes(self):
@@ -111,8 +134,16 @@ class GrammarTest(unittest.TestCase):
         self.assertNotIn("G7", [rule for rule, _ in rules("flowchart TB\n" + "\n".join(block))])
 
     def test_the_version_matches(self):
-        self.assertEqual(diagram_check.GRAMMAR_VERSION, "3")
+        self.assertEqual(diagram_check.GRAMMAR_VERSION, "5")
         self.assertIn("Version %s." % diagram_check.GRAMMAR_VERSION, read_text(GRAMMAR))
+
+    def test_caption_rules_identify_chosen_examples_and_alternatives(self):
+        skill = read_text(SKILL / "SKILL.md")
+        caption = skill.split("### 5. Caption", 1)[1].split("## Changing the grammar", 1)[0]
+        for text in (caption, read_text(GRAMMAR).split("## 11. Captions and examples", 1)[1]):
+            self.assertIn("(예시)", text)
+            self.assertIn("(example)", text)
+        self.assertIn("Name the other way", caption)
 
 
 class CheckTest(unittest.TestCase):
@@ -375,7 +406,7 @@ class RenderedGeometryTest(unittest.TestCase):
     def test_orthogonal_paths_transforms_and_shapes(self):
         body = """
           <rect width="400" height="300"/>
-          <defs><marker id="tip"><path d="M0,0 L5,3 L0,6 Z"/></marker></defs>
+          <defs><marker id="tip" markerUnits="userSpaceOnUse"><path d="M0,0 L5,3 L0,6 Z"/></marker></defs>
           <rect x="5" y="80" width="40" height="40"/>
           <g transform="translate(130, 0)">
             <rect x="5" y="130" width="50" height="50"/>
@@ -389,6 +420,20 @@ class RenderedGeometryTest(unittest.TestCase):
         self.assertEqual(findings,[])
         self.assertEqual(edges,1)
         self.assertTrue(complete)
+
+    def test_scaled_markers_warn_without_invalidating_geometry(self):
+        for units in ('', ' markerUnits="strokeWidth"', ' markerUnits="userSpaceOnUse"'):
+            with self.subTest(units=units):
+                findings, _, edges, complete = self.check_svg(
+                    '<defs><marker id="tip"{}><path d="M0 0 L10 5 L0 10 Z"/></marker></defs>'
+                    '<line x2="80" stroke-width="3" marker-end="url(#tip)"/>'.format(units))
+                expected = [] if "userSpaceOnUse" in units else [("R5", "warn")]
+                self.assertEqual([(rule, level) for _, rule, level, _ in findings], expected)
+                self.assertTrue(complete)
+                self.assertEqual(edges, 1)
+        findings, _, _, _ = self.check_svg(
+            '<defs><marker id="unused"/></defs><line x2="80"/>')
+        self.assertEqual(findings, [])
 
     def test_curves_diagonals_and_disconnected_paths(self):
         for path in ("M0 5 C20 3 40 7 80 5", "M0 5 q20 20 40 0", "M0 0 A10 10 0 0 1 20 20",
