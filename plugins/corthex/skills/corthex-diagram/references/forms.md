@@ -15,6 +15,7 @@ A form borrows the arrangement of a familiar object. Position carries meaning: a
 - A node or link verified by a document rather than a command says "from a document" ("문서 기준"); an assumption says "assumed" ("추정"). Both get a gap mark. On a line, an unverified solid link is dotted and an unverified dashed link uses a dash-dot pattern; the legend names each combination actually used.
 - For the original three document forms use type sizes 20, 14, 12 and 11 px. For the 1600×900 context form, labels are 19–34 px with a 40 px title and 17 px role stickers. Keep the grammar's palettes; no logos or icons. Put the named role sticker on each actor and action step.
 - Every connector uses horizontal/vertical segments with square corners. Reroute or split if it crosses another connector, box or text; no background strokes or bridge gaps that hide a crossing.
+- Set `example: true` and a one-line `alternative` on a context system, capability, actor or exchange, a route station, a layer node, or a matrix item when it shows one of several viable ways. The generator marks its label with `(예시)` or `(example)` and names the other way in the caption below the drawing. A 1600×900 context figure has room for up to three example notes.
 
 ## 3. The forms
 
@@ -102,6 +103,7 @@ The script needs Python 3.8 or later, uses only the standard library, sends noth
 | T11 | error | A link segment crosses a text box |
 | T12 | warn | A state figure (a stack or matrix) has no verification date |
 | T13 | error | Diagonal, crossing or overlapping connector segments, or a link through an unrelated box; use separated routing or split |
+| T14 | warn | The example flag is a boolean, and a marked item and its one-line alternative go together |
 
 The width checks estimate glyph widths, with 5% tolerance, not a particular installed font. The host check looks for a small list of top-level domains so ordinary file names such as settings.json are not mistaken for hosts; this is not a complete secret scanner. A long identifier can resemble a token, and a qualified code name made of hexadecimal letters can resemble an IPv6 address. Do not exempt token-like or address-like values; display an unambiguous shorter name and keep the full name in the source beside the diagram. Review the actual contents, including any public names, before sharing. Lint cannot establish the truth, whether the form answers the question, whether the right detail was left out, or how an unfamiliar font renders.
 

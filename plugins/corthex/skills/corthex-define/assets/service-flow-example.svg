@@ -2,7 +2,7 @@
   <title id="title">Borrow a book</title>
   <desc id="desc">The customer requests a loan, staff review eligibility, and the library system issues a receipt or notifies refusal after a negative result or timeout.</desc>
   <defs>
-    <marker id="arrow" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+    <marker id="arrow" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="10" markerHeight="10" orient="auto" markerUnits="userSpaceOnUse">
       <path d="M 0 0 L 10 5 L 0 10 Z" fill="#868e96"/>
     </marker>
   </defs>

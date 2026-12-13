@@ -4,7 +4,7 @@ description: "Use when a reply, document, record, study page or pull request exp
 license: Apache-2.0
 metadata:
   author: kodonghui
-  version: "0.28.0"
+  version: "0.28.1"
 ---
 
 # Diagrams
@@ -32,15 +32,23 @@ When a reply or a document explains a flow, a structure, a comparison or a chang
 ### 1. Choose
 
 - Write the one sentence the reader should see in the diagram first. Pick the diagram type for it with [references/choose.md](references/choose.md).
-- When the reader asks how something works inside, such as a search index, a data structure or an algorithm, draw a concept figure by [references/concept.md](references/concept.md): SVG with every node in a fixed place, layer by layer and step by step. Mermaid places boxes by itself, so it cannot keep a node in one place across layers or steps.
-- When the reader asks who sends what to a system and who receives what, use the fixed **system context** form in [references/forms.md](references/forms.md): one system in the center, senders left, receivers right, aligned rows. Use the other forms for request routes, runtime layers and file writers/readers.
-- For a presentation showing relationships, use fixed-position SVG and a narrated sequence by [references/stepped.md](references/stepped.md) by default: one directed arrow and its participants dark at a time; all visible at the end. The slide uses these figures, not a freshly auto-laid-out graph on every beat.
-- When boxes appear, change or disappear as a system grows or a request travels, draw a stepped figure by [references/stepped.md](references/stepped.md). Keep every box in one position and explain one change in each step.
+- When the reader asks how something works inside, such as a search index, use [scripts/concept-figure.py](scripts/concept-figure.py) to generate a fixed-position SVG from the [concept spec](references/concept.md).
+- When the reader asks who sends what to a system and who receives what, generate the fixed **system context** form with [scripts/form-figure.py](scripts/form-figure.py). Use the same generator for request routes, runtime layers and file writers/readers.
+- For narration that focuses on existing system exchanges, generate fixed-position SVG with [scripts/form-figure.py](scripts/form-figure.py) and a context spec with `--steps` by default. That option is for the context form. Follow the [focus-frame rules](references/stepped.md#presentation-default-focus-one-existing-arrow) for other forms too.
+- When boxes appear, change or disappear as a system grows or a request travels, generate a stepped figure with [scripts/stepped-figure.py](scripts/stepped-figure.py). Keep every box in one position and explain one change in each step.
 - Before drawing, state in one line the form, what belongs in it and what is left out.
 - When one picture would hold more than about 15 boxes, plan a series: the whole map first, then one lane enlarged, then before and after.
 - Keep one example through a series: the same names, numbers and positions in every picture.
 
 ### 2. Draw by the grammar
+
+For a simple diagram, start with Mermaid as described in step 3. When the chosen figure calls for fixed-position SVG, always generate it with the matching script in `scripts/`. Write its JSON spec, run the generator with `--check`, then use that same generator to render the SVG. Write SVG by hand only if the generators do not support the required figure. Tell the user which feature is unsupported and why it is needed before writing the SVG by hand.
+
+| Reader's question | Generator | JSON input |
+| --- | --- | --- |
+| How does one turn or request travel as parts appear, change or disappear? | [stepped-figure.py](scripts/stepped-figure.py) | Fixed node positions, links and ordered steps with visibility changes and flows. See [stepped.md](references/stepped.md). |
+| Who exchanges what with a system? Where does a request go? What runs in each layer, or who writes and reads each item? | [form-figure.py](scripts/form-figure.py) | A `context`, `route`, `layers` or `matrix` spec with that form's actors and flows, stations and lines, layers and links, or writer/item/reader rows. See [forms.md](references/forms.md). |
+| How does a mechanism work inside, such as an index or a search over points? | [concept-figure.py](scripts/concept-figure.py) | A flat or stacked point layout with nodes and links, an optional query point and optional walk frames. See [concept.md](references/concept.md). |
 
 Follow [references/grammar.md](references/grammar.md):
 
@@ -60,14 +68,14 @@ Follow [references/grammar.md](references/grammar.md):
 ### 3. Fit the target
 
 - Mermaid first for simple diagrams, because GitHub, Notion and most editors draw its source `[default]`. Use an explicit `flowchart.curve: step` (or `linear` for aligned nodes) and check the actual target SVG; ELK can help, but neither config nor algorithm ensures clean paths. Check versions and settings in [references/targets.md](references/targets.md).
-- For the system context form, narrated pictures and any graph whose Mermaid render curves, slopes, crosses, covers labels or cannot show readable role stickers, use fixed-position SVG. Keep the source beside the result.
+- For the system context form, narrated pictures and any graph whose Mermaid render curves, slopes, crosses, covers labels or cannot show readable role stickers, generate fixed-position SVG with the matching script in step 2. Keep the JSON spec beside the result.
 - Keep the source in the repository next to the document it explains, and show the same code in every view.
 - Make an image only where the source cannot be drawn, or for a figure that must look the same everywhere; keep the source beside it.
 - Ask before sending a diagram to a service that draws it on a remote server, since the diagram then leaves the user's machine.
 
 ### 4. Check
 
-- For every command below, resolve the script relative to this SKILL.md and use absolute paths. Prefer a tool that takes an argument array, passing each path as its own argument without shell interpolation. If using a POSIX shell or PowerShell, put every path in single quotes and encode an embedded single quote as `'\''` (in PowerShell as `''`). Never paste a path into a command without this encoding; if unsure, stop rather than run it. Put options before `--`, which ends option parsing for positional paths.
+- For every generator and check command, resolve the script relative to this SKILL.md and use absolute paths. Prefer a tool that takes an argument array, passing each path as its own argument without shell interpolation. If using a POSIX shell or PowerShell, put every path in single quotes and encode an embedded single quote as `'\''` (in PowerShell as `''`). Never paste a path into a command without this encoding; if unsure, stop rather than run it. Put options before `--`, which ends option parsing for positional paths.
 - Run [scripts/diagram-check.py](scripts/diagram-check.py) on the file: `python3 '<absolute skill directory>/scripts/diagram-check.py' -- '<file>'`, on Windows `py -3`. It reads Mermaid source, Mermaid blocks in Markdown, rendered `.svg` files, and Mermaid standard input (`-`). Fix every error; fix each non-geometry warning or say why it stays.
 - After rendering **every** connector diagram (including every presentation frame), run `python3 '<absolute skill directory>/scripts/diagram-check.py' --require-check -- '<rendered.svg>'`. A source lint pass is not a render pass. The SVG lint checks exact connector coordinates against supported box bounds and estimated text bounds; see [references/targets.md](references/targets.md) for supported geometry and measuring actual text. "Not checked" is not a pass: for unsupported render geometry, inspect/measure it in the local browser or redraw as supported SVG.
 - For a concept figure, run [scripts/concept-figure.py](scripts/concept-figure.py) with `--check` on its spec the same way, then render every frame.
@@ -82,6 +90,7 @@ Follow [references/grammar.md](references/grammar.md):
 
 - Give each diagram a one-sentence caption that says what to notice, and, where it helps, one or two sentences that read it in words. The caption also serves a reader who cannot see the picture.
 - When a number in the diagram is made up for the explanation, say so in the caption.
+- When a step or box shows one of several viable ways, append `(예시)` in Korean or `(example)` in English to its visible title or label. Name the other way in one line of the step note or caption. Use `example: true` and `alternative` where the generator supports them.
 
 ## Changing the grammar
 

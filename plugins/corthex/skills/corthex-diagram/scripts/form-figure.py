@@ -131,9 +131,12 @@ def record(value, where, findings, required, optional=None):
 
 
 COMMON = {"id": identifier, "label": string, "sub": string, "kind": choice(*KINDS)}
+EXAMPLE_FIELDS = {"example": lambda v: True,
+                  "alternative": lambda v: isinstance(v, str) and
+                  all(not line or string(line) for line in v.strip().splitlines())}
 MARKS = {"key": boolean, "gap": boolean, "outside": boolean,
          "verified": choice("command", "document", "assumed"),
-         "actor_role": choice(*ROLES)}
+         "actor_role": choice(*ROLES), **EXAMPLE_FIELDS}
 EVIDENCE_FIELDS = {"label": string, "verified": MARKS["verified"], "gap": boolean}
 OBJECTS = array(lambda v: isinstance(v, dict), 1)
 
@@ -218,21 +221,21 @@ def schema(data, findings):
         return
     if form == "context":
         record(data["system"], "system", findings, {"label": string},
-               {"sub": string, "steps": array(lambda v: isinstance(v, dict))})
+               dict(EXAMPLE_FIELDS, sub=string, steps=array(lambda v: isinstance(v, dict))))
         steps = data["system"].get("steps", [])
         if isinstance(steps, list):
             for i, step in enumerate(steps):
                 record(step, "system.steps[{}]".format(i), findings,
-                       {"id": identifier, "label": string, "role": choice(*ROLES)})
+                       {"id": identifier, "label": string, "role": choice(*ROLES)}, EXAMPLE_FIELDS)
         for i, actor in enumerate(data["actors"]):
             record(actor, "actors[{}]".format(i), findings,
                    {"id": identifier, "label": string, "sub": string, "role": choice(*ROLES),
                     "side": choice("in", "out"), "row": lambda v: integer(v) and v > 0},
-                   {"verified": MARKS["verified"], "gap": boolean})
+                   dict(EXAMPLE_FIELDS, verified=MARKS["verified"], gap=boolean))
         for i, flow in enumerate(data["flows"]):
             record(flow, "flows[{}]".format(i), findings,
                    {"id": identifier, "actor": identifier, "direction": choice("in", "out"), "label": string},
-                   {"async": boolean, "step": identifier, "note": string,
+                   {**EXAMPLE_FIELDS, "async": boolean, "step": identifier, "note": string,
                     "verified": MARKS["verified"], "gap": boolean})
     elif form == "route":
         for i, node in enumerate(data["stations"]):
@@ -307,6 +310,25 @@ def nodes_of(data):
     if data["form"] == "layers":
         return data["nodes"]
     return [row["item"] for group in data["groups"] for row in group["rows"]]
+
+
+def example_items(data):
+    form = data["form"]
+    if form == "context":
+        system = data["system"]
+        yield "system", system
+        for name, items in (("system.steps", system.get("steps", [])), ("actors", data["actors"]),
+                            ("flows", data["flows"])):
+            for i, item in enumerate(items):
+                yield "{}[{}]".format(name, i), item
+    elif form in ("route", "layers"):
+        name = "stations" if form == "route" else "nodes"
+        for i, item in enumerate(data[name]):
+            yield "{}[{}]".format(name, i), item
+    else:
+        for i, group in enumerate(data["groups"]):
+            for j, row in enumerate(group["rows"]):
+                yield "groups[{}].rows[{}].item".format(i, j), row["item"]
 
 
 def semantics(data, findings):
@@ -439,6 +461,7 @@ class Figure:
         self.texts, self.segments = [], []
         self.node_bounds, self.annotation_bounds = [], []
         self.used_kinds, self.used_marks, self.used_lines = set(), set(), set()
+        self.example_notes = []
         self.text(title_x, title_y or 14+title_size, data["title"], title_size, "title", weight=700,
                   limit=width - title_x*2)
         if "asof" in data:
@@ -461,6 +484,30 @@ class Figure:
         self.labels.append('<text x="{}" y="{}" font-family="{}" font-size="{}" font-weight="{}" '
                            'fill="{}" text-anchor="{}">{}</text>'.format(
                                x, y, family, size, weight, fill, anchor, escape(value)))
+
+    def example_label(self, item):
+        label = item["label"]
+        suffix = " (예시)" if self.data.get("lang") == "ko" else " (example)"
+        if item.get("example") is True and not label.rstrip().endswith(suffix):
+            return label.rstrip() + suffix
+        return label
+
+    def add_example_notes(self):
+        prefix = "다른 방식" if self.data.get("lang") == "ko" else "Alternative"
+        for where, item in example_items(self.data):
+            alternative = item.get("alternative", "").strip()
+            if item.get("example") is True and len(alternative.splitlines()) == 1:
+                note = "{} ({}): {}".format(item["label"], prefix, alternative)
+                self.example_notes.append((where, note))
+        if self.data["form"] == "context":
+            if len(self.example_notes) > 3:
+                raise LayoutError("use up to three example notes per context figure; split the figure")
+            for i, (where, note) in enumerate(self.example_notes):
+                self.text(420, 783+i*23, note, 19, where+".alternative", limit=self.width-448)
+        else:
+            for where, note in self.example_notes:
+                self.text(28, self.height+12, note, 12, where+".alternative", limit=self.width-56)
+                self.height += 26
 
     def rect(self, x, y, w, h, fill, stroke, sw=1.5, dash="", rx=0, background=False, decoration=False):
         target = self.behind if background else self.boxes
@@ -507,7 +554,7 @@ class Figure:
         pad = 7 if node.get("outside") else 2
         self.node_bounds.append(((x-pad, y-pad, x+w+pad, y+h+pad), where))
         self.shape(x, y, w, h, kind, node.get("key", False), missing)
-        lines = [(node["label"], 14, False, 700), (node["sub"], 11, True, 400)]
+        lines = [(self.example_label(node), 14, False, 700), (node["sub"], 11, True, 400)]
         if number is not None:
             lines.insert(0, (str(number), 12, False, 700))
         if self.data["form"] == "layers":
@@ -550,6 +597,7 @@ class Figure:
 
     def line(self, points, kind, where, arrow=False, missing=False, legend=False, asynchronous=False):
         stroke, sw, dash = LINES[kind]
+        marker, head = "", ""
         if asynchronous:
             dash = "10 7"
         if missing:
@@ -558,12 +606,25 @@ class Figure:
             self.used_lines.add((kind, missing))
             segments = [(a, b, where, sw) for a, b in zip(points, points[1:]) if a != b]
             self.segments.extend(segments)
+            if arrow and segments:
+                (x0, y0), (x, y), _, _ = segments[-1]
+                dx, dy = x-x0, y-y0
+                length = math.hypot(dx, dy)
+                inset = min(5, length/2)
+                # End the shaft midway under the head. Fit short heads to
+                # the final leg so they clear the preceding bend.
+                points = [segments[0][0]] + [segment[1] for segment in segments[:-1]]
+                points.append((x-inset*dx/length, y-inset*dy/length))
+                if length >= 10:
+                    marker = ' marker-end="url(#arrow-{})"'.format(kind)
+                else:
+                    head = ('<polygon points="{},{} {},{} {},{}" fill="{}" data-diagram-decoration="true"/>'
+                            .format(x, y, x0-dy/2, y0+dx/2, x0+dy/2, y0-dx/2, stroke))
         coords = " ".join("{},{}".format(x, y) for x, y in points)
         self.lines.append('<polyline points="{}" fill="none" stroke="{}" stroke-width="{}" '
                           'stroke-dasharray="{}" stroke-linejoin="miter"{}{} />'.format(
-                              coords, stroke, sw, dash or "none",
-                              ' marker-end="url(#arrow-{})"'.format(kind) if arrow and not legend else "",
-                              ' data-diagram-decoration="true"' if legend else ' data-diagram-edge="true"'))
+                              coords, stroke, sw, dash or "none", marker,
+                              ' data-diagram-decoration="true"' if legend else ' data-diagram-edge="true"')+head)
 
     def annotation(self, points, value, where):
         """Prefer a label beside a segment, never covering the segment itself."""
@@ -626,8 +687,8 @@ class Figure:
         self.height = y+24+math.ceil(len(entries)/columns)*32+16
 
     def svg(self):
-        defs = "".join('<marker id="arrow-{}" viewBox="0 0 10 10" refX="9" refY="5" '
-                       'markerWidth="5" markerHeight="5" orient="auto" markerUnits="strokeWidth">'
+        defs = "".join('<marker id="arrow-{}" viewBox="0 0 10 10" refX="5" refY="5" '
+                       'markerWidth="10" markerHeight="10" orient="auto" markerUnits="userSpaceOnUse">'
                        '<path d="M0 0 L10 5 L0 10 Z" fill="{}"/></marker>'.format(k, LINES[k][0])
                        for k in LINES if any(line == k for line, _ in self.used_lines))
         return ('<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}" '
@@ -635,7 +696,8 @@ class Figure:
                 '<desc id="desc">{caption}</desc><defs>{defs}</defs>'
                 '<rect width="{w}" height="{h}" fill="{background}" data-diagram-decoration="true"/>{body}</svg>\n').format(
                     w=self.width, h=self.height, title=escape(self.data["title"]),
-                    caption=escape(self.data["caption"]), defs=defs,
+                    caption=escape(" ".join([self.data["caption"], *(note for _, note in self.example_notes)])),
+                    defs=defs,
                     background=self.background,
                     body="".join(self.behind+self.lines+self.boxes+self.labels))
 
@@ -884,6 +946,7 @@ def route(data):
     for points, line, where in paths:
         fig.annotation(points, line.get("label", ""), where+".label")
     fig.legend(148+len(branches)*214+110)
+    fig.add_example_notes()
     return fig
 
 
@@ -964,6 +1027,7 @@ def layers(data):
             fig.text(28, y, "{}  {}".format(link["n"], link["note"]), 12, "notes[{}]".format(i), limit=width-56)
             y += 23
     fig.legend(y+22)
+    fig.add_example_notes()
     return fig
 
 
@@ -1028,6 +1092,7 @@ def matrix(data):
             y += h+12
         y += 10
     fig.legend(y+20)
+    fig.add_example_notes()
     return fig
 
 
@@ -1063,7 +1128,7 @@ def context(data, focus=None):
     fig.rect(system_x, 184, 400, 566, WHITE, INK, 4, rx=16)
     fig.node_bounds.append(((system_x,184,system_r,750),"system"))
     sticker(system_r-112, 200, "system", True, "system.role")
-    fig.text(800, 272, system["label"], 34, "system.label", "middle", weight=700, limit=356)
+    fig.text(800, 272, fig.example_label(system), 34, "system.label", "middle", weight=700, limit=356)
     fig.text(800, 303, system.get("sub", ""), 20, "system.sub", "middle", limit=356, fill=muted)
     steps = system.get("steps", [])
     for i, step in enumerate(steps):
@@ -1072,7 +1137,7 @@ def context(data, focus=None):
         fig.rect(625, y, 350, 72, "#faf9f6" if hot else "#f6f6f6", INK if hot else quiet,
                  2.5 if hot else 1, rx=8)
         sticker(852, y+20, step["role"], hot, "system.steps[{}].role".format(i), w=108)
-        fig.text(644, y+44, step["label"], 24, "system.steps[{}].label".format(i),
+        fig.text(644, y+44, fig.example_label(step), 24, "system.steps[{}].label".format(i),
                  weight=700, limit=198, fill=INK if hot else muted)
 
     for i, actor in enumerate(data["actors"]):
@@ -1088,7 +1153,7 @@ def context(data, focus=None):
         fig.rect(x+4, y+12, 7, 116, ROLES[role][2] if hot else "#c9cace", "none", rx=2, decoration=True)
         fig.node_bounds.append(((x,y,x+300,y+140),where))
         sticker(x+187, y+10, role, hot, where+".role", w=101)
-        fig.text(x+22, y+77, actor["label"], 27, where+".label", weight=700, limit=258,
+        fig.text(x+22, y+77, fig.example_label(actor), 27, where+".label", weight=700, limit=258,
                  fill=INK if hot else muted)
         fig.text(x+22, y+108, actor["sub"], 19, where+".sub", limit=258, fill=muted)
 
@@ -1109,7 +1174,7 @@ def context(data, focus=None):
         where = "flows[{}]".format(i)
         fig.line([(a,y),(b,y)], "focus" if hot else "quiet", where, arrow=True,
                  missing=gap(flow), asynchronous=flow.get("async", False))
-        fig.text((lo+hi)/2, y-12, flow["label"], 22, where+".label", "middle",
+        fig.text((lo+hi)/2, y-12, fig.example_label(flow), 22, where+".label", "middle",
                  weight=700 if hot else 500, limit=hi-lo-18, fill=INK if hot else muted)
 
     if any(f.get("async") for f in flows):
@@ -1120,6 +1185,7 @@ def context(data, focus=None):
     note = data.get("summary", "") if all_on else focus.get("note", "")
     if note:
         fig.text(800, 858, note, 24, "summary", "middle", weight=700, limit=1440)
+    fig.add_example_notes()
     return fig
 
 
@@ -1132,6 +1198,13 @@ def evaluate(data):
     semantics(data, findings)
     if any(level == "error" for _, level, _ in findings):
         return findings, None
+    for where, item in example_items(data):
+        if "example" in item and type(item["example"]) is not bool:
+            error(findings, "T14", where, "use a boolean example flag", "warn")
+        elif item.get("example") is True and len(item.get("alternative", "").strip().splitlines()) != 1:
+            error(findings, "T14", where, "give the example a one-line alternative", "warn")
+        elif "alternative" in item and item.get("example") is not True:
+            error(findings, "T14", where, "set example to true to show the alternative", "warn")
     try:
         fig = {"route": route, "layers": layers, "matrix": matrix, "context": context}[data["form"]](data)
     except LayoutError as exc:

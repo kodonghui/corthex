@@ -23,7 +23,7 @@ import re
 import sys
 import xml.etree.ElementTree as ET
 
-GRAMMAR_VERSION = "3"
+GRAMMAR_VERSION = "5"
 ORTHOGONAL_CURVES = {"linear", "step", "stepBefore", "stepAfter"}
 
 KINDS = {  # box kind -> Mermaid shapes that draw it
@@ -719,6 +719,8 @@ def svg_check(source):
         if r-x > EPS and bottom-y > EPS:
             bounds.append(((x,y,r,bottom), "{} {}".format(tag, element_no), is_text))
 
+    used_markers = set()
+
     def walk(el, tr, font, anchor, in_node=False, top=False):
         nonlocal complete, count
         tag = el.tag.split("}")[-1]
@@ -733,6 +735,11 @@ def svg_check(source):
                    (s.split(":", 1) for s in el.get("style", "").split(";") if ":" in s))
         if css.get("display", el.get("display")) == "none" or css.get("visibility", el.get("visibility")) == "hidden":
             return
+        for attr in ("marker", "marker-start", "marker-mid", "marker-end"):
+            value = css.get(attr, el.get(attr, ""))
+            match = re.fullmatch(r"""url\(\s*(['"]?)#([^'")\s]+)\1\s*\)""", value.strip())
+            if match:
+                used_markers.add(match.group(2))
         try:
             if "transform" in css:
                 raise ValueError
@@ -858,6 +865,11 @@ def svg_check(source):
                 if segments_cross(a,b,c,d) or touch:
                     finding("R4","error","connector {} crosses or overlaps connector {}".format(no,other))
             checked_segments.append((a,b,no,index,terminals))
+    markers = (el for el in root.iter() if el.tag.split("}")[-1] == "marker")
+    for number, marker in enumerate(markers, 1):
+        if marker.get("id") in used_markers and marker.get("markerUnits", "strokeWidth") == "strokeWidth":
+            finding("R5", "warn", 'marker {} scales with stroke width; use markerUnits="userSpaceOnUse" '
+                    'for fixed-size arrowheads'.format(number))
     if not edges and not any(rule == "R2" for _, rule, _, _ in out):
         complete = False
         finding("R1","warn","no connectors were checked")

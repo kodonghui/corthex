@@ -90,6 +90,19 @@ def window(value):
     return isinstance(value, list) and len(value) == 2 and all(type(v) is int for v in value)
 
 
+EXAMPLE_FIELDS = {"example": lambda v: True, "alternative": string}
+
+
+def check_example(value, where, out):
+    alternative = value.get("alternative", "")
+    if "example" in value and type(value["example"]) is not bool:
+        finding(out, "S20", where, "use a boolean example flag", "warn")
+    elif value.get("example") is True and len(alternative.strip().splitlines()) != 1:
+        finding(out, "S20", where, "give the example a one-line alternative", "warn")
+    elif "alternative" in value and value.get("example") is not True:
+        finding(out, "S20", where, "set example to true to show the alternative", "warn")
+
+
 def record(value, where, out, required, optional=None):
     optional = optional or {}
     if not obj(value):
@@ -119,9 +132,11 @@ def structure(data, out):
         if label not in WORDS["en"]:
             finding(out, "S1", "labels.field[{}]".format(i), "unknown label override; ignored", "warn")
     for i, node in enumerate(data["nodes"]):
-        record(node, "nodes[{}]".format(i), out, {"id": name, "label": name, "kind": name,
-                                                "x": lambda v: True, "y": lambda v: True},
-               {"sub": string, "actor_role": lambda v: isinstance(v, str) and v in ROLES})
+        where = "nodes[{}]".format(i)
+        record(node, where, out, {"id": name, "label": name, "kind": name,
+                                 "x": lambda v: True, "y": lambda v: True},
+               dict(EXAMPLE_FIELDS, sub=string, actor_role=lambda v: isinstance(v, str) and v in ROLES))
+        check_example(node, where, out)
     for i, link in enumerate(data.get("links", [])):
         record(link, "links[{}]".format(i), out, {"id": name, "from": name, "to": name},
                {"label": string, "dash": lambda v: type(v) is bool, "steps": window})
@@ -132,9 +147,10 @@ def structure(data, out):
     for i, step in enumerate(data["steps"]):
         where = "step {}".format(i+1)
         record(step, where, out, {}, dict(
-            {k: array(name) for k in VISIBILITY + MARKS},
+            dict(EXAMPLE_FIELDS, **{k: array(name) for k in VISIBILITY + MARKS}),
             title=string, kind=string, note=string, flows=array(obj),
             tags=mapping(string), metrics=mapping(lambda v: string(v) or number(v)), changes=array(string)))
+        check_example(step, where, out)
         for j, flow in enumerate(step.get("flows", [])):
             place = "{}.flows[{}]".format(where, j)
             record(flow, place, out, {"via": array(name)},
@@ -349,7 +365,7 @@ def connection_axis(a, b):
     return 0 if abs(u-x) >= abs(v-y) else 1
 
 
-def connection(a, b, shift=0, a_kind="proc", b_kind="proc", a_port=0, b_port=0):
+def connection(a, b, shift=0, a_kind="proc", b_kind="proc", a_port=0, b_port=0, align=False):
     """Fixed horizontal/vertical track between two separate outline ports."""
     ax = connection_axis(a,b)
     k = 1-ax
@@ -375,6 +391,16 @@ def connection(a, b, shift=0, a_kind="proc", b_kind="proc", a_port=0, b_port=0):
     p, q = port(a,a_kind,direction,a_port+shift,2), port(b,b_kind,-direction,b_port+shift,4)
     if p[k] == q[k]:
         return [p,q]
+    if align and ax == 0 and abs(p[1]-q[1]) <= 10:
+        # A shared row removes a small jog without moving either box.
+        row = (p[1]+q[1])/2
+        margins = [(box[3]-box[1])/3 if kind in ("decide", "term") else 5
+                   for box, kind in ((a, a_kind), (b, b_kind))]
+        if all(box[1]+margin <= row <= box[3]-margin for box, margin in zip((a, b), margins)):
+            start = port(a, a_kind, direction, row-center(a)[1], 2)
+            end = port(b, b_kind, -direction, row-center(b)[1], 4)
+            if (end[0]-start[0])*direction > 0:
+                return [(start[0], row), (end[0], row)]
     # Separate the turns of parallel exchanges; do not share a riser.
     bend = (p[ax]+q[ax])/2-direction*(1 if q[k]>p[k] else -1)*shift
     u,v = list(p),list(q)
@@ -429,7 +455,8 @@ class Model:
         top = max((b[3] for _, b in self.chips), default=0)+36
         sizes = {}
         for nid, node in self.nodes.items():
-            w = max(90, text_width(node["label"], 14)*1.05+28, text_width(node.get("sub", ""), 12)*1.05+24)
+            w = max(90, text_width(self.example_label(node, "label"), 14)*1.05+28,
+                    text_width(node.get("sub", ""), 12)*1.05+24)
             h = 54 if node.get("sub") else 42
             if node["kind"] == "decide":
                 w, h = w*1.6, h+30
@@ -478,6 +505,28 @@ class Model:
         self.columns = [self.column_layout(i) for i in range(len(self.steps))]
         self.height = math.ceil(max(self.sh+30, max((b[3]+14 for _, b in self.legend), default=0),
                                     max(c[-1] for c in self.columns)))
+        self.obstacles = [self.frame_obstacles(i) for i in range(len(self.steps))]
+        self.routes = self.plan_routes()
+
+    def example_label(self, item, field):
+        label = item.get(field, "").rstrip()
+        suffix = " (예시)" if self.ko else " (example)"
+        if label and item.get("example") is True and not label.endswith(suffix):
+            return label + suffix
+        return item.get(field, "")
+
+    def step_notes(self, i):
+        step = self.steps[i]
+        notes = [step["note"]] if step.get("note") else []
+        prefix = "다른 방식" if self.ko else "Alternative"
+        if step.get("example") is True and step.get("alternative", "").strip():
+            notes.append("{}: {}".format(prefix, step["alternative"].strip()))
+        state = self.states[i]
+        for nid, node in self.nodes.items():
+            if (nid in state["vis"] | state["removed"] and node.get("example") is True
+                    and node.get("alternative", "").strip()):
+                notes.append("{} ({}): {}".format(node["label"], prefix, node["alternative"].strip()))
+        return notes
 
     def legend_layout(self):
         kinds, lines, marks = set(), set(), set()
@@ -505,8 +554,8 @@ class Model:
         width = max(1, self.cw-36)
         count = max(1, int(width//24))
         progress_rows = math.ceil(len(self.steps)/count)
-        title = wrap(step.get("title", ""), 16, width)
-        note = wrap(step.get("note", ""), 13, width)
+        title = wrap(self.example_label(step, "title"), 16, width)
+        note = [line for paragraph in self.step_notes(i) for line in wrap(paragraph, 13, width)]
         changes = [(c[0], wrap(c[2:], 13, max(1, width-23))) for c in step.get("changes", [])]
         base = 16+progress_rows*24+38
         height = base+22*max(1, len(title))+12+19*max(1, len(note))+24+sum(19*max(1, len(ls))+4 for _, ls in changes)+40
@@ -539,36 +588,83 @@ class Model:
         return [(x-10, y-10, x+10, y+10) for nid in drawn
                 for x, y, _, _ in node_badges(self, i, nid)]
 
-    def frame_geometry(self, i):
+    def frame_obstacles(self, i):
         state = self.states[i]
-        drawn = state["vis"] | state["removed"]
-        occupied = [self.box[n] for n in drawn]
-        occupied += self.badge_boxes(i)
+        occupied = self.badge_boxes(i)
         occupied += [b for _, b in self.chips]
         for z in state["zones"]:
             zone = self.data["zones"][z]
             occupied.append(self.zone_label_box(zone, i))
         occupied += list(self.tag_boxes(i).values())
+        return occupied
+
+    def link_points(self, link, offset=0, align=False):
+        source, target = self.links[link]["from"], self.links[link]["to"]
+        return connection(self.box[source], self.box[target], offset,
+                          self.nodes[source]["kind"], self.nodes[target]["kind"],
+                          self.ports[source,link], self.ports[target,link], align=align)
+
+    def frame_routes(self, i):
+        state = self.states[i]
         routes = []
         moves = state["moves"]
         counts = Counter(m[2] for m in moves)
         seen = defaultdict(int)
+
+        def add_route(a, b, link, kind, label, number, offset=0):
+            # Use the declared orientation to assign ports, even for a
+            # reverse move. Keep separate ports for parallel flows.
+            points = self.link_points(link, offset)
+            if a != self.links[link]["from"]:
+                points = points[::-1]
+            routes.append((a, b, points, kind, label, number, link))
+
         for j, (a, b, link, kind, label) in enumerate(moves):
             offset = (seen[link]-(counts[link]-1)/2)*14
             seen[link] += 1
-            # Parallel flows share the original route orientation for port
-            # assignment even if one goes in the reverse direction.
-            source,target = self.links[link]["from"],self.links[link]["to"]
-            points = connection(self.box[source], self.box[target], offset,
-                                self.nodes[source]["kind"], self.nodes[target]["kind"],
-                                self.ports[source,link], self.ports[target,link])
-            routes.append((a,b,points if a==source else points[::-1],kind,label,j+1))
+            add_route(a, b, link, kind, label, j+1, offset)
         for j in sorted(state["links"]-set(counts)):
             ln = self.links[j]
-            a, b = ln["from"], ln["to"]
-            points = connection(self.box[a], self.box[b], 0, self.nodes[a]["kind"], self.nodes[b]["kind"],
-                                self.ports[a,j], self.ports[b,j])
-            routes.append((a,b,points,"dashed" if ln.get("dash") else "inactive",ln.get("label",""),0))
+            add_route(ln["from"], ln["to"], j, "dashed" if ln.get("dash") else "inactive", ln.get("label",""), 0)
+        return routes
+
+    def plan_routes(self):
+        frames = [self.frame_routes(i) for i in range(len(self.steps))]
+        locations = defaultdict(list)
+        for i, routes in enumerate(frames):
+            for j, route in enumerate(routes):
+                locations[route[-1]].append((i, j))
+
+        for link, uses in locations.items():
+            # Leave parallel flows on their allocated tracks. A link that
+            # does straighten must use the same row in all of its frames.
+            if len({i for i, _ in uses}) != len(uses):
+                continue
+            straight = self.link_points(link, align=True)
+            if len(straight) != 2 or straight == self.link_points(link):
+                continue
+            p, q = straight
+            source, target = self.links[link]["from"], self.links[link]["to"]
+            # Reserve room for both arrows' heads when tracks approach.
+            corridor = (min(p[0], q[0]), p[1]-5, max(p[0], q[0]), p[1]+5)
+            if any(crosses(p, q, box, 5) for i, _ in uses for box in self.obstacles[i]):
+                continue
+            if any(crosses(p, q, self.box[n], 5) for i, _ in uses
+                   for n in (self.states[i]["vis"] | self.states[i]["removed"])-{source, target}):
+                continue
+            if any(crosses(r, s, corridor, 5) for i, j in uses
+                   for k, route in enumerate(frames[i]) if k != j for r, s in track_segments(route[2])):
+                continue
+            for i, j in uses:
+                a, b, _, kind, label, number, _ = frames[i][j]
+                points = straight if a == source else straight[::-1]
+                frames[i][j] = (a, b, points, kind, label, number, link)
+        return [[route[:-1] for route in frame] for frame in frames]
+
+    def frame_geometry(self, i):
+        state = self.states[i]
+        routes = self.routes[i]
+        occupied = [self.box[n] for n in state["vis"] | state["removed"]] + self.obstacles[i]
         segments = [(a,b,p,q) for a,b,pts,_,_,_ in routes for p,q in track_segments(pts)]
         pills = []
         for a,b,points,kind,label,num in routes:
@@ -621,7 +717,7 @@ def lint_model(model, out):
     previous = None
     for i, (st, state) in enumerate(zip(steps, resolved)):
         where = "step {}".format(i+1)
-        note, title = st.get("note", ""), st.get("title", "")
+        note, title = st.get("note", ""), model.example_label(st, "title")
         if not note.strip() or len(note) > LIMIT["note"]:
             finding(out, "S7", where, "give a reason of 1 to 220 characters", "warn")
         if not title.strip() or "\n" in title or "\r" in title or text_width(title, 16) > model.cw-36:
@@ -825,7 +921,8 @@ def draw_node(root, m, i, nid):
     drop = 3 if kind == "store" else 0
     role = node.get("actor_role")
     lift = 11 if role else 0
-    text(group, cx, cy+(5 if not node.get("sub") else -3)+drop-lift, node["label"], 14, 600, "middle", MUTED if faded else INK)
+    text(group, cx, cy+(5 if not node.get("sub") else -3)+drop-lift, m.example_label(node, "label"),
+         14, 600, "middle", MUTED if faded else INK)
     if node.get("sub"):
         text(group, cx, cy+16+drop-lift, node["sub"], 12, anchor="middle", fill=MUTED)
     if role:
@@ -910,11 +1007,11 @@ def svg_root(width, height, title, caption, **extra):
 
 
 def frame(m, i, **extra):
-    step, state = m.steps[i], m.states[i]
+    state = m.states[i]
     root = svg_root(m.sw+m.cw, m.height, "{} — {} {}: {}".format(
-        m.data.get("title", ""), m.words["step"], i+1, step.get("title", "")),
-        " ".join((m.data.get("caption", ""), step.get("note", ""))), **extra)
-    rect(root, (0, 0, m.sw+m.cw, m.height), WHITE, BORDER)
+        m.data.get("title", ""), m.words["step"], i+1, m.example_label(m.steps[i], "title")),
+        " ".join([m.data.get("caption", ""), *m.step_notes(i)]), **extra)
+    rect(root, (0, 0, m.sw+m.cw, m.height), WHITE, BORDER).set("data-diagram-decoration", "true")
     for z in state["zones"]:
         zone = m.data["zones"][z]
         box = m.zone_box(zone, i)

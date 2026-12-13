@@ -1,6 +1,6 @@
 # Concept figures
 
-A concept figure shows how something works inside: a search index, a data structure, an algorithm. In these pictures a node's position means something. The reader remembers where a node sits and follows it from layer to layer and from step to step. Mermaid places boxes by itself and moves them when anything changes, so it cannot keep a node in one place. Draw a concept figure as SVG with fixed positions, using `scripts/concept-figure.py` where it fits.
+A concept figure shows how something works inside: a search index, a data structure, an algorithm. In these pictures a node's position means something. The reader remembers where a node sits and follows it from layer to layer and from step to step. Generate fixed-position SVG with [concept-figure.py](../scripts/concept-figure.py) for the supported layouts.
 
 Use the flowchart grammar in [grammar.md](grammar.md) for pipelines and the flow of data, and a concept figure for the mechanism inside one box.
 
@@ -13,7 +13,7 @@ Separate plotted geometry from schematic connectors. A measured point-to-point d
 | How is it built, layer by layer? An HNSW index, a skip list, a cache hierarchy | Stacked layers. Each node keeps one place on every layer | The script, `view: stack` |
 | What is near what? Vectors, nearest neighbours, clusters | One flat plane of points, with the question as a point | The script, `view: flat` |
 | How does a walk go? A search, a graph expansion by hops, a traversal | A series of frames on the same picture, one per step | The script's `frames` |
-| What does it hold? An array, table rows with pointers, a tree of pages | Boxes drawn by hand | Section 6 |
+| What does it hold? An array, table rows with pointers, a tree of pages | A fixed schematic outside the point layouts | Section 6 |
 | How much, and how does it change? | A chart drawn from the data | Not a concept figure |
 
 For a system explanation in which boxes appear, change or disappear across steps, use a [stepped figure](stepped.md).
@@ -72,6 +72,7 @@ A frame holds:
 | --- | --- |
 | `title` | One line for the step column |
 | `note` | The step's reason, shown only while the step is current |
+| `example`, `alternative` | Set `example: true` when the frame shows one of several viable ways. The generator adds `(예시)` or `(example)` to the frame title and puts the one-line `alternative` in its current step note. |
 | `layer` | The layer the step happens on, drawn large |
 | `current`, `candidates`, `visited`, `dropped`, `result` | Node states on that layer |
 | `path` | Moves along links: `[["M", "J"], ["J", "N"]]` |
@@ -116,6 +117,7 @@ The legend shows only what the picture uses. The picture is a white card with fi
 | F10 | warn | More than about 20 nodes on a layer, or more than 8 frames |
 | F11 | error | `descend` from the lowest layer, or to a node that is not on the layer below |
 | F12 | warn | The list is not nearest first |
+| F13 | warn | The example flag is a boolean, and a marked frame and its one-line alternative go together |
 
 It does not check that the algorithm is right, that a label stays clear of every line, or that the picture tells the truth about the source.
 
@@ -135,4 +137,4 @@ It does not check that the algorithm is right, that a label stays clear of every
 
 ## 6. Other concept figures
 
-For a structure the script does not draw, such as an array, table rows with pointers or a tree of pages, write SVG by hand by the same rules: fixed positions, one example through the series, a white card with fixed colours, text of at least 12 px, a legend for every colour and a step column for a walk. Then render it and look at it, as in section 5.
+For a structure the script does not draw, such as an array, table rows with pointers or a tree of pages, follow the exception in [the drawing step](../SKILL.md#2-draw-by-the-grammar). First tell the user which layout the generator cannot draw and why the figure needs it. If drawing by hand, keep fixed positions, one example through the series, a white card with fixed colours, text of at least 12 px, a legend for every colour and a step column for a walk. Then render and inspect it as in section 5.

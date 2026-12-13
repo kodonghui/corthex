@@ -1,6 +1,6 @@
 # Visual grammar
 
-Version 3. Straight and right-angle connectors, role stickers, aligned system context maps and narration focus frames are required by the 2026-12-09 diagram readability decision. Version 2 introduced forms, evidence levels (`verified`) and an outside boundary mark. The kind and data-flow colours from versions 1–2 stay. `scripts/diagram-check.py` checks source routing settings and rendered SVG geometry; `scripts/form-figure.py` checks form specs.
+Version 5. Mark a chosen way as an example so a reader can see that other ways exist. Version 4 fixed SVG arrowhead sizes and aligned tips with connector endpoints. Version 3 introduced straight and right-angle connectors, role stickers, aligned system context maps and narration focus frames. Version 2 introduced forms, evidence levels (`verified`) and an outside boundary mark. The kind and data-flow colours from versions 1–2 stay. `scripts/diagram-check.py` checks source routing settings and rendered SVG geometry. `scripts/form-figure.py` checks form specs.
 
 A diagram in this grammar answers three questions at a glance: **what each box is** (shape), **who acts** (role sticker) and **what each arrow does to data** (direction, line style and label).
 
@@ -53,6 +53,7 @@ The four lines follow CRUD, the four things a program does to stored data (creat
 
 - Horizontal/vertical segments only. A one-segment straight arrow is preferred; turn at a square 90° corner only when necessary. Never draw a curved arrow, diagonal segment, rounded bend, jump, or painted-over crossing. Curves of box silhouettes, arrowhead triangles and actual plotted data geometry are not connectors.
 - Leave air between boxes and tracks. Terminate a connector at its own box boundary, with the arrowhead pointing at the recipient. It cannot pass through any box, text or other connector; collinear shared tracks and crossings at bends also fail. An explicitly drawn branch/junction may share endpoints, not a track. A group boundary can be crossed when that is the meaning of the link, but its label is an obstacle.
+- In fixed SVG, set `markerUnits="userSpaceOnUse"` and size arrowheads to about 10–11 px in the SVG coordinate system. Use `refX` and `refY` to align the tip with the receiving outline or just outside it. For a 10 px head with its tip at (10, 5), set `refX="10" refY="5"` if the shaft reaches the tip. For a thick shaft, set `refX="5" refY="5"` and end the shaft 5 px early so it stays inside the triangle and the tip still reaches its port. Use a smaller head when space is tight. An explicit triangle also works. The SVG lint warns (R5) when a referenced marker omits `markerUnits` or uses `strokeWidth`.
 - Search for a layout with no crossings: align rows, swap siblings, reserve separate ports/tracks, widen the gap. If this still fails, split into an overview and details with the same names. Do not improve one edge by making the reader trace three others.
 - A label names the actual data or message, such as "대여 신청", "반납 기록", "점검 결과". Use a short noun phrase in the reader's language; in Korean prefer ordinary Korean wording and standard technical terms over literal translations, sentences or vague labels such as "데이터 처리". Place it centered over its own horizontal segment, above the line with a visible gap and enough width. Reserve a horizontal run for each text label on an orthogonal route. For a purely vertical, numbered layer crossing, the small number sits beside the middle of the line and its description below the figure.
 - For a two-way exchange, use separate parallel, single-headed arrows with distinct labels. Keep the usual/focal direction on the upper track and the return below, with enough separation for the lower label above its own line. Never combine two meanings into a double-headed arrow.
@@ -203,3 +204,8 @@ These come from the same retrospective and stay open until a real diagram answer
 ## 10. Forms
 
 A form uses the positions of a familiar arrangement to answer a question that a free layout cannot show as clearly. Route maps follow a request, layer stacks show what runs on what, and write-read matrices show who writes and reads each file or store. See [forms.md](forms.md) for their budgets, JSON specs and checks.
+
+## 11. Captions and examples
+
+- Give a caption that says what to notice. Identify numbers invented for the explanation.
+- If a step or box illustrates one viable way among several, append `(예시)` in Korean or `(example)` in English to its visible title or label. Use one line of the step note or caption to name the alternative. A memory-writing step can be labelled “Save with a tool call (example)” and its note can say “A background task can summarize and save the exchange after the reply.”

@@ -12,7 +12,7 @@ When narration explains an existing system or flow, do not introduce boxes one a
 - For a two-way exchange, focus each of the parallel arrows separately. Use the narration order, not the row order; never create a curved transition or move any node or label.
 - The last beat is the complete map: all actors, capabilities, arrows and labels dark/readable, with a short content summary if it helps the story. No operation instructions or production notes on the picture.
 - For the context form this is built in: check [context-umbrella.json](../assets/context-umbrella.json), then `form-figure.py --steps -o '<out.svg>' -- '<spec.json>'`. Each numbered SVG is a narration beat and the last one is the complete map. Use the normal fixed SVG from that same spec for a static view.
-- For another fixed diagram, make the same focus states from one SVG layout, using separate groups for each edge+label and card; render every state as a still. If using HTML for presenter-controlled reveals, keep that geometry and change only emphasis. The slide/deck and motion rules are in `corthex-uxui`.
+- For another fixed diagram, generate the base SVG with the matching script in [the drawing step](../SKILL.md#2-draw-by-the-grammar). Use its geometry for the focus states, with separate groups for each arrow and label pair and each card. If the generator cannot produce the required focus frames, follow the drawing step's exception before handwriting or editing SVG. Render every state as a still. If using HTML for presenter-controlled reveals, keep that geometry and change only emphasis. The slide/deck and motion rules are in `corthex-uxui`.
 
 The remaining sections describe **structural changes** (a box or connection genuinely appears, changes or is removed), not the default focus sequence for a presentation.
 
@@ -20,11 +20,15 @@ The remaining sections describe **structural changes** (a box or connection genu
 
 One step changes one thing and says why. Introduce zero or one new box by default, never more than three without a reason. Show the problem before the solution; finish with a recap that connects the choices to the original question. Use at most twelve steps; split a longer series into two.
 
+Set `example: true` and a short `alternative` on a step or node that shows one of several viable ways. The generator adds `(예시)` or `(example)` to its visible title or label and writes the alternative in the step column whenever the example is shown.
+
 This is guidance, not a universal learning threshold. The segmenting effect (A Meta-analysis of the Segmenting Effect), signalling (To See or not to See), and spatial contiguity (Spatial Contiguity and Spatial Split-Attention Effects in Multimedia Learning Environments) motivate short steps, explicit changes and the nearby step column. Animation alone is not a guarantee of learning.
 
 ## 3. What stays and what changes
 
 Keep positions and box sizes fixed throughout; blank space is intentional. A box that has not appeared is not drawn. A removed box appears as an outline with a minus mark for one step only, at its original position. A plus marks an added box, a tilde a changed box. The first step establishes the baseline, without plus marks. Name the changes in the step column too, including added or removed links.
+
+Give boxes on one row the same `y` coordinate, even if their heights differ. The generator also aligns nearby horizontal ports when the straight track clears other boxes, annotations and connectors in every frame that draws the connection.
 
 Use the kinds and existing palette of the visual grammar; put a named role sticker on every actor/action step. Read and write use the grammar's blue and orange: a move into a store writes, a move out reads, and a pass touches no store. A flow uses one line kind for all its moves, so split it where the kind changes. A stopped store may have inactive structural connections, but do not draw an active arrow for data that did not move. The stepped-figure emphasis is a dark grey 2.2 px pass line for an active flow and a light grey 1.5 px connection when inactive; the numbers also identify the flow. All connectors use horizontal/vertical segments and square turns; no overlaps or crossings. A red cross badge marks a stopped part, distinct by its glyph from the red key border. Neither invents a colour.
 
@@ -111,6 +115,7 @@ With no step or sheet selector, `-o figure.svg` writes `figure-1.svg`, `figure-2
 | S17 | warn | Move label/number fit, line crossing another box, text or line, overlapping pills or tags, group outline and label fit, and metrics/legend outside the stage |
 | S18 | warn | A step should not repeat the same picture |
 | S19 | warn | Each declared node appears at least once |
+| S20 | warn | The example flag is a boolean, and a marked step or node and its one-line alternative go together |
 
 The lint cannot judge truth, teaching order, wording, or whether every label avoids every line in a particular renderer. The size/teaching limits are advisory; fix geometry findings before publishing, then check the actual SVG and PNG. Compare the description with the source.
 
