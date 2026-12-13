@@ -85,6 +85,16 @@ def hnsw_search(data, layer, entry, ef):
 
 
 class ExampleTest(unittest.TestCase):
+    def test_short_arrowhead_stays_within_the_available_span(self):
+        for length in (3, 8):
+            with self.subTest(length=length):
+                svg = ET.fromstring(figure.line((10, 15), (10+length, 15), "blue",
+                                                width=3.2, marker=True, opacity=.5))
+                self.assertEqual(svg.tag, "polygon")
+                xs = [float(point.split(",")[0]) for point in svg.get("points").split()]
+                self.assertEqual((min(xs), max(xs)), (10, 10+length))
+                self.assertEqual(float(svg.get("opacity")), .5)
+
     def test_example_frame_names_an_alternative_in_its_note(self):
         data = example()
         data["frames"][0].update(title="Start at the top", example=True, alternative="Start on the base layer.")
@@ -94,6 +104,9 @@ class ExampleTest(unittest.TestCase):
         texts = [el.text for el in root.iter(SVG+"text")]
         self.assertIn("Start at the top (example)", texts)
         self.assertIn("Alternative: Start on the base layer.", texts)
+        data["frames"][0]["alternative"] = "Bad\0text"
+        self.assertIn(("F13", "warn"), codes(data))
+        ET.fromstring(figure.draw(figure.Spec(data), 1))
         data["frames"][0].pop("alternative")
         self.assertIn(("F13", "warn"), codes(data))
 

@@ -77,6 +77,30 @@ class ScriptShapeTest(unittest.TestCase):
 
 
 class RenderTest(unittest.TestCase):
+    def test_document_form_examples_have_visible_captions(self):
+        for name in EXAMPLES:
+            with self.subTest(name=name):
+                data = example(name)
+                _, original = figure.evaluate(data)
+                item = min(figure.nodes_of(data), key=lambda node: len(node["label"]))
+                item.update(example=True, alternative="Run a background job.")
+                findings, fig = figure.evaluate(data)
+                self.assertEqual(findings, [])
+                self.assertGreater(fig.height, original.height)
+                root = ET.fromstring(fig.svg())
+                texts = [el.text for el in root.iter(SVG+"text")]
+                self.assertIn(item["label"]+" (example)", texts)
+                self.assertIn(item["label"]+" (Alternative): Run a background job.", texts)
+
+    def test_short_arrowhead_uses_the_last_distinct_points(self):
+        fig = figure.Figure({"form": "layers", "title": "Flow", "caption": "A short connection."}, 400)
+        fig.line([(10, 80), (18, 80), (18, 80)], "read", "link", arrow=True)
+        root = ET.fromstring(fig.svg())
+        shaft = root.find(SVG+"polyline")
+        self.assertEqual(shaft.get("points"), "10,80 14.0,80.0")
+        head = root.find(SVG+"polygon")
+        self.assertEqual(head.get("points"), "18,80 10.0,84.0 10.0,76.0")
+
     def test_examples_pass_and_render_accessible_svg(self):
         from test_diagram import diagram_check
         for name in EXAMPLES:
@@ -409,6 +433,15 @@ class CheckTest(unittest.TestCase):
 
 
 class ContextTest(unittest.TestCase):
+    def test_context_with_more_than_three_example_notes_needs_a_split(self):
+        data = example("context-umbrella")
+        for flow in data["flows"][:4]:
+            flow.update(example=True, alternative="현장에서 직접 진행합니다.")
+        findings, fig = figure.evaluate(data)
+        self.assertIsNone(fig)
+        self.assertTrue(any(code == "T3" and level == "error" and "three example notes" in text
+                            for code, level, text in findings))
+
     def test_example_exchange_explains_an_alternative_in_focus_and_recap(self):
         data = example("context-umbrella")
         flow = data["flows"][0]

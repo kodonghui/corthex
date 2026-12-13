@@ -597,6 +597,7 @@ class Figure:
 
     def line(self, points, kind, where, arrow=False, missing=False, legend=False, asynchronous=False):
         stroke, sw, dash = LINES[kind]
+        marker, head = "", ""
         if asynchronous:
             dash = "10 7"
         if missing:
@@ -605,18 +606,25 @@ class Figure:
             self.used_lines.add((kind, missing))
             segments = [(a, b, where, sw) for a, b in zip(points, points[1:]) if a != b]
             self.segments.extend(segments)
-        if arrow and not legend:
-            # The head extends 5 px past the visible shaft, to the port.
-            (x0, y0), (x, y) = points[-2:]
-            dx, dy = x-x0, y-y0
-            length = math.hypot(dx, dy)
-            points = points[:-1] + [(x-5*dx/length, y-5*dy/length)]
+            if arrow and segments:
+                (x0, y0), (x, y), _, _ = segments[-1]
+                dx, dy = x-x0, y-y0
+                length = math.hypot(dx, dy)
+                inset = min(5, length/2)
+                # End the shaft midway under the head. Fit short heads to
+                # the final leg so they clear the preceding bend.
+                points = [segments[0][0]] + [segment[1] for segment in segments[:-1]]
+                points.append((x-inset*dx/length, y-inset*dy/length))
+                if length >= 10:
+                    marker = ' marker-end="url(#arrow-{})"'.format(kind)
+                else:
+                    head = ('<polygon points="{},{} {},{} {},{}" fill="{}" data-diagram-decoration="true"/>'
+                            .format(x, y, x0-dy/2, y0+dx/2, x0+dy/2, y0-dx/2, stroke))
         coords = " ".join("{},{}".format(x, y) for x, y in points)
         self.lines.append('<polyline points="{}" fill="none" stroke="{}" stroke-width="{}" '
                           'stroke-dasharray="{}" stroke-linejoin="miter"{}{} />'.format(
-                              coords, stroke, sw, dash or "none",
-                              ' marker-end="url(#arrow-{})"'.format(kind) if arrow and not legend else "",
-                              ' data-diagram-decoration="true"' if legend else ' data-diagram-edge="true"'))
+                              coords, stroke, sw, dash or "none", marker,
+                              ' data-diagram-decoration="true"' if legend else ' data-diagram-edge="true"')+head)
 
     def annotation(self, points, value, where):
         """Prefer a label beside a segment, never covering the segment itself."""

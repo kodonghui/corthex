@@ -85,6 +85,11 @@ def wrap(text, size, width):
     return lines
 
 
+def one_line(value):
+    return (isinstance(value, str) and len(value.strip().splitlines()) == 1
+            and not re.search(r"[\x00-\x08\x0B\x0C\x0E-\x1F\uD800-\uDFFF\uFFFE\uFFFF]", value))
+
+
 # ---------- spec ----------
 
 class Spec:
@@ -122,7 +127,7 @@ class Spec:
     def frame_notes(self, frame):
         notes = [frame["note"]] if frame.get("note") else []
         alternative = frame.get("alternative", "")
-        if frame.get("example") is True and isinstance(alternative, str) and alternative.strip():
+        if frame.get("example") is True and one_line(alternative):
             prefix = "다른 방식" if self.lang == "ko" else "Alternative"
             notes.append("{}: {}".format(prefix, alternative.strip()))
         return notes
@@ -211,7 +216,7 @@ def check_frame(s, no, frame):
         s.add("F13", "warn", "{}: use a boolean example flag".format(where))
     elif frame.get("example") is True:
         alternative = frame.get("alternative", "")
-        if not isinstance(alternative, str) or len(alternative.strip().splitlines()) != 1:
+        if not one_line(alternative):
             s.add("F13", "warn", "{}: give the example a one-line alternative".format(where))
     elif "alternative" in frame:
         s.add("F13", "warn", "{}: set example to true to show the alternative".format(where))
@@ -365,12 +370,12 @@ def line(a, b, colour, width=1.2, dash=None, marker=None, opacity=1.0):
     if marker:
         dx, dy = b[0]-a[0], b[1]-a[1]
         length = math.hypot(dx, dy)
-        if 0 < length <= 5:
+        if 0 < length < 10:
             # Fill the available span with a triangle when a shaft cannot fit.
             return ('<polygon points="{:.1f},{:.1f} {:.1f},{:.1f} {:.1f},{:.1f}" '
-                    'fill="{}" data-diagram-decoration="true"/>').format(
-                        *b, a[0]-dy/2, a[1]+dx/2, a[0]+dy/2, a[1]-dx/2, colour)
-        if length > 5:
+                    'fill="{}" opacity="{}" data-diagram-decoration="true"/>').format(
+                        *b, a[0]-dy/2, a[1]+dx/2, a[0]+dy/2, a[1]-dx/2, colour, opacity)
+        if length >= 10:
             # Stop the shaft where the head is still wider than the line.
             _, b = shorten(a, b, 0, 5)
             arrow = ' marker-end="url(#arrow)"'

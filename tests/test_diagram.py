@@ -434,6 +434,9 @@ class RenderedGeometryTest(unittest.TestCase):
         findings, _, _, _ = self.check_svg(
             '<defs><marker id="unused"/></defs><line x2="80"/>')
         self.assertEqual(findings, [])
+        findings, _, _, _ = self.check_svg(
+            "<defs><marker id='tip'/></defs><line x2='80' style='marker-end:url(\"#tip\")'/>")
+        self.assertEqual([(rule, level) for _, rule, level, _ in findings], [("R5", "warn")])
 
     def test_curves_diagonals_and_disconnected_paths(self):
         for path in ("M0 5 C20 3 40 7 80 5", "M0 5 q20 20 40 0", "M0 0 A10 10 0 0 1 20 20",
