@@ -25,9 +25,9 @@ class RuntimeVersionPinTest(unittest.TestCase):
         changed = {row['file'] for row in rows if row['reviewedNormalization']}
         self.assertEqual(changed, {'hub.py', 'transport.py', 'snapshot02.py', 'commands.py', 'outbox.py', 'records.py', 'domain.py', 'erd.py', 'sitemap.py'})
         manifest = json.loads((ROOT / 'plugins/corthex-nexus/plugin.json').read_text(encoding='utf-8'))
-        self.assertEqual(manifest['version'], '0.9.0')
-        self.assertIn('VERSION = "0.9.0"', (self.scripts / 'hub.py').read_text(encoding='utf-8'))
-        self.assertIn('version="0.9.0", timeout=30', (self.scripts / 'transport.py').read_text(encoding='utf-8'))
+        self.assertEqual(manifest['version'], '0.10.0')
+        self.assertIn('VERSION = "0.10.0"', (self.scripts / 'hub.py').read_text(encoding='utf-8'))
+        self.assertIn('version="0.10.0", timeout=30', (self.scripts / 'transport.py').read_text(encoding='utf-8'))
 
     def test_new_snapshot_negotiation_remains_pinned(self):
         path = self.scripts / 'snapshot04.py'
@@ -51,7 +51,7 @@ class RuntimeVersionPinTest(unittest.TestCase):
 
     def test_an_unreviewed_version_field_is_still_refused(self):
         path = self.scripts / 'transport.py'
-        path.write_text(path.read_text(encoding='utf-8').replace('version="0.9.0"', 'version="0.9.1"', 1), encoding='utf-8')
+        path.write_text(path.read_text(encoding='utf-8').replace('version="0.10.0"', 'version="0.10.1"', 1), encoding='utf-8')
         with self.assertRaisesRegex(ValueError, 'runtime differs'):
             fixture.verify_runtime(self.root)
 
@@ -111,5 +111,13 @@ class RuntimeVersionPinTest(unittest.TestCase):
         source = path.read_text(encoding='utf-8')
         self.assertIn('"policy-unused", "warn"', source)
         path.write_text(source.replace('"policy-unused", "warn"', '"policy-unused", "info"', 1), encoding='utf-8')
+        with self.assertRaisesRegex(ValueError, 'runtime differs'):
+            fixture.verify_runtime(self.root)
+
+    def test_an_unreviewed_goal_prefix_is_still_refused(self):
+        path = self.scripts / 'hub.py'
+        source = path.read_text(encoding='utf-8')
+        self.assertIn('("goal", "GOAL")', source)
+        path.write_text(source.replace('("goal", "GOAL")', '("goal", "TARGET")', 1), encoding='utf-8')
         with self.assertRaisesRegex(ValueError, 'runtime differs'):
             fixture.verify_runtime(self.root)

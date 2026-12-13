@@ -27,7 +27,7 @@ from datetime import datetime
 from pathlib import Path
 from types import SimpleNamespace
 
-VERSION = "0.9.0"
+VERSION = "0.10.0"
 SCHEMA = "corthex-hub/0.4"
 LEGACY_SCHEMA = "corthex-hub/0.2"
 PAGE_SCHEMA = "corthex-hub-page/0.3"
@@ -56,7 +56,7 @@ LEGACY_STAGES = (
 LEGACY_STAGE_KEYS = tuple(stage[0] for stage in LEGACY_STAGES)
 # Order is the position in this table, never parsed from a key.
 STAGES = (
-    ("brief", "Product brief", "docs/brief/brief.md", (), True),
+    ("brief", "Product brief", "docs/brief/brief.md", ("goal", "metric"), True),
     ("domain", "Domain discovery", "docs/domain/", ("context", "term"), True),
     ("requirements", "Requirements and policies", "docs/requirements/requirements.md", ("requirement", "policy"), True),
     ("user-flow", "User flow", "docs/user-flow/", ("flow",), True),
@@ -123,15 +123,18 @@ class StageLayout:
 LEGACY_LAYOUT = StageLayout(True)
 CURRENT_LAYOUT = StageLayout(False)
 
-# ID kinds and their default prefixes, in the order of the stage contract.
+# ID kinds and their default prefixes, in the documented settings order.
 KINDS = (
     ("context", "CTX"), ("term", "TERM"), ("requirement", "REQ"), ("policy", "POL"), ("flow", "FL"),
     ("spec", "SPEC"), ("table", "TBL"), ("api", "API"), ("screen", "SCR"),
     ("task", "TASK"), ("test", "TC"), ("bug", "BUG"), ("decision", "DEC"), ("scene", "SCENE"),
+    ("goal", "GOAL"), ("metric", "METRIC"),
 )
+BRIEF_KINDS = {"goal", "metric"}
 KIND_NAMES = tuple(kind for kind, _ in KINDS)
 # Each item of these kinds names at least one item of the kinds it comes from.
 UPSTREAM = {
+    "metric": ("goal",),
     "flow": ("requirement",),
     "spec": ("requirement",),
     "table": ("spec",),
@@ -264,7 +267,7 @@ FIELD_NAMES = {
     "link": {"link", "url", "notion", "notion url", "notion_url", "notion link", "notion 링크", "링크", "원문"},
 }
 COPY_TIMES = {"exported_at", "refreshed_at", "copied_at", "synced_at", "refreshed", "exported"}
-ID_HEADERS = {"id", "key", "아이디", "번호", "키"}
+ID_HEADERS = {"id", "key", "아이디", "키"}
 
 EMPTY = {"", "-", "none", "null", "n a", "na", "tbd", "없음", "비어 있음", "미정"}
 MUST = {"must", "must have", "mandatory", "required", "p0", "필수"}
@@ -490,7 +493,7 @@ def id_format(value, default):
 class IdFormat:
     """The trace ID prefixes of one project, and a pattern that finds them in text."""
 
-    def __init__(self, ids, include_policy=True):
+    def __init__(self, ids, include_policy=True, include_brief=False):
         ids = ids if isinstance(ids, dict) else {}
         self.kind_of = {}
         self.digits = {}
@@ -498,9 +501,14 @@ class IdFormat:
         for kind, default in KINDS:
             if kind == "policy" and not include_policy:
                 continue
+            if kind in BRIEF_KINDS and not include_brief:
+                continue
             prefixes, digits = id_format(ids.get(kind), default)
             for prefix in prefixes:
                 if prefix in self.kind_of:
+                    # A new default must not take a prefix from an existing custom kind.
+                    if kind in BRIEF_KINDS and kind not in ids:
+                        continue
                     self.clashes.append((prefix, self.kind_of[prefix], kind))
                 else:
                     self.kind_of[prefix] = kind
@@ -744,10 +752,13 @@ def is_table(line):
 
 def id_column(header):
     """The index of a table's ID column, from its header, or None."""
-    for index, name in enumerate(header or ()):
-        if name in ID_HEADERS or name.endswith(" id"):
+    header = header or ()
+    for index, name in enumerate(header):
+        if name in ID_HEADERS:
             return index
-    return None
+    if "번호" in header:
+        return header.index("번호")
+    return next((index for index, name in enumerate(header) if name.endswith(" id")), None)
 
 
 def row_fields(ids, row, header, skip):
@@ -2050,8 +2061,9 @@ def item_checks(scan, items, stages):
         if (kind == "screen" and scan.layout.sitemap in scanned and
                 (item["stage"] == scan.layout.screen_docs if scan.layout.legacy else ident not in scan.screen_sitemap)):
             found.append(check("screen-not-in-sitemap", "warn", "%s has a screen definition but is not in the sitemap" % ident, [ident], scan.layout.screen_docs, {"id": ident}))
-        wanted = [k for k in UPSTREAM.get(kind, ()) if k in kinds_with_items]
-        linked = {scan.ids.kind(other) for other in near.get(ident, ()) if not (other in items and is_inactive(items[other]))}
+        wanted = [k for k in UPSTREAM.get(kind, ()) if k in kinds_with_items or kind == "metric"]
+        related = scan.links.get(ident, ()) if kind == "metric" else near.get(ident, ())
+        linked = {scan.ids.kind(other) for other in related if not (other in items and is_inactive(items[other]))}
         if wanted and not linked.intersection(UPSTREAM[kind]):
             names = "/".join(UPSTREAM[kind])
             found.append(check("missing-upstream", "warn", "%s links no %s" % (ident, names), [ident], item["stage"], {"id": ident, "kinds": list(UPSTREAM[kind])}))
@@ -2282,7 +2294,7 @@ def make_snapshot(project, status=None, now=None, home=None, schema=None, *, off
     configured = settings.get("ids")
     policy = policy_source(project, layout)
     ids = IdFormat(configured, include_policy=policy is not None or
-                   (isinstance(configured, dict) and "policy" in configured))
+                   (isinstance(configured, dict) and "policy" in configured), include_brief=not layout.legacy)
     scan = Scan(ids, layout)
     cycle = settings.get("cycle")
     scan.feature_cycle = cycle == "feature"
@@ -2293,6 +2305,16 @@ def make_snapshot(project, status=None, now=None, home=None, schema=None, *, off
     if "cycle" in settings and cycle not in ("feature", "project"):
         problems.append(check("cycle-invalid", "warn", "Invalid cycle; treating the project as a project cycle"))
     stages = read_stages(project, scan, problems, policy)
+    brief_ids_in_use = (any(ids.kind(ident) in BRIEF_KINDS for ident in scan.defs)
+                        or isinstance(configured, dict) and bool(BRIEF_KINDS & configured.keys()))
+    if not brief_ids_in_use:
+        # Existing projects can mention external goal labels without adopting brief IDs.
+        external_labels = {ident for ident in scan.mentions if ids.kind(ident) in BRIEF_KINDS}
+        if external_labels:
+            for ident in external_labels:
+                del scan.mentions[ident]
+            for links in scan.links.values():
+                links.difference_update(external_labels)
     items = build_items(scan)
     for key, stage in stages.items():
         if stage.get("read") or (key == layout.requirements and scan.policy_read):
@@ -2326,7 +2348,8 @@ def make_snapshot(project, status=None, now=None, home=None, schema=None, *, off
                 "link": web_link(records.get("location")) if isinstance(records.get("location"), str) else "",
             },
         },
-        "ids": dict(sorted(ids.kind_of.items())),
+        "ids": {prefix: kind for prefix, kind in sorted(ids.kind_of.items())
+                if kind not in BRIEF_KINDS or brief_ids_in_use},
         "repos": repos,
         "stages": stages,
         "items": ordered,

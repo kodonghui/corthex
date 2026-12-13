@@ -307,7 +307,9 @@ def augment(snapshot, project, home, api, parse_picture, tree_default=None):
     h = SimpleNamespace(**api)
     # A legacy project may already use POL as another kind's custom prefix.
     # Use the same policy activation as the item scan.
-    h.picture_ids = h.IdFormat(project.settings.get("ids"), include_policy="policy" in snapshot["ids"].values())
+    snapshot_kinds = set(snapshot["ids"].values())
+    h.picture_ids = h.IdFormat(project.settings.get("ids"), include_policy="policy" in snapshot_kinds,
+                               include_brief=bool({"goal", "metric"} & snapshot_kinds))
     checks = []
     parts = parts_of(project.settings, checks, h)
     if parts:

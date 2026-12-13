@@ -5,7 +5,7 @@
 | Inputs | For the draft: sitemap (SCR), flows (FL), requirements, policies and glossary. At completion: functional spec (SPEC), API contract (API), design policy baseline |
 | Outputs | One screen definition per screen in the wireframe's `screens` folder, by default `docs/screens/SCR-001.md`: its purpose, the data it shows and the API it comes from, its states, the state each API response leads to, its actions, what each of its regions does when used and which component draws it, the copy it shows, and its rules |
 | Human view | On a project on NEXUS, by default NEXUS's list of the screens and their states, with the wireframes or built screens to press; otherwise by default grayscale wireframes drawn from the screen definitions, as set in `human`. See Wireframes below |
-| Sync | The definition is written or updated before the screen's code changes |
+| Sync | The definition is written or updated before the screen's code changes. When publishing screen definitions to Notion, use the wireframe result database first on the page. Keep all SCR states and copy in the screen's row and only the review outline below the database. |
 | Human checkpoints | The draft structure is approved at wireframe; the completed definition is approved at integration before implementation |
 | Trace IDs | SCR IDs, with states written as `SCR-001#empty` |
 

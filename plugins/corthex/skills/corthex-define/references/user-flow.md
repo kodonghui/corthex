@@ -28,7 +28,7 @@
 The Mermaid file is the flow, and every view shows the same code. Draw it in the `corthex-diagram` skill's grammar and check it with that skill's lint, as the template below does: a step as a rectangle, a decision as a diamond with every branch labelled, an end as a stadium, each with its class, every line with an ID and its class, and a legend under the diagram. A flow that also shows stores or model calls uses those kinds and lines too.
 
 - GitHub and most editors draw a Mermaid block in a Markdown file as a diagram.
-- In Notion, put the flow's Mermaid code in a code block on the flow's row, with the block's language set to Mermaid. Notion draws it, and the block can show the code, the diagram or both side by side. Copy the code from the file unchanged, so the two can be compared line by line.
+- In Notion, create the inline flow database first and keep only the review outline below it. Put each flow's Mermaid code in a code block on its own row, with the language set to Mermaid. Notion can show the code, the diagram or both side by side. Copy the code unchanged from the source. Link to the overall map in the review outline when needed.
 - For a workshop, draw the flows on the project's Miro board, one frame per flow, the way stage `domain` sets up the board in the `corthex-discover` skill. At the checkpoint, bring what people changed on the board back into the files; the files stay the source.
 
 ## Output template

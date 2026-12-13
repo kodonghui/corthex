@@ -21,10 +21,10 @@ How stage `wbs` keeps the tasks on a board and the WBS file in line. With `truth
 
 ## Notion database
 
-- One row per TASK, with the template's columns as properties (Owns as text and Wave as a number) and Status as a select, and a board view grouped by Status.
-- Connect Notion's MCP server once per host. In Claude Code: `claude mcp add --transport http notion https://mcp.notion.com/mcp`, then run `/mcp` and sign in. In Codex: `codex mcp add notion --url https://mcp.notion.com/mcp`, then `codex mcp login notion`.
+- Follow the `corthex` skill's `references/notion-database.md`. Create the inline task database first and keep only the review outline below it. Use one row per TASK, with the template's columns as properties (Owns as text and Wave as a number) and Status as a select. Use the shared default table columns. A separate board view can group tasks by Status.
 - Never renumber or delete a row; mark a removed task as removed in its Status, with the date.
 - If the task database has a last changed date property, follow the datetime rule in `corthex-record` (Records in Notion) on every row write.
+- Run the Notion check before reporting the board as updated.
 
 ## Board and file
 

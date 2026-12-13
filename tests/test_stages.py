@@ -29,7 +29,7 @@ STAGE_SKILLS = sorted({skill for _, skill in STAGES})
 TRUTH = {"source", "human"}
 ID_KINDS = [
     "context", "term", "requirement", "policy", "flow", "spec", "table", "api",
-    "screen", "task", "test", "bug", "decision", "scene",
+    "screen", "task", "test", "bug", "decision", "scene", "goal", "metric",
 ]
 PROJECT_FIELDS = {"name", "title", "team", "language", "records", "ask_before", "parts", "cycle", "on_nexus", "repos", "ids", "stages"}
 STAGE_FIELDS = {"human", "link", "source", "truth", "note", "skip", "page", "policies", "screens"}
@@ -94,6 +94,37 @@ class StageContractTest(unittest.TestCase):
             with self.subTest(stage=key):
                 self.assertIn("references/%s.md" % key, read_text(SKILLS / skill / "SKILL.md"))
 
+    def test_notion_stages_use_one_shared_procedure_and_revision_checks(self):
+        guide = read_text(SKILLS / "corthex" / "references/notion-database.md")
+        columns = {
+            key.strip("`"): [name.strip() for name in properties.split(",")]
+            for key, _, properties in table(section(guide, "## Default view"))
+        }
+        self.assertEqual(set(columns), {key for key, _ in STAGES} |
+                         {"policies", "goals", "metrics", "records", "decisions", "action-items"})
+        self.assertEqual(columns["functional-spec"], ["ID", "Name", "Summary", "Status", "Open items"])
+        for key, props in columns.items():
+            with self.subTest(collection=key):
+                self.assertIn(len(props), range(4, 7))
+                self.assertEqual(len(props), len(set(props)))
+
+        for key, skill in STAGES:
+            with self.subTest(stage=key):
+                entry = read_text(SKILLS / skill / "SKILL.md")
+                self.assertIn("references/notion-database.md", entry)
+                self.assertIn("Run the Notion check", entry)
+                self.assertIn("marking revised stage results", entry)
+                reference = read_text(SKILLS / skill / "references" / (key + ".md"))
+                self.assertIn("review outline", reference)
+        records = read_text(SKILLS / "corthex-record" / "SKILL.md")
+        self.assertIn("references/notion-database.md", records)
+        self.assertIn("marking revised stage results", records)
+        self.assertIn("notion-database.md#revision-marks", read_text(SKILLS / "corthex" / "references/writing.md"))
+        self.assertIn("Add only the needed columns", section(guide, "## Default view"))
+        self.assertIn("sort the new view by the ID property ascending", section(guide, "## Default view"))
+        self.assertIn("Create the goals database before the metrics database", guide)
+        self.assertIn("Before removing existing prose, compare every item with its row", section(guide, "## Review outline"))
+
     def test_stage_02_policy_definition_is_an_output(self):
         skill = SKILLS / "corthex-define"
         policies = read_text(skill / "references" / "policies.md")
@@ -115,7 +146,7 @@ class StageContractTest(unittest.TestCase):
         self.assertIn("every pol a figure names exists", checks.lower())
 
 
-    def test_stage_02_brief_has_no_new_trace_kind(self):
+    def test_brief_defines_goals_and_metrics_separately(self):
         skill = SKILLS / "corthex-define"
         brief = read_text(skill / "references" / "brief.md")
         prd = read_text(skill / "references" / "requirements.md")
@@ -124,7 +155,9 @@ class StageContractTest(unittest.TestCase):
         self.assertIn("approved product brief", prd)
         for slot in SLOTS:
             self.assertEqual(sum(line.startswith("| %s |" % slot) for line in brief.splitlines()), 1)
-        self.assertIn("| Trace IDs | No new kind.", brief)
+        self.assertIn("| Trace IDs | Goals use GOAL-001", brief)
+        self.assertIn("METRIC-001", brief)
+        self.assertIn("link each metric's `Goal` relation to its goal rows", brief)
         self.assertIn("product brief (Korean: 서비스 기획서)", brief)
         checks = section(brief, "## Checks")
         self.assertEqual(re.findall(r"(?m)^([1-7])\.", checks), list("1234567"))

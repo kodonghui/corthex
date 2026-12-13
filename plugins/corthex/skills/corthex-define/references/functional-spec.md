@@ -5,7 +5,7 @@
 | Inputs | Requirements (REQ), policies (POL) and user flows (FL), service flows (or their recorded skip), and wireframe/screen specification drafts (SCR); the glossary (TERM) for names |
 | Outputs | `spec.md`, by default `docs/spec/spec.md`: draft: one SPEC row per behaviour, with SCR links where it reaches a screen, with its REQ, FL and applicable POL links in `From`, preconditions, main behaviour, the data it touches in `Data`, exceptions and acceptance criteria |
 | Human view | On a project on NEXUS, by default NEXUS's list of the SPEC rows; otherwise by default a Notion database with one row per SPEC, as set in `human`. See [notion-database.md](notion-database.md) |
-| Sync | When the shared database is the truth, the repository copy is read-only. Refresh it at each checkpoint and before a later stage reads it, and note the refresh time |
+| Sync | In Notion, create the inline database first, keep each SPEC and its case details in one row, and keep only the review outline below the database. When the shared database is the truth, refresh the read-only repository copy at each checkpoint and before a later stage reads it, and note the refresh time |
 | Human checkpoints | Behaviour and acceptance criteria are reviewed here; integration approves the completed case tables. A later change to an approved behaviour or acceptance criterion needs a decision of its own, from the user or, for a row that a delegate froze, from whoever the `corthex` skill's stage contract names |
 | Trace IDs | SPEC-001… |
 

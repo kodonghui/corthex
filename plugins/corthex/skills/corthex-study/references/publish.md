@@ -30,6 +30,7 @@ The record makes the study document findable later. Write it where the profile's
 
 ### Notion
 
+- If the page is also a CORTHEX stage result, use the `corthex` skill's `references/notion-database.md`: create the inline database as the first body block, store one item per row, keep only the review outline below it and run the read-back check before reporting. Sort new views by row ID when present and omit the number column. The ordinary study-record format follows below.
 - Read the database's schema before writing, and use its properties as they are. Do not add or rename properties without asking.
 - Common properties: title, date, last changed (with the time), what changed, a one-line summary, a one-line lesson, tags, the related project and a read checkbox. Fill them from the page, in the document's language. Follow the last changed datetime rule in `corthex-record` (Records in Notion) on every row write, including formatting-only writes.
 - The body mirrors the page in native blocks and in the page's order: a callout that links the published page, the summary, each section with its tables as inline databases in their place, as `corthex-record` makes them, formulas as equation blocks, figures as uploaded images at twice their size, flows as Mermaid code blocks, code as code blocks, the source list and the study log in toggles, and the check question in a callout.

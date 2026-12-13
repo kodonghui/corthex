@@ -5,7 +5,7 @@
 | Inputs | User flows (FL), service flows (or their recorded skip), requirements (REQ), policies (POL), domain contexts, glossary and read models (CTX, TERM) |
 | Outputs | `sitemap.yaml`, by default `docs/screens/sitemap.yaml`: the screen tree, one SCR ID per screen with its parent, path, who can see it and the flows that pass through it; screen specification drafts in `screens` (default `docs/screens/`), grayscale frames and wireflows linking each action to its destination |
 | Human view | On a project on NEXUS, by default the sitemap drawn from the YAML together with screen specifications and wireframe pages when supported; otherwise a board, a list and slides drawn from the YAML and the grayscale frames, as set in `human`. See Views below |
-| Sync | The YAML is the data and the views are drawn from it, so the default `truth` is `source`. Draw the views again after every change |
+| Sync | The YAML is the data and the views are drawn from it, so the default `truth` is `source`. Draw the views again after every change. In a Notion view, create the inline database first. Use one row per SCR including the screen definition, states and frame, and keep only the review outline below it. |
 | Human checkpoints | The screen structure, interactions, draft copy, states and navigation are agreed |
 | Trace IDs | SCR-001…, SCR-001#state |
 

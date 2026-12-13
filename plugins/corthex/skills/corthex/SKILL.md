@@ -4,19 +4,17 @@ description: Entry point for CORTHEX project work. Use at the start of multi-ste
 license: Apache-2.0
 metadata:
   author: kodonghui
-  version: "0.28.1"
+  version: "0.29.0"
 ---
 
 # CORTHEX
-
-Apply CORTHEX principles and load the stage skill.
 
 ## 1. Read the profile
 
 Run [settings.py](scripts/settings.py) `check`; review changes before use. Read `~/.corthex/profile.json` (on Windows, `%USERPROFILE%\.corthex\profile.json`). See [profile.md](references/profile.md).
 
-- If missing, offer to create it. Ask only what you cannot infer: how to address the user, the language, where records go, and what to ask before doing. Show the file before you write it.
-- Change `profile.json` and `projects.json` only with [scripts/settings.py](scripts/settings.py), preserving unknown fields, with timestamped backup and one-line before/after. Protected reductions require the user's words, place and time; ask separately for `ask_before` reductions. See [profile.md](references/profile.md) for external-change warnings and recovery.
+- If missing, offer to create it. Ask only for missing preferences on address, language, records and approvals. Show the file before writing.
+- Change `profile.json` and `projects.json` only with [scripts/settings.py](scripts/settings.py). Preserve unknown fields, make a timestamped backup and show a one-line before/after. For protection reductions record the user's words, place and time. Ask separately for `ask_before` reductions.
 - Address the user as `address_as` and write in `language`. If `language` is `ko` and `address_as` is not set, use 사용자님 and polite speech (존댓말).
 - `checkpoints` says which stages' checkpoints the user answers in person and who answers the others. Without it the user answers every one. Change it only on the user's word.
 - Never write a secret into the profile. Keys and tokens belong in the host's secret store or environment variables.
@@ -91,6 +89,8 @@ Use the current key names and display order in the stage contract. An unmigrated
 
 Every stage follows the six-slot [contract](references/stage-contract.md): inputs, outputs, human view, sync, human checkpoints and trace IDs. A project may skip stages or start in the middle; say which inputs are then missing. This does not hold for a feature change or a bug fix once a stage's checkpoint has been passed: follow section 5.
 
+Follow [the Notion database-first workflow](references/notion-database.md) before writing stage results there. On a revision, [mark changes in the document and rows](references/writing.md#marking-revised-stage-results).
+
 ## 5. Change approved work
 
 Once a stage's checkpoint has been passed, later work that changes its items goes by one of two procedures, in whatever stage it starts. The steps are in [references/changes.md](references/changes.md).
@@ -102,9 +102,7 @@ Every stage's checkpoint first lists the approved items that its work removes, d
 
 ## 6. Answer "where are we?"
 
-Read the project's `stages` settings and the artifacts they point to. For each stage, report one of done, in progress, not started or skipped, the last human checkpoint with its date, and the next action. A file that exists is not a finished stage: a stage is done when its checkpoint was passed and recorded. In a feature cycle, give each feature its own line.
-
-If the `corthex-hub` skill is installed, it keeps these states for every project and shows them on one page with the trace links between stages; read and record the states there. On a project on NEXUS, give the project's NEXUS address with the answer, where the user sees every stage.
+Read `stages` and their artifacts. Report each stage's state (done, in progress, not started or skipped), its last dated human checkpoint and next action. A stage is done once its pass is recorded. In a feature cycle, give each feature a line. Read and record states in `corthex-hub` when installed. Give the project address for NEXUS projects.
 
 ## Work in NEXUS
 

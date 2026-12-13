@@ -5,7 +5,7 @@
 | Inputs | The approved final functional spec case tables, integration CRUD matrix, write ownership, contract pack, functional spec (SPEC), API and screen specification. For screen tasks also wireframe, flows, requirements, baseline tokens and mockup dependencies |
 | Outputs | `wbs.md`, by default `docs/wbs/wbs.md`, or issues in the tracker: one TASK per small, testable slice of a SPEC row, such as one behaviour with its operation and tests, with the tables and files it owns, its dependencies, wave, owner and estimate |
 | Human view | On a project on NEXUS, by default NEXUS's list of the tasks; otherwise by default a GitHub Projects board, or a Notion database, as set in `human`. See [task-board.md](task-board.md) |
-| Sync | When the tracker is the truth, the file is a refreshed list. Every task links back to its SPEC IDs |
+| Sync | When the tracker is the truth, the file is a refreshed list. Every task links back to its SPEC IDs. In Notion, create the inline database first with one row per TASK and keep only the review outline below it. See the [task board procedure](task-board.md). |
 | Human checkpoints | The plan for the next iteration is agreed |
 | Trace IDs | TASK-001… |
 

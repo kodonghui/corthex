@@ -161,6 +161,30 @@ class CurrentSourcesTest(GitSourcesFixture):
         spec = next(item for item in snap["items"] if item["id"] == "SPEC-001")
         self.assertTrue({"API-001", "TBL-001", "TC-001", "TC-002"} <= set(spec["links"]))
 
+    def test_brief_metrics_require_their_own_goal_link(self):
+        brief = output_blocks("corthex-define", "brief")[0]
+        self.write(self.repo / "docs/brief/brief.md", brief + "\n## Other measures\n\n"
+                   "| ID | Metric | Goal |\n| --- | --- | --- |\n| METRIC-002 | Organizer satisfaction | |\n")
+        self.update_records()
+        snap = self.snapshot()
+        items = self.items(snap)
+        self.assertEqual(snap["schema"], CURRENT)
+        self.assertEqual(items["GOAL-001"]["kind"], "goal")
+        self.assertEqual(items["METRIC-001"]["kind"], "metric")
+        self.assertEqual(snap["ids"]["GOAL"], "goal")
+        self.assertEqual(snap["ids"]["METRIC"], "metric")
+        self.assertEqual(items["METRIC-001"]["links"], ["GOAL-001"])
+        self.assertIn("METRIC-002", self.refs(snap, "missing-upstream"))
+        self.assertNotIn("METRIC-001", self.refs(snap, "missing-upstream"))
+
+    def test_external_numbered_goal_labels_do_not_adopt_brief_ids(self):
+        self.write(self.repo / "docs/requirements/requirements.md", "## REQ-001 Borrow book\nSee GOAL-1 in the external plan.\n")
+        self.update_records()
+        snap = self.snapshot()
+        self.assertNotIn("GOAL", snap["ids"])
+        self.assertNotIn("GOAL-1", self.items(snap)["REQ-001"].get("links", []))
+        self.assertNotIn("GOAL-1", self.refs(snap, "unknown-ref"))
+
     def test_service_flow_skip_keeps_order_and_note_but_omits_source(self):
         self.project(stages={"service-flow": {"skip": True, "note": "No staff or external services; duplicates user flow"}})
         self.update_records()

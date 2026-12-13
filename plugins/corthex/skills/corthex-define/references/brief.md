@@ -6,37 +6,37 @@ The product brief (Korean: 서비스 기획서) explains why the product is need
 | --- | --- |
 | Inputs | Stage 0's transcript and summary where present; existing documents; decisions (DEC); the user's goals and constraints |
 | Outputs | `brief.md`, by default `docs/brief/brief.md`: one-line summary, problem and evidence, target users, goals, success metrics or why not yet, non-goals, open questions, draft features, core terms and rule candidates; optional sections below |
-| Human view | On a project on NEXUS, by default the brief document view where supported; otherwise one Notion page |
+| Human view | On a project on NEXUS, by default its brief view where supported. In Notion, use separate inline databases for the brief, goals and success metrics. Each is its page's first block, with only the review outline below it. See [notion-database.md](notion-database.md) |
 | Sync | Follow the brief's `truth`: with `human` the page is the truth and the repository holds a refreshed read-only copy with its source and refresh time; with `source`, edit the file first, then update the view |
 | Human checkpoints | Agree the problem, users, goals, metrics and non-goals before domain discovery. Changing an approved goal or non-goal is a feature change |
-| Trace IDs | No new kind. Number goals and metrics within the document (Goal 1, Metric 1). Feature list `For` and requirements may refer to goal numbers |
+| Trace IDs | Goals use GOAL-001… and success metrics use METRIC-001…; each metric links its goal IDs. Feature list `For` and requirements can name goal IDs |
 
 In a project cycle keep one brief for the project or release, updated as it develops. In a feature cycle the brief runs once, so keep one product-wide brief; the feature list holds each feature's purpose and scope. The policy definition, in contrast, is one living file across releases.
 
 ## Steps
 
 1. Read the user's words, the stage 0 transcript and summary where present (by the `corthex` skill's starting conversation reference), and the relevant decisions. State the intended problem and users in their own terms with evidence. Label hypotheses and unknowns; do not infer intent backwards from existing product code or other documents.
-2. Describe the intended outcomes as numbered goals and the non-goals with reasons. Use the user's words and decisions as their source. If an input is undecided, explicitly mark it open and name its question; do not invent it.
-3. For each goal, identify a qualitative or quantitative outcome metric, its calculation or assessment method, target and measurement time, or explain why a metric is not yet known and record an open question. Product metrics measure outcomes after release, not whether the software passes its release gate. If the system must meet a quality target, record a candidate for a measurable non-functional REQ and link it once requirements define it.
+2. Describe the intended outcomes as goals with stable GOAL IDs and the non-goals with reasons. Use the user's words and decisions as their source. If an input is undecided, explicitly mark it open and name its question.
+3. For each goal, identify a qualitative or quantitative success metric with a stable METRIC ID, its goal IDs, calculation or assessment method, target and measurement time. Explain why a metric is not yet known and record an open question where needed. In Notion, write goals and metrics as separate collections, link each metric's `Goal` relation to its goal rows, and sort both new views by their ID with no number column. Product metrics measure outcomes after release. If the system must meet a quality target, record a candidate for a measurable non-functional REQ and link it once requirements define it.
 4. Where useful, summarize key user journeys and link to user flows when available, scope and service makeup via the feature list, constraints, assumptions and risks, target dates, alternative directions and change history. Link the detailed requirements and policy definition; do not copy their rows. Role and authority rules belong to the policy definition.
 5. Draft the feature list, key terms and rule candidates from the agreed problem and journeys. Do not fix REQ, POL or TERM IDs here. Sync the brief and ask its checkpoint owner about the problem, users, goals, metrics and non-goals before domain discovery; record the decision and exact revision. Domain discovery reconciles the terms and candidates, then requirements freezes scope and policies.
-6. Keep the brief current. A change to an approved goal or non-goal follows the feature-change procedure; name the brief's section and local number/title and its approval evidence. The first answer to an open question is not a feature change unless it changes an approved item. Record the answer as a DEC. After release, compare observed metric results to targets in the progress record or retrospective.
+6. Keep the brief current. A change to an approved goal or non-goal follows the feature-change procedure. Name its ID or existing label and its approval evidence. Keep earlier numbered goal and metric citations resolvable. If assigning IDs to an existing brief, record the old label to ID mapping and keep the original approval evidence. Record answers as DECs. A first answer to an open question starts a feature change only when it changes an approved item. After release, compare measured results with their targets by metric ID.
 
 ## Checks
 
 1. All seven required sections are present. An undecided section says undecided and names the open question.
 2. Problem, target users and goals come from the user's words (transcript turns or DEC), and conjecture is labelled; do not infer intention backwards from code or old documents.
 3. A problem describes a user difficulty or cost, not the absence of a named feature.
-4. Each goal has at least one success metric or a reason why not. Each metric gives its calculation, target (or undecided with an open question) and measurement time.
+4. Each goal has at least one success metric or a reason why not. Check unique IDs in both collections and verify each metric's relation to its intended goal rows. Each metric gives its calculation, target (or undecided with an open question) and measurement time.
 5. System quality targets belong in non-functional REQ, linked from the brief. Product outcome metrics measure success after release; they are not release-gate tests.
 6. No non-goal appears in the feature list's included scope or in an active requirement. Each listed feature serves at least one goal.
 7. Link the feature list, requirements and policy definition instead of duplicating their contents.
 
-The agent and people review these checks. The brief introduces no trace kind and the hub does not compute its meaning or metric coverage.
+Review the content and evidence with the checkpoint owner. The hub checks brief IDs and trace links. For Notion, run the shared check on each saved database and verify the metric relations against the source.
 
 ## Output template
 
-Required: One-line summary, Problem and evidence, Target users, Goals, Success metrics (or reason not yet known and open question), Non-goals, Open questions. Optional: Key journeys (link stage `user-flow`), Scope (link feature list), Service makeup, Assumptions and risks, Target dates, Alternatives, Change history. The numbers below are local to the document, not trace IDs. This is a synthetic invitation service, not an approval or research result.
+Required: One-line summary, Problem and evidence, Target users, Goals, Success metrics (or reason not yet known and open question), Non-goals, Open questions. Optional: Key journeys (link stage `user-flow`), Scope (link feature list), Service makeup, Assumptions and risks, Target dates, Alternatives, Change history.
 
 ```markdown
 # Product brief
@@ -62,13 +62,15 @@ Invitees can join an event through a valid invitation without asking an organize
 
 ## Goals
 
-1. Let eligible invitees join without contacting an organizer (synthetic decision DEC-001).
+| ID | Goal | Source | Status |
+| --- | --- | --- | --- |
+| GOAL-001 | Let eligible invitees join without contacting an organizer | Decision DEC-001 | Draft |
 
 ## Success metrics
 
-| No. | Metric | Calculation | Target | Measure when | Goal |
+| ID | Metric | Calculation | Target | Measure when | Goal |
 | --- | --- | --- | --- | --- | --- |
-| Metric 1 | Self-service completion | Completed joins without organizer contact / all completed joins | At least 80% | Two weeks after release | Goal 1 |
+| METRIC-001 | Self-service completion | Completed joins without organizer contact / all completed joins | At least 80% | Two weeks after release | GOAL-001 |
 
 ## Non-goals
 
