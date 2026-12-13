@@ -178,12 +178,25 @@ class CurrentSourcesTest(GitSourcesFixture):
         self.assertNotIn("METRIC-001", self.refs(snap, "missing-upstream"))
 
     def test_external_numbered_goal_labels_do_not_adopt_brief_ids(self):
-        self.write(self.repo / "docs/requirements/requirements.md", "## REQ-001 Borrow book\nSee GOAL-1 in the external plan.\n")
+        source = "docs/requirements/GOAL-1-plan.md"
+        self.project(stages={"requirements": {"source": source}, "brief": {"source": "docs/brief/brief.md"}})
+        self.write(self.repo / source, "| Requirement ID | 번호 | Name | Goal |\n"
+                   "| --- | --- | --- | --- |\n| REQ-001 | 1 | Borrow book | GOAL-1 |\n")
         self.update_records()
         snap = self.snapshot()
         self.assertNotIn("GOAL", snap["ids"])
         self.assertNotIn("GOAL-1", self.items(snap)["REQ-001"].get("links", []))
         self.assertNotIn("GOAL-1", self.refs(snap, "unknown-ref"))
+
+    def test_brief_trace_ids_do_not_claim_files_in_other_stages(self):
+        source = "docs/requirements/REQ-001.md"
+        self.project(stages={"requirements": {"source": source}, "brief": {"source": "docs/brief/brief.md"}})
+        self.write(self.repo / "docs/brief/brief.md", output_blocks("corthex-define", "brief")[0])
+        self.write(self.repo / source, "---\nid: GOAL-001\n---\n# Borrow book\n")
+        self.update_records()
+        items = self.items(self.snapshot())
+        self.assertEqual(items["REQ-001"]["kind"], "requirement")
+        self.assertIn("GOAL-001", items["REQ-001"]["links"])
 
     def test_service_flow_skip_keeps_order_and_note_but_omits_source(self):
         self.project(stages={"service-flow": {"skip": True, "note": "No staff or external services; duplicates user flow"}})

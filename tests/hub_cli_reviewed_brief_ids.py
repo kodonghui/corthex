@@ -82,9 +82,7 @@ REVIEWED_BRIEF_IDS = {
             "    for index, name in enumerate(header):\n"
             "        if name in ID_HEADERS:\n"
             "            return index\n"
-            "    if \"번호\" in header:\n"
-            "        return header.index(\"번호\")\n"
-            "    return next((index for index, name in enumerate(header) if name.endswith(\" id\")), None)\n"
+            "    return next((index for index, name in enumerate(header) if name == \"번호\" or name.endswith(\" id\")), None)\n"
             "\n",
             "    \"\"\"The index of a table's ID column, from its header, or None.\"\"\"\n"
             "    for index, name in enumerate(header or ()):\n"
@@ -92,6 +90,52 @@ REVIEWED_BRIEF_IDS = {
             "            return index\n"
             "    return None\n"
             "\n",
+        ),
+        (
+            "    subject = None\n"
+            "    declared = scan.ids.whole(meta.get(\"id\", \"\"))\n"
+            "    if declared and (declared[1] not in BRIEF_KINDS or declared[1] in src.kinds):\n"
+            "        subject = declared[:2]\n"
+            "    else:\n",
+            "    subject = None\n"
+            "    if scan.ids.whole(meta.get(\"id\", \"\")):\n"
+            "        subject = scan.ids.whole(meta[\"id\"])[:2]\n"
+            "    else:\n",
+        ),
+        (
+            "        if match and (match.end() == len(src.stem) or src.stem[match.end()] in \" _-.\"):\n"
+            "            kind = scan.ids.kind_of[match.group(1)]\n"
+            "            if kind not in BRIEF_KINDS or kind in src.kinds:\n"
+            "                subject = match.group(0), kind\n"
+            "    if subject:\n",
+            "        if match and (match.end() == len(src.stem) or src.stem[match.end()] in \" _-.\"):\n"
+            "            subject = match.group(0), scan.ids.kind_of[match.group(1)]\n"
+            "    if subject:\n",
+        ),
+        (
+            "\n"
+            "def read_stages(project, scan, problems, policy, brief_ids=None):\n"
+            "    stages = {}\n",
+            "\n"
+            "def read_stages(project, scan, problems, policy):\n"
+            "    stages = {}\n",
+        ),
+        (
+            "    settings = settings if isinstance(settings, dict) else {}\n"
+            "    standard_ids = scan.ids\n"
+            "    for (key, name, default, kinds, readable), source_field in layout.sources():\n"
+            "        if brief_ids is not None:\n"
+            "            if key == \"brief\":\n"
+            "                scan.ids = brief_ids\n"
+            "            else:\n"
+            "                # Brief is scanned first. Its definitions opt later stages into the new IDs.\n"
+            "                if not any(brief_ids.kind(ident) in BRIEF_KINDS for ident in scan.defs):\n"
+            "                    scan.ids = standard_ids\n"
+            "                brief_ids = None\n"
+            "        given = settings.get(key) if isinstance(settings.get(key), dict) else None\n",
+            "    settings = settings if isinstance(settings, dict) else {}\n"
+            "    for (key, name, default, kinds, readable), source_field in layout.sources():\n"
+            "        given = settings.get(key) if isinstance(settings.get(key), dict) else None\n",
         ),
         (
             "            found.append(check(\"screen-not-in-sitemap\", \"warn\", \"%s has a screen definition but is not in the sitemap\" % ident, [ident], scan.layout.screen_docs, {\"id\": ident}))\n"
@@ -105,33 +149,37 @@ REVIEWED_BRIEF_IDS = {
             "        if wanted and not linked.intersection(UPSTREAM[kind]):\n",
         ),
         (
-            "    ids = IdFormat(configured, include_policy=policy is not None or\n"
-            "                   (isinstance(configured, dict) and \"policy\" in configured), include_brief=not layout.legacy)\n"
+            "    policy = policy_source(project, layout)\n"
+            "    include_policy = policy is not None or (isinstance(configured, dict) and \"policy\" in configured)\n"
+            "    brief_configured = not layout.legacy and isinstance(configured, dict) and bool(BRIEF_KINDS & configured.keys())\n"
+            "    ids = IdFormat(configured, include_policy=include_policy, include_brief=brief_configured)\n"
+            "    brief_ids = (IdFormat(configured, include_policy=include_policy, include_brief=True)\n"
+            "                 if not layout.legacy and not brief_configured else None)\n"
             "    scan = Scan(ids, layout)\n",
+            "    policy = policy_source(project, layout)\n"
             "    ids = IdFormat(configured, include_policy=policy is not None or\n"
             "                   (isinstance(configured, dict) and \"policy\" in configured))\n"
             "    scan = Scan(ids, layout)\n",
         ),
         (
-            "    stages = read_stages(project, scan, problems, policy)\n"
-            "    brief_ids_in_use = (any(ids.kind(ident) in BRIEF_KINDS for ident in scan.defs)\n"
-            "                        or isinstance(configured, dict) and bool(BRIEF_KINDS & configured.keys()))\n"
-            "    if not brief_ids_in_use:\n"
-            "        # Existing projects can mention external goal labels without adopting brief IDs.\n"
-            "        external_labels = {ident for ident in scan.mentions if ids.kind(ident) in BRIEF_KINDS}\n"
-            "        if external_labels:\n"
-            "            for ident in external_labels:\n"
-            "                del scan.mentions[ident]\n"
-            "            for links in scan.links.values():\n"
-            "                links.difference_update(external_labels)\n"
+            "        problems.append(check(\"cycle-invalid\", \"warn\", \"Invalid cycle; treating the project as a project cycle\"))\n"
+            "    stages = read_stages(project, scan, problems, policy, brief_ids)\n"
             "    items = build_items(scan)\n",
+            "        problems.append(check(\"cycle-invalid\", \"warn\", \"Invalid cycle; treating the project as a project cycle\"))\n"
             "    stages = read_stages(project, scan, problems, policy)\n"
             "    items = build_items(scan)\n",
         ),
         (
+            "            stages[\"wireframe\"][\"items\"] = sum(1 for item in items.values() if item[\"stage\"] == \"wireframe\")\n"
+            "    checks = problems + item_checks(scan, items, stages) + apply_status(stages, status, scan.ids)\n"
+            "    checks.sort(key=lambda c: (LEVELS.index(c[\"level\"]), layout.keys.index(c[\"stage\"]) if c.get(\"stage\") in layout.keys else 99))\n",
+            "            stages[\"wireframe\"][\"items\"] = sum(1 for item in items.values() if item[\"stage\"] == \"wireframe\")\n"
+            "    checks = problems + item_checks(scan, items, stages) + apply_status(stages, status, ids)\n"
+            "    checks.sort(key=lambda c: (LEVELS.index(c[\"level\"]), layout.keys.index(c[\"stage\"]) if c.get(\"stage\") in layout.keys else 99))\n",
+        ),
+        (
             "        },\n"
-            "        \"ids\": {prefix: kind for prefix, kind in sorted(ids.kind_of.items())\n"
-            "                if kind not in BRIEF_KINDS or brief_ids_in_use},\n"
+            "        \"ids\": dict(sorted(scan.ids.kind_of.items())),\n"
             "        \"repos\": repos,\n",
             "        },\n"
             "        \"ids\": dict(sorted(ids.kind_of.items())),\n"

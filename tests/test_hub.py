@@ -184,6 +184,7 @@ class IdFormatTest(unittest.TestCase):
         self.assertEqual(hub.id_column(["번호", "id", "name"]), 1)
         self.assertEqual(hub.id_column(["번호", "name"]), 0)
         self.assertEqual(hub.id_column(["번호", "name", "goal id"]), 0)
+        self.assertEqual(hub.id_column(["requirement id", "번호", "name"]), 0)
         self.assertEqual(hub.id_column(["goal id", "id", "name"]), 1)
 
     def test_hyphenated_prefixes_and_longest_match(self):

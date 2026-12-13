@@ -756,9 +756,7 @@ def id_column(header):
     for index, name in enumerate(header):
         if name in ID_HEADERS:
             return index
-    if "번호" in header:
-        return header.index("번호")
-    return next((index for index, name in enumerate(header) if name.endswith(" id")), None)
+    return next((index for index, name in enumerate(header) if name == "번호" or name.endswith(" id")), None)
 
 
 def row_fields(ids, row, header, skip):
@@ -821,12 +819,15 @@ def scan_markdown(scan, src, text):
         lines = policy_fences(scan, src, lines)
     meta, body = front_matter(lines)
     subject = None
-    if scan.ids.whole(meta.get("id", "")):
-        subject = scan.ids.whole(meta["id"])[:2]
+    declared = scan.ids.whole(meta.get("id", ""))
+    if declared and (declared[1] not in BRIEF_KINDS or declared[1] in src.kinds):
+        subject = declared[:2]
     else:
         match = scan.ids.pattern.match(src.stem)
         if match and (match.end() == len(src.stem) or src.stem[match.end()] in " _-."):
-            subject = match.group(0), scan.ids.kind_of[match.group(1)]
+            kind = scan.ids.kind_of[match.group(1)]
+            if kind not in BRIEF_KINDS or kind in src.kinds:
+                subject = match.group(0), kind
     if subject:
         scan_item_file(scan, src, lines, meta, body, subject)
     else:
@@ -1847,7 +1848,7 @@ def read_policy_source(project, scan, problems, stage, prd_files, source):
                               args={"stage": key, "count": sum(skipped.values()), "reasons": skipped}))
 
 
-def read_stages(project, scan, problems, policy):
+def read_stages(project, scan, problems, policy, brief_ids=None):
     stages = {}
     layout = scan.layout
     prd_files = set()
@@ -1856,7 +1857,16 @@ def read_stages(project, scan, problems, policy):
         _, _, policy_target, _ = locate(policy.strip(), project, [], layout.requirements)
     settings = project.settings.get("stages")
     settings = settings if isinstance(settings, dict) else {}
+    standard_ids = scan.ids
     for (key, name, default, kinds, readable), source_field in layout.sources():
+        if brief_ids is not None:
+            if key == "brief":
+                scan.ids = brief_ids
+            else:
+                # Brief is scanned first. Its definitions opt later stages into the new IDs.
+                if not any(brief_ids.kind(ident) in BRIEF_KINDS for ident in scan.defs):
+                    scan.ids = standard_ids
+                brief_ids = None
         given = settings.get(key) if isinstance(settings.get(key), dict) else None
         stage = {"name": name, "truth": "source"}
         if given:
@@ -2293,8 +2303,11 @@ def make_snapshot(project, status=None, now=None, home=None, schema=None, *, off
         raise ValueError("new-key projects require snapshot corthex-hub/0.4; no downgrade is possible")
     configured = settings.get("ids")
     policy = policy_source(project, layout)
-    ids = IdFormat(configured, include_policy=policy is not None or
-                   (isinstance(configured, dict) and "policy" in configured), include_brief=not layout.legacy)
+    include_policy = policy is not None or (isinstance(configured, dict) and "policy" in configured)
+    brief_configured = not layout.legacy and isinstance(configured, dict) and bool(BRIEF_KINDS & configured.keys())
+    ids = IdFormat(configured, include_policy=include_policy, include_brief=brief_configured)
+    brief_ids = (IdFormat(configured, include_policy=include_policy, include_brief=True)
+                 if not layout.legacy and not brief_configured else None)
     scan = Scan(ids, layout)
     cycle = settings.get("cycle")
     scan.feature_cycle = cycle == "feature"
@@ -2304,17 +2317,7 @@ def make_snapshot(project, status=None, now=None, home=None, schema=None, *, off
     problems = []
     if "cycle" in settings and cycle not in ("feature", "project"):
         problems.append(check("cycle-invalid", "warn", "Invalid cycle; treating the project as a project cycle"))
-    stages = read_stages(project, scan, problems, policy)
-    brief_ids_in_use = (any(ids.kind(ident) in BRIEF_KINDS for ident in scan.defs)
-                        or isinstance(configured, dict) and bool(BRIEF_KINDS & configured.keys()))
-    if not brief_ids_in_use:
-        # Existing projects can mention external goal labels without adopting brief IDs.
-        external_labels = {ident for ident in scan.mentions if ids.kind(ident) in BRIEF_KINDS}
-        if external_labels:
-            for ident in external_labels:
-                del scan.mentions[ident]
-            for links in scan.links.values():
-                links.difference_update(external_labels)
+    stages = read_stages(project, scan, problems, policy, brief_ids)
     items = build_items(scan)
     for key, stage in stages.items():
         if stage.get("read") or (key == layout.requirements and scan.policy_read):
@@ -2329,7 +2332,7 @@ def make_snapshot(project, status=None, now=None, home=None, schema=None, *, off
         if screen_source.get("read"):
             screen_source["items"] = len(scan.screen_docs)
             stages["wireframe"]["items"] = sum(1 for item in items.values() if item["stage"] == "wireframe")
-    checks = problems + item_checks(scan, items, stages) + apply_status(stages, status, ids)
+    checks = problems + item_checks(scan, items, stages) + apply_status(stages, status, scan.ids)
     checks.sort(key=lambda c: (LEVELS.index(c["level"]), layout.keys.index(c["stage"]) if c.get("stage") in layout.keys else 99))
     ordered = sorted(items.values(), key=lambda item: (layout.keys.index(item["stage"]) if item["stage"] in layout.keys else 99,)
                      + id_key(item["id"]))
@@ -2348,8 +2351,7 @@ def make_snapshot(project, status=None, now=None, home=None, schema=None, *, off
                 "link": web_link(records.get("location")) if isinstance(records.get("location"), str) else "",
             },
         },
-        "ids": {prefix: kind for prefix, kind in sorted(ids.kind_of.items())
-                if kind not in BRIEF_KINDS or brief_ids_in_use},
+        "ids": dict(sorted(scan.ids.kind_of.items())),
         "repos": repos,
         "stages": stages,
         "items": ordered,

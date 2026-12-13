@@ -46,7 +46,7 @@ The wireframe uses two source roles: YAML sitemap (`source`) defines SCR IDs; Ma
 
 Any other text only mentions IDs. A file named by an ID links its mentions from that ID.
 
-- **ID columns** use `ID`, `Key`, `아이디` or `키` first. The legacy `번호` header can hold trace IDs. Without one of those headers, use the first header ending in ` ID`.
+- **ID columns** use `ID`, `Key`, `아이디` or `키` first. Otherwise use the first legacy `번호` header or header ending in ` ID`.
 - **Title columns** are headed `Title`, `Name`, `Requirement`, `Behaviour`, `Task`, `Case`, `Term`, `Message`, `Decision`, `Summary` or `Item`, or the Korean `제목`, `이름`, `항목`, `요구사항`, `기능명`, `화면명`, `용어`, `작업`, `케이스`, `장면`, `메시지` or `결정`. `Flow`, `Feature` and `내용` count when no other title column is there.
 - **Fields** come from columns, front matter keys or two-column rows with these names: `Status`, `State` or `상태`; `Type`, `Category`, `유형`, `구분` or `종류`; `Priority`, `우선순위` or `중요도`; `Link`, `URL`, `Notion` or `링크`.
 - **Policy rows** use the English headers `ID`, `Policy`, `Context`, `Source`, `Status`, `Used by`. The Policy cell supplies the title. A Used by cell that gives a reason instead of IDs (prefer `none: reason`) accounts for a deliberately unlinked rule; `pending: change` records an unresolved trace gap instead. The hub checks those fields locally; it sends policies in the same item shape as requirements, not the entire rulebook. Fenced blocks in the policy file define no items and make no links; a Mermaid block is checked separately for unknown or removed POL IDs.
