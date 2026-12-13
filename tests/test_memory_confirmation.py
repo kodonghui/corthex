@@ -9,7 +9,15 @@ from test_memory_api import code_block, fits
 from test_memory_wbs import D3_SUPERSEDED, section, tables
 
 DOCS = ROOT / "docs"
-STAGES = ("02-prd", "04-functional-spec", "05-erd", "06-api", "10-wbs", "12-qa")
+STAGE_SOURCES = {
+    "requirements": "02-prd",
+    "functional-spec": "04-functional-spec",
+    "erd": "05-erd",
+    "api": "06-api",
+    "wbs": "10-wbs",
+    "qa": "12-qa",
+}
+STAGES = tuple(STAGE_SOURCES.values())
 
 
 def definitions(text, prefix):
@@ -155,9 +163,9 @@ class ConfirmationTest(unittest.TestCase):
 
     def test_checkpoint_and_project_notes_record_confirmation(self):
         project = load_json(ROOT / ".corthex/project.json")
-        for stage in STAGES:
+        for stage, directory in STAGE_SOURCES.items():
             self.assertIn("2026-10-27", project["stages"][stage]["note"])
-            self.assertIn("Passed on 2026-10-27:", section(read_text(DOCS / stage / "memory.md"), "## For the checkpoint"))
+            self.assertIn("Passed on 2026-10-27:", section(read_text(DOCS / directory / "memory.md"), "## For the checkpoint"))
         self.assertIn("Passed on 2026-10-27:", section(read_text(DOCS / "03-user-flow/memory/README.md"), "## For the checkpoint"))
 
     def test_requirement_and_spec_translations_keep_ids_numbers_and_status(self):
