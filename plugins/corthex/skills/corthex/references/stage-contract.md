@@ -112,7 +112,7 @@ Off NEXUS, propose the tool below. Preserve team tools unless changed by agreeme
 
 | Stage key | Default human view without NEXUS, or for editing by hand | How the AI reaches it | Default `truth` |
 | --- | --- | --- | --- |
-| `brief` | A Notion brief page with its inline result database first | Notion's MCP server | `source`, or `human` for a shared page |
+| `brief` | A Notion brief page and linked goal and metric pages, each with its inline database first | Notion's MCP server | `source`, or `human` for a shared page |
 | `domain` | An event storming board in Miro | Miro's MCP server | `source` once the last checkpoint is passed |
 | `requirements` | Separate inline Notion databases for requirements and policies. Reuse an existing policy page | Notion's MCP server | `human` in a team project, otherwise `source` |
 | `user-flow` | A Notion database, one row per flow with its Mermaid diagram; a Miro board for a workshop | Notion's or Miro's MCP server | `source` |

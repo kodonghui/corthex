@@ -44,14 +44,6 @@ REVIEWED_BRIEF_IDS = {
             "    \"flow\": (\"requirement\",),\n",
         ),
         (
-            "COPY_TIMES = {\"exported_at\", \"refreshed_at\", \"copied_at\", \"synced_at\", \"refreshed\", \"exported\"}\n"
-            "ID_HEADERS = {\"id\", \"key\", \"아이디\", \"키\"}\n"
-            "\n",
-            "COPY_TIMES = {\"exported_at\", \"refreshed_at\", \"copied_at\", \"synced_at\", \"refreshed\", \"exported\"}\n"
-            "ID_HEADERS = {\"id\", \"key\", \"아이디\", \"번호\", \"키\"}\n"
-            "\n",
-        ),
-        (
             "\n"
             "    def __init__(self, ids, include_policy=True, include_brief=False):\n"
             "        ids = ids if isinstance(ids, dict) else {}\n",
@@ -77,21 +69,6 @@ REVIEWED_BRIEF_IDS = {
             "                    self.clashes.append((prefix, self.kind_of[prefix], kind))\n",
         ),
         (
-            "    \"\"\"The index of a table's ID column, from its header, or None.\"\"\"\n"
-            "    header = header or ()\n"
-            "    for index, name in enumerate(header):\n"
-            "        if name in ID_HEADERS:\n"
-            "            return index\n"
-            "    return next((index for index, name in enumerate(header) if name == \"번호\" or name.endswith(\" id\")), None)\n"
-            "\n",
-            "    \"\"\"The index of a table's ID column, from its header, or None.\"\"\"\n"
-            "    for index, name in enumerate(header or ()):\n"
-            "        if name in ID_HEADERS or name.endswith(\" id\"):\n"
-            "            return index\n"
-            "    return None\n"
-            "\n",
-        ),
-        (
             "    subject = None\n"
             "    declared = scan.ids.whole(meta.get(\"id\", \"\"))\n"
             "    if declared and (declared[1] not in BRIEF_KINDS or declared[1] in src.kinds):\n"
@@ -111,6 +88,15 @@ REVIEWED_BRIEF_IDS = {
             "        if match and (match.end() == len(src.stem) or src.stem[match.end()] in \" _-.\"):\n"
             "            subject = match.group(0), scan.ids.kind_of[match.group(1)]\n"
             "    if subject:\n",
+        ),
+        (
+            "    subject = match.group(0) if match and match.end() == len(src.stem) else None\n"
+            "    kind = scan.ids.kind(subject) if subject else None\n"
+            "    if kind in BRIEF_KINDS and kind not in src.kinds:\n"
+            "        subject = None\n"
+            "    for number, line in enumerate(text.splitlines(), 1):\n",
+            "    subject = match.group(0) if match and match.end() == len(src.stem) else None\n"
+            "    for number, line in enumerate(text.splitlines(), 1):\n",
         ),
         (
             "\n"

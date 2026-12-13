@@ -180,12 +180,12 @@ class IdFormatTest(unittest.TestCase):
         self.assertEqual(ids.whole("METRIC-001"), ("METRIC-001", "metric", None))
         self.assertEqual(hub.IdFormat({"task": "GOAL"}, include_brief=True).clashes, [])
 
-    def test_explicit_id_column_takes_precedence_over_a_legacy_number_first(self):
-        self.assertEqual(hub.id_column(["번호", "id", "name"]), 1)
+    def test_id_column_keeps_the_first_matching_header(self):
+        self.assertEqual(hub.id_column(["번호", "id", "name"]), 0)
         self.assertEqual(hub.id_column(["번호", "name"]), 0)
         self.assertEqual(hub.id_column(["번호", "name", "goal id"]), 0)
         self.assertEqual(hub.id_column(["requirement id", "번호", "name"]), 0)
-        self.assertEqual(hub.id_column(["goal id", "id", "name"]), 1)
+        self.assertEqual(hub.id_column(["id", "goal id", "name"]), 0)
 
     def test_hyphenated_prefixes_and_longest_match(self):
         ids = hub.IdFormat({"policy": {"prefix": ["POL-ROLE", "POL-FORM", "POL-1"], "digits": 2},

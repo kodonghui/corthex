@@ -267,7 +267,7 @@ FIELD_NAMES = {
     "link": {"link", "url", "notion", "notion url", "notion_url", "notion link", "notion 링크", "링크", "원문"},
 }
 COPY_TIMES = {"exported_at", "refreshed_at", "copied_at", "synced_at", "refreshed", "exported"}
-ID_HEADERS = {"id", "key", "아이디", "키"}
+ID_HEADERS = {"id", "key", "아이디", "번호", "키"}
 
 EMPTY = {"", "-", "none", "null", "n a", "na", "tbd", "없음", "비어 있음", "미정"}
 MUST = {"must", "must have", "mandatory", "required", "p0", "필수"}
@@ -752,11 +752,10 @@ def is_table(line):
 
 def id_column(header):
     """The index of a table's ID column, from its header, or None."""
-    header = header or ()
-    for index, name in enumerate(header):
-        if name in ID_HEADERS:
+    for index, name in enumerate(header or ()):
+        if name in ID_HEADERS or name.endswith(" id"):
             return index
-    return next((index for index, name in enumerate(header) if name == "번호" or name.endswith(" id")), None)
+    return None
 
 
 def row_fields(ids, row, header, skip):
@@ -1426,6 +1425,9 @@ def scan_table_file(scan, src, text, delimiter):
 def scan_text(scan, src, text):
     match = scan.ids.pattern.match(src.stem)
     subject = match.group(0) if match and match.end() == len(src.stem) else None
+    kind = scan.ids.kind(subject) if subject else None
+    if kind in BRIEF_KINDS and kind not in src.kinds:
+        subject = None
     for number, line in enumerate(text.splitlines(), 1):
         scan.refer(line, src, number, subject)
 
