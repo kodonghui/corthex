@@ -5,7 +5,7 @@
 | Inputs | Reviewed functional spec (SPEC), ERD (TBL), API and response examples, wireframe and screen specification drafts (SCR), approved design policy baseline, applicable REQ, POL and FL |
 | Outputs | `docs/integration/integration.md`: link to the final functional spec, CRUD matrix, write ownership, fork checklist and revisioned contract pack; final per-behaviour case tables in the functional spec source; completed screen specification in the wireframe's `screens` source; test-case drafts in the QA source |
 | Human view | On a project on NEXUS, by default its integration document; otherwise by default the repository document and the linked screen specification |
-| Sync | Resolve the owning source's truth first; integration links to the final case tables in the original functional spec, not a second functional spec. Sync each affected source and refresh its evidence |
+| Sync | Resolve the owning source's truth first. Integration links to the original functional spec for the final cases. For a Notion integration page, create the inline CRUD database first with one row per SPEC and TBL pair, and keep only the review outline below it. Update spec, screen and QA rows in their owning databases. See [notion-database.md](notion-database.md) |
 | Human checkpoints | Freeze the integration and contract pack before WBS and the fork into mockups and development. The design baseline has its own approval under the mockup checkpoint owner before this freeze |
 | Trace IDs | No new kind; link SPEC, TBL, API#response, SCR#state and the TC drafts (TC IDs are defined in the QA source) |
 

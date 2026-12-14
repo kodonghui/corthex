@@ -172,6 +172,21 @@ class IdFormatTest(unittest.TestCase):
         self.assertEqual(ids.whole("SCR-002#empty"), ("SCR-002", "screen", "empty"))
         self.assertIsNone(ids.whole("SCR-002 empty"))
 
+    def test_brief_prefixes_keep_existing_project_assignments(self):
+        self.assertIsNone(hub.IdFormat({}).kind("GOAL-001"))
+        ids = hub.IdFormat({"task": "GOAL", "goal": "OUTCOME"}, include_brief=True)
+        self.assertEqual(ids.whole("GOAL-001"), ("GOAL-001", "task", None))
+        self.assertEqual(ids.whole("OUTCOME-001"), ("OUTCOME-001", "goal", None))
+        self.assertEqual(ids.whole("METRIC-001"), ("METRIC-001", "metric", None))
+        self.assertEqual(hub.IdFormat({"task": "GOAL"}, include_brief=True).clashes, [])
+
+    def test_id_column_keeps_the_first_matching_header(self):
+        self.assertEqual(hub.id_column(["번호", "id", "name"]), 0)
+        self.assertEqual(hub.id_column(["번호", "name"]), 0)
+        self.assertEqual(hub.id_column(["번호", "name", "goal id"]), 0)
+        self.assertEqual(hub.id_column(["requirement id", "번호", "name"]), 0)
+        self.assertEqual(hub.id_column(["id", "goal id", "name"]), 0)
+
     def test_hyphenated_prefixes_and_longest_match(self):
         ids = hub.IdFormat({"policy": {"prefix": ["POL-ROLE", "POL-FORM", "POL-1"], "digits": 2},
                             "requirement": "POL"})

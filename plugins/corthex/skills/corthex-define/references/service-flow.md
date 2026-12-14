@@ -5,7 +5,7 @@
 | Inputs | User flows (FL), requirements (REQ), policies (POL), contexts and glossary (CTX, TERM) |
 | Outputs | One Markdown file per service flow under `docs/service-flow/` by default, each with `Serves:` FL and REQ links at the top and one Mermaid diagram |
 | Human view | On a project on NEXUS, by default NEXUS’s list of service flows; otherwise by default a Notion database, one row per flow with its diagram, as set in `human` (see [notion-database.md](notion-database.md)) |
-| Sync | Use the same diagram source in every view; apply changes in the direction `truth` gives |
+| Sync | Use the same diagram source in every view and apply changes in the direction `truth` gives. In Notion, create the inline database first, put each flow and its diagram in one row keyed by the source path, and keep only the review outline below the database |
 | Human checkpoints | Review each flow's handoffs and failure paths with the checkpoint owner named by the profile/project |
 | Trace IDs | No new kind; link FL, REQ and POL |
 

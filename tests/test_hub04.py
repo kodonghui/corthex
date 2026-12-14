@@ -161,6 +161,48 @@ class CurrentSourcesTest(GitSourcesFixture):
         spec = next(item for item in snap["items"] if item["id"] == "SPEC-001")
         self.assertTrue({"API-001", "TBL-001", "TC-001", "TC-002"} <= set(spec["links"]))
 
+    def test_brief_metrics_require_their_own_goal_link(self):
+        brief = output_blocks("corthex-define", "brief")[0]
+        self.write(self.repo / "docs/brief/brief.md", brief + "\n## Other measures\n\n"
+                   "| ID | Metric | Goal |\n| --- | --- | --- |\n| METRIC-002 | Organizer satisfaction | |\n")
+        self.update_records()
+        snap = self.snapshot()
+        items = self.items(snap)
+        self.assertEqual(snap["schema"], CURRENT)
+        self.assertEqual(items["GOAL-001"]["kind"], "goal")
+        self.assertEqual(items["METRIC-001"]["kind"], "metric")
+        self.assertEqual(snap["ids"]["GOAL"], "goal")
+        self.assertEqual(snap["ids"]["METRIC"], "metric")
+        self.assertEqual(items["METRIC-001"]["links"], ["GOAL-001"])
+        self.assertIn("METRIC-002", self.refs(snap, "missing-upstream"))
+        self.assertNotIn("METRIC-001", self.refs(snap, "missing-upstream"))
+
+    def test_external_numbered_goal_labels_do_not_adopt_brief_ids(self):
+        source = "docs/requirements/existing"
+        self.project(stages={"requirements": {"source": source}, "brief": {"source": "docs/brief/brief.md"}})
+        self.write(self.repo / source / "GOAL-1-plan.md", "| Requirement ID | 번호 | Name | Goal |\n"
+                   "| --- | --- | --- | --- |\n| REQ-001 | 1 | Borrow book | GOAL-1 |\n")
+        self.write(self.repo / source / "legacy.csv", "번호,ID,Name\nREQ-002,2,Return book\n")
+        self.update_records()
+        snap = self.snapshot()
+        self.assertNotIn("GOAL", snap["ids"])
+        items = self.items(snap)
+        self.assertNotIn("GOAL-1", items["REQ-001"].get("links", []))
+        self.assertEqual(items["REQ-002"]["title"], "Return book")
+        self.assertNotIn("GOAL-1", self.refs(snap, "unknown-ref"))
+
+    def test_brief_trace_ids_do_not_claim_files_in_other_stages(self):
+        source = "docs/requirements/REQ-001.md"
+        self.project(stages={"requirements": {"source": source}, "brief": {"source": "docs/brief/brief.md"}})
+        self.write(self.repo / "docs/brief/brief.md", output_blocks("corthex-define", "brief")[0])
+        self.write(self.repo / source, "---\nid: GOAL-001\n---\n# Borrow book\n")
+        self.write(self.repo / "docs/domain/GOAL-001.txt", "See CTX-001.\n")
+        self.update_records()
+        items = self.items(self.snapshot())
+        self.assertEqual(items["REQ-001"]["kind"], "requirement")
+        self.assertIn("GOAL-001", items["REQ-001"]["links"])
+        self.assertNotIn("CTX-001", items["GOAL-001"].get("links", []))
+
     def test_service_flow_skip_keeps_order_and_note_but_omits_source(self):
         self.project(stages={"service-flow": {"skip": True, "note": "No staff or external services; duplicates user flow"}})
         self.update_records()

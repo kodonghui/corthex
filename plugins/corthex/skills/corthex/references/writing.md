@@ -14,6 +14,16 @@ Before Korean procedure text goes out, run `python3 '<absolute corthex skill dir
 
 These independently written guidelines draw on [ASD-STE100 Issue 9](https://zenodo.org/records/23666006) and [Korean public language guidance](https://www.korean.go.kr/front/etcData/etcDataView.do?mn_id=&etc_seq=700&pageIndex=1). The English specification and its dictionary are not reproduced.
 
+## Marking revised stage results
+
+Compare the new version with the exact version the reviewer last saw and record the baseline. Preserve the separate approval check against the last approved version. Mark each substantive change where the reader encounters it.
+
+- Put **Added** before new content and **Changed** immediately beside the revised sentence, cell, rule or figure. When useful, give the prior value there too. For a deletion, put **Removed** beside a short struck-through copy of the previous text where readers expect it. Label unapproved removals **Proposed removal** and retain their approval status.
+- Use the document's language for the labels. Where the format supports it, use blue for additions and changes and red strikethrough for deletions. Keep text labels so the changes are legible without colour. Use any established completion styling only for completion.
+- Annotate the human review view. Keep trace IDs, schema, machine-readable source fields and existing approval status intact. For example, retain the table ID and mark a changed constraint in its review row. Keep a change log as a summary when needed and mark the exact places in the document as well. For Notion review pages, see [Notion stage results](notion-database.md#revision-marks).
+- Before reporting a new version, compare the rendered document and affected rows against the baseline. Check that every substantive addition, change and removal is marked at its own location. If a version has no substantive content change, report that with the compared versions. Do not pass a changed revision with missing marks.
+- Keep markings through review. When the reader has reviewed that version and the next version is prepared, recompute the markings against the new comparison baseline. Retain the earlier release and its evidence.
+
 ## Consistent terms
 
 Choose the term by meaning, not by mechanical substitution. A project glossary may define a different standard term. These are consistency choices within the same meaning, not claims that adjacent concepts are synonyms. This table is advisory and independent of the coined-word candidates detected by `term-check.py`; neither table is an exhaustive dictionary.

@@ -4,7 +4,7 @@
 | --- | --- |
 | Inputs | The approved product brief, its draft features and rule candidates; stage `domain` contexts and glossary (CTX, TERM), the transcript of stage 0 with its summary's first features and constraints where there is one (read as the `corthex` skill's starting conversation reference says), and the product goals and constraints from the user; aggregate rules, hotspots, decisions (DEC) and applicable laws or contracts for policies |
 | Outputs | `requirements.md`, by default `docs/requirements/requirements.md`: one REQ ID per requirement in EARS wording, with its type (functional or non-functional), priority, source and context, and in a feature cycle its feature, after the feature list; the project-wide policy definition with POL IDs, by default `docs/requirements/policies.md` ([policy contract](policies.md)) |
-| Human view | On a project on NEXUS, by default NEXUS's list of requirements and policies (where supported); otherwise by default a Notion database with one row per requirement and a policy database or page, as set in `human`. See [notion-database.md](notion-database.md) |
+| Human view | On a project on NEXUS, by default NEXUS's list of requirements and policies (where supported); otherwise by default a Notion database with one row per requirement and a separate policy database, as set in `human`. Each database comes first on its page with only the review outline below it. See [notion-database.md](notion-database.md) |
 | Sync | In a team project the shared pages and databases are often the truth (`truth: human`), and the text is a refreshed copy. Otherwise edit the text and update the view |
 | Human checkpoints | Scope freeze: agree the feature list (where applicable), requirements and the active policies and each open policy's owner and decide-by date, then version freeze. In a feature cycle the scope freeze also fixes the feature list and its order |
 | Trace IDs | REQ-001…, POL-001… |
@@ -26,9 +26,9 @@ Write requirements in the project's language; keep the shape.
 ## Steps
 
 1. Read stage 0's transcript and summary where present, the stage `domain` service overview, roles, contexts and glossary, and decisions. Use the glossary's words. Read the approved product brief; raise a change to any approved goal/non-goal separately, rather than rewriting the brief here.
-2. In a feature cycle, reconcile the draft feature list from the brief, above the requirements in their document, starting from the first features in stage 0's summary, checked against its transcript: one row per feature with its key, name, what it is for (may name a brief goal number), what is in and out of its scope, the features it depends on, its order and its status. A feature, an order or a scope that the user did not decide in their own words in the transcript is asked of the user, whoever answers this stage's checkpoint. Cut each feature as a slice from its screen to its data, as the `corthex` skill's feature cycle says.
+2. In a feature cycle, reconcile the draft feature list from the brief, above the requirements in their document, starting from the first features in stage 0's summary, checked against its transcript: one row per feature with its key, name, what it is for (may name a brief goal ID), what is in and out of its scope, the features it depends on, its order and its status. A feature, an order or a scope that the user did not decide in their own words in the transcript is asked of the user, whoever answers this stage's checkpoint. Cut each feature as a slice from its screen to its data, as the `corthex` skill's feature cycle says.
 3. Write one requirement per row in one EARS shape. Split a row that needs "and" to describe two behaviours.
-4. Name the relevant brief goal number when it helps trace the requirement. Give each row its type (functional or non-functional), its context (CTX), in a feature cycle its feature, its source (who asked, where and when) and a priority on the project's scale, such as Must, Should, Could.
+4. Name the relevant brief goal ID when it helps trace the requirement. Give each row its type (functional or non-functional), its context (CTX), in a feature cycle its feature, its source (who asked, where and when) and a priority on the project's scale, such as Must, Should, Could.
 5. Write each non-functional requirement so that a test can measure it. Give a performance target as a percentile with its load and the place it is measured, such as "within one second at the 95th percentile (P95) with 20 users at once, on the staging server".
 6. List conflicts, duplicates and open questions separately for the user.
 7. Write and review the living policy definition using [policies.md](policies.md). Link each requirement to the policies it follows in an optional `Policies` column.
@@ -62,7 +62,7 @@ The scope freeze also approves the list of `active` policies (promote approved p
 | REQ-003 | The system shall work in the latest two versions of the major desktop and mobile browsers. | non-functional | Must | none | Kickoff meeting, 2026-01-05 | active |
 ```
 
-A requirement may name a local goal number from the brief. Add a `Policies` column when a requirement follows a POL rule; list the IDs, rather than redefining the rules.
+A requirement may name a goal ID from the brief, or a legacy goal label for an existing brief. Add a `Policies` column when a requirement follows a POL rule; list the IDs, rather than redefining the rules.
 
 In a feature cycle, the feature list comes before the requirements (using the approved brief), and the requirements table gains a `Feature` column after `Context`. The hub and the session-start context read these two tables by their English headers: in any language, keep `Feature`, `Name` and `Status`, the feature keys and the status values as they are written here.
 

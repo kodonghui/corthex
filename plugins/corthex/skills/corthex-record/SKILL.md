@@ -4,7 +4,7 @@ description: CORTHEX records at any stage. Use when turning meeting notes, a rec
 license: Apache-2.0
 metadata:
   author: kodonghui
-  version: "0.28.1"
+  version: "0.29.0"
 ---
 
 # Records
@@ -38,6 +38,7 @@ Keep the existing records. For stage boundaries, questions, decisions, approvals
 9. In record prose, summaries, reports, handoffs and titles that serve as names, describe the work, decision or question before giving any trace ID or item, issue or pull request number. Link evidence by document or page title, as in "Confirm the application deadline ([Application guide](https://example.com/application))." Before sending, check that a reader can understand the result or decision even if they skip the IDs. Put any ID the reader needs in parentheses after the description or inside the titled link. Keep exact IDs in trace fields and agent-to-agent details. Preserve the title format of stage-source templates, including headings that start with an ID.
 
 10. Write titles, section names, summaries and answers in natural language, not translationese or an AI stock voice. In Korean, avoid English-style titles ("~의 답", "~의 빈틈", "~에게 드리는", "~하는 것", "왜 ~인가"), overused "~적" and "~를 통해", rhetorical parallelism, exaggerated exclamations and "단순히 ~가 아니라 ~입니다". Use short topic nouns that practitioners use (문제의식, 시장, 경쟁 서비스, 해결 방법, 진행 상황, 질문). Before sending, read against this list as well as the term check in rule 7. Preserve the user's exact decision quotes, actual source titles and required trace IDs.
+11. When a record carries a revised stage result, follow the `corthex` skill's `references/writing.md` section on marking revised stage results. Mark changes where they appear in the document and its Notion rows, and verify the marks before reporting.
 
 ## Records in Notion
 
@@ -45,9 +46,9 @@ Use one records database per project, one row per record: minutes, decisions, pr
 
 On every row creation or update, set any existing last changed date property to the time of the write, as a datetime with an explicit UTC offset (for example, `2026-01-05T14:20:00+09:00`). Use the profile's or project's time zone, or the user's stated time zone if neither specifies one; ask once if unknown, never assume the host's time zone. With the Notion MCP, set that property's `is_datetime` flag to 1, never a date alone. Apply the same rule to item and stage databases that have such a date property; leave the automatic `Last edited time` to Notion and do not add a custom property just for this rule.
 
-Items followed across several records, such as decisions (DEC) and action items, have their own databases: one row per item, related to the records they came from. Stage items keep their stage databases, including requirements, user flows and functional specs in `corthex-define`.
+Items followed across several records, such as decisions (DEC) and action items, have their own databases: one row per item, related to the records they came from. For a page created to present one of these databases or any stage result, follow the `corthex` skill's `references/notion-database.md`. Create the inline database first, keep it as the first body block, and write one row per item. Keep only the review outline below it and run the Notion check before reporting the write. When a stage result is stored in a records row, the result database comes first inside that row. Ordinary minutes, progress and study records continue to use their own row formats.
 
-Create a page only as a row of one of these databases. A table inside a record becomes an inline database in its place; narrative text stays in the row's body.
+Create a record page only as a row of one of these databases. A table inside an ordinary record becomes an inline database in its place; narrative text stays in the row's body. Use the shared default columns for a new records view and preserve the visible columns in an existing view. Where rows have IDs, use ID order in new views and omit any extra number column.
 
 Write readable names in narrative and in human-facing title and summary fields. If the title is the ID property, keep its exact ID there and use readable names in the body or what-changed field. Use titled Markdown links in the body and in text properties where the writer converts them to clickable links. When writing through the Notion API, use linked rich text (`text.link.url`) in text properties. If the writer only stores the Markdown as literal text, write the source title in the text property and link it in the row body. If the project schema has an evidence URL field, put the URL there. Keep the repository path in the source field. Keep IDs in the related IDs field and in any dedicated trace fields. Use the existing schema.
 

@@ -30,6 +30,7 @@ from hub_cli_reviewed_feature_cycle import REVIEWED_FEATURE_CYCLE
 from hub_cli_reviewed_policies import REVIEWED_POLICIES
 from hub_cli_reviewed_stage_keys import REVIEWED_STAGE_KEYS, ADDED_RUNTIME
 from hub_cli_reviewed_migration import REVIEWED_MIGRATION, MIGRATION_RUNTIME
+from hub_cli_reviewed_brief_ids import REVIEWED_BRIEF_IDS
 
 ADDED_RUNTIME = dict(ADDED_RUNTIME, **MIGRATION_RUNTIME)
 
@@ -163,7 +164,15 @@ def verify_runtime(checkout):
     for name in RUNTIME:
         source = (checkout / PREFIX / name).read_bytes().replace(b"\r\n", b"\n")
         actual = sha(source)
-        for new, old in REVIEWED_MIGRATION.get(name, ()) + REVIEWED_STAGE_KEYS.get(name, ()) + REVIEWED_POLICIES.get(name, ()) + REVIEWED_FEATURE_CYCLE.get(name, ()) + REVIEWED_CONTEXT_VIEW.get(name, ()) + tuple(REVIEWED_EVIDENCE.get(name, ())) + tuple(REVIEWED_BUG006.get(name, ())) + REVIEWED_NEXUS_V3.get(name, ()) + REVIEWED_060.get(name, ()) + REVIEWED_051.get(name, ()) + REVIEWED_DEFERRED.get(name, ()) + REVIEWED_V2.get(name, ()) + REVIEWED_050.get(name, ()) + REVIEWED_040.get(name, ()) + REVIEWED.get(name, ()):
+        reviewed = (REVIEWED_BRIEF_IDS.get(name, ()) + REVIEWED_MIGRATION.get(name, ())
+                    + REVIEWED_STAGE_KEYS.get(name, ()) + REVIEWED_POLICIES.get(name, ())
+                    + REVIEWED_FEATURE_CYCLE.get(name, ()) + REVIEWED_CONTEXT_VIEW.get(name, ())
+                    + tuple(REVIEWED_EVIDENCE.get(name, ())) + tuple(REVIEWED_BUG006.get(name, ()))
+                    + REVIEWED_NEXUS_V3.get(name, ()) + REVIEWED_060.get(name, ())
+                    + REVIEWED_051.get(name, ()) + REVIEWED_DEFERRED.get(name, ())
+                    + REVIEWED_V2.get(name, ()) + REVIEWED_050.get(name, ())
+                    + REVIEWED_040.get(name, ()) + REVIEWED.get(name, ()))
+        for new, old in reviewed:
             if source.count(new) == 1:
                 source = source.replace(new, old, 1)
         if sha(source) != pin["files"][name]:

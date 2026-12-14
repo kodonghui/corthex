@@ -6,7 +6,7 @@ The policy definition is a stage `requirements` output, written after domain dis
 | --- | --- |
 | Inputs | Stage `domain` contexts, terms, aggregate rules and hotspots; stage 0's conversation and summary; decisions (DEC); applicable laws and contracts |
 | Outputs | `policies.md`, by default `docs/requirements/policies.md`, with one POL per rule; optional roles and permissions, business-level policy flow figures or state-transition tables, open questions and change history |
-| Human view | On a project on NEXUS, by default the stage's policy items where supported; otherwise by default a Notion database with one row per policy or a single policy page |
+| Human view | On a project on NEXUS, by default the stage's policy items where supported; otherwise by default an inline Notion database first on its page, one row per policy and only the review outline below it. See [notion-database.md](notion-database.md) |
 | Sync | Follow stage `requirements`'s `truth`: a refreshed read-only copy when the human view is the truth; otherwise edit the file first and update the view. Keep the policy view link and refresh time in its copy |
 | Human checkpoints | At scope freeze approve the active policies and each open policy's owner and decide-by date alongside the requirements; a later change to the meaning of an active policy is a feature change |
 | Trace IDs | POL-001… (kind `policy`); the project's `ids.policy` may set area prefixes such as POL-ROLE and POL-FORM and a digit count |

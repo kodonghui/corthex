@@ -21,7 +21,7 @@ Numbers are display order, never keys. Stage 0 and records (`record`, DEC) have 
 
 | Order | Key | Stage | Skill | Creates IDs | Default source |
 | --- | --- | --- | --- | --- | --- |
-| 1 | `brief` | Product brief | `corthex-define` | none | `docs/brief/brief.md` |
+| 1 | `brief` | Product brief | `corthex-define` | GOAL, METRIC | `docs/brief/brief.md` |
 | 2 | `domain` | Domain discovery | `corthex-discover` | CTX, TERM | `docs/domain/` |
 | 3 | `requirements` | Requirements and policies | `corthex-define` | REQ, POL | `docs/requirements/requirements.md`; `docs/requirements/policies.md` |
 | 4 | `user-flow` | User flow | `corthex-define` | FL | `docs/user-flow/` |
@@ -71,7 +71,7 @@ No old pass implies brief, service-flow or integration approval. Wireframe needs
 ## Trace IDs
 
 - Default: prefix, hyphen, three digits (`REQ-001`, `POL-001`).
-- `.corthex/project.json` can set custom/multiple prefixes and digit counts under `ids`, with these keys: `context`, `term`, `requirement`, `policy`, `flow`, `spec`, `table`, `api`, `screen`, `task`, `test`, `bug`, `decision`, `scene`. See [project.md](project.md).
+- Set custom prefixes and digit counts under `ids`, with these keys: `context`, `term`, `requirement`, `policy`, `flow`, `spec`, `table`, `api`, `screen`, `task`, `test`, `bug`, `decision`, `scene`, `goal`, `metric`. See [project.md](project.md).
 - Never reuse or renumber IDs. Keep removed IDs with dates. Mark a deferred item as deferred and keep its ID, decision, review date and owner.
 - Each item names upstream IDs: `SPEC-014 ← REQ-003, FL-002`.
 - Translations keep original IDs ([project.md](project.md#translations)).
@@ -112,9 +112,9 @@ Off NEXUS, propose the tool below. Preserve team tools unless changed by agreeme
 
 | Stage key | Default human view without NEXUS, or for editing by hand | How the AI reaches it | Default `truth` |
 | --- | --- | --- | --- |
-| `brief` | A Notion brief page | Notion's MCP server | `source`, or `human` for a shared page |
+| `brief` | A Notion brief page and linked goal and metric pages, each with its inline database first | Notion's MCP server | `source`, or `human` for a shared page |
 | `domain` | An event storming board in Miro | Miro's MCP server | `source` once the last checkpoint is passed |
-| `requirements` | A Notion requirement database and policy database (or page) | Notion's MCP server | `human` in a team project, otherwise `source` |
+| `requirements` | Separate inline Notion databases for requirements and policies. Reuse an existing policy page | Notion's MCP server | `human` in a team project, otherwise `source` |
 | `user-flow` | A Notion database, one row per flow with its Mermaid diagram; a Miro board for a workshop | Notion's or Miro's MCP server | `source` |
 | `service-flow` | A Notion database, one row per service flow with its Mermaid diagram | Notion's MCP server | `source` |
 | `wireframe` | Sitemap views from YAML and grayscale wireframes from the screen specification | The AI draws them from the files | `source` |
@@ -128,7 +128,7 @@ Off NEXUS, propose the tool below. Preserve team tools unless changed by agreeme
 | `qa` | The test plan, test and run reports, and one Markdown file per bug | The files in the repository | `source` |
 | `presentation` | Scene review document first; presentation files from the scene table after agreement | The AI writes the document, then builds the files after approval | `source` |
 
-Stage references cover tool use.
+Stage references cover tool use. For any Notion output follow [the database-first procedure](notion-database.md).
 
 ## Human views the AI cannot reach
 
