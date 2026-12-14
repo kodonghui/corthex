@@ -17,8 +17,8 @@ DATABASE = re.compile(r"<database((?:" + ATTRIBUTE.pattern + r")+)>[^<]*</databa
 NESTED_BLOCK = re.compile(r"^(?:#{1,6}\s|[>+*\-]\s|`{3,}|~{3,}|!\[|\||\d+[.)]\s|<)")
 INLINE_STYLE = re.compile(r"</?(?:span|b|i|s|u)\b[^<>]*>")
 TITLED_LINK = re.compile(r"^\[[^\]\n]+\]\(")
-MENTION_LINK = re.compile(r'^<mention(?:-page|-database)?\s[^<>]*\burl="[^"<>]+"[^<>]*>')
-TRACE_ID = re.compile(r"[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)*-[0-9]{1,6}")
+NOTION_MENTION = re.compile(r"^<mention(?:-page|-database)?(\s[^<>]*)>")
+LEADING_TRACE_ID = re.compile(r"[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)*-[0-9]{1,6}(?![A-Za-z0-9_-])")
 EMPTY_BLOCK = re.compile(r"<(?:p|empty-block)\s*/>")
 
 
@@ -41,11 +41,14 @@ def check_outline(text, translations, keys):
             continue
         if seen and line.startswith("- "):
             bullet = INLINE_STYLE.sub("", line[2:]).strip()
-            if TITLED_LINK.match(bullet) or MENTION_LINK.match(bullet):
+            mention = NOTION_MENTION.match(bullet)
+            if TITLED_LINK.match(bullet) or (mention and dict(ATTRIBUTE.findall(mention[1])).get("url")):
                 continue
-            first_word = re.split(r"\s+", bullet, maxsplit=1)[0].strip("`*_[]():,.;")
+            first_word = re.split(r"\s+", bullet, maxsplit=1)[0].strip("`*_[]():,.;~\"'“”‘’")
+            trace_id = LEADING_TRACE_ID.match(first_word)
+            key = trace_id[0] if trace_id else first_word
             if (bullet and not NESTED_BLOCK.match(bullet)
-                    and first_word not in keys and not TRACE_ID.fullmatch(first_word)):
+                    and first_word not in keys and key not in keys):
                 continue
         raise ValueError("keep only review headings and short review bullets below the database (line {})".format(number))
 

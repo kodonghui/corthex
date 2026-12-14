@@ -166,11 +166,13 @@ class NotionCheckTest(unittest.TestCase):
             "- [SPEC-001] Export every entry",
             "- SPEC-001, export every entry",
             "- <b>SPEC-001</b> Export every entry",
-            "- GOAL-001 Improve self-service",
-            "- <span color=\"blue\">LIBRARY-REQ-001</span> Export every entry",
+            "- SPEC-001은 보류",
+            '- "SPEC-001" Export every entry',
+            "- ~~SPEC-001~~ Export every entry",
             "- ## Detailed export procedure",
             "  - A nested detail",
             "- <toggle>Old item details</toggle>",
+            '- <mention-page data-url="https://example.com/export">Export</mention-page>',
             "## Checks\n\n- Duplicate heading.",
         )
         for block in cases:
@@ -180,6 +182,15 @@ class NotionCheckTest(unittest.TestCase):
                 page["text"] = page["text"].replace("\n</content>", "\n\n" + block + "\n</content>")
                 with self.assertRaisesRegex(ValueError, "review headings"):
                     CHECK(evidence)
+
+    def test_outline_allows_subjects_shaped_like_ids(self):
+        evidence = example()
+        page = evidence["page"]
+        page["text"] = page["text"].replace(
+            "- Export verified in QA.",
+            "- UTF-8 is required for exports.\n- GPT-4 is in scope for the next test.",
+        )
+        self.assertEqual(CHECK(evidence), 1)
 
     def test_review_outline_allows_titled_links_and_mentions(self):
         links = (

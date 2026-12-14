@@ -25,9 +25,9 @@ Old-key projects preserve the 13-stage layout and its defaults. New projects use
 
 ## Trace IDs
 
-An ID is a prefix, a hyphen and one to six digits, not inside a longer word: `REQ-001`, `AUTH-012`, `POL-ROLE-01`. A prefix may have hyphen-separated uppercase segments; the longest matching prefix wins. The prefixes come from `ids` in `.corthex/project.json`, or else the defaults: `CTX`, `TERM`, `REQ`, `POL`, `FL`, `SPEC`, `TBL`, `API`, `SCR`, `TASK`, `TC`, `BUG`, `DEC` and `SCENE`. The policy kind is enabled only when the project has a policy definition or sets `ids.policy`, so older projects keep their ID configuration.
+An ID is a prefix, a hyphen and one to six digits, not inside a longer word: `REQ-001`, `AUTH-012`, `POL-ROLE-01`. A prefix may have hyphen-separated uppercase segments; the longest matching prefix wins. The prefixes come from `ids` in `.corthex/project.json`, or else the defaults: `CTX`, `TERM`, `REQ`, `POL`, `FL`, `SPEC`, `TBL`, `API`, `SCR`, `TASK`, `TC`, `BUG`, `DEC`, `SCENE`, `GOAL` and `METRIC`. The policy kind is enabled only when the project has a policy definition or sets `ids.policy`, so older projects keep their ID configuration.
 
-The current brief defaults to `GOAL` and `METRIC`. The other stages recognize these kinds after the brief defines one of them or the project configures `ids.goal` or `ids.metric`.
+The current brief defines the goal and metric kinds. The other stages recognize them after the brief defines an item of either kind or the project configures `ids.goal` or `ids.metric`. If a brief default already belongs to another kind, keep that assignment and choose an unused prefix for the brief kind.
 
 An ID is defined only in the stage that creates its kind, as the stage contract says: `REQ` in `requirements`, `FL` in `user-flow` and so on. Anywhere else it is a mention. A mention inside a defined item links the two items. General trace checks can follow links in both directions. A metric must name its goal IDs in its own row.
 
@@ -52,7 +52,7 @@ Any other text only mentions IDs. A file named by an ID links its mentions from 
 - **Title columns** are headed `Title`, `Name`, `Requirement`, `Behaviour`, `Task`, `Case`, `Term`, `Message`, `Decision`, `Summary` or `Item`, or the Korean `제목`, `이름`, `항목`, `요구사항`, `기능명`, `화면명`, `용어`, `작업`, `케이스`, `장면`, `메시지` or `결정`. `Flow`, `Feature` and `내용` count when no other title column is there.
 - **Fields** come from columns, front matter keys or two-column rows with these names: `Status`, `State` or `상태`; `Type`, `Category`, `유형`, `구분` or `종류`; `Priority`, `우선순위` or `중요도`; `Link`, `URL`, `Notion` or `링크`.
 - **Policy rows** use the English headers `ID`, `Policy`, `Context`, `Source`, `Status`, `Used by`. The Policy cell supplies the title. A Used by cell that gives a reason instead of IDs (prefer `none: reason`) accounts for a deliberately unlinked rule; `pending: change` records an unresolved trace gap instead. The hub checks those fields locally; it sends policies in the same item shape as requirements, not the entire rulebook. Fenced blocks in the policy file define no items and make no links; a Mermaid block is checked separately for unknown or removed POL IDs.
-- **Brief rows** define GOAL and METRIC items in the current brief source. Put the metric's related goal IDs in the metric row. Use distinct project prefixes if GOAL or METRIC is already assigned to another kind.
+- **Brief rows** define goal and metric items in the current brief source. Put each metric's related goal IDs in its row.
 - **Copy time**: front matter `exported_at`, `refreshed_at`, `copied_at` or `synced_at` shows on the page as the time of the text copy.
 - **Deleted text**: struck-through Markdown, `~~…~~`, is ignored, as in exports from Notion.
 - **YAML comments**: text after ` #` is not part of a value, so `- id: SCR-001 # Home` defines `SCR-001`.

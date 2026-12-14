@@ -48,7 +48,7 @@ For an **existing** view, read its current visible properties first. Keep them i
 
 ## Review outline
 
-Keep only the following sections below the database, when they have something to report. Use plain level-two headings and one level of short bullets. Use links to point to rows or supporting files, including shared diagrams. Start a bullet with its subject, a titled link or a Notion mention. Put a bare trace ID after its subject.
+Keep only the following sections below the database, when they have something to report. Use plain level-two headings and one level of short bullets. Use links to point to rows or supporting files, including shared diagrams. Start a bullet with its subject, a titled link or a Notion page or database mention. Put a bare trace ID after its subject.
 
 - **Questions** — what the user needs to decide, unresolved assumptions and whether a change belongs in the PRD.
 - **Decisions** — decisions already made.
@@ -102,7 +102,7 @@ python3 '<absolute corthex skill directory>/scripts/notion-check.py' evidence.js
 }
 ```
 
-For translated headings, pass the section labels used on the page in `outline_headings`, with the English names above as keys, for example `{"Checks": "점검"}`. The script checks that the intended inline database is first, that row count and keys match, and that the remaining blocks have review-outline structure. Read the bullets against the five allowed topics and the rows before you report. The script cannot judge whether a bullet repeats item details or whether the fetch came from the right run.
+For translated headings, pass the section labels used on the page in `outline_headings`, with the English names above as keys, for example `{"Checks": "점검"}`. The script checks that the intended inline database is first, that row count and keys match, and that the remaining blocks have review-outline structure. It flags bullets led by bare item keys from the collection being checked. Read the bullets against the five allowed topics and compare them with the rows, including related collections. Check the saved links and mentions and confirm that the evidence is from this write before reporting.
 
 For the metrics check, include the `Goal` property in the metric row query and retain `url` on every goal row. In the metrics evidence add `goal_trace` with `goals` containing the complete goals evidence object, `relation_property` naming the actual relation property and `links` mapping every metric ID to the list of goal IDs from the brief. For example, the `links` value can be `{"METRIC-001": ["GOAL-001"]}`. The script verifies both collections and matches their saved relations to those IDs. Check the brief's remaining collection separately.
 
