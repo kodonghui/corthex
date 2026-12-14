@@ -91,9 +91,10 @@
       "note": "The team and the AI edit the diagram; the DDL in this repository is read from it."
     },
     "api": {
-      "human": "swagger-ui",
+      "human": "notion",
       "source": "api/openapi.yaml",
-      "truth": "source"
+      "truth": "source",
+      "note": "Generate operation pages and error-code rows from OpenAPI. Use a contract viewer to try calls."
     },
     "integration": {
       "human": "repository",

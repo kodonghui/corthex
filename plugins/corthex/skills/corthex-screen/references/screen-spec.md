@@ -34,6 +34,7 @@ Every response the API contract lists for an operation the screen calls (stage `
 | --- | --- | --- |
 | Success with data | normal | The data |
 | Success with nothing to show | empty | What will appear here and how to add it |
+| 202 | loading | The request was accepted. Use the job status lookup URL to show progress and the result when it is ready. |
 | 400 or 422 | error | The message beside the input it concerns; the input is kept |
 | 401 | permission | A sign-in prompt, then back to this screen. On the sign-in screen itself, an error: the message beside the form |
 | 403 | permission | Why this is not allowed, and a way back |

@@ -14,7 +14,7 @@
 1. Read the repository's own rules first, such as `AGENTS.md`, `CLAUDE.md` and `CONTRIBUTING.md`.
 2. Check the real repository root, the branch, existing changes and work in progress by others.
 3. Implement against the frozen contracts and task plan. Backend and independent shell work can overlap mockup; screen implementation waits for that screen's mockup approval, or uses the integration-approved screens and baseline for a documented skip. Mark unapproved inputs and reconcile a difference table at the checkpoint, updating the owning sources and tests before accepting dependent work. If the code needs a contract change, change the contract first (stage `erd` or `api`) and say so. Work that adds, removes, defers or changes an approved requirement, flow or spec row is a feature change: follow the `corthex` skill's change procedure, from stage `brief`.
-4. Back end: return exactly the responses the API contract lists, with their schemas, and every error in the contract's error shape with one of its error codes; log the `traceId` of each error response. If the framework also generates an OpenAPI document from the code, the contract file stays the source. Run the contract tests against a development or staging server, never production, with a test account: for example `schemathesis run api/openapi.yaml --url <server> -H "Authorization: Bearer <test token>"`.
+4. Back end: implement the OpenAPI responses, schemas, error shape and codes. Log each error's `traceId`. In contract CI, compare the real `ErrorCode` export with OpenAPI via `api-pages.py --error-enum` (stage `api`). Test on a development or staging server with a test account, never production. For Schemathesis, use `schemathesis run api/openapi.yaml --url <server> -H "Authorization: Bearer <test token>"`.
 5. When the product calls an AI model's API itself, such as OpenAI's or Anthropic's, follow [ai-calls.md](ai-calls.md): where the key lives, how the client is built and tested, how a response is read, and what a change to a live AI service needs.
 6. Front end: before coding, reconcile actual brief through integration and mockup sources at approved revisions via [front-end.md](front-end.md); do not infer the contract from the mockup. Build each screen against the mock server first (stage `api`), show each response the way the screen definition says, then switch to the real server. Before reworking a screen that exists, list what it does and pin what stays with end-to-end tests, as [interaction-walk.md](interaction-walk.md) says; a rework drops nothing by forgetting it.
 7. Write tests for each acceptance criterion the change touches. For a bug fix, write its regression test first and see it fail, as [bug-fix.md](bug-fix.md) says.
@@ -26,7 +26,7 @@
 ## Checks
 
 - The tests for the touched acceptance criteria pass.
-- The contract tests pass for every operation the change touches, and the report names the tool, the server and the commit.
+- The touched operations' contract tests pass, as does the ErrorCode drift check. Record the tool, server and commit.
 - Every response a touched operation lists has a passing test.
 - Each touched operation is reported in two steps that do not imply each other: provided, when the back end passes its contract tests and a test for each response, and accepted, when the front end works against the real server and its screens pass.
 - The diff holds only the intended files and no secrets.

@@ -33,7 +33,8 @@ If a collection has row IDs, omit the `Number` or `#` property and sort the new 
 | `wireframe` | A screen definition (SCR) with its states and frame | ID, Name, Path, States, Status |
 | `functional-spec` | A behaviour (SPEC) with its cases | ID, Name, Summary, Status, Open items |
 | `erd` | A table (TBL) with its fields and constraints | ID, Name, Purpose, Key relations, Status |
-| `api` | An operation (API) with its requests and responses | ID, Name, Method, Path, Status |
+| `api` | An operation (API) with its generated request, response and error details | ID, Name, Method, Path, Status, Errors |
+| `error-codes` | A project error keyed by its OpenAPI business code | Business code, HTTP, Message, Common |
 | `integration` | A CRUD matrix entry keyed by the SPEC and TBL pair | Key, Specification, Table, Operations, Status |
 | `wbs` | A task (TASK), with dependencies, ownership and completion condition | ID, Name, Owner, Wave, Status |
 | `mockup` | A screen mockup keyed by SCR, or a token by its name | Key, Name, Kind, Approved design, Status |
@@ -45,6 +46,8 @@ If a collection has row IDs, omit the `Number` or `#` property and sort the new 
 | `action-items` | A tracked action, matched by its ID or source reference | Key, Name, Owner, Status, Due date |
 
 For an **existing** view, read its current visible properties first. Keep them in their current order, including columns a person opened. Add only the needed columns using a per-property visibility control. Do not reset the view to this table or send a replacement list. If there is no additive control in the available tool, leave the visibility settings alone and report any addition still needed.
+
+The API database's Errors (`오류`) property is text. Use the value generated from OpenAPI: one `HTTP number: condition` per line, excluding HTTP 400, 401, 403 and 500. Keep all documented errors inside the operation page. Sort a new error-code view by its business code, and put the error-code database on its own page with the database first.
 
 ## Review outline
 

@@ -101,8 +101,10 @@ class StageContractTest(unittest.TestCase):
             for key, _, properties in table(section(guide, "## Default view"))
         }
         self.assertEqual(set(columns), {key for key, _ in STAGES} |
-                         {"policies", "goals", "metrics", "records", "decisions", "action-items"})
+                         {"policies", "goals", "metrics", "error-codes", "records", "decisions", "action-items"})
         self.assertEqual(columns["functional-spec"], ["ID", "Name", "Summary", "Status", "Open items"])
+        self.assertEqual(columns["api"], ["ID", "Name", "Method", "Path", "Status", "Errors"])
+        self.assertEqual(columns["error-codes"], ["Business code", "HTTP", "Message", "Common"])
         for key, props in columns.items():
             with self.subTest(collection=key):
                 self.assertIn(len(props), range(4, 7))

@@ -3,9 +3,9 @@
 | Slot | This stage |
 | --- | --- |
 | Inputs | The functional spec (SPEC), the schema (TBL), and wireframe/screen specification draft (SCR) when screens exist |
-| Outputs | `openapi.yaml`, by default `api/openapi.yaml`: an OpenAPI contract in which each operation carries an API ID and the SPEC IDs it implements and lists every response it can return, each with an example, the API's error codes and the contract's mock server |
-| Human view | On a project on NEXUS, by default NEXUS's list of the operations, with a contract viewer beside it; otherwise a contract viewer, by default Swagger UI, as set in `human` |
-| Sync | Contract first: change the contract, then the code. The contract file is the source; a document generated from the code is for reference. The front end builds against a mock server made from the contract, contract tests check the back end against it, and test cases come from its responses. In a Notion view, create the inline database first. Keep each API operation and its response details together in one row, with only the review outline below the database. |
+| Outputs | `openapi.yaml`, by default `api/openapi.yaml`, with API and SPEC IDs, request and response examples, and the project error catalog. Generate a mock server, one page per operation, and the error-code list from that contract. |
+| Human view | On a project on NEXUS, the NEXUS operation list is the default. Use the generated pages and error-code list in the chosen document view and a contract viewer such as Swagger UI for trying calls. In Notion, one operation page is one API database row. |
+| Sync | OpenAPI is authoritative. Update it first, regenerate the pages and list, then change the code. Build the mock server and response cases from the same revision and check the backend against it. |
 | Human checkpoints | Contract review before implementation, response by response, and every breaking change |
 | Trace IDs | API-001…, with a response written as `API-001#401` |
 
@@ -18,7 +18,8 @@
 5. Decide where errors end and successes begin, and record each decision (DEC): for example, whether a request that changes nothing succeeds, whether an ID that does not exist gets 404 and an ID in the wrong format 400, and whether a reached limit is an error or a success with a notice. Until a decision closes it, mark an open question, such as a token lifetime, with `Open:` in the description it concerns.
 6. Write each operation's responses before any code, from the table below. Give every response at least one named example using the shared case name; the mock server, the front end and the tests use them.
 7. Compare with the previous contract and list breaking changes: removed operations, fields, responses or error codes, changed types, new required inputs, changed meanings.
-8. Give integration the reviewed contract, named response examples, errors, mock server and compatibility results. The handoff and QA drafts are frozen at integration, not by API review alone.
+8. Generate and review the API pages and error-code list from the same OpenAPI revision. Publish to the chosen human view using the procedure below.
+9. Give integration the reviewed contract, named response examples, generated pages and error-code list, mock server and compatibility results. Integration freezes the handoff and QA drafts.
 
 ## Responses
 
@@ -26,7 +27,8 @@ Every operation accounts for each response in this table: it lists the response,
 
 | Response | Needed when |
 | --- | --- |
-| 200, 201 or 204 | Always, for success |
+| 200, 201 or 204 | A synchronous operation succeeds (or another specific 2xx that the contract defines) |
+| 202 | An asynchronous operation accepts work. Include the job ID and the job status lookup URL in the JSON schema and named example. Define the status lookup as a normal operation and the completion notification under this operation's `callbacks`. |
 | 400 or 422 | The server can reject the input. The project picks one of the two for validation errors and uses it in every operation |
 | 401 | The operation needs a signed-in caller |
 | 403 | Callers differ in what they may see or do |
@@ -40,9 +42,35 @@ Add 429 where the project limits request rates, and any other code a SPEC row ne
 
 Every error response has one shape. By default it is Problem Details (RFC 9457), sent as `application/problem+json`, with the members `type`, `title`, `status`, `detail` and `instance` and two more: `code`, the error code, and `traceId`, the ID the server writes to its log for the request. `status` is always the HTTP status of the response. Framework defaults do not necessarily use this shape. Adapt validation errors, routing errors such as 404 and 405, application errors and unexpected 500s at their appropriate boundaries; preserve required headers such as `Allow`. Test the actual response status, media type, schema, code and trace ID. A stream needs its own error/end protocol once headers have been sent.
 
-The error codes are listed once, under `components.x-corthex.errors`: for each code, its HTTP status, what it means, the message the user sees and what the client does. The `code` member allows only these codes, so the contract tests fail when the server sends another one. The back end returns these codes, the completed screen specification shows their messages (integration), and test cases expect them (stage `qa`).
+If the project chooses a different error JSON format, record the decision (DEC) and follow that format. Define the schema and embedded examples under its response media type. If its status or code fields differ, map their top-level property names in `components.x-corthex.errorFields.status` and `.code`. The generator renders the representative JSON from the contract's example with its declared media type. The table always uses HTTP, business code, message and condition.
+
+The error codes are listed once, under `components.x-corthex.errors`. Use the business code as the key and record `status` (numeric HTTP status), `meaning` (the general condition), `message` (the user-facing message) and `client` (the client action). Document each error a particular operation can return with an embedded named example containing the concrete `status` and `code`, including shared errors and the `default` case. When the condition is specific to the operation, put it in that example's `description`. The generator uses the catalog's `meaning` when the example has no description or summary. The `code` member allows only the registered codes. The back end returns those codes, integration uses their messages in the screen specification, and QA expects them in test cases.
+
+Once the backend exists, run `api-pages.py` with `--error-enum` in its contract CI. Export the actual backend `ErrorCode` members at runtime as a UTF-8 JSON array of `{ "code": "business_code", "status": 409, "message": "…" }` objects, using the same public code, HTTP mapping and message the response handler uses. The check exits nonzero on missing or extra codes, duplicate enum entries, HTTP mismatches or message mismatches. Use a test command that imports the real enum or its production response mapping. An export copied from OpenAPI would compare the contract with itself. Before the backend exists, run the generation and record the enum comparison as pending for development.
 
 Validation diagnostics expose only approved field locations and safe codes: omit submitted values, arbitrary field names, exception context, secrets and internal messages. Map provider SDK exceptions to application errors inside the provider adapter, with specific subclasses before their base class; the HTTP renderer consumes application errors. Do not turn an upstream provider rate limit into the product's user quota error without the contract saying so. Log safe codes and trace IDs, not raw SDK exceptions or request/response dumps.
+
+## Generated API pages
+
+Set `x-corthex.id`, `spec`, `scope` and `status` on each operation. Use OpenAPI `security` for authentication and scopes and `x-corthex.permissions` for any additional role or ownership rule. Put implementation rules in `x-corthex.notes` as short bullets and use embedded examples with safe values. For 202, put the callback retry rule in `x-corthex.async.retry`. By default the job ID and lookup URL fields are `jobId` and `statusUrl`. Set `x-corthex.async.jobIdField` and `statusUrlField` if the contract uses different top-level field names.
+
+Run [api-pages.py](../scripts/api-pages.py) from the skill directory installed by the host. Give it the OpenAPI document in JSON serialization. For the default YAML source, serialize that same revision to JSON with the project's local OpenAPI or YAML tool. Keep YAML as the only maintained copy. The script resolves local references. Bundle external references locally first and embed example values in the contract so generation can run offline. Use the profile's language (`--language ko` for Korean labels, `en` for English). Author the operation text and examples in OpenAPI in the project's language.
+
+```bash
+python3 '<absolute corthex-contract skill directory>/scripts/api-pages.py' openapi.json --language ko
+```
+
+For example, with Mike Farah's `yq` v4 already installed, export the YAML document with `yq -o=json '.' api/openapi.yaml > openapi.json` into a temporary working directory or use the exact output path there. The script also accepts `-` in place of the JSON path for a UTF-8 JSON stream. In backend CI, add `--error-enum` with the path to the export produced by the backend test command. A nonzero result blocks publication and contract CI. Keep the JSON serialization and generated output in temporary files when the project has no designated artifact folder.
+
+The output contains `operations`, sorted by API ID, and `error_codes`, sorted by business code. Each operation has `properties` and a `content` field containing Notion-flavored Markdown. A row's page body starts with a gray summary of method and path, permissions, scope, SPEC IDs and progress status. It continues with the request headers and JSON example, Parameters table (field, location, type, required, description), success response, error table (HTTP, business code, message, condition), one representative JSON error and a line saying the remaining errors share its format, then notes and implementation rules. A field is conditionally required if its containing body or object is optional, or if it is required only in a labeled schema alternative. A 202 page shows the acceptance response in place of the success examples and lists the completion callback and retry rule in its notes. All other responses stay in the OpenAPI contract and its integration cases. Use noun headings and bullets. Keep examples and rules in the relevant section without introductory callouts. Show the actual media type for non-JSON responses and indicate when there is no body. For multiple examples the page shows the first embedded request example and first example per applicable success response. Every distinct error case from the embedded JSON examples gets a row in the error table.
+
+### Notion publication
+
+- Follow the entry skill's Notion database-first procedure. Put the API database at the top of its stage page. Match rows by `ID` (the operation's trace ID) and use one row page per operation. In a new view show ID, Name, Method, Path, Status and Errors in that order, sort by ID ascending and omit the number property. Keep permissions, scope and related SPEC IDs as properties in the full schema. Use the database's actual property names and preserve the order and visibility of existing columns.
+- Add the `Errors` (`오류`) **text** property. Copy the generated property as one multiline value. Each line is `HTTP number: condition`. The property excludes 400, 401, 403 and 500, while the page's error table keeps every documented error. Keep the property empty when all errors are common.
+- Put the project-wide Error codes (`오류 코드`) database first on its own page, alongside the API stage page. Use Business code (title and stable key), HTTP (number), Message (text) and Common (checkbox). The common flag is true for 400, 401, 403 and 500. Use one generated `error_codes` entry per code. Link the database from the API page's Rules outline.
+- Use the generated `properties` and page `content` as the row write inputs. The generated Common checkbox uses Notion MCP's `__YES__` and `__NO__` values. Map property names to the write keys returned by the data source, such as `userDefined:ID` for `ID`. On an existing operation page, replace the generated section from the latest contract and preserve unrelated blocks. Compare with the previous publication and apply the entry skill's revision marks next to the changed values and on changed rows. Keep removed API IDs and their removal date in the existing rows for review. Keep only the short review outline below the API database.
+- Read back the database, rows and changed page bodies. Check both databases with `notion-check.py`, using the API IDs and business codes from the generated output for the expected keys and the approved removal history for retained operation rows. Spot-check the saved gray summary, section order, multiline Errors property and full error table. If the chosen view cannot accept the generated pages or the saved result is unverified, give the generated output to the reviewer and record what remains to publish or verify.
 
 ## Mock server and contract tests
 
@@ -79,6 +107,8 @@ Functional spec, integration and QA use the same kinds. For each kind that appli
 - Every operation accounts for each response in the table, and every response has an example that matches its schema; at integration every response is linked to a named case in the final functional spec, with no invented status codes.
 - Every kind of case that applies to an operation has its responses.
 - Every error response uses the error shape, and every error code in an example is in the list with the same status.
+- The generated pages and error-code list use the reviewed OpenAPI revision. Every 202 example includes the job ID and status lookup URL. The operation has a completion callback and retry rule.
+- Once the backend exists, the export of its actual `ErrorCode` enum passes the drift check.
 - Every request field has the limits of its column.
 - Security is defined for every operation, and every operation that needs a signed-in caller has a 401 response.
 - The contract loads in the mock server and in the contract test tool.
@@ -87,25 +117,47 @@ Functional spec, integration and QA use the same kinds. For each kind that appli
 ## Output template
 
 ```yaml
+openapi: 3.1.0
+info:
+  title: Orders API
+  version: 1.0.0
 paths:
   /orders:
     post:
       operationId: createOrder
+      summary: Order creation
       x-corthex:
         id: API-001
         spec: [SPEC-001]
+        permissions: Signed-in customer
+        scope: The customer's own cart
+        status: Draft
+        notes:
+          - Reuse the order ID when a request with the same retry key succeeds again.
         omit:
+          "202": the operation completes before it responds
+          "400": this API uses 422 for validation errors
           "403": every signed-in customer may order
           "404": the path names no resource
-          "409": a new order cannot clash with an existing one
+          "409": a retry with the same key returns the original result
       security:
         - bearerAuth: []
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: {type: string}
+          example: order-demo
+          description: Key reused when retrying the same order.
       requestBody:
         required: true
         content:
           application/json:
             schema:
               $ref: "#/components/schemas/NewOrder"
+            examples:
+              order:
+                value: {items: [{sku: item_demo, quantity: 1}]}
       responses:
         "201":
           description: Order created
@@ -124,7 +176,7 @@ paths:
                 $ref: "#/components/schemas/Problem"
               examples:
                 no-token:
-                  value: {title: Sign in to order, status: 401, code: unauthenticated, traceId: 0af7651916cd43dd}
+                  value: {title: Sign in to continue, status: 401, code: unauthenticated, traceId: trace_demo_1}
         "422":
           description: Order rejected
           content:
@@ -133,9 +185,10 @@ paths:
                 $ref: "#/components/schemas/Problem"
               examples:
                 empty-cart:
-                  value: {title: The cart is empty, status: 422, code: invalid_order, traceId: 00f067aa0ba902b7}
+                  description: The cart is empty.
+                  value: {title: Check your cart, status: 422, code: invalid_order, traceId: trace_demo_2}
                 card-declined:
-                  value: {title: The card was declined, status: 422, code: payment_failed, traceId: 4bf92f3577b34da6}
+                  value: {title: Your card was declined. Try another card, status: 422, code: payment_failed, traceId: trace_demo_3}
         default:
           description: Unexpected error
           content:
@@ -144,7 +197,7 @@ paths:
                 $ref: "#/components/schemas/Problem"
               examples:
                 server-error:
-                  value: {title: Something went wrong, status: 500, code: internal, traceId: 53995c3f42cd8ad8}
+                  value: {title: Something went wrong. Try again, status: 500, code: internal, traceId: trace_demo_4}
 components:
   x-corthex:
     errors:
@@ -190,4 +243,66 @@ components:
         instance: {type: string, format: uri-reference}
         code: {type: string, enum: [unauthenticated, forbidden, not_found, payment_failed, invalid_order, internal]}
         traceId: {type: string}
+```
+
+The 202 operation pattern below uses the same project catalog and error shape. Add the status lookup operation and all applicable error responses in the project contract.
+
+```yaml
+paths:
+  /order-reports:
+    post:
+      operationId: requestOrderReport
+      summary: Order report request
+      x-corthex:
+        id: API-002
+        spec: [SPEC-002]
+        scope: Orders of the signed-in customer
+        status: Draft
+        async:
+          retry: Retry timed-out callbacks with the same job ID. Stop after three attempts.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [callbackUrl]
+              properties:
+                callbackUrl: {type: string, format: uri, description: Report completion endpoint}
+            examples:
+              report-request:
+                value: {callbackUrl: "https://example.invalid/report-complete"}
+      responses:
+        "202":
+          description: Report request accepted
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [jobId, statusUrl]
+                properties:
+                  jobId: {type: string}
+                  statusUrl: {type: string, format: uri-reference}
+              examples:
+                accepted:
+                  value: {jobId: job_demo, statusUrl: /order-reports/job_demo}
+      callbacks:
+        reportCompleted:
+          '{$request.body#/callbackUrl}':
+            post:
+              summary: Report completion notification
+              requestBody:
+                required: true
+                content:
+                  application/json:
+                    schema:
+                      type: object
+                      required: [jobId, status]
+                      properties:
+                        jobId: {type: string}
+                        status: {type: string, enum: [completed, failed]}
+              responses:
+                "204": {description: Notification accepted}
 ```

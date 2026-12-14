@@ -12,7 +12,7 @@ It does not add a service of its own. Installation and updates use the hosts' pl
 
 Two optional plugins build on it. `corthex-memory` starts each session with the principles, your profile and the current project's settings. `corthex-nexus` puts the stages, checks and trace links of all your projects on one page.
 
-> Status: core `corthex` 0.29.0; `corthex-memory` 0.2.3 is the C1 package with project approval context; release decisions and known limits are tracked in the MEMORY WBS and QA report; `corthex-nexus` is 0.10.0. The stage skills grow with real use. Memory model curation/recall are C2 work; NEXUS has its local hub and a first server you deploy yourself.
+> Status: core `corthex` 0.30.0; `corthex-memory` 0.2.3 is the C1 package with project approval context; release decisions and known limits are tracked in the MEMORY WBS and QA report; `corthex-nexus` is 0.10.0. The stage skills grow with real use. Memory model curation/recall are C2 work; NEXUS has its local hub and a first server you deploy yourself.
 
 For a first run from installation to one reviewed requirement and a progress record, follow [Your first project](docs/first-project.md).
 
@@ -77,7 +77,7 @@ The core plugin contains 12 skills. Stage skills take verbs for the work of the 
 | `corthex` | entry | set up your profile, register a project, see where a project stands and what comes next, and change approved work: a feature change goes through every stage again from the brief, and each approved item it drops is asked about on its own |
 | `corthex-discover` | domain | run event storming with you on a board such as Miro, step by step, and write the domain design: contexts, context map and glossary, whose DDD board NEXUS then draws |
 | `corthex-define` | brief, requirements, user-flow, functional-spec, integration | write the product brief, requirements, policy definition, user flows, functional spec and integration |
-| `corthex-contract` | erd, api | keep the database schema and the API contract in line with the spec |
+| `corthex-contract` | erd, api | keep the database schema and the API contract in line with the spec, and generate one operation page per API and the project error-code list from OpenAPI |
 | `corthex-screen` | wireframe, mockup | wireframes (sitemap and screen specification draft), source-checked mockups, blind design comparisons and approved tokens, starting from IBM Carbon's tokens |
 | `corthex-build` | wbs, development, qa | work breakdown, development and QA with browser, desktop and Android walks, a release gate, after-release checks and one Markdown file per bug |
 | `corthex-present` | presentation | the overall presentation's claims, evidence, script, SCENE table, format selection and rehearsal; delegate deck screens to `corthex-uxui`, and video/MP4 to `corthex-video` |
