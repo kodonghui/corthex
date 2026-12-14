@@ -54,6 +54,8 @@ Validation diagnostics expose only approved field locations and safe codes: omit
 
 Set `x-corthex.id`, `spec`, `scope` and `status` on each operation. Use OpenAPI `security` for authentication and scopes and `x-corthex.permissions` for any additional role or ownership rule. Put implementation rules in `x-corthex.notes` as short bullets and use embedded examples with safe values. For 202, put the callback retry rule in `x-corthex.async.retry`. By default the job ID and lookup URL fields are `jobId` and `statusUrl`. Set `x-corthex.async.jobIdField` and `statusUrlField` if the contract uses different top-level field names.
 
+For completion callbacks, accept a destination ID scoped to the caller and look up its approved HTTPS endpoint on the server. Build the callback from the approved record. Validate the resolved connection address on every delivery and retry, allow only approved public destinations, and disable redirects.
+
 Run [api-pages.py](../scripts/api-pages.py) from the skill directory installed by the host. Give it the OpenAPI document in JSON serialization. For the default YAML source, serialize that same revision to JSON with the project's local OpenAPI or YAML tool. Keep YAML as the only maintained copy. The script resolves local references. Bundle external references locally first and embed example values in the contract so generation can run offline. Use the profile's language (`--language ko` for Korean labels, `en` for English). Author the operation text and examples in OpenAPI in the project's language.
 
 ```bash
@@ -258,6 +260,9 @@ paths:
         spec: [SPEC-002]
         scope: Orders of the signed-in customer
         status: Draft
+        notes:
+          - Look up the callback ID in the caller's approved destinations before creating the job.
+          - Check the resolved HTTPS destination on every delivery and reject redirects.
         async:
           retry: Retry timed-out callbacks with the same job ID. Stop after three attempts.
       security:
@@ -268,15 +273,20 @@ paths:
           application/json:
             schema:
               type: object
-              required: [callbackUrl]
+              required: [callbackId]
               properties:
-                callbackUrl: {type: string, format: uri, description: Report completion endpoint}
+                callbackId: {type: string, description: ID of the caller's approved completion endpoint}
             examples:
               report-request:
-                value: {callbackUrl: "https://example.invalid/report-complete"}
+                value: {callbackId: endpoint_demo}
       responses:
         "202":
           description: Report request accepted
+          headers:
+            Callback-Location:
+              description: Approved endpoint resolved by the server from the caller's callback ID.
+              schema: {type: string, format: uri}
+              example: "https://example.invalid/report-complete"
           content:
             application/json:
               schema:
@@ -290,7 +300,7 @@ paths:
                   value: {jobId: job_demo, statusUrl: /order-reports/job_demo}
       callbacks:
         reportCompleted:
-          '{$request.body#/callbackUrl}':
+          '{$response.header.Callback-Location}':
             post:
               summary: Report completion notification
               requestBody:

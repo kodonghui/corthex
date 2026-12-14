@@ -34,6 +34,8 @@ def fixture():
     shared['default'] = problem('internal')
     job = {'jobId': 'job_demo', 'statusUrl': '/reports/job_demo'}
     accepted = response('application/json', job)
+    accepted['headers'] = {'Callback-Location': {'schema': {'type': 'string', 'format': 'uri'},
+                                                 'example': 'https://example.invalid/report-complete'}}
     accepted['content']['application/json']['schema'] = {
         'type': 'object', 'required': ['jobId', 'statusUrl'],
         'properties': {'jobId': {'type': 'string'}, 'statusUrl': {'type': 'string', 'format': 'uri-reference'}},
@@ -44,7 +46,7 @@ def fixture():
               'requestBody': {'$ref': '#/components/requestBodies/CreateReport'},
               'responses': {'202': accepted, **shared,
                             '409': problem('job_exists', '같은 보고서를 처리 중임.')},
-              'callbacks': {'completed': {'{$request.body#/callbackUrl}': {
+              'callbacks': {'completed': {'{$response.header.Callback-Location}': {
                   'post': {'summary': '보고서 완료 알림', 'responses': {'204': {'description': '수신함'}}}}}},
               }
     create['responses']['409']['content']['application/problem+json']['examples']['limit'] = {
@@ -70,10 +72,10 @@ def fixture():
             'responses': {'NotFound': problem('not_found', '작업 ID가 없음.')},
             'requestBodies': {'CreateReport': {'required': True, 'content': {'application/json': {
                 'schema': {'$ref': '#/components/schemas/NewReport'},
-                'example': {'callbackUrl': 'https://example.invalid/report-complete', 'options': {'format': 'csv'}},
+                'example': {'callbackId': 'endpoint_demo', 'options': {'format': 'csv'}},
             }}}},
-            'schemas': {'NewReport': {'type': 'object', 'required': ['callbackUrl'], 'properties': {
-                'callbackUrl': {'type': 'string', 'description': '완료 알림 주소'},
+            'schemas': {'NewReport': {'type': 'object', 'required': ['callbackId'], 'properties': {
+                'callbackId': {'type': 'string', 'description': '등록한 완료 알림 대상 ID'},
                 'options': {'type': 'object', 'required': ['format'], 'properties': {'format': {'type': 'string'}}},
             }}},
         },
@@ -123,18 +125,24 @@ class ApiPagesTest(unittest.TestCase):
         self.assertNotIn('예시 데이터', body)
 
     def test_202_shows_only_receipt_and_links_callback_and_retry_rules(self):
+        template = (SCRIPT.parents[1] / 'references' / 'api.md').read_text(encoding='utf-8')
+        async_template = template.split('The 202 operation pattern', 1)[1]
+        self.assertIn('required: [callbackId]', async_template)
+        self.assertIn('{$response.header.Callback-Location}', async_template)
+        self.assertNotIn('{$request.body#/', async_template)
+
         document = fixture()
         post = document['paths']['/reports']['post']
         post['responses']['200'] = response('application/json', {'status': 'completed'})
         body = self.generate(document)['operations'][1]['content']
         self.assertIn('Content-Type: application/json', body)
-        self.assertIn('"callbackUrl": "https://example.invalid/report-complete"', body)
+        self.assertIn('"callbackId": "endpoint_demo"', body)
         self.assertIn('| options.format | body | string | 조건부 |', body)
         self.assertIn('## 202 접수 응답', body)
         self.assertNotIn('HTTP 200', body)
         self.assertIn('"jobId": "job_demo"', body)
         self.assertIn('"statusUrl": "/reports/job_demo"', body)
-        self.assertIn('완료 콜백 · completed · POST', body)
+        self.assertIn('완료 콜백 · completed · POST {\\$response.header.Callback-Location}', body)
         self.assertIn('재시도 · 같은 작업 ID로 세 번까지 다시 전송함.', body)
 
         del post['callbacks']
@@ -145,33 +153,55 @@ class ApiPagesTest(unittest.TestCase):
     def test_composed_body_keeps_required_fields_and_labels_alternatives(self):
         document = fixture()
         schemas = document['components']['schemas']
+        schemas['ServerMetadata'] = {'type': 'object', 'readOnly': True,
+                                     'properties': {'reportId': {'type': 'string'}}}
         schemas['NewReport']['allOf'] = [{'$ref': '#/components/schemas/BaseReport'},
                                          {'required': ['reportFormat']}]
-        schemas['BaseReport'] = {'type': 'object', 'properties': {'reportFormat': {'type': 'string'}}}
+        schemas['BaseReport'] = {'type': 'object', 'required': ['metadata', 'id'], 'properties': {
+            'reportFormat': {'type': 'string'},
+            'metadata': {'allOf': [{'$ref': '#/components/schemas/ServerMetadata'}]},
+            'id': {'type': 'string', 'readOnly': True},
+            'callbackSecret': {'type': 'string', 'writeOnly': True},
+        }}
         schemas['NewReport']['oneOf'] = [
             {'required': ['month'], 'properties': {'month': {'type': 'string', 'description': '조회 월'}}},
             {'required': ['week'], 'properties': {'week': {'type': 'integer', 'description': '조회 주'}}},
         ]
         schemas['NewReport']['anyOf'] = [{'properties': {'region': {'type': 'string'}}}]
         body = self.generate(document)['operations'][1]['content']
-        self.assertIn('| callbackUrl | body | string | 예 |', body)
+        self.assertIn('| callbackId | body | string | 예 |', body)
         self.assertIn('| reportFormat | body | string | 예 |', body)
         self.assertIn('| month | body | string | 조건부 | oneOf 1 · 조회 월 |', body)
         self.assertIn('| week | body | integer | 조건부 | oneOf 2 · 조회 주 |', body)
         self.assertIn('| region | body | string | 아니요 | anyOf 1 |', body)
+        self.assertNotIn('| metadata', body)
+        self.assertNotIn('| id | body', body)
+        self.assertIn('| callbackSecret | body | string | 아니요 |', body)
 
     def test_request_uses_an_authenticated_alternative_and_unique_header_names(self):
         document = fixture()
-        document['security'] = [{}, {'bearerAuth': [], 'sessionKey': []}]
+        document['security'] = [{}, {'bearerAuth': [], 'sessionKey': [], 'queryKey': [], 'declaredKey': []}]
         document['components']['securitySchemes']['sessionKey'] = {
             'type': 'apiKey', 'in': 'cookie', 'name': 'demo-session',
         }
+        document['components']['securitySchemes'].update({
+            'queryKey': {'type': 'apiKey', 'in': 'query', 'name': 'demo+key'},
+            'declaredKey': {'type': 'apiKey', 'in': 'query', 'name': 'clientKey'},
+        })
         get = document['paths']['/reports/{jobId}']['get']
         get['parameters'].append({'name': 'authorization', 'in': 'header', 'schema': {'type': 'string'}})
+        get['parameters'].append({'name': 'clientKey', 'in': 'query', 'schema': {'type': 'string'}})
         body = self.generate(document)['operations'][0]['content']
-        self.assertIn('인증 없음 / bearerAuth + sessionKey', body)
+        self.assertIn('인증 없음 / bearerAuth + sessionKey + queryKey + declaredKey', body)
         self.assertEqual(body.lower().count('authorization:'), 1)
         self.assertIn('Cookie: demo-session=<key>', body)
+        self.assertIn('GET /reports/{jobId}?demo%2Bkey=<key>&clientKey=<key>', body)
+        self.assertIn('| demo+key | query | string | 조건부 | API 키 |', body)
+        self.assertEqual(body.count('| clientKey | query | string | 조건부 | API 키 |'), 1)
+
+        document['security'] = [{'queryKey': []}]
+        body = self.generate(document)['operations'][0]['content']
+        self.assertIn('| demo+key | query | string | 예 | API 키 |', body)
 
         document['security'] = [{'unknownScheme': []}]
         self.assert_invalid(document, "POST /reports: missing OpenAPI key 'unknownScheme'")

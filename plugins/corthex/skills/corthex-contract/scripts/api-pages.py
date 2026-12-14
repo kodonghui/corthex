@@ -7,7 +7,7 @@ import re
 import sys
 from html import escape
 from pathlib import Path
-from urllib.parse import unquote
+from urllib.parse import quote, unquote
 
 
 METHODS = ('get', 'put', 'post', 'delete', 'options', 'head', 'patch', 'trace', 'query')
@@ -23,6 +23,7 @@ LABELS = {
                       'Permissions', 'Scope', 'Specification IDs'),
         'catalog': ('Business code', 'HTTP', 'Message', 'Common'),
         'yes': 'Yes', 'no': 'No', 'conditional': 'Conditional', 'public': 'No authentication', 'no_body': 'No body',
+        'api_key': 'API key',
         'same_shape': 'The remaining errors use the same format.',
         'callback': 'Completion callback', 'retry': 'Retry', 'none': 'None',
     },
@@ -35,6 +36,7 @@ LABELS = {
         'operation': ('ID', '이름', '방식', '경로', '상태', '오류', '권한', '범위', '관련 기능 ID'),
         'catalog': ('비즈니스 코드', 'HTTP', '메시지', '공통 여부'),
         'yes': '예', 'no': '아니요', 'conditional': '조건부', 'public': '인증 없음', 'no_body': '본문 없음',
+        'api_key': 'API 키',
         'same_shape': '나머지도 같은 형식.', 'callback': '완료 콜백', 'retry': '재시도', 'none': '없음',
     },
 }
@@ -222,8 +224,10 @@ class OpenAPI:
             props, ancestors = zip(*definitions)
             prop = props[0] if len(props) == 1 else {'allOf': props}
             ancestry = frozenset.intersection(*ancestors)
-            desc = next((part['description'] for part, _ in self.schema_parts(prop, frozenset())
-                         if part.get('description')), '')
+            prop_parts = [part for part, _ in self.schema_parts(prop, frozenset())]
+            if any(part.get('readOnly') is True for part in prop_parts):
+                continue
+            desc = next((part['description'] for part in prop_parts if part.get('description')), '')
             desc = ' · '.join(part for part in (variant, desc) if part)
             mandatory = name in required
             yield field, 'body', self.schema_type(prop), required_label(mandatory, enclosing_required), desc
@@ -253,12 +257,13 @@ class OpenAPI:
     def security(self, operation, labels):
         requirements = operation.get('security', self.document.get('security', []))
         if not requirements:
-            return labels['public'], {}
+            return labels['public'], {}, {}
         names = [' + '.join(f'{name} ({", ".join(scopes)})' if scopes else name
                             for name, scopes in requirement.items()) or labels['public']
                  for requirement in requirements]
         headers = {}
         cookies = []
+        query_keys = {}
         for name in next((requirement for requirement in requirements if requirement), {}):
             scheme = self.object(self.components.get('securitySchemes', {})[name])
             http_scheme = scheme.get('scheme', '').lower()
@@ -266,31 +271,46 @@ class OpenAPI:
                 headers['Authorization'] = 'Bearer <token>'
             elif http_scheme == 'basic':
                 headers['Authorization'] = 'Basic <credentials>'
-            elif scheme.get('type') == 'apiKey' and scheme.get('in') == 'header':
-                headers[scheme['name']] = '<key>'
-            elif scheme.get('type') == 'apiKey' and scheme.get('in') == 'cookie':
-                cookies.append(f'{scheme["name"]}=<key>')
+            elif scheme.get('type') == 'apiKey':
+                key = scheme['name']
+                where = scheme['in']
+                if where == 'header':
+                    headers[key] = '<key>'
+                elif where == 'cookie':
+                    cookies.append(f'{key}=<key>')
+                elif where == 'query':
+                    query_keys[key] = 'yes' if all(name in group for group in requirements) else 'conditional'
         if cookies:
             headers['Cookie'] = '; '.join(cookies)
-        return ' / '.join(names), headers
+        return ' / '.join(names), headers, query_keys
 
-    def request(self, method, path, path_item, operation, headers):
+    def request(self, method, path, path_item, operation, headers, query_keys, labels):
         rows = []
         headers = {name.lower(): (name, value) for name, value in headers.items()}
+        documented_keys = set()
         for param in self.parameters(path_item, operation):
             loc, name = param['in'], param['name']
             media, media_obj = self.media(param.get('content', {}))
             schema = media_obj.get('schema', {}) if media else param.get('schema', {})
-            rows.append((name, loc, self.schema_type(schema), required_label(loc == 'path' or param.get('required')),
-                         param.get('description', '')))
+            needed = required_label(loc == 'path' or param.get('required'))
+            description = param.get('description', '')
+            if loc == 'query' and name in query_keys:
+                documented_keys.add(name)
+                needed = 'yes' if needed == 'yes' else query_keys[name]
+                description = description or labels['api_key']
+            rows.append((name, loc, self.schema_type(schema), needed, description))
             if loc == 'header':
                 example, _ = next(self.examples(media_obj if media else param), (MISSING, ''))
                 value = f'<{name}>' if example is MISSING else (example if isinstance(example, str)
                                                                 else json.dumps(example, ensure_ascii=False))
                 headers.setdefault(name.lower(), (name, one_line(value)))
+        rows.extend((key, 'query', 'string', needed, labels['api_key']) for key, needed in query_keys.items()
+                    if key not in documented_keys)
         body = self.object(operation.get('requestBody', {}))
         media, content = self.media(body.get('content', {}))
         message = f'{method} {path}'
+        if query_keys:
+            message += '?' + '&'.join(f'{quote(key, safe="")}=<key>' for key in query_keys)
         example = None
         if media:
             headers['content-type'] = ('Content-Type', media)
@@ -374,12 +394,12 @@ class OpenAPI:
             raise ValueError('x-corthex.spec needs a list of specification IDs')
         scope = required_text(meta.get('scope'), 'x-corthex.scope')
         status = required_text(meta.get('status'), 'x-corthex.status')
-        permissions, headers = self.security(operation, labels)
+        permissions, headers, query_keys = self.security(operation, labels)
         if meta.get('permissions'):
             permissions = required_text(meta['permissions'], 'x-corthex.permissions') + ' · ' + permissions
         summary = [f'{method} {path}', permissions, scope, ', '.join(spec), status]
         summary_lines = [f'**{label}** · {inline(value)}' for label, value in zip(labels['summary'], summary)]
-        request, body, parameters = self.request(method, path, path_item, operation, headers)
+        request, body, parameters = self.request(method, path, path_item, operation, headers, query_keys, labels)
         responses = {code: self.object(value) for code, value in operation.get('responses', {}).items()}
         async_rules = meta.get('async', {})
         asynchronous = '202' in responses
