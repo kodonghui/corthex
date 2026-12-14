@@ -120,7 +120,7 @@ Off NEXUS, propose the tool below. Preserve team tools unless changed by agreeme
 | `wireframe` | Sitemap views from YAML and grayscale wireframes from the screen specification | The AI draws them from the files | `source` |
 | `functional-spec` | A Notion database, one row per SPEC | Notion's MCP server | `human` in a team project, otherwise `source` |
 | `erd` | ERD Editor, with the diagram in the repository | ERD Editor's MCP server | `human` |
-| `api` | Swagger UI, or another viewer of the contract file | The contract file | `source` |
+| `api` | OpenAPI-generated Notion pages, with Swagger UI for calls | Notion MCP, OpenAPI | `source` |
 | `integration` | A document and CRUD matrix with the final functional and screen specifications | The repository files | `source` |
 | `wbs` | GitHub Projects, or a Notion database | `gh project`, or Notion's MCP server | `human` |
 | `mockup` | Figma or Claude Design | Figma's MCP server; Claude Design in Claude Code | `source` for the tokens |
