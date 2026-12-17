@@ -1622,25 +1622,53 @@ class ServerContractsTest(HubCase):
         self.assertIn("TBL-004", item["links"])
         self.assertNotIn("TBL-999", item["links"])
 
-    def test_unregistered_job_prefix_in_an_ordinary_table_keeps_old_navigation(self):
-        self.project(**self.settings)
+    def test_job_prefix_in_an_ordinary_table_keeps_navigation(self):
         self.jobs.unlink()
         self.internal.unlink()
         self.write(self.repo / "api/notes.md", "| Job | Endpoint | Notes |\n| --- | --- | --- |\n"
                    "| JOB-12 | API-101 | Retried by SPEC-404 |\n")
-        snapshot = self.snapshot()
-        self.assertIn("SPEC-404", self.refs(snapshot, "unknown-ref"))
-        self.assertFalse(self.found(snapshot, "server-id-unconfigured"))
-        self.assertNotIn("JOB-12", self.items(snapshot))
+        for settings in ({}, {"job": "JOB"}):
+            with self.subTest(settings=settings):
+                self.project(ids=settings, **self.settings)
+                snapshot = self.snapshot()
+                self.assertIn("SPEC-404", self.refs(snapshot, "unknown-ref"))
+                self.assertFalse(self.found(snapshot, "server-id-unconfigured"))
+                self.assertNotIn("JOB-12", self.items(snapshot))
 
     def test_a_job_in_a_spec_reason_needs_the_role_syntax_to_supply_evidence(self):
         self.write_spec([("SPEC-401", "none: the nightly export job (API-101) is traced manually"),
                          ("SPEC-402", "none: follow-up job: nightly export"),
-                         ("SPEC-403", "none: use job: JOB-301")])
+                         ("SPEC-403", "none: use job: JOB-301"),
+                         ("SPEC-404", "none: a background job calls API-101 later"),
+                         ("SPEC-405", "none: an import job runs-in API-101"),
+                         ("SPEC-406", "none: calls job: JOB-301")])
         snapshot = self.snapshot()
         invalid = [row["args"]["id"] for row in self.found(snapshot, "spec-api-incomplete")
                    if row["args"]["reason"] == "invalid"]
-        self.assertEqual(invalid, ["SPEC-403"])
+        self.assertEqual(invalid, ["SPEC-403", "SPEC-404", "SPEC-405", "SPEC-406"])
+
+    def test_an_ambiguous_job_definition_is_reported_without_confirming_it(self):
+        jobs = self.jobs.read_text(encoding="utf-8")
+        self.write(self.jobs, "- A draft note\n  continues here\n      ```markdown\n"
+                   "      preview\n      ```\n\n" + jobs)
+        snapshot = self.snapshot()
+        self.assertNotIn("JOB-301", self.items(snapshot))
+        self.assertNotIn("JOB-301", self.refs(snapshot, "unknown-ref"))
+        self.assertTrue(any(row["args"].get("reason") == "unsupported" and "JOB-301" in row["refs"]
+                            for row in self.found(snapshot, "spec-api-incomplete")))
+
+    def test_public_api_ownership_ignores_service_metadata_shape(self):
+        self.write_spec([("SPEC-101", "none: display only"), ("SPEC-301", "job: JOB-301")])
+        for fields in (("        caller: >\n          folded caller\n"),
+                       ("        provider: north\n        provider: south\n"),
+                       ("        startedBy: API-101\n          - JOB-301\n")):
+            with self.subTest(fields=fields):
+                self.write(self.api, "paths:\n  /orders:\n    post:\n      x-corthex:\n"
+                           "        id: API-101\n        spec: SPEC-101\n" + fields)
+                snapshot = self.snapshot()
+                self.assertIn("API-101", self.refs(snapshot, "spec-api-mismatch"))
+                self.assertFalse(any("API-101" in row["refs"]
+                                     for row in self.found(snapshot, "spec-api-incomplete")))
 
     def test_job_needs_its_own_spec_and_an_active_starter(self):
         self.write_jobs("", "JOB-301")

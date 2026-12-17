@@ -33,7 +33,7 @@ An ID is defined only in the stage that creates its kind, as the stage contract 
 
 The wireframe uses two source roles: YAML sitemap (`source`) defines SCR IDs; Markdown screen definitions (`screens`) add states and links without claiming another strong definition of the same ID. The old `08-screen-states` role is unchanged. A screen ID there attaches the file to the screen as its definition, and a suffix such as `SCR-002#loading` adds a state to the screen.
 
-In a current API source, a visible JOB row defines its ID in a Markdown, CSV or TSV table. Put `ID` in the first column and include `SPEC` or `Started by`. These two columns provide its trace links. The other contract details are for manual review. Confirm a starter’s active status after registering its kind. Server-to-server HTTP definitions use direct OpenAPI operation metadata. Use JSON or a single YAML document with block metadata or a one-line flow mapping.
+In a current API source, a visible JOB row defines its ID in a Markdown, CSV or TSV table. Put `ID` in the first column and include `SPEC` or `Started by`. These two columns provide its trace links. The other contract details are for manual review. Confirm a starter’s active status after registering its kind. An ambiguous job row reports unreadable evidence and leaves its trace unconfirmed. Server-to-server HTTP definitions use direct OpenAPI operation metadata. Use JSON or a single YAML document with block metadata or a one-line flow mapping.
 
 ## Forms that define items
 

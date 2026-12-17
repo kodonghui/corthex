@@ -617,6 +617,7 @@ class Scan:
         self.spec_api = {}
         self.operation_specs = {}
         self.unconfigured_server_ids = set()
+        self.ambiguous_jobs = set()
 
     def feature_row(self, src, row, header):
         if src.stage != self.layout.requirements or not header or not getattr(src, "feature_row_allowed", True):
@@ -826,10 +827,14 @@ REASON_INLINE_TAG = re.compile(
     r"span|strike|strong|sub|sup|time|tt|u|var|wbr)(?=[ \t/>])|<!--", re.I)
 REASON_INLINE_LINK = re.compile(r'''\[([^\[\]\n]+)\]\(((?:[^()\n"']|"[^"\n]*"|'[^'\n]*'|\([^()\n]*\))*)\)''')
 REASON_REFERENCE_LINK = re.compile(r"\[([^\[\]\n]+)\](?:\[([^\[\]\n]*)\])?")
+INLINE_ROLE_START = r"(?<![\w-])(?:(?P<relative>which|who|that)\s+)?"
+INLINE_ROLE_TARGET = r"[\[(<]*\s*(?P<target>\S+)"
 INLINE_SPEC_ROLE = re.compile(
-    r"(?<![\w-])(?:(?P<relative>which|who|that)\s+)?(?P<role>" + "|".join(SPEC_API_ROLE_KINDS)
-    + r")(?:(?P<colon>\s*:\s*)|\s+(?:(?:a|an|the|this|that|our|their|its|both|into)\s+){0,2})"
-      r"[\[(<]*\s*(?P<target>\S+)", re.I)
+    INLINE_ROLE_START + r"(?P<role>calls|runs-in)"
+    r"(?:(?P<colon>\s*:\s*)|\s+(?:(?:a|an|the|this|that|our|their|its|both|into)\s+){0,2})"
+    + INLINE_ROLE_TARGET, re.I)
+INLINE_JOB_ROLE = re.compile(
+    INLINE_ROLE_START + r"(?P<role>job)(?P<colon>\s*:\s*)" + INLINE_ROLE_TARGET, re.I)
 
 
 def valid_spec_reason(ids, text, subject, *, require_content=True, visible_boundaries=False):
@@ -847,11 +852,9 @@ def valid_spec_reason(ids, text, subject, *, require_content=True, visible_bound
         word, colon, _ = part.strip().lower().partition(":")
         if colon and word.strip() in ("calls", "runs-in") + UNLINKED_SPEC:
             return False
-        for match in INLINE_SPEC_ROLE.finditer(part):
-            role = match["role"].lower()
-            if role == "job" and not match["colon"]:
-                continue
-            kinds = SPEC_API_ROLE_KINDS[role]
+        matches = (match for pattern in (INLINE_SPEC_ROLE, INLINE_JOB_ROLE) for match in pattern.finditer(part))
+        for match in matches:
+            kinds = SPEC_API_ROLE_KINDS[match["role"].lower()]
             if not any(kind in kinds for _, kind, _ in ids.find(match["target"])):
                 continue
             # "SPEC-201, which calls ..." describes that other SPEC.
@@ -1027,9 +1030,16 @@ def record_job_row(scan, src, number, row, header):
     ident = exact_id(scan.ids, value, ("job",))
     if ident is None and unconfigured_server_kind(scan.ids, value) != "job":
         return False
-    if not header or header[0] != "id" or not ({"spec", "started by"} & set(header)):
-        return ident is not None
-    if not getattr(src, "feature_row_allowed", True) or getattr(src, "spec_source_ambiguous", False):
+    if not getattr(src, "job_row_visible", True):
+        return True
+    trace_columns = {"spec", "started by"} & set(header or ())
+    if not header or header[0] != "id" or not trace_columns:
+        return ident is not None and bool(trace_columns or getattr(src, "translation", False))
+    if not getattr(src, "feature_row_allowed", True):
+        return True
+    if getattr(src, "spec_source_ambiguous", False):
+        if ident is not None and not getattr(src, "translation", False):
+            scan.ambiguous_jobs.add(ident)
         return True
     notice_unconfigured_server_id(scan, src, value, "job")
     if ident is None:
@@ -1395,7 +1405,7 @@ def scan_sections(scan, src, lines, body):
             inside, inline_comment = feature_comment_line(line, feature_comment)
             had_comment = had_comment or inline_comment
             feature_comment = inside and not scoped_comments
-        src.feature_row_allowed = not (((feature_ambiguous or ambiguous_evidence) and not strict_spec)
+        src.feature_row_allowed = not (((feature_ambiguous or ambiguous_evidence) and not scoped_comments)
                                        or had_comment or comment_from_html or feature_code or literal_line or indent >= 4)
         subject = sections[-1][1] if sections else None
         fence_line = feature_code if scoped_comments else FENCE.match(line)
@@ -1434,6 +1444,8 @@ def scan_sections(scan, src, lines, body):
                     header_indent = container
                     feature_header = src.feature_row_allowed
                     continue
+                if strict_job:
+                    src.job_row_visible = src.feature_row_allowed
                 src.feature_row_allowed = src.feature_row_allowed and feature_header
                 scan_row(scan, src, number, cells(line), header, sections)
                 continue
@@ -1550,6 +1562,8 @@ def yaml_operation_metadata(lines):
     markers = {}
     fields = {}
     unsupported = set()
+    unsupported_service_fields = set()
+    server_field_lines = {}
     for number, line, level, dash, key, _, raw in lines:
         if dash:
             if keys and keys[-1][0] <= level - 2:
@@ -1562,7 +1576,10 @@ def yaml_operation_metadata(lines):
         if key is None:
             if len(keys) >= 4 and level > keys[3][0]:
                 path = tuple(name for _, name, _ in keys)
-                if (path in fields and level > keys[-1][0]) or line.lstrip().startswith(("? ", ": ")):
+                if path in fields and level > keys[-1][0] and path[-1] in SERVER_FIELDS:
+                    unsupported_service_fields.add(path)
+                    server_field_lines[path].add(number)
+                elif (path in fields and level > keys[-1][0]) or line.lstrip().startswith(("? ", ": ")):
                     # A folded or explicitly keyed value can change a direct
                     # field's meaning. It remains visible to navigation.
                     unsupported.add(path[:4])
@@ -1583,6 +1600,8 @@ def yaml_operation_metadata(lines):
             markers[path] = (number, yaml_no_comment(raw))
         elif key in OPERATION_FIELDS or key == "<<":
             fields.setdefault(path, [number, yaml_no_comment(raw), []])
+            if key in SERVER_FIELDS:
+                server_field_lines.setdefault(path, set()).add(number)
 
     result = {}
     for path, (marker_line, raw) in markers.items():
@@ -1611,7 +1630,7 @@ def yaml_operation_metadata(lines):
         else:
             columns = {key: fields[path + (key,)] for key in OPERATION_FIELDS | {"<<"}
                        if path + (key,) in fields}
-            if any(path + (key,) in duplicate for key in columns):
+            if any(path + (key,) in duplicate for key in columns if key not in SERVER_FIELDS):
                 state = "invalid"
         if "<<" in columns:
             state = "unsupported"
@@ -1623,7 +1642,11 @@ def yaml_operation_metadata(lines):
             if key == "id":
                 number = field_line
             if key in SERVER_FIELDS:
+                field = path + (key,)
                 service_lines.update([field_line, *(line for line, _ in items)])
+                service_lines.update(server_field_lines.get(field, ()))
+                if field in duplicate or field in unsupported_service_fields or (items and value):
+                    continue
             try:
                 meta[key] = ([yaml_contract_scalar(item) for _, item in items]
                              if items and not value else yaml_contract_value(value))
@@ -2794,6 +2817,9 @@ def spec_api_checks(scan, items, stages, duplicates):
             checks.append(check("spec-api-incomplete", level, message, [ident], stage,
                                 {"id": ident, "reason": reason}))
 
+    for ident in scan.ambiguous_jobs - items.keys():
+        note(api_stage, "unsupported", ident)
+
     for ident, (_, state, _) in specs.items():
         if state == "invalid":
             note(spec_stage, state, ident, "warn")
@@ -2917,7 +2943,7 @@ def item_checks(scan, items, stages):
     for ident in sorted(scan.mentions, key=id_key):
         kind = scan.ids.kind(ident)
         stage = scan.layout.defined_in.get(kind)
-        if ident in items or (stage not in scanned and not (kind == "policy" and scan.policy_read)):
+        if ident in items or ident in scan.ambiguous_jobs or (stage not in scanned and not (kind == "policy" and scan.policy_read)):
             continue
         places = scan.mentions[ident]
         found.append(check("unknown-ref", "warn", "%s is mentioned but not defined in %s: %s" % (ident, stage, ", ".join(places)), [ident], stage, {"id": ident, "stage": stage, "places": places}))

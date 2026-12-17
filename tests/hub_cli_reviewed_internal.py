@@ -110,6 +110,7 @@ REVIEWED_INTERNAL = {
             '        self.spec_api = {}\n'
             '        self.operation_specs = {}\n'
             '        self.unconfigured_server_ids = set()\n'
+            '        self.ambiguous_jobs = set()\n'
             '\n'
             '    def feature_row(self, src, row, header):\n'
             '        if src.stage != self.layout.requirements or not header or not getattr(src, "feature_row_allowed", True):\n',
@@ -181,15 +182,21 @@ REVIEWED_INTERNAL = {
             'REASON_GAP = re.compile(r"`+|\\*+|~{2,}|(?<!\\w)_+|_+(?!\\w)")\n',
         ),
         (
+            '    r"span|strike|strong|sub|sup|time|tt|u|var|wbr)(?=[ \\t/>])|<!--", re.I)\n'
             'REASON_INLINE_LINK = re.compile(r\'\'\'\\[([^\\[\\]\\n]+)\\]\\(((?:[^()\\n"\']|"[^"\\n]*"|\'[^\'\\n]*\'|\\([^()\\n]*\\))*)\\)\'\'\')\n'
             'REASON_REFERENCE_LINK = re.compile(r"\\[([^\\[\\]\\n]+)\\](?:\\[([^\\[\\]\\n]*)\\])?")\n'
+            'INLINE_ROLE_START = r"(?<![\\w-])(?:(?P<relative>which|who|that)\\s+)?"\n'
+            'INLINE_ROLE_TARGET = r"[\\[(<]*\\s*(?P<target>\\S+)"\n'
             'INLINE_SPEC_ROLE = re.compile(\n'
-            '    r"(?<![\\w-])(?:(?P<relative>which|who|that)\\s+)?(?P<role>" + "|".join(SPEC_API_ROLE_KINDS)\n'
-            '    + r")(?:(?P<colon>\\s*:\\s*)|\\s+(?:(?:a|an|the|this|that|our|their|its|both|into)\\s+){0,2})"\n'
-            '      r"[\\[(<]*\\s*(?P<target>\\S+)", re.I)\n'
+            '    INLINE_ROLE_START + r"(?P<role>calls|runs-in)"\n'
+            '    r"(?:(?P<colon>\\s*:\\s*)|\\s+(?:(?:a|an|the|this|that|our|their|its|both|into)\\s+){0,2})"\n'
+            '    + INLINE_ROLE_TARGET, re.I)\n'
+            'INLINE_JOB_ROLE = re.compile(\n'
+            '    INLINE_ROLE_START + r"(?P<role>job)(?P<colon>\\s*:\\s*)" + INLINE_ROLE_TARGET, re.I)\n'
             '\n'
             '\n'
             'def valid_spec_reason(ids, text, subject, *, require_content=True, visible_boundaries=False):\n',
+            '    r"span|strike|strong|sub|sup|time|tt|u|var|wbr)(?=[ \\t/>])|<!--", re.I)\n'
             'REASON_INLINE_LINK = re.compile(r\'\'\'\\[([^\\[\\]\\n]+)\\]\\(((?:[^()\\n"\']|"[^"\\n]*"|\'[^\'\\n]*\'|\\([^()\\n]*\\))*)\\)\'\'\')\n'
             'REASON_REFERENCE_LINK = re.compile(r"\\[([^\\[\\]\\n]+)\\](?:\\[([^\\[\\]\\n]*)\\])?")\n'
             'INLINE_SPEC_ROLE = re.compile(\n'
@@ -205,11 +212,9 @@ REVIEWED_INTERNAL = {
             '        word, colon, _ = part.strip().lower().partition(":")\n'
             '        if colon and word.strip() in ("calls", "runs-in") + UNLINKED_SPEC:\n'
             '            return False\n'
-            '        for match in INLINE_SPEC_ROLE.finditer(part):\n'
-            '            role = match["role"].lower()\n'
-            '            if role == "job" and not match["colon"]:\n'
-            '                continue\n'
-            '            kinds = SPEC_API_ROLE_KINDS[role]\n'
+            '        matches = (match for pattern in (INLINE_SPEC_ROLE, INLINE_JOB_ROLE) for match in pattern.finditer(part))\n'
+            '        for match in matches:\n'
+            '            kinds = SPEC_API_ROLE_KINDS[match["role"].lower()]\n'
             '            if not any(kind in kinds for _, kind, _ in ids.find(match["target"])):\n'
             '                continue\n'
             '            # "SPEC-201, which calls ..." describes that other SPEC.\n'
@@ -364,9 +369,16 @@ REVIEWED_INTERNAL = {
             '    ident = exact_id(scan.ids, value, ("job",))\n'
             '    if ident is None and unconfigured_server_kind(scan.ids, value) != "job":\n'
             '        return False\n'
-            '    if not header or header[0] != "id" or not ({"spec", "started by"} & set(header)):\n'
-            '        return ident is not None\n'
-            '    if not getattr(src, "feature_row_allowed", True) or getattr(src, "spec_source_ambiguous", False):\n'
+            '    if not getattr(src, "job_row_visible", True):\n'
+            '        return True\n'
+            '    trace_columns = {"spec", "started by"} & set(header or ())\n'
+            '    if not header or header[0] != "id" or not trace_columns:\n'
+            '        return ident is not None and bool(trace_columns or getattr(src, "translation", False))\n'
+            '    if not getattr(src, "feature_row_allowed", True):\n'
+            '        return True\n'
+            '    if getattr(src, "spec_source_ambiguous", False):\n'
+            '        if ident is not None and not getattr(src, "translation", False):\n'
+            '            scan.ambiguous_jobs.add(ident)\n'
             '        return True\n'
             '    notice_unconfigured_server_id(scan, src, value, "job")\n'
             '    if ident is None:\n'
@@ -461,6 +473,38 @@ REVIEWED_INTERNAL = {
             '        had_comment = spec_comment_line or feature_comment\n',
         ),
         (
+            '            inside, inline_comment = feature_comment_line(line, feature_comment)\n'
+            '            had_comment = had_comment or inline_comment\n'
+            '            feature_comment = inside and not scoped_comments\n'
+            '        src.feature_row_allowed = not (((feature_ambiguous or ambiguous_evidence) and not scoped_comments)\n'
+            '                                       or had_comment or comment_from_html or feature_code or literal_line or indent >= 4)\n'
+            '        subject = sections[-1][1] if sections else None\n'
+            '        fence_line = feature_code if scoped_comments else FENCE.match(line)\n',
+            '            inside, inline_comment = feature_comment_line(line, feature_comment)\n'
+            '            had_comment = had_comment or inline_comment\n'
+            '            feature_comment = inside and not scoped_comments\n'
+            '        src.feature_row_allowed = not (((feature_ambiguous or ambiguous_evidence) and not strict_spec)\n'
+            '                                       or had_comment or comment_from_html or feature_code or literal_line or indent >= 4)\n'
+            '        subject = sections[-1][1] if sections else None\n'
+            '        fence_line = feature_code if scoped_comments else FENCE.match(line)\n',
+        ),
+        (
+            '                    header_indent = container\n'
+            '                    feature_header = src.feature_row_allowed\n'
+            '                    continue\n'
+            '                if strict_job:\n'
+            '                    src.job_row_visible = src.feature_row_allowed\n'
+            '                src.feature_row_allowed = src.feature_row_allowed and feature_header\n'
+            '                scan_row(scan, src, number, cells(line), header, sections)\n'
+            '                continue\n',
+            '                    header_indent = container\n'
+            '                    feature_header = src.feature_row_allowed\n'
+            '                    continue\n'
+            '                src.feature_row_allowed = src.feature_row_allowed and feature_header\n'
+            '                scan_row(scan, src, number, cells(line), header, sections)\n'
+            '                continue\n',
+        ),
+        (
             '\n'
             '\n'
             'def scan_row(scan, src, number, row, header, sections):\n'
@@ -494,20 +538,65 @@ REVIEWED_INTERNAL = {
             'def yaml_parts(text):\n',
         ),
         (
+            '    markers = {}\n'
+            '    fields = {}\n'
+            '    unsupported = set()\n'
+            '    unsupported_service_fields = set()\n'
+            '    server_field_lines = {}\n'
+            '    for number, line, level, dash, key, _, raw in lines:\n'
+            '        if dash:\n'
+            '            if keys and keys[-1][0] <= level - 2:\n',
+            '    markers = {}\n'
+            '    fields = {}\n'
+            '    unsupported = set()\n'
+            '    for number, line, level, dash, key, _, raw in lines:\n'
+            '        if dash:\n'
+            '            if keys and keys[-1][0] <= level - 2:\n',
+        ),
+        (
             '                value = fields.get(path)\n'
             '                item = YAML_ITEM.match(line)\n'
             '                if value is not None and item:\n'
             '                    value[2].append((number, yaml_no_comment(item.group(2))))\n'
             '            continue\n'
             '        if key is None:\n'
-            '            if len(keys) >= 4 and level > keys[3][0]:\n',
+            '            if len(keys) >= 4 and level > keys[3][0]:\n'
+            '                path = tuple(name for _, name, _ in keys)\n'
+            '                if path in fields and level > keys[-1][0] and path[-1] in SERVER_FIELDS:\n'
+            '                    unsupported_service_fields.add(path)\n'
+            '                    server_field_lines[path].add(number)\n'
+            '                elif (path in fields and level > keys[-1][0]) or line.lstrip().startswith(("? ", ": ")):\n'
+            '                    # A folded or explicitly keyed value can change a direct\n'
+            "                    # field's meaning. It remains visible to navigation.\n"
+            '                    unsupported.add(path[:4])\n',
             '                value = fields.get(path)\n'
             '                item = YAML_ITEM.match(line)\n'
             '                if value is not None and item:\n'
             '                    value[2].append(yaml_no_comment(item.group(2)))\n'
             '            continue\n'
             '        if key is None:\n'
-            '            if len(keys) >= 4 and level > keys[3][0]:\n',
+            '            if len(keys) >= 4 and level > keys[3][0]:\n'
+            '                path = tuple(name for _, name, _ in keys)\n'
+            '                if (path in fields and level > keys[-1][0]) or line.lstrip().startswith(("? ", ": ")):\n'
+            '                    # A folded or explicitly keyed value can change a direct\n'
+            "                    # field's meaning. It remains visible to navigation.\n"
+            '                    unsupported.add(path[:4])\n',
+        ),
+        (
+            '            markers[path] = (number, yaml_no_comment(raw))\n'
+            '        elif key in OPERATION_FIELDS or key == "<<":\n'
+            '            fields.setdefault(path, [number, yaml_no_comment(raw), []])\n'
+            '            if key in SERVER_FIELDS:\n'
+            '                server_field_lines.setdefault(path, set()).add(number)\n'
+            '\n'
+            '    result = {}\n'
+            '    for path, (marker_line, raw) in markers.items():\n',
+            '            markers[path] = (number, yaml_no_comment(raw))\n'
+            '        elif key in OPERATION_FIELDS or key == "<<":\n'
+            '            fields.setdefault(path, [number, yaml_no_comment(raw), []])\n'
+            '\n'
+            '    result = {}\n'
+            '    for path, (marker_line, raw) in markers.items():\n',
         ),
         (
             '        if path in unsupported:\n'
@@ -532,15 +621,8 @@ REVIEWED_INTERNAL = {
             '                                  if key not in SERVER_FIELDS and key not in {"id", "<<"})\n'
             '        else:\n'
             '            columns = {key: fields[path + (key,)] for key in OPERATION_FIELDS | {"<<"}\n'
-            '                       if path + (key,) in fields}\n',
-            '            except ValueError:\n'
-            '                continue\n'
-            '            columns = {key: (number, value, []) for key, value in pairs.items()}\n'
-            '        else:\n'
-            '            columns = {key: fields[path + (key,)] for key in OPERATION_FIELDS | {"<<"}\n'
-            '                       if path + (key,) in fields}\n',
-        ),
-        (
+            '                       if path + (key,) in fields}\n'
+            '            if any(path + (key,) in duplicate for key in columns if key not in SERVER_FIELDS):\n'
             '                state = "invalid"\n'
             '        if "<<" in columns:\n'
             '            state = "unsupported"\n'
@@ -552,7 +634,11 @@ REVIEWED_INTERNAL = {
             '            if key == "id":\n'
             '                number = field_line\n'
             '            if key in SERVER_FIELDS:\n'
+            '                field = path + (key,)\n'
             '                service_lines.update([field_line, *(line for line, _ in items)])\n'
+            '                service_lines.update(server_field_lines.get(field, ()))\n'
+            '                if field in duplicate or field in unsupported_service_fields or (items and value):\n'
+            '                    continue\n'
             '            try:\n'
             '                meta[key] = ([yaml_contract_scalar(item) for _, item in items]\n'
             '                             if items and not value else yaml_contract_value(value))\n'
@@ -565,6 +651,13 @@ REVIEWED_INTERNAL = {
             '    return result\n'
             '\n'
             '\n',
+            '            except ValueError:\n'
+            '                continue\n'
+            '            columns = {key: (number, value, []) for key, value in pairs.items()}\n'
+            '        else:\n'
+            '            columns = {key: fields[path + (key,)] for key in OPERATION_FIELDS | {"<<"}\n'
+            '                       if path + (key,) in fields}\n'
+            '            if any(path + (key,) in duplicate for key in columns):\n'
             '                state = "invalid"\n'
             '        if "<<" in columns:\n'
             '            state = "unsupported"\n'
@@ -825,6 +918,15 @@ REVIEWED_INTERNAL = {
             '                    scan_file(scan, src, text)\n',
         ),
         (
+            '            checks.append(check("spec-api-incomplete", level, message, [ident], stage,\n'
+            '                                {"id": ident, "reason": reason}))\n'
+            '\n'
+            '    for ident in scan.ambiguous_jobs - items.keys():\n'
+            '        note(api_stage, "unsupported", ident)\n'
+            '\n'
+            '    for ident, (_, state, _) in specs.items():\n'
+            '        if state == "invalid":\n'
+            '            note(spec_stage, state, ident, "warn")\n'
             '        elif state in ("pending", "flat", "unsupported"):\n'
             '            note(spec_stage, "untyped" if state == "flat" else state, ident)\n'
             '    for ident, (_, state, links, flat) in operations.items():\n'
@@ -832,6 +934,12 @@ REVIEWED_INTERNAL = {
             '            note(api_stage, state, ident, "warn")\n'
             '        elif state == "unsupported":\n'
             '            note(api_stage, state, ident)\n',
+            '            checks.append(check("spec-api-incomplete", level, message, [ident], stage,\n'
+            '                                {"id": ident, "reason": reason}))\n'
+            '\n'
+            '    for ident, (_, state, _) in specs.items():\n'
+            '        if state == "invalid":\n'
+            '            note(spec_stage, state, ident, "warn")\n'
             '        elif state in ("pending", "flat", "unsupported"):\n'
             '            note(spec_stage, "untyped" if state == "flat" else state, ident)\n'
             '    for ident, (_, state, links, flat) in operations.items():\n'
@@ -891,6 +999,22 @@ REVIEWED_INTERNAL = {
             'def item_checks(scan, items, stages):\n'
             '    """Checks that need the whole project: duplicates, unknown IDs and missing links."""\n'
             '    found = []\n',
+        ),
+        (
+            '    for ident in sorted(scan.mentions, key=id_key):\n'
+            '        kind = scan.ids.kind(ident)\n'
+            '        stage = scan.layout.defined_in.get(kind)\n'
+            '        if ident in items or ident in scan.ambiguous_jobs or (stage not in scanned and not (kind == "policy" and scan.policy_read)):\n'
+            '            continue\n'
+            '        places = scan.mentions[ident]\n'
+            '        found.append(check("unknown-ref", "warn", "%s is mentioned but not defined in %s: %s" % (ident, stage, ", ".join(places)), [ident], stage, {"id": ident, "stage": stage, "places": places}))\n',
+            '    for ident in sorted(scan.mentions, key=id_key):\n'
+            '        kind = scan.ids.kind(ident)\n'
+            '        stage = scan.layout.defined_in.get(kind)\n'
+            '        if ident in items or (stage not in scanned and not (kind == "policy" and scan.policy_read)):\n'
+            '            continue\n'
+            '        places = scan.mentions[ident]\n'
+            '        found.append(check("unknown-ref", "warn", "%s is mentioned but not defined in %s: %s" % (ident, stage, ", ".join(places)), [ident], stage, {"id": ident, "stage": stage, "places": places}))\n',
         ),
         (
             '        wanted = [k for k in UPSTREAM.get(kind, ()) if k in kinds_with_items or kind == "metric"]\n'
