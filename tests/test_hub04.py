@@ -1,5 +1,6 @@
 """15-stage snapshot contract, using only temporary repositories and loopback peers."""
 import json
+import os
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
@@ -22,6 +23,52 @@ def normalized(snapshot, commit):
     value = json.loads(json.dumps(snapshot).replace(commit, "a" * 40))
     value.pop("generator")
     return value
+
+
+class JobSourceLayoutTest(HubCase):
+    def test_parent_column_preserves_the_same_snapshot_as_the_old_job_table(self):
+        self.project(ids={"job": "JOB"}, stages={"api": {"source": "api/"}})
+        self.write(self.repo / "api/exports.json", {"paths": {
+            "/exports": {"post": {"x-corthex": {"id": "API-511", "spec": "SPEC-511"}}},
+            "/exports/retry": {"post": {"x-corthex": {"id": "API-512", "spec": "SPEC-512"}}},
+        }})
+        self.write(self.repo / "docs/spec/spec.md",
+                   "| ID | Name | API |\n| --- | --- | --- |\n"
+                   "| SPEC-511 | Request export | calls: API-511 |\n"
+                   "| SPEC-512 | Retry export | calls: API-512 |\n"
+                   "| SPEC-610 | Ready export | job: JOB-610 |\n"
+                   "| SPEC-611 | Render export | job: JOB-611 |\n"
+                   "| SPEC-612 | Index export | job: JOB-612 |\n"
+                   "| SPEC-613 | Process event | job: JOB-613 |\n")
+        header = ["ID", "Name", "SPEC", "Started by", "Worker", "Input", "Result",
+                  "Retry", "Idempotency", "Final failure", "Status"]
+        rows = [
+            ["JOB-610", "Ready export", "SPEC-610", "schedule: 0 * * * *"],
+            ["JOB-611", "Render export", "SPEC-611", "API-512, API-511"],
+            ["JOB-612", "Index export", "SPEC-612", "JOB-611"],
+            ["JOB-613", "Process event", "SPEC-613", "event: export-ready"],
+        ]
+        cells = ["export-worker", "export key", "receipt", "2 attempts", "export key", "hold", "active"]
+        table = [header, ["---"] * len(header)] + [row + cells for row in rows]
+        path = self.repo / "api/jobs.md"
+        self.write(path, "\n".join("| " + " | ".join(row) + " |" for row in table))
+        os.utime(path, (1_767_225_600, 1_767_225_600))
+        old = self.snapshot()
+        for row, parent in zip(table, ("Parent", "---", "", "API-511", "JOB-611", "")):
+            row.insert(4, parent)
+        self.write(path, "\n".join("| " + " | ".join(row) + " |" for row in table))
+        os.utime(path, (1_767_225_600, 1_767_225_600))
+        current = self.snapshot()
+        self.assertEqual(current, old)
+        self.assertEqual(current["schema"], CURRENT)
+        items = self.items(current)
+        self.assertEqual([item["id"] for item in current["items"] if item["kind"] == "job"],
+                         ["JOB-610", "JOB-611", "JOB-612", "JOB-613"])
+        self.assertEqual(set(items["JOB-611"]["links"]), {"API-511", "API-512", "SPEC-611"})
+        self.assertEqual(set(items["JOB-612"]["links"]), {"JOB-611", "SPEC-612"})
+        self.assertEqual(items["JOB-610"]["links"], ["SPEC-610"])
+        self.assertEqual(items["JOB-613"]["links"], ["SPEC-613"])
+        self.assertFalse(self.found(current, "server-contract-gap"))
 
 
 class LegacyGoldenTest(SourcesFixture):

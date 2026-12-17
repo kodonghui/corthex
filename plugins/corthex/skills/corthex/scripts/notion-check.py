@@ -8,6 +8,7 @@ import sys
 from collections import Counter
 from html import unescape
 from pathlib import Path
+from urllib.parse import urlsplit
 
 
 SECTIONS = ("Questions", "Decisions", "Rules", "Discrepancies", "Checks")
@@ -20,6 +21,12 @@ TITLED_LINK = re.compile(r"^\[[^\]\n]+\]\(")
 NOTION_MENTION = re.compile(r"^<mention(?:-page|-database)?(\s[^<>]*)>")
 LEADING_TRACE_ID = re.compile(r"[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)*-[0-9]{1,6}(?![A-Za-z0-9_-])")
 EMPTY_BLOCK = re.compile(r"<(?:p|empty-block)\s*/>")
+API_TAGS = {
+    "en": ("Synchronous API", "Asynchronous request", "Server-to-server API", "Background job (JOB)"),
+    "ko": ("동기 API", "비동기 요청", "서버 간 API", "비동기 작업(JOB)"),
+}
+MANAGED_API_TAGS = {tag for tags in API_TAGS.values() for tag in tags}
+HTTP_FIELDS = ("method", "path", "status")
 
 
 def check_outline(text, translations, keys):
@@ -132,6 +139,16 @@ def check_collection(evidence):
     return rows
 
 
+def string_list(value):
+    try:
+        actual = json.loads(value) if isinstance(value, str) else value
+    except (ValueError, RecursionError):
+        return None
+    if isinstance(actual, list) and all(isinstance(item, str) for item in actual):
+        return actual
+    return None
+
+
 def check_goal_trace(evidence, metrics):
     trace = evidence["goal_trace"]
     if not isinstance(trace, dict) or not isinstance(trace.get("links"), dict):
@@ -161,22 +178,117 @@ def check_goal_trace(evidence, metrics):
         if (not isinstance(targets, list) or not targets
                 or any(not isinstance(target, str) or target not in urls for target in targets)):
             raise ValueError("each metric must name one or more defined goal IDs")
-        try:
-            value = row.get(relation)
-            actual = json.loads(value) if isinstance(value, str) else value
-        except ValueError:
-            actual = None
-        if not isinstance(actual, list) or not all(isinstance(url, str) for url in actual):
+        actual = string_list(row.get(relation))
+        if actual is None:
             raise ValueError("metric {} has no readable goal relation".format(row[key]))
         intended = {urls[target] for target in targets}
         if set(actual) != intended or len(actual) != len(intended):
             raise ValueError("metric {} links to different goals from the source".format(row[key]))
 
 
+def check_api_trace(evidence, rows):
+    trace = evidence["api_trace"]
+    if not isinstance(trace, dict):
+        raise ValueError("api_trace must be a JSON object")
+    language = trace.get("language")
+    if not isinstance(language, str) or language not in API_TAGS:
+        raise ValueError("api_trace language must be en or ko")
+    sync_tag, async_tag, server_tag, job_tag = API_TAGS[language]
+
+    properties = trace.get("properties")
+    if (not isinstance(properties, dict) or properties.keys() != {"parent", "tags", *HTTP_FIELDS}
+            or any(not isinstance(name, str) or not name.strip() for name in properties.values())
+            or len(set(properties.values())) != len(properties)):
+        raise ValueError("api_trace must name distinct parent, tags, method, path and status properties")
+    active, retained = trace.get("active"), trace.get("retained")
+    if (not isinstance(active, dict) or not isinstance(retained, list)
+            or any(not isinstance(ident, str) for ident in retained)):
+        raise ValueError("api_trace needs active definitions and a list of retained IDs")
+    history = set(retained)
+    if (len(history) != len(retained) or active.keys() & history
+            or (active.keys() | history) != set(evidence["expected_keys"])):
+        raise ValueError("active and retained API IDs must be unique and partition expected_keys")
+
+    key = evidence["key_property"]
+    ids_by_url = {}
+    for row in rows:
+        ident, url = row[key], row.get("url")
+        if not isinstance(url, str) or not url or any(char.isspace() for char in url):
+            raise ValueError("{} needs its query result URL".format(ident))
+        try:
+            address = urlsplit(url)
+            valid = address.scheme in ("http", "https") and address.hostname and address.username is None
+        except ValueError:
+            valid = False
+        if not valid or url in ids_by_url:
+            raise ValueError("{} needs a distinct, valid query result URL".format(ident))
+        ids_by_url[url] = ident
+
+    eligible_parents = set()
+    relation_name, tags_name = properties["parent"], properties["tags"]
+    parents = {}
+    for row in rows:
+        ident = row[key]
+        if ident in history:
+            continue
+        item = active[ident]
+        if not isinstance(item, dict) or item.get("kind") not in ("api", "internal_api", "job"):
+            raise ValueError("{} needs an expected api, internal_api or job kind".format(ident))
+        kind = item["kind"]
+        expected_tags = item.get("tags")
+        if not isinstance(expected_tags, list) or any(not isinstance(tag, str) for tag in expected_tags):
+            raise ValueError("{} needs expected {}".format(ident, tags_name))
+        allowed = ({job_tag},) if kind == "job" else ({sync_tag}, {async_tag})
+        if kind == "internal_api":
+            allowed = tuple(tags | {server_tag} for tags in allowed)
+        expected = set(expected_tags)
+        if expected not in allowed or len(expected) != len(expected_tags):
+            raise ValueError("{} has expected {} inconsistent with its kind".format(ident, tags_name))
+        actual_tags = string_list(row.get(tags_name))
+        managed = None if actual_tags is None else [tag for tag in actual_tags if tag in MANAGED_API_TAGS]
+        if managed is None or set(managed) != expected or len(managed) != len(expected):
+            raise ValueError("{} {} differ from the source".format(ident, tags_name))
+        if kind == "job" or (kind == "api" and async_tag in expected):
+            eligible_parents.add(ident)
+
+        for field in HTTP_FIELDS:
+            name = properties[field]
+            actual, value = row.get(name), item.get(field)
+            if kind == "job":
+                if name not in row or field not in item or actual not in ("", None) or value not in ("", None):
+                    raise ValueError("{} needs an empty {}".format(ident, name))
+            elif not isinstance(value, str) or not value.strip() or actual != value:
+                raise ValueError("{} {} differs from the source".format(ident, name))
+
+        relations = string_list(row.get(relation_name))
+        if relations is None or len(relations) > 1:
+            raise ValueError("{} {} needs zero or one row URL".format(ident, relation_name))
+        parent = ids_by_url.get(relations[0]) if relations else None
+        if relations and (kind != "job" or parent not in active or parent == ident):
+            raise ValueError("{} {} needs a different active parent for a job".format(ident, relation_name))
+        if "parent" not in item or parent != item["parent"]:
+            raise ValueError("{} {} differs from the source".format(ident, relation_name))
+        parents[ident] = parent
+
+    checked = set()
+    for ident, parent in parents.items():
+        if parent is not None and parent not in eligible_parents:
+            raise ValueError("{} {} needs an asynchronous client API or a job".format(ident, relation_name))
+        chain = set()
+        while ident is not None and ident not in checked:
+            if ident in chain:
+                raise ValueError("{} {} has a cycle".format(ident, relation_name))
+            chain.add(ident)
+            ident = parents[ident]
+        checked.update(chain)
+
+
 def check(evidence):
     rows = check_collection(evidence)
     if "goal_trace" in evidence:
         check_goal_trace(evidence, rows)
+    if "api_trace" in evidence:
+        check_api_trace(evidence, rows)
     return len(rows)
 
 
@@ -194,6 +306,9 @@ def main():
     message = "Notion check passed: inline database first, {0}/{0} rows match, review outline has the required structure.".format(count)
     if "goal_trace" in evidence:
         message += " The goals database passed the same checks and metric relations match."
+    if "api_trace" in evidence:
+        message += " Active row tags, method, path, contract status and parents match the source."
+        message += " Retained rows were checked for keys and URLs."
     print(message)
     return 0
 

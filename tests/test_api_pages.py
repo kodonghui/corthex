@@ -98,6 +98,18 @@ class ApiPagesTest(unittest.TestCase):
         self.assertIn(message, result.stderr)
         self.assertEqual(result.stdout, '')
 
+    def test_old_contracts_keep_their_status_value_under_the_new_contract_label(self):
+        for language, old, current in (('en', 'Status', 'Contract status'), ('ko', '상태', '계약 상태')):
+            with self.subTest(language=language):
+                lookup, create = self.generate(fixture(), ('--language', language))['operations']
+                self.assertEqual(lookup['properties'][current], '초안')
+                self.assertEqual(create['properties'][current], '검토 중')
+                self.assertIn(f'**{current}** · 초안', lookup['content'])
+                self.assertNotIn(f'**{old}**', lookup['content'])
+                self.assertNotIn('**진행 상태**', lookup['content'])
+                self.assertNotIn(old, lookup['properties'])
+                self.assertNotIn('Owner', lookup['properties'])
+
     def test_one_internal_contract_uses_the_same_operation_generator(self):
         document = fixture()
         lookup = document['paths']['/reports/{jobId}']['get']
@@ -106,10 +118,37 @@ class ApiPagesTest(unittest.TestCase):
         rows = self.generate(document)['operations']
         self.assertEqual(rows[1]['properties']['ID'], 'IAPI-201')
         self.assertEqual(rows[1]['properties']['주 기능 ID'], 'SPEC-001')
+        self.assertEqual(rows[1]['properties']['태그'], ['동기 API', '서버 간 API'])
         self.assertIn('**종류** · read', rows[1]['content'])
         self.assertIn('## 202 접수 응답', rows[0]['content'])
         document['paths']['/other/{jobId}'] = document['paths']['/reports/{jobId}']
         self.assert_invalid(document, 'duplicate operation ID: IAPI-201')
+
+    def test_tags_cover_processing_and_internal_service_boundaries_in_both_languages(self):
+        document = fixture()
+        lookup = document['paths']['/reports/{jobId}']['get']
+        create = document['paths']['/reports']['post']
+        for internal, prefix, caller, provider in (
+            (False, 'IAPI', 'orders', None),
+            (False, 'IAPI', 'orders', ' orders '),
+            (False, 'IAPI', ' ', 'worker'),
+            (False, 'IAPI', ['orders'], 'worker'),
+            (True, 'SERVICE-HTTP', 'orders', 'worker'),
+        ):
+            for index, operation in enumerate((lookup, create), 1):
+                operation['x-corthex'].update(id=f'{prefix}-{index:03d}', caller=caller, provider=provider,
+                                              startedBy='API-001')
+            for language, label, expected, boundary in (
+                ('en', 'Tags', ('Synchronous API', 'Asynchronous request'), 'Server-to-server API'),
+                ('ko', '태그', ('동기 API', '비동기 요청'), '서버 간 API'),
+            ):
+                with self.subTest(language=language, prefix=prefix, caller=caller, provider=provider):
+                    payload = self.generate(document, ('--language', language))
+                    self.assertEqual(set(payload), {'operations', 'error_codes'})
+                    self.assertEqual(len(payload['operations']), 2)
+                    for operation, tag in zip(payload['operations'], expected):
+                        self.assertEqual(operation['properties'][label], [tag] + ([boundary] if internal else []))
+                        self.assertNotIn('Parent', operation['properties'])
 
     def test_existing_spec_lists_keep_their_values_and_team_drafts_still_generate(self):
         document = fixture()
@@ -186,7 +225,10 @@ class ApiPagesTest(unittest.TestCase):
         generated = self.generate(fixture())
         lookup, create = generated['operations']
         self.assertEqual([row['properties']['ID'] for row in (lookup, create)], ['API-001', 'API-002'])
-        self.assertEqual(list(lookup['properties'])[:6], ['ID', '이름', '방식', '경로', '상태', '오류'])
+        self.assertEqual(list(lookup['properties'])[:6], ['ID', '이름', '방식', '경로', '계약 상태', '오류'])
+        self.assertEqual(list(lookup['properties'])[6], '태그')
+        english = self.generate(fixture(), ('--language', 'en'))['operations'][0]['properties']
+        self.assertEqual(list(english)[:7], ['ID', 'Name', 'Method', 'Path', 'Contract status', 'Errors', 'Tags'])
         self.assertEqual(lookup['properties']['오류'], '404: 작업 ID가 없음.')
         self.assertEqual(create['properties']['오류'],
                          '409: 같은 보고서를 처리 중임.\n409: 동시에 처리할 수 있는 작업 수를 넘김.')
@@ -218,12 +260,16 @@ class ApiPagesTest(unittest.TestCase):
         document = fixture()
         post = document['paths']['/reports']['post']
         post['responses']['200'] = response('application/json', {'status': 'completed'})
-        body = self.generate(document)['operations'][1]['content']
+        post['x-corthex']['notes'] = ['캐시된 보고서는 즉시 반환함.']
+        generated = self.generate(document)['operations'][1]
+        self.assertEqual(generated['properties']['태그'], ['비동기 요청'])
+        body = generated['content']
         self.assertIn('Content-Type: application/json', body)
         self.assertIn('"callbackId": "endpoint_demo"', body)
         self.assertIn('| options.format | body | string | 조건부 |', body)
         self.assertIn('## 202 접수 응답', body)
         self.assertNotIn('HTTP 200', body)
+        self.assertIn('캐시된 보고서는 즉시 반환함.', body)
         self.assertIn('"jobId": "job_demo"', body)
         self.assertIn('"statusUrl": "/reports/job_demo"', body)
         self.assertIn('완료 콜백 · completed · POST {\\$response.header.Callback-Location}', body)

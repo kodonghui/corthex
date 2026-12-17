@@ -4,7 +4,7 @@ description: "Use when preparing an overall CORTHEX presentation or project demo
 license: Apache-2.0
 metadata:
   author: kodonghui
-  version: "0.33.0"
+  version: "0.34.0"
 ---
 
 # Presentation
