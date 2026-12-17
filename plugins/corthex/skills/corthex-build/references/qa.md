@@ -56,7 +56,7 @@ After TC runs, see [exploratory-testing.md](exploratory-testing.md).
 
 ## Release gate
 
-Before the go/no-go checkpoint, read the plan, bug records and pinned test results for the release commit. Each of these blocks release:
+For a release PR, apply the [branch rules](branch-rules.md). Before the go/no-go checkpoint, read the plan, bug records and pinned test results for the release commit. Each of these blocks release:
 
 - Any `fail`.
 - Any `gate` case without a `pass`, except a `waived` case with the user's DEC for that named item.
