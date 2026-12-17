@@ -813,14 +813,15 @@ def parse_api_cell(ids, text, flat_only=False):
     if role in UNLINKED_SPEC and not flat_only:
         # A reason may contain prose punctuation. Allow either this form or
         # declared operation roles, so a second role cannot be hidden in it.
-        head, *parts = reason.split(";")
-        if not head.strip():
+        parts = reason.split(";")
+        if not parts[0].strip():
             return "invalid", {}
         for part in parts:
             word, colon, _ = part.strip().lower().partition(":")
             lead = part.split(maxsplit=1)
             if (colon and word.strip() in SPEC_API_ROLES + UNLINKED_SPEC) or (
-                len(lead) == 2 and lead[0].lower() in SPEC_API_ROLES and ids.whole(lead[1])
+                len(lead) == 2 and lead[0].lower() in SPEC_API_ROLES
+                and any(kind == "api" for _, kind, _ in ids.find(lead[1]))
             ):
                 return "invalid", {}
         return role, {}
@@ -1023,6 +1024,28 @@ def feature_comment_line(line, inside):
     return inside, had_comment
 
 
+def markdown_block_comment(line, indent, list_indents, comment_indent):
+    """Bound comments in list items by the indentation of the containing item."""
+    text = line.lstrip(" \t")
+    if text:
+        while list_indents and indent < list_indents[-1]:
+            list_indents.pop()
+        if comment_indent is not None and indent < comment_indent:
+            comment_indent = None
+        if comment_indent is None:
+            container = list_indents[-1] if list_indents else 0
+            if indent - container < 4:
+                marker = re.match(r"(?:[-+*]|[0-9]{1,9}[.)])(?: {1,4}|\t)", text)
+                if marker:
+                    start = len(line) - len(text) + marker.end()
+                    container = len(line[:start].expandtabs(4))
+                    list_indents.append(container)
+                    text = line[start:]
+                if text.startswith("<!--"):
+                    comment_indent = container
+    return comment_indent is not None, None if "-->" in text else comment_indent
+
+
 def scan_sections(scan, src, lines, body):
     """Headings and table rows that start with an ID define items; the rest links."""
     sections = []
@@ -1031,11 +1054,12 @@ def scan_sections(scan, src, lines, body):
     feature_comment = False
     feature_fence = None
     feature_header = False
-    spec_comment = False
-    spec_list_comment_indent = None
+    list_indents = []
+    comment_indent = None
     # Nested/indented fences need container parsing that this scanner lacks.
     # Refuse feature assignments from that file rather than trusting code rows.
     strict_spec = not scan.layout.legacy and src.stage == scan.layout.spec
+    scoped_comments = strict_spec
     feature_ambiguous = (strict_spec or src.stage == scan.layout.requirements) and any(
         (FENCE.match(line) and not re.match(r"^ {0,3}(?:`{3,}|~{3,})", line))
         or re.match(r"^ {0,3}(?:[-+*]|[0-9]{1,9}[.)])[ \t]+(?:`{3,}|~{3,})", line)
@@ -1047,30 +1071,24 @@ def scan_sections(scan, src, lines, body):
         # A row with an inline comment is left unassigned, so its warning stays.
         leading = line[:len(line) - len(line.lstrip(" \t"))]
         indent = len(leading.expandtabs(4))
-        if spec_list_comment_indent is not None and line.strip() and indent < spec_list_comment_indent:
-            spec_comment = feature_comment = False
-            spec_list_comment_indent = None
-        had_comment = feature_comment
+        spec_comment_line = False
+        if scoped_comments and not in_fence:
+            spec_comment_line, comment_indent = markdown_block_comment(line, indent, list_indents, comment_indent)
+        had_comment = spec_comment_line or feature_comment
         feature_code = feature_fence is not None
         marker = re.match(r"^ {0,3}(`{3,}|~{3,})(.*)$", line)
         if feature_fence:
             if (marker and marker.group(1)[0] == feature_fence[0] and
                     len(marker.group(1)) >= len(feature_fence) and not marker.group(2).strip()):
                 feature_fence = None
-        elif (not feature_comment and marker and
+        elif (not had_comment and marker and
               (marker.group(1)[0] != "`" or "`" not in marker.group(2))):
             feature_fence = marker.group(1)
             feature_code = True
         else:
-            feature_comment, had_comment = feature_comment_line(line, feature_comment)
-        opening = (re.match(r"^(?P<prefix> {0,3}(?P<list>(?:[-+*]|[0-9]{1,9}[.)])[ \t]+)?)<!--", line)
-                   if strict_spec and not in_fence and not spec_comment else None)
-        spec_comment_line = spec_comment or opening is not None
-        spec_comment = spec_comment_line and "-->" not in line
-        if opening and opening.group("list") and spec_comment:
-            spec_list_comment_indent = len(opening.group("prefix").expandtabs(4))
-        elif not spec_comment:
-            spec_list_comment_indent = None
+            inside, inline_comment = feature_comment_line(line, feature_comment)
+            had_comment = had_comment or inline_comment
+            feature_comment = inside and not scoped_comments
         src.spec_definition_allowed = not spec_comment_line
         src.feature_row_allowed = not ((feature_ambiguous and not strict_spec) or had_comment or feature_code or
                                        indent >= 4)

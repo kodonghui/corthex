@@ -945,7 +945,8 @@ class SpecApiTest(HubCase):
         self.write_spec([("SPEC-101", "none: local formatting; calls: API-101"),
                          ("SPEC-102", "runs-in: API-101")])
         self.assertEqual(self.evidence(), [{"id": "SPEC-101", "reason": "invalid"}])
-        for value in ("none: local; runs-in API-101", "pending: local; Calls: API-101", "pending: ; see notes"):
+        for value in ("none: local; runs-in API-101", "pending: local; Calls: API-101", "pending: ; see notes",
+                      "none: calls: API-101", "none: local; calls API-101, API-102", "none: local; runs-in API-101."):
             with self.subTest(value=value):
                 self.write_spec([("SPEC-101", value), ("SPEC-102", "runs-in: API-101")])
                 self.assertEqual(self.evidence(), [{"id": "SPEC-101", "reason": "invalid"}])
@@ -1070,20 +1071,31 @@ class SpecApiTest(HubCase):
         self.assertFalse(self.found(snap, "duplicate-id"))
         self.assertFalse(self.found(snap, "spec-api-mismatch"))
         self.assertEqual(self.evidence(), [{"stage": "functional-spec", "reason": "unsupported",
-                                            "count": 2, "ids": ["SPEC-101", "SPEC-102"]}])
+                                            "count": 1, "ids": ["SPEC-101"]}])
 
     def test_a_list_comment_ends_when_the_following_table_leaves_the_list(self):
-        self.write(self.spec, "- <!-- Old links\n\n"
-                   "  | ID | Name | API |\n  | --- | --- | --- |\n"
-                   "  | SPEC-109 | Retired | calls: API-101 |\n\n"
-                   "| ID | Name | API |\n| --- | --- | --- |\n"
-                   "| SPEC-101 | Order | calls: API-101 |\n"
-                   "| SPEC-102 | Audit | runs-in: API-101 |\n")
-        snap = self.snapshot()
-        self.assertTrue({"SPEC-101", "SPEC-102"} <= self.items(snap).keys())
-        self.assertNotIn("SPEC-109", self.items(snap))
-        self.assertEqual(self.evidence(), [])
-        self.assertEqual(self.relationships(), [])
+        for opener, padding in (("- <!-- Old links", "  "), ("- Old links\n  <!-- Retired", "  "),
+                                ("- Old links\n    <!-- Retired", "    ")):
+            with self.subTest(opener=opener):
+                hidden = ["| ID | Name | API |", "| --- | --- | --- |", "| SPEC-109 | Retired | calls: API-101 |"]
+                self.write(self.spec, opener + "\n\n" + "\n".join(padding + row for row in hidden) + "\n\n"
+                           "| ID | Name | API |\n| --- | --- | --- |\n"
+                           "| SPEC-101 | Order | calls: API-101 |\n"
+                           "| SPEC-102 | Audit | runs-in: API-101 |\n")
+                snap = self.snapshot()
+                self.assertTrue({"SPEC-101", "SPEC-102"} <= self.items(snap).keys())
+                self.assertNotIn("SPEC-109", self.items(snap))
+                self.assertEqual(self.evidence(), [])
+                self.assertEqual(self.relationships(), [])
+
+    def test_quoted_and_inline_comment_text_does_not_hide_the_main_table(self):
+        for previous in ("> <!-- older links\n", "Old links <!-- retired\n\n"):
+            with self.subTest(previous=previous):
+                self.write(self.spec, previous + "| ID | Name | API |\n| --- | --- | --- |\n"
+                           "| SPEC-101 | Order | runs-in: API-101 |\n"
+                           "| SPEC-102 | Audit | runs-in: API-101 |\n")
+                self.assertEqual(self.evidence(), [])
+                self.assertEqual([warning["spec"] for warning in self.relationships()], ["SPEC-101"])
 
     def test_yaml_document_delimiters_and_block_text_keep_separate_links(self):
         self.write_spec([("SPEC-101", "calls: API-101"), ("SPEC-102", "runs-in: API-101")])
