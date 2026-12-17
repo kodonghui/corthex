@@ -106,6 +106,23 @@ REVIEWED_INTERNAL = {
             '                continue\n',
         ),
         (
+            '        self.alias = alias\n'
+            '        self.rel = rel\n'
+            '        self.defined = set()\n'
+            '        self.translation = False\n'
+            '        self.job_rows = set()\n'
+            '        self.original_job_rows = ()\n'
+            '        stem = rel.rsplit("/", 1)[-1].rsplit(".", 1)[0]\n'
+            '        self.stem = stem\n'
+            '        # Listings, such as an exported database index, only fill in what the\n',
+            '        self.alias = alias\n'
+            '        self.rel = rel\n'
+            '        self.defined = set()\n'
+            '        stem = rel.rsplit("/", 1)[-1].rsplit(".", 1)[0]\n'
+            '        self.stem = stem\n'
+            '        # Listings, such as an exported database index, only fill in what the\n',
+        ),
+        (
             '        self.team = False\n'
             '        self.spec_api = {}\n'
             '        self.operation_specs = {}\n'
@@ -323,7 +340,7 @@ REVIEWED_INTERNAL = {
             '\n'
             '\n'
             'def notice_unconfigured_server_id(scan, src, value, kind):\n'
-            '    if not getattr(src, "translation", False) and unconfigured_server_kind(scan.ids, value) == kind:\n'
+            '    if not src.translation and unconfigured_server_kind(scan.ids, value) == kind:\n'
             '        scan.unconfigured_server_ids.add(value.strip())\n'
             '\n'
             '\n'
@@ -363,20 +380,23 @@ REVIEWED_INTERNAL = {
             '\n'
             'def record_job_row(scan, src, number, row, header):\n'
             '    """Handle job-shaped rows without reading their narrative fields as links."""\n'
-            '    if scan.layout.legacy or src.stage != scan.layout.api or not row:\n'
+            '    if (scan.layout.legacy or src.stage != scan.layout.api or not row or not header\n'
+            '            or header[0] not in ID_HEADERS or not {"spec", "started by"}.intersection(header)):\n'
             '        return False\n'
             '    value = job_trace_cell(row[0])\n'
             '    ident = exact_id(scan.ids, value, ("job",))\n'
-            '    if ident is None and unconfigured_server_kind(scan.ids, value) != "job":\n'
+            '    canonical = header[0] == "id"\n'
+            '    if canonical and ident is not None:\n'
+            "        # A readable translation can't turn a hidden or uncertain original row into a definition.\n"
+            '        src.job_rows.add(ident)\n'
+            '    if ident in src.original_job_rows:\n'
+            '        return True\n'
+            '    if not canonical or (ident is None and unconfigured_server_kind(scan.ids, value) != "job"):\n'
             '        return False\n'
-            '    hidden = getattr(src, "job_row_hidden", False)\n'
-            '    trace_columns = {"spec", "started by"} & set(header or ())\n'
-            '    if not header or header[0] != "id" or not trace_columns:\n'
-            '        return ident is not None and (hidden or ident in getattr(src, "translated_ids", ()))\n'
-            '    if hidden:\n'
+            '    if getattr(src, "job_row_hidden", False):\n'
             '        return True\n'
             '    if not getattr(src, "feature_row_allowed", True) or getattr(src, "spec_source_ambiguous", False):\n'
-            '        if ident is not None and not getattr(src, "translation", False):\n'
+            '        if ident is not None and not src.translation:\n'
             '            scan.ambiguous_jobs.add(ident)\n'
             '        return True\n'
             '    notice_unconfigured_server_id(scan, src, value, "job")\n'
@@ -892,31 +912,55 @@ REVIEWED_INTERNAL = {
             '        scan.refer(line, src, number, subject)\n',
         ),
         (
+            '        # so that each is compared with what its original defines.\n'
+            '        order = [path for path in files if not originals[path]]\n'
+            '        order += sorted((path for path in files if originals[path]), key=lambda path: len(path.name))\n'
+            '        file_ids = {}\n'
+            '        file_features = {}\n'
+            '        for path in order:\n'
+            '            text = read_text(path)\n',
+            '        # so that each is compared with what its original defines.\n'
+            '        order = [path for path in files if not originals[path]]\n'
+            '        order += sorted((path for path in files if originals[path]), key=lambda path: len(path.name))\n'
+            '        defined = {}\n'
+            '        file_features = {}\n'
+            '        for path in order:\n'
+            '            text = read_text(path)\n',
+        ),
+        (
             '            if key == layout.requirements and scan.feature_parts:\n'
             '                src.feature_part = companion("snapshot02").part_of(rel, target.relative_to(root).as_posix(), scan.feature_parts)\n'
             '            original = originals[path]\n'
-            '            src.translation = bool(original)\n'
-            '            if original and original in defined:\n'
-            '                if key == layout.api:\n'
-            '                    src.translated_ids = defined[original]\n'
+            '            if original in file_ids:\n'
+            '                original_ids, original_job_rows = file_ids[original]\n'
+            '                src.translation = True\n'
+            '                src.original_job_rows = original_job_rows\n'
             '                candidate = Scan(scan.ids, layout)\n'
             '                scan_file(candidate, src, text)\n'
-            '                same_ids = src.defined and src.defined <= defined.get(original, set())\n',
+            '                candidate_ids = src.defined | (src.job_rows & original_ids)\n'
+            '                same_ids = candidate_ids and candidate_ids <= original_ids\n'
+            '                own_ids = bool(src.defined - original_ids)\n'
+            '                original_features = file_features.get(original, {})\n'
+            '                before_features = {name: statuses[:] for name, statuses in scan.features.items()}\n'
+            '                if same_ids:\n',
             '            if key == layout.requirements and scan.feature_parts:\n'
             '                src.feature_part = companion("snapshot02").part_of(rel, target.relative_to(root).as_posix(), scan.feature_parts)\n'
             '            original = originals[path]\n'
             '            if original and original in defined:\n'
             '                candidate = Scan(scan.ids, layout)\n'
             '                scan_file(candidate, src, text)\n'
-            '                same_ids = src.defined and src.defined <= defined.get(original, set())\n',
+            '                same_ids = src.defined and src.defined <= defined.get(original, set())\n'
+            '                own_ids = bool(src.defined - defined.get(original, set()))\n'
+            '                original_features = file_features.get(original, {})\n'
+            '                before_features = {name: statuses[:] for name, statuses in scan.features.items()}\n'
+            '                if same_ids:\n',
         ),
         (
             '                            scan.requirement_features.setdefault(ident, []).append(None)\n'
             '                else:\n'
             '                    src = Source(key, file_kinds, alias, rel, screen_definition)\n'
             '                    src.translation = True\n'
-            '                    if key == layout.api:\n'
-            '                        src.translated_ids = defined[original]\n'
+            '                    src.original_job_rows = original_job_rows\n'
             '                    if key == layout.requirements and scan.feature_parts:\n'
             '                        src.feature_part = companion("snapshot02").part_of(rel, target.relative_to(root).as_posix(), scan.feature_parts)\n'
             '                    scan_file(scan, src, text)\n',
@@ -926,6 +970,22 @@ REVIEWED_INTERNAL = {
             '                    if key == layout.requirements and scan.feature_parts:\n'
             '                        src.feature_part = companion("snapshot02").part_of(rel, target.relative_to(root).as_posix(), scan.feature_parts)\n'
             '                    scan_file(scan, src, text)\n',
+        ),
+        (
+            '                file_features[path] = {name: statuses[before_features.get(name, 0):]\n'
+            '                                       for name, statuses in scan.features.items()\n'
+            '                                       if len(statuses) > before_features.get(name, 0)}\n'
+            '            file_ids[path] = src.defined, src.job_rows\n'
+            '        stage["files"] = len(files) - skipped.get("translation", 0)\n'
+            '        if skipped:\n'
+            '            stage["skipped"] = skipped\n',
+            '                file_features[path] = {name: statuses[before_features.get(name, 0):]\n'
+            '                                       for name, statuses in scan.features.items()\n'
+            '                                       if len(statuses) > before_features.get(name, 0)}\n'
+            '            defined[path] = src.defined\n'
+            '        stage["files"] = len(files) - skipped.get("translation", 0)\n'
+            '        if skipped:\n'
+            '            stage["skipped"] = skipped\n',
         ),
         (
             '            checks.append(check("spec-api-incomplete", level, message, [ident], stage,\n'
@@ -1075,24 +1135,6 @@ REVIEWED_INTERNAL = {
             '    scan.team = settings.get("team") is True\n',
         ),
     )),
-    "transport.py": tuple((new.encode("utf-8"), old.encode("utf-8")) for new, old in (
-        (
-            '\n'
-            '\n'
-            'class Client:\n'
-            '    def __init__(self, base, env, version="0.12.0", timeout=30, publisher=None):\n'
-            '        parsed = urllib.parse.urlsplit(base)\n'
-            '        local = parsed.hostname in ("localhost", "127.0.0.1", "::1")\n'
-            '        if (parsed.scheme not in ("https", "http") or not parsed.hostname or\n',
-            '\n'
-            '\n'
-            'class Client:\n'
-            '    def __init__(self, base, env, version="0.11.0", timeout=30, publisher=None):\n'
-            '        parsed = urllib.parse.urlsplit(base)\n'
-            '        local = parsed.hostname in ("localhost", "127.0.0.1", "::1")\n'
-            '        if (parsed.scheme not in ("https", "http") or not parsed.hostname or\n',
-        ),
-    )),
     "snapshot02.py": tuple((new.encode("utf-8"), old.encode("utf-8")) for new, old in (
         (
             '    # Use the same policy activation as the item scan.\n'
@@ -1110,6 +1152,24 @@ REVIEWED_INTERNAL = {
             '    checks = []\n'
             '    parts = parts_of(project.settings, checks, h)\n'
             '    if parts:\n',
+        ),
+    )),
+    "transport.py": tuple((new.encode("utf-8"), old.encode("utf-8")) for new, old in (
+        (
+            '\n'
+            '\n'
+            'class Client:\n'
+            '    def __init__(self, base, env, version="0.12.0", timeout=30, publisher=None):\n'
+            '        parsed = urllib.parse.urlsplit(base)\n'
+            '        local = parsed.hostname in ("localhost", "127.0.0.1", "::1")\n'
+            '        if (parsed.scheme not in ("https", "http") or not parsed.hostname or\n',
+            '\n'
+            '\n'
+            'class Client:\n'
+            '    def __init__(self, base, env, version="0.11.0", timeout=30, publisher=None):\n'
+            '        parsed = urllib.parse.urlsplit(base)\n'
+            '        local = parsed.hostname in ("localhost", "127.0.0.1", "::1")\n'
+            '        if (parsed.scheme not in ("https", "http") or not parsed.hostname or\n',
         ),
     )),
 }

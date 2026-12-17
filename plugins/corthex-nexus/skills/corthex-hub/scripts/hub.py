@@ -579,6 +579,9 @@ class Source:
         self.alias = alias
         self.rel = rel
         self.defined = set()
+        self.translation = False
+        self.job_rows = set()
+        self.original_job_rows = ()
         stem = rel.rsplit("/", 1)[-1].rsplit(".", 1)[0]
         self.stem = stem
         # Listings, such as an exported database index, only fill in what the
@@ -984,7 +987,7 @@ def unconfigured_server_kind(ids, value):
 
 
 def notice_unconfigured_server_id(scan, src, value, kind):
-    if not getattr(src, "translation", False) and unconfigured_server_kind(scan.ids, value) == kind:
+    if not src.translation and unconfigured_server_kind(scan.ids, value) == kind:
         scan.unconfigured_server_ids.add(value.strip())
 
 
@@ -1024,20 +1027,23 @@ def job_trace_cell(raw):
 
 def record_job_row(scan, src, number, row, header):
     """Handle job-shaped rows without reading their narrative fields as links."""
-    if scan.layout.legacy or src.stage != scan.layout.api or not row:
+    if (scan.layout.legacy or src.stage != scan.layout.api or not row or not header
+            or header[0] not in ID_HEADERS or not {"spec", "started by"}.intersection(header)):
         return False
     value = job_trace_cell(row[0])
     ident = exact_id(scan.ids, value, ("job",))
-    if ident is None and unconfigured_server_kind(scan.ids, value) != "job":
+    canonical = header[0] == "id"
+    if canonical and ident is not None:
+        # A readable translation can't turn a hidden or uncertain original row into a definition.
+        src.job_rows.add(ident)
+    if ident in src.original_job_rows:
+        return True
+    if not canonical or (ident is None and unconfigured_server_kind(scan.ids, value) != "job"):
         return False
-    hidden = getattr(src, "job_row_hidden", False)
-    trace_columns = {"spec", "started by"} & set(header or ())
-    if not header or header[0] != "id" or not trace_columns:
-        return ident is not None and (hidden or ident in getattr(src, "translated_ids", ()))
-    if hidden:
+    if getattr(src, "job_row_hidden", False):
         return True
     if not getattr(src, "feature_row_allowed", True) or getattr(src, "spec_source_ambiguous", False):
-        if ident is not None and not getattr(src, "translation", False):
+        if ident is not None and not src.translation:
             scan.ambiguous_jobs.add(ident)
         return True
     notice_unconfigured_server_id(scan, src, value, "job")
@@ -2673,7 +2679,7 @@ def read_stages(project, scan, problems, policy, brief_ids=None):
         # so that each is compared with what its original defines.
         order = [path for path in files if not originals[path]]
         order += sorted((path for path in files if originals[path]), key=lambda path: len(path.name))
-        defined = {}
+        file_ids = {}
         file_features = {}
         for path in order:
             text = read_text(path)
@@ -2688,14 +2694,15 @@ def read_stages(project, scan, problems, policy, brief_ids=None):
             if key == layout.requirements and scan.feature_parts:
                 src.feature_part = companion("snapshot02").part_of(rel, target.relative_to(root).as_posix(), scan.feature_parts)
             original = originals[path]
-            src.translation = bool(original)
-            if original and original in defined:
-                if key == layout.api:
-                    src.translated_ids = defined[original]
+            if original in file_ids:
+                original_ids, original_job_rows = file_ids[original]
+                src.translation = True
+                src.original_job_rows = original_job_rows
                 candidate = Scan(scan.ids, layout)
                 scan_file(candidate, src, text)
-                same_ids = src.defined and src.defined <= defined.get(original, set())
-                own_ids = bool(src.defined - defined.get(original, set()))
+                candidate_ids = src.defined | (src.job_rows & original_ids)
+                same_ids = candidate_ids and candidate_ids <= original_ids
+                own_ids = bool(src.defined - original_ids)
                 original_features = file_features.get(original, {})
                 before_features = {name: statuses[:] for name, statuses in scan.features.items()}
                 if same_ids:
@@ -2711,8 +2718,7 @@ def read_stages(project, scan, problems, policy, brief_ids=None):
                 else:
                     src = Source(key, file_kinds, alias, rel, screen_definition)
                     src.translation = True
-                    if key == layout.api:
-                        src.translated_ids = defined[original]
+                    src.original_job_rows = original_job_rows
                     if key == layout.requirements and scan.feature_parts:
                         src.feature_part = companion("snapshot02").part_of(rel, target.relative_to(root).as_posix(), scan.feature_parts)
                     scan_file(scan, src, text)
@@ -2734,7 +2740,7 @@ def read_stages(project, scan, problems, policy, brief_ids=None):
                 file_features[path] = {name: statuses[before_features.get(name, 0):]
                                        for name, statuses in scan.features.items()
                                        if len(statuses) > before_features.get(name, 0)}
-            defined[path] = src.defined
+            file_ids[path] = src.defined, src.job_rows
         stage["files"] = len(files) - skipped.get("translation", 0)
         if skipped:
             stage["skipped"] = skipped
