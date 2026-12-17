@@ -20,7 +20,9 @@ def workflow():
 class NexusWorkTest(unittest.TestCase):
     def test_session_answer_keeps_evidence_and_confirms_closure(self):
         take = section(workflow(), "## Take up a pass or a withdrawal")
-        for rule in ("--session SESSION", "--evidence-source-kind KIND", "--evidence-location LOCATION",
+        for rule in ("compare the source from the checkpoint's document version",
+                     "If the version is unavailable or the stage content differs",
+                     "--session SESSION", "--evidence-source-kind KIND", "--evidence-location LOCATION",
                      "--evidence-text-file ANSWER", "--evidence-at TIME", "Read the returned thread state",
                      "ask the owner to close that request in NEXUS",
                      "Verify it is closed before a later checkpoint request",
@@ -83,9 +85,11 @@ class NexusWorkTest(unittest.TestCase):
             "at which widths and in which states you looked yourself, and which you did not",
             "needs no new permission and shows project data to nobody else",
             "Showing a screen releases nothing",
-            "Make the request in the session, with the stage's NEXUS address as Show the work in NEXUS says.",
-            "When NEXUS draws the revision and the session can send",
-            "link the reviewed source in the session and keep the request there",
+            "record the full SHA of the source being reviewed",
+            "identify any NEXUS address as the previous drawing",
+            "When the drawing matches and the session can send",
+            "When NEXUS later draws the same stage content, read the to-do afresh",
+            "If the content changes, ask for approval of the new source instead",
             "`comment PROJECT --stage STAGE [--part PART] --asks checkpoint --look-first ID|URL|stage`",
             "`--look-first` takes the item's trace ID, the `https` address, or the word `stage`",
             "without `--item`",
@@ -131,15 +135,14 @@ class NexusWorkTest(unittest.TestCase):
             "the server refused the push or no server answered, say in the request's lines that NEXUS does not show "
             "the draft yet",
             "Only then make the checkpoint request",
-            "Otherwise make the request in the session and link to the verified merged source",
-            "A request that waits in the hub's outbox stands in the session meanwhile",
+            "Use the verified merged source and follow",
+            "[Ask for a checkpoint](#ask-for-a-checkpoint) to choose where to send it",
             "is another pull request",
             "the merged source stays in place",
-            "Once NEXUS draws the revision, send the same unanswered request through the hub",
-            "The default-branch draft merge waits for the verified target, passing checks and any required merge permission",
-            "When the target is pending or differs from the default",
-            "in the session against the verified draft source, which can be in an open pull request",
-            "Link its full commit SHA",
+            "The default-branch draft merge and checkpoint request wait for the verified target, passing checks and any required merge permission",
+            "When the target is pending or differs from the default, include the `in_progress` record",
+            "Once the required checks for reviewing the draft pass",
+            "request a checkpoint in the session against its verified source",
             "A pending target still holds the affected PR",
             "compare its stage sources with the merge candidate",
             "record both the approved and merged SHAs",
@@ -157,6 +160,8 @@ class NexusWorkTest(unittest.TestCase):
         self.assertIn("After the merge and the push that let NEXUS draw the fix", pins)
         self.assertIn("Link the merge if it is on a branch NEXUS has yet to draw", pins)
         reflection = section(workflow(), "## Reflect an accepted change")
+        self.assertIn("Read the project's reflection record before claiming", reflection)
+        self.assertIn("If its waiting reason still applies, leave the entry pending", reflection)
         self.assertIn("Read the affected items from the proposal's recorded document version", reflection)
         self.assertIn("the approved target's latest fetched source", reflection)
         self.assertIn("the full SHA of the snapshot containing it", reflection)
