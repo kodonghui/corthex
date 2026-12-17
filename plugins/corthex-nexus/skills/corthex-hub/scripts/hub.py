@@ -1170,6 +1170,7 @@ def scan_sections(scan, src, lines, body):
     feature_fence = None
     feature_fence_indent = 0
     feature_header = False
+    table_interrupted = False
     list_indents = []
     comment_indent = None
     paragraph = False
@@ -1229,18 +1230,16 @@ def scan_sections(scan, src, lines, body):
             if tail:
                 visible = re.sub(r"<!--.*?(?:-->|$)", "", tail)
                 scan.refer(visible, src, number, sections[-1][1] if sections else None)
-            # Remaining rows can still navigate through the previous header.
-            # A table interrupted by a block comment needs a new header to
-            # establish evidence again.
-            if comment_indent is None:
-                following = lines[number].expandtabs(4) if number < len(lines) else ""
-                following_indent = len(following) - len(following.lstrip(" "))
-                container = list_indents[-1] if list_indents else 0
-                if not (is_table(following) and container <= following_indent < container + 4):
-                    header = None
+            table_interrupted = header is not None
             feature_header = False
             continue
         container = list_indents[-1] if list_indents else 0
+        if table_interrupted:
+            # Consecutive comments can interrupt evidence from a table while
+            # the next row in the same block remains useful for navigation.
+            if not (is_table(line) and container <= indent < container + 4):
+                header = None
+            table_interrupted = False
         block_text = markdown_container_text(line, indent, container) if scoped_comments else line
         if scoped_comments and not feature_fence and not spec_comment_line and literal_html is None and not html_comment:
             tag = MARKDOWN_LITERAL_HTML.match(block_text)
@@ -1285,6 +1284,8 @@ def scan_sections(scan, src, lines, body):
         if fence_line and not spec_comment_line:
             in_fence = feature_fence is not None if scoped_comments else not in_fence
             feature_header = False
+            if strict_spec:
+                header = None
         elif not in_fence and number > body:
             heading = HEADING.match(line)
             if heading:

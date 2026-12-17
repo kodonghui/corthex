@@ -1245,7 +1245,8 @@ class SpecApiTest(HubCase):
     def test_block_comment_inside_table_keeps_later_rows_navigable(self):
         table = "| ID | Name | API |\n| --- | --- | --- |\n| SPEC-101 | Order | calls: API-101 |\n"
         later_row = "| SPEC-102 | Audit | calls: API-101 |\n"
-        for note in ("<!-- note -->\n", "<!--\nold note\n-->\n"):
+        for note in ("<!-- note -->\n", "<!--\nold note\n-->\n",
+                     "<!-- First note -->\n<!-- Second note -->\n", "<!-- First note -->\n<!--\nSecond note\n-->\n"):
             for before, pad in (("", ""), ("1.  Specs\n", "    "), ("1.  Specs\n", "\t")):
                 with self.subTest(note=note, before=before, pad=pad):
                     self.write(self.spec, before + "".join(pad + line for line in
@@ -1254,9 +1255,10 @@ class SpecApiTest(HubCase):
                     self.assertFalse(self.relationships())
         for block in ("    | SPEC-109 | Example | calls: API-101 |\n",
                       "~~~\n~~~\n| SPEC-109 | Example | calls: API-101 |\n"):
-            self.write_spec([("SPEC-101", "calls: API-101"), ("SPEC-102", "runs-in: API-101")],
-                            tail="<!-- sample -->\n" + block)
-            self.assertNotIn("SPEC-109", self.items(self.snapshot()))
+            for before in ("<!-- sample -->\n", "~~~markdown\n~~~\n"):
+                self.write_spec([("SPEC-101", "calls: API-101"), ("SPEC-102", "runs-in: API-101")],
+                                tail=before + block)
+                self.assertNotIn("SPEC-109", self.items(self.snapshot()))
 
     def test_unclosed_root_comment_keeps_navigation_and_leaves_roles_unconfirmed(self):
         self.write(self.spec, "  <!-- Unfinished note\n\n| ID | Name | API |\n| --- | --- | --- |\n"
