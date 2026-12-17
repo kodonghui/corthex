@@ -419,7 +419,7 @@ class ContractFirstTest(unittest.TestCase):
         self.assertIn("before the first affected pull request", policy)
         self.assertIn("documentation, stage sources and records", policy)
         self.assertIn("full base/head/merge-candidate SHAs", policy)
-        self.assertIn("settle the route for their stage sources and records explicitly", policy)
+        self.assertIn("For each development pull request", policy)
         self.assertIn("the role authorized by the repository", policy)
         self.assertIn("the user's approval covers this decision", policy)
         self.assertIn("different targets into independent pull requests", policy)

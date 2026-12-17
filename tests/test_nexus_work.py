@@ -20,9 +20,7 @@ def workflow():
 class NexusWorkTest(unittest.TestCase):
     def test_session_answer_keeps_evidence_and_confirms_closure(self):
         take = section(workflow(), "## Take up a pass or a withdrawal")
-        for rule in ("compare the source from the checkpoint's document version",
-                     "If the version is unavailable or the stage content differs",
-                     "--session SESSION", "--evidence-source-kind KIND", "--evidence-location LOCATION",
+        for rule in ("--session SESSION", "--evidence-source-kind KIND", "--evidence-location LOCATION",
                      "--evidence-text-file ANSWER", "--evidence-at TIME", "Read the returned thread state",
                      "ask the owner to close that request in NEXUS",
                      "Verify it is closed before a later checkpoint request",
@@ -44,9 +42,8 @@ class NexusWorkTest(unittest.TestCase):
         self.assertIn("(references/nexus-work.md)", first)
         self.assertIn("NEXUS is where the user reads every stage, talks about its items and passes its checkpoints", first)
         self.assertIn("ask once to put it there", first)
-        self.assertIn("Merge and push document drafts before checkpoints when the approved target is the default branch",
-                      first)
-        self.assertIn("Give the stage's NEXUS address when showing its work", first)
+        self.assertIn("Merge a stage's draft of documents and push it before its checkpoint request", first)
+        self.assertIn("give the stage's NEXUS address whenever you show its work", first)
         self.assertIn("hold in every session, also in one without the hub", first)
         self.assertIn("say once, in one line, what is missing for a project that is expected on a NEXUS server", first)
         for skill, block in blocks.items():
@@ -85,11 +82,7 @@ class NexusWorkTest(unittest.TestCase):
             "at which widths and in which states you looked yourself, and which you did not",
             "needs no new permission and shows project data to nobody else",
             "Showing a screen releases nothing",
-            "record the full SHA of the source being reviewed",
-            "identify any NEXUS address as the previous drawing",
-            "When the drawing matches and the session can send",
-            "When NEXUS later draws the same stage content, read the to-do afresh",
-            "If the content changes, ask for approval of the new source instead",
+            "Make the request in the session, with the stage's NEXUS address as Show the work in NEXUS says.",
             "`comment PROJECT --stage STAGE [--part PART] --asks checkpoint --look-first ID|URL|stage`",
             "`--look-first` takes the item's trace ID, the `https` address, or the word `stage`",
             "without `--item`",
@@ -116,37 +109,27 @@ class NexusWorkTest(unittest.TestCase):
             with self.subTest(rule=rule):
                 self.assertIn(rule, tell)
 
-    def test_a_draft_is_merged_before_its_request_when_nexus_draws_the_target(self):
+    def test_a_draft_of_documents_is_merged_before_its_request(self):
         text = workflow()
         merge = section(text, "## Merge a draft before its checkpoint request")
         self.assertLess(text.index("## Merge a draft before its checkpoint request"),
                         text.index("## Ask for a checkpoint"))
         for rule in (
             "For a project that is expected on a NEXUS server",
-            "when the approved target is the default branch and the pull request contains only the stage's sources",
+            "when its pull request holds documents only: the stage's sources and its record",
             "as `in_progress`, with a next action that says that the stage waits for its checkpoint",
             "A merged file is not a finished stage",
-            "Verify the approved target using the `corthex-build` skill's branch rules",
-            "Once the project's checks pass, merge it into the verified default branch",
+            "Once the project's checks pass, merge the pull request into the default branch",
             "Where the project's rules ask the user before a merge, ask once, or follow the user's standing answer",
-            "Push the merged commit",
-            "because the session cannot send",
-            "the project's first push waits for the user's yes (`--first`)",
+            "because the session cannot send, the project's first push waits for the user's yes (`--first`)",
             "the server refused the push or no server answered, say in the request's lines that NEXUS does not show "
             "the draft yet",
             "Only then make the checkpoint request",
-            "Use the verified merged source and follow",
-            "[Ask for a checkpoint](#ask-for-a-checkpoint) to choose where to send it",
+            "A request that waits in the hub's outbox stands in the session meanwhile",
             "is another pull request",
-            "the merged source stays in place",
-            "The default-branch draft merge and checkpoint request wait for the verified target, passing checks and any required merge permission",
-            "When the target is pending or differs from the default, include the `in_progress` record",
-            "Once the required checks for reviewing the draft pass",
-            "request a checkpoint in the session against its verified source",
-            "A pending target still holds the affected PR",
-            "compare its stage sources with the merge candidate",
-            "record both the approved and merged SHAs",
-            "When it changes, request approval of the new content",
+            "nothing is taken back from the default branch for that alone",
+            "The checks fail, or the user's answer about the merge is still open: nothing is merged, and no request "
+            "is made",
             "also changes code, settings or anything that a merge would release: this section does not hold",
             "The project is not expected on a NEXUS server: this section does not hold",
         ):
@@ -154,26 +137,6 @@ class NexusWorkTest(unittest.TestCase):
                 self.assertIn(rule, merge)
         steps = [merge.index("\n%d. " % number) for number in range(1, 6)]
         self.assertEqual(steps, sorted(steps))
-
-    def test_pin_and_reflection_completion_requires_the_drawing(self):
-        pins = section(workflow(), "## Pins on a picture")
-        self.assertIn("After the merge and the push that let NEXUS draw the fix", pins)
-        self.assertIn("Link the merge if it is on a branch NEXUS has yet to draw", pins)
-        reflection = section(workflow(), "## Reflect an accepted change")
-        self.assertIn("Read the project's reflection record before claiming", reflection)
-        self.assertIn("If its waiting reason still applies, leave the entry pending", reflection)
-        self.assertIn("Read the affected items from the proposal's recorded document version", reflection)
-        self.assertIn("the approved target's latest fetched source", reflection)
-        self.assertIn("the full SHA of the snapshot containing it", reflection)
-        self.assertIn("once the change reaches the default branch", reflection)
-        self.assertIn("record its next action and waiting reason in the project record and release the claim", reflection)
-        self.assertIn("verify the snapshot commit that contains the change before reporting `reflected`", reflection)
-        self.assertIn("After the change reaches the default branch, send a fresh snapshot", reflection)
-        comments = section(workflow(), "## Comments and decisions")
-        self.assertIn("use the pin rule and close it once the drawing shows the fix", comments)
-        record = section(workflow(), "## Record the work and its checkpoint")
-        self.assertIn("link its commit as waiting to appear in NEXUS", record)
-        self.assertIn("Call it recorded in NEXUS only after it has been pushed and read back", record)
 
     def test_a_browser_walk_leaves_the_users_presses_to_the_user(self):
         walk = section(workflow(), "## Walk a NEXUS server's pages in a browser")
@@ -311,7 +274,7 @@ class NexusWorkTest(unittest.TestCase):
             "give the stage's address, `<nexus.url>/p/<project>/<part>/<stage>`, with `_` as the part of a project "
             "without parts, and `#item=<ID>` for one item",
             "`#step=` with `1-b`, `2`, `3`, `4`, `5`, `6` or `7` opens Flow board; `7-b`, `8` or `9` opens Context view (the default). Earlier `8-a` and `8-b–9` links still open; `#item=CTX-###`",
-            "Branch work shows there once it reaches the default branch and is pushed",
+            "Work on a branch shows there only after its merge and push",
             "NEXUS cannot edit yet",
             "the Miro board on which stage `domain`'s steps run",
             "ask before writing one into a file of a public repository",
@@ -344,8 +307,8 @@ class NexusWorkTest(unittest.TestCase):
             steps = section(read_text(SKILLS / skill / "SKILL.md"), "## How a stage runs")
             with self.subTest(skill=skill):
                 self.assertIn("On a project on NEXUS, NEXUS shows the stage whatever `human` names", steps)
-                self.assertIn("On NEXUS, follow its [draft and checkpoint rules]"
-                              "(references/nexus-work.md#merge-a-draft-before-its-checkpoint-request)", steps)
+                self.assertIn("On a project on NEXUS, merge the stage's draft of documents and push it first, then ask "
+                              "with the stage's NEXUS address", steps)
 
     def test_stage_01_steps_run_on_miro_and_nexus_draws_the_board(self):
         discover = read_text(SKILLS / "corthex-discover" / "SKILL.md")
