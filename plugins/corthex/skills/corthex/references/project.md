@@ -38,6 +38,23 @@ Each entry in `stages` is keyed by a stage key (`brief` through `presentation`, 
 
 A stage without an entry uses the default paths in its contract, with `truth` set to `source`. A stage with an entry but no `source` has only the human view for its primary output; say so and offer to start a text copy. Requirements can still have their separate policy file, and wireframe can have its separate `screens` source.
 
+### Team stages
+
+With `team: true`, compare the stages the team actually uses with `stages` before relying on their results. Identify each working view, source path, last refresh and decision. For a missing entry, agree on `human`, `source` and `truth`, record the decision and date in `note` and register the stage before treating its checks as complete. Keep existing paths and skips until the team resolves a conflict. Follow the existing layout or migrate explicitly.
+
+When the team edits a specification or task board in Notion, use `human: notion` and `truth: human` and refresh its read-only text copy. Keep OpenAPI authoritative for generated API pages (`truth: source`). Resolve conflicting API settings before editing either side. A link alone gives the hub no text. With no readable export, report the stage as unchecked and request a fresh export. Keep private links out of public settings.
+
+```json
+{
+  "team": true,
+  "stages": {
+    "functional-spec": {"human":"notion","source":"docs/spec/spec.md","truth":"human","note":"Shared spec, DEC-101, 2026-01-10"},
+    "api": {"human":"notion","source":"api/openapi.yaml","truth":"source","note":"Generated pages, DEC-102, 2026-01-10"},
+    "wbs": {"human":"notion","source":"docs/wbs/wbs.md","truth":"human","note":"Shared tasks, DEC-103, 2026-01-10"}
+  }
+}
+```
+
 ## Reading existing projects
 
 During the alias period, use the mapping in [stage-contract.md](stage-contract.md). Old-key projects keep old default paths, stage order, separate sitemap and screen-state sources, and their original checkpoints until explicitly migrated. The old `02-prd.brief` path (default `docs/02-prd/brief.md`) becomes `brief.source`, not an approval. The old `08-screen-states.source` becomes `wireframe.screens`. Do not move these files merely to use the new defaults.

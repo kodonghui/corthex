@@ -5,7 +5,7 @@ license: Apache-2.0
 compatibility: Needs Python 3.8 or later and uses installed Git. Local snapshot, build and status work offline; explicit server commands use only the configured NEXUS address and allowed projects.
 metadata:
   author: kodonghui
-  version: "0.10.0"
+  version: "0.11.0"
 ---
 
 # CORTHEX hub
@@ -24,7 +24,7 @@ If a project is missing, register it with the `corthex` skill first. The hub rea
 
 ## Answer questions about IDs
 
-For "what does SPEC-014 connect to?" or "which requirements have no spec?", run `hub.py snapshot <project>` and read the saved snapshot, `~/.corthex/hub/snapshots/<project>.json`. Each item has its `where` (file and line) and `links`; links count in both directions. Describe the items and what links them, with IDs and file locations for tracing, and say which stages were not read, because an ID defined in an unread stage looks undefined.
+For "what does SPEC-014 connect to?" or "which requirements have no spec?", run `hub.py snapshot <project>` and read the saved snapshot, `~/.corthex/hub/snapshots/<project>.json`. Use `where` and `links` for navigation in either direction. For ownership, read the `spec-api-mismatch` findings and compare the two source fields. Describe the items and what links them, with IDs and file locations for tracing, and say which stages were not read, because an ID defined in an unread stage looks undefined.
 
 ## Record progress
 

@@ -534,7 +534,7 @@ class TemplateTest(HubCase):
             "TERM-001": {"CTX-001"},
             "TERM-002": {"CTX-002"},
             "FL-001": {"REQ-001", "REQ-002", "REQ-004"},
-            "SPEC-001": {"REQ-001", "REQ-002", "FL-001"},
+            "SPEC-001": {"REQ-001", "REQ-002", "FL-001", "API-001"},
             "TBL-001": {"CTX-001", "SPEC-001", "SPEC-002", "TERM-001"},
             "API-001": {"SPEC-001"},
             "SCR-001": {"FL-001", "FL-002"},
@@ -875,6 +875,266 @@ CREATE TABLE shipments
 );
 """, 1, 9),
 }
+
+
+class SpecApiTest(HubCase):
+    def setUp(self):
+        super().setUp()
+        self.spec = self.repo / "docs/spec/spec.md"
+        self.api = self.repo / "api/openapi.yaml"
+        self.settings = {"stages": {"functional-spec": {"source": "docs/spec/"},
+                                    "api": {"source": "api/"}}}
+        self.project(**self.settings)
+        self.write_spec([("SPEC-101", "calls: API-101"), ("SPEC-102", "runs-in: API-101")])
+        self.write(self.api, "openapi: 3.1.0\npaths:\n  /orders:\n    post:\n      x-corthex:\n"
+                   "        spec: SPEC-101\n        also:\n          - 'SPEC-102'\n        id: \"API-101\"\n")
+
+    def write_spec(self, rows, column="API", tail=""):
+        table = "| ID | Name | Status" + (" | " + column if column else "") + " |\n"
+        table += "| --- | --- | ---" + (" | ---" if column else "") + " |\n"
+        for row in rows:
+            ident, value = row[:2]
+            status = row[2] if len(row) > 2 else "active"
+            table += "| %s | Order behaviour | %s%s |\n" % (ident, status, " | " + value if column else "")
+        self.write(self.spec, table + tail)
+
+    def contract_json(self, *markers):
+        self.api.unlink(missing_ok=True)
+        self.write(self.api.with_suffix(".json"), {"openapi": "3.1.0", "paths": {
+            "/example/%d" % n: {"query": {"x-corthex": marker}} for n, marker in enumerate(markers)}})
+
+    def relationships(self):
+        return [row["args"] for row in self.found(self.snapshot(), "spec-api-mismatch")]
+
+    def evidence(self):
+        return [row["args"] for row in self.found(self.snapshot(), "spec-api-incomplete")]
+
+    def test_comparison_detects_each_direction_even_with_navigation_links(self):
+        self.assertEqual(self.relationships(), [])
+        self.assertEqual(self.evidence(), [])
+        tail = ("\nIn the request examples SPEC-102 uses API-101.\n\n"
+                "| SPEC | Case | API |\n| --- | --- | --- |\n| SPEC-102 | Created | API-101#201 |\n"
+                "\n<!--\n| ID | Name | API |\n| --- | --- | --- |\n| SPEC-102 | Note | runs-in: API-101 |\n-->\n")
+        self.write_spec([("SPEC-101", "calls: API-101"), ("SPEC-102", "none: local")], tail=tail)
+        self.assertEqual(self.relationships(), [{"spec": "SPEC-102", "operation": "API-101",
+                                                 "left": "missing", "right": "runs-in", "reason": "missing-spec"}])
+        self.write_spec([("SPEC-101", "calls: API-101"), ("SPEC-102", "runs-in: API-101")])
+        self.contract_json({"id": "API-101", "spec": "SPEC-101", "notes": ["SPEC-102 demo@example.invalid"]})
+        self.assertEqual(self.relationships(), [{"spec": "SPEC-102", "operation": "API-101",
+                                                 "left": "runs-in", "right": "missing", "reason": "missing-api"}])
+        self.assertNotIn("demo@example.invalid", json.dumps(self.relationships()))
+        self.write_spec([("SPEC-101", "runs-in: API-101"), ("SPEC-102", "none: local")])
+        self.assertEqual([row["reason"] for row in self.relationships()], ["role"])
+
+    def test_untyped_export_compares_membership_and_pending_stays_unconfirmed(self):
+        self.write_spec([("SPEC-101", "API-101"), ("SPEC-102", "API-101")], column="API ID")
+        self.assertEqual(self.relationships(), [])
+        self.assertEqual(self.evidence(), [{"stage": "functional-spec", "reason": "untyped", "count": 2,
+                                            "ids": ["SPEC-101", "SPEC-102"]}])
+        self.write_spec([("SPEC-101", "pending: choose endpoint"), ("SPEC-102", "")])
+        self.assertEqual(self.relationships(), [])
+        self.assertIn({"id": "SPEC-102", "reason": "invalid"}, self.evidence())
+        self.assertIn({"stage": "functional-spec", "reason": "pending", "count": 1, "ids": ["SPEC-101"]},
+                      self.evidence())
+
+    def test_reason_punctuation_keeps_pending_and_none_distinct(self):
+        self.write_spec([("SPEC-101", "pending: choose endpoint; see decision"),
+                         ("SPEC-102", "none: local formatting; see decision")])
+        self.assertEqual([row["reason"] for row in self.evidence()], ["pending"])
+        self.assertEqual([row["reason"] for row in self.relationships()], ["missing-spec"])
+        self.write_spec([("SPEC-101", "none: local formatting; calls: API-101"),
+                         ("SPEC-102", "runs-in: API-101")])
+        self.assertEqual(self.evidence(), [{"id": "SPEC-101", "reason": "invalid"}])
+        for value in ("none: local; runs-in API-101", "pending: local; Calls: API-101", "pending: ; see notes"):
+            with self.subTest(value=value):
+                self.write_spec([("SPEC-101", value), ("SPEC-102", "runs-in: API-101")])
+                self.assertEqual(self.evidence(), [{"id": "SPEC-101", "reason": "invalid"}])
+
+    def test_no_column_requires_a_direct_declared_contract_link(self):
+        self.write_spec([("SPEC-101", ""), ("SPEC-102", ""), ("SPEC-103", "")], column="",
+                        tail="\n| SPEC | Case | API |\n| --- | --- | --- |\n| SPEC-103 | Check | API-101 |\n")
+        self.assertEqual(self.evidence(), [{"stage": "functional-spec", "reason": "no-api-column", "count": 2,
+                                            "ids": ["SPEC-101", "SPEC-102"]}])
+        self.api.unlink()
+        self.assertEqual(self.evidence(), [])
+
+    def test_team_setting_and_unread_source_are_independent(self):
+        self.contract_json({"id": "API-101", "spec": ["SPEC-101", "SPEC-102"]},
+                           {"id": "API-102", "spec": ["SPEC-102"]})
+        for team in (True, False, "true", None):
+            with self.subTest(team=team):
+                self.project(team=team, **self.settings)
+                if team is None:
+                    path = self.repo / ".corthex/project.json"
+                    settings = json.loads(path.read_text(encoding="utf-8"))
+                    del settings["team"]
+                    self.write(path, settings)
+                owners = [row for row in self.evidence() if row["reason"] == "owner-required"]
+                self.assertEqual(len(owners), 2 if team is True else 0)
+                untyped = [row for row in self.evidence() if row["reason"] == "untyped"]
+                self.assertEqual(len(untyped), 0 if team is True else 1)
+        self.project(**self.settings)
+        self.spec.unlink()
+        self.assertEqual(self.relationships(), [])
+        self.assertEqual(self.evidence(), [{"id": "API-101", "reason": "owner-required"},
+                                           {"id": "API-102", "reason": "owner-required"},
+                                           {"stage": "functional-spec", "reason": "source-unread"}])
+
+    def test_invalid_array_and_inactive_owner_do_not_emit_pair_warnings(self):
+        self.write_spec([("SPEC-101", "calls: API-101", "removed"), ("SPEC-102", "runs-in: API-101")])
+        self.contract_json({"id": "API-101", "spec": "SPEC-101"},
+                           {"id": "API-102", "spec": ["SPEC-102", " SPEC-102 ", "other"]})
+        self.assertEqual(self.evidence(), [{"id": "API-101", "reason": "inactive-owner"},
+                                           {"id": "API-102", "reason": "invalid"},
+                                           {"id": "API-102", "reason": "owner-required"}])
+        self.assertEqual([row["spec"] for row in self.relationships()], ["SPEC-102"])
+        self.contract_json({"id": "API-101", "spec": "SPEC-101", "also": ["SPEC-102"], "status": "deferred"})
+        self.assertEqual(self.relationships(), [])
+        self.assertEqual(self.evidence(), [])
+
+    def test_flow_yaml_and_csv_or_tsv_read_the_same_relationships(self):
+        self.write(self.api, "openapi: 3.1.0\npaths:\n  /orders:\n    query:\n"
+                   "      x-corthex: {spec: 'SPEC-101', id: API-101, also: [\"SPEC-102\"], scope: 'quoted,# text'} # End\n"
+                   "      description: |\n        x-corthex: {id: API-101, spec: SPEC-102}\n"
+                   "  /returns:\n    post:\n      x-corthex:\n        id: API-102\n        spec: SPEC-101\n"
+                   "        also: []\ncomponents:\n  x-corthex: {id: API-103, spec: SPEC-102}\n")
+        self.spec.unlink()
+        for ext, separator in ((".csv", ","), (".tsv", "\t")):
+            with self.subTest(ext=ext):
+                copy = self.spec.with_suffix(ext)
+                rows = [("ID", "Name", "API"), ("SPEC-101", "Order", '"calls: API-101, API-102"'),
+                        ("SPEC-102", "Audit", "runs-in: API-101")]
+                self.write(copy, "\n".join(separator.join(row) for row in rows) + "\n")
+                self.assertEqual(self.relationships(), [])
+                self.assertEqual(self.evidence(), [])
+                self.assertEqual(self.items(self.snapshot())["API-101"]["title"], "QUERY /orders")
+                copy.unlink()
+
+    def test_malformed_source_is_unconfirmed_and_compact_duplicate_is_an_error(self):
+        self.write(self.api, "paths:\n  /orders:\n    post:\n      x-corthex:\n        id: API-101\n"
+                   "        spec: SPEC-101\n        spec: SPEC-102\n        also: *other\n")
+        self.assertEqual(self.relationships(), [])
+        self.assertEqual(self.evidence(), [{"stage": "api", "reason": "unsupported", "count": 1, "ids": ["API-101"]}])
+        self.contract_json({"id": "API-101", "spec": "SPEC-101"}, {"id": "API-101", "spec": "SPEC-102"})
+        self.assertEqual(self.relationships(), [])
+        self.assertEqual(self.refs(self.snapshot(), "duplicate-id"), ["API-101"])
+
+    def test_old_exports_keep_comment_and_indent_navigation_without_role_evidence(self):
+        self.write(self.spec, "| ID | Name | Status | API |\n| --- | --- | --- | --- |\n"
+                   "| SPEC-101 | Order <!-- reviewed --> | active | calls: API-101 |\n"
+                   "| SPEC-102 | Audit | active | runs-in: API-101 |\n"
+                   "    | SPEC-103 | Stock | active | calls: API-101 |\n\n"
+                   "## SPEC-104 Legacy note <!-- reference -->\n"
+                   "<!--\n## SPEC-105 Stale note\n-->\n")
+        snap = self.snapshot()
+        self.assertTrue({"SPEC-101", "SPEC-102", "SPEC-103", "SPEC-104"} <= self.items(snap).keys())
+        self.assertNotIn("SPEC-105", self.items(snap))
+        self.assertIn("API-101", self.items(snap)["SPEC-101"]["links"])
+        self.assertEqual(self.relationships(), [])
+
+    def test_inline_comment_openers_and_indents_preserve_definitions(self):
+        self.write(self.spec, "| ID | Name | API |\n| --- | --- | --- |\n"
+                   "| SPEC-101 | Render the <!-- marker | calls: API-101 |\n"
+                   "| SPEC-102 | Later row | runs-in: API-101 |\n"
+                   "    | SPEC-102 | Second definition | none: local |\n")
+        snap = self.snapshot()
+        self.assertTrue({"SPEC-101", "SPEC-102"} <= self.items(snap).keys())
+        self.assertEqual(self.refs(snap, "duplicate-id"), ["SPEC-102"])
+        self.assertFalse(self.found(snap, "spec-api-mismatch"))
+
+    def test_specs_after_comment_and_fence_are_visible_without_role_evidence(self):
+        self.write(self.spec, "| ID | Name | API |\n| --- | --- | --- |\n"
+                   "| SPEC-101 | Render the <!-- marker | calls: API-101 |\n\n"
+                   "\x60\x60\x60html\n<!-- note -->\n\x60\x60\x60\n\n"
+                   "| ID | Name | API |\n| --- | --- | --- |\n"
+                   "| SPEC-102 | Later row | runs-in: API-101 |\n\n"
+                   "## SPEC-103 Later heading\n\n"
+                   "- <!--\n"
+                   "    | ID | Name | API |\n    | --- | --- | --- |\n"
+                   "    | SPEC-102 | Stale row | calls: API-101 |\n"
+                   "    | SPEC-105 | Hidden row | calls: API-101 |\n"
+                   "  -->\n")
+        snap = self.snapshot()
+        self.assertTrue({"SPEC-101", "SPEC-102", "SPEC-103"} <= self.items(snap).keys())
+        self.assertNotIn("SPEC-105", self.items(snap))
+        self.assertFalse(self.found(snap, "duplicate-id"))
+        self.assertFalse(self.found(snap, "spec-api-mismatch"))
+        self.assertEqual(self.evidence(), [{"stage": "functional-spec", "reason": "unsupported",
+                                            "count": 2, "ids": ["SPEC-101", "SPEC-102"]}])
+
+    def test_yaml_document_delimiters_and_block_text_keep_separate_links(self):
+        self.write_spec([("SPEC-101", "calls: API-101"), ("SPEC-102", "runs-in: API-101")])
+        contract = ("openapi: 3.1.0\npaths:\n  /orders:\n    post:\n      x-corthex:\n"
+                    "        id: API-101\n        spec: SPEC-101\n        notes: |\n"
+                    "          \tReferences SPEC-102.\n          id: API-102\n"
+                    "      examples:\n        - !!str |\n          id: API-103\n"
+                    "      description: &example |\n        id: API-104\n")
+        self.write(self.api, "%YAML 1.2\n--- # OpenAPI\n" + contract + "...\n")
+        snap = self.snapshot()
+        self.assertNotIn("API-102", self.items(snap))
+        self.assertNotIn("API-103", self.items(snap))
+        self.assertNotIn("API-104", self.items(snap))
+        self.assertIn("SPEC-102", self.items(snap)["API-101"]["links"])
+        self.assertEqual([row["reason"] for row in self.relationships()], ["missing-api"])
+        self.write(self.api, contract + "---\ninfo: another document\n")
+        self.assertEqual(self.relationships(), [])
+        self.assertEqual([row["reason"] for row in self.evidence()], ["unsupported"])
+        for prefix in ("%YAML 1.2\n", "%YAML 1.2\n%YAML 1.2\n---\n"):
+            self.write(self.api, prefix + contract)
+            self.assertEqual(self.relationships(), [])
+            self.assertEqual([row["reason"] for row in self.evidence()], ["unsupported"])
+
+    def test_duplicate_json_key_keeps_items_but_not_roles(self):
+        self.api.unlink()
+        self.write(self.api.with_suffix(".json"),
+                   '{"info":{"title":"Orders","title":"Other title"},'
+                   '"paths":{"/orders":{"post":{"x-corthex":{"id":"API-101","spec":["SPEC-101"]}}}}}')
+        snap = self.snapshot()
+        self.assertEqual(self.items(snap)["API-101"]["links"], ["SPEC-101"])
+        self.assertEqual(self.relationships(), [])
+        self.assertEqual([row["reason"] for row in self.evidence()], ["unsupported"])
+
+    def test_unread_yaml_relationship_values_keep_navigation_fields(self):
+        cases = (
+            "        spec: SPEC-101\n          continued value\n",
+            "        spec: SPEC-101\n        also:\n          - SPEC-102\n            continued value\n",
+            "        ? spec\n        : SPEC-101\n",
+        )
+        for values in cases:
+            with self.subTest(yaml=values):
+                self.write(self.api, "paths:\n  /orders:\n    post:\n      x-corthex:\n"
+                           "        id: API-101\n        priority: High\n        type: order\n" + values)
+                item = self.items(self.snapshot())["API-101"]
+                self.assertEqual(item["priority"], "High")
+                self.assertEqual(item["type"], "order")
+                self.assertEqual(self.relationships(), [])
+                self.assertEqual([row["reason"] for row in self.evidence()], ["unsupported"])
+
+    def test_large_declarations_are_checked_before_link_or_message_limits(self):
+        ids = ["SPEC-%03d" % n for n in range(101, 163)]
+        self.write_spec([(ids[0], "calls: API-101")] + [(ident, "runs-in: API-101") for ident in ids[1:]])
+        self.contract_json({"id": "API-101", "spec": ids[0], "also": ids[1:-1]})
+        self.assertEqual([row["spec"] for row in self.relationships()], [ids[-1]])
+        for value, column, reason in (("pending: endpoint", "API", "pending"),
+                                      ("API-101", "API ID", "untyped"), ("", "", "no-api-column")):
+            with self.subTest(reason=reason):
+                self.write_spec([(ident, value) for ident in reversed(ids[:23])], column=column)
+                self.contract_json({"id": "API-101", "spec": ids[0], "also": ids[1:23]})
+                self.assertEqual(self.evidence(), [{"stage": "functional-spec", "reason": reason,
+                                                    "count": 23, "ids": ids[:20]}])
+
+    def test_registration_and_fallback_paths_keep_their_distinct_states(self):
+        self.project(stages={"domain": {"source": "docs/domain/"}})
+        snap = self.snapshot()
+        self.assertTrue(snap["stages"]["functional-spec"]["read"])
+        self.assertEqual(snap["stages"]["functional-spec"]["items"], 2)
+        for given, state in (({}, "none"), ({"source": "docs/missing.md"}, "missing"),
+                             ({"skip": True}, "skipped")):
+            with self.subTest(given=given):
+                self.project(stages={"functional-spec": given, "api": {"source": "api/"}})
+                snap = self.snapshot()
+                self.assertEqual(snap["stages"]["functional-spec"]["source_state"], state)
+                self.assertEqual(self.found(snap, "spec-api-mismatch"), [])
 
 
 class FormsTest(HubCase):

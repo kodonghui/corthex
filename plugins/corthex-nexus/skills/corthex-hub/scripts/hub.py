@@ -27,7 +27,7 @@ from datetime import datetime
 from pathlib import Path
 from types import SimpleNamespace
 
-VERSION = "0.10.0"
+VERSION = "0.11.0"
 SCHEMA = "corthex-hub/0.4"
 LEGACY_SCHEMA = "corthex-hub/0.2"
 PAGE_SCHEMA = "corthex-hub-page/0.3"
@@ -108,6 +108,7 @@ class StageLayout:
         self.defined_in = {kind: row[0] for row in self.stages for kind in row[3]}
         self.requirements = "02-prd" if legacy else "requirements"
         self.spec = "04-functional-spec" if legacy else "functional-spec"
+        self.api = "06-api" if legacy else "api"
         self.sitemap = "07-sitemap" if legacy else "wireframe"
         self.screen_docs = "08-screen-states" if legacy else "wireframe"
         self.qa = "12-qa" if legacy else "qa"
@@ -251,7 +252,7 @@ GITHUB = re.compile(
     r"^(?:https://(?:[^@/\s]+@)?github\.com/|ssh://git@github\.com/|git@github\.com:)"
     r"([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+?)(?:\.git)?/?$"
 )
-METHODS = {"get", "put", "post", "delete", "patch", "options", "head", "trace"}
+METHODS = {"get", "put", "post", "delete", "patch", "options", "head", "trace", "query"}
 
 # Column and property names, compared after norm(). The first title column wins.
 TITLE_NAMES = (
@@ -602,6 +603,9 @@ class Scan:
         self.policy_issues = []
         self.policy_read = False
         self.policy_figures = {}
+        self.team = False
+        self.spec_api = {}
+        self.operation_specs = {}
 
     def feature_row(self, src, row, header):
         if src.stage != self.layout.requirements or not header or not getattr(src, "feature_row_allowed", True):
@@ -782,6 +786,95 @@ def row_fields(ids, row, header, skip):
     return fields
 
 
+def exact_id(ids, text, kinds):
+    found = ids.whole(text) if isinstance(text, str) else None
+    return found[0] if found and found[1] in kinds and not found[2] else None
+
+
+def declared_ids(ids, values, kinds):
+    """Read a list of distinct whole IDs, including an empty list when allowed."""
+    parsed = {}
+    for value in values:
+        ident = exact_id(ids, value, kinds)
+        if not ident or ident in parsed:
+            return None
+        parsed[ident] = None
+    return parsed
+
+
+SPEC_API_ROLES = ("calls", "runs-in")
+UNLINKED_SPEC = ("none", "pending")
+
+
+def parse_api_cell(ids, text, flat_only=False):
+    role, _, reason = (part.strip() for part in text.partition(":"))
+    if role in UNLINKED_SPEC and not flat_only:
+        # A reason may contain prose punctuation. Allow either this form or
+        # declared operation roles, so a second role cannot be hidden in it.
+        head, *parts = reason.split(";")
+        words = (re.split(r"[\s:]+", part.lstrip(), maxsplit=1)[0].lower() for part in parts)
+        another_role = any(word in SPEC_API_ROLES + UNLINKED_SPEC for word in words)
+        return (role, {}) if head.strip() and not another_role else ("invalid", {})
+    clauses = text.split(";")
+    if len(clauses) == 1 and ":" not in text:
+        related = declared_ids(ids, text.split(","), ("api",))
+        return ("flat", dict.fromkeys(related, "related")) if related else ("invalid", {})
+    if flat_only:
+        return "invalid", {}
+    roles = {}
+    seen = set()
+    for clause in clauses:
+        role, _, value = (part.strip() for part in clause.partition(":"))
+        if role not in SPEC_API_ROLES or role in seen:
+            return "invalid", {}
+        targets = declared_ids(ids, value.split(","), ("api",))
+        if not targets or roles.keys() & targets.keys():
+            return "invalid", {}
+        roles.update(dict.fromkeys(targets, role))
+        seen.add(role)
+    return "known", roles
+
+
+def record_spec_api(scan, src, ident, entry, header, row):
+    if (scan.layout.legacy or src.stage != scan.layout.spec or not entry
+            or entry["kind"] != "spec" or not getattr(src, "feature_row_allowed", True)):
+        return
+    primary = id_column(header)
+    columns = [n for n, name in enumerate(header) if name in ("api", "api id") and n != primary]
+    state, links = "absent", {}
+    if getattr(src, "spec_source_ambiguous", False):
+        state = "unsupported"
+    elif len(columns) > 1 or header[primary] == "api id":
+        state = "invalid"
+    elif columns:
+        column = columns[0]
+        value = row[column] if column < len(row) else ""
+        state, links = parse_api_cell(scan.ids, value, flat_only=header[column] == "api id")
+    scan.spec_api.setdefault(ident, []).append((entry, state, links))
+
+
+def record_operation_specs(scan, ident, entry, meta, state):
+    spec = meta.get("spec")
+    links = {}
+    flat = isinstance(spec, list)
+    if state == "known":
+        if flat:
+            related = declared_ids(scan.ids, spec, ("spec",))
+            if "also" not in meta and related:
+                state, links = "flat", dict.fromkeys(related, "related")
+            else:
+                state = "invalid"
+        else:
+            owner = exact_id(scan.ids, spec, ("spec",))
+            also = meta.get("also", [])
+            linked = declared_ids(scan.ids, also, ("spec",)) if isinstance(also, list) else None
+            if not owner or linked is None or owner in linked:
+                state = "invalid"
+            else:
+                links = {owner: "calls", **dict.fromkeys(linked, "runs-in")}
+    scan.operation_specs.setdefault(ident, []).append((entry, state, links, flat))
+
+
 def policy_fences(scan, src, lines):
     """Mask fenced content in a policy source; Mermaid IDs are figure references, not links."""
     fence = None
@@ -929,13 +1022,16 @@ def scan_sections(scan, src, lines, body):
     feature_comment = False
     feature_fence = None
     feature_header = False
+    spec_comment = False
     # Nested/indented fences need container parsing that this scanner lacks.
     # Refuse feature assignments from that file rather than trusting code rows.
-    feature_ambiguous = src.stage == scan.layout.requirements and any(
+    strict_spec = not scan.layout.legacy and src.stage == scan.layout.spec
+    feature_ambiguous = (strict_spec or src.stage == scan.layout.requirements) and any(
         (FENCE.match(line) and not re.match(r"^ {0,3}(?:`{3,}|~{3,})", line))
         or re.match(r"^ {0,3}(?:[-+*]|[0-9]{1,9}[.)])[ \t]+(?:`{3,}|~{3,})", line)
         for line in lines
     )
+    src.spec_source_ambiguous = strict_spec and feature_ambiguous
     for number, line in enumerate(lines, 1):
         # Feature status must not come from a commented-out Markdown table.
         # A row with an inline comment is left unassigned, so its warning stays.
@@ -953,10 +1049,15 @@ def scan_sections(scan, src, lines, body):
         else:
             feature_comment, had_comment = feature_comment_line(line, feature_comment)
         leading = line[:len(line) - len(line.lstrip(" \t"))]
-        src.feature_row_allowed = not (feature_ambiguous or had_comment or feature_code or
+        spec_comment_line = spec_comment or bool(
+            strict_spec and not in_fence and re.match(r"^ {0,3}(?:(?:[-+*]|[0-9]{1,9}[.)])[ \t]+)?<!--", line)
+        )
+        spec_comment = spec_comment_line and "-->" not in line
+        src.spec_definition_allowed = not spec_comment_line
+        src.feature_row_allowed = not ((feature_ambiguous and not strict_spec) or had_comment or feature_code or
                                        len(leading.expandtabs(4)) >= 4)
         subject = sections[-1][1] if sections else None
-        if FENCE.match(line):
+        if FENCE.match(line) and not spec_comment_line:
             in_fence = not in_fence
             feature_header = False
         elif not in_fence and number > body:
@@ -970,7 +1071,7 @@ def scan_sections(scan, src, lines, body):
                 header = None
                 feature_header = False
                 lead = scan.ids.lead(plain(heading.group(2), 400))
-                if lead:
+                if lead and (not strict_spec or src.spec_definition_allowed):
                     ident, kind, state, rest = lead
                     entry = scan.claim(ident, kind, src, number, {"title": plain(rest)})
                     scan.add_state(ident, state, src)
@@ -1018,17 +1119,198 @@ def scan_row(scan, src, number, row, header, sections):
     ident, kind, state = found
     scan.mention(ident, src, number)
     scan.add_state(ident, state, src)
-    if claimable and ident != subject:
+    strict_spec = not scan.layout.legacy and src.stage == scan.layout.spec and kind == "spec"
+    if claimable and ident != subject and (not strict_spec or src.spec_definition_allowed):
         scan.feature_row(src, row, header)
         entry = scan.claim(ident, kind, src, number, row_fields(scan.ids, row, header, column))
         scan.policy_row(entry, row, header)
+        record_spec_api(scan, src, ident, entry, header, row)
     others = " | ".join(cell for index, cell in enumerate(row) if index != column)
     scan.refer(others, src, number, ident)
 
 
-def scan_yaml(scan, src, text):
+def is_operation_path(path):
+    return (len(path) == 3 and path[0] == "paths" and path[1].startswith("/")
+            and path[2] in METHODS)
+
+
+YAML_TOKEN = re.compile(r'''"(?:[^"\\]|\\.)*"|'(?:[^']|'')*'|[^\s'"\[\]{},]+|[,\[\]{}]''')
+YAML_BLOCK = re.compile(r"^(?:(?:[&!]\S+)[ \t]+){0,2}[|>](?:[+-][1-9]?|[1-9][+-]?)?$")
+OPERATION_FIELDS = {"id", "spec", "also", "status"}
+
+
+def yaml_parts(text):
+    """Split a bounded flow list or map outside quoted text and nested collections."""
+    parts = []
+    stack = []
+    start = end = 0
+    for token in YAML_TOKEN.finditer(text):
+        if text[end:token.start()].strip():
+            raise ValueError("unreadable YAML token")
+        value = token.group()
+        end = token.end()
+        if value in ("[", "{"):
+            stack.append("]" if value == "[" else "}")
+        elif value in ("]", "}"):
+            if not stack or stack.pop() != value:
+                raise ValueError("unbalanced YAML collection")
+        elif value == "," and not stack:
+            parts.append(text[start:token.start()].strip())
+            start = end
+    if stack or text[end:].strip():
+        raise ValueError("incomplete YAML collection")
+    tail = text[start:].strip()
+    return parts + [tail] if tail else parts
+
+
+def yaml_no_comment(text):
+    # A hash in a quoted scalar or in an ID suffix is not a comment.
+    for token in YAML_TOKEN.finditer(text):
+        if token.group().startswith("#") and (token.start() == 0 or text[token.start() - 1].isspace()):
+            return text[:token.start()].rstrip()
+    return text
+
+
+def yaml_contract_value(text):
+    text = text.strip()
+    if text.startswith("[") and text.endswith("]"):
+        return [yaml_contract_scalar(part) for part in yaml_parts(text[1:-1])]
+    return yaml_contract_scalar(text)
+
+
+def yaml_contract_scalar(text):
+    if text.startswith('"'):
+        value = json.loads(text)
+        if type(value) is str:
+            return value
+    elif text.startswith("'") and re.fullmatch(r"'(?:[^']|'')*'", text):
+        return text[1:-1].replace("''", "'")
+    elif not text.startswith(("'", '"', "&", "*", "!", "|", ">", "{", "[")):
+        if text in ("null", "Null", "NULL", "~", ""):
+            return None
+        return text
+    raise ValueError("unsupported YAML scalar")
+
+
+def yaml_operation_metadata(lines):
+    """Read direct x-corthex fields from the same block mapping as the operation.
+
+    This is a subset of OpenAPI YAML. Unsupported structures carry no role evidence.
+    """
+    keys = []
+    paths = set()
+    duplicate = set()
+    markers = {}
+    fields = {}
+    unsupported = set()
+    for number, line, level, dash, key, _, raw in lines:
+        if dash:
+            if keys and keys[-1][0] <= level - 2:
+                path = tuple(name for _, name, _ in keys)
+                value = fields.get(path)
+                item = YAML_ITEM.match(line)
+                if value is not None and item:
+                    value[2].append(yaml_no_comment(item.group(2)))
+            continue
+        if key is None:
+            if len(keys) >= 4 and level > keys[3][0]:
+                path = tuple(name for _, name, _ in keys)
+                if (path in fields and level > keys[-1][0]) or line.lstrip().startswith(("? ", ": ")):
+                    # A folded or explicitly keyed value can change a direct
+                    # field's meaning. It remains visible to navigation.
+                    unsupported.add(path[:4])
+            continue
+        while keys and keys[-1][0] >= level:
+            keys.pop()
+        path = tuple(name for _, name, _ in keys) + (key,)
+        has_children = not any(raw_parent for _, _, raw_parent in keys)
+        keys.append((level, key, yaml_no_comment(raw)))
+        if not has_children or path[0] != "paths" or len(path) > 5:
+            continue
+        if path in paths:
+            duplicate.add(path)
+        paths.add(path)
+        if len(path) < 4 or not is_operation_path(path[:3]) or path[3] != "x-corthex":
+            continue
+        if len(path) == 4:
+            markers[path] = (number, yaml_no_comment(raw))
+        elif key in OPERATION_FIELDS or key == "<<":
+            fields[path] = [number, yaml_no_comment(raw), []]
+
+    result = {}
+    for path, (marker_line, raw) in markers.items():
+        state = "invalid" if any(path[:n] in duplicate for n in range(1, 5)) else "known"
+        if path in unsupported:
+            state = "unsupported"
+        meta = {}
+        number = marker_line
+        if raw:
+            if not raw.startswith("{") or not raw.endswith("}"):
+                continue
+            pairs = {}
+            try:
+                for part in yaml_parts(raw[1:-1]):
+                    key, sep, value = part.partition(":")
+                    key = yaml_contract_scalar(key.strip())
+                    if not sep or key in pairs:
+                        state = "invalid"
+                    pairs[key] = value.strip()
+            except ValueError:
+                continue
+            columns = {key: (number, value, []) for key, value in pairs.items()}
+        else:
+            columns = {key: fields[path + (key,)] for key in OPERATION_FIELDS | {"<<"}
+                       if path + (key,) in fields}
+            if any(path + (key,) in duplicate for key in columns):
+                state = "invalid"
+        if "<<" in columns:
+            state = "unsupported"
+        for key in ("id", *sorted(OPERATION_FIELDS - {"id"})):
+            if key not in columns:
+                continue
+            field_line, value, items = columns[key]
+            if key == "id":
+                number = field_line
+            try:
+                meta[key] = ([yaml_contract_scalar(item) for item in items]
+                             if items and not value else yaml_contract_value(value))
+                if items and value:
+                    state = "invalid"
+            except ValueError:
+                state = "unsupported"
+        result[number] = (path[:3], meta, state)
+    return result
+
+
+def single_yaml_document(lines):
+    started = ended = False
+    directive = False
+    for line in lines:
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        if ended or re.match(r"^ *\t", line):
+            return False
+        if not started and re.fullmatch(r"%YAML[ \t]+1\.[12][ \t]*(?:#.*)?", line):
+            if directive:
+                return False
+            directive = True
+            continue
+        start = re.fullmatch(r"---[ \t]*(?:#.*)?", line)
+        if (start and started) or (directive and not start):
+            return False
+        directive = False
+        ended = re.fullmatch(r"\.\.\.[ \t]*(?:#.*)?", line) is not None
+        started = True
+    return not directive
+
+
+def scan_yaml(scan, src, text, role_evidence=True):
     """Mappings with an `id:` key define items; the rest of the mapping links from them."""
     lines = []
+    contract_source = not scan.layout.legacy and src.stage == scan.layout.api
+    read_contract = role_evidence and contract_source
+    document_lines = []
+    block = None
     for number, line in enumerate(text.splitlines(), 1):
         stripped = line.strip()
         if not stripped or stripped.startswith("#"):
@@ -1036,17 +1318,28 @@ def scan_yaml(scan, src, text):
         match = YAML_KEY.match(line)
         item = YAML_ITEM.match(line)
         indent = len(line) - len(line.lstrip(" "))
+        if block is not None and indent > block:
+            lines.append((number, line, indent, False, None, "", ""))
+            continue
+        document_lines.append(line)
+        block = None
         dash = bool(match and match.group(2)) or (item is not None and not match)
         level = indent + (len(match.group(2)) if match and match.group(2) else 2 if dash else 0)
         key = match.group(3).strip().strip("\"'") if match else None
-        value = yaml_value(match.group(4) or "") if match else ""
-        lines.append((number, line, level, dash, key, value))
+        raw = (match.group(4) or "") if match else ""
+        value = yaml_value(raw)
+        if contract_source and YAML_BLOCK.fullmatch(yaml_no_comment(raw).strip()):
+            block = level
+        elif contract_source and key is None and item and YAML_BLOCK.fullmatch(yaml_no_comment(item.group(2)).strip()):
+            block = indent
+        lines.append((number, line, level, dash, key, value, raw))
+    markers = yaml_operation_metadata(lines) if read_contract and single_yaml_document(document_lines) else {}
     # The keys of a mapping may come in any order, so first find each mapping's
     # ID and fields: [level, enclosing mapping, ID, line of the ID, fields].
     maps = []
     owners = []
     open_maps = []
-    for number, line, level, dash, key, value in lines:
+    for number, line, level, dash, key, value, raw in lines:
         while open_maps and (level < maps[open_maps[-1]][0] or (level == maps[open_maps[-1]][0] and dash)):
             open_maps.pop()
         if key is not None and not (open_maps and maps[open_maps[-1]][0] == level):
@@ -1072,12 +1365,26 @@ def scan_yaml(scan, src, text):
     for _, outer, found, _, _ in maps:
         subjects.append(found[0] if found else subjects[outer] if outer is not None else None)
     keys = []
-    for (number, line, level, dash, key, value), owner in zip(lines, owners):
+    for (number, line, level, dash, key, value, raw), owner in zip(lines, owners):
         if key is not None:
             while keys and keys[-1][0] >= level:
                 keys.pop()
             keys.append((level, key))
             _, outer, found, id_line, fields = maps[owner]
+            if number in markers:
+                path, meta, state = markers[number]
+                ident = exact_id(scan.ids, meta.get("id"), ("api",))
+                if ident:
+                    operation_fields = dict(fields) if id_line == number else {}
+                    operation_fields["title"] = api_title(list(enumerate(path)))
+                    if "status" in meta:
+                        operation_fields["status"] = field_value("status", meta["status"])
+                    entry = scan.claim(ident, "api", src, number, operation_fields)
+                    if entry:
+                        record_operation_specs(scan, ident, entry, meta, state)
+                    scan.mention(ident, src, number)
+                    scan.refer(line if id_line != number else "", src, number, ident)
+                    continue
             if id_line == number:
                 ident, kind, _ = found
                 fields = dict(fields)
@@ -1114,10 +1421,23 @@ def api_title(keys):
 
 
 def scan_json(scan, src, text):
+    read_contract = not scan.layout.legacy and src.stage == scan.layout.api
+    state = "known"
+
+    def navigation_object(pairs):
+        nonlocal state
+        try:
+            return unique_object(pairs)
+        except ValueError:
+            # The old reader keeps the last value for navigation. A duplicate
+            # anywhere in the document makes the contract evidence ambiguous.
+            state = "unsupported"
+            return dict(pairs)
+
     try:
-        data = json.loads(text)
-    except ValueError:
-        scan_yaml(scan, src, text)
+        data = json.loads(text, object_pairs_hook=navigation_object if read_contract else None)
+    except (ValueError, RecursionError):
+        scan_yaml(scan, src, text, role_evidence=False)
         return
     first_line = {}
     id_lines = {}
@@ -1141,8 +1461,9 @@ def scan_json(scan, src, text):
         if isinstance(node, dict):
             found = scan.ids.whole(node["id"]) if isinstance(node.get("id"), str) else None
             marker = node.get("x-corthex")
+            operation = read_contract and is_operation_path(path)
             from_marker = False
-            if found is None and isinstance(marker, dict) and isinstance(marker.get("id"), str):
+            if (operation or found is None) and isinstance(marker, dict) and isinstance(marker.get("id"), str):
                 found = scan.ids.whole(marker["id"])
                 from_marker = found is not None
             if found:
@@ -1156,7 +1477,11 @@ def scan_json(scan, src, text):
                     if field and field != "title" and isinstance(value, str):
                         fields[field] = field_value(field, value)
                 number = definition_line(ident)
-                scan.claim(ident, kind, src, number, fields, subject)
+                if operation and kind == "api" and from_marker and not found[2]:
+                    fields["status"] = field_value("status", marker.get("status"))
+                entry = scan.claim(ident, kind, src, number, fields, subject)
+                if operation and kind == "api" and from_marker and not found[2] and entry:
+                    record_operation_specs(scan, ident, entry, marker, state)
                 scan.mention(ident, src, number)
                 subject = ident
             for key, value in node.items():
@@ -1166,8 +1491,8 @@ def scan_json(scan, src, text):
                     value = {k: v for k, v in value.items() if k != "id"}
                 walk(value, subject, path + [str(key)])
         elif isinstance(node, list):
-            for value in node:
-                walk(value, subject, path)
+            for index, value in enumerate(node):
+                walk(value, subject, path + [str(index)] if read_contract else path)
         elif isinstance(node, str):
             for ident, _, _ in scan.ids.find(node):
                 scan.mention(ident, src, line_of(ident))
@@ -1419,6 +1744,7 @@ def scan_table_file(scan, src, text, delimiter):
         scan.mention(ident, src, number)
         entry = scan.claim(ident, kind, src, number, row_fields(scan.ids, row, header, column))
         scan.policy_row(entry, row, header)
+        record_spec_api(scan, src, ident, entry, header, row)
         scan.refer(" | ".join(c for i, c in enumerate(row) if i != column), src, number, ident)
 
 
@@ -2045,17 +2371,118 @@ def is_inactive(item):
     return any(word in REMOVED or word in DEFERRED for word in norm(item.get("status", "")).split())
 
 
+CONFIRMED_SPEC_API = {"known", "flat", "none"}
+
+
+def stage_read(stage):
+    return stage.get("read") and stage.get("files", 0) > stage.get("skipped", {}).get("unreadable", 0)
+
+
+def unique_declarations(declarations, active, duplicates):
+    for ident, entries in declarations.items():
+        strong = [entry for entry in entries if entry[0]["strong"]]
+        if ident in active and ident not in duplicates and len(strong) == 1:
+            yield ident, strong[0]
+
+
+def spec_api_checks(scan, items, stages, duplicates):
+    """Compare declarations, independently of navigation links and output limits."""
+    if scan.layout.legacy:
+        return []
+    spec_stage, api_stage = scan.layout.spec, scan.layout.api
+    active = {ident for ident, item in items.items() if not is_inactive(item)}
+    specs = dict(unique_declarations(scan.spec_api, active, duplicates))
+    operations = dict(unique_declarations(scan.operation_specs, active, duplicates))
+    checks = []
+    info = {}
+
+    def note(stage, reason, ident, level="info"):
+        if level == "info":
+            info.setdefault((stage, reason), set()).add(ident)
+        else:
+            message = "%s has incomplete SPEC/API evidence (%s)" % (ident, reason)
+            checks.append(check("spec-api-incomplete", level, message, [ident], stage,
+                                {"id": ident, "reason": reason}))
+
+    for ident, (_, state, _) in specs.items():
+        if state == "invalid":
+            note(spec_stage, state, ident, "warn")
+        elif state in ("pending", "flat", "unsupported"):
+            note(spec_stage, "untyped" if state == "flat" else state, ident)
+    for ident, (_, state, links, flat) in operations.items():
+        if state == "invalid":
+            note(api_stage, state, ident, "warn")
+        elif state == "unsupported":
+            note(api_stage, state, ident)
+        if scan.team and flat and state != "unsupported":
+            note(api_stage, "owner-required", ident, "warn")
+        elif state == "flat":
+            note(api_stage, "untyped", ident)
+        for target, role in links.items():
+            if role == "calls" and target in items and target not in active and target not in duplicates:
+                note(api_stage, "inactive-owner", ident, "warn")
+
+    left = {(ident, target): role for ident, (_, state, links) in specs.items()
+            if state in CONFIRMED_SPEC_API for target, role in links.items()}
+    right = {(target, ident): role for ident, (_, state, links, _) in operations.items()
+             if state in CONFIRMED_SPEC_API for target, role in links.items()}
+    for (stage, other) in ((spec_stage, operations), (api_stage, specs)):
+        if not stage_read(stages[stage]) and any(record[1] in CONFIRMED_SPEC_API for record in other.values()):
+            checks.append(check("spec-api-incomplete", "info", stage + ": source unread", stage=stage,
+                                args={"stage": stage, "reason": "source-unread"}))
+
+    for spec, operation in sorted(left.keys() | right.keys(), key=lambda pair: tuple(map(id_key, pair))):
+        if spec not in active or operation not in active or spec in duplicates or operation in duplicates:
+            continue
+        spec_record, operation_record = specs.get(spec), operations.get(operation)
+        if spec_record is None:
+            note(spec_stage, "unsupported", spec)
+        elif spec_record[1] == "absent":
+            note(spec_stage, "no-api-column", spec)
+        if operation_record is None:
+            note(api_stage, "unsupported", operation)
+        if (spec_record is None or operation_record is None or spec_record[1] not in CONFIRMED_SPEC_API
+                or operation_record[1] not in CONFIRMED_SPEC_API):
+            continue
+        declared = left.get((spec, operation), "missing")
+        contracted = right.get((spec, operation), "missing")
+        if declared == contracted:
+            continue
+        if declared == "missing":
+            reason = "missing-spec"
+        elif contracted == "missing":
+            reason = "missing-api"
+        elif "related" in (declared, contracted):
+            continue
+        else:
+            reason = "role"
+        args = {"spec": spec, "operation": operation, "left": declared, "right": contracted, "reason": reason}
+        message = "{spec} / {operation}: SPEC declares {left}, contract declares {right} ({reason})".format(**args)
+        checks.append(check("spec-api-mismatch", "warn", message, [spec, operation], api_stage, args))
+
+    for (stage, reason), values in sorted(info.items()):
+        ids = sorted(values, key=id_key)
+        args = {"stage": stage, "reason": reason, "count": len(ids), "ids": ids[:20]}
+        message = "%s: %s (%d): %s" % (stage, reason, len(ids), ", ".join(ids[:20]))
+        checks.append(check("spec-api-incomplete", "info", message, ids, stage, args))
+    return checks
+
+
 def item_checks(scan, items, stages):
     """Checks that need the whole project: duplicates, unknown IDs and missing links."""
     found = []
     scanned = {key for key, stage in stages.items() if stage.get("read") and stage.get("files")}
     kinds_with_items = {item["kind"] for item in items.values()}
+    duplicates = set()
     for ident, defs in sorted(scan.defs.items(), key=lambda pair: id_key(pair[0])):
         places = []
         for entry in defs:
             if entry["strong"] and entry["where"] not in places:
                 places.append(entry["where"])
-        if len(places) > 1:
+        # Distinct OpenAPI operations can share a line in compact JSON.
+        operations = scan.operation_specs.get(ident, ())
+        if len(places) > 1 or sum(record[0]["strong"] for record in operations) > 1:
+            duplicates.add(ident)
             found.append(check("duplicate-id", "error", "%s is defined more than once: %s" % (ident, ", ".join(places[:MAX_PLACES])), [ident], defs[0]["stage"], {"id": ident, "places": places[:MAX_PLACES]}))
     for ident in sorted(scan.mentions, key=id_key):
         kind = scan.ids.kind(ident)
@@ -2081,6 +2508,7 @@ def item_checks(scan, items, stages):
             found.append(check("missing-upstream", "warn", "%s links no %s" % (ident, names), [ident], item["stage"], {"id": ident, "kinds": list(UPSTREAM[kind])}))
     found.extend(requirement_checks(scan, items, near, scanned))
     found.extend(policy_checks(scan, items))
+    found.extend(spec_api_checks(scan, items, stages, duplicates))
     found.extend(format_checks(scan, items))
     screen_source = stages[scan.layout.screen_docs] if scan.layout.legacy else stages["wireframe"].get("screen_source", {})
     if screen_source.get("read") and screen_source.get("files"):
@@ -2311,6 +2739,7 @@ def make_snapshot(project, status=None, now=None, home=None, schema=None, *, off
     brief_ids = (IdFormat(configured, include_policy=include_policy, include_brief=True)
                  if not layout.legacy and not brief_configured else None)
     scan = Scan(ids, layout)
+    scan.team = settings.get("team") is True
     cycle = settings.get("cycle")
     scan.feature_cycle = cycle == "feature"
     scan.feature_parts_declared = settings.get("parts") is not None

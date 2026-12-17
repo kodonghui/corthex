@@ -4,7 +4,7 @@ description: Entry point for CORTHEX project work. Use at the start of multi-ste
 license: Apache-2.0
 metadata:
   author: kodonghui
-  version: "0.30.0"
+  version: "0.31.0"
 ---
 
 # CORTHEX
@@ -21,7 +21,7 @@ Run [settings.py](scripts/settings.py) `check`; review changes before use. Read 
 
 ## 2. Find the project
 
-Look for `.corthex/project.json` from the current directory up to the repository root; see [references/project.md](references/project.md).
+Look for `.corthex/project.json` from the current directory up to the repository root. See [references/project.md](references/project.md), including team stages.
 
 - If there is none and the work is project work, offer to register the project: create `.corthex/project.json` in the product repository, using explicit current stage keys for a new project, proposing a [cycle](references/feature-cycle.md), and add an entry to `~/.corthex/projects.json` with the script above.
 - When you register a project or set up a stage, propose each stage's default human view from [references/stage-contract.md](references/stage-contract.md). When the user picks another tool, record that as a decision and say it in the stage's `note`.

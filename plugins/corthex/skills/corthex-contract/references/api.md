@@ -3,7 +3,7 @@
 | Slot | This stage |
 | --- | --- |
 | Inputs | The functional spec (SPEC), the schema (TBL), and wireframe/screen specification draft (SCR) when screens exist |
-| Outputs | `openapi.yaml`, by default `api/openapi.yaml`, with API and SPEC IDs, request and response examples, and the project error catalog. Generate a mock server, one page per operation, and the error-code list from that contract. |
+| Outputs | `openapi.yaml`, by default `api/openapi.yaml`, with API IDs, owning and linked SPEC IDs, operation kinds, request and response examples, and the project error catalog. Generate a mock server, one page per operation, and the error-code list from that contract. |
 | Human view | On a project on NEXUS, the NEXUS operation list is the default. Use the generated pages and error-code list in the chosen document view and a contract viewer such as Swagger UI for trying calls. In Notion, one operation page is one API database row. |
 | Sync | OpenAPI is authoritative. Update it first, regenerate the pages and list, then change the code. Build the mock server and response cases from the same revision and check the backend against it. |
 | Human checkpoints | Contract review before implementation, response by response, and every breaking change |
@@ -12,7 +12,7 @@
 ## Steps
 
 1. Use OpenAPI 3.1 unless the project's generators and tools already support a newer version.
-2. Write one operation per behaviour the screens or clients need, with an `operationId` for code and an `x-corthex` extension for the trace IDs. Use the standard methods (get, list, create, update, delete) where a behaviour maps cleanly to one. A state change governed by transition rules, such as approve, cancel or retry, gets an operation of its own, such as `POST /orders/{id}/cancel`, rather than an update that sets the state field, so that the contract lists the states it is allowed from and the 409 for the others.
+2. Write one operation per behaviour the screens or clients need, with an `operationId` for code and an `x-corthex` extension for the trace IDs. Use the standard methods (get, list, create, update, delete) where a behaviour maps cleanly to one. A state change governed by transition rules, such as approve, cancel or retry, gets an operation of its own, such as `POST /orders/{id}/cancel`, rather than an update that sets the state field, so that the contract lists the states it is allowed from and the 409 for the others. Record `x-corthex.kind` as `create`, `read`, `update`, `delete` or `transition` by effect. Use `read` for a list. Compare entity effects with the spec before API approval, even if integration is skipped.
 3. Define request and response schemas from the schema (stage `erd`) and the glossary. Give each field the limits of the column it fills: length, range, format and allowed values (`maxLength`, `minimum`, `maximum`, `pattern`, `enum`). Contract tests try only the limits the contract states.
 4. Define the error shape and the error codes once for the whole API (see Errors below), and the security rule of each operation.
 5. Decide where errors end and successes begin, and record each decision (DEC): for example, whether a request that changes nothing succeeds, whether an ID that does not exist gets 404 and an ID in the wrong format 400, and whether a reached limit is an error or a success with a notice. Until a decision closes it, mark an open question, such as a token lifetime, with `Open:` in the description it concerns.
@@ -52,23 +52,27 @@ Validation diagnostics expose only approved field locations and safe codes: omit
 
 ## Generated API pages
 
-Set `x-corthex.id`, `spec`, `scope` and `status` on each operation. Use OpenAPI `security` for authentication and scopes and `x-corthex.permissions` for any additional role or ownership rule. Put implementation rules in `x-corthex.notes` as short bullets and use embedded examples with safe values. For 202, put the callback retry rule in `x-corthex.async.retry`. By default the job ID and lookup URL fields are `jobId` and `statusUrl`. Set `x-corthex.async.jobIdField` and `statusUrlField` if the contract uses different top-level field names.
+Set `x-corthex.id`, `scope`, `status` and `kind` on each operation. Give `spec` the single SPEC ID of the owning caller as a string. Put other behaviours executed in the same request in `also`, a list of distinct SPEC IDs excluding the owner. An empty `also` may be omitted. Only `team: true` requires an owner at contract approval. Without an owner, keep all related SPEC IDs in a nonempty `spec` list and omit `also`. Never infer ownership from list order. If the caller is ambiguous, mark the description `Open:` and record a decision (DEC) before assigning ownership. Keep independent consumers in their screen and case links. Verify each delegated call there at API review even if integration is skipped. Use OpenAPI `security` for authentication and scopes and `x-corthex.permissions` for any additional role or ownership rule. Put implementation rules in `x-corthex.notes` as short bullets and use embedded examples with safe values. For 202, put the callback retry rule in `x-corthex.async.retry`. By default the job ID and lookup URL fields are `jobId` and `statusUrl`. Set `x-corthex.async.jobIdField` and `statusUrlField` if the contract uses different top-level field names.
 
 For completion callbacks, accept a destination ID scoped to the caller and look up its approved HTTPS endpoint on the server. Build the callback from the approved record. Validate the resolved connection address on every delivery and retry, allow only approved public destinations, and disable redirects.
 
 Run [api-pages.py](../scripts/api-pages.py) from the skill directory installed by the host. Give it the OpenAPI document in JSON serialization. For the default YAML source, serialize that same revision to JSON with the project's local OpenAPI or YAML tool. Keep YAML as the only maintained copy. The script resolves local references. Bundle external references locally first and embed example values in the contract so generation can run offline. Use the profile's language (`--language ko` for Korean labels, `en` for English). Author the operation text and examples in OpenAPI in the project's language.
 
 ```bash
-python3 '<absolute corthex-contract skill directory>/scripts/api-pages.py' openapi.json --language ko
+python3 '<absolute corthex-contract skill directory>/scripts/api-pages.py' openapi.json --project .corthex/project.json --language ko
 ```
 
 For example, with Mike Farah's `yq` v4 already installed, export the YAML document with `yq -o=json '.' api/openapi.yaml > openapi.json` into a temporary working directory or use the exact output path there. The script also accepts `-` in place of the JSON path for a UTF-8 JSON stream. In backend CI, add `--error-enum` with the path to the export produced by the backend test command. A nonzero result blocks publication and contract CI. Keep the JSON serialization and generated output in temporary files when the project has no designated artifact folder.
 
-The output contains `operations`, sorted by API ID, and `error_codes`, sorted by business code. Each operation has `properties` and a `content` field containing Notion-flavored Markdown. A row's page body starts with a gray summary of method and path, permissions, scope, SPEC IDs and progress status. It continues with the request headers and JSON example, Parameters table (field, location, type, required, description), success response, error table (HTTP, business code, message, condition), one representative JSON error and a line saying the remaining errors share its format, then notes and implementation rules. A field is conditionally required if its containing body or object is optional, or if it is required only in a labeled schema alternative. A 202 page shows the acceptance response in place of the success examples and lists the completion callback and retry rule in its notes. All other responses stay in the OpenAPI contract and its integration cases. Use noun headings and bullets. Keep examples and rules in the relevant section without introductory callouts. Show the actual media type for non-JSON responses and indicate when there is no body. For multiple examples the page shows the first embedded request example and first example per applicable success response. Every distinct error case from the embedded JSON examples gets a row in the error table.
+For team publication, pass the path to the project settings with `--project`. An operation with a SPEC list and no owner then shows “Owning SPEC · decision needed”. Generate the draft for discussion. Check ownership at the API checkpoint. The flag only changes the display and is optional for contract CI.
+
+The generator checks trace ID syntax. Verify the project's SPEC prefixes and active definitions in the hub or against the source.
+
+The output contains `operations`, sorted by API ID, and `error_codes`, sorted by business code. Each operation has `properties` and a `content` field containing Notion-flavored Markdown. A row's page body starts with a gray summary of method and path, permissions, scope, operation kind when present, owning and linked SPEC IDs and progress status. Show the related IDs together when ownership is unspecified. For a team, show the pending owner decision too. It continues with the request headers and JSON example, Parameters table (field, location, type, required, description), success response, error table (HTTP, business code, message, condition), one representative JSON error and a line saying the remaining errors share its format, then notes and implementation rules. A field is conditionally required if its containing body or object is optional, or if it is required only in a labeled schema alternative. A 202 page shows the acceptance response in place of the success examples and lists the completion callback and retry rule in its notes. All other responses stay in the OpenAPI contract and its integration cases. Use noun headings and bullets. Keep examples and rules in the relevant section without introductory callouts. Show the actual media type for non-JSON responses and indicate when there is no body. For multiple examples the page shows the first embedded request example and first example per applicable success response. Every distinct error case from the embedded JSON examples gets a row in the error table.
 
 ### Notion publication
 
-- Follow the entry skill's Notion database-first procedure. Put the API database at the top of its stage page. Match rows by `ID` (the operation's trace ID) and use one row page per operation. In a new view show ID, Name, Method, Path, Status and Errors in that order, sort by ID ascending and omit the number property. Keep permissions, scope and related SPEC IDs as properties in the full schema. Use the database's actual property names and preserve the order and visibility of existing columns.
+- Follow the entry skill's Notion database-first procedure. Put the API database at the top of its stage page. Match rows by `ID` (the operation's trace ID) and use one row page per operation. In a new view show ID, Name, Method, Path, Status and Errors in that order, sort by ID ascending and omit the number property. Keep permissions, scope, Specification IDs, Owning SPEC ID and Linked SPEC IDs in the full schema. Match the two new text properties by their actual names and keep existing views intact. Use the database's actual property names and preserve the order and visibility of existing columns.
 - Add the `Errors` (`오류`) **text** property. Copy the generated property as one multiline value. Each line is `HTTP number: condition`. The property excludes 400, 401, 403 and 500, while the page's error table keeps every documented error. Keep the property empty when all errors are common.
 - Put the project-wide Error codes (`오류 코드`) database first on its own page, alongside the API stage page. Use Business code (title and stable key), HTTP (number), Message (text) and Common (checkbox). The common flag is true for 400, 401, 403 and 500. Use one generated `error_codes` entry per code. Link the database from the API page's Rules outline.
 - Use the generated `properties` and page `content` as the row write inputs. The generated Common checkbox uses Notion MCP's `__YES__` and `__NO__` values. Map property names to the write keys returned by the data source, such as `userDefined:ID` for `ID`. On an existing operation page, replace the generated section from the latest contract and preserve unrelated blocks. Compare with the previous publication and apply the entry skill's revision marks next to the changed values and on changed rows. Keep removed API IDs and their removal date in the existing rows for review. Keep only the short review outline below the API database.
@@ -103,8 +107,8 @@ Functional spec, integration and QA use the same kinds. For each kind that appli
 
 ## Checks
 
-- Every operation has an API ID and at least one SPEC ID.
-- Every SPEC row that needs the server has an operation.
+- Every operation has an API ID and at least one active SPEC. At the API checkpoint, `team: true` requires exactly one owning SPEC and no open ownership decision per operation. The owner answers for the contract, error cases and contract tests.
+- Every server behaviour names the operation it owns or runs inside. Account for background work separately with a reason until it has a job contract. Match `calls` to `spec` and `runs-in` to `also` in both directions. For a flat list compare membership only. Resolve pending links and explain CRUD differences before the contract passes.
 - No update operation sets a state field governed by transition rules directly; each such transition has its own operation.
 - Every operation accounts for each response in the table, and every response has an example that matches its schema; at integration every response is linked to a named case in the final functional spec, with no invented status codes.
 - Every kind of case that applies to an operation has its responses.
@@ -130,7 +134,9 @@ paths:
       summary: Order creation
       x-corthex:
         id: API-001
-        spec: [SPEC-001]
+        spec: SPEC-001
+        also: []
+        kind: create
         permissions: Signed-in customer
         scope: The customer's own cart
         status: Draft
@@ -257,7 +263,9 @@ paths:
       summary: Order report request
       x-corthex:
         id: API-002
-        spec: [SPEC-002]
+        spec: SPEC-002
+        also: []
+        kind: create
         scope: Orders of the signed-in customer
         status: Draft
         notes:

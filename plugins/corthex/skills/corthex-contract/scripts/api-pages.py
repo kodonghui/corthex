@@ -11,6 +11,8 @@ from urllib.parse import quote, unquote
 
 
 METHODS = ('get', 'put', 'post', 'delete', 'options', 'head', 'patch', 'trace', 'query')
+TRACE_ID = re.compile(r'[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)*-[0-9]{1,6}')
+KINDS = ('create', 'read', 'update', 'delete', 'transition')
 COMMON_HTTP = {400, 401, 403, 500}
 LABELS = {
     'en': {
@@ -20,7 +22,8 @@ LABELS = {
         'parameters': ('Field', 'Location', 'Type', 'Required', 'Description'),
         'errors': ('HTTP', 'Business code', 'Message', 'Condition'),
         'operation': ('ID', 'Name', 'Method', 'Path', 'Status', 'Errors',
-                      'Permissions', 'Scope', 'Specification IDs'),
+                      'Permissions', 'Scope', 'Specification IDs', 'Owning SPEC ID', 'Linked SPEC IDs'),
+        'kind': 'Kind', 'owner_pending': 'Owning SPEC', 'decision_needed': 'decision needed',
         'catalog': ('Business code', 'HTTP', 'Message', 'Common'),
         'yes': 'Yes', 'no': 'No', 'conditional': 'Conditional', 'public': 'No authentication', 'no_body': 'No body',
         'api_key': 'API key',
@@ -33,7 +36,9 @@ LABELS = {
                      '오류', '대표 오류', '비고·구현 규칙'),
         'parameters': ('필드', '위치', '타입', '필수', '설명'),
         'errors': ('HTTP', '비즈니스 코드', '메시지', '발생 조건'),
-        'operation': ('ID', '이름', '방식', '경로', '상태', '오류', '권한', '범위', '관련 기능 ID'),
+        'operation': ('ID', '이름', '방식', '경로', '상태', '오류', '권한', '범위',
+                      '관련 기능 ID', '주 기능 ID', '연동 기능 ID'),
+        'kind': '종류', 'owner_pending': '주 기능', 'decision_needed': '결정 필요',
         'catalog': ('비즈니스 코드', 'HTTP', '메시지', '공통 여부'),
         'yes': '예', 'no': '아니요', 'conditional': '조건부', 'public': '인증 없음', 'no_body': '본문 없음',
         'api_key': 'API 키',
@@ -70,6 +75,29 @@ def required_text(value, field):
     if not isinstance(value, str) or not value.strip():
         raise ValueError(f'{field} needs nonempty text')
     return value.strip()
+
+
+def trace_id(value, field):
+    ident = required_text(value, field)
+    if not TRACE_ID.fullmatch(ident):
+        raise ValueError(f'{field} must be a trace ID')
+    return ident
+
+
+def spec_links(meta):
+    spec = meta.get('spec')
+    if isinstance(spec, list):
+        if 'also' in meta or not spec or not all(isinstance(ident, str) and ident.strip() for ident in spec):
+            raise ValueError('x-corthex.spec needs a nonempty list of specification IDs without also')
+        return '', [], spec
+    owner = trace_id(spec, 'x-corthex.spec')
+    also = meta.get('also', [])
+    if not isinstance(also, list):
+        raise ValueError('x-corthex.also must be a list of trace IDs')
+    linked = [trace_id(value, 'x-corthex.also') for value in also]
+    if owner in linked or len(linked) != len(set(linked)):
+        raise ValueError('x-corthex.also must contain distinct IDs other than the owning SPEC')
+    return owner, linked, [owner] + linked
 
 
 def one_line(value):
@@ -134,8 +162,9 @@ def check_error_enum(catalog, exported):
 
 
 class OpenAPI:
-    def __init__(self, document):
+    def __init__(self, document, team=False):
         self.document = document
+        self.team = team
         self.components = document.get('components', {})
         self.catalog = error_catalog(self.components)
         fields = self.components.get('x-corthex', {}).get('errorFields', {})
@@ -386,19 +415,31 @@ class OpenAPI:
 
     def page(self, method, path, path_item, operation, labels):
         meta = operation.get('x-corthex', {})
-        ident = required_text(meta.get('id'), 'x-corthex.id')
-        if not re.fullmatch(r'[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)*-[0-9]{1,6}', ident):
-            raise ValueError('x-corthex.id must be a trace ID')
-        spec = meta.get('spec')
-        if not isinstance(spec, list) or not spec or not all(isinstance(id_, str) and id_.strip() for id_ in spec):
-            raise ValueError('x-corthex.spec needs a list of specification IDs')
+        ident = trace_id(meta.get('id'), 'x-corthex.id')
+        owner, linked, related = spec_links(meta)
+        kind = meta.get('kind')
+        if 'kind' in meta and kind not in KINDS:
+            raise ValueError('x-corthex.kind is invalid')
         scope = required_text(meta.get('scope'), 'x-corthex.scope')
         status = required_text(meta.get('status'), 'x-corthex.status')
         permissions, headers, query_keys = self.security(operation, labels)
         if meta.get('permissions'):
             permissions = required_text(meta['permissions'], 'x-corthex.permissions') + ' · ' + permissions
-        summary = [f'{method} {path}', permissions, scope, ', '.join(spec), status]
-        summary_lines = [f'**{label}** · {inline(value)}' for label, value in zip(labels['summary'], summary)]
+        related_ids, linked_ids = ', '.join(related), ', '.join(linked)
+        method_label, permission_label, scope_label, related_label, status_label = labels['summary']
+        method_path = f'{method} {path}'
+        summary = [(method_label, method_path), (permission_label, permissions), (scope_label, scope)]
+        if kind:
+            summary.append((labels['kind'], kind))
+        if owner:
+            owner_label, linked_label = labels['operation'][-2:]
+            summary.extend([(owner_label, owner), (linked_label, linked_ids or labels['none'])])
+        else:
+            summary.append((related_label, related_ids))
+            if self.team:
+                summary.append((labels['owner_pending'], labels['decision_needed']))
+        summary.append((status_label, status))
+        summary_lines = [f'**{label}** · {inline(value)}' for label, value in summary]
         request, body, parameters = self.request(method, path, path_item, operation, headers, query_keys, labels)
         responses = {code: self.object(value) for code, value in operation.get('responses', {}).items()}
         async_rules = meta.get('async', {})
@@ -435,8 +476,9 @@ class OpenAPI:
             notes.append(f'{labels["retry"]} · {retry}')
         sections += ['## ' + notes_heading, '\n'.join(f'- {inline(note)}' for note in notes) or labels['none']]
         error_property = '\n'.join(dict.fromkeys(f'{http}: {condition}' for http, _, _, condition in local_errors))
-        name = operation.get('summary') or summary[0]
-        values = (ident, name, method, path, status, error_property, permissions, scope, summary[3])
+        name = operation.get('summary') or method_path
+        values = (ident, name, method, path, status, error_property, permissions, scope,
+                  related_ids, owner, linked_ids)
         return {'properties': dict(zip(labels['operation'], values)), 'content': '\n\n'.join(sections) + '\n'}
 
     def pages(self, labels):
@@ -482,13 +524,17 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('openapi', help='UTF-8 OpenAPI JSON file, or - for stdin')
     parser.add_argument('--language', choices=LABELS, default='en', help='page labels and property names')
+    parser.add_argument('--project', type=Path, help='project settings JSON for team draft labels')
     parser.add_argument('--error-enum', type=Path, help='JSON export of the backend ErrorCode enum')
     args = parser.parse_args()
     try:
         document = read_json(args.openapi, 'OpenAPI JSON (serialize YAML to JSON first)')
         if not isinstance(document, dict) or not str(document.get('openapi', '')).startswith('3.'):
             raise ValueError('expected an OpenAPI 3 document')
-        source = OpenAPI(document)
+        settings = read_json(args.project, 'Project JSON') if args.project is not None else {}
+        if not isinstance(settings, dict):
+            raise ValueError('Project JSON: expected an object')
+        source = OpenAPI(document, team=settings.get('team') is True)
         if args.error_enum:
             check_error_enum(source.catalog, read_json(args.error_enum, 'ErrorCode JSON export'))
         pages = source.pages(LABELS[args.language])

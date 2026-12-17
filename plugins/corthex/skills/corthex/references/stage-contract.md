@@ -118,9 +118,9 @@ Off NEXUS, propose the tool below. Preserve team tools unless changed by agreeme
 | `user-flow` | A Notion database, one row per flow with its Mermaid diagram; a Miro board for a workshop | Notion's or Miro's MCP server | `source` |
 | `service-flow` | A Notion database, one row per service flow with its Mermaid diagram | Notion's MCP server | `source` |
 | `wireframe` | Sitemap views from YAML and grayscale wireframes from the screen specification | The AI draws them from the files | `source` |
-| `functional-spec` | A Notion database, one row per SPEC | Notion's MCP server | `human` in a team project, otherwise `source` |
+| `functional-spec` | Notion, one row per SPEC with API links | Notion's MCP server | `human` in a team project, otherwise `source` |
 | `erd` | ERD Editor, with the diagram in the repository | ERD Editor's MCP server | `human` |
-| `api` | OpenAPI-generated Notion pages, with Swagger UI for calls | Notion MCP, OpenAPI | `source` |
+| `api` | Generated Notion pages with SPEC links and Swagger UI | Notion MCP, OpenAPI | `source` |
 | `integration` | A document and CRUD matrix with the final functional and screen specifications | The repository files | `source` |
 | `wbs` | GitHub Projects, or a Notion database | `gh project`, or Notion's MCP server | `human` |
 | `mockup` | Figma or Claude Design | Figma's MCP server; Claude Design in Claude Code | `source` for the tokens |
