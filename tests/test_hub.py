@@ -1542,6 +1542,14 @@ class ServerContractsTest(HubCase):
         self.assertEqual(self.refs(snapshot, "server-id-unconfigured"), ["IAPI-201"])
         self.assertIn("JOB-301", self.items(snapshot))
 
+    def test_unconfigured_job_keeps_visible_spec_and_starter_references(self):
+        self.project(ids={"internal_api": "IAPI"}, **self.settings)
+        self.write_jobs("SPEC-998", "API-999")
+        snapshot = self.snapshot()
+        self.assertEqual(self.refs(snapshot, "server-id-unconfigured"), ["JOB-301"])
+        self.assertNotIn("JOB-301", self.items(snapshot))
+        self.assertCountEqual(self.refs(snapshot, "unknown-ref"), ["SPEC-998", "API-999"])
+
     def test_a_starter_with_an_unconfigured_kind_waits_for_registration(self):
         internal = self.internal.read_text(encoding="utf-8")
         self.write(self.internal, internal.replace("startedBy: API-101", "startedBy: [API-101, JOB-301]"))
@@ -1596,7 +1604,8 @@ class ServerContractsTest(HubCase):
 
     def test_nondefining_job_rows_do_not_create_narrative_links(self):
         with self.jobs.open("a", encoding="utf-8") as source:
-            source.write("\n<!--\n| ID | Name | SPEC | Started by | Worker |\n"
+            source.write("\n<!--\n| JOB-304 | Stale receipt | SPEC-304 | API-101 | TBL-996 |\n-->\n"
+                         "\n<!--\n| ID | Name | SPEC | Started by | Worker |\n"
                          "| --- | --- | --- | --- | --- |\n"
                          "| JOB-302 | Old receipt | SPEC-302 | API-101 | TBL-998 |\n-->\n")
         self.write(self.jobs.with_name("jobs.ko.md"),
@@ -1605,13 +1614,16 @@ class ServerContractsTest(HubCase):
                    "\n| ID | Name | SPEC | Started by |\n| --- | --- | --- | --- |\n"
                    "| JOB-302 | Receipt | SPEC-302 | API-101 |\n"
                    "| JOB-303 | Summarize receipts | SPEC-301 | API-101 |\n"
+                   "| JOB-304 | Receipt | SPEC-304 | API-101 |\n"
                    "\n| 작업 | 엔드포인트 | 비고 |\n| --- | --- | --- |\n"
                    "| JOB-301 | API-101 | Retry SPEC-404 |\n")
         snapshot = self.snapshot()
         self.assertNotIn("JOB-302", self.items(snapshot))
+        self.assertNotIn("JOB-304", self.items(snapshot))
         self.assertIn("JOB-303", self.items(snapshot))
         self.assertEqual(self.items(snapshot)["JOB-301"]["links"], ["API-101", "SPEC-301", "SPEC-404"])
-        self.assertFalse({"JOB-302", "TBL-997", "TBL-998"} & set(self.refs(snapshot, "unknown-ref")))
+        self.assertFalse({"JOB-302", "JOB-304", "TBL-996", "TBL-997", "TBL-998"}
+                         & set(self.refs(snapshot, "unknown-ref")))
         self.assertIn("SPEC-404", self.refs(snapshot, "unknown-ref"))
 
     def test_reference_links_in_job_fields_use_the_visible_labels(self):
@@ -1630,6 +1642,19 @@ class ServerContractsTest(HubCase):
         item = self.items(self.snapshot())["IAPI-201"]
         self.assertIn("TBL-004", item["links"])
         self.assertNotIn("TBL-999", item["links"])
+
+    def test_nested_service_fields_do_not_supply_navigation(self):
+        self.write(self.internal, "paths:\n  /reserve:\n    put:\n      x-corthex:\n"
+                   "        id: IAPI-201\n        spec: SPEC-201\n        also: [SPEC-202]\n"
+                   "        caller:\n          service: TBL-998\n"
+                   "        provider: stock-service\n"
+                   "        startedBy:\n          event: JOB-999\n"
+                   "        scope: Reserve TBL-004\n")
+        snapshot = self.snapshot()
+        self.assertEqual(set(self.items(snapshot)["IAPI-201"]["links"]), {"SPEC-201", "SPEC-202", "TBL-004"})
+        self.assertFalse({"TBL-998", "JOB-999"} & set(self.refs(snapshot, "unknown-ref")))
+        self.assertEqual([row["args"]["field"] for row in self.found(snapshot, "server-contract-gap")],
+                         ["caller", "startedBy"])
 
     def test_job_prefix_in_an_ordinary_table_keeps_navigation(self):
         self.jobs.unlink()

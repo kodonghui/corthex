@@ -400,10 +400,15 @@ REVIEWED_INTERNAL = {
             '            scan.ambiguous_jobs.add(ident)\n'
             '        return True\n'
             '    notice_unconfigured_server_id(scan, src, value, "job")\n'
-            '    if ident is None:\n'
-            '        return True\n'
             '    body = dict(zip(header, row))\n'
             '    specs = job_trace_cell(body.get("spec", ""))\n'
+            '    started = job_trace_cell(body.get("started by", ""))\n'
+            '    if ident is None:\n'
+            '        # Keep navigation to existing kinds without treating the unconfigured ID as a definition.\n'
+            '        scan.refer(specs, src, number)\n'
+            '        if ":" not in started:\n'
+            '            scan.refer(started, src, number)\n'
+            '        return True\n'
             '    spec = declared_ids(scan.ids, specs.split(","), ("spec",))\n'
             '    fields = {"title": plain(body.get("name", "")), "status": field_value("status", body.get("status", ""))}\n'
             '    entry = scan.claim(ident, "job", src, number, fields, server_definition=True)\n'
@@ -414,7 +419,6 @@ REVIEWED_INTERNAL = {
             '        for target in links:\n'
             '            scan.link(ident, target)\n'
             '            scan.mention(target, src, number)\n'
-            '        started = job_trace_cell(body.get("started by", ""))\n'
             '        if "," in started and ":" not in started:\n'
             '            started = started.split(",")\n'
             '        record_starter(scan, src, entry, ident, number, started)\n'
@@ -459,6 +463,21 @@ REVIEWED_INTERNAL = {
             '        scan_item_file(scan, src, lines, meta, body, subject)\n',
         ),
         (
+            '    """Headings and table rows that start with an ID define items; the rest links."""\n'
+            '    sections = []\n'
+            '    header = None\n'
+            '    previous_job_header = None\n'
+            '    header_indent = 0\n'
+            '    in_fence = False\n'
+            '    feature_comment = False\n',
+            '    """Headings and table rows that start with an ID define items; the rest links."""\n'
+            '    sections = []\n'
+            '    header = None\n'
+            '    header_indent = 0\n'
+            '    in_fence = False\n'
+            '    feature_comment = False\n',
+        ),
+        (
             '    html_indent = 0\n'
             '    html_comment = False\n'
             '    strict_spec = not scan.layout.legacy and src.stage == scan.layout.spec\n'
@@ -501,7 +520,13 @@ REVIEWED_INTERNAL = {
             '                                       or content_indent >= 4)\n'
             '        subject = sections[-1][1] if sections else None\n'
             '        fence_line = feature_code if scoped_comments else FENCE.match(line)\n'
-            '        if fence_line and not spec_comment_line:\n',
+            '        if fence_line and not spec_comment_line:\n'
+            '            in_fence = feature_fence is not None if scoped_comments else not in_fence\n'
+            '            feature_header = False\n'
+            '            previous_job_header = None\n'
+            '            if strict_spec:\n'
+            '                header = None\n'
+            '        elif not in_fence and number > body:\n',
             '            inside, inline_comment = feature_comment_line(line, feature_comment)\n'
             '            had_comment = had_comment or inline_comment\n'
             '            feature_comment = inside and not scoped_comments\n'
@@ -509,9 +534,34 @@ REVIEWED_INTERNAL = {
             '                                       or had_comment or comment_from_html or feature_code or literal_line or indent >= 4)\n'
             '        subject = sections[-1][1] if sections else None\n'
             '        fence_line = feature_code if scoped_comments else FENCE.match(line)\n'
-            '        if fence_line and not spec_comment_line:\n',
+            '        if fence_line and not spec_comment_line:\n'
+            '            in_fence = feature_fence is not None if scoped_comments else not in_fence\n'
+            '            feature_header = False\n'
+            '            if strict_spec:\n'
+            '                header = None\n'
+            '        elif not in_fence and number > body:\n',
         ),
         (
+            '                # The heading ends the sections it closes, so its IDs link from what is left.\n'
+            '                subject = sections[-1][1] if sections else None\n'
+            '                header = None\n'
+            '                previous_job_header = None\n'
+            '                feature_header = False\n'
+            '                lead = scan.ids.lead(plain(heading.group(2), 400))\n'
+            '                if lead:\n',
+            '                # The heading ends the sections it closes, so its IDs link from what is left.\n'
+            '                subject = sections[-1][1] if sections else None\n'
+            '                header = None\n'
+            '                feature_header = False\n'
+            '                lead = scan.ids.lead(plain(heading.group(2), 400))\n'
+            '                if lead:\n',
+        ),
+        (
+            '                    continue\n'
+            '                if number < len(lines) and SEPARATOR.match(lines[number]):\n'
+            '                    header = [norm(plain(cell, 60)) for cell in cells(line)]\n'
+            '                    if strict_job:\n'
+            '                        previous_job_header = header\n'
             '                    header_indent = container\n'
             '                    feature_header = src.feature_row_allowed\n'
             '                    continue\n'
@@ -519,16 +569,18 @@ REVIEWED_INTERNAL = {
             '                    src.job_row_hidden = (spec_comment_line or comment_from_html or feature_code\n'
             '                                          or literal_line or content_indent >= 4)\n'
             '                src.feature_row_allowed = src.feature_row_allowed and feature_header\n'
-            '                scan_row(scan, src, number, cells(line), header, sections)\n'
-            '                continue\n',
-            '                    header_indent = container\n'
-            '                    feature_header = src.feature_row_allowed\n'
+            '                row = cells(line)\n'
+            '                # A comment opener can detach a JOB row from its table header.\n'
+            '                if (strict_job and spec_comment_line and header is None and previous_job_header\n'
+            '                        and record_job_row(scan, src, number, row, previous_job_header)):\n'
             '                    continue\n'
-            '                src.feature_row_allowed = src.feature_row_allowed and feature_header\n'
-            '                scan_row(scan, src, number, cells(line), header, sections)\n'
-            '                continue\n',
-        ),
-        (
+            '                scan_row(scan, src, number, row, header, sections)\n'
+            '                continue\n'
+            '            header = None\n'
+            '            feature_header = False\n'
+            '            if not spec_comment_line and line.strip():\n'
+            '                previous_job_header = None\n'
+            '        scan.refer(line, src, number, subject)\n'
             '\n'
             '\n'
             'def scan_row(scan, src, number, row, header, sections):\n'
@@ -537,6 +589,18 @@ REVIEWED_INTERNAL = {
             '    subject = sections[-1][1] if sections else None\n'
             '    entry = sections[-1][2] if sections else None\n'
             '    column = id_column(header)\n',
+            '                    continue\n'
+            '                if number < len(lines) and SEPARATOR.match(lines[number]):\n'
+            '                    header = [norm(plain(cell, 60)) for cell in cells(line)]\n'
+            '                    header_indent = container\n'
+            '                    feature_header = src.feature_row_allowed\n'
+            '                    continue\n'
+            '                src.feature_row_allowed = src.feature_row_allowed and feature_header\n'
+            '                scan_row(scan, src, number, cells(line), header, sections)\n'
+            '                continue\n'
+            '            header = None\n'
+            '            feature_header = False\n'
+            '        scan.refer(line, src, number, subject)\n'
             '\n'
             '\n'
             'def scan_row(scan, src, number, row, header, sections):\n'
@@ -582,13 +646,15 @@ REVIEWED_INTERNAL = {
             '                item = YAML_ITEM.match(line)\n'
             '                if value is not None and item:\n'
             '                    value[2].append((number, yaml_no_comment(item.group(2))))\n'
+            '                elif len(path) > 5 and path[:5] in server_field_lines:\n'
+            '                    server_field_lines[path[:5]].add(number)\n'
             '            continue\n'
             '        if key is None:\n'
             '            if len(keys) >= 4 and level > keys[3][0]:\n'
             '                path = tuple(name for _, name, _ in keys)\n'
-            '                if path in fields and level > keys[-1][0] and path[-1] in SERVER_FIELDS:\n'
-            '                    unsupported_service_fields.add(path)\n'
-            '                    server_field_lines[path].add(number)\n'
+            '                if level > keys[-1][0] and path[:5] in server_field_lines:\n'
+            '                    unsupported_service_fields.add(path[:5])\n'
+            '                    server_field_lines[path[:5]].add(number)\n'
             '                elif (path in fields and level > keys[-1][0]) or line.lstrip().startswith(("? ", ": ")):\n'
             '                    # A folded or explicitly keyed value can change a direct\n'
             "                    # field's meaning. It remains visible to navigation.\n"
@@ -605,6 +671,23 @@ REVIEWED_INTERNAL = {
             '                    # A folded or explicitly keyed value can change a direct\n'
             "                    # field's meaning. It remains visible to navigation.\n"
             '                    unsupported.add(path[:4])\n',
+        ),
+        (
+            '        path = tuple(name for _, name, _ in keys) + (key,)\n'
+            '        has_children = not any(raw_parent for _, _, raw_parent in keys)\n'
+            '        keys.append((level, key, yaml_no_comment(raw)))\n'
+            '        if len(path) > 5 and path[:5] in server_field_lines:\n'
+            '            unsupported_service_fields.add(path[:5])\n'
+            '            server_field_lines[path[:5]].add(number)\n'
+            '        if not has_children or path[0] != "paths" or len(path) > 5:\n'
+            '            continue\n'
+            '        if path in paths:\n',
+            '        path = tuple(name for _, name, _ in keys) + (key,)\n'
+            '        has_children = not any(raw_parent for _, _, raw_parent in keys)\n'
+            '        keys.append((level, key, yaml_no_comment(raw)))\n'
+            '        if not has_children or path[0] != "paths" or len(path) > 5:\n'
+            '            continue\n'
+            '        if path in paths:\n',
         ),
         (
             '            markers[path] = (number, yaml_no_comment(raw))\n'

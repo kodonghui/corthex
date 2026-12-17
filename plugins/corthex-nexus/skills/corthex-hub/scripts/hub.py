@@ -1047,10 +1047,15 @@ def record_job_row(scan, src, number, row, header):
             scan.ambiguous_jobs.add(ident)
         return True
     notice_unconfigured_server_id(scan, src, value, "job")
-    if ident is None:
-        return True
     body = dict(zip(header, row))
     specs = job_trace_cell(body.get("spec", ""))
+    started = job_trace_cell(body.get("started by", ""))
+    if ident is None:
+        # Keep navigation to existing kinds without treating the unconfigured ID as a definition.
+        scan.refer(specs, src, number)
+        if ":" not in started:
+            scan.refer(started, src, number)
+        return True
     spec = declared_ids(scan.ids, specs.split(","), ("spec",))
     fields = {"title": plain(body.get("name", "")), "status": field_value("status", body.get("status", ""))}
     entry = scan.claim(ident, "job", src, number, fields, server_definition=True)
@@ -1061,7 +1066,6 @@ def record_job_row(scan, src, number, row, header):
         for target in links:
             scan.link(ident, target)
             scan.mention(target, src, number)
-        started = job_trace_cell(body.get("started by", ""))
         if "," in started and ":" not in started:
             started = started.split(",")
         record_starter(scan, src, entry, ident, number, started)
@@ -1293,6 +1297,7 @@ def scan_sections(scan, src, lines, body):
     """Headings and table rows that start with an ID define items; the rest links."""
     sections = []
     header = None
+    previous_job_header = None
     header_indent = 0
     in_fence = False
     feature_comment = False
@@ -1419,6 +1424,7 @@ def scan_sections(scan, src, lines, body):
         if fence_line and not spec_comment_line:
             in_fence = feature_fence is not None if scoped_comments else not in_fence
             feature_header = False
+            previous_job_header = None
             if strict_spec:
                 header = None
         elif not in_fence and number > body:
@@ -1430,6 +1436,7 @@ def scan_sections(scan, src, lines, body):
                 # The heading ends the sections it closes, so its IDs link from what is left.
                 subject = sections[-1][1] if sections else None
                 header = None
+                previous_job_header = None
                 feature_header = False
                 lead = scan.ids.lead(plain(heading.group(2), 400))
                 if lead:
@@ -1448,6 +1455,8 @@ def scan_sections(scan, src, lines, body):
                     continue
                 if number < len(lines) and SEPARATOR.match(lines[number]):
                     header = [norm(plain(cell, 60)) for cell in cells(line)]
+                    if strict_job:
+                        previous_job_header = header
                     header_indent = container
                     feature_header = src.feature_row_allowed
                     continue
@@ -1455,10 +1464,17 @@ def scan_sections(scan, src, lines, body):
                     src.job_row_hidden = (spec_comment_line or comment_from_html or feature_code
                                           or literal_line or content_indent >= 4)
                 src.feature_row_allowed = src.feature_row_allowed and feature_header
-                scan_row(scan, src, number, cells(line), header, sections)
+                row = cells(line)
+                # A comment opener can detach a JOB row from its table header.
+                if (strict_job and spec_comment_line and header is None and previous_job_header
+                        and record_job_row(scan, src, number, row, previous_job_header)):
+                    continue
+                scan_row(scan, src, number, row, header, sections)
                 continue
             header = None
             feature_header = False
+            if not spec_comment_line and line.strip():
+                previous_job_header = None
         scan.refer(line, src, number, subject)
 
 
@@ -1580,13 +1596,15 @@ def yaml_operation_metadata(lines):
                 item = YAML_ITEM.match(line)
                 if value is not None and item:
                     value[2].append((number, yaml_no_comment(item.group(2))))
+                elif len(path) > 5 and path[:5] in server_field_lines:
+                    server_field_lines[path[:5]].add(number)
             continue
         if key is None:
             if len(keys) >= 4 and level > keys[3][0]:
                 path = tuple(name for _, name, _ in keys)
-                if path in fields and level > keys[-1][0] and path[-1] in SERVER_FIELDS:
-                    unsupported_service_fields.add(path)
-                    server_field_lines[path].add(number)
+                if level > keys[-1][0] and path[:5] in server_field_lines:
+                    unsupported_service_fields.add(path[:5])
+                    server_field_lines[path[:5]].add(number)
                 elif (path in fields and level > keys[-1][0]) or line.lstrip().startswith(("? ", ": ")):
                     # A folded or explicitly keyed value can change a direct
                     # field's meaning. It remains visible to navigation.
@@ -1597,6 +1615,9 @@ def yaml_operation_metadata(lines):
         path = tuple(name for _, name, _ in keys) + (key,)
         has_children = not any(raw_parent for _, _, raw_parent in keys)
         keys.append((level, key, yaml_no_comment(raw)))
+        if len(path) > 5 and path[:5] in server_field_lines:
+            unsupported_service_fields.add(path[:5])
+            server_field_lines[path[:5]].add(number)
         if not has_children or path[0] != "paths" or len(path) > 5:
             continue
         if path in paths:
