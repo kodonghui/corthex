@@ -804,11 +804,13 @@ def exact_id(ids, text, kinds):
     return found[0] if found and found[1] in kinds and not found[2] else None
 
 
-def declared_ids(ids, values, kinds):
+def declared_ids(ids, values, kinds, *, allow_unconfigured=False):
     """Read a list of distinct whole IDs, including an empty list when allowed."""
     parsed = {}
     for value in values:
         ident = exact_id(ids, value, kinds)
+        if ident is None and allow_unconfigured and unconfigured_server_kind(ids, value) in kinds:
+            ident = value.strip()
         if not ident or ident in parsed:
             return None
         parsed[ident] = None
@@ -985,7 +987,7 @@ def starter_ids(ids, value):
             return () if role.strip() in ("event", "schedule") and detail.strip() else None
         value = [value]
     if isinstance(value, list) and value:
-        targets = declared_ids(ids, value, OPERATION_KINDS + ("job",))
+        targets = declared_ids(ids, value, OPERATION_KINDS + ("job",), allow_unconfigured=True)
         if targets:
             return tuple(targets)
     return None
@@ -994,8 +996,9 @@ def starter_ids(ids, value):
 def record_starter(scan, src, entry, ident, number, value):
     entry["starters"] = starter_ids(scan.ids, value)
     for target in entry["starters"] or ():
-        scan.link(ident, target)
-        scan.mention(target, src, number)
+        if scan.ids.kind(target):
+            scan.link(ident, target)
+            scan.mention(target, src, number)
 
 
 def record_internal_operation(scan, src, entry, ident, number, meta):
@@ -1004,6 +1007,19 @@ def record_internal_operation(scan, src, entry, ident, number, meta):
         if isinstance(value, str) and value.strip():
             entry[field] = value.strip()
     record_starter(scan, src, entry, ident, number, meta.get("startedBy"))
+
+
+def refer_internal_specs(scan, src, number, ident, meta):
+    """Keep YAML navigation to SPEC IDs from the direct contract fields."""
+    for key in ("spec", "also"):
+        value = meta.get(key)
+        values = value if isinstance(value, list) else [value]
+        for piece in values:
+            if isinstance(piece, str):
+                for spec, kind, _ in scan.ids.find(piece):
+                    if kind == "spec":
+                        scan.link(ident, spec)
+                        scan.mention(spec, src, number)
 
 
 def record_job_row(scan, src, number, row, header):
@@ -1018,10 +1034,8 @@ def record_job_row(scan, src, number, row, header):
     if ident is None:
         return unconfigured_server_kind(scan.ids, value) == "job"
     body = dict(zip(header, row))
-    if "spec" in header:
-        spec = declared_ids(scan.ids, body.get("spec", "").split(","), ("spec",))
-    else:
-        spec = None
+    specs = body.get("spec", "")
+    spec = declared_ids(scan.ids, plain(specs, len(specs)).split(","), ("spec",))
     fields = {"title": plain(body.get("name", "")), "status": field_value("status", body.get("status", ""))}
     entry = scan.claim(ident, "job", src, number, fields, server_definition=True)
     if entry:
@@ -1032,6 +1046,7 @@ def record_job_row(scan, src, number, row, header):
             scan.link(ident, target)
             scan.mention(target, src, number)
         started = body.get("started by", "")
+        started = plain(started, len(started))
         if "," in started and ":" not in started:
             started = started.split(",")
         record_starter(scan, src, entry, ident, number, started)
@@ -1727,9 +1742,7 @@ def scan_yaml(scan, src, text, role_evidence=True):
                         record_operation_specs(scan, ident, entry, meta, state)
                         if kind == "internal_api":
                             record_internal_operation(scan, src, entry, ident, number, meta)
-                            for spec in scan.operation_specs[ident][-1][2]:
-                                scan.link(ident, spec)
-                                scan.mention(spec, src, number)
+                            refer_internal_specs(scan, src, number, ident, meta)
                     scan.mention(ident, src, number)
                     if kind == "api" and id_line != number:
                         scan.refer(yaml_no_comment(raw), src, number, ident)

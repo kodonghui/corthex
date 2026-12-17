@@ -98,6 +98,8 @@ Use `internal_api` (IAPI) for server-to-server HTTP operations and `job` (JOB) f
  "stages":{"api":{"human":"notion","truth":"source","source":"api/contracts/","note":"Public and internal OpenAPI files and jobs.md, DEC-201, 2026-01-11"}}}
 ```
 
+This two-digit job format uses IDs such as `JOB-31`. With the standard three-digit format, use IDs such as `JOB-301`.
+
 An example with all of these fields is in this skill's folder at `assets/project.example.json`.
 
 ## The project list: `~/.corthex/projects.json`

@@ -1542,6 +1542,49 @@ class ServerContractsTest(HubCase):
         self.assertEqual(self.refs(snapshot, "server-id-unconfigured"), ["IAPI-201"])
         self.assertIn("JOB-301", self.items(snapshot))
 
+    def test_a_starter_with_an_unconfigured_kind_waits_for_registration(self):
+        internal = self.internal.read_text(encoding="utf-8")
+        self.write(self.internal, internal.replace("startedBy: API-101", "startedBy: [API-101, JOB-301]"))
+        self.write_jobs("SPEC-301", "IAPI-201")
+        for settings, item, pending, retained in (
+            ({"internal_api": "IAPI"}, "IAPI-201", "JOB-301", {"SPEC-201", "SPEC-202", "API-101"}),
+            ({"job": "JOB"}, "JOB-301", "IAPI-201", {"SPEC-301"}),
+        ):
+            with self.subTest(settings=settings):
+                self.project(ids=settings, **self.settings)
+                snapshot = self.snapshot()
+                self.assertEqual(self.refs(snapshot, "server-id-unconfigured"), [pending])
+                self.assertFalse(self.found(snapshot, "server-contract-gap"))
+                self.assertNotIn(pending, self.refs(snapshot, "unknown-ref"))
+                self.assertEqual(set(self.items(snapshot)[item]["links"]), retained)
+
+    def test_a_reference_alone_does_not_enable_or_announce_a_server_kind(self):
+        self.project(**self.settings)
+        self.internal.unlink()
+        self.jobs.unlink()
+        snapshot = self.snapshot()
+        self.assertFalse(self.found(snapshot, "server-id-unconfigured"))
+        self.assertFalse(self.found(snapshot, "spec-api-incomplete"))
+        self.assertFalse({"IAPI-201", "JOB-301"} & set(self.refs(snapshot, "unknown-ref")))
+
+    def test_job_trace_cells_use_the_visible_ids(self):
+        self.write_jobs("[SPEC-301](../spec/spec.md#SPEC-999)", "`API-101`")
+        snapshot = self.snapshot()
+        self.assertEqual(self.items(snapshot)["JOB-301"]["links"], ["API-101", "SPEC-301"])
+        self.assertFalse(self.found(snapshot, "server-contract-gap"))
+        self.assertNotIn("SPEC-999", self.refs(snapshot, "unknown-ref"))
+
+    def test_invalid_flow_internal_roles_keep_only_direct_spec_navigation(self):
+        self.write(self.internal, "paths:\n  /reserve:\n    put:\n"
+                   "      x-corthex: {id: IAPI-201, spec: [SPEC-201], also: [SPEC-202],"
+                   " caller: SPEC-999, provider: stock-service, startedBy: API-101}\n")
+        snapshot = self.snapshot()
+        self.assertEqual(self.items(snapshot)["IAPI-201"]["links"], ["API-101", "SPEC-201", "SPEC-202"])
+        self.assertNotIn("SPEC-999", self.refs(snapshot, "unknown-ref"))
+        incomplete = self.found(snapshot, "spec-api-incomplete")
+        self.assertTrue(any(row["args"] == {"id": "IAPI-201", "reason": "invalid"} for row in incomplete))
+        self.assertFalse(self.found(snapshot, "spec-api-mismatch"))
+
     def test_job_needs_its_own_spec_and_an_active_starter(self):
         self.write_jobs("", "JOB-301")
         snapshot = self.snapshot()
