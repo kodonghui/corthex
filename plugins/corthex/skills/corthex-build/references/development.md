@@ -19,7 +19,7 @@
 6. Front end: before coding, reconcile actual brief through integration and mockup sources at approved revisions via [front-end.md](front-end.md); do not infer the contract from the mockup. Build each screen against the mock server first (stage `api`), show each response the way the screen definition says, then switch to the real server. Before reworking a screen that exists, list what it does and pin what stays with end-to-end tests, as [interaction-walk.md](interaction-walk.md) says; a rework drops nothing by forgetting it.
 7. Write tests for each acceptance criterion the change touches. For a bug fix, write its regression test first and see it fail, as [bug-fix.md](bug-fix.md) says.
    For risky concurrency, delivery, idempotency, state-machine or permission rules, consider [formal verification](formal-verification.md) alongside tests. Record the property, model scope and evidence in the PR.
-8. Verify the base branch. Open the PR with that explicit base, TASK and SPEC IDs, tests and gaps. Update affected usage, build and test documentation. Write new guides only on request.
+8. Before pushing, verify the base, intended files and absence of secrets. Open the PR with that explicit base, TASK and SPEC IDs, tests and gaps. Update affected usage, build and test documentation. Write new guides on request.
    For every pull request that changes a screen, have someone other than its maker try the changed screens before it is ready to merge. Give the tester their addresses and only the other inputs in [interaction-walk.md](interaction-walk.md); record on the pull request what they tried, expected, observed and did not try. A missing result leaves the pull request not ready to merge.
 9. When a review finding or a bug is of a kind seen before, stop it at the strongest layer that can hold it and record that layer, as [bug-fix.md](bug-fix.md#a-mistake-seen-twice) says, instead of adding text.
 
@@ -42,7 +42,7 @@
 ```markdown
 TASK-001 Create order endpoint (SPEC-001)
 
-- Branches: feature/orders → main (CONTRIBUTING.md, feature rule), base/head/merge candidate <full SHAs at verification>
+- Branches: feature/orders → main (CONTRIBUTING.md, feature rule), base/head <full SHAs at opening>
 - Implements API-001 as in api/openapi.yaml
 - Contract tests: Schemathesis against staging, all checks passed for API-001 (commit <full SHA>)
 - Tests: payment failure path (REQ-002)
