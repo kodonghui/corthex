@@ -4,7 +4,7 @@ description: "Use when producing a video or MP4, such as a presentation opener, 
 license: Apache-2.0
 metadata:
   author: kodonghui
-  version: "0.31.0"
+  version: "0.32.0"
 ---
 
 # Video

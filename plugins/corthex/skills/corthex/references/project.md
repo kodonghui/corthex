@@ -80,7 +80,7 @@ Run [settings.py](../scripts/settings.py) `migrate-stages PROJECT` for a registe
 
 ## Trace ID formats: `ids`
 
-The keys are the ID kinds listed in [stage-contract.md](stage-contract.md): `context`, `term`, `requirement`, `policy`, `flow`, `spec`, `table`, `api`, `screen`, `task`, `test`, `bug`, `decision`, `scene`, `goal` and `metric`. Each value is either:
+The keys are the ID kinds listed in [stage-contract.md](stage-contract.md): `context`, `term`, `requirement`, `policy`, `flow`, `spec`, `table`, `api`, `screen`, `task`, `test`, `bug`, `decision`, `scene`, `goal`, `metric`, `internal_api` and `job`. Each value is either:
 
 - a prefix, such as `"requirement": "FR"`, for IDs like `FR-001`; or
 - an object with `prefix`, one prefix or a list of them, and `digits`, the number of digits, such as `"spec": { "prefix": ["AUTH", "CHAT"], "digits": 3 }` for IDs like `AUTH-001` and `CHAT-001`.
@@ -90,6 +90,13 @@ Prefixes may have hyphen-separated uppercase segments, such as `"policy": { "pre
 Use the list form when a project numbers one kind of item per area, such as one prefix per bounded context. Follow the format a project already uses; never renumber existing items to fit a default.
 
 The brief defaults to GOAL and METRIC. If older project settings already assign either prefix to another item kind, keep that assignment and choose an unused prefix for the brief kind before writing its IDs.
+
+Use `internal_api` (IAPI) for server-to-server HTTP operations and `job` (JOB) for background jobs. In the current stage layout, set `ids.internal_api` or `ids.job` for each kind you use, even with its default prefix. Only configured kinds enter the scan. Preserve existing prefix assignments. With more than one contract, set `stages.api.source` to the folder containing just the authoritative contracts and job table. Keep generated files outside that folder.
+
+```json
+{"ids":{"internal_api":"IAPI","job":{"prefix":"JOB","digits":2}},
+ "stages":{"api":{"human":"notion","truth":"source","source":"api/contracts/","note":"Public and internal OpenAPI files and jobs.md, DEC-201, 2026-01-11"}}}
+```
 
 An example with all of these fields is in this skill's folder at `assets/project.example.json`.
 

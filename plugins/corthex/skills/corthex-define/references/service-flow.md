@@ -12,7 +12,7 @@
 ## Steps
 
 1. Follow each FL from the customer's request through the staff and system work that delivers the result. Use a lane for each actual actor (customer, staff/operator, system or external service); name who does what in each box.
-2. Label every cross-lane arrow with what is handed over, a short noun phrase. Record the sender, recipient, payload and what happens on failure or no response; mark waits, scheduled work and automatic triggers.
+2. Label every cross-lane arrow with what is handed over, a short noun phrase. Record the sender, recipient, payload and what happens on failure or no response; mark waits, scheduled work and automatic triggers. For each service boundary, identify the sending and receiving services, the call or event and its failure path. Record delayed work and its trigger. Keep the handoff table aligned with cross-lane arrows and pass this inventory to the API stage.
 3. Use the `corthex-diagram` grammar (lanes, role stickers, straight/right-angle connectors, arrow labels); lint the source and check the actual rendered diagram. Do not name screens or SCR IDs yet, and do not draw API or database internals.
 4. If there are no staff or external-service actors and the diagram would duplicate user flow, record `skip: true` and the reason in `note` in the stage settings rather than silently omitting it.
 

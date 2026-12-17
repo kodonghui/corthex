@@ -154,7 +154,7 @@ class StageTableTest(unittest.TestCase):
 
     def test_kinds_match_the_contract(self):
         line = next(line for line in read_text(CONTRACT).splitlines() if "with these keys:" in line)
-        self.assertEqual(list(hub.KIND_NAMES), re.findall(r"`([a-z]+)`", line.split("with these keys:")[1]))
+        self.assertEqual(list(hub.KIND_NAMES), re.findall(r"`([a-z][a-z_]*)`", line.split("with these keys:")[1]))
 
 
 class IdFormatTest(unittest.TestCase):
@@ -1484,6 +1484,142 @@ class SpecApiTest(HubCase):
                 snap = self.snapshot()
                 self.assertEqual(snap["stages"]["functional-spec"]["source_state"], state)
                 self.assertEqual(self.found(snap, "spec-api-mismatch"), [])
+
+
+class ServerContractsTest(HubCase):
+    """The same stage joins public, internal and job contracts in one scan."""
+
+    write_spec = SpecApiTest.write_spec
+
+    def setUp(self):
+        super().setUp()
+        self.spec = self.repo / "docs/spec/spec.md"
+        self.api = self.repo / "api/openapi.yaml"
+        self.settings = {"stages": {"functional-spec": {"source": "docs/spec/"},
+                                    "api": {"source": "api/"}}}
+        self.jobs = self.repo / "api/jobs.md"
+        self.internal = self.repo / "api/stock.internal.yaml"
+        self.project(ids={"internal_api": "IAPI", "job": "JOB"}, **self.settings)
+        self.write_spec([("SPEC-101", "calls: API-101"), ("SPEC-201", "calls: IAPI-201"),
+                         ("SPEC-202", "runs-in: IAPI-201"), ("SPEC-301", "job: JOB-301")])
+        self.write(self.api, "paths:\n  /orders:\n    post:\n      x-corthex: {id: API-101, spec: SPEC-101}\n")
+        self.write(self.internal, "paths:\n  /reserve:\n    put:\n      x-corthex:\n"
+                   "        id: IAPI-201\n        spec: SPEC-201\n        also: [SPEC-202]\n"
+                   "        caller: order-service\n        provider: stock-service\n"
+                   "        startedBy: API-101\n        status: Draft\n")
+        self.write_jobs("SPEC-301", "API-101")
+
+    def write_jobs(self, specs, started):
+        self.write(self.jobs, "| ID | Name | SPEC | Started by | Worker | Input | Retry | Status |\n"
+                   "| --- | --- | --- | --- | --- | --- | --- | --- |\n"
+                   "| JOB-301 | Send receipt | %s | %s | | SPEC-999 | | active |\n" % (specs, started))
+
+    def test_configured_jobs_and_internal_apis_enter_one_scan_and_keep_links(self):
+        with mock.patch.object(hub, "read_stages", wraps=hub.read_stages) as scanned:
+            snapshot = self.snapshot()
+        self.assertEqual(scanned.call_count, 1)
+        items = self.items(snapshot)
+        self.assertEqual((snapshot["ids"]["IAPI"], snapshot["ids"]["JOB"]), ("internal_api", "job"))
+        self.assertEqual(tuple(snapshot["stages"]), hub.STAGE_KEYS)
+        self.assertEqual(items["IAPI-201"]["title"], "PUT /reserve")
+        self.assertEqual(items["IAPI-201"]["status"], "Draft")
+        self.assertEqual(set(items["IAPI-201"]["links"]), {"SPEC-201", "SPEC-202", "API-101"})
+        self.assertEqual(items["JOB-301"]["links"], ["API-101", "SPEC-301"])
+        self.assertNotIn("SPEC-999", self.refs(snapshot, "unknown-ref"))
+        for rule in ("spec-api-mismatch", "spec-api-incomplete", "server-contract-gap", "server-id-unconfigured"):
+            self.assertFalse(self.found(snapshot, rule), rule)
+
+    def test_only_definition_candidates_report_unconfigured_kinds(self):
+        self.project(**self.settings)
+        snapshot = self.snapshot()
+        self.assertNotIn("IAPI", snapshot["ids"])
+        self.assertNotIn("JOB", snapshot["ids"])
+        self.assertEqual(self.refs(snapshot, "server-id-unconfigured"), ["IAPI-201", "JOB-301"])
+        for rule in ("spec-api-mismatch", "spec-api-incomplete", "unknown-ref"):
+            self.assertFalse(self.found(snapshot, rule), rule)
+        self.project(ids={"job": "JOB"}, **self.settings)
+        snapshot = self.snapshot()
+        self.assertEqual(self.refs(snapshot, "server-id-unconfigured"), ["IAPI-201"])
+        self.assertIn("JOB-301", self.items(snapshot))
+
+    def test_job_needs_its_own_spec_and_an_active_starter(self):
+        self.write_jobs("", "JOB-301")
+        snapshot = self.snapshot()
+        self.assertEqual([row["args"] for row in self.found(snapshot, "server-contract-gap")],
+                         [{"id": "JOB-301", "field": "spec"}, {"id": "JOB-301", "field": "startedBy"}])
+        self.assertNotIn("JOB-301", self.refs(snapshot, "missing-upstream"))
+        self.assertFalse(self.found(snapshot, "spec-api-mismatch"))
+        self.write_jobs("SPEC-301", "schedule: SPEC-999")
+        snapshot = self.snapshot()
+        self.assertFalse(self.found(snapshot, "server-contract-gap"))
+        self.assertEqual(self.items(snapshot)["JOB-301"]["links"], ["SPEC-301"])
+        self.write_jobs("SPEC-301", "API-999")
+        self.assertIn("API-999", self.refs(self.snapshot(), "unknown-ref"))
+
+    def test_job_needs_an_active_spec_in_its_own_contract(self):
+        self.write(self.spec, "| ID | Name | API | Status |\n| --- | --- | --- | --- |\n"
+                   "| SPEC-301 | Old receipt | job: JOB-301 | deferred |\n")
+        snapshot = self.snapshot()
+        self.assertIn("JOB-301", self.refs(snapshot, "missing-upstream"))
+        self.assertFalse(self.found(snapshot, "server-contract-gap"))
+        self.assertEqual(self.items(snapshot)["JOB-301"]["links"], ["API-101", "SPEC-301"])
+
+    def test_server_ids_use_the_configured_number_of_digits(self):
+        self.project(ids={"internal_api": "IAPI", "job": {"prefix": "JOB", "digits": 2}},
+                     **self.settings)
+        snapshot = self.snapshot()
+        self.assertEqual(self.refs(snapshot, "id-format"), ["JOB-301"])
+        self.assertEqual(len(self.found(snapshot, "server-id-unconfigured")), 0)
+
+    def test_internal_operation_checks_only_service_trace_fields(self):
+        self.write(self.internal, "paths:\n  /reserve:\n    get:\n      x-corthex: {id: IAPI-201,"
+                   " spec: SPEC-201, also: [SPEC-202], caller: stock, provider: stock, startedBy: 'event: JOB-999'}\n")
+        snapshot = self.snapshot()
+        self.assertEqual([row["args"] for row in self.found(snapshot, "server-contract-gap")],
+                         [{"id": "IAPI-201", "field": "provider"}])
+        self.assertNotIn("JOB-999", self.items(snapshot)["IAPI-201"]["links"])
+        self.assertNotIn("JOB-999", self.refs(snapshot, "unknown-ref"))
+
+    def test_configured_prefixes_keep_digit_rules_and_older_assignments(self):
+        self.project(ids={"internal_api": "SERVICE-HTTP", "job": {"prefix": "JOB", "digits": 2}}, **self.settings)
+        self.write_spec([("SPEC-101", "calls: API-101"), ("SPEC-201", "calls: SERVICE-HTTP-201"),
+                         ("SPEC-202", "runs-in: SERVICE-HTTP-201"), ("SPEC-301", "job: JOB-31")])
+        self.write(self.internal.with_suffix(".json"), {"paths": {"/reserve": {"put": {"id": "API-401", "x-corthex": {
+            "id": "SERVICE-HTTP-201", "spec": "SPEC-201", "also": ["SPEC-202"],
+            "caller": "Order service", "provider": "stock_service", "startedBy": ["API-101", "JOB-31"],
+        }}}}})
+        self.internal.unlink()
+        self.write(self.jobs.with_suffix(".tsv"), "ID\tName\tSPEC\tStarted by\tStatus\nJOB-31\tReceipt\tSPEC-301\tAPI-101\tactive\n")
+        self.jobs.unlink()
+        snapshot = self.snapshot()
+        self.assertEqual(self.items(snapshot)["SERVICE-HTTP-201"]["parent"], "API-401")
+        self.assertIn("JOB-31", self.items(snapshot))
+        for rule in ("id-format", "spec-api-mismatch", "server-contract-gap"):
+            self.assertFalse(self.found(snapshot, rule))
+        self.project(ids={"spec": {"prefix": ["SPEC", "JOB"]}, "job": "JOB"}, **self.settings)
+        snapshot = self.snapshot()
+        self.assertEqual(snapshot["ids"]["JOB"], "spec")
+        self.assertEqual(len(self.found(snapshot, "id-config")), 1)
+        self.assertNotIn("JOB-31", self.refs(snapshot, "server-id-unconfigured"))
+
+    def test_unconfigured_notices_are_counted_once_without_code_or_translations(self):
+        self.project(**self.settings)
+        self.internal.unlink()
+        self.jobs.unlink()
+        ids = ["IAPI-%03d" % n for n in range(201, 224)]
+        paths = {"paths": {"/reserve/%s" % ident: {"put": {"x-corthex": {"id": ident, "spec": "SPEC-201"}}}
+                           for ident in reversed(ids)}}
+        self.write(self.internal.with_suffix(".json"), paths)
+        self.write(self.internal.with_suffix(".ko.json"), {"paths": {"/extra": {"get": {
+            "x-corthex": {"id": "IAPI-999", "spec": "SPEC-201"}}}}})
+        self.write(self.jobs, "Example JOB-999.\n\n<!--\n| ID | Name | SPEC |\n| --- | --- | --- |\n"
+                   "| JOB-998 | Hidden | SPEC-201 |\n-->\n")
+        self.write(self.repo / "api/duplicate.yaml",
+                   "paths:\n  /repeat:\n    post:\n      x-corthex: {id: IAPI-201, spec: SPEC-201}\n")
+        snapshot = self.snapshot()
+        self.assertEqual([row["args"] for row in self.found(snapshot, "server-id-unconfigured")],
+                         [{"count": 23, "ids": ids[:20]}])
+        self.assertFalse(any(item["kind"] in {"internal_api", "job"} for item in snapshot["items"]))
 
 
 class FormsTest(HubCase):

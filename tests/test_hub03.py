@@ -790,7 +790,7 @@ class VersionsTest(unittest.TestCase):
     """TASK-430 (SPEC-014): every version field of the current hub plugin."""
 
     def test_the_hub_and_its_client_report_the_same_version(self):
-        self.assertEqual(hub.VERSION, "0.11.0")
+        self.assertEqual(hub.VERSION, "0.12.0")
         client = hub.companion("transport").Client("http://127.0.0.1:1", {})
         self.assertEqual(client.version, hub.VERSION)
         root = SCRIPT.parents[3]

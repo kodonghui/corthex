@@ -98,6 +98,19 @@ class ApiPagesTest(unittest.TestCase):
         self.assertIn(message, result.stderr)
         self.assertEqual(result.stdout, '')
 
+    def test_one_internal_contract_uses_the_same_operation_generator(self):
+        document = fixture()
+        lookup = document['paths']['/reports/{jobId}']['get']
+        lookup['x-corthex'].update(id='IAPI-201', spec='SPEC-001', kind='read',
+                                   caller='order-service', provider='stock-service', startedBy='API-101')
+        rows = self.generate(document)['operations']
+        self.assertEqual(rows[1]['properties']['ID'], 'IAPI-201')
+        self.assertEqual(rows[1]['properties']['주 기능 ID'], 'SPEC-001')
+        self.assertIn('**종류** · read', rows[1]['content'])
+        self.assertIn('## 202 접수 응답', rows[0]['content'])
+        document['paths']['/other/{jobId}'] = document['paths']['/reports/{jobId}']
+        self.assert_invalid(document, 'duplicate operation ID: IAPI-201')
+
     def test_existing_spec_lists_keep_their_values_and_team_drafts_still_generate(self):
         document = fixture()
         post = document['paths']['/reports']['post']

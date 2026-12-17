@@ -29,7 +29,7 @@ Numbers are display order, never keys. Stage 0 and records (`record`, DEC) have 
 | 6 | `wireframe` | Wireframe | `corthex-screen` | SCR, screen states under SCR | `docs/screens/sitemap.yaml`; `docs/screens/` (`screens`) |
 | 7 | `functional-spec` | Functional spec | `corthex-define` | SPEC | `docs/spec/spec.md` |
 | 8 | `erd` | ERD | `corthex-contract` | TBL | `db/schema.sql` |
-| 9 | `api` | API | `corthex-contract` | API | `api/openapi.yaml` |
+| 9 | `api` | API | `corthex-contract` | API, IAPI, JOB | `api/openapi.yaml` |
 | 10 | `integration` | Integration | `corthex-define` | none; links existing IDs | `docs/integration/integration.md` |
 | 11 | `wbs` | WBS | `corthex-build` | TASK | `docs/wbs/wbs.md` |
 | 12 | `mockup` | Mockup | `corthex-screen` | design tokens | `design/base.tokens.json` |
@@ -71,9 +71,9 @@ No old pass implies brief, service-flow or integration approval. Wireframe needs
 ## Trace IDs
 
 - Default: prefix, hyphen, three digits (`REQ-001`, `POL-001`).
-- Set custom prefixes and digit counts under `ids`, with these keys: `context`, `term`, `requirement`, `policy`, `flow`, `spec`, `table`, `api`, `screen`, `task`, `test`, `bug`, `decision`, `scene`, `goal`, `metric`. See [project.md](project.md).
+- Set custom prefixes and digit counts under `ids`, with these keys: `context`, `term`, `requirement`, `policy`, `flow`, `spec`, `table`, `api`, `screen`, `task`, `test`, `bug`, `decision`, `scene`, `goal`, `metric`, `internal_api`, `job`. See [project.md](project.md).
 - Never reuse or renumber IDs. Keep removed IDs with dates. Mark a deferred item as deferred and keep its ID, decision, review date and owner.
-- Each item names upstream IDs: `SPEC-014 ← REQ-003, FL-002`.
+- Name upstream IDs, e.g. `SPEC-014 ← REQ-003, FL-002`.
 - Translations keep original IDs ([project.md](project.md#translations)).
 - Append screen states/API responses with `#`: `SCR-002#empty`, `API-001#401`. Tests name checked responses/states.
 
@@ -120,7 +120,7 @@ Off NEXUS, propose the tool below. Preserve team tools unless changed by agreeme
 | `wireframe` | Sitemap views from YAML and grayscale wireframes from the screen specification | The AI draws them from the files | `source` |
 | `functional-spec` | Notion, one row per SPEC with API links | Notion's MCP server | `human` in a team project, otherwise `source` |
 | `erd` | ERD Editor, with the diagram in the repository | ERD Editor's MCP server | `human` |
-| `api` | Generated Notion pages with SPEC links and Swagger UI | Notion MCP, OpenAPI | `source` |
+| `api` | Generated Notion pages, Swagger UI and job list | Notion MCP, OpenAPI | `source` |
 | `integration` | A document and CRUD matrix with the final functional and screen specifications | The repository files | `source` |
 | `wbs` | GitHub Projects, or a Notion database | `gh project`, or Notion's MCP server | `human` |
 | `mockup` | Figma or Claude Design | Figma's MCP server; Claude Design in Claude Code | `source` for the tokens |
