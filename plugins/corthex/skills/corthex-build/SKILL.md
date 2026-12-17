@@ -4,7 +4,7 @@ description: CORTHEX WBS, development and QA. Use when breaking the spec into ta
 license: Apache-2.0
 metadata:
   author: kodonghui
-  version: "0.32.0"
+  version: "0.33.0"
 ---
 
 # Building and testing
@@ -32,7 +32,7 @@ Read the stage's reference, relevant links and product inputs. For GitHub Projec
 
 - For a requested guide, read [references/howto.md](references/howto.md). For async AI server implementation, the worked product example is in [references/fastapi-example.md](references/fastapi-example.md).
 - For formal verification, read [references/formal-verification.md](references/formal-verification.md).
-- The product repository's own rules for branches, reviews and merges come first. CORTHEX only adds the trace IDs and the checks.
+- Follow repository rules for branches, reviews and merges. Verify [branch targets](references/branch-rules.md) and trace IDs.
 - A test plan comes from the user flows and the acceptance criteria, not from the code, so it can find what the code forgot.
 - QA starts and cleans up the product by its verification runbook ([how to write one](references/verify-runbook.md)).
 - On every QA run, walk the screens using [browser and desktop agents](references/browser-agents.md) or [device agents](references/device-agents.md). Apply the [release gate](references/qa.md#release-gate) before go/no-go and record the [after-release check](references/qa.md#after-release).

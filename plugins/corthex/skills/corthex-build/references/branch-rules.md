@@ -1,0 +1,19 @@
+# Branch rules
+
+## Before work
+
+Read the repository's branch policy and current host settings. Identify the target repository, default branch, long-lived integration and release branches, rule for each change type and affected path, required reviews, checks and merge method. Inspect existing work without changing it. A default branch, protection rule or previous merge alone does not decide where a change belongs.
+
+When a rule is missing or conflicts with another, propose the missing routing decision before the first affected pull request. Cover configuration, schema and migrations, features, fixes and releases. Record the agreed rule, its scope and date in the repository's contribution guide or branch policy and link the decision (DEC). Use the agreed target for the policy change itself. Until resolved, leave the affected pull request unopened or unmerged.
+
+For example, one team sends initial configuration to main and feature and schema changes to develop. A repository using short branches into main follows its own rule. Split a change with different targets into independent pull requests or obtain an explicit decision for the combined change. Check both names of a renamed file and all affected repositories.
+
+## Before opening and merging
+
+Compare the complete diff with the expected target. Set the base explicitly. Read back the repository, base branch, head repository, branch and commit from the host when the pull request opens, before enabling auto-merge and immediately before merging. Compare the actual values with the rule and reviewed diff. Record the rule or decision, paths, base and head commits, checks and review evidence.
+
+Stop on a mismatch, missing evidence or unclassified path. Correct the target within the agreed scope. Recheck the diff, approvals and required checks after a base or head change. If the host cannot enforce these conditions while queued, keep auto-merge off and verify again at merge time. Preserve shared history.
+
+Treat a long-lived integration or release branch entering the default branch as a release. Require the user's authorization covering that release and destination. An instruction to finish ordinary pull requests does not grant release or deployment approval. Apply existing authorization only within its recorded scope. A correct base alone grants no merge authority.
+
+Require the intended files only, no secrets, the repository's required reviews and full checks on the actual revision. After merging, read back the destination and merged revision. Record the result and any remaining rollout decision.

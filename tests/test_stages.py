@@ -399,6 +399,25 @@ class ContractFirstTest(unittest.TestCase):
         block = text[text.index("```yaml", text.index("## Output template")):]
         return block[:block.index("\n```\n")].splitlines()
 
+    def test_development_verifies_pr_base_and_release_scope(self):
+        development = self.reference("development")
+        steps = section(development, "## Steps")
+        self.assertIn("Establish [branch rules](branch-rules.md) before the first PR", steps)
+        self.assertIn("target branch for every changed path", steps)
+        self.assertIn("Open the PR with that explicit base", steps)
+        checks = section(development, "## Checks")
+        self.assertIn("Before auto-merge and merge, verify the actual base branch and head", checks)
+        self.assertIn("A long-lived branch entering the default branch needs release approval", checks)
+        self.assertIn("feature/orders → main (CONTRIBUTING.md, feature rule)", section(development, "## Output template"))
+        skill = SKILLS / "corthex-build"
+        self.assertIn("references/branch-rules.md", read_text(skill / "SKILL.md"))
+        policy = read_text(skill / "references/branch-rules.md")
+        self.assertIn("before the first affected pull request", policy)
+        self.assertIn("different targets into independent pull requests", policy)
+        self.assertIn("Check both names of a renamed file and all affected repositories", policy)
+        self.assertIn("Recheck the diff, approvals and required checks after a base or head change", policy)
+        self.assertIn("Require the user's authorization covering that release and destination", policy)
+
     def test_api_templates_declare_ownership_and_kind(self):
         api = self.reference("api")
         template = section(api, "## Output template")
