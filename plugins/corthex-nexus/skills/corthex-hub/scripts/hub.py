@@ -807,14 +807,23 @@ UNLINKED_SPEC = ("none", "pending")
 
 
 def parse_api_cell(ids, text, flat_only=False):
+    if flat_only and norm(text) in EMPTY:
+        return "unspecified", {}
     role, _, reason = (part.strip() for part in text.partition(":"))
     if role in UNLINKED_SPEC and not flat_only:
         # A reason may contain prose punctuation. Allow either this form or
         # declared operation roles, so a second role cannot be hidden in it.
         head, *parts = reason.split(";")
-        words = (re.split(r"[\s:]+", part.lstrip(), maxsplit=1)[0].lower() for part in parts)
-        another_role = any(word in SPEC_API_ROLES + UNLINKED_SPEC for word in words)
-        return (role, {}) if head.strip() and not another_role else ("invalid", {})
+        if not head.strip():
+            return "invalid", {}
+        for part in parts:
+            word, colon, _ = part.strip().lower().partition(":")
+            lead = part.split(maxsplit=1)
+            if (colon and word.strip() in SPEC_API_ROLES + UNLINKED_SPEC) or (
+                len(lead) == 2 and lead[0].lower() in SPEC_API_ROLES and ids.whole(lead[1])
+            ):
+                return "invalid", {}
+        return role, {}
     clauses = text.split(";")
     if len(clauses) == 1 and ":" not in text:
         related = declared_ids(ids, text.split(","), ("api",))
@@ -1023,6 +1032,7 @@ def scan_sections(scan, src, lines, body):
     feature_fence = None
     feature_header = False
     spec_comment = False
+    spec_list_comment_indent = None
     # Nested/indented fences need container parsing that this scanner lacks.
     # Refuse feature assignments from that file rather than trusting code rows.
     strict_spec = not scan.layout.legacy and src.stage == scan.layout.spec
@@ -1035,6 +1045,11 @@ def scan_sections(scan, src, lines, body):
     for number, line in enumerate(lines, 1):
         # Feature status must not come from a commented-out Markdown table.
         # A row with an inline comment is left unassigned, so its warning stays.
+        leading = line[:len(line) - len(line.lstrip(" \t"))]
+        indent = len(leading.expandtabs(4))
+        if spec_list_comment_indent is not None and line.strip() and indent < spec_list_comment_indent:
+            spec_comment = feature_comment = False
+            spec_list_comment_indent = None
         had_comment = feature_comment
         feature_code = feature_fence is not None
         marker = re.match(r"^ {0,3}(`{3,}|~{3,})(.*)$", line)
@@ -1048,14 +1063,17 @@ def scan_sections(scan, src, lines, body):
             feature_code = True
         else:
             feature_comment, had_comment = feature_comment_line(line, feature_comment)
-        leading = line[:len(line) - len(line.lstrip(" \t"))]
-        spec_comment_line = spec_comment or bool(
-            strict_spec and not in_fence and re.match(r"^ {0,3}(?:(?:[-+*]|[0-9]{1,9}[.)])[ \t]+)?<!--", line)
-        )
+        opening = (re.match(r"^(?P<prefix> {0,3}(?P<list>(?:[-+*]|[0-9]{1,9}[.)])[ \t]+)?)<!--", line)
+                   if strict_spec and not in_fence and not spec_comment else None)
+        spec_comment_line = spec_comment or opening is not None
         spec_comment = spec_comment_line and "-->" not in line
+        if opening and opening.group("list") and spec_comment:
+            spec_list_comment_indent = len(opening.group("prefix").expandtabs(4))
+        elif not spec_comment:
+            spec_list_comment_indent = None
         src.spec_definition_allowed = not spec_comment_line
         src.feature_row_allowed = not ((feature_ambiguous and not strict_spec) or had_comment or feature_code or
-                                       len(leading.expandtabs(4)) >= 4)
+                                       indent >= 4)
         subject = sections[-1][1] if sections else None
         if FENCE.match(line) and not spec_comment_line:
             in_fence = not in_fence
@@ -1235,7 +1253,7 @@ def yaml_operation_metadata(lines):
         if len(path) == 4:
             markers[path] = (number, yaml_no_comment(raw))
         elif key in OPERATION_FIELDS or key == "<<":
-            fields[path] = [number, yaml_no_comment(raw), []]
+            fields.setdefault(path, [number, yaml_no_comment(raw), []])
 
     result = {}
     for path, (marker_line, raw) in markers.items():
@@ -1254,7 +1272,7 @@ def yaml_operation_metadata(lines):
                     key = yaml_contract_scalar(key.strip())
                     if not sep or key in pairs:
                         state = "invalid"
-                    pairs[key] = value.strip()
+                    pairs.setdefault(key, value.strip())
             except ValueError:
                 continue
             columns = {key: (number, value, []) for key, value in pairs.items()}
@@ -1374,16 +1392,18 @@ def scan_yaml(scan, src, text, role_evidence=True):
             if number in markers:
                 path, meta, state = markers[number]
                 ident = exact_id(scan.ids, meta.get("id"), ("api",))
-                if ident:
+                if ident and (key != "id" or not id_line or id_line == number):
                     operation_fields = dict(fields) if id_line == number else {}
                     operation_fields["title"] = api_title(list(enumerate(path)))
                     if "status" in meta:
                         operation_fields["status"] = field_value("status", meta["status"])
-                    entry = scan.claim(ident, "api", src, number, operation_fields)
+                    parent = subjects[outer] if key == "id" and outer is not None else None
+                    entry = scan.claim(ident, "api", src, number, operation_fields, parent)
                     if entry:
                         record_operation_specs(scan, ident, entry, meta, state)
                     scan.mention(ident, src, number)
-                    scan.refer(line if id_line != number else "", src, number, ident)
+                    if id_line != number:
+                        scan.refer(yaml_no_comment(raw), src, number, ident)
                     continue
             if id_line == number:
                 ident, kind, _ = found
@@ -1463,7 +1483,7 @@ def scan_json(scan, src, text):
             marker = node.get("x-corthex")
             operation = read_contract and is_operation_path(path)
             from_marker = False
-            if (operation or found is None) and isinstance(marker, dict) and isinstance(marker.get("id"), str):
+            if found is None and isinstance(marker, dict) and isinstance(marker.get("id"), str):
                 found = scan.ids.whole(marker["id"])
                 from_marker = found is not None
             if found:
@@ -1477,11 +1497,17 @@ def scan_json(scan, src, text):
                     if field and field != "title" and isinstance(value, str):
                         fields[field] = field_value(field, value)
                 number = definition_line(ident)
-                if operation and kind == "api" and from_marker and not found[2]:
-                    fields["status"] = field_value("status", marker.get("status"))
+                contract = None
+                if read_contract and kind == "api" and not found[2]:
+                    if operation and from_marker:
+                        contract = marker
+                    elif not from_marker and path[-1:] == ["x-corthex"] and is_operation_path(path[:-1]):
+                        contract = node
+                if contract is not None:
+                    fields["status"] = field_value("status", contract.get("status"))
                 entry = scan.claim(ident, kind, src, number, fields, subject)
-                if operation and kind == "api" and from_marker and not found[2] and entry:
-                    record_operation_specs(scan, ident, entry, marker, state)
+                if contract is not None and entry:
+                    record_operation_specs(scan, ident, entry, contract, state)
                 scan.mention(ident, src, number)
                 subject = ident
             for key, value in node.items():
@@ -2439,6 +2465,8 @@ def spec_api_checks(scan, items, stages, duplicates):
             note(spec_stage, "unsupported", spec)
         elif spec_record[1] == "absent":
             note(spec_stage, "no-api-column", spec)
+        elif spec_record[1] == "unspecified":
+            note(spec_stage, "untyped", spec)
         if operation_record is None:
             note(api_stage, "unsupported", operation)
         if (spec_record is None or operation_record is None or spec_record[1] not in CONFIRMED_SPEC_API

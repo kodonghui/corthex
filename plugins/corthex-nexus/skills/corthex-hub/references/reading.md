@@ -64,7 +64,7 @@ Any other text only mentions IDs. A file named by an ID links its mentions from 
 
 ## Checks
 
-For SPEC/API checks, use the main SPEC table with an ID column and an `API` column, in Markdown, CSV or TSV. Put the primary ID before a compatibility `API ID` column. Use lowercase role keywords and whole IDs in plain text. Combine per-item exports into that table to compare their declarations. Repository and page links still let you navigate older sources. A legacy `spec` list without roles can still generate an API page. The hub warns if its IDs repeat or do not match the project's SPEC format.
+For SPEC/API checks, use the main SPEC table with an ID column and an `API` column, in Markdown, CSV or TSV. Put the primary ID before a compatibility `API ID` column. Empty compatibility cells leave roles unconfirmed. The hub reports them as untyped when an operation declares the link. Use lowercase role keywords and whole IDs in plain text. Combine per-item exports into that table to compare their declarations. Repository and page links still let you navigate older sources. A legacy `spec` list without roles can still generate an API page. The hub warns if its IDs repeat or do not match the project's SPEC format.
 
 | Rule | Level | Meaning |
 | --- | --- | --- |

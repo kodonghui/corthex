@@ -938,8 +938,8 @@ class SpecApiTest(HubCase):
                       self.evidence())
 
     def test_reason_punctuation_keeps_pending_and_none_distinct(self):
-        self.write_spec([("SPEC-101", "pending: choose endpoint; see decision"),
-                         ("SPEC-102", "none: local formatting; see decision")])
+        self.write_spec([("SPEC-101", "pending: choose endpoint; pending review"),
+                         ("SPEC-102", "none: local formatting; none of it reaches the server")])
         self.assertEqual([row["reason"] for row in self.evidence()], ["pending"])
         self.assertEqual([row["reason"] for row in self.relationships()], ["missing-spec"])
         self.write_spec([("SPEC-101", "none: local formatting; calls: API-101"),
@@ -949,6 +949,16 @@ class SpecApiTest(HubCase):
             with self.subTest(value=value):
                 self.write_spec([("SPEC-101", value), ("SPEC-102", "runs-in: API-101")])
                 self.assertEqual(self.evidence(), [{"id": "SPEC-101", "reason": "invalid"}])
+
+    def test_empty_compatibility_cells_only_need_evidence_for_a_declared_link(self):
+        self.write_spec([("SPEC-101", "API-101"), ("SPEC-102", ""),
+                         ("SPEC-103", "-"), ("SPEC-104", "none")], column="API ID")
+        self.assertEqual(self.relationships(), [])
+        self.assertEqual(self.evidence(), [{"stage": "functional-spec", "reason": "untyped", "count": 2,
+                                            "ids": ["SPEC-101", "SPEC-102"]}])
+        self.contract_json({"id": "API-101", "spec": "SPEC-101"})
+        self.assertEqual(self.evidence(), [{"stage": "functional-spec", "reason": "untyped", "count": 1,
+                                            "ids": ["SPEC-101"]}])
 
     def test_no_column_requires_a_direct_declared_contract_link(self):
         self.write_spec([("SPEC-101", ""), ("SPEC-102", ""), ("SPEC-103", "")], column="",
@@ -1062,6 +1072,19 @@ class SpecApiTest(HubCase):
         self.assertEqual(self.evidence(), [{"stage": "functional-spec", "reason": "unsupported",
                                             "count": 2, "ids": ["SPEC-101", "SPEC-102"]}])
 
+    def test_a_list_comment_ends_when_the_following_table_leaves_the_list(self):
+        self.write(self.spec, "- <!-- Old links\n\n"
+                   "  | ID | Name | API |\n  | --- | --- | --- |\n"
+                   "  | SPEC-109 | Retired | calls: API-101 |\n\n"
+                   "| ID | Name | API |\n| --- | --- | --- |\n"
+                   "| SPEC-101 | Order | calls: API-101 |\n"
+                   "| SPEC-102 | Audit | runs-in: API-101 |\n")
+        snap = self.snapshot()
+        self.assertTrue({"SPEC-101", "SPEC-102"} <= self.items(snap).keys())
+        self.assertNotIn("SPEC-109", self.items(snap))
+        self.assertEqual(self.evidence(), [])
+        self.assertEqual(self.relationships(), [])
+
     def test_yaml_document_delimiters_and_block_text_keep_separate_links(self):
         self.write_spec([("SPEC-101", "calls: API-101"), ("SPEC-102", "runs-in: API-101")])
         contract = ("openapi: 3.1.0\npaths:\n  /orders:\n    post:\n      x-corthex:\n"
@@ -1093,6 +1116,64 @@ class SpecApiTest(HubCase):
         self.assertEqual(self.items(snap)["API-101"]["links"], ["SPEC-101"])
         self.assertEqual(self.relationships(), [])
         self.assertEqual([row["reason"] for row in self.evidence()], ["unsupported"])
+
+    def test_json_operation_id_keeps_navigation_when_its_marker_has_an_id(self):
+        self.api.unlink()
+        for marker_id in ("TBD", "API-101"):
+            with self.subTest(marker_id=marker_id):
+                marker = {"id": marker_id, "spec": "SPEC-101", "also": ["SPEC-102"]}
+                self.write(self.api.with_suffix(".json"), {"paths": {"/orders": {"post": {
+                    "id": "API-100", "x-corthex": marker,
+                }}}})
+                snap = self.snapshot()
+                items = self.items(snap)
+                self.assertEqual(items["API-100"]["title"], "POST /orders")
+                if marker_id == "API-101":
+                    self.assertEqual(items["API-101"]["parent"], "API-100")
+                    self.assertEqual(items["API-101"]["links"], ["SPEC-101", "SPEC-102"])
+                else:
+                    self.assertEqual(items["API-100"]["links"], ["SPEC-101", "SPEC-102"])
+                self.assertEqual(self.evidence(), [])
+                self.assertEqual(self.relationships(), [])
+
+    def test_yaml_repeated_id_keeps_the_first_definition_and_marks_it_unconfirmed(self):
+        for repeated in ("API-101", "API-109"):
+            for field in ("\n        id: API-101\n        spec: SPEC-101\n        id: %s",
+                          " {id: API-101, spec: SPEC-101, id: %s}"):
+                with self.subTest(repeated=repeated, field=field):
+                    self.write(self.api, "id: API-100\npaths:\n  /orders:\n    post:\n      x-corthex:"
+                               + field % repeated + "\n")
+                    snap = self.snapshot()
+                    items = self.items(snap)
+                    self.assertNotIn("API-109", items)
+                    self.assertIn("API-101", items)
+                    self.assertEqual(self.refs(snap, "duplicate-id"), [])
+                    self.assertEqual(self.evidence(), [{"id": "API-101", "reason": "invalid"}])
+                    if field.startswith("\n"):
+                        self.assertEqual(items["API-101"]["parent"], "API-100")
+
+    def test_yaml_flow_marker_excludes_comment_ids_from_navigation(self):
+        self.write(self.api, "paths:\n  /orders:\n    post:\n"
+                   "      x-corthex: {id: API-101, spec: SPEC-101, also: [SPEC-102]} # was SPEC-109\n")
+        snap = self.snapshot()
+        self.assertEqual(self.items(snap)["API-101"]["links"], ["SPEC-101", "SPEC-102"])
+        self.assertNotIn("SPEC-109", self.refs(snap, "unknown-ref"))
+
+    def test_legacy_stage_exports_keep_navigation_with_current_relation_syntax(self):
+        self.project(stages={"04-functional-spec": {"source": "docs/spec/spec.md"},
+                             "06-api": {"source": "api/openapi.yaml"}})
+        self.write(self.spec, "<!--\n| ID | Name | API |\n| --- | --- | --- |\n"
+                   "| SPEC-101 | Older export | calls: API-101 |\n-->\n")
+        self.write(self.api, "paths:\n  /orders:\n    post:\n"
+                   "      x-corthex: {id: API-101, spec: SPEC-101}\n"
+                   "      description: |\n        id: API-102\n        Mention SPEC-101\n")
+        snap = self.snapshot()
+        items = self.items(snap)
+        self.assertEqual(items["SPEC-101"]["links"], ["API-101"])
+        self.assertEqual(items["API-101"]["links"], ["SPEC-101"])
+        self.assertEqual(items["API-102"]["links"], ["SPEC-101"])
+        self.assertEqual(self.evidence(), [])
+        self.assertEqual(self.relationships(), [])
 
     def test_unread_yaml_relationship_values_keep_navigation_fields(self):
         cases = (
