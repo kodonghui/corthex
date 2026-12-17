@@ -307,7 +307,8 @@ def main():
     if "goal_trace" in evidence:
         message += " The goals database passed the same checks and metric relations match."
     if "api_trace" in evidence:
-        message += " Active API and job rows match the source tags, HTTP fields and parents."
+        message += " Active row tags, method, path, contract status and parents match the source."
+        message += " Retained rows were checked for keys and URLs."
     print(message)
     return 0
 

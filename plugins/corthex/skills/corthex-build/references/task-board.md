@@ -6,14 +6,14 @@ How stage `wbs` keeps the tasks on a board and the WBS file in line. With `truth
 
 Keep exactly one editable owner and implementation status per TASK. Follow the WBS `truth`. A board can be the task database shown from an API page. Show the same tasks on specification pages, operation and job rows and the PM board by relation, rollup, linked view or link. Do not copy editable status fields. Keep contract status, SPEC lifecycle, PR state, QA results and stage checkpoints separate.
 
-For new or adopted plans, use Not started, In progress, In review and Done. Start work to enter In progress. Submit it for review to enter In review. Send requested changes back to In progress. Require the done condition, review, applicable checks and merge evidence before Done. For work without a pull request, use the agreed acceptance evidence. Preserve removal and deferral records outside the active workflow.
+For new or adopted plans, use Not started, In progress, In review and Done. Start work to enter In progress. Submit it for review to enter In review. Send requested changes back to In progress. Before Done, verify that the acceptance evidence meets the done condition and that review, applicable checks and merge passed. For work without a pull request, use the agreed acceptance evidence. Preserve removal and deferral records outside the active workflow.
 
 For an existing board, keep its current fields and source until the team agrees to adopt this workflow. At adoption, agree on the mapping before changing its schema. Map Todo to Not started. Keep existing In progress and Done claims for verification. With no In review option, report the missing state and link the review evidence. Never infer approval or change historical statuses in bulk.
 
 ## GitHub Projects
 
 - Each TASK is an issue in the product repository, titled with its ID first, such as "TASK-003 Create order endpoint". Its body names the SPEC, API, table and screen IDs it comes from or touches and its done condition, so the links survive outside the board.
-- The project's fields hold the rest: Status (Not started, In progress, In review, Done), the assignee as the owner, Estimate as a number and Depends on as a list of TASK IDs. Keep `Owns` as a text field listing the tables whose row-writing operations the task provides and the files it changes (for example `TBL-001, src/orders/create.ts`), or `none` for a task that owns no table or file. Keep `Wave` as a number field, a whole number starting at 0 for the contract pack. Find or agree the mapping of existing fields, or obtain approval to create the two fields, before relying on the board for the parallel task plan.
+- The project's fields hold Status, the assignee as the owner, Estimate as a number and Depends on as a list of TASK IDs. For a new or adopted board use Not started, In progress, In review and Done. Keep `Owns` as a text field listing the tables whose row-writing operations the task provides and the files it changes (for example `TBL-001, src/orders/create.ts`), or `none` for a task that owns no table or file. Keep `Wave` as a number field, a whole number starting at 0 for the contract pack. Find or agree the mapping of existing fields, or obtain approval to create the two fields, before relying on the board for the parallel task plan.
 - The AI uses `gh`, whose token needs the `project` scope: `gh auth refresh -s project`. The GitHub MCP server can do the same where its `projects` toolset is turned on; it is not on by default.
 - List the issues you are about to create, and ask before you create many at once or assign people, since assignees and watchers are notified.
 
@@ -29,7 +29,7 @@ For an existing board, keep its current fields and source until the team agrees 
 
 ## Notion database
 
-- Follow the `corthex` skill's `references/notion-database.md`. Create the inline task database first and keep only the review outline below it. Use one row per TASK, with the template's columns as properties (Owns as text and Wave as a number) and Status as a select with the four implementation values. Use the shared default table columns. A separate board view can group tasks by Status.
+- Follow the `corthex` skill's `references/notion-database.md`. Create the inline task database first and keep only the review outline below it. Use one row per TASK, with Owns as text and Wave as a number. On a new or adopted board use the template's columns as properties and Status as a select with the four implementation values. Use the shared default table columns for a new view. A separate board view can group tasks by Status.
 
 For a new or adopted view, use the API stage's data source for one WBS timeline covering API, IAPI and JOB rows. Show nested sub-items and include parents and sub-items. Link the timeline from the WBS plan. Keep the PM board on the original TASKs.
 

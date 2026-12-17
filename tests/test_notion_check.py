@@ -227,7 +227,8 @@ class NotionCheckTest(unittest.TestCase):
                     capture_output=True,
                 )
                 self.assertEqual(result.returncode, 0, result.stderr.decode())
-                self.assertIn(b"HTTP fields and parents", result.stdout)
+                self.assertIn(b"method, path, contract status and parents", result.stdout)
+                self.assertIn(b"Retained rows were checked for keys and URLs.", result.stdout)
 
     def test_api_trace_rejects_bad_tags_or_http_fields(self):
         for ident, field, value in (
