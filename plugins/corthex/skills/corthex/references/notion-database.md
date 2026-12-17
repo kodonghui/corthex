@@ -111,7 +111,7 @@ For translated headings, pass the section labels used on the page in `outline_he
 
 For the metrics check, include the `Goal` property in the metric row query and retain `url` on every goal row. In the metrics evidence add `goal_trace` with `goals` containing the complete goals evidence object, `relation_property` naming the actual relation property and `links` mapping every metric ID to the list of goal IDs from the brief. For example, the `links` value can be `{"METRIC-001": ["GOAL-001"]}`. The script verifies both collections and matches their saved relations to those IDs. Check the brief's remaining collection separately.
 
-Use this extension for new or adopted API views. The same row query supplies all URLs and parent relations. Use a list of row URLs for a relation and an empty list for a top-level row. A JSON string containing the same list is accepted in a saved query. Keep retained rows out of parent links. Verify the expanded timeline, dates and owners separately.
+Use this extension for new or adopted API views. Derive each kind from its registered source. The same row query supplies all URLs and parent relations. Use a list of row URLs for a relation and an empty list for a top-level row. A JSON string containing the same list is accepted in a saved query. The check compares active rows' parent relations and requires their targets to be active. Keep retained rows and their history in the unfiltered collection. Check the working timeline with active rows, then verify its expanded hierarchy, dates and owners.
 
 ```json
 {
