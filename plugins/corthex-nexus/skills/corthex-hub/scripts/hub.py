@@ -1165,6 +1165,7 @@ def scan_sections(scan, src, lines, body):
     """Headings and table rows that start with an ID define items; the rest links."""
     sections = []
     header = None
+    header_indent = 0
     in_fence = False
     feature_comment = False
     feature_fence = None
@@ -1199,6 +1200,7 @@ def scan_sections(scan, src, lines, body):
                                          or (not literal_html and not line.strip())):
             literal_html = None
         spec_comment_line = False
+        opening_comment = comment_indent is None
         continued_paragraph = paragraph or quote_paragraph
         if scoped_comments and not feature_fence and literal_html is None and not html_comment:
             at_margin = list_indents and indent < list_indents[-1]
@@ -1221,6 +1223,7 @@ def scan_sections(scan, src, lines, body):
         else:
             paragraph = False
             quote_paragraph = False
+        container = list_indents[-1] if list_indents else 0
         # Preserve navigation for rows after an unfinished comment. A comment
         # can carry into the rendered document when its list item ends.
         if strict_spec and spec_comment_line and (comment_indent != 0 or number <= last_comment_end):
@@ -1230,14 +1233,15 @@ def scan_sections(scan, src, lines, body):
             if tail:
                 visible = re.sub(r"<!--.*?(?:-->|$)", "", tail)
                 scan.refer(visible, src, number, sections[-1][1] if sections else None)
+            if container != header_indent or (opening_comment and MARKDOWN_LIST.match(line.lstrip(" \t"))):
+                header = None
             table_interrupted = header is not None
             feature_header = False
             continue
-        container = list_indents[-1] if list_indents else 0
         if table_interrupted:
             # Consecutive comments can interrupt evidence from a table while
             # the next row in the same block remains useful for navigation.
-            if not (is_table(line) and container <= indent < container + 4):
+            if not (is_table(line) and container == header_indent and container <= indent < container + 4):
                 header = None
             table_interrupted = False
         block_text = markdown_container_text(line, indent, container) if scoped_comments else line
@@ -1313,6 +1317,7 @@ def scan_sections(scan, src, lines, body):
                     continue
                 if number < len(lines) and SEPARATOR.match(lines[number]):
                     header = [norm(plain(cell, 60)) for cell in cells(line)]
+                    header_indent = container
                     feature_header = src.feature_row_allowed
                     continue
                 src.feature_row_allowed = src.feature_row_allowed and feature_header

@@ -358,15 +358,9 @@ REVIEWED_SPEC_API = {
             '\n'
             'def scan_sections(scan, src, lines, body):\n'
             '    """Headings and table rows that start with an ID define items; the rest links."""\n'
-            '    sections = []\n',
-            '    return inside, had_comment\n'
-            '\n'
-            '\n'
-            'def scan_sections(scan, src, lines, body):\n'
-            '    """Headings and table rows that start with an ID define items; the rest links."""\n'
-            '    sections = []\n',
-        ),
-        (
+            '    sections = []\n'
+            '    header = None\n'
+            '    header_indent = 0\n'
             '    in_fence = False\n'
             '    feature_comment = False\n'
             '    feature_fence = None\n'
@@ -401,6 +395,7 @@ REVIEWED_SPEC_API = {
             '                                         or (not literal_html and not line.strip())):\n'
             '            literal_html = None\n'
             '        spec_comment_line = False\n'
+            '        opening_comment = comment_indent is None\n'
             '        continued_paragraph = paragraph or quote_paragraph\n'
             '        if scoped_comments and not feature_fence and literal_html is None and not html_comment:\n'
             '            at_margin = list_indents and indent < list_indents[-1]\n'
@@ -423,6 +418,7 @@ REVIEWED_SPEC_API = {
             '        else:\n'
             '            paragraph = False\n'
             '            quote_paragraph = False\n'
+            '        container = list_indents[-1] if list_indents else 0\n'
             '        # Preserve navigation for rows after an unfinished comment. A comment\n'
             '        # can carry into the rendered document when its list item ends.\n'
             '        if strict_spec and spec_comment_line and (comment_indent != 0 or number <= last_comment_end):\n'
@@ -432,14 +428,15 @@ REVIEWED_SPEC_API = {
             '            if tail:\n'
             '                visible = re.sub(r"<!--.*?(?:-->|$)", "", tail)\n'
             '                scan.refer(visible, src, number, sections[-1][1] if sections else None)\n'
+            '            if container != header_indent or (opening_comment and MARKDOWN_LIST.match(line.lstrip(" \\t"))):\n'
+            '                header = None\n'
             '            table_interrupted = header is not None\n'
             '            feature_header = False\n'
             '            continue\n'
-            '        container = list_indents[-1] if list_indents else 0\n'
             '        if table_interrupted:\n'
             '            # Consecutive comments can interrupt evidence from a table while\n'
             '            # the next row in the same block remains useful for navigation.\n'
-            '            if not (is_table(line) and container <= indent < container + 4):\n'
+            '            if not (is_table(line) and container == header_indent and container <= indent < container + 4):\n'
             '                header = None\n'
             '            table_interrupted = False\n'
             '        block_text = markdown_container_text(line, indent, container) if scoped_comments else line\n'
@@ -491,6 +488,13 @@ REVIEWED_SPEC_API = {
             '        elif not in_fence and number > body:\n'
             '            heading = HEADING.match(line)\n'
             '            if heading:\n',
+            '    return inside, had_comment\n'
+            '\n'
+            '\n'
+            'def scan_sections(scan, src, lines, body):\n'
+            '    """Headings and table rows that start with an ID define items; the rest links."""\n'
+            '    sections = []\n'
+            '    header = None\n'
             '    in_fence = False\n'
             '    feature_comment = False\n'
             '    feature_fence = None\n'
@@ -528,6 +532,21 @@ REVIEWED_SPEC_API = {
             '        elif not in_fence and number > body:\n'
             '            heading = HEADING.match(line)\n'
             '            if heading:\n',
+        ),
+        (
+            '                    continue\n'
+            '                if number < len(lines) and SEPARATOR.match(lines[number]):\n'
+            '                    header = [norm(plain(cell, 60)) for cell in cells(line)]\n'
+            '                    header_indent = container\n'
+            '                    feature_header = src.feature_row_allowed\n'
+            '                    continue\n'
+            '                src.feature_row_allowed = src.feature_row_allowed and feature_header\n',
+            '                    continue\n'
+            '                if number < len(lines) and SEPARATOR.match(lines[number]):\n'
+            '                    header = [norm(plain(cell, 60)) for cell in cells(line)]\n'
+            '                    feature_header = src.feature_row_allowed\n'
+            '                    continue\n'
+            '                src.feature_row_allowed = src.feature_row_allowed and feature_header\n',
         ),
         (
             '        scan.feature_row(src, row, header)\n'
