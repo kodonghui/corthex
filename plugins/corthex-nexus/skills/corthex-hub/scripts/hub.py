@@ -804,7 +804,8 @@ def declared_ids(ids, values, kinds):
 
 SPEC_API_ROLES = ("calls", "runs-in")
 UNLINKED_SPEC = ("none", "pending")
-INLINE_SPEC_ROLE = re.compile(r"(?<![\w-])(?:" + "|".join(SPEC_API_ROLES) + r")[ \t]*:[ \t]*(\S+)", re.I)
+INLINE_SPEC_ROLE = re.compile(
+    r"(?<![\w-])(?:" + "|".join(SPEC_API_ROLES) + r")(?:[ \t]*:[ \t]*|[ \t]+)(\S+)", re.I)
 
 
 def parse_api_cell(ids, text, flat_only=False):
@@ -821,11 +822,7 @@ def parse_api_cell(ids, text, flat_only=False):
             return "invalid", {}
         for part in parts:
             word, colon, _ = part.strip().lower().partition(":")
-            lead = part.split(maxsplit=1)
-            if (colon and word.strip() in SPEC_API_ROLES + UNLINKED_SPEC) or (
-                len(lead) == 2 and lead[0].lower() in SPEC_API_ROLES
-                and any(kind == "api" for _, kind, _ in ids.find(lead[1]))
-            ):
+            if colon and word.strip() in SPEC_API_ROLES + UNLINKED_SPEC:
                 return "invalid", {}
         return role, {}
     clauses = text.split(";")
@@ -1029,6 +1026,23 @@ def feature_comment_line(line, inside):
 
 MARKDOWN_LIST = re.compile(r"([-+*]|[0-9]{1,9}[.)])([ \t]+|$)")
 MARKDOWN_BREAK = re.compile(r"(?:\*[ \t]*){3,}|(?:-[ \t]*){3,}|(?:_[ \t]*){3,}")
+MARKDOWN_FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
+MARKDOWN_LIST_FENCE = re.compile(r"^ {0,3}(?:[-+*]|[0-9]{1,9}[.)])[ \t]+(?:`{3,}|~{3,})")
+HTML_BLOCK_TAGS = (
+    "address article aside base basefont blockquote body caption center col colgroup dd details dialog dir div dl dt "
+    "fieldset figcaption figure footer form frame frameset h1 h2 h3 h4 h5 h6 head header hr html iframe legend li "
+    "link main menu menuitem nav noframes ol optgroup option p param pre script search section style summary "
+    "table tbody td textarea tfoot th thead title tr track ul"
+)
+MARKDOWN_BLOCK_START = re.compile(
+    r"(?:#{1,6}(?:[ \t]|$)|>|`{3,}|~{3,}|<!|<\?|</?(?:" + "|".join(HTML_BLOCK_TAGS.split()) + r")(?=[ \t/>]|$))",
+    re.I,
+)
+
+
+def markdown_paragraph(text):
+    return bool(text and not (MARKDOWN_LIST.match(text) or MARKDOWN_BREAK.fullmatch(text)
+                              or MARKDOWN_BLOCK_START.match(text) or is_table(text)))
 
 
 def markdown_block_comment(line, indent, list_indents, comment_indent, paragraph):
@@ -1038,7 +1052,7 @@ def markdown_block_comment(line, indent, list_indents, comment_indent, paragraph
         return comment_indent is not None, comment_indent, False
     separator = MARKDOWN_BREAK.fullmatch(text)
     marker = None if separator else MARKDOWN_LIST.match(text)
-    prose = not (separator or marker or text.startswith(("<", ">", "#", "```", "~~~")) or is_table(text))
+    prose = markdown_paragraph(text)
     if comment_indent is None and paragraph and prose and list_indents and indent < list_indents[-1]:
         # An ordinary line can continue the current list item's paragraph at the margin.
         return False, None, True
@@ -1053,11 +1067,11 @@ def markdown_block_comment(line, indent, list_indents, comment_indent, paragraph
         start = len(line) - len(text) + marker.end()
         column = len(line[:start].expandtabs(4))
         after_marker = indent + len(marker[1])
-        container = column if 0 < column - after_marker <= 4 else after_marker + 1
-        list_indents.append(container)
         text = line[start:]
-        prose = bool(text) and not text.startswith(("<", ">", "#", "```", "~~~")) and not is_table(text)
-        if column > container:
+        container = column if text and 0 < column - after_marker <= 4 else after_marker + 1
+        list_indents.append(container)
+        prose = markdown_paragraph(text)
+        if text and column > container:
             return False, None, False  # Indented code inside the list item.
     if text.startswith("<!--"):
         return True, None if "-->" in text else container, False
@@ -1079,13 +1093,12 @@ def scan_sections(scan, src, lines, body):
     # Refuse feature assignments from that file rather than trusting code rows.
     strict_spec = not scan.layout.legacy and src.stage == scan.layout.spec
     scoped_comments = strict_spec
-    feature_ambiguous = (strict_spec or src.stage == scan.layout.requirements) and any(
-        (FENCE.match(line) and not re.match(r"^ {0,3}(?:`{3,}|~{3,})", line))
-        or re.match(r"^ {0,3}(?:[-+*]|[0-9]{1,9}[.)])[ \t]+(?:`{3,}|~{3,})", line)
-        for line in lines
-    )
+    ambiguous_fences = (number for number, line in enumerate(lines, 1)
+                        if (FENCE.match(line) and not MARKDOWN_FENCE.match(line)) or MARKDOWN_LIST_FENCE.match(line))
+    ambiguous_fence = next(ambiguous_fences, None) if scoped_comments or src.stage == scan.layout.requirements else None
+    feature_ambiguous = ambiguous_fence is not None
     legacy_fences = not scoped_comments or feature_ambiguous
-    src.spec_source_ambiguous = strict_spec and feature_ambiguous
+    last_comment_end = max((n for n, line in enumerate(lines, 1) if "-->" in line), default=0) if strict_spec else 0
     for number, line in enumerate(lines, 1):
         # Feature status must not come from a commented-out Markdown table.
         # A row with an inline comment is left unassigned, so its warning stays.
@@ -1097,13 +1110,20 @@ def scan_sections(scan, src, lines, body):
                 line, indent, list_indents, comment_indent, paragraph)
         else:
             paragraph = False
-        if strict_spec and spec_comment_line:
+        # Keep the old navigation for an unclosed root comment. Its hidden or
+        # ambiguous rows still carry no relationship evidence.
+        if strict_spec and spec_comment_line and (comment_indent != 0 or number <= last_comment_end):
+            tail = line.partition("-->")[2]
+            if tail:
+                visible = re.sub(r"<!--.*?(?:-->|$)", "", tail)
+                scan.refer(visible, src, number, sections[-1][1] if sections else None)
             header = None
             feature_header = False
             continue
+        src.spec_source_ambiguous = strict_spec and feature_ambiguous and number >= ambiguous_fence
         had_comment = spec_comment_line or feature_comment
         feature_code = feature_fence is not None
-        marker = re.match(r"^ {0,3}(`{3,}|~{3,})(.*)$", line)
+        marker = MARKDOWN_FENCE.match(line)
         if feature_fence:
             if (marker and marker.group(1)[0] == feature_fence[0] and
                     len(marker.group(1)) >= len(feature_fence) and not marker.group(2).strip()):

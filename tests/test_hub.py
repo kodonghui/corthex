@@ -947,7 +947,8 @@ class SpecApiTest(HubCase):
         self.assertEqual(self.evidence(), [{"id": "SPEC-101", "reason": "invalid"}])
         for value in ("none: local; runs-in API-101", "pending: local; Calls: API-101", "pending: ; see notes",
                       "none: calls: API-101", "none: local; calls API-101, API-102", "none: local; runs-in API-101.",
-                      "none: local, calls: API-101", "none: see API-101 (calls: API-101)"):
+                      "none: local, calls: API-101", "none: see API-101 (calls: API-101)",
+                      "none: local, runs-in API-101", "none: local (calls API-101)", "pending: local calls API-101"):
             with self.subTest(value=value):
                 self.write_spec([("SPEC-101", value), ("SPEC-102", "runs-in: API-101")])
                 self.assertEqual(self.evidence(), [{"id": "SPEC-101", "reason": "invalid"}])
@@ -1079,7 +1080,12 @@ class SpecApiTest(HubCase):
     def test_a_list_comment_ends_when_the_following_table_leaves_the_list(self):
         for opener, padding in (("- <!-- Old links", "  "), ("- Old links\n  <!-- Retired", "  "),
                                 ("- Old links\n    <!-- Retired", "    "), ("- Old links\ncontinued\n  <!-- Retired", "  "),
-                                ("-\n  <!-- Retired", "  "), ("1.\n   <!-- Retired", "   ")):
+                                ("-\n  <!-- Retired", "  "), ("1.\n   <!-- Retired", "   "),
+                                ("-  \n  <!-- Retired", "  "), ("-\t\n  <!-- Retired", "  "),
+                                ("- Old links\n<b>more</b> text\n  <!-- Retired", "  "),
+                                ("- Old links\n#12 follow-up\n  <!-- Retired", "  "),
+                                ("- Old links\n<https://example.invalid> text\n  <!-- Retired", "  "),
+                                ("- <b>Old</b> links\ncontinued\n  <!-- Retired", "  ")):
             with self.subTest(opener=opener):
                 hidden = ["| ID | Name | API |", "| --- | --- | --- |", "| SPEC-109 | Retired | calls: API-101 |"]
                 self.write(self.spec, opener + "\n\n" + "\n".join(padding + row for row in hidden) + "\n\n"
@@ -1117,6 +1123,28 @@ class SpecApiTest(HubCase):
                            "| SPEC-102 | Audit | runs-in: API-101 |\n")
                 self.assertEqual(self.evidence(), [])
                 self.assertEqual([warning["spec"] for warning in self.relationships()], ["SPEC-101"])
+
+    def test_closed_block_comments_keep_visible_navigation_after_the_delimiter(self):
+        for note in ("<!-- old SPEC-109 -->", "<!-- old\nSPEC-109 -->"):
+            with self.subTest(note=note):
+                self.write(self.spec, "## SPEC-101 Order\n" + note + " Uses API-101 <!-- old API-109 -->\n")
+                snap = self.snapshot()
+                self.assertEqual(self.items(snap)["SPEC-101"]["links"], ["API-101"])
+                self.assertFalse({"SPEC-109", "API-109"} & set(self.refs(snap, "unknown-ref")))
+
+    def test_unclosed_root_comment_keeps_navigation_and_leaves_roles_unconfirmed(self):
+        self.write(self.spec, "  <!-- Unfinished note\n\n| ID | Name | API |\n| --- | --- | --- |\n"
+                   "| SPEC-101 | Order | runs-in: API-101 |\n")
+        snap = self.snapshot()
+        self.assertEqual(self.items(snap)["SPEC-101"]["links"], ["API-101"])
+        self.assertEqual(self.evidence(), [{"stage": "functional-spec", "reason": "unsupported", "count": 1,
+                                            "ids": ["SPEC-101"]}])
+        self.assertEqual(self.relationships(), [])
+
+    def test_a_later_ambiguous_fence_keeps_earlier_table_evidence(self):
+        self.write_spec([("SPEC-101", "calls: API-101"), ("SPEC-102", "none: local")],
+                        tail="\n1. \x60\x60\x60json\n   {}\n   \x60\x60\x60\n")
+        self.assertEqual([row["reason"] for row in self.relationships()], ["missing-spec"])
 
     def test_yaml_document_delimiters_and_block_text_keep_separate_links(self):
         self.write_spec([("SPEC-101", "calls: API-101"), ("SPEC-102", "runs-in: API-101")])
