@@ -1622,6 +1622,26 @@ class ServerContractsTest(HubCase):
         self.assertIn("TBL-004", item["links"])
         self.assertNotIn("TBL-999", item["links"])
 
+    def test_unregistered_job_prefix_in_an_ordinary_table_keeps_old_navigation(self):
+        self.project(**self.settings)
+        self.jobs.unlink()
+        self.internal.unlink()
+        self.write(self.repo / "api/notes.md", "| Job | Endpoint | Notes |\n| --- | --- | --- |\n"
+                   "| JOB-12 | API-101 | Retried by SPEC-404 |\n")
+        snapshot = self.snapshot()
+        self.assertIn("SPEC-404", self.refs(snapshot, "unknown-ref"))
+        self.assertFalse(self.found(snapshot, "server-id-unconfigured"))
+        self.assertNotIn("JOB-12", self.items(snapshot))
+
+    def test_a_job_in_a_spec_reason_needs_the_role_syntax_to_supply_evidence(self):
+        self.write_spec([("SPEC-401", "none: the nightly export job (API-101) is traced manually"),
+                         ("SPEC-402", "none: follow-up job: nightly export"),
+                         ("SPEC-403", "none: use job: JOB-301")])
+        snapshot = self.snapshot()
+        invalid = [row["args"]["id"] for row in self.found(snapshot, "spec-api-incomplete")
+                   if row["args"]["reason"] == "invalid"]
+        self.assertEqual(invalid, ["SPEC-403"])
+
     def test_job_needs_its_own_spec_and_an_active_starter(self):
         self.write_jobs("", "JOB-301")
         snapshot = self.snapshot()

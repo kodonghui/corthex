@@ -817,7 +817,7 @@ def declared_ids(ids, values, kinds, *, allow_unconfigured=False):
     return parsed
 
 
-SPEC_API_ROLES = ("calls", "runs-in", "job")
+SPEC_API_ROLE_KINDS = {"calls": OPERATION_KINDS, "runs-in": OPERATION_KINDS, "job": ("job",)}
 UNLINKED_SPEC = ("none", "pending")
 REASON_PUNCTUATION = str.maketrans("‐‑‒–—−－﹣﹘︱︲⁃：﹕︓∶꞉˸", "------------::::::")
 REASON_GAP = re.compile(r"`+|\*+|~{2,}|(?<!\w)_+|_+(?!\w)")
@@ -827,8 +827,9 @@ REASON_INLINE_TAG = re.compile(
 REASON_INLINE_LINK = re.compile(r'''\[([^\[\]\n]+)\]\(((?:[^()\n"']|"[^"\n]*"|'[^'\n]*'|\([^()\n]*\))*)\)''')
 REASON_REFERENCE_LINK = re.compile(r"\[([^\[\]\n]+)\](?:\[([^\[\]\n]*)\])?")
 INLINE_SPEC_ROLE = re.compile(
-    r"(?<![\w-])(?:(which|who|that)\s+)?(?:" + "|".join(SPEC_API_ROLES)
-    + r")(?:(\s*:\s*)|\s+(?:(?:a|an|the|this|that|our|their|its|both|into)\s+){0,2})[\[(<]*\s*(\S+)", re.I)
+    r"(?<![\w-])(?:(?P<relative>which|who|that)\s+)?(?P<role>" + "|".join(SPEC_API_ROLE_KINDS)
+    + r")(?:(?P<colon>\s*:\s*)|\s+(?:(?:a|an|the|this|that|our|their|its|both|into)\s+){0,2})"
+      r"[\[(<]*\s*(?P<target>\S+)", re.I)
 
 
 def valid_spec_reason(ids, text, subject, *, require_content=True, visible_boundaries=False):
@@ -844,17 +845,21 @@ def valid_spec_reason(ids, text, subject, *, require_content=True, visible_bound
     for segment in re.finditer(r"[^;,.]+", text):
         part = segment[0]
         word, colon, _ = part.strip().lower().partition(":")
-        if colon and word.strip() in SPEC_API_ROLES + UNLINKED_SPEC:
+        if colon and word.strip() in ("calls", "runs-in") + UNLINKED_SPEC:
             return False
         for match in INLINE_SPEC_ROLE.finditer(part):
-            if not any(kind in OPERATION_KINDS + ("job",) for _, kind, _ in ids.find(match[3])):
+            role = match["role"].lower()
+            if role == "job" and not match["colon"]:
+                continue
+            kinds = SPEC_API_ROLE_KINDS[role]
+            if not any(kind in kinds for _, kind, _ in ids.find(match["target"])):
                 continue
             # "SPEC-201, which calls ..." describes that other SPEC.
             end = segment.start() + match.start()
             while end and (text[end - 1].isspace() or text[end - 1] in ",(–—-"):
                 end -= 1
             owner = spec_ends.get(end)
-            if not (match[1] and not match[2] and owner and owner != subject):
+            if not (match["relative"] and not match["colon"] and owner and owner != subject):
                 return False
     return True
 
@@ -911,9 +916,9 @@ def parse_api_cell(ids, text, flat_only=False, subject=None):
     seen = set()
     for clause in clauses:
         role, _, value = (part.strip() for part in clause.partition(":"))
-        if role not in SPEC_API_ROLES or role in seen:
+        if role not in SPEC_API_ROLE_KINDS or role in seen:
             return "invalid", {}
-        kinds = ("job",) if role == "job" else OPERATION_KINDS
+        kinds = SPEC_API_ROLE_KINDS[role]
         targets = operation_targets(ids, value, kinds)
         if targets is None or roles.keys() & targets.keys():
             return "invalid", {}
@@ -1022,8 +1027,9 @@ def record_job_row(scan, src, number, row, header):
     ident = exact_id(scan.ids, value, ("job",))
     if ident is None and unconfigured_server_kind(scan.ids, value) != "job":
         return False
-    if (not header or header[0] != "id" or not ({"spec", "started by"} & set(header))
-            or not getattr(src, "feature_row_allowed", True) or getattr(src, "spec_source_ambiguous", False)):
+    if not header or header[0] != "id" or not ({"spec", "started by"} & set(header)):
+        return ident is not None
+    if not getattr(src, "feature_row_allowed", True) or getattr(src, "spec_source_ambiguous", False):
         return True
     notice_unconfigured_server_id(scan, src, value, "job")
     if ident is None:
