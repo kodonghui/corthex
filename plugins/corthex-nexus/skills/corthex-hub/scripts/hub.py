@@ -755,8 +755,12 @@ def is_table(line):
     return line.lstrip().startswith("|")
 
 
-def id_column(header):
+def id_column(header, *, spec=False):
     """The index of a table's ID column, from its header, or None."""
+    if spec:
+        for index, name in enumerate(header or ()):
+            if name in ID_HEADERS or name == "spec id":
+                return index
     for index, name in enumerate(header or ()):
         if name in ID_HEADERS or name.endswith(" id"):
             return index
@@ -805,7 +809,7 @@ def declared_ids(ids, values, kinds):
 
 SPEC_API_ROLES = ("calls", "runs-in")
 UNLINKED_SPEC = ("none", "pending")
-REASON_HYPHENS = str.maketrans("‐‑‒–—−", "------")
+REASON_PUNCTUATION = str.maketrans("‐‑‒–—−：", "------:")
 REASON_INLINE_TAG = re.compile(
     r"</?(?:a|abbr|b|bdi|bdo|big|cite|code|data|del|dfn|em|i|ins|kbd|label|mark|q|s|samp|small|"
     r"span|strike|strong|sub|sup|time|tt|u|var|wbr)(?=[ \t/>])|<!--", re.I)
@@ -817,7 +821,7 @@ INLINE_SPEC_ROLE = re.compile(
 
 
 def valid_spec_reason(ids, text, subject, *, require_content=True):
-    text = re.sub(r"\\([!-/:-@\[-`{-~])", r"\1", html.unescape(text).translate(REASON_HYPHENS))
+    text = re.sub(r"\\([!-/:-@\[-`{-~])", r"\1", html.unescape(text).translate(REASON_PUNCTUATION))
     text = "".join(char for char in text if unicodedata.category(char) != "Cf")
     text = MARKUP.sub("", text).replace("*", "").replace("_", "")
     if require_content and not text.partition(";")[0].strip():
@@ -841,26 +845,30 @@ def valid_spec_reason(ids, text, subject, *, require_content=True):
     return True
 
 
-def unlinked_reason(ids, reason, subject):
-    # A pasted export can show link destinations, labels or tags as text.
-    # Keep a reason unconfirmed if any of those pieces contains a role clause.
-    formatting = []
-
+def reason_display(reason, formatting, gap):
     def keep_label(match):
         if match[2]:
             formatting.append(match[2])
-        return match[1]
+        return gap + match[1] + gap
 
     def remove_tag(match):
         if REASON_INLINE_TAG.match(match[0]):
             formatting.append(match[0])
-            return ""
+            return gap
         return match[0]
 
     visible = REASON_REFERENCE_LINK.sub(keep_label, REASON_INLINE_LINK.sub(keep_label, reason))
     visible = re.sub(r"<br\s*/?>", " ", visible, flags=re.I)
-    visible = TAG.sub(remove_tag, visible)
-    return (valid_spec_reason(ids, visible, subject)
+    return TAG.sub(remove_tag, visible)
+
+
+def unlinked_reason(ids, reason, subject):
+    # Delimited exports can display formatting literally. Check joins around
+    # formatting and the text that may be visible in a spreadsheet.
+    formatting = []
+    visible = reason_display(reason, formatting, "")
+    spaced = reason_display(reason, [], " ")
+    return (valid_spec_reason(ids, visible, subject) and valid_spec_reason(ids, spaced, subject)
             and all(valid_spec_reason(ids, piece, subject, require_content=False) for piece in formatting))
 
 
@@ -894,7 +902,7 @@ def record_spec_api(scan, src, ident, entry, header, row):
     if (scan.layout.legacy or src.stage != scan.layout.spec or not entry
             or entry["kind"] != "spec" or not getattr(src, "feature_row_allowed", True)):
         return
-    primary = id_column(header)
+    primary = id_column(header, spec=True)
     columns = [n for n, name in enumerate(header) if name in ("api", "api id") and n != primary]
     state, links = "absent", {}
     if getattr(src, "spec_source_ambiguous", False):
@@ -1220,7 +1228,9 @@ def scan_sections(scan, src, lines, body):
             if tail:
                 visible = re.sub(r"<!--.*?(?:-->|$)", "", tail)
                 scan.refer(visible, src, number, sections[-1][1] if sections else None)
-            header = None
+            # Remaining rows can still navigate through the previous header.
+            # A table interrupted by a block comment needs a new header to
+            # establish evidence again.
             feature_header = False
             continue
         container = list_indents[-1] if list_indents else 0
@@ -1261,8 +1271,6 @@ def scan_sections(scan, src, lines, body):
             inside, inline_comment = feature_comment_line(line, feature_comment)
             had_comment = had_comment or inline_comment
             feature_comment = inside and not scoped_comments
-            if carried_comment and inline_comment and not inside and indent < 4 and not is_table(line):
-                carried_comment, _ = feature_comment_line(line, True, raw_html=True)
         src.feature_row_allowed = not (((feature_ambiguous or ambiguous_evidence) and not strict_spec)
                                        or had_comment or comment_from_html or feature_code or literal_line or indent >= 4)
         subject = sections[-1][1] if sections else None
@@ -1310,7 +1318,7 @@ def scan_sections(scan, src, lines, body):
 def scan_row(scan, src, number, row, header, sections):
     subject = sections[-1][1] if sections else None
     entry = sections[-1][2] if sections else None
-    column = id_column(header)
+    column = id_column(header, spec=not scan.layout.legacy and src.stage == scan.layout.spec)
     found = scan.ids.whole(plain(row[column], 200)) if column is not None and column < len(row) else None
     scan.policy_id(src, number, found, header, row)
     claimable = found is not None
@@ -1949,7 +1957,7 @@ def scan_table_file(scan, src, text, delimiter):
     if not rows:
         return
     header = [norm(plain(cell, 60)) for cell in rows[0][1]]
-    column = id_column(header)
+    column = id_column(header, spec=not scan.layout.legacy and src.stage == scan.layout.spec)
     for number, row in rows[1:]:
         scan.feature_row(src, row, header)
         found = scan.ids.whole(plain(row[column], 200)) if column is not None and column < len(row) else None
