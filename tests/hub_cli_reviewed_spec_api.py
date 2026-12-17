@@ -395,7 +395,7 @@ REVIEWED_SPEC_API = {
             '                                         or (not literal_html and not line.strip())):\n'
             '            literal_html = None\n'
             '        spec_comment_line = False\n'
-            '        opening_comment = comment_indent is None\n'
+            '        opening_comment = comment_indent is None or indent < comment_indent\n'
             '        continued_paragraph = paragraph or quote_paragraph\n'
             '        if scoped_comments and not feature_fence and literal_html is None and not html_comment:\n'
             '            at_margin = list_indents and indent < list_indents[-1]\n'

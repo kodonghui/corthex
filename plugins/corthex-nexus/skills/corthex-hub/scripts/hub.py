@@ -1200,7 +1200,7 @@ def scan_sections(scan, src, lines, body):
                                          or (not literal_html and not line.strip())):
             literal_html = None
         spec_comment_line = False
-        opening_comment = comment_indent is None
+        opening_comment = comment_indent is None or indent < comment_indent
         continued_paragraph = paragraph or quote_paragraph
         if scoped_comments and not feature_fence and literal_html is None and not html_comment:
             at_margin = list_indents and indent < list_indents[-1]

@@ -1268,6 +1268,15 @@ class SpecApiTest(HubCase):
                     self.write_spec([("SPEC-101", "calls: API-101")], tail=note + margin +
                                     "| SPEC-109 | List text | calls: API-101 |\n")
                     self.assertNotIn("SPEC-109", self.items(self.snapshot()))
+        for opener, padding, later in (("- Specs\n", "  ", "-"), ("1.  Specs\n", "    ", "  -")):
+            with self.subTest(opener=opener):
+                self.write(self.spec, opener + "\n" + padding + "| ID | Name | API |\n" + padding +
+                           "| --- | --- | --- |\n" + padding + "| SPEC-101 | Order | calls: API-101 |\n" +
+                           padding + "<!-- unfinished\n" + later + " <!-- new block -->\n" + padding +
+                           "| SPEC-109 | List text | calls: API-101 |\n")
+                snap = self.snapshot()
+                self.assertIn("SPEC-101", self.items(snap))
+                self.assertNotIn("SPEC-109", self.items(snap))
 
     def test_unclosed_root_comment_keeps_navigation_and_leaves_roles_unconfirmed(self):
         self.write(self.spec, "  <!-- Unfinished note\n\n| ID | Name | API |\n| --- | --- | --- |\n"
