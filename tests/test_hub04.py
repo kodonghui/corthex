@@ -128,6 +128,21 @@ class CurrentSourcesTest(GitSourcesFixture):
         self.head = self.commit("updated synthetic evidence")
         self.git("update-ref", "refs/remotes/origin/main", self.head)
 
+    def test_spec_and_api_output_templates_agree_in_current_scanner(self):
+        baseline = self.snapshot()
+        for rule in ("spec-api-incomplete", "spec-api-mismatch"):
+            self.assertFalse(self.found(baseline, rule))
+        spec = output_blocks("corthex-define", "functional-spec")[0]
+        self.write(self.repo / "docs/spec/spec.md", spec)
+        self.write(self.repo / "api/openapi.yaml", output_blocks("corthex-contract", "api")[0])
+        snap = self.snapshot()
+        self.assertFalse(self.found(snap, "spec-api-incomplete"))
+        self.assertFalse(self.found(snap, "spec-api-mismatch"))
+        self.assertIn("SPEC-001", self.items(snap)["API-001"]["links"])
+        self.write(self.repo / "docs/spec/spec.md", spec.replace("calls: API-001", "none: local"))
+        snap = self.snapshot()
+        self.assertEqual([row["args"]["reason"] for row in self.found(snap, "spec-api-mismatch")], ["missing-spec"])
+
     def test_current_table_sources_and_old_approval_evidence(self):
         self.write(self.repo / "docs/integration/integration.md", "# Uncommitted text\n")
         snap = self.snapshot()

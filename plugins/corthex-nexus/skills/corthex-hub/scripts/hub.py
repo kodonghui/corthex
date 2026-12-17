@@ -20,6 +20,7 @@ import os
 import re
 import subprocess
 import sys
+import unicodedata
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -27,7 +28,7 @@ from datetime import datetime
 from pathlib import Path
 from types import SimpleNamespace
 
-VERSION = "0.10.0"
+VERSION = "0.11.0"
 SCHEMA = "corthex-hub/0.4"
 LEGACY_SCHEMA = "corthex-hub/0.2"
 PAGE_SCHEMA = "corthex-hub-page/0.3"
@@ -108,6 +109,7 @@ class StageLayout:
         self.defined_in = {kind: row[0] for row in self.stages for kind in row[3]}
         self.requirements = "02-prd" if legacy else "requirements"
         self.spec = "04-functional-spec" if legacy else "functional-spec"
+        self.api = "06-api" if legacy else "api"
         self.sitemap = "07-sitemap" if legacy else "wireframe"
         self.screen_docs = "08-screen-states" if legacy else "wireframe"
         self.qa = "12-qa" if legacy else "qa"
@@ -251,7 +253,7 @@ GITHUB = re.compile(
     r"^(?:https://(?:[^@/\s]+@)?github\.com/|ssh://git@github\.com/|git@github\.com:)"
     r"([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+?)(?:\.git)?/?$"
 )
-METHODS = {"get", "put", "post", "delete", "patch", "options", "head", "trace"}
+METHODS = {"get", "put", "post", "delete", "patch", "options", "head", "trace", "query"}
 
 # Column and property names, compared after norm(). The first title column wins.
 TITLE_NAMES = (
@@ -602,6 +604,9 @@ class Scan:
         self.policy_issues = []
         self.policy_read = False
         self.policy_figures = {}
+        self.team = False
+        self.spec_api = {}
+        self.operation_specs = {}
 
     def feature_row(self, src, row, header):
         if src.stage != self.layout.requirements or not header or not getattr(src, "feature_row_allowed", True):
@@ -782,6 +787,158 @@ def row_fields(ids, row, header, skip):
     return fields
 
 
+def exact_id(ids, text, kinds):
+    found = ids.whole(text) if isinstance(text, str) else None
+    return found[0] if found and found[1] in kinds and not found[2] else None
+
+
+def declared_ids(ids, values, kinds):
+    """Read a list of distinct whole IDs, including an empty list when allowed."""
+    parsed = {}
+    for value in values:
+        ident = exact_id(ids, value, kinds)
+        if not ident or ident in parsed:
+            return None
+        parsed[ident] = None
+    return parsed
+
+
+SPEC_API_ROLES = ("calls", "runs-in")
+UNLINKED_SPEC = ("none", "pending")
+REASON_PUNCTUATION = str.maketrans("‐‑‒–—−－﹣﹘︱︲⁃：﹕︓∶꞉˸", "------------::::::")
+REASON_GAP = re.compile(r"`+|\*+|~{2,}|(?<!\w)_+|_+(?!\w)")
+REASON_INLINE_TAG = re.compile(
+    r"</?(?:a|abbr|b|bdi|bdo|big|cite|code|data|del|dfn|em|i|ins|kbd|label|mark|q|s|samp|small|"
+    r"span|strike|strong|sub|sup|time|tt|u|var|wbr)(?=[ \t/>])|<!--", re.I)
+REASON_INLINE_LINK = re.compile(r'''\[([^\[\]\n]+)\]\(((?:[^()\n"']|"[^"\n]*"|'[^'\n]*'|\([^()\n]*\))*)\)''')
+REASON_REFERENCE_LINK = re.compile(r"\[([^\[\]\n]+)\](?:\[([^\[\]\n]*)\])?")
+INLINE_SPEC_ROLE = re.compile(
+    r"(?<![\w-])(?:(which|who|that)\s+)?(?:" + "|".join(SPEC_API_ROLES)
+    + r")(?:(\s*:\s*)|\s+(?:(?:a|an|the|this|that|our|their|its|both|into)\s+){0,2})[\[(<]*\s*(\S+)", re.I)
+
+
+def valid_spec_reason(ids, text, subject, *, require_content=True, visible_boundaries=False):
+    text = re.sub(r"\\([!-/:-@\[-`{-~])", r"\1", html.unescape(text).translate(REASON_PUNCTUATION))
+    text = "".join(char for char in text if unicodedata.category(char) != "Cf")
+    if visible_boundaries:
+        text = REASON_GAP.sub(" ", text)
+    else:
+        text = MARKUP.sub("", text).replace("*", "").replace("_", "")
+    if require_content and not text.partition(";")[0].strip():
+        return False
+    spec_ends = {end: ident for ident, kind, end in ids.find(text) if kind == "spec"}
+    for segment in re.finditer(r"[^;,.]+", text):
+        part = segment[0]
+        word, colon, _ = part.strip().lower().partition(":")
+        if colon and word.strip() in SPEC_API_ROLES + UNLINKED_SPEC:
+            return False
+        for match in INLINE_SPEC_ROLE.finditer(part):
+            if not any(kind == "api" for _, kind, _ in ids.find(match[3])):
+                continue
+            # "SPEC-201, which calls ..." describes that other SPEC.
+            end = segment.start() + match.start()
+            while end and (text[end - 1].isspace() or text[end - 1] in ",(–—-"):
+                end -= 1
+            owner = spec_ends.get(end)
+            if not (match[1] and not match[2] and owner and owner != subject):
+                return False
+    return True
+
+
+def reason_display(reason, formatting, gap):
+    def keep_label(match):
+        if match[2]:
+            formatting.append(match[2])
+        return gap + match[1] + gap
+
+    def remove_tag(match):
+        if REASON_INLINE_TAG.match(match[0]):
+            formatting.append(match[0])
+            return gap
+        return match[0]
+
+    visible = REASON_REFERENCE_LINK.sub(keep_label, REASON_INLINE_LINK.sub(keep_label, reason))
+    visible = re.sub(r"<br\s*/?>", " ", visible, flags=re.I)
+    return TAG.sub(remove_tag, visible)
+
+
+def unlinked_reason(ids, reason, subject):
+    # Delimited exports can display formatting literally. Check joins around
+    # formatting and the text that may be visible in a spreadsheet.
+    formatting = []
+    visible = reason_display(reason, formatting, "")
+    spaced = reason_display(reason, [], " ")
+    return (valid_spec_reason(ids, visible, subject)
+            and valid_spec_reason(ids, spaced, subject, visible_boundaries=True)
+            and all(valid_spec_reason(ids, piece, subject, require_content=False) for piece in formatting))
+
+
+def parse_api_cell(ids, text, flat_only=False, subject=None):
+    if flat_only and norm(text) in EMPTY:
+        return "unspecified", {}
+    role, _, reason = (part.strip() for part in text.partition(":"))
+    if role in UNLINKED_SPEC and not flat_only:
+        return (role, {}) if unlinked_reason(ids, reason, subject) else ("invalid", {})
+    clauses = text.split(";")
+    if len(clauses) == 1 and ":" not in text:
+        related = declared_ids(ids, text.split(","), ("api",))
+        return ("flat", dict.fromkeys(related, "related")) if related else ("invalid", {})
+    if flat_only:
+        return "invalid", {}
+    roles = {}
+    seen = set()
+    for clause in clauses:
+        role, _, value = (part.strip() for part in clause.partition(":"))
+        if role not in SPEC_API_ROLES or role in seen:
+            return "invalid", {}
+        targets = declared_ids(ids, value.split(","), ("api",))
+        if not targets or roles.keys() & targets.keys():
+            return "invalid", {}
+        roles.update(dict.fromkeys(targets, role))
+        seen.add(role)
+    return "known", roles
+
+
+def record_spec_api(scan, src, ident, entry, header, row):
+    if (scan.layout.legacy or src.stage != scan.layout.spec or not entry
+            or entry["kind"] != "spec" or not getattr(src, "feature_row_allowed", True)):
+        return
+    primary = id_column(header)
+    columns = [n for n, name in enumerate(header) if name in ("api", "api id") and n != primary]
+    state, links = "absent", {}
+    if getattr(src, "spec_source_ambiguous", False):
+        state = "unsupported"
+    elif len(columns) > 1 or header[primary] == "api id":
+        state = "invalid"
+    elif columns:
+        column = columns[0]
+        value = row[column] if column < len(row) else ""
+        state, links = parse_api_cell(scan.ids, value, flat_only=header[column] == "api id", subject=ident)
+    scan.spec_api.setdefault(ident, []).append((entry, state, links))
+
+
+def record_operation_specs(scan, ident, entry, meta, state):
+    spec = meta.get("spec")
+    links = {}
+    flat = isinstance(spec, list)
+    if state == "known":
+        if flat:
+            related = declared_ids(scan.ids, spec, ("spec",))
+            if "also" not in meta and related:
+                state, links = "flat", dict.fromkeys(related, "related")
+            else:
+                state = "invalid"
+        else:
+            owner = exact_id(scan.ids, spec, ("spec",))
+            also = meta.get("also", [])
+            linked = declared_ids(scan.ids, also, ("spec",)) if isinstance(also, list) else None
+            if not owner or linked is None or owner in linked:
+                state = "invalid"
+            else:
+                links = {owner: "calls", **dict.fromkeys(linked, "runs-in")}
+    scan.operation_specs.setdefault(ident, []).append((entry, state, links, flat))
+
+
 def policy_fences(scan, src, lines):
     """Mask fenced content in a policy source; Mermaid IDs are figure references, not links."""
     fence = None
@@ -867,10 +1024,10 @@ def scan_item_file(scan, src, lines, meta, body, subject):
     scan.claim(ident, kind, src, 1, fields)
 
 
-def feature_comment_line(line, inside):
+def feature_comment_line(line, inside, *, raw_html=False):
     """Track real comments while leaving Markdown inline code examples literal."""
     runs = []
-    for match in re.finditer(r"`+", line):
+    for match in (() if raw_html else re.finditer(r"`+", line)):
         if len(runs) >= 10000:
             # If an opener might have been missed, keep later rows ambiguous.
             return inside or "<!--" in line, True
@@ -921,44 +1078,218 @@ def feature_comment_line(line, inside):
     return inside, had_comment
 
 
+MARKDOWN_LIST = re.compile(r"([-+*]|[0-9]{1,9}[.)])([ \t]+|$)")
+MARKDOWN_BREAK = re.compile(r"(?:\*[ \t]*){3,}|(?:-[ \t]*){3,}|(?:_[ \t]*){3,}")
+MARKDOWN_FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
+MARKDOWN_LIST_FENCE = re.compile(r"^ {0,3}(?:[-+*]|[0-9]{1,9}[.)])[ \t]+(?:`{3,}|~{3,})")
+HTML_BLOCK_TAGS = (
+    "address article aside base basefont blockquote body caption center col colgroup dd details dialog dir div dl dt "
+    "fieldset figcaption figure footer form frame frameset h1 h2 h3 h4 h5 h6 head header hr html iframe legend li "
+    "link main menu menuitem nav noframes ol optgroup option p param search section summary "
+    "table tbody td tfoot th thead title tr track ul"
+)
+MARKDOWN_BLOCK_START = re.compile(
+    r"(?:#{1,6}(?:[ \t]|$)|>|<!--|<!\[CDATA\[|<!(?-i:[A-Z])|<\?|</?(?:"
+    + "|".join(HTML_BLOCK_TAGS.split()) + r")(?=[ \t/>]|$))",
+    re.I,
+)
+MARKDOWN_LITERAL_HTML = re.compile(r"<(script|style|pre|textarea)(?=[ \t>]|$)", re.I)
+MARKDOWN_LITERAL_CLOSE = re.compile(r"</(?:script|style|pre|textarea)[ \t]*>", re.I)
+MARKDOWN_BLOCK_HTML = re.compile(r"</?(?:" + "|".join(HTML_BLOCK_TAGS.split()) + r")(?=[ \t/>]|$)", re.I)
+MARKDOWN_STANDALONE_HTML = re.compile(
+    r"</[A-Za-z][A-Za-z0-9-]*[ \t]*>|<[A-Za-z][A-Za-z0-9-]*"
+    r"(?:[ \t]+[A-Za-z_:][\w.:-]*(?:[ \t]*=[ \t]*(?:[^ \t\"'=<>`]+|\"[^\"]*\"|'[^']*'))?)*[ \t]*/?>"
+)
+MARKDOWN_QUOTE = re.compile(r"^ {0,3}(?:(?:[-+*]|[0-9]{1,9}[.)])[ \t]+)*(?:>[ \t]?)+")
+
+
+def markdown_fence(text):
+    marker = MARKDOWN_FENCE.match(text)
+    return marker if marker and (marker[1][0] != "`" or "`" not in marker[2]) else None
+
+
+def markdown_container_text(line, indent, container):
+    """The text at a supported Markdown block start, inside or outside a list."""
+    text = line.lstrip(" \t")
+    if indent < container:
+        marker = MARKDOWN_LIST.match(text)
+        if marker:
+            start = len(line) - len(text) + marker.end()
+            if len(line[:start].expandtabs(4)) == container:
+                return line[start:]
+        return ""
+    return text if indent - container < 4 else ""
+
+
+def markdown_paragraph(text, in_table=False):
+    return bool(text and not (MARKDOWN_LIST.match(text) or MARKDOWN_BREAK.fullmatch(text)
+                              or MARKDOWN_BLOCK_START.match(text) or markdown_fence(text)
+                              or MARKDOWN_LITERAL_HTML.match(text)
+                              or in_table))
+
+
+def markdown_block_comment(line, indent, list_indents, comment_indent, paragraph, in_table):
+    """Bound comments in list items by the indentation of the containing item."""
+    text = line.lstrip(" \t")
+    if not text:
+        return comment_indent is not None, comment_indent, False
+    separator = MARKDOWN_BREAK.fullmatch(text)
+    marker = None if separator else MARKDOWN_LIST.match(text)
+    prose = markdown_paragraph(text, in_table)
+    if comment_indent is None and paragraph and prose and list_indents and indent < list_indents[-1]:
+        # An ordinary line can continue the current list item's paragraph at the margin.
+        return False, None, True
+    while list_indents and indent < list_indents[-1]:
+        list_indents.pop()
+    if comment_indent is not None and indent >= comment_indent:
+        return True, None if "-->" in text else comment_indent, False
+    container = list_indents[-1] if list_indents else 0
+    if indent - container >= 4:
+        return False, None, paragraph and prose
+    if marker:
+        start = len(line) - len(text) + marker.end()
+        column = len(line[:start].expandtabs(4))
+        after_marker = indent + len(marker[1])
+        text = line[start:]
+        container = column if text and 0 < column - after_marker <= 4 else after_marker + 1
+        list_indents.append(container)
+        prose = markdown_paragraph(text, in_table)
+        if text and column > container:
+            return False, None, False  # Indented code inside the list item.
+    if text.startswith("<!--"):
+        return True, None if "-->" in text else container, False
+    return False, None, prose
+
+
 def scan_sections(scan, src, lines, body):
     """Headings and table rows that start with an ID define items; the rest links."""
     sections = []
     header = None
+    header_indent = 0
     in_fence = False
     feature_comment = False
     feature_fence = None
+    feature_fence_indent = 0
     feature_header = False
-    # Nested/indented fences need container parsing that this scanner lacks.
-    # Refuse feature assignments from that file rather than trusting code rows.
+    table_interrupted = False
+    list_indents = []
+    comment_indent = None
+    paragraph = False
+    quote_paragraph = False
+    unclear_table = False
+    carried_comment = False
+    literal_html = None
+    html_indent = 0
+    html_comment = False
+    strict_spec = not scan.layout.legacy and src.stage == scan.layout.spec
+    scoped_comments = strict_spec
+    ambiguous_evidence = False
     feature_ambiguous = src.stage == scan.layout.requirements and any(
-        (FENCE.match(line) and not re.match(r"^ {0,3}(?:`{3,}|~{3,})", line))
-        or re.match(r"^ {0,3}(?:[-+*]|[0-9]{1,9}[.)])[ \t]+(?:`{3,}|~{3,})", line)
-        for line in lines
+        (FENCE.match(line) and not MARKDOWN_FENCE.match(line)) or MARKDOWN_LIST_FENCE.match(line) for line in lines
     )
+    last_comment_end = max((n for n, line in enumerate(lines, 1) if "-->" in line), default=0) if strict_spec else 0
     for number, line in enumerate(lines, 1):
         # Feature status must not come from a commented-out Markdown table.
         # A row with an inline comment is left unassigned, so its warning stays.
-        had_comment = feature_comment
+        leading = line[:len(line) - len(line.lstrip(" \t"))]
+        indent = len(leading.expandtabs(4))
+        if feature_fence and line.strip() and indent < feature_fence_indent:
+            feature_fence = None
+            in_fence = False
+        if literal_html is not None and ((line.strip() and indent < html_indent)
+                                         or (not literal_html and not line.strip())):
+            literal_html = None
+        spec_comment_line = False
+        opening_comment = comment_indent is None or indent < comment_indent
+        continued_paragraph = paragraph or quote_paragraph
+        if scoped_comments and not feature_fence and literal_html is None and not html_comment:
+            at_margin = list_indents and indent < list_indents[-1]
+            table_line = is_table(line)
+            table_start = table_line and number < len(lines) and SEPARATOR.match(lines[number])
+            if table_start:
+                unclear_table = quote_paragraph or bool(paragraph and at_margin)
+            in_table = not unclear_table and table_line and (table_start or feature_header)
+            quote = MARKDOWN_QUOTE.match(line)
+            if quote:
+                quote_text = line[quote.end():].lstrip(" \t")
+                nested_list = MARKDOWN_LIST.match(quote_text)
+                quote_paragraph = markdown_paragraph(quote_text[nested_list.end():] if nested_list else quote_text)
+            else:
+                quote_paragraph = quote_paragraph and markdown_paragraph(line.strip(), in_table)
+            if comment_indent and indent < comment_indent and line.strip():
+                carried_comment = True
+            spec_comment_line, comment_indent, paragraph = markdown_block_comment(
+                line, indent, list_indents, comment_indent, paragraph, in_table)
+        else:
+            paragraph = False
+            quote_paragraph = False
+        container = list_indents[-1] if list_indents else 0
+        # Preserve navigation for rows after an unfinished comment. A comment
+        # can carry into the rendered document when its list item ends.
+        if strict_spec and spec_comment_line and (comment_indent != 0 or number <= last_comment_end):
+            if carried_comment and "-->" in line:
+                carried_comment, _ = feature_comment_line(line, True, raw_html=True)
+            tail = line.partition("-->")[2]
+            if tail:
+                visible = re.sub(r"<!--.*?(?:-->|$)", "", tail)
+                scan.refer(visible, src, number, sections[-1][1] if sections else None)
+            if container != header_indent or (opening_comment and MARKDOWN_LIST.match(line.lstrip(" \t"))):
+                header = None
+            table_interrupted = header is not None
+            feature_header = False
+            continue
+        if table_interrupted:
+            # Consecutive comments can interrupt evidence from a table while
+            # the next row in the same block remains useful for navigation.
+            if not (is_table(line) and container == header_indent and container <= indent < container + 4):
+                header = None
+            table_interrupted = False
+        block_text = markdown_container_text(line, indent, container) if scoped_comments else line
+        if scoped_comments and not feature_fence and not spec_comment_line and literal_html is None and not html_comment:
+            tag = MARKDOWN_LITERAL_HTML.match(block_text)
+            if tag:
+                literal_html = tag[1].lower()
+                html_indent = container
+            elif (MARKDOWN_BLOCK_HTML.match(block_text) or
+                  (not continued_paragraph and not MARKDOWN_LITERAL_CLOSE.match(block_text)
+                   and MARKDOWN_STANDALONE_HTML.fullmatch(block_text.rstrip()))):
+                literal_html = ""  # A block tag ends at a blank line or the end of its container.
+                html_indent = container
+            elif continued_paragraph and indent - container >= 4 and markdown_fence(line.lstrip(" \t")):
+                ambiguous_evidence = True
+        literal_line = literal_html is not None
+        comment_from_html = False
+        if html_comment or literal_html in ("", "pre"):
+            html_comment, comment_from_html = feature_comment_line(line, html_comment, raw_html=True)
+        if literal_html and "</" + literal_html + ">" in line.lower():
+            literal_html = None
+        src.spec_source_ambiguous = strict_spec and (ambiguous_evidence or carried_comment or unclear_table)
+        if carried_comment and literal_line and "-->" in line:
+            carried_comment, _ = feature_comment_line(line, True, raw_html=True)
+        had_comment = spec_comment_line or feature_comment
         feature_code = feature_fence is not None
-        marker = re.match(r"^ {0,3}(`{3,}|~{3,})(.*)$", line)
+        marker = markdown_fence(block_text) if not literal_line and not comment_from_html else None
         if feature_fence:
             if (marker and marker.group(1)[0] == feature_fence[0] and
                     len(marker.group(1)) >= len(feature_fence) and not marker.group(2).strip()):
                 feature_fence = None
-        elif (not feature_comment and marker and
-              (marker.group(1)[0] != "`" or "`" not in marker.group(2))):
+        elif not had_comment and marker:
             feature_fence = marker.group(1)
+            feature_fence_indent = list_indents[-1] if list_indents else 0
             feature_code = True
         else:
-            feature_comment, had_comment = feature_comment_line(line, feature_comment)
-        leading = line[:len(line) - len(line.lstrip(" \t"))]
-        src.feature_row_allowed = not (feature_ambiguous or had_comment or feature_code or
-                                       len(leading.expandtabs(4)) >= 4)
+            inside, inline_comment = feature_comment_line(line, feature_comment)
+            had_comment = had_comment or inline_comment
+            feature_comment = inside and not scoped_comments
+        src.feature_row_allowed = not (((feature_ambiguous or ambiguous_evidence) and not strict_spec)
+                                       or had_comment or comment_from_html or feature_code or literal_line or indent >= 4)
         subject = sections[-1][1] if sections else None
-        if FENCE.match(line):
-            in_fence = not in_fence
+        fence_line = feature_code if scoped_comments else FENCE.match(line)
+        if fence_line and not spec_comment_line:
+            in_fence = feature_fence is not None if scoped_comments else not in_fence
             feature_header = False
+            if strict_spec:
+                header = None
         elif not in_fence and number > body:
             heading = HEADING.match(line)
             if heading:
@@ -986,6 +1317,7 @@ def scan_sections(scan, src, lines, body):
                     continue
                 if number < len(lines) and SEPARATOR.match(lines[number]):
                     header = [norm(plain(cell, 60)) for cell in cells(line)]
+                    header_indent = container
                     feature_header = src.feature_row_allowed
                     continue
                 src.feature_row_allowed = src.feature_row_allowed and feature_header
@@ -1022,13 +1354,193 @@ def scan_row(scan, src, number, row, header, sections):
         scan.feature_row(src, row, header)
         entry = scan.claim(ident, kind, src, number, row_fields(scan.ids, row, header, column))
         scan.policy_row(entry, row, header)
+        record_spec_api(scan, src, ident, entry, header, row)
     others = " | ".join(cell for index, cell in enumerate(row) if index != column)
     scan.refer(others, src, number, ident)
 
 
-def scan_yaml(scan, src, text):
+def is_operation_path(path):
+    return (len(path) == 3 and path[0] == "paths" and path[1].startswith("/")
+            and path[2] in METHODS)
+
+
+YAML_TOKEN = re.compile(r'''"(?:[^"\\]|\\.)*"|'(?:[^']|'')*'|[^\s'"\[\]{},]+|[,\[\]{}]''')
+YAML_BLOCK = re.compile(r"^(?:(?:[&!]\S+)[ \t]+){0,2}[|>](?:[+-][1-9]?|[1-9][+-]?)?$")
+OPERATION_FIELDS = {"id", "spec", "also", "status"}
+
+
+def yaml_parts(text):
+    """Split a bounded flow list or map outside quoted text and nested collections."""
+    parts = []
+    stack = []
+    start = end = 0
+    for token in YAML_TOKEN.finditer(text):
+        if text[end:token.start()].strip():
+            raise ValueError("unreadable YAML token")
+        value = token.group()
+        end = token.end()
+        if value in ("[", "{"):
+            stack.append("]" if value == "[" else "}")
+        elif value in ("]", "}"):
+            if not stack or stack.pop() != value:
+                raise ValueError("unbalanced YAML collection")
+        elif value == "," and not stack:
+            parts.append(text[start:token.start()].strip())
+            start = end
+    if stack or text[end:].strip():
+        raise ValueError("incomplete YAML collection")
+    tail = text[start:].strip()
+    return parts + [tail] if tail else parts
+
+
+def yaml_no_comment(text):
+    # A hash in a quoted scalar or in an ID suffix is not a comment.
+    for token in YAML_TOKEN.finditer(text):
+        if token.group().startswith("#") and (token.start() == 0 or text[token.start() - 1].isspace()):
+            return text[:token.start()].rstrip()
+    return text
+
+
+def yaml_contract_value(text):
+    text = text.strip()
+    if text.startswith("[") and text.endswith("]"):
+        return [yaml_contract_scalar(part) for part in yaml_parts(text[1:-1])]
+    return yaml_contract_scalar(text)
+
+
+def yaml_contract_scalar(text):
+    if text.startswith('"'):
+        value = json.loads(text)
+        if type(value) is str:
+            return value
+    elif text.startswith("'") and re.fullmatch(r"'(?:[^']|'')*'", text):
+        return text[1:-1].replace("''", "'")
+    elif not text.startswith(("'", '"', "&", "*", "!", "|", ">", "{", "[")):
+        if text in ("null", "Null", "NULL", "~", ""):
+            return None
+        return text
+    raise ValueError("unsupported YAML scalar")
+
+
+def yaml_operation_metadata(lines):
+    """Read direct x-corthex fields from the same block mapping as the operation.
+
+    This is a subset of OpenAPI YAML. Unsupported structures carry no role evidence.
+    """
+    keys = []
+    paths = set()
+    duplicate = set()
+    markers = {}
+    fields = {}
+    unsupported = set()
+    for number, line, level, dash, key, _, raw in lines:
+        if dash:
+            if keys and keys[-1][0] <= level - 2:
+                path = tuple(name for _, name, _ in keys)
+                value = fields.get(path)
+                item = YAML_ITEM.match(line)
+                if value is not None and item:
+                    value[2].append(yaml_no_comment(item.group(2)))
+            continue
+        if key is None:
+            if len(keys) >= 4 and level > keys[3][0]:
+                path = tuple(name for _, name, _ in keys)
+                if (path in fields and level > keys[-1][0]) or line.lstrip().startswith(("? ", ": ")):
+                    # A folded or explicitly keyed value can change a direct
+                    # field's meaning. It remains visible to navigation.
+                    unsupported.add(path[:4])
+            continue
+        while keys and keys[-1][0] >= level:
+            keys.pop()
+        path = tuple(name for _, name, _ in keys) + (key,)
+        has_children = not any(raw_parent for _, _, raw_parent in keys)
+        keys.append((level, key, yaml_no_comment(raw)))
+        if not has_children or path[0] != "paths" or len(path) > 5:
+            continue
+        if path in paths:
+            duplicate.add(path)
+        paths.add(path)
+        if len(path) < 4 or not is_operation_path(path[:3]) or path[3] != "x-corthex":
+            continue
+        if len(path) == 4:
+            markers[path] = (number, yaml_no_comment(raw))
+        elif key in OPERATION_FIELDS or key == "<<":
+            fields.setdefault(path, [number, yaml_no_comment(raw), []])
+
+    result = {}
+    for path, (marker_line, raw) in markers.items():
+        state = "invalid" if any(path[:n] in duplicate for n in range(1, 5)) else "known"
+        if path in unsupported:
+            state = "unsupported"
+        meta = {}
+        number = marker_line
+        if raw:
+            if not raw.startswith("{") or not raw.endswith("}"):
+                continue
+            pairs = {}
+            try:
+                for part in yaml_parts(raw[1:-1]):
+                    key, sep, value = part.partition(":")
+                    key = yaml_contract_scalar(key.strip())
+                    if not sep or key in pairs:
+                        state = "invalid"
+                    pairs.setdefault(key, value.strip())
+            except ValueError:
+                continue
+            columns = {key: (number, value, []) for key, value in pairs.items()}
+        else:
+            columns = {key: fields[path + (key,)] for key in OPERATION_FIELDS | {"<<"}
+                       if path + (key,) in fields}
+            if any(path + (key,) in duplicate for key in columns):
+                state = "invalid"
+        if "<<" in columns:
+            state = "unsupported"
+        for key in ("id", *sorted(OPERATION_FIELDS - {"id"})):
+            if key not in columns:
+                continue
+            field_line, value, items = columns[key]
+            if key == "id":
+                number = field_line
+            try:
+                meta[key] = ([yaml_contract_scalar(item) for item in items]
+                             if items and not value else yaml_contract_value(value))
+                if items and value:
+                    state = "invalid"
+            except ValueError:
+                state = "unsupported"
+        result[number] = (path[:3], meta, state)
+    return result
+
+
+def single_yaml_document(lines):
+    started = ended = False
+    directive = False
+    for line in lines:
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        if ended or re.match(r"^ *\t", line):
+            return False
+        if not started and re.fullmatch(r"%YAML[ \t]+1\.[12][ \t]*(?:#.*)?", line):
+            if directive:
+                return False
+            directive = True
+            continue
+        start = re.fullmatch(r"---[ \t]*(?:#.*)?", line)
+        if (start and started) or (directive and not start):
+            return False
+        directive = False
+        ended = re.fullmatch(r"\.\.\.[ \t]*(?:#.*)?", line) is not None
+        started = True
+    return not directive
+
+
+def scan_yaml(scan, src, text, role_evidence=True):
     """Mappings with an `id:` key define items; the rest of the mapping links from them."""
     lines = []
+    contract_source = not scan.layout.legacy and src.stage == scan.layout.api
+    read_contract = role_evidence and contract_source
+    document_lines = []
+    block = None
     for number, line in enumerate(text.splitlines(), 1):
         stripped = line.strip()
         if not stripped or stripped.startswith("#"):
@@ -1036,17 +1548,28 @@ def scan_yaml(scan, src, text):
         match = YAML_KEY.match(line)
         item = YAML_ITEM.match(line)
         indent = len(line) - len(line.lstrip(" "))
+        if block is not None and indent > block:
+            lines.append((number, line, indent, False, None, "", ""))
+            continue
+        document_lines.append(line)
+        block = None
         dash = bool(match and match.group(2)) or (item is not None and not match)
         level = indent + (len(match.group(2)) if match and match.group(2) else 2 if dash else 0)
         key = match.group(3).strip().strip("\"'") if match else None
-        value = yaml_value(match.group(4) or "") if match else ""
-        lines.append((number, line, level, dash, key, value))
+        raw = (match.group(4) or "") if match else ""
+        value = yaml_value(raw)
+        if contract_source and YAML_BLOCK.fullmatch(yaml_no_comment(raw).strip()):
+            block = level
+        elif contract_source and key is None and item and YAML_BLOCK.fullmatch(yaml_no_comment(item.group(2)).strip()):
+            block = indent
+        lines.append((number, line, level, dash, key, value, raw))
+    markers = yaml_operation_metadata(lines) if read_contract and single_yaml_document(document_lines) else {}
     # The keys of a mapping may come in any order, so first find each mapping's
     # ID and fields: [level, enclosing mapping, ID, line of the ID, fields].
     maps = []
     owners = []
     open_maps = []
-    for number, line, level, dash, key, value in lines:
+    for number, line, level, dash, key, value, raw in lines:
         while open_maps and (level < maps[open_maps[-1]][0] or (level == maps[open_maps[-1]][0] and dash)):
             open_maps.pop()
         if key is not None and not (open_maps and maps[open_maps[-1]][0] == level):
@@ -1072,12 +1595,28 @@ def scan_yaml(scan, src, text):
     for _, outer, found, _, _ in maps:
         subjects.append(found[0] if found else subjects[outer] if outer is not None else None)
     keys = []
-    for (number, line, level, dash, key, value), owner in zip(lines, owners):
+    for (number, line, level, dash, key, value, raw), owner in zip(lines, owners):
         if key is not None:
             while keys and keys[-1][0] >= level:
                 keys.pop()
             keys.append((level, key))
             _, outer, found, id_line, fields = maps[owner]
+            if number in markers:
+                path, meta, state = markers[number]
+                ident = exact_id(scan.ids, meta.get("id"), ("api",))
+                if ident and (key != "id" or not id_line or id_line == number):
+                    operation_fields = dict(fields) if id_line == number else {}
+                    operation_fields["title"] = api_title(list(enumerate(path)))
+                    if "status" in meta:
+                        operation_fields["status"] = field_value("status", meta["status"])
+                    parent = subjects[outer] if key == "id" and outer is not None else None
+                    entry = scan.claim(ident, "api", src, number, operation_fields, parent)
+                    if entry:
+                        record_operation_specs(scan, ident, entry, meta, state)
+                    scan.mention(ident, src, number)
+                    if id_line != number:
+                        scan.refer(yaml_no_comment(raw), src, number, ident)
+                    continue
             if id_line == number:
                 ident, kind, _ = found
                 fields = dict(fields)
@@ -1114,10 +1653,23 @@ def api_title(keys):
 
 
 def scan_json(scan, src, text):
+    read_contract = not scan.layout.legacy and src.stage == scan.layout.api
+    state = "known"
+
+    def navigation_object(pairs):
+        nonlocal state
+        try:
+            return unique_object(pairs)
+        except ValueError:
+            # The old reader keeps the last value for navigation. A duplicate
+            # anywhere in the document makes the contract evidence ambiguous.
+            state = "unsupported"
+            return dict(pairs)
+
     try:
-        data = json.loads(text)
-    except ValueError:
-        scan_yaml(scan, src, text)
+        data = json.loads(text, object_pairs_hook=navigation_object if read_contract else None)
+    except (ValueError, RecursionError):
+        scan_yaml(scan, src, text, role_evidence=False)
         return
     first_line = {}
     id_lines = {}
@@ -1141,6 +1693,7 @@ def scan_json(scan, src, text):
         if isinstance(node, dict):
             found = scan.ids.whole(node["id"]) if isinstance(node.get("id"), str) else None
             marker = node.get("x-corthex")
+            operation = read_contract and is_operation_path(path)
             from_marker = False
             if found is None and isinstance(marker, dict) and isinstance(marker.get("id"), str):
                 found = scan.ids.whole(marker["id"])
@@ -1156,7 +1709,17 @@ def scan_json(scan, src, text):
                     if field and field != "title" and isinstance(value, str):
                         fields[field] = field_value(field, value)
                 number = definition_line(ident)
-                scan.claim(ident, kind, src, number, fields, subject)
+                contract = None
+                if read_contract and kind == "api" and not found[2]:
+                    if operation and from_marker:
+                        contract = marker
+                    elif not from_marker and path[-1:] == ["x-corthex"] and is_operation_path(path[:-1]):
+                        contract = node
+                if contract is not None:
+                    fields["status"] = field_value("status", contract.get("status"))
+                entry = scan.claim(ident, kind, src, number, fields, subject)
+                if contract is not None and entry:
+                    record_operation_specs(scan, ident, entry, contract, state)
                 scan.mention(ident, src, number)
                 subject = ident
             for key, value in node.items():
@@ -1166,8 +1729,8 @@ def scan_json(scan, src, text):
                     value = {k: v for k, v in value.items() if k != "id"}
                 walk(value, subject, path + [str(key)])
         elif isinstance(node, list):
-            for value in node:
-                walk(value, subject, path)
+            for index, value in enumerate(node):
+                walk(value, subject, path + [str(index)] if read_contract else path)
         elif isinstance(node, str):
             for ident, _, _ in scan.ids.find(node):
                 scan.mention(ident, src, line_of(ident))
@@ -1419,6 +1982,7 @@ def scan_table_file(scan, src, text, delimiter):
         scan.mention(ident, src, number)
         entry = scan.claim(ident, kind, src, number, row_fields(scan.ids, row, header, column))
         scan.policy_row(entry, row, header)
+        record_spec_api(scan, src, ident, entry, header, row)
         scan.refer(" | ".join(c for i, c in enumerate(row) if i != column), src, number, ident)
 
 
@@ -2045,17 +2609,120 @@ def is_inactive(item):
     return any(word in REMOVED or word in DEFERRED for word in norm(item.get("status", "")).split())
 
 
+CONFIRMED_SPEC_API = {"known", "flat", "none"}
+
+
+def stage_read(stage):
+    return stage.get("read") and stage.get("files", 0) > stage.get("skipped", {}).get("unreadable", 0)
+
+
+def unique_declarations(declarations, active, duplicates):
+    for ident, entries in declarations.items():
+        strong = [entry for entry in entries if entry[0]["strong"]]
+        if ident in active and ident not in duplicates and len(strong) == 1:
+            yield ident, strong[0]
+
+
+def spec_api_checks(scan, items, stages, duplicates):
+    """Compare declarations, independently of navigation links and output limits."""
+    if scan.layout.legacy:
+        return []
+    spec_stage, api_stage = scan.layout.spec, scan.layout.api
+    active = {ident for ident, item in items.items() if not is_inactive(item)}
+    specs = dict(unique_declarations(scan.spec_api, active, duplicates))
+    operations = dict(unique_declarations(scan.operation_specs, active, duplicates))
+    checks = []
+    info = {}
+
+    def note(stage, reason, ident, level="info"):
+        if level == "info":
+            info.setdefault((stage, reason), set()).add(ident)
+        else:
+            message = "%s has incomplete SPEC/API evidence (%s)" % (ident, reason)
+            checks.append(check("spec-api-incomplete", level, message, [ident], stage,
+                                {"id": ident, "reason": reason}))
+
+    for ident, (_, state, _) in specs.items():
+        if state == "invalid":
+            note(spec_stage, state, ident, "warn")
+        elif state in ("pending", "flat", "unsupported"):
+            note(spec_stage, "untyped" if state == "flat" else state, ident)
+    for ident, (_, state, links, flat) in operations.items():
+        if state == "invalid":
+            note(api_stage, state, ident, "warn")
+        elif state == "unsupported":
+            note(api_stage, state, ident)
+        if scan.team and flat and state != "unsupported":
+            note(api_stage, "owner-required", ident, "warn")
+        elif state == "flat":
+            note(api_stage, "untyped", ident)
+        for target, role in links.items():
+            if role == "calls" and target in items and target not in active and target not in duplicates:
+                note(api_stage, "inactive-owner", ident, "warn")
+
+    left = {(ident, target): role for ident, (_, state, links) in specs.items()
+            if state in CONFIRMED_SPEC_API for target, role in links.items()}
+    right = {(target, ident): role for ident, (_, state, links, _) in operations.items()
+             if state in CONFIRMED_SPEC_API for target, role in links.items()}
+    for (stage, other) in ((spec_stage, operations), (api_stage, specs)):
+        if not stage_read(stages[stage]) and any(record[1] in CONFIRMED_SPEC_API for record in other.values()):
+            checks.append(check("spec-api-incomplete", "info", stage + ": source unread", stage=stage,
+                                args={"stage": stage, "reason": "source-unread"}))
+
+    for spec, operation in sorted(left.keys() | right.keys(), key=lambda pair: tuple(map(id_key, pair))):
+        if spec not in active or operation not in active or spec in duplicates or operation in duplicates:
+            continue
+        spec_record, operation_record = specs.get(spec), operations.get(operation)
+        if spec_record is None:
+            note(spec_stage, "unsupported", spec)
+        elif spec_record[1] == "absent":
+            note(spec_stage, "no-api-column", spec)
+        elif spec_record[1] == "unspecified":
+            note(spec_stage, "untyped", spec)
+        if operation_record is None:
+            note(api_stage, "unsupported", operation)
+        if (spec_record is None or operation_record is None or spec_record[1] not in CONFIRMED_SPEC_API
+                or operation_record[1] not in CONFIRMED_SPEC_API):
+            continue
+        declared = left.get((spec, operation), "missing")
+        contracted = right.get((spec, operation), "missing")
+        if declared == contracted:
+            continue
+        if declared == "missing":
+            reason = "missing-spec"
+        elif contracted == "missing":
+            reason = "missing-api"
+        elif "related" in (declared, contracted):
+            continue
+        else:
+            reason = "role"
+        args = {"spec": spec, "operation": operation, "left": declared, "right": contracted, "reason": reason}
+        message = "{spec} / {operation}: SPEC declares {left}, contract declares {right} ({reason})".format(**args)
+        checks.append(check("spec-api-mismatch", "warn", message, [spec, operation], api_stage, args))
+
+    for (stage, reason), values in sorted(info.items()):
+        ids = sorted(values, key=id_key)
+        args = {"stage": stage, "reason": reason, "count": len(ids), "ids": ids[:20]}
+        message = "%s: %s (%d): %s" % (stage, reason, len(ids), ", ".join(ids[:20]))
+        checks.append(check("spec-api-incomplete", "info", message, ids, stage, args))
+    return checks
+
+
 def item_checks(scan, items, stages):
     """Checks that need the whole project: duplicates, unknown IDs and missing links."""
     found = []
     scanned = {key for key, stage in stages.items() if stage.get("read") and stage.get("files")}
     kinds_with_items = {item["kind"] for item in items.values()}
+    duplicates = set()
     for ident, defs in sorted(scan.defs.items(), key=lambda pair: id_key(pair[0])):
         places = []
         for entry in defs:
             if entry["strong"] and entry["where"] not in places:
                 places.append(entry["where"])
-        if len(places) > 1:
+        # Distinct OpenAPI operations can share a line in compact JSON.
+        operations = scan.operation_specs.get(ident, ())
+        if len(places) > 1 or sum(record[0]["strong"] for record in operations) > 1:
+            duplicates.add(ident)
             found.append(check("duplicate-id", "error", "%s is defined more than once: %s" % (ident, ", ".join(places[:MAX_PLACES])), [ident], defs[0]["stage"], {"id": ident, "places": places[:MAX_PLACES]}))
     for ident in sorted(scan.mentions, key=id_key):
         kind = scan.ids.kind(ident)
@@ -2081,6 +2748,7 @@ def item_checks(scan, items, stages):
             found.append(check("missing-upstream", "warn", "%s links no %s" % (ident, names), [ident], item["stage"], {"id": ident, "kinds": list(UPSTREAM[kind])}))
     found.extend(requirement_checks(scan, items, near, scanned))
     found.extend(policy_checks(scan, items))
+    found.extend(spec_api_checks(scan, items, stages, duplicates))
     found.extend(format_checks(scan, items))
     screen_source = stages[scan.layout.screen_docs] if scan.layout.legacy else stages["wireframe"].get("screen_source", {})
     if screen_source.get("read") and screen_source.get("files"):
@@ -2311,6 +2979,7 @@ def make_snapshot(project, status=None, now=None, home=None, schema=None, *, off
     brief_ids = (IdFormat(configured, include_policy=include_policy, include_brief=True)
                  if not layout.legacy and not brief_configured else None)
     scan = Scan(ids, layout)
+    scan.team = settings.get("team") is True
     cycle = settings.get("cycle")
     scan.feature_cycle = cycle == "feature"
     scan.feature_parts_declared = settings.get("parts") is not None

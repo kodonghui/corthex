@@ -398,6 +398,20 @@ class ContractFirstTest(unittest.TestCase):
         block = text[text.index("```yaml", text.index("## Output template")):]
         return block[:block.index("\n```\n")].splitlines()
 
+    def test_api_templates_declare_ownership_and_kind(self):
+        api = self.reference("api")
+        template = section(api, "## Output template")
+        markers = re.findall(r"(?m)^ {8}spec: (SPEC-\d+)\n {8}also: \[\]\n {8}kind: (\w+)$", template)
+        self.assertEqual(markers, [("SPEC-001", "create"), ("SPEC-002", "create")])
+        checks = section(api, "## Checks")
+        self.assertIn("`team: true` requires exactly one owning SPEC", checks)
+        self.assertIn("in both directions", checks)
+        self.assertIn("even if integration is skipped", section(api, "## Steps"))
+        project = read_text(SKILLS / "corthex" / "references" / "project.md")
+        stages = section(project, "### Team stages")
+        self.assertIn("With no readable export, report the stage as unchecked", stages)
+        self.assertIn("refresh its read-only text copy", stages)
+
     def test_the_api_template_accounts_for_each_response(self):
         lines = self.template()
         listed = yaml_children(lines, "responses")
@@ -1024,7 +1038,7 @@ class DefaultHumanViewTest(unittest.TestCase):
         wbs = section(self.reference("wbs"), "## Output template")
         for template, columns in (
             (spec, ["ID", "Behaviour", "From", "Preconditions", "Main behaviour", "Data",
-                    "Exceptions", "Acceptance criteria", "Status"]),
+                    "API", "Exceptions", "Acceptance criteria", "Status"]),
             (wbs, ["ID", "Task", "From", "Touches", "Owns", "Depends on", "Wave", "Owner",
                    "Estimate", "Done when"]),
         ):
@@ -1033,6 +1047,7 @@ class DefaultHumanViewTest(unittest.TestCase):
                 self.assertEqual([cell.strip() for cell in header.strip("|").split("|")], columns)
                 for row in table(template):
                     self.assertEqual(len(row), len(columns))
+        self.assertEqual(table(spec)[0][6], "calls: API-001")
         rows = {row[0]: row for row in table(wbs)}
         pack, close_pack, task, close_wave = (rows[ident] for ident in
                                              ("TASK-001", "TASK-002", "TASK-003", "TASK-004"))

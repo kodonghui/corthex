@@ -3,7 +3,7 @@
 | Slot | This stage |
 | --- | --- |
 | Inputs | Requirements (REQ), policies (POL) and user flows (FL), service flows (or their recorded skip), and wireframe/screen specification drafts (SCR); the glossary (TERM) for names |
-| Outputs | `spec.md`, by default `docs/spec/spec.md`: draft: one SPEC row per behaviour, with SCR links where it reaches a screen, with its REQ, FL and applicable POL links in `From`, preconditions, main behaviour, the data it touches in `Data`, exceptions and acceptance criteria |
+| Outputs | `spec.md`, by default `docs/spec/spec.md`: draft: one SPEC row per behaviour, with SCR links where it reaches a screen, with its REQ, FL and applicable POL links in `From`, preconditions, main behaviour, entity CRUD in `Data`, operation links in `API`, exceptions and acceptance criteria |
 | Human view | On a project on NEXUS, by default NEXUS's list of the SPEC rows; otherwise by default a Notion database with one row per SPEC, as set in `human`. See [notion-database.md](notion-database.md) |
 | Sync | In Notion, create the inline database first, keep each SPEC and its case details in one row, and keep only the review outline below the database. When the shared database is the truth, refresh the read-only repository copy at each checkpoint and before a later stage reads it, and note the refresh time |
 | Human checkpoints | Behaviour and acceptance criteria are reviewed here; integration approves the completed case tables. A later change to an approved behaviour or acceptance criterion needs a decision of its own, from the user or, for a row that a delegate froze, from whoever the `corthex` skill's stage contract names |
@@ -16,7 +16,7 @@
 3. Write acceptance criteria as Given, When, Then: the checkable results of the applicable policies. Name a policy in `From` when it governs the behaviour. A policy gap found here becomes an `open` POL in the policy definition, not an invented rule in the SPEC.
 4. Report behaviour that no requirement asks for; it is either a missing requirement or scope creep.
 5. For a behaviour that calls an AI model, write its AI call entry (see AI calls below).
-6. In `Data`, name each glossary entity the behaviour touches with what it does to it: C create, R read, U update, D delete, such as `order: C; cart: R, D`. A state change, such as approve, cancel or retry, is a behaviour of its own and writes the state it moves to, such as `order: U (paid)`.
+6. In `Data`, name each glossary entity the behaviour touches with what it does to it: C create, R read, U update, D delete, such as `order: C; cart: R, D`. A state change, such as approve, cancel or retry, is a behaviour of its own and writes the state it moves to, such as `order: U (paid)`. Write `API` on one line with semicolons between roles and commas between IDs. Use `calls: API-001` for the owning caller and `runs-in: API-002` for work inside the same request. Use `none: <reason>` for work with no operation. If the behaviour delegates a shared call entirely to an owning SPEC, name that SPEC in the reason and verify the consumer in the final cases. Before IDs exist, use `pending: <behaviour>`. Reconcile the field with the API contract before its checkpoint. Keep response IDs in the final cases.
 7. Split a row whose name says manage, edit or handle into one row per operation when the operations differ in rules, roles or tests; keep one row when they share all three. Split by those differences, not by the CRUD letters alone.
 
 ## Kinds of cases
@@ -44,6 +44,7 @@ The API, integration and QA stages use the same kinds, so that every case writte
 - Each row has acceptance criteria and its exceptions, and its exceptions cover each kind of case that applies to it.
 - Each applicable policy is linked in `From`, its acceptance criteria check the rule's result, and every policy gap is recorded as an `open` POL with an owner and decide-by date. Do not treat an open or removed policy as approved.
 - Names match the glossary.
+- Check `API` in both directions against the operation's `spec` and `also`. Track other consuming screens in their cases. At API review, compare each entity's CRUD with the kinds of the operations the behaviour owns. Explain each difference in one line below the table. Resolve missing operations before approval.
 - Every behaviour that calls an AI model has an AI call entry.
 - Read the `Data` column entity by entity, as a CRUD matrix: each entity has a creating behaviour or a recorded source of its rows, and a reading behaviour or a recorded reader or use (such as an audit duty). Record sources and readers or uses outside the behaviours, and reasons when nothing updates or deletes an entity (such as append-only records or a deletion rule left out of the release), once below the table by entity. When several behaviours create an entity, check for the same behaviour written twice; keep distinct creators when their rules, roles or tests differ, as in step 7.
 
@@ -73,10 +74,11 @@ In the original functional spec source, add the table below for each applicable 
 ## Output template
 
 ```markdown
-| ID | Behaviour | From | Preconditions | Main behaviour | Data | Exceptions | Acceptance criteria | Status |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| SPEC-001 | Place order | REQ-001, FL-001 | Signed in, cart not empty | Creates the order and sends a confirmation | order: C; cart: R, D | Payment fails → cancel and explain (REQ-002) | Given a full cart, when the customer confirms, then an order exists and a confirmation is sent within one minute | active |
+| ID | Behaviour | From | Preconditions | Main behaviour | Data | API | Exceptions | Acceptance criteria | Status |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| SPEC-001 | Place order | REQ-001, FL-001 | Signed in, cart not empty | Creates the order and sends a confirmation | order: C; cart: R, D | calls: API-001 | Payment fails → cancel and explain (REQ-002) | Given a full cart, when the customer confirms, then an order exists and a confirmation is sent within one minute | active |
 
+Cart effects (SPEC-001, cart R/D, API-001 create) — The create operation reads the cart and clears it only after the order succeeds.
 ```
 
 Append this second block at integration, not when drafting the functional spec:

@@ -98,6 +98,77 @@ class ApiPagesTest(unittest.TestCase):
         self.assertIn(message, result.stderr)
         self.assertEqual(result.stdout, '')
 
+    def test_existing_spec_lists_keep_their_values_and_team_drafts_still_generate(self):
+        document = fixture()
+        post = document['paths']['/reports']['post']
+        post['description'] = 'Open: choose the owning behaviour'
+        post['x-corthex']['spec'] = ['SPEC-002', 'SPEC-002', ' older name ']
+        document['paths']['/reports/{jobId}']['get']['x-corthex']['spec'] = 'SPEC-001'
+        catalog = document['components']['x-corthex']['errors']
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / 'project.json'
+            enum = Path(temporary) / 'errors.json'
+            enum.write_text(json.dumps([{'code': code, 'status': entry['status'], 'message': entry['message']}
+                                        for code, entry in catalog.items()]), encoding='utf-8')
+            for team in (None, {}, {'team': False}, {'team': 'true'}, {'team': True}):
+                with self.subTest(team=team):
+                    args = ()
+                    if team is not None:
+                        path.write_text(json.dumps(team), encoding='utf-8')
+                        args = ('--project', str(path))
+                    lookup, post_row = self.generate(document, args)['operations']
+                    self.assertEqual(post_row['properties']['관련 기능 ID'], 'SPEC-002, SPEC-002,  older name ')
+                    self.assertEqual(post_row['properties']['주 기능 ID'], '')
+                    self.assertEqual(post_row['properties']['연동 기능 ID'], '')
+                    self.assertNotIn('결정 필요', lookup['content'])
+                    self.assertEqual('**주 기능** · 결정 필요' in post_row['content'], team == {'team': True})
+            args += ('--language', 'en', '--error-enum', str(enum))
+            self.assertIn('**Owning SPEC** · decision needed', self.generate(document, args)['operations'][1]['content'])
+            enum.write_text('[]', encoding='utf-8')
+            self.assert_invalid(document, 'ErrorCode drift', args)
+
+    def test_owned_specs_and_operation_kind_in_both_languages(self):
+        document = fixture()
+        get = document['paths']['/reports/{jobId}']['get']['x-corthex']
+        get.update(spec=' SPEC-001 ', also=['SPEC-003', ' SPEC-002 '], kind='transition')
+        for language, labels in (
+            ('en', ('Specification IDs', 'Owning SPEC ID', 'Linked SPEC IDs', 'Kind')),
+            ('ko', ('관련 기능 ID', '주 기능 ID', '연동 기능 ID', '종류')),
+        ):
+            with self.subTest(language=language):
+                owned, untyped = self.generate(document, ('--language', language))['operations']
+                related, owner, linked, kind = labels
+                self.assertEqual(list(owned['properties'])[-3:], [related, owner, linked])
+                self.assertEqual(owned['properties'][related], 'SPEC-001, SPEC-003, SPEC-002')
+                self.assertEqual(owned['properties'][owner], 'SPEC-001')
+                self.assertEqual(owned['properties'][linked], 'SPEC-003, SPEC-002')
+                summary = owned['content'].split('</callout>')[0]
+                self.assertLess(summary.index(f'**{kind}** · transition'), summary.index(f'**{owner}**'))
+                self.assertIn(f'**{linked}** · SPEC-003, SPEC-002', summary)
+                self.assertNotIn(f'**{kind}**', untyped['content'])
+
+    def test_rejects_bad_new_relationships_and_bad_settings(self):
+        for fields in ({}, {'spec': []}, {'spec': [' ']}, {'spec': [7]},
+                       {'spec': ['SPEC-001'], 'also': []}, {'spec': ''}, {'spec': 'older-name'},
+                       {'spec': 'SPEC-001', 'also': 'SPEC-002'},
+                       {'spec': 'SPEC-001', 'also': ['SPEC-002', 'SPEC-002']},
+                       {'spec': 'SPEC-001', 'also': [' SPEC-001 ']},
+                       {'spec': 'SPEC-001', 'also': ['other']},
+                       {'spec': 'SPEC-001', 'kind': 'list'}, {'spec': 'SPEC-001', 'kind': None}):
+            with self.subTest(fields=fields):
+                document = fixture()
+                marker = document['paths']['/reports/{jobId}']['get']['x-corthex']
+                del marker['spec']
+                marker.update(fields)
+                self.assert_invalid(document, 'x-corthex.')
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / 'project.json'
+            args = ('--project', str(path))
+            self.assert_invalid(fixture(), 'Project JSON:', args)
+            for text in ('[', '[]'):
+                path.write_text(text, encoding='utf-8')
+                self.assert_invalid(fixture(), 'Project JSON:', args)
+
     def test_operation_rows_contain_the_ordered_page_and_keep_all_errors(self):
         generated = self.generate(fixture())
         lookup, create = generated['operations']

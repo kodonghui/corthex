@@ -16,7 +16,7 @@ Keep the product brief, goals and success metrics as three result collections on
 
 ## Default view
 
-Use the following displayed properties in order for a **new** default table view. In a new database create these properties alongside the full stage schema. Where a stage template already uses a different name (such as `Behaviour` for the functional spec's `Name`), use that property. Preserve the schema and its values when hiding detailed fields. Keep the full trace links and source properties.
+Use the following displayed properties in order for a **new** default table view. In a new database create these properties alongside the full stage schema. Where a stage template already uses a different name (such as `Behaviour` for the functional spec's `Name`), use that property. Preserve the schema and its values when hiding detailed fields. Keep the full trace links and source properties. Include single-line `API` text in the full functional spec schema and the owning and linked SPEC IDs in the full API schema.
 
 If a collection has row IDs, omit the `Number` or `#` property and sort the new view by the ID property ascending. Collections without row IDs may use a number column when order matters. For an existing view, preserve user settings. If the schema has a legacy number property, use the ID and obtain agreement before removing or hiding the old property.
 

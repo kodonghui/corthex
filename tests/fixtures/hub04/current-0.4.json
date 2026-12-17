@@ -568,5 +568,5 @@
     "commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
     "time": "2026-01-12T10:00:00+09:00"
   },
-  "generator": "corthex-nexus 0.10.0"
+  "generator": "corthex-nexus 0.11.0"
 }

@@ -31,6 +31,7 @@ from hub_cli_reviewed_policies import REVIEWED_POLICIES
 from hub_cli_reviewed_stage_keys import REVIEWED_STAGE_KEYS, ADDED_RUNTIME
 from hub_cli_reviewed_migration import REVIEWED_MIGRATION, MIGRATION_RUNTIME
 from hub_cli_reviewed_brief_ids import REVIEWED_BRIEF_IDS
+from hub_cli_reviewed_spec_api import REVIEWED_SPEC_API
 
 ADDED_RUNTIME = dict(ADDED_RUNTIME, **MIGRATION_RUNTIME)
 
@@ -164,7 +165,8 @@ def verify_runtime(checkout):
     for name in RUNTIME:
         source = (checkout / PREFIX / name).read_bytes().replace(b"\r\n", b"\n")
         actual = sha(source)
-        reviewed = (REVIEWED_BRIEF_IDS.get(name, ()) + REVIEWED_MIGRATION.get(name, ())
+        reviewed = (REVIEWED_SPEC_API.get(name, ()) + REVIEWED_BRIEF_IDS.get(name, ())
+                    + REVIEWED_MIGRATION.get(name, ())
                     + REVIEWED_STAGE_KEYS.get(name, ()) + REVIEWED_POLICIES.get(name, ())
                     + REVIEWED_FEATURE_CYCLE.get(name, ()) + REVIEWED_CONTEXT_VIEW.get(name, ())
                     + tuple(REVIEWED_EVIDENCE.get(name, ())) + tuple(REVIEWED_BUG006.get(name, ()))
