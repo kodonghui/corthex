@@ -369,14 +369,13 @@ REVIEWED_INTERNAL = {
             '    ident = exact_id(scan.ids, value, ("job",))\n'
             '    if ident is None and unconfigured_server_kind(scan.ids, value) != "job":\n'
             '        return False\n'
-            '    if not getattr(src, "job_row_visible", True):\n'
-            '        return True\n'
+            '    hidden = getattr(src, "job_row_hidden", False)\n'
             '    trace_columns = {"spec", "started by"} & set(header or ())\n'
             '    if not header or header[0] != "id" or not trace_columns:\n'
-            '        return ident is not None and bool(trace_columns or getattr(src, "translation", False))\n'
-            '    if not getattr(src, "feature_row_allowed", True):\n'
+            '        return ident is not None and (hidden or ident in getattr(src, "translated_ids", ()))\n'
+            '    if hidden:\n'
             '        return True\n'
-            '    if getattr(src, "spec_source_ambiguous", False):\n'
+            '    if not getattr(src, "feature_row_allowed", True) or getattr(src, "spec_source_ambiguous", False):\n'
             '        if ident is not None and not getattr(src, "translation", False):\n'
             '            scan.ambiguous_jobs.add(ident)\n'
             '        return True\n'
@@ -476,24 +475,29 @@ REVIEWED_INTERNAL = {
             '            inside, inline_comment = feature_comment_line(line, feature_comment)\n'
             '            had_comment = had_comment or inline_comment\n'
             '            feature_comment = inside and not scoped_comments\n'
+            '        content_indent = indent - container if strict_job else indent\n'
             '        src.feature_row_allowed = not (((feature_ambiguous or ambiguous_evidence) and not scoped_comments)\n'
-            '                                       or had_comment or comment_from_html or feature_code or literal_line or indent >= 4)\n'
+            '                                       or had_comment or comment_from_html or feature_code or literal_line\n'
+            '                                       or content_indent >= 4)\n'
             '        subject = sections[-1][1] if sections else None\n'
-            '        fence_line = feature_code if scoped_comments else FENCE.match(line)\n',
+            '        fence_line = feature_code if scoped_comments else FENCE.match(line)\n'
+            '        if fence_line and not spec_comment_line:\n',
             '            inside, inline_comment = feature_comment_line(line, feature_comment)\n'
             '            had_comment = had_comment or inline_comment\n'
             '            feature_comment = inside and not scoped_comments\n'
             '        src.feature_row_allowed = not (((feature_ambiguous or ambiguous_evidence) and not strict_spec)\n'
             '                                       or had_comment or comment_from_html or feature_code or literal_line or indent >= 4)\n'
             '        subject = sections[-1][1] if sections else None\n'
-            '        fence_line = feature_code if scoped_comments else FENCE.match(line)\n',
+            '        fence_line = feature_code if scoped_comments else FENCE.match(line)\n'
+            '        if fence_line and not spec_comment_line:\n',
         ),
         (
             '                    header_indent = container\n'
             '                    feature_header = src.feature_row_allowed\n'
             '                    continue\n'
             '                if strict_job:\n'
-            '                    src.job_row_visible = src.feature_row_allowed\n'
+            '                    src.job_row_hidden = (spec_comment_line or comment_from_html or feature_code\n'
+            '                                          or literal_line or content_indent >= 4)\n'
             '                src.feature_row_allowed = src.feature_row_allowed and feature_header\n'
             '                scan_row(scan, src, number, cells(line), header, sections)\n'
             '                continue\n',
@@ -893,20 +897,26 @@ REVIEWED_INTERNAL = {
             '            original = originals[path]\n'
             '            src.translation = bool(original)\n'
             '            if original and original in defined:\n'
+            '                if key == layout.api:\n'
+            '                    src.translated_ids = defined[original]\n'
             '                candidate = Scan(scan.ids, layout)\n'
-            '                scan_file(candidate, src, text)\n',
+            '                scan_file(candidate, src, text)\n'
+            '                same_ids = src.defined and src.defined <= defined.get(original, set())\n',
             '            if key == layout.requirements and scan.feature_parts:\n'
             '                src.feature_part = companion("snapshot02").part_of(rel, target.relative_to(root).as_posix(), scan.feature_parts)\n'
             '            original = originals[path]\n'
             '            if original and original in defined:\n'
             '                candidate = Scan(scan.ids, layout)\n'
-            '                scan_file(candidate, src, text)\n',
+            '                scan_file(candidate, src, text)\n'
+            '                same_ids = src.defined and src.defined <= defined.get(original, set())\n',
         ),
         (
             '                            scan.requirement_features.setdefault(ident, []).append(None)\n'
             '                else:\n'
             '                    src = Source(key, file_kinds, alias, rel, screen_definition)\n'
             '                    src.translation = True\n'
+            '                    if key == layout.api:\n'
+            '                        src.translated_ids = defined[original]\n'
             '                    if key == layout.requirements and scan.feature_parts:\n'
             '                        src.feature_part = companion("snapshot02").part_of(rel, target.relative_to(root).as_posix(), scan.feature_parts)\n'
             '                    scan_file(scan, src, text)\n',

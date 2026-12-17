@@ -1030,14 +1030,13 @@ def record_job_row(scan, src, number, row, header):
     ident = exact_id(scan.ids, value, ("job",))
     if ident is None and unconfigured_server_kind(scan.ids, value) != "job":
         return False
-    if not getattr(src, "job_row_visible", True):
-        return True
+    hidden = getattr(src, "job_row_hidden", False)
     trace_columns = {"spec", "started by"} & set(header or ())
     if not header or header[0] != "id" or not trace_columns:
-        return ident is not None and bool(trace_columns or getattr(src, "translation", False))
-    if not getattr(src, "feature_row_allowed", True):
+        return ident is not None and (hidden or ident in getattr(src, "translated_ids", ()))
+    if hidden:
         return True
-    if getattr(src, "spec_source_ambiguous", False):
+    if not getattr(src, "feature_row_allowed", True) or getattr(src, "spec_source_ambiguous", False):
         if ident is not None and not getattr(src, "translation", False):
             scan.ambiguous_jobs.add(ident)
         return True
@@ -1405,8 +1404,10 @@ def scan_sections(scan, src, lines, body):
             inside, inline_comment = feature_comment_line(line, feature_comment)
             had_comment = had_comment or inline_comment
             feature_comment = inside and not scoped_comments
+        content_indent = indent - container if strict_job else indent
         src.feature_row_allowed = not (((feature_ambiguous or ambiguous_evidence) and not scoped_comments)
-                                       or had_comment or comment_from_html or feature_code or literal_line or indent >= 4)
+                                       or had_comment or comment_from_html or feature_code or literal_line
+                                       or content_indent >= 4)
         subject = sections[-1][1] if sections else None
         fence_line = feature_code if scoped_comments else FENCE.match(line)
         if fence_line and not spec_comment_line:
@@ -1445,7 +1446,8 @@ def scan_sections(scan, src, lines, body):
                     feature_header = src.feature_row_allowed
                     continue
                 if strict_job:
-                    src.job_row_visible = src.feature_row_allowed
+                    src.job_row_hidden = (spec_comment_line or comment_from_html or feature_code
+                                          or literal_line or content_indent >= 4)
                 src.feature_row_allowed = src.feature_row_allowed and feature_header
                 scan_row(scan, src, number, cells(line), header, sections)
                 continue
@@ -2688,6 +2690,8 @@ def read_stages(project, scan, problems, policy, brief_ids=None):
             original = originals[path]
             src.translation = bool(original)
             if original and original in defined:
+                if key == layout.api:
+                    src.translated_ids = defined[original]
                 candidate = Scan(scan.ids, layout)
                 scan_file(candidate, src, text)
                 same_ids = src.defined and src.defined <= defined.get(original, set())
@@ -2707,6 +2711,8 @@ def read_stages(project, scan, problems, policy, brief_ids=None):
                 else:
                     src = Source(key, file_kinds, alias, rel, screen_definition)
                     src.translation = True
+                    if key == layout.api:
+                        src.translated_ids = defined[original]
                     if key == layout.requirements and scan.feature_parts:
                         src.feature_part = companion("snapshot02").part_of(rel, target.relative_to(root).as_posix(), scan.feature_parts)
                     scan_file(scan, src, text)

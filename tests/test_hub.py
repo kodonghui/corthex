@@ -1625,15 +1625,35 @@ class ServerContractsTest(HubCase):
     def test_job_prefix_in_an_ordinary_table_keeps_navigation(self):
         self.jobs.unlink()
         self.internal.unlink()
-        self.write(self.repo / "api/notes.md", "| Job | Endpoint | Notes |\n| --- | --- | --- |\n"
-                   "| JOB-12 | API-101 | Retried by SPEC-404 |\n")
+        notes = self.repo / "api/notes.md"
+        examples = [
+            "| Job | Endpoint | Notes |\n| --- | --- | --- |\n| JOB-12 | API-101 | Retried by SPEC-404 |\n",
+            "| Job | SPEC | Notes |\n| --- | --- | --- |\n| JOB-12 | SPEC-404 | API-101 |\n",
+            "| Job | Endpoint | Notes |\n| --- | --- | --- |\n"
+            "| JOB-12 | API-101 | Retried by SPEC-404 <!-- check --> |\n",
+            "- Jobs:\n\n    | Job | Endpoint | Notes |\n    | --- | --- | --- |\n"
+            "    | JOB-12 | API-101 | Retried by SPEC-404 |\n",
+        ]
         for settings in ({}, {"job": "JOB"}):
-            with self.subTest(settings=settings):
-                self.project(ids=settings, **self.settings)
-                snapshot = self.snapshot()
-                self.assertIn("SPEC-404", self.refs(snapshot, "unknown-ref"))
-                self.assertFalse(self.found(snapshot, "server-id-unconfigured"))
-                self.assertNotIn("JOB-12", self.items(snapshot))
+            for source in examples:
+                with self.subTest(settings=settings, source=source):
+                    self.project(ids=settings, **self.settings)
+                    self.write(notes, source)
+                    snapshot = self.snapshot()
+                    self.assertIn("SPEC-404", self.refs(snapshot, "unknown-ref"))
+                    self.assertFalse(self.found(snapshot, "server-id-unconfigured"))
+                    self.assertNotIn("JOB-12", self.items(snapshot))
+
+    def test_visible_job_with_an_inline_comment_leaves_evidence_unconfirmed(self):
+        self.write_jobs("SPEC-301", "API-101")
+        with self.jobs.open("r", encoding="utf-8") as source:
+            document = source.read()
+        self.write(self.jobs, document.replace("Send receipt", "Send <!-- confirm wording --> receipt"))
+        snapshot = self.snapshot()
+        self.assertNotIn("JOB-301", self.items(snapshot))
+        self.assertNotIn("JOB-301", self.refs(snapshot, "unknown-ref"))
+        self.assertTrue(any(row["args"].get("reason") == "unsupported" and "JOB-301" in row["refs"]
+                            for row in self.found(snapshot, "spec-api-incomplete")))
 
     def test_a_job_in_a_spec_reason_needs_the_role_syntax_to_supply_evidence(self):
         self.write_spec([("SPEC-401", "none: the nightly export job (API-101) is traced manually"),
