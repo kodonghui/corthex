@@ -135,12 +135,15 @@ class NexusWorkTest(unittest.TestCase):
             "A request that waits in the hub's outbox stands in the session meanwhile",
             "is another pull request",
             "the merged source stays in place",
-            "Wait for a verified target before making a request",
-            "The default-branch draft merge also waits for passing checks and any required merge permission",
-            "With a verified non-default target, follow the project's review and merge rules",
-            "in the session against the verified draft source, which can be in the open pull request",
+            "Once NEXUS draws the revision, send the same unanswered request through the hub",
+            "The default-branch draft merge waits for the verified target, passing checks and any required merge permission",
+            "When the target is pending or differs from the default",
+            "in the session against the verified draft source, which can be in an open pull request",
             "Link its full commit SHA",
-            "If the draft changes, request approval of the new revision",
+            "A pending target still holds the affected PR",
+            "compare its stage sources with the merge candidate",
+            "record both the approved and merged SHAs",
+            "When it changes, request approval of the new content",
             "also changes code, settings or anything that a merge would release: this section does not hold",
             "The project is not expected on a NEXUS server: this section does not hold",
         ):
@@ -154,17 +157,18 @@ class NexusWorkTest(unittest.TestCase):
         self.assertIn("After the merge and the push that let NEXUS draw the fix", pins)
         self.assertIn("Link the merge if it is on a branch NEXUS has yet to draw", pins)
         reflection = section(workflow(), "## Reflect an accepted change")
-        self.assertIn("Read the affected items at the recorded snapshot commit", reflection)
+        self.assertIn("Read the affected items from the proposal's recorded document version", reflection)
         self.assertIn("the approved target's latest fetched source", reflection)
         self.assertIn("the full SHA of the snapshot containing it", reflection)
-        self.assertIn("say the change awaits the default branch", reflection)
+        self.assertIn("once the change reaches the default branch", reflection)
+        self.assertIn("record its next action and waiting reason in the project record and release the claim", reflection)
         self.assertIn("verify the snapshot commit that contains the change before reporting `reflected`", reflection)
         self.assertIn("After the change reaches the default branch, send a fresh snapshot", reflection)
         comments = section(workflow(), "## Comments and decisions")
         self.assertIn("use the pin rule and close it once the drawing shows the fix", comments)
         record = section(workflow(), "## Record the work and its checkpoint")
         self.assertIn("link its commit as waiting to appear in NEXUS", record)
-        self.assertIn("Confirm the record in NEXUS after it has been pushed and read back", record)
+        self.assertIn("Call it recorded in NEXUS only after it has been pushed and read back", record)
 
     def test_a_browser_walk_leaves_the_users_presses_to_the_user(self):
         walk = section(workflow(), "## Walk a NEXUS server's pages in a browser")
