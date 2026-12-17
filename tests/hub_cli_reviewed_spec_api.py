@@ -82,30 +82,6 @@ REVIEWED_SPEC_API = {
             '        if src.stage != self.layout.requirements or not header or not getattr(src, "feature_row_allowed", True):\n',
         ),
         (
-            '    return line.lstrip().startswith("|")\n'
-            '\n'
-            '\n'
-            'def id_column(header, *, spec=False):\n'
-            '    """The index of a table\'s ID column, from its header, or None."""\n'
-            '    if spec:\n'
-            '        for index, name in enumerate(header or ()):\n'
-            '            if name in ID_HEADERS or name == "spec id":\n'
-            '                return index\n'
-            '    for index, name in enumerate(header or ()):\n'
-            '        if name in ID_HEADERS or name.endswith(" id"):\n'
-            '            return index\n',
-            '    return line.lstrip().startswith("|")\n'
-            '\n'
-            '\n'
-            'def id_column(header):\n'
-            '    """The index of a table\'s ID column, from its header, or None."""\n'
-            '    for index, name in enumerate(header or ()):\n'
-            '        if name in ID_HEADERS or name.endswith(" id"):\n'
-            '            return index\n',
-        ),
-        (
-            '            fields["title"] = text\n'
-            '            break\n'
             '    return fields\n'
             '\n'
             '\n'
@@ -127,7 +103,8 @@ REVIEWED_SPEC_API = {
             '\n'
             'SPEC_API_ROLES = ("calls", "runs-in")\n'
             'UNLINKED_SPEC = ("none", "pending")\n'
-            'REASON_PUNCTUATION = str.maketrans("‐‑‒–—−：", "------:")\n'
+            'REASON_PUNCTUATION = str.maketrans("‐‑‒–—−－﹣﹘︱︲⁃：﹕︓∶꞉˸", "------------::::::")\n'
+            'REASON_GAP = re.compile(r"`+|\\*+|~{2,}|(?<!\\w)_+|_+(?!\\w)")\n'
             'REASON_INLINE_TAG = re.compile(\n'
             '    r"</?(?:a|abbr|b|bdi|bdo|big|cite|code|data|del|dfn|em|i|ins|kbd|label|mark|q|s|samp|small|"\n'
             '    r"span|strike|strong|sub|sup|time|tt|u|var|wbr)(?=[ \\t/>])|<!--", re.I)\n'
@@ -138,10 +115,13 @@ REVIEWED_SPEC_API = {
             '    + r")(?:(\\s*:\\s*)|\\s+(?:(?:a|an|the|this|that|our|their|its|both|into)\\s+){0,2})[\\[(<]*\\s*(\\S+)", re.I)\n'
             '\n'
             '\n'
-            'def valid_spec_reason(ids, text, subject, *, require_content=True):\n'
+            'def valid_spec_reason(ids, text, subject, *, require_content=True, visible_boundaries=False):\n'
             '    text = re.sub(r"\\\\([!-/:-@\\[-`{-~])", r"\\1", html.unescape(text).translate(REASON_PUNCTUATION))\n'
             '    text = "".join(char for char in text if unicodedata.category(char) != "Cf")\n'
-            '    text = MARKUP.sub("", text).replace("*", "").replace("_", "")\n'
+            '    if visible_boundaries:\n'
+            '        text = REASON_GAP.sub(" ", text)\n'
+            '    else:\n'
+            '        text = MARKUP.sub("", text).replace("*", "").replace("_", "")\n'
             '    if require_content and not text.partition(";")[0].strip():\n'
             '        return False\n'
             '    spec_ends = {end: ident for ident, kind, end in ids.find(text) if kind == "spec"}\n'
@@ -186,7 +166,8 @@ REVIEWED_SPEC_API = {
             '    formatting = []\n'
             '    visible = reason_display(reason, formatting, "")\n'
             '    spaced = reason_display(reason, [], " ")\n'
-            '    return (valid_spec_reason(ids, visible, subject) and valid_spec_reason(ids, spaced, subject)\n'
+            '    return (valid_spec_reason(ids, visible, subject)\n'
+            '            and valid_spec_reason(ids, spaced, subject, visible_boundaries=True)\n'
             '            and all(valid_spec_reason(ids, piece, subject, require_content=False) for piece in formatting))\n'
             '\n'
             '\n'
@@ -220,7 +201,7 @@ REVIEWED_SPEC_API = {
             '    if (scan.layout.legacy or src.stage != scan.layout.spec or not entry\n'
             '            or entry["kind"] != "spec" or not getattr(src, "feature_row_allowed", True)):\n'
             '        return\n'
-            '    primary = id_column(header, spec=True)\n'
+            '    primary = id_column(header)\n'
             '    columns = [n for n, name in enumerate(header) if name in ("api", "api id") and n != primary]\n'
             '    state, links = "absent", {}\n'
             '    if getattr(src, "spec_source_ambiguous", False):\n'
@@ -256,13 +237,15 @@ REVIEWED_SPEC_API = {
             '    scan.operation_specs.setdefault(ident, []).append((entry, state, links, flat))\n'
             '\n'
             '\n'
-            'def policy_fences(scan, src, lines):\n',
-            '            fields["title"] = text\n'
-            '            break\n'
+            'def policy_fences(scan, src, lines):\n'
+            '    """Mask fenced content in a policy source; Mermaid IDs are figure references, not links."""\n'
+            '    fence = None\n',
             '    return fields\n'
             '\n'
             '\n'
-            'def policy_fences(scan, src, lines):\n',
+            'def policy_fences(scan, src, lines):\n'
+            '    """Mask fenced content in a policy source; Mermaid IDs are figure references, not links."""\n'
+            '    fence = None\n',
         ),
         (
             '    scan.claim(ident, kind, src, 1, fields)\n'
@@ -451,6 +434,12 @@ REVIEWED_SPEC_API = {
             '            # Remaining rows can still navigate through the previous header.\n'
             '            # A table interrupted by a block comment needs a new header to\n'
             '            # establish evidence again.\n'
+            '            if comment_indent is None:\n'
+            '                following = lines[number].expandtabs(4) if number < len(lines) else ""\n'
+            '                following_indent = len(following) - len(following.lstrip(" "))\n'
+            '                container = list_indents[-1] if list_indents else 0\n'
+            '                if not (is_table(following) and container <= following_indent < container + 4):\n'
+            '                    header = None\n'
             '            feature_header = False\n'
             '            continue\n'
             '        container = list_indents[-1] if list_indents else 0\n'
@@ -536,22 +525,6 @@ REVIEWED_SPEC_API = {
             '            feature_header = False\n'
             '        elif not in_fence and number > body:\n'
             '            heading = HEADING.match(line)\n',
-        ),
-        (
-            'def scan_row(scan, src, number, row, header, sections):\n'
-            '    subject = sections[-1][1] if sections else None\n'
-            '    entry = sections[-1][2] if sections else None\n'
-            '    column = id_column(header, spec=not scan.layout.legacy and src.stage == scan.layout.spec)\n'
-            '    found = scan.ids.whole(plain(row[column], 200)) if column is not None and column < len(row) else None\n'
-            '    scan.policy_id(src, number, found, header, row)\n'
-            '    claimable = found is not None\n',
-            'def scan_row(scan, src, number, row, header, sections):\n'
-            '    subject = sections[-1][1] if sections else None\n'
-            '    entry = sections[-1][2] if sections else None\n'
-            '    column = id_column(header)\n'
-            '    found = scan.ids.whole(plain(row[column], 200)) if column is not None and column < len(row) else None\n'
-            '    scan.policy_id(src, number, found, header, row)\n'
-            '    claimable = found is not None\n',
         ),
         (
             '        scan.feature_row(src, row, header)\n'
@@ -943,22 +916,6 @@ REVIEWED_SPEC_API = {
             '        elif isinstance(node, str):\n'
             '            for ident, _, _ in scan.ids.find(node):\n'
             '                scan.mention(ident, src, line_of(ident))\n',
-        ),
-        (
-            '    if not rows:\n'
-            '        return\n'
-            '    header = [norm(plain(cell, 60)) for cell in rows[0][1]]\n'
-            '    column = id_column(header, spec=not scan.layout.legacy and src.stage == scan.layout.spec)\n'
-            '    for number, row in rows[1:]:\n'
-            '        scan.feature_row(src, row, header)\n'
-            '        found = scan.ids.whole(plain(row[column], 200)) if column is not None and column < len(row) else None\n',
-            '    if not rows:\n'
-            '        return\n'
-            '    header = [norm(plain(cell, 60)) for cell in rows[0][1]]\n'
-            '    column = id_column(header)\n'
-            '    for number, row in rows[1:]:\n'
-            '        scan.feature_row(src, row, header)\n'
-            '        found = scan.ids.whole(plain(row[column], 200)) if column is not None and column < len(row) else None\n',
         ),
         (
             '        scan.mention(ident, src, number)\n'

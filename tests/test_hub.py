@@ -946,6 +946,7 @@ class SpecApiTest(HubCase):
                        "none: delegated to SPEC-201, which calls API-101",
                        "none: SPEC-201 (which calls API-101) owns it",
                        "none: see API-101 docs; this page never calls it but API-102 is shown",
+                       "none: reference helper retry_calls API-101",
                        "none: client calls are batched by API-101"):
             self.write_spec([("SPEC-101", "calls: API-101"), ("SPEC-102", reason)])
             self.assertEqual(self.evidence(), [])
@@ -971,7 +972,13 @@ class SpecApiTest(HubCase):
                       "none: see [docs][calls API-101]", "none: see [docs](calls API-101)",
                       "none: local `<!-- calls API-101 -->`", "none: local `<a calls API-101>`",
                       "none: local<b>calls API-101</b>", "none: see [docs](x)calls API-101",
-                      "none: local calls： API-101",
+                      "none: local`calls API-101`", "none: local**calls** API-101",
+                      "none: local calls： API-101", "none: local runs－in： API-101",
+                      "none: local calls﹕ API-101", "none: local calls∶ API-101",
+                      "none: local runs﹘in: API-101", "none: local runs⁃in: API-101",
+                      "none: local calls꞉ API-101", "none: local calls˸ API-101",
+                      r"none: local\*\*calls\*\* API-101", "none: local&#96;calls API-101&#96;",
+                      "none: local&#42;&#42;calls&#42;&#42; API-101",
                       "none: local; runs\\-in: API-101", "none: SPEC-101 which calls API-101",
                       "none: local; calls (API-101)", "none: local; &lt;calls API-101&gt;",
                       "none: local; \\<calls API-101\\>", "none: local; `<calls API-101>`",
@@ -995,7 +1002,7 @@ class SpecApiTest(HubCase):
             for value in ("none: local <!-- calls API-101 -->", "pending: <!-- runs-in API-101 --> choose",
                           "none: local; <a calls API-101>", "none: see [docs][calls API-101]",
                           "none: see [docs](calls API-101)", 'none: see [docs](https://example.invalid "calls API-101")',
-                          "none: local<!-- note -->calls API-101"):
+                          "none: local<!-- note -->calls API-101", "none: local~~calls API-101~~"):
                 with self.subTest(extension=extension, value=value):
                     quoted = '"' + value.replace('"', '""') + '"'
                     rows = (("ID", "Name", "API"), ("SPEC-101", "Order", quoted),
@@ -1011,14 +1018,14 @@ class SpecApiTest(HubCase):
                     self.assertEqual([warning["spec"] for warning in self.relationships()], ["SPEC-102"])
             path.unlink()
 
-    def test_spec_id_remains_primary_when_a_relationship_column_comes_first(self):
+    def test_compatibility_column_follows_the_explicit_spec_id(self):
         self.spec.unlink()
         for suffix, separator in ((".csv", ","), (".tsv", "\t"), (".md", "|")):
             path = self.spec.with_suffix(suffix)
             for primary in ("ID", "SPEC ID"):
                 with self.subTest(suffix=suffix, primary=primary):
-                    rows = [("Name", "API ID", primary), ("Order", "API-101", "SPEC-101"),
-                            ("Audit", "API-101", "SPEC-102")]
+                    rows = [("Name", primary, "API ID"), ("Order", "SPEC-101", "API-101"),
+                            ("Audit", "SPEC-102", "API-101")]
                     if suffix == ".md":
                         rows.insert(1, ("---", "---", "---"))
                         self.write(path, "\n".join("|" + separator.join(row) + "|" for row in rows) + "\n")
@@ -1029,6 +1036,15 @@ class SpecApiTest(HubCase):
                                                         "count": 2, "ids": ["SPEC-101", "SPEC-102"]}])
                     self.assertFalse(self.relationships())
             path.unlink()
+
+    def test_reference_tables_do_not_redefine_the_spec(self):
+        for upstream in ("REQ", "API"):
+            with self.subTest(upstream=upstream):
+                reference = ("\n| %s ID | Name | SPEC ID |\n| --- | --- | --- |\n"
+                             "| %s-101 | Trace | SPEC-101 |\n" % (upstream, upstream))
+                self.write_spec([("SPEC-101", "calls: API-101"), ("SPEC-102", "runs-in: API-101")], tail=reference)
+                self.assertFalse(self.refs(self.snapshot(), "duplicate-id"))
+                self.assertEqual(self.evidence(), [])
 
     def test_empty_compatibility_cells_only_need_evidence_for_a_declared_link(self):
         self.write_spec([("SPEC-101", "API-101"), ("SPEC-102", ""),
@@ -1227,11 +1243,20 @@ class SpecApiTest(HubCase):
                 self.assertFalse({"SPEC-109", "API-109"} & set(self.refs(snap, "unknown-ref")))
 
     def test_block_comment_inside_table_keeps_later_rows_navigable(self):
-        self.write(self.spec, "| ID | Name | API |\n| --- | --- | --- |\n"
-                   "| SPEC-101 | Order | calls: API-101 |\n<!-- note -->\n"
-                   "| SPEC-102 | Audit | calls: API-101 |\n")
-        self.assertEqual(self.items(self.snapshot())["SPEC-102"]["links"], ["API-101"])
-        self.assertFalse(self.relationships())
+        table = "| ID | Name | API |\n| --- | --- | --- |\n| SPEC-101 | Order | calls: API-101 |\n"
+        later_row = "| SPEC-102 | Audit | calls: API-101 |\n"
+        for note in ("<!-- note -->\n", "<!--\nold note\n-->\n"):
+            for before, pad in (("", ""), ("1.  Specs\n", "    "), ("1.  Specs\n", "\t")):
+                with self.subTest(note=note, before=before, pad=pad):
+                    self.write(self.spec, before + "".join(pad + line for line in
+                                                          (table + note + later_row).splitlines(True)))
+                    self.assertEqual(self.items(self.snapshot())["SPEC-102"]["links"], ["API-101"])
+                    self.assertFalse(self.relationships())
+        for block in ("    | SPEC-109 | Example | calls: API-101 |\n",
+                      "~~~\n~~~\n| SPEC-109 | Example | calls: API-101 |\n"):
+            self.write_spec([("SPEC-101", "calls: API-101"), ("SPEC-102", "runs-in: API-101")],
+                            tail="<!-- sample -->\n" + block)
+            self.assertNotIn("SPEC-109", self.items(self.snapshot()))
 
     def test_unclosed_root_comment_keeps_navigation_and_leaves_roles_unconfirmed(self):
         self.write(self.spec, "  <!-- Unfinished note\n\n| ID | Name | API |\n| --- | --- | --- |\n"

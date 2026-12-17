@@ -755,12 +755,8 @@ def is_table(line):
     return line.lstrip().startswith("|")
 
 
-def id_column(header, *, spec=False):
+def id_column(header):
     """The index of a table's ID column, from its header, or None."""
-    if spec:
-        for index, name in enumerate(header or ()):
-            if name in ID_HEADERS or name == "spec id":
-                return index
     for index, name in enumerate(header or ()):
         if name in ID_HEADERS or name.endswith(" id"):
             return index
@@ -809,7 +805,8 @@ def declared_ids(ids, values, kinds):
 
 SPEC_API_ROLES = ("calls", "runs-in")
 UNLINKED_SPEC = ("none", "pending")
-REASON_PUNCTUATION = str.maketrans("‐‑‒–—−：", "------:")
+REASON_PUNCTUATION = str.maketrans("‐‑‒–—−－﹣﹘︱︲⁃：﹕︓∶꞉˸", "------------::::::")
+REASON_GAP = re.compile(r"`+|\*+|~{2,}|(?<!\w)_+|_+(?!\w)")
 REASON_INLINE_TAG = re.compile(
     r"</?(?:a|abbr|b|bdi|bdo|big|cite|code|data|del|dfn|em|i|ins|kbd|label|mark|q|s|samp|small|"
     r"span|strike|strong|sub|sup|time|tt|u|var|wbr)(?=[ \t/>])|<!--", re.I)
@@ -820,10 +817,13 @@ INLINE_SPEC_ROLE = re.compile(
     + r")(?:(\s*:\s*)|\s+(?:(?:a|an|the|this|that|our|their|its|both|into)\s+){0,2})[\[(<]*\s*(\S+)", re.I)
 
 
-def valid_spec_reason(ids, text, subject, *, require_content=True):
+def valid_spec_reason(ids, text, subject, *, require_content=True, visible_boundaries=False):
     text = re.sub(r"\\([!-/:-@\[-`{-~])", r"\1", html.unescape(text).translate(REASON_PUNCTUATION))
     text = "".join(char for char in text if unicodedata.category(char) != "Cf")
-    text = MARKUP.sub("", text).replace("*", "").replace("_", "")
+    if visible_boundaries:
+        text = REASON_GAP.sub(" ", text)
+    else:
+        text = MARKUP.sub("", text).replace("*", "").replace("_", "")
     if require_content and not text.partition(";")[0].strip():
         return False
     spec_ends = {end: ident for ident, kind, end in ids.find(text) if kind == "spec"}
@@ -868,7 +868,8 @@ def unlinked_reason(ids, reason, subject):
     formatting = []
     visible = reason_display(reason, formatting, "")
     spaced = reason_display(reason, [], " ")
-    return (valid_spec_reason(ids, visible, subject) and valid_spec_reason(ids, spaced, subject)
+    return (valid_spec_reason(ids, visible, subject)
+            and valid_spec_reason(ids, spaced, subject, visible_boundaries=True)
             and all(valid_spec_reason(ids, piece, subject, require_content=False) for piece in formatting))
 
 
@@ -902,7 +903,7 @@ def record_spec_api(scan, src, ident, entry, header, row):
     if (scan.layout.legacy or src.stage != scan.layout.spec or not entry
             or entry["kind"] != "spec" or not getattr(src, "feature_row_allowed", True)):
         return
-    primary = id_column(header, spec=True)
+    primary = id_column(header)
     columns = [n for n, name in enumerate(header) if name in ("api", "api id") and n != primary]
     state, links = "absent", {}
     if getattr(src, "spec_source_ambiguous", False):
@@ -1231,6 +1232,12 @@ def scan_sections(scan, src, lines, body):
             # Remaining rows can still navigate through the previous header.
             # A table interrupted by a block comment needs a new header to
             # establish evidence again.
+            if comment_indent is None:
+                following = lines[number].expandtabs(4) if number < len(lines) else ""
+                following_indent = len(following) - len(following.lstrip(" "))
+                container = list_indents[-1] if list_indents else 0
+                if not (is_table(following) and container <= following_indent < container + 4):
+                    header = None
             feature_header = False
             continue
         container = list_indents[-1] if list_indents else 0
@@ -1318,7 +1325,7 @@ def scan_sections(scan, src, lines, body):
 def scan_row(scan, src, number, row, header, sections):
     subject = sections[-1][1] if sections else None
     entry = sections[-1][2] if sections else None
-    column = id_column(header, spec=not scan.layout.legacy and src.stage == scan.layout.spec)
+    column = id_column(header)
     found = scan.ids.whole(plain(row[column], 200)) if column is not None and column < len(row) else None
     scan.policy_id(src, number, found, header, row)
     claimable = found is not None
@@ -1957,7 +1964,7 @@ def scan_table_file(scan, src, text, delimiter):
     if not rows:
         return
     header = [norm(plain(cell, 60)) for cell in rows[0][1]]
-    column = id_column(header, spec=not scan.layout.legacy and src.stage == scan.layout.spec)
+    column = id_column(header)
     for number, row in rows[1:]:
         scan.feature_row(src, row, header)
         found = scan.ids.whole(plain(row[column], 200)) if column is not None and column < len(row) else None
