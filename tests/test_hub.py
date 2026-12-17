@@ -1585,6 +1585,43 @@ class ServerContractsTest(HubCase):
         self.assertTrue(any(row["args"] == {"id": "IAPI-201", "reason": "invalid"} for row in incomplete))
         self.assertFalse(self.found(snapshot, "spec-api-mismatch"))
 
+    def test_a_missing_unconfigured_starter_still_gets_a_contract_gap(self):
+        self.project(ids={"job": "JOB"}, **self.settings)
+        self.internal.unlink()
+        self.write_jobs("SPEC-301", "IAPI-299")
+        snapshot = self.snapshot()
+        self.assertFalse(self.found(snapshot, "server-id-unconfigured"))
+        self.assertEqual([row["args"] for row in self.found(snapshot, "server-contract-gap")],
+                         [{"id": "JOB-301", "field": "startedBy"}])
+
+    def test_nondefining_job_rows_do_not_create_narrative_links(self):
+        with self.jobs.open("a", encoding="utf-8") as source:
+            source.write("\n<!--\n| JOB-302 | Old receipt | SPEC-302 | API-101 | TBL-998 | | | removed |\n-->\n")
+        self.write(self.jobs.with_name("jobs.ko.md"),
+                   "| 아이디 | Name | SPEC | Started by | Worker |\n| --- | --- | --- | --- | --- |\n"
+                   "| JOB-301 | Receipt | SPEC-301 | API-101 | TBL-997 |\n")
+        snapshot = self.snapshot()
+        self.assertNotIn("JOB-302", self.items(snapshot))
+        self.assertEqual(self.items(snapshot)["JOB-301"]["links"], ["API-101", "SPEC-301"])
+        self.assertFalse({"JOB-302", "TBL-997", "TBL-998"} & set(self.refs(snapshot, "unknown-ref")))
+
+    def test_reference_links_in_job_fields_use_the_visible_labels(self):
+        self.write(self.jobs,
+                   "| ID | Name | SPEC | Started by |\n| --- | --- | --- | --- |\n"
+                   "| [JOB-301][job] | Send receipt | [SPEC-301][spec] | [API-101] |\n"
+                   "\n[job]: ./jobs.md\n[spec]: ../spec/spec.md\n[API-101]: ./openapi.yaml\n")
+        snapshot = self.snapshot()
+        self.assertEqual(self.items(snapshot)["JOB-301"]["links"], ["API-101", "SPEC-301"])
+        self.assertFalse(self.found(snapshot, "server-contract-gap"))
+
+    def test_internal_flow_keeps_non_service_navigation_like_block_yaml(self):
+        self.write(self.internal, "paths:\n  /reserve:\n    put:\n"
+                   "      x-corthex: {id: IAPI-201, spec: SPEC-201, also: [SPEC-202],"
+                   " caller: TBL-999, provider: stock-service, startedBy: API-101, scope: Reserve TBL-004}\n")
+        item = self.items(self.snapshot())["IAPI-201"]
+        self.assertIn("TBL-004", item["links"])
+        self.assertNotIn("TBL-999", item["links"])
+
     def test_job_needs_its_own_spec_and_an_active_starter(self):
         self.write_jobs("", "JOB-301")
         snapshot = self.snapshot()

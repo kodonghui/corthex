@@ -1009,33 +1009,28 @@ def record_internal_operation(scan, src, entry, ident, number, meta):
     record_starter(scan, src, entry, ident, number, meta.get("startedBy"))
 
 
-def refer_internal_specs(scan, src, number, ident, meta):
-    """Keep YAML navigation to SPEC IDs from the direct contract fields."""
-    for key in ("spec", "also"):
-        value = meta.get(key)
-        values = value if isinstance(value, list) else [value]
-        for piece in values:
-            if isinstance(piece, str):
-                for spec, kind, _ in scan.ids.find(piece):
-                    if kind == "spec":
-                        scan.link(ident, spec)
-                        scan.mention(spec, src, number)
+def job_trace_cell(raw):
+    """Read the job table's visible label, including a Markdown reference link."""
+    return plain(reason_display(raw, [], ""), len(raw))
 
 
 def record_job_row(scan, src, number, row, header):
-    """Return whether a current job table row was handled, including unconfigured IDs."""
-    if (scan.layout.legacy or src.stage != scan.layout.api or not row or not header
-            or header[0] != "id" or not ({"spec", "started by"} & set(header))
-            or not getattr(src, "feature_row_allowed", True) or getattr(src, "spec_source_ambiguous", False)):
+    """Handle job-shaped rows without reading their narrative fields as links."""
+    if scan.layout.legacy or src.stage != scan.layout.api or not row:
         return False
-    value = plain(row[0], 200)
-    notice_unconfigured_server_id(scan, src, value, "job")
+    value = job_trace_cell(row[0])
     ident = exact_id(scan.ids, value, ("job",))
+    if ident is None and unconfigured_server_kind(scan.ids, value) != "job":
+        return False
+    if (not header or header[0] != "id" or not ({"spec", "started by"} & set(header))
+            or not getattr(src, "feature_row_allowed", True) or getattr(src, "spec_source_ambiguous", False)):
+        return True
+    notice_unconfigured_server_id(scan, src, value, "job")
     if ident is None:
-        return unconfigured_server_kind(scan.ids, value) == "job"
+        return True
     body = dict(zip(header, row))
-    specs = body.get("spec", "")
-    spec = declared_ids(scan.ids, plain(specs, len(specs)).split(","), ("spec",))
+    specs = job_trace_cell(body.get("spec", ""))
+    spec = declared_ids(scan.ids, specs.split(","), ("spec",))
     fields = {"title": plain(body.get("name", "")), "status": field_value("status", body.get("status", ""))}
     entry = scan.claim(ident, "job", src, number, fields, server_definition=True)
     if entry:
@@ -1045,8 +1040,7 @@ def record_job_row(scan, src, number, row, header):
         for target in links:
             scan.link(ident, target)
             scan.mention(target, src, number)
-        started = body.get("started by", "")
-        started = plain(started, len(started))
+        started = job_trace_cell(body.get("started by", ""))
         if "," in started and ":" not in started:
             started = started.split(",")
         record_starter(scan, src, entry, ident, number, started)
@@ -1590,6 +1584,7 @@ def yaml_operation_metadata(lines):
         if path in unsupported:
             state = "unsupported"
         meta = {}
+        navigation = ""
         number = marker_line
         if raw:
             if not raw.startswith("{") or not raw.endswith("}"):
@@ -1605,6 +1600,8 @@ def yaml_operation_metadata(lines):
             except ValueError:
                 continue
             columns = {key: (number, value, []) for key, value in pairs.items()}
+            navigation = " ".join(value for key, value in pairs.items()
+                                  if key not in SERVER_FIELDS and key not in {"id", "<<"})
         else:
             columns = {key: fields[path + (key,)] for key in OPERATION_FIELDS | {"<<"}
                        if path + (key,) in fields}
@@ -1629,7 +1626,7 @@ def yaml_operation_metadata(lines):
             except ValueError:
                 if key not in SERVER_FIELDS:
                     state = "unsupported"
-        result[number] = (path[:3], meta, state, service_lines)
+        result[number] = (path[:3], meta, state, service_lines, navigation)
     return result
 
 
@@ -1686,7 +1683,7 @@ def scan_yaml(scan, src, text, role_evidence=True):
         lines.append((number, line, level, dash, key, value, raw))
     markers = yaml_operation_metadata(lines) if read_contract and single_yaml_document(document_lines) else {}
     internal_lines = set()
-    for _, meta, _, service_lines in markers.values():
+    for _, meta, _, service_lines, _ in markers.values():
         notice_unconfigured_server_id(scan, src, meta.get("id"), "internal_api")
         if exact_id(scan.ids, meta.get("id"), ("internal_api",)):
             internal_lines.update(service_lines)
@@ -1728,7 +1725,7 @@ def scan_yaml(scan, src, text, role_evidence=True):
             keys.append((level, key))
             _, outer, found, id_line, fields = maps[owner]
             if number in markers:
-                path, meta, state, _ = markers[number]
+                path, meta, state, _, navigation = markers[number]
                 ident = exact_id(scan.ids, meta.get("id"), OPERATION_KINDS)
                 if ident and (key != "id" or not id_line or id_line == number):
                     kind = scan.ids.kind(ident)
@@ -1742,7 +1739,12 @@ def scan_yaml(scan, src, text, role_evidence=True):
                         record_operation_specs(scan, ident, entry, meta, state)
                         if kind == "internal_api":
                             record_internal_operation(scan, src, entry, ident, number, meta)
-                            refer_internal_specs(scan, src, number, ident, meta)
+                            if navigation:
+                                scan.refer(navigation, src, number, ident)
+                            else:
+                                for spec in scan.operation_specs[ident][-1][2]:
+                                    scan.link(ident, spec)
+                                    scan.mention(spec, src, number)
                     scan.mention(ident, src, number)
                     if kind == "api" and id_line != number:
                         scan.refer(yaml_no_comment(raw), src, number, ident)
@@ -2870,7 +2872,11 @@ def server_contract_checks(scan, items, stages, duplicates):
         elif not links:
             missing.append("spec")
         starters = entry.get("starters")
-        if starters is None or starters == (ident,) or any(target in items and target not in active for target in starters):
+        if starters is None or starters == (ident,) or any(
+            target in items and target not in active
+            or not scan.ids.kind(target) and target not in scan.unconfigured_server_ids
+            for target in starters
+        ):
             missing.append("startedBy")
         for field in missing:
             checks.append(check("server-contract-gap", "warn", "%s needs %s" % (ident, field),
