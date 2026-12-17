@@ -809,18 +809,18 @@ REASON_HYPHENS = str.maketrans("‐‑‒–—−", "------")
 REASON_INLINE_TAG = re.compile(
     r"</?(?:a|abbr|b|bdi|bdo|big|cite|code|data|del|dfn|em|i|ins|kbd|label|mark|q|s|samp|small|"
     r"span|strike|strong|sub|sup|time|tt|u|var|wbr)(?=[ \t/>])|<!--", re.I)
-REASON_INLINE_LINK = re.compile(r'''\[([^\[\]\n]+)\]\((?:[^()\n"']|"[^"\n]*"|'[^'\n]*'|\([^()\n]*\))*\)''')
-REASON_REFERENCE_LINK = re.compile(r"\[([^\[\]\n]+)\](?:\[[^\[\]\n]*\])?")
+REASON_INLINE_LINK = re.compile(r'''\[([^\[\]\n]+)\]\(((?:[^()\n"']|"[^"\n]*"|'[^'\n]*'|\([^()\n]*\))*)\)''')
+REASON_REFERENCE_LINK = re.compile(r"\[([^\[\]\n]+)\](?:\[([^\[\]\n]*)\])?")
 INLINE_SPEC_ROLE = re.compile(
     r"(?<![\w-])(?:(which|who|that)\s+)?(?:" + "|".join(SPEC_API_ROLES)
     + r")(?:(\s*:\s*)|\s+(?:(?:a|an|the|this|that|our|their|its|both|into)\s+){0,2})[\[(<]*\s*(\S+)", re.I)
 
 
-def valid_spec_reason(ids, text, subject):
+def valid_spec_reason(ids, text, subject, *, require_content=True):
     text = re.sub(r"\\([!-/:-@\[-`{-~])", r"\1", html.unescape(text).translate(REASON_HYPHENS))
     text = "".join(char for char in text if unicodedata.category(char) != "Cf")
     text = MARKUP.sub("", text).replace("*", "").replace("_", "")
-    if not text.partition(";")[0].strip():
+    if require_content and not text.partition(";")[0].strip():
         return False
     spec_ends = {end: ident for ident, kind, end in ids.find(text) if kind == "spec"}
     for segment in re.finditer(r"[^;,.]+", text):
@@ -841,20 +841,35 @@ def valid_spec_reason(ids, text, subject):
     return True
 
 
-def parse_api_cell(ids, text, flat_only=False, subject=None, *, literal=False):
+def unlinked_reason(ids, reason, subject):
+    # A pasted export can show link destinations, labels or tags as text.
+    # Keep a reason unconfirmed if any of those pieces contains a role clause.
+    formatting = []
+
+    def keep_label(match):
+        if match[2]:
+            formatting.append(match[2])
+        return match[1]
+
+    def remove_tag(match):
+        if REASON_INLINE_TAG.match(match[0]):
+            formatting.append(match[0])
+            return ""
+        return match[0]
+
+    visible = REASON_REFERENCE_LINK.sub(keep_label, REASON_INLINE_LINK.sub(keep_label, reason))
+    visible = re.sub(r"<br\s*/?>", " ", visible, flags=re.I)
+    visible = TAG.sub(remove_tag, visible)
+    return (valid_spec_reason(ids, visible, subject)
+            and all(valid_spec_reason(ids, piece, subject, require_content=False) for piece in formatting))
+
+
+def parse_api_cell(ids, text, flat_only=False, subject=None):
     if flat_only and norm(text) in EMPTY:
         return "unspecified", {}
     role, _, reason = (part.strip() for part in text.partition(":"))
     if role in UNLINKED_SPEC and not flat_only:
-        # CSV and TSV can display attribute and comment text that Markdown
-        # discards. Check those pieces without splitting a formatted SPEC link.
-        visible = REASON_REFERENCE_LINK.sub(r"\1", REASON_INLINE_LINK.sub(r"\1", reason))
-        visible = re.sub(r"<br\s*/?>", " ", visible, flags=re.I)
-        if literal and any(REASON_INLINE_TAG.match(tag[0]) and not valid_spec_reason(ids, tag[0], subject)
-                           for tag in TAG.finditer(visible)):
-            return "invalid", {}
-        visible = TAG.sub(lambda found: "" if REASON_INLINE_TAG.match(found[0]) else found[0], visible)
-        return (role, {}) if valid_spec_reason(ids, visible, subject) else ("invalid", {})
+        return (role, {}) if unlinked_reason(ids, reason, subject) else ("invalid", {})
     clauses = text.split(";")
     if len(clauses) == 1 and ":" not in text:
         related = declared_ids(ids, text.split(","), ("api",))
@@ -875,7 +890,7 @@ def parse_api_cell(ids, text, flat_only=False, subject=None, *, literal=False):
     return "known", roles
 
 
-def record_spec_api(scan, src, ident, entry, header, row, *, literal=False):
+def record_spec_api(scan, src, ident, entry, header, row):
     if (scan.layout.legacy or src.stage != scan.layout.spec or not entry
             or entry["kind"] != "spec" or not getattr(src, "feature_row_allowed", True)):
         return
@@ -889,8 +904,7 @@ def record_spec_api(scan, src, ident, entry, header, row, *, literal=False):
     elif columns:
         column = columns[0]
         value = row[column] if column < len(row) else ""
-        state, links = parse_api_cell(scan.ids, value, flat_only=header[column] == "api id", subject=ident,
-                                      literal=literal)
+        state, links = parse_api_cell(scan.ids, value, flat_only=header[column] == "api id", subject=ident)
     scan.spec_api.setdefault(ident, []).append((entry, state, links))
 
 
@@ -1247,6 +1261,8 @@ def scan_sections(scan, src, lines, body):
             inside, inline_comment = feature_comment_line(line, feature_comment)
             had_comment = had_comment or inline_comment
             feature_comment = inside and not scoped_comments
+            if carried_comment and inline_comment and not inside and indent < 4 and not is_table(line):
+                carried_comment, _ = feature_comment_line(line, True, raw_html=True)
         src.feature_row_allowed = not (((feature_ambiguous or ambiguous_evidence) and not strict_spec)
                                        or had_comment or comment_from_html or feature_code or literal_line or indent >= 4)
         subject = sections[-1][1] if sections else None
@@ -1945,7 +1961,7 @@ def scan_table_file(scan, src, text, delimiter):
         scan.mention(ident, src, number)
         entry = scan.claim(ident, kind, src, number, row_fields(scan.ids, row, header, column))
         scan.policy_row(entry, row, header)
-        record_spec_api(scan, src, ident, entry, header, row, literal=True)
+        record_spec_api(scan, src, ident, entry, header, row)
         scan.refer(" | ".join(c for i, c in enumerate(row) if i != column), src, number, ident)
 
 

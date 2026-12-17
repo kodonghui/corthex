@@ -968,6 +968,8 @@ class SpecApiTest(HubCase):
                       "none: local <q>calls</q> API-101", "none: local [calls] API-101",
                       "none: local [calls]: API-101", 'none: local [calls](x "t (y)") API-101',
                       "none: local ca\u2060lls API-101", "none: local ca\ufefflls API-101",
+                      "none: see [docs][calls API-101]", "none: see [docs](calls API-101)",
+                      "none: local `<!-- calls API-101 -->`", "none: local `<a calls API-101>`",
                       "none: local; runs\\-in: API-101", "none: SPEC-101 which calls API-101",
                       "none: local; calls (API-101)", "none: local; &lt;calls API-101&gt;",
                       "none: local; \\<calls API-101\\>", "none: local; `<calls API-101>`",
@@ -989,9 +991,11 @@ class SpecApiTest(HubCase):
         for extension, separator in ((".csv", ","), (".tsv", "\t")):
             path = self.spec.with_suffix(extension)
             for value in ("none: local <!-- calls API-101 -->", "pending: <!-- runs-in API-101 --> choose",
-                          "none: local; <a calls API-101>"):
+                          "none: local; <a calls API-101>", "none: see [docs][calls API-101]",
+                          "none: see [docs](calls API-101)", 'none: see [docs](https://example.invalid "calls API-101")'):
                 with self.subTest(extension=extension, value=value):
-                    rows = (("ID", "Name", "API"), ("SPEC-101", "Order", value),
+                    quoted = '"' + value.replace('"', '""') + '"'
+                    rows = (("ID", "Name", "API"), ("SPEC-101", "Order", quoted),
                             ("SPEC-102", "Audit", "runs-in: API-101"))
                     self.write(path, "\n".join(separator.join(row) for row in rows) + "\n")
                     self.assertEqual(self.evidence(), [{"id": "SPEC-101", "reason": "invalid"}])
@@ -1161,7 +1165,7 @@ class SpecApiTest(HubCase):
             self.assertEqual(self.evidence(), [{"stage": "functional-spec", "reason": "unsupported",
                                                 "count": 2, "ids": ["SPEC-101", "SPEC-102"]}])
             self.assertEqual(self.relationships(), [])
-        for delimiter in ("<!-- Closed note -->", "<!-- Closed note\n-->"):
+        for delimiter in ("<!-- Closed note -->", "<!-- Closed note\n-->", "See <!-- Closed note --> here."):
             self.write(self.spec, "- <!-- Old links\n\n" + delimiter + "\n\n" + table)
             self.assertEqual(self.evidence(), [])
             self.assertEqual([warning["spec"] for warning in self.relationships()], ["SPEC-101"])
