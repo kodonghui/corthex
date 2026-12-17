@@ -942,16 +942,41 @@ class SpecApiTest(HubCase):
                          ("SPEC-102", "none: local formatting; none of it reaches the server")])
         self.assertEqual([row["reason"] for row in self.evidence()], ["pending"])
         self.assertEqual([row["reason"] for row in self.relationships()], ["missing-spec"])
+        for reason in ("none: local; calls nothing, see API-101 docs",
+                       "none: delegated to SPEC-201, which calls API-101",
+                       "none: SPEC-201 (which calls API-101) owns it",
+                       "none: see API-101 docs; this page never calls it but API-102 is shown",
+                       "none: client calls are batched by API-101"):
+            self.write_spec([("SPEC-101", "calls: API-101"), ("SPEC-102", reason)])
+            self.assertEqual(self.evidence(), [])
+            self.assertEqual([row["reason"] for row in self.relationships()], ["missing-spec"])
         self.write_spec([("SPEC-101", "none: local formatting; calls: API-101"),
                          ("SPEC-102", "runs-in: API-101")])
         self.assertEqual(self.evidence(), [{"id": "SPEC-101", "reason": "invalid"}])
         for value in ("none: local; runs-in API-101", "pending: local; Calls: API-101", "pending: ; see notes",
                       "none: calls: API-101", "none: local; calls API-101, API-102", "none: local; runs-in API-101.",
                       "none: local, calls: API-101", "none: see API-101 (calls: API-101)",
-                      "none: local, runs-in API-101", "none: local (calls API-101)", "pending: local calls API-101"):
+                      "none: local, runs-in API-101", "none: local (calls API-101)", "pending: local calls API-101",
+                      "none: local; calls the API-101", "pending: calls our API-101", "none: local; calls\xa0API-101",
+                      "none: local, calls the API-101", "none: local (calls the API-101)", "pending: local calls our API-101",
+                      "none: local; calls&nbsp;API-101", "none: local; **calls** API-101", "none: local; `calls` API-101",
+                      "none: local; calls<br>API-101", "none: local; runs‑in: API-101", "none: local; calls both API-101",
+                      "none: local; <b>c</b>alls API-101",
+                      "none: local; runs\\-in: API-101", "none: SPEC-101 which calls API-101",
+                      "none: local; calls (API-101)", "none: local; &lt;calls API-101&gt;",
+                      "none: local; \\<calls API-101\\>", "none: local; `<calls API-101>`",
+                      "none: local, which calls API-101; unlike SPEC-201",
+                      "none: " + ("a@" + "b.test ") * 10 + "calls API-101"):
             with self.subTest(value=value):
                 self.write_spec([("SPEC-101", value), ("SPEC-102", "runs-in: API-101")])
                 self.assertEqual(self.evidence(), [{"id": "SPEC-101", "reason": "invalid"}])
+        embedded = "none: local; ca<!---->lls API-101"
+        self.write_spec([("SPEC-101", embedded), ("SPEC-102", "runs-in: API-101")])
+        self.assertEqual([row["reason"] for row in self.evidence()], ["unsupported"])
+        self.spec.unlink()
+        self.write(self.spec.with_suffix(".csv"), "ID,Name,API\nSPEC-101,Order," + embedded + "\n"
+                   "SPEC-102,Audit,runs-in: API-101\n")
+        self.assertEqual(self.evidence(), [{"id": "SPEC-101", "reason": "invalid"}])
 
     def test_empty_compatibility_cells_only_need_evidence_for_a_declared_link(self):
         self.write_spec([("SPEC-101", "API-101"), ("SPEC-102", ""),
@@ -1085,6 +1110,10 @@ class SpecApiTest(HubCase):
                                 ("- Old links\n<b>more</b> text\n  <!-- Retired", "  "),
                                 ("- Old links\n#12 follow-up\n  <!-- Retired", "  "),
                                 ("- Old links\n<https://example.invalid> text\n  <!-- Retired", "  "),
+                                ("- Old links\n\x60\x60\x60example\x60\x60\x60 text\n  <!-- Retired", "  "),
+                                ("- Old links\n| note |\n  <!-- Retired", "  "),
+                                ("- Old links\n<!-x text\n  <!-- Retired", "  "),
+                                ("- Old links\n      more\ncontinued\n  <!-- Retired", "  "),
                                 ("- <b>Old</b> links\ncontinued\n  <!-- Retired", "  ")):
             with self.subTest(opener=opener):
                 hidden = ["| ID | Name | API |", "| --- | --- | --- |", "| SPEC-109 | Retired | calls: API-101 |"]
@@ -1144,7 +1173,43 @@ class SpecApiTest(HubCase):
     def test_a_later_ambiguous_fence_keeps_earlier_table_evidence(self):
         self.write_spec([("SPEC-101", "calls: API-101"), ("SPEC-102", "none: local")],
                         tail="\n1. \x60\x60\x60json\n   {}\n   \x60\x60\x60\n")
+        body = self.spec.read_text(encoding="utf-8")
+        self.write(self.spec, "~~~markdown\n\x60\x60\x60\n~~~\n\n" + body)
         self.assertEqual([row["reason"] for row in self.relationships()], ["missing-spec"])
+
+    def test_visible_evidence_after_list_code_and_inline_backticks(self):
+        self.write_spec([("SPEC-101", "calls: API-101"), ("SPEC-102", "none: local")])
+        body = self.spec.read_text(encoding="utf-8")
+        for prefix in ("- \x60\x60\x60test\x60\x60\x60 must pass\n\n- Example\n  \x60\x60\x60json\n  {}\n\n",
+                       "10. Example\n    \x60\x60\x60json\n    {}\n    \x60\x60\x60\n\n",
+                       "~~~markdown\n\x60\x60\x60\n    \x60\x60\x60\n~~~\n\n",
+                       "~~~markdown\n- \x60\x60\x60js\n~~~\n\n",
+                       "    - \x60\x60\x60js\n\n", "- item\n      - \x60\x60\x60js\n\n",
+                       "Intro\n\n    \x60\x60\x60\n    x\n    \x60\x60\x60\n\n"):
+            with self.subTest(prefix=prefix):
+                self.write(self.spec, prefix + body)
+                self.assertEqual([row["reason"] for row in self.relationships()], ["missing-spec"])
+
+    def test_indented_code_after_a_list_marker_keeps_following_visible_rows(self):
+        self.write(self.spec, "-     \x60\x60\x60\n\n"
+                   "  | ID | Name | API |\n  | --- | --- | --- |\n  | SPEC-101 | Order | calls: API-101 |\n")
+        self.assertIn("SPEC-101", self.items(self.snapshot()))
+        self.assertNotIn("SPEC-101", [row.get("id") for row in self.evidence()])
+
+    def test_raw_html_content_is_not_relationship_evidence(self):
+        self.write_spec([("SPEC-101", "calls: API-101"), ("SPEC-102", "none: local")])
+        body = self.spec.read_text(encoding="utf-8")
+        literal = ("| ID | Name | API |\n| --- | --- | --- |\n| SPEC-109 | Old | calls: API-101 |\n")
+        examples = ["<%s>\n%s</%s>\n\n" % (tag, literal, tag) for tag in ("script", "pre", "style", "textarea")]
+        examples.extend(("- <pre>\n" + "\n".join("  " + line for line in literal.splitlines()) + "\n  </pre>\n\n",
+                         "- Note\n  <pre>\n  sample\n- Next\n\n",
+                         "<div>\n\x60\x60\x60\n</div>\n\n",
+                         "<pre>\n<!--\n</pre>\n\n" + literal + "\n-->\n\n",
+                         "<div>\n<!--\n</div>\n\n" + literal + "\n-->\n\n"))
+        for prefix in examples:
+            with self.subTest(prefix=prefix):
+                self.write(self.spec, prefix + body)
+                self.assertEqual([row["spec"] for row in self.relationships()], ["SPEC-102"])
 
     def test_yaml_document_delimiters_and_block_text_keep_separate_links(self):
         self.write_spec([("SPEC-101", "calls: API-101"), ("SPEC-102", "runs-in: API-101")])
