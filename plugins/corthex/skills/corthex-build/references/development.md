@@ -44,7 +44,7 @@ TASK-001 Create order endpoint (SPEC-001)
 
 - Branches: feature/orders → main (CONTRIBUTING.md, feature rule), base/head/merge candidate <full SHAs at verification>
 - Implements API-001 as in api/openapi.yaml
-- Contract tests: Schemathesis against staging, all checks passed for API-001 (commit abc1234)
+- Contract tests: Schemathesis against staging, all checks passed for API-001 (commit <full SHA>)
 - Tests: payment failure path (REQ-002)
 - API-001: provided; not yet accepted, the checkout screen still uses the mock server
 - Not tested: load
