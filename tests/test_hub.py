@@ -946,20 +946,22 @@ class SpecApiTest(HubCase):
                          ("SPEC-102", "runs-in: API-101")])
         self.assertEqual(self.evidence(), [{"id": "SPEC-101", "reason": "invalid"}])
         for value in ("none: local; runs-in API-101", "pending: local; Calls: API-101", "pending: ; see notes",
-                      "none: calls: API-101", "none: local; calls API-101, API-102", "none: local; runs-in API-101."):
+                      "none: calls: API-101", "none: local; calls API-101, API-102", "none: local; runs-in API-101.",
+                      "none: local, calls: API-101", "none: see API-101 (calls: API-101)"):
             with self.subTest(value=value):
                 self.write_spec([("SPEC-101", value), ("SPEC-102", "runs-in: API-101")])
                 self.assertEqual(self.evidence(), [{"id": "SPEC-101", "reason": "invalid"}])
 
     def test_empty_compatibility_cells_only_need_evidence_for_a_declared_link(self):
         self.write_spec([("SPEC-101", "API-101"), ("SPEC-102", ""),
-                         ("SPEC-103", "-"), ("SPEC-104", "none")], column="API ID")
+                         ("SPEC-103", "-"), ("SPEC-104", "none"), ("SPEC-105", "없음")], column="API ID")
         self.assertEqual(self.relationships(), [])
         self.assertEqual(self.evidence(), [{"stage": "functional-spec", "reason": "untyped", "count": 2,
                                             "ids": ["SPEC-101", "SPEC-102"]}])
-        self.contract_json({"id": "API-101", "spec": "SPEC-101"})
-        self.assertEqual(self.evidence(), [{"stage": "functional-spec", "reason": "untyped", "count": 1,
-                                            "ids": ["SPEC-101"]}])
+        self.contract_json({"id": "API-101", "spec": "SPEC-101", "also": ["SPEC-104", "SPEC-105"]})
+        self.assertEqual(self.relationships(), [])
+        self.assertEqual(self.evidence(), [{"stage": "functional-spec", "reason": "untyped", "count": 3,
+                                            "ids": ["SPEC-101", "SPEC-104", "SPEC-105"]}])
 
     def test_no_column_requires_a_direct_declared_contract_link(self):
         self.write_spec([("SPEC-101", ""), ("SPEC-102", ""), ("SPEC-103", "")], column="",
@@ -1040,6 +1042,7 @@ class SpecApiTest(HubCase):
         snap = self.snapshot()
         self.assertTrue({"SPEC-101", "SPEC-102", "SPEC-103", "SPEC-104"} <= self.items(snap).keys())
         self.assertNotIn("SPEC-105", self.items(snap))
+        self.assertNotIn("SPEC-105", self.refs(snap, "unknown-ref"))
         self.assertIn("API-101", self.items(snap)["SPEC-101"]["links"])
         self.assertEqual(self.relationships(), [])
 
@@ -1075,7 +1078,8 @@ class SpecApiTest(HubCase):
 
     def test_a_list_comment_ends_when_the_following_table_leaves_the_list(self):
         for opener, padding in (("- <!-- Old links", "  "), ("- Old links\n  <!-- Retired", "  "),
-                                ("- Old links\n    <!-- Retired", "    ")):
+                                ("- Old links\n    <!-- Retired", "    "), ("- Old links\ncontinued\n  <!-- Retired", "  "),
+                                ("-\n  <!-- Retired", "  "), ("1.\n   <!-- Retired", "   ")):
             with self.subTest(opener=opener):
                 hidden = ["| ID | Name | API |", "| --- | --- | --- |", "| SPEC-109 | Retired | calls: API-101 |"]
                 self.write(self.spec, opener + "\n\n" + "\n".join(padding + row for row in hidden) + "\n\n"
@@ -1085,6 +1089,23 @@ class SpecApiTest(HubCase):
                 snap = self.snapshot()
                 self.assertTrue({"SPEC-101", "SPEC-102"} <= self.items(snap).keys())
                 self.assertNotIn("SPEC-109", self.items(snap))
+                self.assertNotIn("SPEC-109", self.refs(snap, "unknown-ref"))
+                self.assertEqual(self.evidence(), [])
+                self.assertEqual(self.relationships(), [])
+
+    def test_fences_and_thematic_breaks_do_not_change_html_comment_scope(self):
+        visible = ("| ID | Name | API |\n| --- | --- | --- |\n| SPEC-101 | Order | calls: API-101 |\n"
+                   "| SPEC-102 | Audit | runs-in: API-101 |\n")
+        hidden = "  <!--\n| ID | Name | API |\n| --- | --- | --- |\n| SPEC-109 | Retired | calls: API-101 |\n-->\n\n"
+        for preceding in ("* * *\n\n" + hidden, "- - -\n\n" + hidden,
+                          "\x60\x60\x60\x60markdown\n\x60\x60\x60\n<!--\n\x60\x60\x60\x60\n\n",
+                          "~~~markdown\n\x60\x60\x60\n<!--\n~~~\n\n"):
+            with self.subTest(preceding=preceding):
+                self.write(self.spec, preceding + visible)
+                snap = self.snapshot()
+                self.assertTrue({"SPEC-101", "SPEC-102"} <= self.items(snap).keys())
+                self.assertNotIn("SPEC-109", self.items(snap))
+                self.assertNotIn("SPEC-109", self.refs(snap, "unknown-ref"))
                 self.assertEqual(self.evidence(), [])
                 self.assertEqual(self.relationships(), [])
 
