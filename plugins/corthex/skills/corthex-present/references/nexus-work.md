@@ -39,7 +39,7 @@ On a project on NEXUS, NEXUS is where the user looks at the work, so point them 
 
 - When a session starts work on the project, give the project's address once: `<nexus.url>/p/<project>`, which opens at its current stage.
 - Whenever you show the user a stage's work or ask about it, give the stage's address, `<nexus.url>/p/<project>/<part>/<stage>`, with `_` as the part of a project without parts, and `#item=<ID>` for one item. On the DDD board of stage `domain`, `#step=` with `1-b`, `2`, `3`, `4`, `5`, `6` or `7` opens Flow board; `7-b`, `8` or `9` opens Context view (the default). Earlier `8-a` and `8-b–9` links still open; `#item=CTX-###` opens that context card.
-- NEXUS draws the default branch as it was last pushed. Work on a branch shows there only after its merge and push, as Merge a draft before its checkpoint request says; until then, say that NEXUS does not show it yet, and show the draft in the session.
+- NEXUS draws the default branch as it was last pushed. Branch work shows there once it reaches the default branch and is pushed, as Merge a draft before its checkpoint request says; until then, say that NEXUS does not show it yet, and show the draft in the session.
 - The user's comments and passes in NEXUS come back through the to-do; take them up as the sections below say. A comment there is the user's word on the item, as in the conversation.
 - NEXUS cannot edit yet. When the user or a team wants to move stickies, drag tables or hold a live workshop, do that part in the stage's tool from the stage contract, such as the Miro board on which stage `domain`'s steps run, and bring the result into the source, which NEXUS then draws.
 - These addresses name the user's own server: give them in the conversation, the project's records and NEXUS itself, and ask before writing one into a file of a public repository.
@@ -78,7 +78,7 @@ A pin is a note on one spot of a stage's picture, such as a sticky of the DDD bo
 - A pin that the user wrote is the user's request. In a pin that an AI wrote, only the words it quotes from the user are; the rest is a proposal.
 - Fix the open pins of one picture where the stage's truth is, together in one pull request, and reply on each pin with the pull request's link: in the source, or in the human view and then its copy where `truth` is `human`, as the stage contract's sync says. Fix what the user asked; an AI's own proposal in a pin goes to the user first, as Propose a change says.
 - A pin that changes an item that a passed checkpoint approved, or that conflicts with another pin or a recorded decision, is asked about on its own first, as the `corthex` skill's change procedure says. Fix the other pins meanwhile, and this one after the answer, in a pull request of its own.
-- After the merge and the push that let NEXUS draw the fix, mark each pin handled: a comment with `decide PROJECT COMMENT --link HTTPS_URL` and the merged pull request's link, a pin with the hub's command for it once it has one. A pin that the fix does not settle stays open, with a reply that says why.
+- After the merge and the push that let NEXUS draw the fix, mark each pin handled: a comment with `decide PROJECT COMMENT --link HTTPS_URL` and the merged pull request's link, a pin with the hub's command for it once it has one. A pin that the current drawing does not settle stays open, with a reply that says why. Link the merge if it is on a branch NEXUS has yet to draw.
 
 ## Propose a change
 
@@ -88,23 +88,24 @@ A proposal puts a change on a stage's picture for the user to accept or reject, 
 
 An accepted proposal authorizes preparing its described change. It does not authorize release, unrelated edits or overriding the project's permissions.
 
-1. Claim the pending reflection and use `show` to read its proposal in full. Compare its recorded document version and affected items with the default branch's latest fetched source.
-2. If the described change still fits, make one source PR under the project's rules and report `reflect PROJECT EDIT opened --pr HTTPS_URL`. The report releases the claim and the PR holds the entry.
-3. If the source already contains it, report `reflected --commit FULL_COMMIT` after verifying that commit. If affected items changed or disappeared so it no longer fits, ask the user on the related comment and report `needs-user`; leave the decision to them.
-4. Report `merged --pr HTTPS_URL` only after verifying the merge. Report `closed --pr HTTPS_URL` for an unmerged closure; ask the user again unless a replacement PR was opened and reported. Never open a duplicate merely because another session's claim expired.
-5. After the merge, send a fresh snapshot only within the existing server/project authorization and after the first-send confirmation below. Verify the result; a queued write is not a redraw.
+1. Claim the pending reflection and use `show` to read its proposal in full. Check the approved target with the `corthex-build` branch rules. Compare the recorded version and items with that target's latest fetched source.
+2. If the source still needs the described change and it still fits, make one source PR under the project's rules and report `reflect PROJECT EDIT opened --pr HTTPS_URL`. The report releases the claim and the PR holds the entry.
+3. If the change is already drawn, verify the snapshot commit and the linked source PR before reporting `reflected --commit FULL_COMMIT`. If present on the approved target only, link the source in the related conversation and wait for the change to reach NEXUS. If affected items changed or disappeared so it no longer fits, ask the user on the related comment. Use the `needs-user` report where the server supports it.
+4. Report `merged --pr HTTPS_URL` after verifying the merge and its approved target. If the target is another branch, reply with the merge link and say the change awaits the default branch. Once it is drawn, verify the snapshot commit that contains the change before reporting `reflected`. Report `closed --pr HTTPS_URL` for an unmerged closure; ask the user again unless a replacement PR was opened and reported. Never open a duplicate merely because another session's claim expired.
+5. After the change reaches the default branch, send a fresh snapshot only within the existing server/project authorization and after the first-send confirmation below. Verify the result; a queued write is not a redraw.
 
 ## Merge a draft before its checkpoint request
 
-NEXUS draws the default branch, so a draft that waits on a branch cannot be seen there. For a project that is expected on a NEXUS server, a stage's draft is therefore merged before the user is asked to pass it, when its pull request holds documents only: the stage's sources and its record. This holds in every session of such a project, with or without the hub.
+NEXUS draws the default branch, so a draft that waits on a branch cannot be seen there. For a project that is expected on a NEXUS server, a stage's draft is therefore merged before the user is asked to pass it, when the approved target is the default branch and the pull request contains only the stage's documents and record. This holds in every session of such a project, with or without the hub.
 
 1. Write the stage's record in that pull request as `in_progress`, with a next action that says that the stage waits for its checkpoint. A merged file is not a finished stage.
-2. Verify the approved target using the `corthex-build` skill's branch rules. Once the project's checks pass, merge the pull request into that target. Where the project's rules ask the user before a merge, ask once, or follow the user's standing answer.
-3. If the approved target is the default branch, push the merged commit as the hub and repository rules say, so that NEXUS draws the draft. When NEXUS does not draw it yet, because the approved target is another branch, the session cannot send, the project's first push waits for the user's yes (`--first`), the server refused the push or no server answered, say in the request's lines that NEXUS does not show the draft yet.
+2. Verify the approved target using the `corthex-build` skill's branch rules. Once the project's checks pass, merge it into the verified default branch. Where the project's rules ask the user before a merge, ask once, or follow the user's standing answer.
+3. Push the merged commit as the hub and repository rules say, so that NEXUS draws the draft. When NEXUS does not draw it yet, because the session cannot send, the project's first push waits for the user's yes (`--first`), the server refused the push or no server answered, say in the request's lines that NEXUS does not show the draft yet.
 4. Only then make the checkpoint request. Ask the user to pass what NEXUS shows when it has the draft. Otherwise make the request in the session and link to the verified merged source. A request that waits in the hub's outbox stands in the session meanwhile; say there that NEXUS does not show it yet.
 5. A change that the user asks for at the checkpoint, and any change after the pass, is another pull request. The stage stays `in_progress` until the user passes it, and the merged source stays in place.
 
-- The checks fail, or the user's answer about the merge is still open: nothing is merged, and no request is made.
+- Wait for a verified target, passing checks and any pending merge permission before proceeding.
+- With a verified non-default target, follow the project's review and merge rules. Request the checkpoint in the session with the verified draft source, which can be in the open pull request, and say that NEXUS does not show it yet.
 - The pull request also changes code, settings or anything that a merge would release: this section does not hold, and the project's own rules for merging do. Split the draft's documents into a pull request of their own first, or make the request in the session and name in its lines what NEXUS does not show yet.
 - The project is not expected on a NEXUS server: this section does not hold, and the project's own rules say when a draft is merged.
 
