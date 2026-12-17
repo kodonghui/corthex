@@ -2,7 +2,7 @@
 
 | Slot | This stage |
 | --- | --- |
-| Inputs | Integration QA case drafts, completed screen specification and frozen tokens; flows (FL), spec acceptance criteria (SPEC), API responses and error codes (API), screen states (SCR), non-functional requirements (REQ), active policies (POL) |
+| Inputs | Integration QA case drafts, completed screen specification and frozen tokens; flows (FL), spec acceptance criteria (SPEC), API/IAPI responses, errors and JOB outcomes, screen states (SCR), non-functional requirements (REQ), active policies (POL) |
 | Outputs | By default `docs/qa/` holds `test-plan.md`, with TC IDs mapped to FL, SPEC, API responses, SCR, non-functional REQ and applicable POL; `bugs/`, with one Markdown file per BUG; `runs/`, with walk reports, release gate reports and after-release records; and `verify/`, with the verification runbook. Keep contract tests, API tests that fire every listed response (by default in `tests/api/`) and pinned end-to-end tests in the repository |
 | Human view | On a project on NEXUS, by default NEXUS's list of the cases and bugs; otherwise the test plan, test and run reports and bug files in the repository, as set in `human` |
 | Sync | Test runs update the plan. Bugs link the TC, SCR, SPEC, API response and applicable POL. Read the plan and bugs for the release gate. In Notion, create the database first, a row per case or bug with evidence and only the review outline below. |

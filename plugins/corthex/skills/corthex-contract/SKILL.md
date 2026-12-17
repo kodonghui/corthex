@@ -4,7 +4,7 @@ description: CORTHEX data and API contracts. Use when designing or changing the 
 license: Apache-2.0
 metadata:
   author: kodonghui
-  version: "0.31.0"
+  version: "0.32.0"
 ---
 
 # Data and API contracts
@@ -29,7 +29,7 @@ This skill covers two stages. Each stage's contract, steps, checks and output te
 
 ## Notes for these stages
 
-- Contracts come before code. Change the schema or the API contract first, then the code that follows it.
+- Contracts come before code. Change the schema or the API contract first, then the code that follows it. For each service boundary and worker, start with the handoffs and account for the interface or job in the API contract.
 - For API, use `truth: source` and [generate the operation pages and error-code rows](references/api.md#generated-api-pages) from OpenAPI. If an existing project has conflicting settings, settle the discrepancy before changing either copy.
 - A change that breaks data a screen already shows, or a client already sends, needs the user's decision before it is made.
 

@@ -29,7 +29,7 @@ STAGE_SKILLS = sorted({skill for _, skill in STAGES})
 TRUTH = {"source", "human"}
 ID_KINDS = [
     "context", "term", "requirement", "policy", "flow", "spec", "table", "api",
-    "screen", "task", "test", "bug", "decision", "scene", "goal", "metric",
+    "screen", "task", "test", "bug", "decision", "scene", "goal", "metric", "internal_api", "job",
 ]
 PROJECT_FIELDS = {"name", "title", "team", "language", "records", "ask_before", "parts", "cycle", "on_nexus", "repos", "ids", "stages"}
 STAGE_FIELDS = {"human", "link", "source", "truth", "note", "skip", "page", "policies", "screens"}
@@ -101,10 +101,11 @@ class StageContractTest(unittest.TestCase):
             for key, _, properties in table(section(guide, "## Default view"))
         }
         self.assertEqual(set(columns), {key for key, _ in STAGES} |
-                         {"policies", "goals", "metrics", "error-codes", "records", "decisions", "action-items"})
+                         {"policies", "goals", "metrics", "error-codes", "jobs", "records", "decisions", "action-items"})
         self.assertEqual(columns["functional-spec"], ["ID", "Name", "Summary", "Status", "Open items"])
         self.assertEqual(columns["api"], ["ID", "Name", "Method", "Path", "Status", "Errors"])
         self.assertEqual(columns["error-codes"], ["Business code", "HTTP", "Message", "Common"])
+        self.assertEqual(columns["jobs"], ["ID", "Name", "SPEC", "Started by", "Worker"])
         for key, props in columns.items():
             with self.subTest(collection=key):
                 self.assertIn(len(props), range(4, 7))
@@ -411,6 +412,19 @@ class ContractFirstTest(unittest.TestCase):
         stages = section(project, "### Team stages")
         self.assertIn("With no readable export, report the stage as unchecked", stages)
         self.assertIn("refresh its read-only text copy", stages)
+
+    def test_service_contract_templates_have_trace_roles_and_a_job_table(self):
+        api = self.reference("api")
+        extra = section(api, "### Internal operations and jobs")
+        self.assertIn("id: IAPI-201", extra)
+        self.assertIn("startedBy: API-101", extra)
+        self.assertIn("job: JOB-301", extra)
+        self.assertEqual(len(table(extra)[0]), 11)
+        self.assertEqual(table(extra)[0][:4], ["JOB-301", "Send receipt", "SPEC-301", "API-101"])
+        service = section(self.reference("service-flow"), "## Steps")
+        self.assertIn("For each service boundary", service)
+        self.assertIn("pass this inventory to the API stage", service)
+        self.assertIn("Resolve uncovered services before approval", section(api, "## Checks"))
 
     def test_the_api_template_accounts_for_each_response(self):
         lines = self.template()

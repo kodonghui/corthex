@@ -28,7 +28,7 @@ from datetime import datetime
 from pathlib import Path
 from types import SimpleNamespace
 
-VERSION = "0.11.0"
+VERSION = "0.12.0"
 SCHEMA = "corthex-hub/0.4"
 LEGACY_SCHEMA = "corthex-hub/0.2"
 PAGE_SCHEMA = "corthex-hub-page/0.3"
@@ -65,7 +65,7 @@ STAGES = (
     ("wireframe", "Wireframe", "docs/screens/sitemap.yaml", ("screen",), True),
     ("functional-spec", "Functional spec", "docs/spec/spec.md", ("spec",), True),
     ("erd", "ERD", "db/schema.sql", ("table",), True),
-    ("api", "API", "api/openapi.yaml", ("api",), True),
+    ("api", "API", "api/openapi.yaml", ("api", "internal_api", "job"), True),
     ("integration", "Integration", "docs/integration/integration.md", (), True),
     ("wbs", "WBS", "docs/wbs/wbs.md", ("task",), True),
     ("mockup", "Mockup", "design/base.tokens.json", (), False),
@@ -130,9 +130,13 @@ KINDS = (
     ("context", "CTX"), ("term", "TERM"), ("requirement", "REQ"), ("policy", "POL"), ("flow", "FL"),
     ("spec", "SPEC"), ("table", "TBL"), ("api", "API"), ("screen", "SCR"),
     ("task", "TASK"), ("test", "TC"), ("bug", "BUG"), ("decision", "DEC"), ("scene", "SCENE"),
-    ("goal", "GOAL"), ("metric", "METRIC"),
+    ("goal", "GOAL"), ("metric", "METRIC"), ("internal_api", "IAPI"), ("job", "JOB"),
 )
 BRIEF_KINDS = {"goal", "metric"}
+SERVER_KINDS = frozenset({"internal_api", "job"})
+OPERATION_KINDS = ("api", "internal_api")
+DEFAULT_SERVER_KINDS = {prefix: kind for kind, prefix in KINDS if kind in SERVER_KINDS}
+DEFAULT_SERVER_ID = re.compile(r"(IAPI|JOB)-[0-9]{1,6}")
 KIND_NAMES = tuple(kind for kind, _ in KINDS)
 # Each item of these kinds names at least one item of the kinds it comes from.
 UPSTREAM = {
@@ -141,6 +145,8 @@ UPSTREAM = {
     "spec": ("requirement",),
     "table": ("spec",),
     "api": ("spec",),
+    "internal_api": ("spec",),
+    "job": ("spec",),
     "task": ("spec",),
     "test": ("requirement", "flow", "spec"),
     "bug": ("test", "screen", "spec"),
@@ -495,13 +501,16 @@ def id_format(value, default):
 class IdFormat:
     """The trace ID prefixes of one project, and a pattern that finds them in text."""
 
-    def __init__(self, ids, include_policy=True, include_brief=False):
+    def __init__(self, ids, include_policy=True, include_brief=False, server_kinds=frozenset()):
         ids = ids if isinstance(ids, dict) else {}
+        self.server_kinds = server_kinds
         self.kind_of = {}
         self.digits = {}
         self.clashes = []
         for kind, default in KINDS:
             if kind == "policy" and not include_policy:
+                continue
+            if kind in SERVER_KINDS and kind not in server_kinds:
                 continue
             if kind in BRIEF_KINDS and not include_brief:
                 continue
@@ -570,6 +579,9 @@ class Source:
         self.alias = alias
         self.rel = rel
         self.defined = set()
+        self.translation = False
+        self.job_rows = set()
+        self.original_job_rows = ()
         stem = rel.rsplit("/", 1)[-1].rsplit(".", 1)[0]
         self.stem = stem
         # Listings, such as an exported database index, only fill in what the
@@ -607,6 +619,8 @@ class Scan:
         self.team = False
         self.spec_api = {}
         self.operation_specs = {}
+        self.unconfigured_server_ids = set()
+        self.ambiguous_jobs = set()
 
     def feature_row(self, src, row, header):
         if src.stage != self.layout.requirements or not header or not getattr(src, "feature_row_allowed", True):
@@ -626,8 +640,10 @@ class Scan:
             if status_index < len(row) and key != "all":
                 self.features.setdefault(feature, []).append(plain(row[status_index], 60).lower())
 
-    def claim(self, ident, kind, src, line, fields, parent=None):
+    def claim(self, ident, kind, src, line, fields, parent=None, *, server_definition=False):
         """Define ident when the file's stage creates its kind. Returns the entry or None."""
+        if kind in SERVER_KINDS and not server_definition:
+            return None
         if kind in src.kinds:
             strong = not src.listing
             if kind == "screen":
@@ -792,18 +808,20 @@ def exact_id(ids, text, kinds):
     return found[0] if found and found[1] in kinds and not found[2] else None
 
 
-def declared_ids(ids, values, kinds):
+def declared_ids(ids, values, kinds, *, allow_unconfigured=False):
     """Read a list of distinct whole IDs, including an empty list when allowed."""
     parsed = {}
     for value in values:
         ident = exact_id(ids, value, kinds)
+        if ident is None and allow_unconfigured and unconfigured_server_kind(ids, value) in kinds:
+            ident = value.strip()
         if not ident or ident in parsed:
             return None
         parsed[ident] = None
     return parsed
 
 
-SPEC_API_ROLES = ("calls", "runs-in")
+SPEC_API_ROLE_KINDS = {"calls": OPERATION_KINDS, "runs-in": OPERATION_KINDS, "job": ("job",)}
 UNLINKED_SPEC = ("none", "pending")
 REASON_PUNCTUATION = str.maketrans("‐‑‒–—−－﹣﹘︱︲⁃：﹕︓∶꞉˸", "------------::::::")
 REASON_GAP = re.compile(r"`+|\*+|~{2,}|(?<!\w)_+|_+(?!\w)")
@@ -812,9 +830,14 @@ REASON_INLINE_TAG = re.compile(
     r"span|strike|strong|sub|sup|time|tt|u|var|wbr)(?=[ \t/>])|<!--", re.I)
 REASON_INLINE_LINK = re.compile(r'''\[([^\[\]\n]+)\]\(((?:[^()\n"']|"[^"\n]*"|'[^'\n]*'|\([^()\n]*\))*)\)''')
 REASON_REFERENCE_LINK = re.compile(r"\[([^\[\]\n]+)\](?:\[([^\[\]\n]*)\])?")
+INLINE_ROLE_START = r"(?<![\w-])(?:(?P<relative>which|who|that)\s+)?"
+INLINE_ROLE_TARGET = r"[\[(<]*\s*(?P<target>\S+)"
 INLINE_SPEC_ROLE = re.compile(
-    r"(?<![\w-])(?:(which|who|that)\s+)?(?:" + "|".join(SPEC_API_ROLES)
-    + r")(?:(\s*:\s*)|\s+(?:(?:a|an|the|this|that|our|their|its|both|into)\s+){0,2})[\[(<]*\s*(\S+)", re.I)
+    INLINE_ROLE_START + r"(?P<role>calls|runs-in)"
+    r"(?:(?P<colon>\s*:\s*)|\s+(?:(?:a|an|the|this|that|our|their|its|both|into)\s+){0,2})"
+    + INLINE_ROLE_TARGET, re.I)
+INLINE_JOB_ROLE = re.compile(
+    INLINE_ROLE_START + r"(?P<role>job)(?P<colon>\s*:\s*)" + INLINE_ROLE_TARGET, re.I)
 
 
 def valid_spec_reason(ids, text, subject, *, require_content=True, visible_boundaries=False):
@@ -830,17 +853,19 @@ def valid_spec_reason(ids, text, subject, *, require_content=True, visible_bound
     for segment in re.finditer(r"[^;,.]+", text):
         part = segment[0]
         word, colon, _ = part.strip().lower().partition(":")
-        if colon and word.strip() in SPEC_API_ROLES + UNLINKED_SPEC:
+        if colon and word.strip() in ("calls", "runs-in") + UNLINKED_SPEC:
             return False
-        for match in INLINE_SPEC_ROLE.finditer(part):
-            if not any(kind == "api" for _, kind, _ in ids.find(match[3])):
+        matches = (match for pattern in (INLINE_SPEC_ROLE, INLINE_JOB_ROLE) for match in pattern.finditer(part))
+        for match in matches:
+            kinds = SPEC_API_ROLE_KINDS[match["role"].lower()]
+            if not any(kind in kinds for _, kind, _ in ids.find(match["target"])):
                 continue
             # "SPEC-201, which calls ..." describes that other SPEC.
             end = segment.start() + match.start()
             while end and (text[end - 1].isspace() or text[end - 1] in ",(–—-"):
                 end -= 1
             owner = spec_ends.get(end)
-            if not (match[1] and not match[2] and owner and owner != subject):
+            if not (match["relative"] and not match["colon"] and owner and owner != subject):
                 return False
     return True
 
@@ -873,6 +898,14 @@ def unlinked_reason(ids, reason, subject):
             and all(valid_spec_reason(ids, piece, subject, require_content=False) for piece in formatting))
 
 
+def operation_targets(ids, text, kinds):
+    """Defer references to unconfigured server kinds while checking known kinds."""
+    values = text.split(",")
+    if not all(value.strip() for value in values):
+        return None
+    return declared_ids(ids, (value for value in values if unconfigured_server_kind(ids, value) not in kinds), kinds)
+
+
 def parse_api_cell(ids, text, flat_only=False, subject=None):
     if flat_only and norm(text) in EMPTY:
         return "unspecified", {}
@@ -881,18 +914,19 @@ def parse_api_cell(ids, text, flat_only=False, subject=None):
         return (role, {}) if unlinked_reason(ids, reason, subject) else ("invalid", {})
     clauses = text.split(";")
     if len(clauses) == 1 and ":" not in text:
-        related = declared_ids(ids, text.split(","), ("api",))
-        return ("flat", dict.fromkeys(related, "related")) if related else ("invalid", {})
+        related = operation_targets(ids, text, OPERATION_KINDS)
+        return ("flat", dict.fromkeys(related, "related")) if related is not None else ("invalid", {})
     if flat_only:
         return "invalid", {}
     roles = {}
     seen = set()
     for clause in clauses:
         role, _, value = (part.strip() for part in clause.partition(":"))
-        if role not in SPEC_API_ROLES or role in seen:
+        if role not in SPEC_API_ROLE_KINDS or role in seen:
             return "invalid", {}
-        targets = declared_ids(ids, value.split(","), ("api",))
-        if not targets or roles.keys() & targets.keys():
+        kinds = SPEC_API_ROLE_KINDS[role]
+        targets = operation_targets(ids, value, kinds)
+        if targets is None or roles.keys() & targets.keys():
             return "invalid", {}
         roles.update(dict.fromkeys(targets, role))
         seen.add(role)
@@ -939,6 +973,104 @@ def record_operation_specs(scan, ident, entry, meta, state):
     scan.operation_specs.setdefault(ident, []).append((entry, state, links, flat))
 
 
+def unconfigured_server_kind(ids, value):
+    """Identify an unused default prefix without reserving it for existing projects."""
+    if not isinstance(value, str):
+        return None
+    match = DEFAULT_SERVER_ID.fullmatch(value.strip())
+    if not match:
+        return None
+    kind = DEFAULT_SERVER_KINDS[match.group(1)]
+    if kind not in ids.server_kinds and match.group(1) not in ids.kind_of:
+        return kind
+    return None
+
+
+def notice_unconfigured_server_id(scan, src, value, kind):
+    if not src.translation and unconfigured_server_kind(scan.ids, value) == kind:
+        scan.unconfigured_server_ids.add(value.strip())
+
+
+def starter_ids(ids, value):
+    if isinstance(value, str):
+        role, separate, detail = value.partition(":")
+        if separate:
+            return () if role.strip() in ("event", "schedule") and detail.strip() else None
+        value = [value]
+    if isinstance(value, list) and value:
+        targets = declared_ids(ids, value, OPERATION_KINDS + ("job",), allow_unconfigured=True)
+        if targets:
+            return tuple(targets)
+    return None
+
+
+def record_starter(scan, src, entry, ident, number, value):
+    entry["starters"] = starter_ids(scan.ids, value)
+    for target in entry["starters"] or ():
+        if scan.ids.kind(target):
+            scan.link(ident, target)
+            scan.mention(target, src, number)
+
+
+def record_internal_operation(scan, src, entry, ident, number, meta):
+    for field in ("caller", "provider"):
+        value = meta.get(field)
+        if isinstance(value, str) and value.strip():
+            entry[field] = value.strip()
+    record_starter(scan, src, entry, ident, number, meta.get("startedBy"))
+
+
+def job_trace_cell(raw):
+    """Read the job table's visible label, including a Markdown reference link."""
+    return plain(reason_display(raw, [], ""), len(raw))
+
+
+def record_job_row(scan, src, number, row, header):
+    """Handle job-shaped rows without reading their narrative fields as links."""
+    if (scan.layout.legacy or src.stage != scan.layout.api or not row or not header
+            or header[0] not in ID_HEADERS or not {"spec", "started by"}.intersection(header)):
+        return False
+    value = job_trace_cell(row[0])
+    ident = exact_id(scan.ids, value, ("job",))
+    canonical = header[0] == "id"
+    if canonical and ident is not None:
+        # A readable translation can't turn a hidden or uncertain original row into a definition.
+        src.job_rows.add(ident)
+    if ident in src.original_job_rows:
+        return True
+    if not canonical or (ident is None and unconfigured_server_kind(scan.ids, value) != "job"):
+        return False
+    if getattr(src, "job_row_hidden", False):
+        return True
+    if not getattr(src, "feature_row_allowed", True) or getattr(src, "spec_source_ambiguous", False):
+        if ident is not None and not src.translation:
+            scan.ambiguous_jobs.add(ident)
+        return True
+    notice_unconfigured_server_id(scan, src, value, "job")
+    body = dict(zip(header, row))
+    specs = job_trace_cell(body.get("spec", ""))
+    started = job_trace_cell(body.get("started by", ""))
+    if ident is None:
+        # Keep navigation to existing kinds without treating the unconfigured ID as a definition.
+        scan.refer(specs, src, number)
+        if ":" not in started:
+            scan.refer(started, src, number)
+        return True
+    spec = declared_ids(scan.ids, specs.split(","), ("spec",))
+    fields = {"title": plain(body.get("name", "")), "status": field_value("status", body.get("status", ""))}
+    entry = scan.claim(ident, "job", src, number, fields, server_definition=True)
+    if entry:
+        scan.mention(ident, src, number)
+        state, links = ("known", dict.fromkeys(spec, "job")) if spec else ("invalid", {})
+        scan.operation_specs.setdefault(ident, []).append((entry, state, links, False))
+        for target in links:
+            scan.link(ident, target)
+            scan.mention(target, src, number)
+        if "," in started and ":" not in started:
+            started = started.split(",")
+        record_starter(scan, src, entry, ident, number, started)
+    return True
+
 def policy_fences(scan, src, lines):
     """Mask fenced content in a policy source; Mermaid IDs are figure references, not links."""
     fence = None
@@ -976,13 +1108,13 @@ def scan_markdown(scan, src, text):
     meta, body = front_matter(lines)
     subject = None
     declared = scan.ids.whole(meta.get("id", ""))
-    if declared and (declared[1] not in BRIEF_KINDS or declared[1] in src.kinds):
+    if declared and declared[1] not in SERVER_KINDS and (declared[1] not in BRIEF_KINDS or declared[1] in src.kinds):
         subject = declared[:2]
     else:
         match = scan.ids.pattern.match(src.stem)
         if match and (match.end() == len(src.stem) or src.stem[match.end()] in " _-."):
             kind = scan.ids.kind_of[match.group(1)]
-            if kind not in BRIEF_KINDS or kind in src.kinds:
+            if kind not in SERVER_KINDS and (kind not in BRIEF_KINDS or kind in src.kinds):
                 subject = match.group(0), kind
     if subject:
         scan_item_file(scan, src, lines, meta, body, subject)
@@ -1165,6 +1297,7 @@ def scan_sections(scan, src, lines, body):
     """Headings and table rows that start with an ID define items; the rest links."""
     sections = []
     header = None
+    previous_job_header = None
     header_indent = 0
     in_fence = False
     feature_comment = False
@@ -1182,7 +1315,8 @@ def scan_sections(scan, src, lines, body):
     html_indent = 0
     html_comment = False
     strict_spec = not scan.layout.legacy and src.stage == scan.layout.spec
-    scoped_comments = strict_spec
+    strict_job = not scan.layout.legacy and src.stage == scan.layout.api
+    scoped_comments = strict_spec or strict_job
     ambiguous_evidence = False
     feature_ambiguous = src.stage == scan.layout.requirements and any(
         (FENCE.match(line) and not MARKDOWN_FENCE.match(line)) or MARKDOWN_LIST_FENCE.match(line) for line in lines
@@ -1263,7 +1397,7 @@ def scan_sections(scan, src, lines, body):
             html_comment, comment_from_html = feature_comment_line(line, html_comment, raw_html=True)
         if literal_html and "</" + literal_html + ">" in line.lower():
             literal_html = None
-        src.spec_source_ambiguous = strict_spec and (ambiguous_evidence or carried_comment or unclear_table)
+        src.spec_source_ambiguous = scoped_comments and (ambiguous_evidence or carried_comment or unclear_table)
         if carried_comment and literal_line and "-->" in line:
             carried_comment, _ = feature_comment_line(line, True, raw_html=True)
         had_comment = spec_comment_line or feature_comment
@@ -1281,13 +1415,16 @@ def scan_sections(scan, src, lines, body):
             inside, inline_comment = feature_comment_line(line, feature_comment)
             had_comment = had_comment or inline_comment
             feature_comment = inside and not scoped_comments
-        src.feature_row_allowed = not (((feature_ambiguous or ambiguous_evidence) and not strict_spec)
-                                       or had_comment or comment_from_html or feature_code or literal_line or indent >= 4)
+        content_indent = indent - container if strict_job else indent
+        src.feature_row_allowed = not (((feature_ambiguous or ambiguous_evidence) and not scoped_comments)
+                                       or had_comment or comment_from_html or feature_code or literal_line
+                                       or content_indent >= 4)
         subject = sections[-1][1] if sections else None
         fence_line = feature_code if scoped_comments else FENCE.match(line)
         if fence_line and not spec_comment_line:
             in_fence = feature_fence is not None if scoped_comments else not in_fence
             feature_header = False
+            previous_job_header = None
             if strict_spec:
                 header = None
         elif not in_fence and number > body:
@@ -1299,6 +1436,7 @@ def scan_sections(scan, src, lines, body):
                 # The heading ends the sections it closes, so its IDs link from what is left.
                 subject = sections[-1][1] if sections else None
                 header = None
+                previous_job_header = None
                 feature_header = False
                 lead = scan.ids.lead(plain(heading.group(2), 400))
                 if lead:
@@ -1317,18 +1455,32 @@ def scan_sections(scan, src, lines, body):
                     continue
                 if number < len(lines) and SEPARATOR.match(lines[number]):
                     header = [norm(plain(cell, 60)) for cell in cells(line)]
+                    if strict_job:
+                        previous_job_header = header
                     header_indent = container
                     feature_header = src.feature_row_allowed
                     continue
+                if strict_job:
+                    src.job_row_hidden = (spec_comment_line or comment_from_html or feature_code
+                                          or literal_line or content_indent >= 4)
                 src.feature_row_allowed = src.feature_row_allowed and feature_header
-                scan_row(scan, src, number, cells(line), header, sections)
+                row = cells(line)
+                # A comment opener can detach a JOB row from its table header.
+                if (strict_job and spec_comment_line and header is None and previous_job_header
+                        and record_job_row(scan, src, number, row, previous_job_header)):
+                    continue
+                scan_row(scan, src, number, row, header, sections)
                 continue
             header = None
             feature_header = False
+            if not spec_comment_line and line.strip():
+                previous_job_header = None
         scan.refer(line, src, number, subject)
 
 
 def scan_row(scan, src, number, row, header, sections):
+    if record_job_row(scan, src, number, row, header):
+        return
     subject = sections[-1][1] if sections else None
     entry = sections[-1][2] if sections else None
     column = id_column(header)
@@ -1366,7 +1518,8 @@ def is_operation_path(path):
 
 YAML_TOKEN = re.compile(r'''"(?:[^"\\]|\\.)*"|'(?:[^']|'')*'|[^\s'"\[\]{},]+|[,\[\]{}]''')
 YAML_BLOCK = re.compile(r"^(?:(?:[&!]\S+)[ \t]+){0,2}[|>](?:[+-][1-9]?|[1-9][+-]?)?$")
-OPERATION_FIELDS = {"id", "spec", "also", "status"}
+SERVER_FIELDS = {"caller", "provider", "startedBy"}
+OPERATION_FIELDS = {"id", "spec", "also", "status"} | SERVER_FIELDS
 
 
 def yaml_parts(text):
@@ -1433,6 +1586,8 @@ def yaml_operation_metadata(lines):
     markers = {}
     fields = {}
     unsupported = set()
+    unsupported_service_fields = set()
+    server_field_lines = {}
     for number, line, level, dash, key, _, raw in lines:
         if dash:
             if keys and keys[-1][0] <= level - 2:
@@ -1440,12 +1595,17 @@ def yaml_operation_metadata(lines):
                 value = fields.get(path)
                 item = YAML_ITEM.match(line)
                 if value is not None and item:
-                    value[2].append(yaml_no_comment(item.group(2)))
+                    value[2].append((number, yaml_no_comment(item.group(2))))
+                elif len(path) > 5 and path[:5] in server_field_lines:
+                    server_field_lines[path[:5]].add(number)
             continue
         if key is None:
             if len(keys) >= 4 and level > keys[3][0]:
                 path = tuple(name for _, name, _ in keys)
-                if (path in fields and level > keys[-1][0]) or line.lstrip().startswith(("? ", ": ")):
+                if level > keys[-1][0] and path[:5] in server_field_lines:
+                    unsupported_service_fields.add(path[:5])
+                    server_field_lines[path[:5]].add(number)
+                elif (path in fields and level > keys[-1][0]) or line.lstrip().startswith(("? ", ": ")):
                     # A folded or explicitly keyed value can change a direct
                     # field's meaning. It remains visible to navigation.
                     unsupported.add(path[:4])
@@ -1455,6 +1615,9 @@ def yaml_operation_metadata(lines):
         path = tuple(name for _, name, _ in keys) + (key,)
         has_children = not any(raw_parent for _, _, raw_parent in keys)
         keys.append((level, key, yaml_no_comment(raw)))
+        if len(path) > 5 and path[:5] in server_field_lines:
+            unsupported_service_fields.add(path[:5])
+            server_field_lines[path[:5]].add(number)
         if not has_children or path[0] != "paths" or len(path) > 5:
             continue
         if path in paths:
@@ -1466,6 +1629,8 @@ def yaml_operation_metadata(lines):
             markers[path] = (number, yaml_no_comment(raw))
         elif key in OPERATION_FIELDS or key == "<<":
             fields.setdefault(path, [number, yaml_no_comment(raw), []])
+            if key in SERVER_FIELDS:
+                server_field_lines.setdefault(path, set()).add(number)
 
     result = {}
     for path, (marker_line, raw) in markers.items():
@@ -1473,6 +1638,7 @@ def yaml_operation_metadata(lines):
         if path in unsupported:
             state = "unsupported"
         meta = {}
+        navigation = ""
         number = marker_line
         if raw:
             if not raw.startswith("{") or not raw.endswith("}"):
@@ -1488,27 +1654,37 @@ def yaml_operation_metadata(lines):
             except ValueError:
                 continue
             columns = {key: (number, value, []) for key, value in pairs.items()}
+            navigation = " ".join(value for key, value in pairs.items()
+                                  if key not in SERVER_FIELDS and key not in {"id", "<<"})
         else:
             columns = {key: fields[path + (key,)] for key in OPERATION_FIELDS | {"<<"}
                        if path + (key,) in fields}
-            if any(path + (key,) in duplicate for key in columns):
+            if any(path + (key,) in duplicate for key in columns if key not in SERVER_FIELDS):
                 state = "invalid"
         if "<<" in columns:
             state = "unsupported"
+        service_lines = set()
         for key in ("id", *sorted(OPERATION_FIELDS - {"id"})):
             if key not in columns:
                 continue
             field_line, value, items = columns[key]
             if key == "id":
                 number = field_line
+            if key in SERVER_FIELDS:
+                field = path + (key,)
+                service_lines.update([field_line, *(line for line, _ in items)])
+                service_lines.update(server_field_lines.get(field, ()))
+                if field in duplicate or field in unsupported_service_fields or (items and value):
+                    continue
             try:
-                meta[key] = ([yaml_contract_scalar(item) for item in items]
+                meta[key] = ([yaml_contract_scalar(item) for _, item in items]
                              if items and not value else yaml_contract_value(value))
                 if items and value:
                     state = "invalid"
             except ValueError:
-                state = "unsupported"
-        result[number] = (path[:3], meta, state)
+                if key not in SERVER_FIELDS:
+                    state = "unsupported"
+        result[number] = (path[:3], meta, state, service_lines, navigation)
     return result
 
 
@@ -1564,6 +1740,11 @@ def scan_yaml(scan, src, text, role_evidence=True):
             block = indent
         lines.append((number, line, level, dash, key, value, raw))
     markers = yaml_operation_metadata(lines) if read_contract and single_yaml_document(document_lines) else {}
+    internal_lines = set()
+    for _, meta, _, service_lines, _ in markers.values():
+        notice_unconfigured_server_id(scan, src, meta.get("id"), "internal_api")
+        if exact_id(scan.ids, meta.get("id"), ("internal_api",)):
+            internal_lines.update(service_lines)
     # The keys of a mapping may come in any order, so first find each mapping's
     # ID and fields: [level, enclosing mapping, ID, line of the ID, fields].
     maps = []
@@ -1602,21 +1783,32 @@ def scan_yaml(scan, src, text, role_evidence=True):
             keys.append((level, key))
             _, outer, found, id_line, fields = maps[owner]
             if number in markers:
-                path, meta, state = markers[number]
-                ident = exact_id(scan.ids, meta.get("id"), ("api",))
+                path, meta, state, _, navigation = markers[number]
+                ident = exact_id(scan.ids, meta.get("id"), OPERATION_KINDS)
                 if ident and (key != "id" or not id_line or id_line == number):
+                    kind = scan.ids.kind(ident)
                     operation_fields = dict(fields) if id_line == number else {}
                     operation_fields["title"] = api_title(list(enumerate(path)))
                     if "status" in meta:
                         operation_fields["status"] = field_value("status", meta["status"])
                     parent = subjects[outer] if key == "id" and outer is not None else None
-                    entry = scan.claim(ident, "api", src, number, operation_fields, parent)
+                    entry = scan.claim(ident, kind, src, number, operation_fields, parent, server_definition=True)
                     if entry:
                         record_operation_specs(scan, ident, entry, meta, state)
+                        if kind == "internal_api":
+                            record_internal_operation(scan, src, entry, ident, number, meta)
+                            if navigation:
+                                scan.refer(navigation, src, number, ident)
+                            else:
+                                for spec in scan.operation_specs[ident][-1][2]:
+                                    scan.link(ident, spec)
+                                    scan.mention(spec, src, number)
                     scan.mention(ident, src, number)
-                    if id_line != number:
+                    if kind == "api" and id_line != number:
                         scan.refer(yaml_no_comment(raw), src, number, ident)
                     continue
+            if number in internal_lines:
+                continue
             if id_line == number:
                 ident, kind, _ = found
                 fields = dict(fields)
@@ -1631,7 +1823,8 @@ def scan_yaml(scan, src, text, role_evidence=True):
                 scan.claim(found[0], found[1], src, number, {"title": api_title(keys) if found[1] == "api" else ""})
                 scan.refer(value, src, number, found[0])
                 continue
-        scan.refer(line, src, number, subjects[owner] if owner is not None else None)
+        if number not in internal_lines:
+            scan.refer(line, src, number, subjects[owner] if owner is not None else None)
 
 
 def yaml_value(value):
@@ -1694,6 +1887,8 @@ def scan_json(scan, src, text):
             found = scan.ids.whole(node["id"]) if isinstance(node.get("id"), str) else None
             marker = node.get("x-corthex")
             operation = read_contract and is_operation_path(path)
+            if operation and isinstance(marker, dict):
+                notice_unconfigured_server_id(scan, src, marker.get("id"), "internal_api")
             from_marker = False
             if found is None and isinstance(marker, dict) and isinstance(marker.get("id"), str):
                 found = scan.ids.whole(marker["id"])
@@ -1701,7 +1896,7 @@ def scan_json(scan, src, text):
             if found:
                 ident, kind, _ = found
                 title = node.get("name") or node.get("title") or node.get("summary") or ""
-                if kind == "api":
+                if kind in OPERATION_KINDS:
                     title = api_title(list(enumerate(path))) or title
                 fields = {"title": plain(title) if isinstance(title, str) else ""}
                 for key, value in node.items():
@@ -1710,23 +1905,28 @@ def scan_json(scan, src, text):
                         fields[field] = field_value(field, value)
                 number = definition_line(ident)
                 contract = None
-                if read_contract and kind == "api" and not found[2]:
+                if read_contract and kind in OPERATION_KINDS and not found[2]:
                     if operation and from_marker:
                         contract = marker
                     elif not from_marker and path[-1:] == ["x-corthex"] and is_operation_path(path[:-1]):
                         contract = node
                 if contract is not None:
                     fields["status"] = field_value("status", contract.get("status"))
-                entry = scan.claim(ident, kind, src, number, fields, subject)
+                entry = scan.claim(ident, kind, src, number, fields, subject, server_definition=contract is not None)
                 if contract is not None and entry:
                     record_operation_specs(scan, ident, entry, contract, state)
+                    if kind == "internal_api":
+                        record_internal_operation(scan, src, entry, ident, number, contract)
                 scan.mention(ident, src, number)
                 subject = ident
             for key, value in node.items():
                 if key == "id" and found and not from_marker:
                     continue
+                if found and found[1] == "internal_api" and contract is node and key in SERVER_FIELDS:
+                    continue
                 if key == "x-corthex" and from_marker:
-                    value = {k: v for k, v in value.items() if k != "id"}
+                    ignored = SERVER_FIELDS | {"id"} if operation and found[1] == "internal_api" else {"id"}
+                    value = {k: v for k, v in value.items() if k not in ignored}
                 walk(value, subject, path + [str(key)])
         elif isinstance(node, list):
             for index, value in enumerate(node):
@@ -1972,6 +2172,8 @@ def scan_table_file(scan, src, text, delimiter):
     header = [norm(plain(cell, 60)) for cell in rows[0][1]]
     column = id_column(header)
     for number, row in rows[1:]:
+        if record_job_row(scan, src, number, row, header):
+            continue
         scan.feature_row(src, row, header)
         found = scan.ids.whole(plain(row[column], 200)) if column is not None and column < len(row) else None
         scan.policy_id(src, number, found, header, row)
@@ -1990,7 +2192,7 @@ def scan_text(scan, src, text):
     match = scan.ids.pattern.match(src.stem)
     subject = match.group(0) if match and match.end() == len(src.stem) else None
     kind = scan.ids.kind(subject) if subject else None
-    if kind in BRIEF_KINDS and kind not in src.kinds:
+    if kind in SERVER_KINDS or (kind in BRIEF_KINDS and kind not in src.kinds):
         subject = None
     for number, line in enumerate(text.splitlines(), 1):
         scan.refer(line, src, number, subject)
@@ -2498,7 +2700,7 @@ def read_stages(project, scan, problems, policy, brief_ids=None):
         # so that each is compared with what its original defines.
         order = [path for path in files if not originals[path]]
         order += sorted((path for path in files if originals[path]), key=lambda path: len(path.name))
-        defined = {}
+        file_ids = {}
         file_features = {}
         for path in order:
             text = read_text(path)
@@ -2513,11 +2715,15 @@ def read_stages(project, scan, problems, policy, brief_ids=None):
             if key == layout.requirements and scan.feature_parts:
                 src.feature_part = companion("snapshot02").part_of(rel, target.relative_to(root).as_posix(), scan.feature_parts)
             original = originals[path]
-            if original and original in defined:
+            if original in file_ids:
+                original_ids, original_job_rows = file_ids[original]
+                src.translation = True
+                src.original_job_rows = original_job_rows
                 candidate = Scan(scan.ids, layout)
                 scan_file(candidate, src, text)
-                same_ids = src.defined and src.defined <= defined.get(original, set())
-                own_ids = bool(src.defined - defined.get(original, set()))
+                candidate_ids = src.defined | (src.job_rows & original_ids)
+                same_ids = candidate_ids and candidate_ids <= original_ids
+                own_ids = bool(src.defined - original_ids)
                 original_features = file_features.get(original, {})
                 before_features = {name: statuses[:] for name, statuses in scan.features.items()}
                 if same_ids:
@@ -2532,6 +2738,8 @@ def read_stages(project, scan, problems, policy, brief_ids=None):
                             scan.requirement_features.setdefault(ident, []).append(None)
                 else:
                     src = Source(key, file_kinds, alias, rel, screen_definition)
+                    src.translation = True
+                    src.original_job_rows = original_job_rows
                     if key == layout.requirements and scan.feature_parts:
                         src.feature_part = companion("snapshot02").part_of(rel, target.relative_to(root).as_posix(), scan.feature_parts)
                     scan_file(scan, src, text)
@@ -2553,7 +2761,7 @@ def read_stages(project, scan, problems, policy, brief_ids=None):
                 file_features[path] = {name: statuses[before_features.get(name, 0):]
                                        for name, statuses in scan.features.items()
                                        if len(statuses) > before_features.get(name, 0)}
-            defined[path] = src.defined
+            file_ids[path] = src.defined, src.job_rows
         stage["files"] = len(files) - skipped.get("translation", 0)
         if skipped:
             stage["skipped"] = skipped
@@ -2642,13 +2850,16 @@ def spec_api_checks(scan, items, stages, duplicates):
             checks.append(check("spec-api-incomplete", level, message, [ident], stage,
                                 {"id": ident, "reason": reason}))
 
+    for ident in scan.ambiguous_jobs - items.keys():
+        note(api_stage, "unsupported", ident)
+
     for ident, (_, state, _) in specs.items():
         if state == "invalid":
             note(spec_stage, state, ident, "warn")
         elif state in ("pending", "flat", "unsupported"):
             note(spec_stage, "untyped" if state == "flat" else state, ident)
     for ident, (_, state, links, flat) in operations.items():
-        if state == "invalid":
+        if state == "invalid" and items[ident]["kind"] != "job":
             note(api_stage, state, ident, "warn")
         elif state == "unsupported":
             note(api_stage, state, ident)
@@ -2708,6 +2919,44 @@ def spec_api_checks(scan, items, stages, duplicates):
     return checks
 
 
+def server_contract_checks(scan, items, stages, duplicates):
+    checks = []
+    active = {ident for ident, item in items.items() if not is_inactive(item)}
+    operations = unique_declarations(scan.operation_specs, active, duplicates)
+    spec_read = stage_read(stages[scan.layout.spec])
+    for ident, (entry, state, links, _) in operations:
+        kind = entry["kind"]
+        if kind not in SERVER_KINDS:
+            continue
+        missing = []
+        if kind == "internal_api":
+            if not entry.get("caller"):
+                missing.append("caller")
+            if not entry.get("provider") or entry["provider"] == entry.get("caller"):
+                missing.append("provider")
+        elif not links:
+            missing.append("spec")
+        starters = entry.get("starters")
+        if starters is None or starters == (ident,) or any(
+            target in items and target not in active
+            or not scan.ids.kind(target) and target not in scan.unconfigured_server_ids
+            for target in starters
+        ):
+            missing.append("startedBy")
+        for field in missing:
+            checks.append(check("server-contract-gap", "warn", "%s needs %s" % (ident, field),
+                                [ident], scan.layout.api, {"id": ident, "field": field}))
+        if spec_read and state in CONFIRMED_SPEC_API and not active.intersection(links):
+            checks.append(check("missing-upstream", "warn", "%s links no spec" % ident, [ident],
+                                scan.layout.api, {"id": ident, "kinds": ["spec"]}))
+    if scan.unconfigured_server_ids:
+        ids = sorted(scan.unconfigured_server_ids, key=id_key)
+        message = "Configure the server ID kinds before scanning (%d): %s" % (len(ids), ", ".join(ids[:20]))
+        checks.append(check("server-id-unconfigured", "info", message, ids, scan.layout.api,
+                            {"count": len(ids), "ids": ids[:20]}))
+    return checks
+
+
 def item_checks(scan, items, stages):
     """Checks that need the whole project: duplicates, unknown IDs and missing links."""
     found = []
@@ -2727,7 +2976,7 @@ def item_checks(scan, items, stages):
     for ident in sorted(scan.mentions, key=id_key):
         kind = scan.ids.kind(ident)
         stage = scan.layout.defined_in.get(kind)
-        if ident in items or (stage not in scanned and not (kind == "policy" and scan.policy_read)):
+        if ident in items or ident in scan.ambiguous_jobs or (stage not in scanned and not (kind == "policy" and scan.policy_read)):
             continue
         places = scan.mentions[ident]
         found.append(check("unknown-ref", "warn", "%s is mentioned but not defined in %s: %s" % (ident, stage, ", ".join(places)), [ident], stage, {"id": ident, "stage": stage, "places": places}))
@@ -2743,12 +2992,14 @@ def item_checks(scan, items, stages):
         wanted = [k for k in UPSTREAM.get(kind, ()) if k in kinds_with_items or kind == "metric"]
         related = scan.links.get(ident, ()) if kind == "metric" else near.get(ident, ())
         linked = {scan.ids.kind(other) for other in related if not (other in items and is_inactive(items[other]))}
-        if wanted and not linked.intersection(UPSTREAM[kind]):
+        if kind not in SERVER_KINDS and wanted and not linked.intersection(UPSTREAM[kind]):
             names = "/".join(UPSTREAM[kind])
             found.append(check("missing-upstream", "warn", "%s links no %s" % (ident, names), [ident], item["stage"], {"id": ident, "kinds": list(UPSTREAM[kind])}))
     found.extend(requirement_checks(scan, items, near, scanned))
     found.extend(policy_checks(scan, items))
     found.extend(spec_api_checks(scan, items, stages, duplicates))
+    if not scan.layout.legacy:
+        found.extend(server_contract_checks(scan, items, stages, duplicates))
     found.extend(format_checks(scan, items))
     screen_source = stages[scan.layout.screen_docs] if scan.layout.legacy else stages["wireframe"].get("screen_source", {})
     if screen_source.get("read") and screen_source.get("files"):
@@ -2975,8 +3226,10 @@ def make_snapshot(project, status=None, now=None, home=None, schema=None, *, off
     policy = policy_source(project, layout)
     include_policy = policy is not None or (isinstance(configured, dict) and "policy" in configured)
     brief_configured = not layout.legacy and isinstance(configured, dict) and bool(BRIEF_KINDS & configured.keys())
-    ids = IdFormat(configured, include_policy=include_policy, include_brief=brief_configured)
-    brief_ids = (IdFormat(configured, include_policy=include_policy, include_brief=True)
+    server_kinds = (SERVER_KINDS.intersection(configured)
+                    if not layout.legacy and isinstance(configured, dict) else frozenset())
+    ids = IdFormat(configured, include_policy=include_policy, include_brief=brief_configured, server_kinds=server_kinds)
+    brief_ids = (IdFormat(configured, include_policy=include_policy, include_brief=True, server_kinds=server_kinds)
                  if not layout.legacy and not brief_configured else None)
     scan = Scan(ids, layout)
     scan.team = settings.get("team") is True

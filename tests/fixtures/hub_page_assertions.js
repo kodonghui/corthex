@@ -51,6 +51,13 @@ for (const lang of ["en", "ko"]) {
   const currentKeys = ["brief", "domain", "requirements", "user-flow", "service-flow", "wireframe", "functional-spec", "erd", "api",
     "integration", "wbs", "mockup", "development", "qa", "presentation"];
   const current = {schema: "corthex-hub/0.4", project: {name: "library-loans"}, stages: {}, items: [], checks: []};
+  current.ids = {API: "api", IAPI: "internal_api", JOB: "job", SPEC: "spec"};
+  current.items = [
+    {id: "SPEC-201", stage: "functional-spec", kind: "spec", title: "Reserve stock", links: ["IAPI-201"]},
+    {id: "API-101", stage: "api", kind: "api", title: "Place order", links: []},
+    {id: "IAPI-201", stage: "api", kind: "internal_api", title: "Reserve stock route", links: ["API-101", "SPEC-201"]},
+    {id: "JOB-301", stage: "api", kind: "job", title: "Send receipt", links: ["API-101"]},
+  ];
   currentKeys.forEach((key, i) => current.stages[key] = {order: i + 1, state: "unknown"});
   current.stages.wireframe = {order: 6, state: "done", source: "docs/screens/sitemap.yaml", screens: "docs/screens/",
     screen_source: {source: "docs/screens/", source_state: "found", files: 1}, checkpoints: [
@@ -60,6 +67,13 @@ for (const lang of ["en", "ko"]) {
   const currentCard = next.card(next.projects[0]);
   assert.deepEqual(buttons(currentCard).map(el => el.attributes["data-stage"]), currentKeys);
   assert.equal(buttons(currentCard).length, 15);
+  const apiStage = next.stageDetail(next.projects[0], "api").filter(el => el.className === "item-kind");
+  assert.deepEqual([...apiStage].map(el => el.attributes["data-kind"]), ["api", "internal_api", "job"]);
+  assert.equal(apiStage[1].children[0].textContent, lang === "ko" ? "서버 간 API (1)" : "Server-to-server API (1)");
+  assert.equal(apiStage[2].children[0].textContent, lang === "ko" ? "비동기 작업(JOB) (1)" : "Background job (JOB) (1)");
+  const traceForInternal = next.traceView(next.projects[0], "IAPI-201").textContent;
+  assert.ok(traceForInternal.includes("SPEC-201") && traceForInternal.includes("API-101"));
+  assert.ok(next.traceView(next.projects[0], "API-101").textContent.includes("JOB-301"));
   assert.ok(buttons(currentCard)[4].attributes["aria-label"].startsWith(lang === "ko" ? "05 서비스 흐름:" : "05 Service flow:"));
   assert.ok(buttons(currentCard)[14].attributes["aria-label"].startsWith("15 "));
   assert.ok(next.stageDetail(next.projects[0], "service-flow").some(el => el.textContent.includes(lang === "ko" ? "고객·직원·시스템이 하는 일" : "Work done by customers, staff and systems")));
@@ -103,6 +117,27 @@ for (const lang of ["en", "ko"]) {
   assert.equal(opened.children[0].textContent, lang === "ko" ? "점검 (2) · 오류 1 · 경고 1" : "Checks (2) · 1 error · 1 warning");
   // Korean texts for the checks whose snapshot message is English only; English shows the message itself.
   const samples = [
+    [{rule: "spec-api-mismatch", level: "warn", message: "Related behaviour is missing",
+      args: {spec: "SPEC-102", operation: "API-101", left: "runs-in", right: "missing", reason: "missing-api"}},
+      "SPEC-102 ↔ API-101: 기능 명세는 ‘요청 안 실행’, 계약은 ‘적지 않음’ (계약 쪽 누락)"],
+    [{rule: "spec-api-mismatch", level: "warn", message: "Job behaviour is missing",
+      args: {spec: "SPEC-301", operation: "JOB-301", left: "job", right: "missing", reason: "missing-api"}},
+      "SPEC-301 ↔ JOB-301: 기능 명세는 ‘JOB 실행’, 계약은 ‘적지 않음’ (계약 쪽 누락)"],
+    [{rule: "spec-api-incomplete", level: "warn", message: "Needs an owner",
+      args: {id: "API-101", reason: "owner-required"}},
+      "API-101: 팀 프로젝트인데 주 기능이 정해지지 않았습니다."],
+    [{rule: "spec-api-incomplete", level: "info", message: "Two untyped SPECs",
+      args: {stage: "functional-spec", reason: "untyped", count: 2, ids: ["SPEC-101", "SPEC-102"]}},
+      "07 기능 명세: 역할 미지정 2개 · SPEC-101, SPEC-102"],
+    [{rule: "server-contract-gap", level: "warn", message: "Needs a starter",
+      args: {id: "IAPI-201", field: "startedBy"}},
+      "IAPI-201: 부르는 곳·시작 계기 항목을 확인하세요."],
+    [{rule: "server-contract-gap", level: "warn", message: "Unknown field",
+      args: {id: "IAPI-201", field: "constructor"}},
+      "IAPI-201: 확인 필요 항목을 확인하세요."],
+    [{rule: "server-id-unconfigured", level: "info", message: "Configure server IDs",
+      args: {count: 2, ids: ["IAPI-201", "JOB-301"]}},
+      "서버 간 API 또는 비동기 작업(JOB)의 ID 설정이 필요합니다. 2개 · IAPI-201, JOB-301"],
     [{rule: "records-in-status-file", level: "info", message: "stage records come from this device's status file; move them to the repository"},
       "단계 기록을 저장소가 아니라 스냅샷을 만든 기기의 상태 파일에서 읽었습니다. 기록을 저장소로 옮겨 주세요"],
     [{rule: "records-invalid", level: "warn", stage: "05-erd", message: "device status file: done needs a checkpoint and its date", args: {source: "device status file"}},

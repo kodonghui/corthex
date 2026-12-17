@@ -2,16 +2,16 @@
 
 | Slot | This stage |
 | --- | --- |
-| Inputs | The functional spec (SPEC), the schema (TBL), and wireframe/screen specification draft (SCR) when screens exist |
-| Outputs | `openapi.yaml`, by default `api/openapi.yaml`, with API IDs, owning and linked SPEC IDs, operation kinds, request and response examples, and the project error catalog. Generate a mock server, one page per operation, and the error-code list from that contract. |
+| Inputs | Service handoffs or their skip decision, the service and worker inventory, the functional spec (SPEC), the schema (TBL), and wireframe/screen specification draft (SCR) when screens exist |
+| Outputs | OpenAPI (default `api/openapi.yaml`), with separate internal contracts and `jobs.md` in the configured source folder when needed, with API IDs, owning and linked SPEC IDs, operation kinds, request and response examples, and the project error catalog. Generate a mock server, one page per operation, and the error-code list from that contract. |
 | Human view | On a project on NEXUS, the NEXUS operation list is the default. Use the generated pages and error-code list in the chosen document view and a contract viewer such as Swagger UI for trying calls. In Notion, one operation page is one API database row. |
 | Sync | OpenAPI is authoritative. Update it first, regenerate the pages and list, then change the code. Build the mock server and response cases from the same revision and check the backend against it. |
 | Human checkpoints | Contract review before implementation, response by response, and every breaking change |
-| Trace IDs | API-001…, with a response written as `API-001#401` |
+| Trace IDs | API-001… for client operations, IAPI-001… for server operations and JOB-001… for job definitions. Keep response references such as `API-001#401` and `IAPI-001#503` distinct from job runs. |
 
 ## Steps
 
-1. Use OpenAPI 3.1 unless the project's generators and tools already support a newer version.
+1. Use OpenAPI 3.1 unless the project's generators and tools already support a newer version. Inventory each caller, provider, worker and trigger against the service handoffs and the product's actual boundaries. When service flow was skipped, derive the inventory from requirements, the spec and the service list. Give each synchronous server-to-server HTTP operation an IAPI ID and the same ownership, security, examples and error checks as a client operation. In `x-corthex` add `caller`, `provider` and `startedBy`. For delayed work, write one JOB row with the SPEC IDs it runs, the starter, worker, input, result, retry limit, idempotency rule and terminal failure. Describe other synchronous interfaces and their SPEC, trigger and source in prose for review. Record delayed work as a job regardless of transport.
 2. Write one operation per behaviour the screens or clients need, with an `operationId` for code and an `x-corthex` extension for the trace IDs. Use the standard methods (get, list, create, update, delete) where a behaviour maps cleanly to one. A state change governed by transition rules, such as approve, cancel or retry, gets an operation of its own, such as `POST /orders/{id}/cancel`, rather than an update that sets the state field, so that the contract lists the states it is allowed from and the 409 for the others. Record `x-corthex.kind` as `create`, `read`, `update`, `delete` or `transition` by effect. Use `read` for a list. Compare entity effects with the spec before API approval, even if integration is skipped.
 3. Define request and response schemas from the schema (stage `erd`) and the glossary. Give each field the limits of the column it fills: length, range, format and allowed values (`maxLength`, `minimum`, `maximum`, `pattern`, `enum`). Contract tests try only the limits the contract states.
 4. Define the error shape and the error codes once for the whole API (see Errors below), and the security rule of each operation.
@@ -66,6 +66,8 @@ For example, with Mike Farah's `yq` v4 already installed, export the YAML docume
 
 For team publication, pass the path to the project settings with `--project`. An operation with a SPEC list and no owner then shows “Owning SPEC · decision needed”. Generate the draft for discussion. Check ownership at the API checkpoint. The flag only changes the display and is optional for contract CI.
 
+Run the generator once per OpenAPI document. Before publication, compare the resulting lists across documents by operation ID and business code. Stop publication on a duplicate operation ID or conflicting error entries. Resolve the source conflict and regenerate the affected lists. Keep internal pages within the agreed audience. Publish jobs separately with their stable IDs.
+
 The generator validates typed SPEC IDs and retains older lists. Verify lists, project prefixes and active definitions in the hub or source.
 
 The output contains `operations`, sorted by API ID, and `error_codes`, sorted by business code. Each operation has `properties` and a `content` field containing Notion-flavored Markdown. A row's page body starts with a gray summary of method and path, permissions, scope, operation kind when present, owning and linked SPEC IDs and progress status. Show the related IDs together when ownership is unspecified. For a team, show the pending owner decision too. It continues with the request headers and JSON example, Parameters table (field, location, type, required, description), success response, error table (HTTP, business code, message, condition), one representative JSON error and a line saying the remaining errors share its format, then notes and implementation rules. A field is conditionally required if its containing body or object is optional, or if it is required only in a labeled schema alternative. A 202 page shows the acceptance response in place of the success examples and lists the completion callback and retry rule in its notes. All other responses stay in the OpenAPI contract and its integration cases. Use noun headings and bullets. Keep examples and rules in the relevant section without introductory callouts. Show the actual media type for non-JSON responses and indicate when there is no body. For multiple examples the page shows the first embedded request example and first example per applicable success response. Every distinct error case from the embedded JSON examples gets a row in the error table.
@@ -108,7 +110,7 @@ Functional spec, integration and QA use the same kinds. For each kind that appli
 ## Checks
 
 - Every operation has an API ID and at least one active SPEC. At the API checkpoint, `team: true` requires exactly one owning SPEC and no open ownership decision per operation. The owner answers for the contract, error cases and contract tests.
-- Every server behaviour names the operation it owns or runs inside. Account for background work separately with a reason until it has a job contract. Match `calls` to `spec` and `runs-in` to `also` in both directions. For a flat list compare membership only. Resolve pending links and explain CRUD differences before the contract passes.
+- For each server behaviour, verify its own or enclosing operation, the job running it or a documented non-HTTP handoff. Match `job` to the job's `SPEC` cell both ways. Trace each handoff and trigger to its contract and each contract back to its starter. Review each job's worker, input, result, retry limit, idempotency rule and terminal failure with its tests. Verify the operations' kinds, ownership, service boundaries and failure cases against the inventory. Resolve uncovered services before approval. Match `calls` to `spec` and `runs-in` to `also` in both directions. For a flat list compare membership only. Resolve pending links and explain CRUD differences before the contract passes.
 - No update operation sets a state field governed by transition rules directly; each such transition has its own operation.
 - Every operation accounts for each response in the table, and every response has an example that matches its schema; at integration every response is linked to a named case in the final functional spec, with no invented status codes.
 - Every kind of case that applies to an operation has its responses.
@@ -324,3 +326,32 @@ paths:
               responses:
                 "204": {description: Notification accepted}
 ```
+
+### Internal operations and jobs
+
+Put the metadata below in an operation under `paths` in the internal OpenAPI document. Keep separate documents for services with the same path. Keep internal addresses out of the public contract.
+
+```yaml
+x-corthex:
+  id: IAPI-201
+  spec: SPEC-201
+  also: [SPEC-202]
+  kind: read
+  caller: order-service
+  provider: stock-service
+  startedBy: API-101
+  scope: Reserved stock for the requested order
+  status: Draft
+```
+
+```markdown
+| ID | Name | SPEC | Started by | Worker | Input | Result | Retry | Idempotency | Final failure | Status |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| JOB-301 | Send receipt | SPEC-301 | API-101 | notice-worker | order key | delivery receipt | 3 attempts | order key and event version | failed-delivery queue | active |
+```
+
+The SPEC rows record `calls: API-101` (SPEC-101), `calls: IAPI-201` (SPEC-201), `runs-in: IAPI-201` (SPEC-202) and `job: JOB-301` (SPEC-301). List only behaviours that run in the same request in `also`. The JOB trace ID names the definition. A receipt's `jobId` names one run.
+
+Write one or more SPEC IDs separated by commas in the job's `SPEC` cell. Give `Started by` or `startedBy` an API, IAPI or JOB ID or use `event: <name>` or `schedule: <expression>`. Quote a YAML scalar containing a colon. Use an agreed common event or an ID list for multiple starters (comma-separated IDs in a job row, an array in OpenAPI). Include a starter other than the operation or job itself. Use distinct service aliases for `caller` and `provider`.
+
+With a folder such as `api/contracts/` as the API source, keep only authoritative documents there, such as `public.yaml`, `stock.internal.yaml` and `jobs.md`. Agree on source paths and update tool settings and links together if moving a source. Publish matching shared error entries once.

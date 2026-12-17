@@ -70,7 +70,7 @@ A [complete synthetic 0.4 payload](../tests/fixtures/hub04/current-0.4.json) and
 
 The complete key order and source defaults are in the [stage contract](../plugins/corthex/skills/corthex/references/stage-contract.md). From hub 0.10.0, the `brief` stage can define `goal` and `metric` items.
 
-The default prefixes are GOAL and METRIC. The `ids` map includes the brief prefixes when the project defines an item of either kind or configures either kind. Each metric names its goal IDs in its own source row, which produces links to the goals. A metric with no goal link can trigger the existing `missing-upstream` check. Receivers read this content through the ordinary 0.4 item, link and ID-map fields.
+The default prefixes are GOAL and METRIC. The `ids` map includes the brief prefixes when the project defines an item of either kind or configures either kind. Each metric names its goal IDs in its own source row, which produces links to the goals. A metric with no goal link can trigger the existing `missing-upstream` check. Receivers read this content through the ordinary 0.4 item, link and ID-map fields. From hub 0.12.0, `api` can define server-to-server APIs (`internal_api`, IAPI) and background jobs (`job`, JOB). Each kind enters the snapshot's `ids` only when configured in the project's `ids`. These use existing item, link and check fields.
 
 ## Snapshot fields
 

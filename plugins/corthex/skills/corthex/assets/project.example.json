@@ -40,6 +40,11 @@
         "PAY"
       ],
       "digits": 3
+    },
+    "internal_api": "IAPI",
+    "job": {
+      "prefix": "JOB",
+      "digits": 2
     }
   },
   "stages": {
