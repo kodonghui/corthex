@@ -29,7 +29,7 @@
 - The touched operations' contract tests pass, as does the ErrorCode drift check. Record the tool, server and commit.
 - Every response a touched operation lists has a passing test.
 - Each touched operation is reported in two steps that do not imply each other: provided, when the back end passes its contract tests and a test for each response, and accepted, when the front end works against the real server and its screens pass.
-- Before auto-merge and merge, verify the actual base branch and head, intended files only and no secrets. A long-lived branch entering the default branch needs release approval.
+- Before auto-merge and merge, verify the actual base and head, intended files and absence of secrets. A [release promotion](branch-rules.md#before-opening-and-merging) needs release approval.
 - When the product calls an AI model's API, Git ignores `.env` (`git check-ignore -q .env`), neither `.env` nor `.env.example` sets a key and no front-end variable holds one (look at the names only and never print the values), and the tests pass with no key in the environment.
 - Screen changes match their screen definitions, including the state each response leads to and what each region does when used. A reworked screen still does everything its list of behaviours marks as kept.
 - For front-end work, the PR records the actual source revisions, approved mockup artifact and tokens used (or the documented skip, approved design policy baseline and its token files), and coverage evidence against the expected field/action/flow/response/state/route set; apply the checks in [front-end.md](front-end.md). Missing or stale evidence is not a pass.
@@ -42,7 +42,7 @@
 ```markdown
 TASK-001 Create order endpoint (SPEC-001)
 
-- Branches: feature/orders → main (CONTRIBUTING.md, feature rule)
+- Branches: feature/orders → main (CONTRIBUTING.md, feature rule), base <full SHA>, head <full SHA>
 - Implements API-001 as in api/openapi.yaml
 - Contract tests: Schemathesis against staging, all checks passed for API-001 (commit abc1234)
 - Tests: payment failure path (REQ-002)
