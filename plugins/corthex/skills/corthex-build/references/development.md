@@ -11,7 +11,7 @@
 
 ## Steps
 
-1. Read repository rules first, such as `AGENTS.md`, `CLAUDE.md` and `CONTRIBUTING.md`. Establish [branch rules](branch-rules.md) before the first PR.
+1. Read repository rules first, such as `AGENTS.md`, `CLAUDE.md` and `CONTRIBUTING.md`. Apply [branch rules](branch-rules.md) to each PR.
 2. Check the real repository root, branch, existing changes, concurrent work and each path's target.
 3. Implement against the frozen contracts and task plan. Backend and independent shell work can overlap mockup; screen implementation waits for that screen's mockup approval, or uses the integration-approved screens and baseline for a documented skip. Mark unapproved inputs and reconcile a difference table at the checkpoint, updating the owning sources and tests before accepting dependent work. If the code needs a contract change, change the contract first (stage `erd` or `api`) and say so. Work that adds, removes, defers or changes an approved requirement, flow or spec row is a feature change: follow the `corthex` skill's change procedure, from stage `brief`.
 4. Back end: implement the OpenAPI responses, schemas, error shape and codes. Log each error's `traceId`. In contract CI, compare the real `ErrorCode` export with OpenAPI via `api-pages.py --error-enum` (stage `api`). Test on a development or staging server with a test account, never production. For Schemathesis, use `schemathesis run api/openapi.yaml --url <server> -H "Authorization: Bearer <test token>"`.
@@ -29,7 +29,7 @@
 - The touched operations' contract tests pass, as does the ErrorCode drift check. Record the tool, server and commit.
 - Every response a touched operation lists has a passing test.
 - Each touched operation is reported in two steps that do not imply each other: provided, when the back end passes its contract tests and a test for each response, and accepted, when the front end works against the real server and its screens pass.
-- Before auto-merge and merge, verify base, head, intended paths and absence of secrets. Check [release scope](branch-rules.md#before-opening-and-merging) and approval.
+- Verify and record the [branch and merge checks](branch-rules.md#before-opening-and-merging). Verify the user's release authorization when applicable.
 - When the product calls an AI model's API, Git ignores `.env` (`git check-ignore -q .env`), neither `.env` nor `.env.example` sets a key and no front-end variable holds one (look at the names only and never print the values), and the tests pass with no key in the environment.
 - Screen changes match their screen definitions, including the state each response leads to and what each region does when used. A reworked screen still does everything its list of behaviours marks as kept.
 - For front-end work, the PR records the actual source revisions, approved mockup artifact and tokens used (or the documented skip, approved design policy baseline and its token files), and coverage evidence against the expected field/action/flow/response/state/route set; apply the checks in [front-end.md](front-end.md). Missing or stale evidence is not a pass.
@@ -50,4 +50,4 @@ TASK-001 Create order endpoint (SPEC-001)
 - Not tested: load
 ```
 
-For screen-changing work add the source/coverage and design comparison record in [front-end.md](front-end.md), with the actual PR commit. A task without screens records that the extra front-end inputs and checks do not apply.
+Add the [branch evidence](branch-rules.md#before-opening-and-merging) to the PR. For screen-changing work add the source/coverage and design comparison record in [front-end.md](front-end.md), with the actual PR commit. A task without screens records that the extra front-end inputs and checks do not apply.
