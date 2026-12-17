@@ -42,7 +42,7 @@
 ```markdown
 TASK-001 Create order endpoint (SPEC-001)
 
-- Branches: feature/orders → main (CONTRIBUTING.md, feature rule), base/head <full SHAs at opening>
+- Branches: example/app:feature/orders → example/app:main (CONTRIBUTING.md), `api/openapi.yaml`, base/head <full SHAs at opening>
 - Implements API-001 as in api/openapi.yaml
 - Contract tests: Schemathesis against staging, all checks passed for API-001 (commit <full SHA>)
 - Tests: payment failure path (REQ-002)
