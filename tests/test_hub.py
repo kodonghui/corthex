@@ -526,6 +526,11 @@ class TemplateTest(HubCase):
         self.assertEqual(items["REQ-001"]["priority"], "Must")
         self.assertEqual(items["SPEC-001"]["status"], "active")
 
+    def test_wbs_template_keeps_task_progress(self):
+        item = self.items(self.snapshot())["TASK-003"]
+        self.assertEqual(item["status"], "Not started")
+        self.assertTrue({"API-001", "SPEC-001", "TASK-001", "TASK-002"} <= set(item["links"]))
+
     def test_links_follow_the_templates(self):
         items = self.items(self.snapshot())
         expected = {
@@ -1529,6 +1534,21 @@ class ServerContractsTest(HubCase):
         for rule in ("spec-api-mismatch", "spec-api-incomplete", "server-contract-gap", "server-id-unconfigured"):
             self.assertFalse(self.found(snapshot, rule), rule)
 
+    def test_job_can_omit_http_columns_or_leave_them_empty(self):
+        previous = self.snapshot()
+        contents = read_text(self.jobs).splitlines()
+        contents[0] += " Method | Path |"
+        contents[1] += " --- | --- |"
+        contents[2] += " | |"
+        self.write(self.jobs, "\n".join(contents) + "\n")
+        updated = self.snapshot()
+        self.assertEqual(self.items(updated), self.items(previous))
+        self.assertEqual(updated["checks"], previous["checks"])
+        self.assertFalse(self.found(updated, "server-contract-gap"))
+        self.write(self.jobs, "\n".join(contents).replace("| SPEC-301 | API-101 |", "| SPEC-301 | |") + "\n")
+        self.assertEqual([row["args"] for row in self.found(self.snapshot(), "server-contract-gap")],
+                         [{"id": "JOB-301", "field": "startedBy"}])
+
     def test_only_definition_candidates_report_unconfigured_kinds(self):
         self.project(**self.settings)
         snapshot = self.snapshot()
@@ -1825,6 +1845,64 @@ class ServerContractsTest(HubCase):
         self.assertEqual([row["args"] for row in self.found(snapshot, "server-id-unconfigured")],
                          [{"count": 23, "ids": ids[:20]}])
         self.assertFalse(any(item["kind"] in {"internal_api", "job"} for item in snapshot["items"]))
+
+
+class TaskProgressSourcesTest(HubCase):
+    def test_existing_and_new_wbs_copies_keep_status_without_approving_the_stage(self):
+        rows = [
+            ("TASK-101", "Review reports", "In review"),
+            ("TASK-102", "Retired draft", "removed"),
+            ("TASK-103", "Later task", "deferred"),
+            ("TASK-104", "Send report", "Done"),
+        ]
+        for ext, separator in ((".md", "|"), (".csv", ","), (".tsv", "\t")):
+            with self.subTest(format=ext):
+                lines = [("ID", "Name", "Status"), *rows]
+                if ext == ".md":
+                    lines.insert(1, ("---", "---", "---"))
+                    self.write(self.repo / ("docs/wbs/wbs" + ext),
+                               "\n".join("| " + " | ".join(row) + " |" for row in lines))
+                else:
+                    self.write(self.repo / ("docs/wbs/wbs" + ext),
+                               "\n".join(separator.join(row) for row in lines))
+                self.project(stages={"wbs": {"source": "docs/wbs/wbs" + ext, "truth": "human"}})
+                snapshot = self.snapshot()
+                self.assertEqual(snapshot["stages"]["wbs"]["state"], "unknown")
+                items = self.items(snapshot)
+                for ident, _, status in rows:
+                    self.assertEqual(items[ident]["status"], status)
+                self.assertEqual([ident for ident, item in items.items() if not hub.is_inactive(item)],
+                                 ["TASK-101", "TASK-104"])
+        self.write(self.repo / "docs/wbs/old.md", "| ID | Task | From | Touches | Owns | Depends on | Wave | Owner | Estimate | Done when |\n"
+                   "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |\n"
+                   "| TASK-201 | Existing task | SPEC-001 | TBL-001 | none | none | 0 | backend | 1 day | Tested |\n")
+        self.project(stages={"wbs": {"source": "docs/wbs/old.md", "truth": "source"}})
+        snapshot = self.snapshot()
+        self.assertEqual(snapshot["stages"]["wbs"]["truth"], "source")
+        self.assertNotIn("status", self.items(snapshot)["TASK-201"])
+
+    def test_plan_column_does_not_shift_status_or_links(self):
+        headers = "ID | Task | From | Touches | Owns | Depends on | Wave | Owner | Estimate | Done when | Status"
+        values = "TASK-401 | Verify export | SPEC-001 | API-001 | TBL-001 | TASK-400 | 1 | BE-A | 1 day | Tested | In review"
+        path = self.repo / "docs/wbs/wbs.md"
+        self.project(stages={"wbs": {"source": "docs/wbs/wbs.md", "truth": "source"}})
+        self.write(path, f"| {headers} |\n|{' --- |' * 11}\n| {values} |\n")
+        original = self.items(self.snapshot())["TASK-401"]
+        self.write(path, f"| {headers} | Plan |\n|{' --- |' * 12}\n| {values} | 2027-01-05..2027-01-06 |\n")
+        planned = self.items(self.snapshot())["TASK-401"]
+        self.assertEqual(planned, original)
+        self.assertEqual(planned["status"], "In review")
+
+    def test_existing_task_board_needs_no_lifecycle_to_be_read(self):
+        self.write(self.repo / "docs/wbs/legacy.csv",
+                   "ID,Name,Status\nTASK-301,Plan export,Todo\nTASK-302,Old export,removed\n")
+        self.project(stages={"wbs": {"source": "docs/wbs/legacy.csv", "truth": "human"}})
+        snapshot = self.snapshot()
+        self.assertEqual(snapshot["stages"]["wbs"]["state"], "unknown")
+        items = self.items(snapshot)
+        self.assertEqual(items["TASK-301"]["status"], "Todo")
+        self.assertFalse(hub.is_inactive(items["TASK-301"]))
+        self.assertTrue(hub.is_inactive(items["TASK-302"]))
 
 
 class FormsTest(HubCase):

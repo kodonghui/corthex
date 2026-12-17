@@ -16,13 +16,14 @@ KINDS = ('create', 'read', 'update', 'delete', 'transition')
 COMMON_HTTP = {400, 401, 403, 500}
 LABELS = {
     'en': {
-        'summary': ('Method and path', 'Permissions', 'Scope', 'Specification IDs', 'Status'),
+        'summary': ('Method and path', 'Permissions', 'Scope', 'Specification IDs', 'Contract status'),
         'headings': ('Request example', 'Parameters', 'Success response', 'Accepted response',
                      'Errors', 'Representative error', 'Notes and implementation rules'),
         'parameters': ('Field', 'Location', 'Type', 'Required', 'Description'),
         'errors': ('HTTP', 'Business code', 'Message', 'Condition'),
-        'operation': ('ID', 'Name', 'Method', 'Path', 'Status', 'Errors',
+        'operation': ('ID', 'Name', 'Method', 'Path', 'Contract status', 'Errors', 'Tags',
                       'Permissions', 'Scope', 'Specification IDs', 'Owning SPEC ID', 'Linked SPEC IDs'),
+        'tags': ('Synchronous API', 'Asynchronous request', 'Server-to-server API'),
         'kind': 'Kind', 'owner_pending': 'Owning SPEC', 'decision_needed': 'decision needed',
         'catalog': ('Business code', 'HTTP', 'Message', 'Common'),
         'yes': 'Yes', 'no': 'No', 'conditional': 'Conditional', 'public': 'No authentication', 'no_body': 'No body',
@@ -31,13 +32,14 @@ LABELS = {
         'callback': 'Completion callback', 'retry': 'Retry', 'none': 'None',
     },
     'ko': {
-        'summary': ('방식·경로', '권한', '범위', '관련 기능 ID', '진행 상태'),
+        'summary': ('방식·경로', '권한', '범위', '관련 기능 ID', '계약 상태'),
         'headings': ('Request 예시', 'Parameters', 'Response 성공 예시', '202 접수 응답',
                      '오류', '대표 오류', '비고·구현 규칙'),
         'parameters': ('필드', '위치', '타입', '필수', '설명'),
         'errors': ('HTTP', '비즈니스 코드', '메시지', '발생 조건'),
-        'operation': ('ID', '이름', '방식', '경로', '상태', '오류', '권한', '범위',
+        'operation': ('ID', '이름', '방식', '경로', '계약 상태', '오류', '태그', '권한', '범위',
                       '관련 기능 ID', '주 기능 ID', '연동 기능 ID'),
+        'tags': ('동기 API', '비동기 요청', '서버 간 API'),
         'kind': '종류', 'owner_pending': '주 기능', 'decision_needed': '결정 필요',
         'catalog': ('비즈니스 코드', 'HTTP', '메시지', '공통 여부'),
         'yes': '예', 'no': '아니요', 'conditional': '조건부', 'public': '인증 없음', 'no_body': '본문 없음',
@@ -477,7 +479,14 @@ class OpenAPI:
         sections += ['## ' + notes_heading, '\n'.join(f'- {inline(note)}' for note in notes) or labels['none']]
         error_property = '\n'.join(dict.fromkeys(f'{http}: {condition}' for http, _, _, condition in local_errors))
         name = operation.get('summary') or method_path
-        values = (ident, name, method, path, status, error_property, permissions, scope,
+        sync_tag, async_tag, server_tag = labels['tags']
+        tags = [async_tag if asynchronous else sync_tag]
+        caller, provider = meta.get('caller'), meta.get('provider')
+        if isinstance(caller, str) and isinstance(provider, str):
+            caller, provider = caller.strip(), provider.strip()
+            if caller and provider and caller != provider:
+                tags.append(server_tag)
+        values = (ident, name, method, path, status, error_property, tags, permissions, scope,
                   related_ids, owner, linked_ids)
         return {'properties': dict(zip(labels['operation'], values)), 'content': '\n\n'.join(sections) + '\n'}
 

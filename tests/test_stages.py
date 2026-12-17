@@ -1,5 +1,6 @@
 """Checks the 15-stage contract: every stage has the six slots and a home skill."""
 
+from datetime import date
 import json
 import re
 import unittest
@@ -101,14 +102,14 @@ class StageContractTest(unittest.TestCase):
             for key, _, properties in table(section(guide, "## Default view"))
         }
         self.assertEqual(set(columns), {key for key, _ in STAGES} |
-                         {"policies", "goals", "metrics", "error-codes", "jobs", "records", "decisions", "action-items"})
+                         {"policies", "goals", "metrics", "error-codes", "records", "decisions", "action-items"})
         self.assertEqual(columns["functional-spec"], ["ID", "Name", "Summary", "Status", "Open items"])
-        self.assertEqual(columns["api"], ["ID", "Name", "Method", "Path", "Status", "Errors"])
+        self.assertEqual(columns["api"], ["ID", "Name", "Tags", "Method", "Path", "Contract status", "Errors"])
         self.assertEqual(columns["error-codes"], ["Business code", "HTTP", "Message", "Common"])
-        self.assertEqual(columns["jobs"], ["ID", "Name", "SPEC", "Started by", "Worker"])
         for key, props in columns.items():
             with self.subTest(collection=key):
-                self.assertIn(len(props), range(4, 7))
+                if key != "api":
+                    self.assertIn(len(props), range(4, 7))
                 self.assertEqual(len(props), len(set(props)))
 
         for key, skill in STAGES:
@@ -489,16 +490,74 @@ class ContractFirstTest(unittest.TestCase):
 
     def test_service_contract_templates_have_trace_roles_and_a_job_table(self):
         api = self.reference("api")
-        extra = section(api, "### Internal operations and jobs")
+        extra = section(api, "### Internal operations and jobs").split("\n### Audio export example", 1)[0]
         self.assertIn("id: IAPI-201", extra)
         self.assertIn("startedBy: API-101", extra)
         self.assertIn("job: JOB-301", extra)
-        self.assertEqual(len(table(extra)[0]), 11)
-        self.assertEqual(table(extra)[0][:4], ["JOB-301", "Send receipt", "SPEC-301", "API-101"])
+        receipt, = table(extra)
+        self.assertEqual(len(receipt), 12)
+        self.assertEqual(receipt[:5], ["JOB-301", "Send receipt", "SPEC-301", "API-101", ""])
+        rules = section(api, "## Requests and background jobs")
+        self.assertEqual(re.findall(r"(?m)^([0-9]+)\.", rules), list("12345678"))
+        for text in ("A synchronous API returns the result", "An asynchronous request is an HTTP operation",
+                     "A background job (JOB) is the work", "Never call a job an API.",
+                     "trace the work to its execution, outcome and failure handling", "Never infer a parent"):
+            self.assertIn(text.lower(), rules.lower())
+        self.assertNotIn("Write one or more comma-separated SPEC IDs", section(api, "## Output template"))
         service = section(self.reference("service-flow"), "## Steps")
         self.assertIn("For each service boundary", service)
         self.assertIn("pass this inventory to the API stage", service)
         self.assertIn("Resolve uncovered services before approval", section(api, "## Checks"))
+
+    def test_api_job_definitions_match_the_wbs_timeline(self):
+        source = section(self.reference("api"), "### Audio export example").split("\n### ", 1)[0]
+        job_rows = table(source)
+        board = read_text(SKILLS / "corthex-build/references/task-board.md")
+        timeline = table(section(board, "## WBS timeline example"))
+        self.assertEqual(len(job_rows), 4)
+        self.assertEqual(len(timeline), 9)
+        for rows in (job_rows, timeline):
+            self.assertEqual(len({row[0] for row in rows}), len(rows), "unique item IDs")
+        jobs = {}
+        for row in job_rows:
+            self.assertEqual(len(row), 12)
+            ident, name, spec, started, parent = row[:5]
+            self.assertRegex(spec, r"^SPEC-\d+$")
+            if parent:
+                self.assertIn(parent, started.split(", "))
+            jobs[ident] = name, parent
+        shared = next(row for row in job_rows if "," in row[3])
+        self.assertNotEqual(shared[4], shared[3].split(", ")[0])
+        self.assertTrue(all("schedule:" in row[3] for row in job_rows if not row[4]))
+
+        tasks, displayed_jobs = set(), {}
+        for row in timeline:
+            self.assertEqual(len(row), 8)
+            ident, name, tags, method, path, parent, task, plan = row
+            self.assertTrue(name)
+            task_id, owner, status = task.split(" / ")
+            self.assertRegex(task_id, r"^TASK-\d+$")
+            self.assertRegex(owner, r"^BE-[A-Z]$")
+            self.assertIn(status, {"Not started", "In progress", "In review", "Done"})
+            self.assertNotIn(task_id, tasks)
+            tasks.add(task_id)
+            start, finish = map(date.fromisoformat, plan.split(".."))
+            self.assertLessEqual(start, finish)
+            if ident in jobs:
+                self.assertEqual((tags, method, path), ("Background job (JOB)", "", ""))
+                displayed_jobs[ident] = name, parent
+            else:
+                self.assertIn(method, {"GET", "POST"})
+                self.assertTrue(path.startswith("/"))
+                self.assertFalse(parent)
+                if ident.startswith("IAPI-"):
+                    self.assertEqual(set(tags.split(", ")), {"Server-to-server API", "Synchronous API"})
+                else:
+                    response = "Asynchronous request" if "Request" in name or "Retry" in name else "Synchronous API"
+                    self.assertEqual(tags, response)
+        self.assertEqual(displayed_jobs, jobs)
+        self.assertEqual(sum(not row[5] for row in timeline), 6)
+        self.assertEqual(sum(bool(parent) for _, parent in jobs.values()), 3)
 
     def test_the_api_template_accounts_for_each_response(self):
         lines = self.template()
@@ -1120,6 +1179,22 @@ class DefaultHumanViewTest(unittest.TestCase):
         self.assertIn("a missing wave is not wave 0", sync)
         self.assertIn("write both fields", sync)
         self.assertIn("compare both with the file", sync)
+        progress = section(board, "## Implementation progress")
+        self.assertIn("one editable owner and implementation status per TASK", progress)
+        self.assertIn("Not started, In progress, In review and Done", progress)
+        self.assertIn("keep its current fields and source until the team agrees", progress)
+        self.assertIn("agree on the mapping before changing its schema", progress)
+        self.assertIn("missing state and link the review evidence", progress)
+        self.assertIn("For new boards and boards adopting this workflow", notion)
+        self.assertIn("Read it before Status and show only active tasks", notion)
+        self.assertIn("continue to use their current removal and deferral markers", notion)
+        self.assertIn("keep their decision and date in the history", notion)
+        self.assertIn("Read Owner and Status by TASK ID in the same direction", sync)
+        self.assertIn("Report conflicts before overwriting either side", sync)
+        view = section(board, "## Operation view example")
+        self.assertIn("The PM board groups the same tasks", view)
+        self.assertIn("TASK-405", view)
+        self.assertIn("TASK-406", view)
 
     def test_crud_and_ownership_templates_keep_their_columns_and_example_dependency(self):
         spec = section(self.reference("functional-spec"), "## Output template").split("```markdown")[1].split("```")[0]
@@ -1128,7 +1203,7 @@ class DefaultHumanViewTest(unittest.TestCase):
             (spec, ["ID", "Behaviour", "From", "Preconditions", "Main behaviour", "Data",
                     "API", "Exceptions", "Acceptance criteria", "Status"]),
             (wbs, ["ID", "Task", "From", "Touches", "Owns", "Depends on", "Wave", "Owner",
-                   "Estimate", "Done when"]),
+                   "Estimate", "Done when", "Status"]),
         ):
             with self.subTest(columns=columns):
                 header = next(line for line in template.splitlines() if line.startswith("|"))
@@ -1136,6 +1211,9 @@ class DefaultHumanViewTest(unittest.TestCase):
                 for row in table(template):
                     self.assertEqual(len(row), len(columns))
         self.assertEqual(table(spec)[0][6], "calls: API-001")
+        self.assertIn("Slice unit: behaviour", wbs)
+        self.assertIn("Progress source: task board (truth: human)", wbs)
+        self.assertTrue(all(row[10] == "Not started" for row in table(wbs)))
         rows = {row[0]: row for row in table(wbs)}
         pack, close_pack, task, close_wave = (rows[ident] for ident in
                                              ("TASK-001", "TASK-002", "TASK-003", "TASK-004"))

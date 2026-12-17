@@ -120,9 +120,9 @@ Off NEXUS, propose the tool below. Preserve team tools unless changed by agreeme
 | `wireframe` | Sitemap views from YAML and grayscale wireframes from the screen specification | The AI draws them from the files | `source` |
 | `functional-spec` | Notion, one row per SPEC with API links | Notion's MCP server | `human` in a team project, otherwise `source` |
 | `erd` | ERD Editor, with the diagram in the repository | ERD Editor's MCP server | `human` |
-| `api` | Generated Notion pages, Swagger UI and job list | Notion MCP, OpenAPI | `source` |
+| `api` | Generated Notion API/IAPI/JOB rows and Swagger UI | Notion MCP, OpenAPI | `source` |
 | `integration` | A document and CRUD matrix with the final functional and screen specifications | The repository files | `source` |
-| `wbs` | GitHub Projects, or a Notion database | `gh project`, or Notion's MCP server | `human` |
+| `wbs` | GitHub Projects or Notion, one status per TASK | `gh project`, or Notion's MCP server | `human` |
 | `mockup` | Figma or Claude Design | Figma's MCP server; Claude Design in Claude Code | `source` for the tokens |
 | `development` | Pull requests | `gh` or the GitHub MCP server | `source` |
 | `qa` | The test plan, test and run reports, and one Markdown file per bug | The files in the repository | `source` |
