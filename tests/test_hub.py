@@ -962,6 +962,12 @@ class SpecApiTest(HubCase):
                       "none: local; calls&nbsp;API-101", "none: local; **calls** API-101", "none: local; `calls` API-101",
                       "none: local; calls<br>API-101", "none: local; runs‑in: API-101", "none: local; calls both API-101",
                       "none: local; <b>c</b>alls API-101",
+                      "none: local; <kbd>calls</kbd> API-101", "none: local; ca<wbr>lls API-101",
+                      "none: local; ca&shy;lls API-101", "none: local [calls][action] API-101",
+                      "none: local <abbr>calls</abbr> API-101", "none: local; <s>calls</s> API-101",
+                      "none: local <q>calls</q> API-101", "none: local [calls] API-101",
+                      "none: local [calls]: API-101", 'none: local [calls](x "t (y)") API-101',
+                      "none: local ca\u2060lls API-101", "none: local ca\ufefflls API-101",
                       "none: local; runs\\-in: API-101", "none: SPEC-101 which calls API-101",
                       "none: local; calls (API-101)", "none: local; &lt;calls API-101&gt;",
                       "none: local; \\<calls API-101\\>", "none: local; `<calls API-101>`",
@@ -977,6 +983,26 @@ class SpecApiTest(HubCase):
         self.write(self.spec.with_suffix(".csv"), "ID,Name,API\nSPEC-101,Order," + embedded + "\n"
                    "SPEC-102,Audit,runs-in: API-101\n")
         self.assertEqual(self.evidence(), [{"id": "SPEC-101", "reason": "invalid"}])
+
+    def test_literal_markup_in_delimited_reason_still_carries_visible_roles(self):
+        self.spec.unlink()
+        for extension, separator in ((".csv", ","), (".tsv", "\t")):
+            path = self.spec.with_suffix(extension)
+            for value in ("none: local <!-- calls API-101 -->", "pending: <!-- runs-in API-101 --> choose",
+                          "none: local; <a calls API-101>"):
+                with self.subTest(extension=extension, value=value):
+                    rows = (("ID", "Name", "API"), ("SPEC-101", "Order", value),
+                            ("SPEC-102", "Audit", "runs-in: API-101"))
+                    self.write(path, "\n".join(separator.join(row) for row in rows) + "\n")
+                    self.assertEqual(self.evidence(), [{"id": "SPEC-101", "reason": "invalid"}])
+            for owner in ("[SPEC-201](spec.md)", "<em>SPEC-201</em>"):
+                with self.subTest(extension=extension, owner=owner):
+                    rows = (("ID", "Name", "API"), ("SPEC-101", "Order", "calls: API-101"),
+                            ("SPEC-102", "Audit", '"none: ' + owner + ', which calls API-101"'))
+                    self.write(path, "\n".join(separator.join(row) for row in rows) + "\n")
+                    self.assertEqual(self.evidence(), [])
+                    self.assertEqual([warning["spec"] for warning in self.relationships()], ["SPEC-102"])
+            path.unlink()
 
     def test_empty_compatibility_cells_only_need_evidence_for_a_declared_link(self):
         self.write_spec([("SPEC-101", "API-101"), ("SPEC-102", ""),
@@ -1102,7 +1128,7 @@ class SpecApiTest(HubCase):
         self.assertEqual(self.evidence(), [{"stage": "functional-spec", "reason": "unsupported",
                                             "count": 1, "ids": ["SPEC-101"]}])
 
-    def test_a_list_comment_ends_when_the_following_table_leaves_the_list(self):
+    def test_unclosed_list_comment_keeps_later_navigation_without_role_evidence(self):
         for opener, padding in (("- <!-- Old links", "  "), ("- Old links\n  <!-- Retired", "  "),
                                 ("- Old links\n    <!-- Retired", "    "), ("- Old links\ncontinued\n  <!-- Retired", "  "),
                                 ("-\n  <!-- Retired", "  "), ("1.\n   <!-- Retired", "   "),
@@ -1125,8 +1151,20 @@ class SpecApiTest(HubCase):
                 self.assertTrue({"SPEC-101", "SPEC-102"} <= self.items(snap).keys())
                 self.assertNotIn("SPEC-109", self.items(snap))
                 self.assertNotIn("SPEC-109", self.refs(snap, "unknown-ref"))
-                self.assertEqual(self.evidence(), [])
+                self.assertEqual(self.evidence(), [{"stage": "functional-spec", "reason": "unsupported",
+                                                    "count": 2, "ids": ["SPEC-101", "SPEC-102"]}])
                 self.assertEqual(self.relationships(), [])
+        self.write_spec([("SPEC-101", "runs-in: API-101"), ("SPEC-102", "runs-in: API-101")])
+        table = self.spec.read_text(encoding="utf-8")
+        for delimiter in ("-->", "`-->`"):
+            self.write(self.spec, "- <!-- Old links\n\n" + delimiter + "\n\n" + table)
+            self.assertEqual(self.evidence(), [{"stage": "functional-spec", "reason": "unsupported",
+                                                "count": 2, "ids": ["SPEC-101", "SPEC-102"]}])
+            self.assertEqual(self.relationships(), [])
+        for delimiter in ("<!-- Closed note -->", "<!-- Closed note\n-->"):
+            self.write(self.spec, "- <!-- Old links\n\n" + delimiter + "\n\n" + table)
+            self.assertEqual(self.evidence(), [])
+            self.assertEqual([warning["spec"] for warning in self.relationships()], ["SPEC-101"])
 
     def test_fences_and_thematic_breaks_do_not_change_html_comment_scope(self):
         visible = ("| ID | Name | API |\n| --- | --- | --- |\n| SPEC-101 | Order | calls: API-101 |\n"
@@ -1190,6 +1228,26 @@ class SpecApiTest(HubCase):
                 self.write(self.spec, prefix + body)
                 self.assertEqual([row["reason"] for row in self.relationships()], ["missing-spec"])
 
+    def test_list_table_body_does_not_extend_a_list_paragraph(self):
+        self.write(self.spec, "- Checklist\n  | ID | Name | API |\n  | --- | --- | --- |\n"
+                   "  | SPEC-101 | Order | calls: API-101 |\nNotes follow.\n  ~~~\n"
+                   "| ID | Name | API |\n| --- | --- | --- |\n| SPEC-109 | Example | calls: API-101 |\n~~~\n")
+        self.assertIn("SPEC-101", self.items(self.snapshot()))
+        self.assertNotIn("SPEC-109", self.items(self.snapshot()))
+        self.assertFalse(self.relationships())
+
+    def test_lazy_table_in_list_or_quote_can_navigate_without_confirming_roles(self):
+        self.write_spec([("SPEC-101", "runs-in: API-101"), ("SPEC-102", "runs-in: API-101")])
+        body = self.spec.read_text(encoding="utf-8")
+        for prefix in ("- item\n", "> quote\n", "> quote\ncontinued\n", "- item\ncontinued\n",
+                       "> - item\n", "- > quote\n", "> quote\n<span>\n"):
+            with self.subTest(prefix=prefix):
+                self.write(self.spec, prefix + body)
+                self.assertTrue({"SPEC-101", "SPEC-102"} <= self.items(self.snapshot()).keys())
+                self.assertEqual(self.evidence(), [{"stage": "functional-spec", "reason": "unsupported",
+                                                    "count": 2, "ids": ["SPEC-101", "SPEC-102"]}])
+                self.assertFalse(self.relationships())
+
     def test_indented_code_after_a_list_marker_keeps_following_visible_rows(self):
         self.write(self.spec, "-     \x60\x60\x60\n\n"
                    "  | ID | Name | API |\n  | --- | --- | --- |\n  | SPEC-101 | Order | calls: API-101 |\n")
@@ -1205,7 +1263,12 @@ class SpecApiTest(HubCase):
                          "- Note\n  <pre>\n  sample\n- Next\n\n",
                          "<div>\n\x60\x60\x60\n</div>\n\n",
                          "<pre>\n<!--\n</pre>\n\n" + literal + "\n-->\n\n",
-                         "<div>\n<!--\n</div>\n\n" + literal + "\n-->\n\n"))
+                         "<div>\n<!--\n</div>\n\n" + literal + "\n-->\n\n",
+                         "<pre>\n`<!--`\n</pre>\n\n" + literal + "\n-->\n\n",
+                         "<div>`<!--`</div>\n\n" + literal + "\n-->\n\n",
+                         "<pre>\n</pre >\n" + literal + "</pre>\n\n",
+                         "<span>\n" + literal + "\n", "</span>\n" + literal + "\n",
+                         '<a name="example">\n' + literal + "\n", "Intro\n\n</pre>\n"))
         for prefix in examples:
             with self.subTest(prefix=prefix):
                 self.write(self.spec, prefix + body)
