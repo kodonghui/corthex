@@ -853,7 +853,7 @@ class ComputerAndWebTest(unittest.TestCase):
     def test_aside_signs_in_and_up_without_secrets(self):
         aside = section(self.text, "## Aside")
         for rule in (
-            "unless `ask_before` (the project's or the profile's) lists `sign-ins` or `sign-ups`",
+            "unless `ask_before` (the valid project list, else the profile list) lists `sign-ins` or `sign-ups`",
             "never passes through you, a prompt, a file, a record or a message",
             "do not ask Aside's agent to show or read one out, and do not export the vault",
             "Hand the user every step that checks for a person",
@@ -1000,6 +1000,9 @@ class ChangeProcedureTest(unittest.TestCase):
                              "stays as approved", "Record the commit or export the checkpoint approves"):
                     self.assertIn(rule, step)
                 self.assertLess(step.index("drops or changes"), step.index("Silence, a read receipt"))
+        domain = SKILLS / "corthex-discover"
+        for path in (domain / "SKILL.md", domain / "references" / "domain.md"):
+            self.assertIn("A1, A2 and so on", read_text(path))
         contract = read_text(SKILLS / "corthex" / "references" / "stage-contract.md")
         self.assertIn("(changes.md)", section(contract, "## Changing approved work"))
         self.assertIn("Mark a deferred item as deferred", section(contract, "## Trace IDs"))

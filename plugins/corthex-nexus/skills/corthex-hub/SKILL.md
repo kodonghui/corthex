@@ -5,14 +5,14 @@ license: Apache-2.0
 compatibility: Needs Python 3.8 or later and uses installed Git. Local snapshot, build and status work offline; explicit server commands use only the configured NEXUS address and allowed projects.
 metadata:
   author: kodonghui
-  version: "0.12.0"
+  version: "0.12.1"
 ---
 
 # CORTHEX hub
 
 The hub reads registered projects, checks trace links, builds an offline page and connects an agent to its configured NEXUS space. It uses `~/.corthex/projects.json`, the profile and each project's `.corthex/project.json`. Generated files stay under `~/.corthex/hub/`; `status` can write only the repository's stage-record files. It never commits or pushes Git locally. Explicit CI setup can open a GitHub pull request for a missing push workflow.
 
-Run the script in this skill's folder, `scripts/hub.py`, with Python 3: `python3 scripts/hub.py <command>`, or `py scripts\hub.py <command>` on Windows. Each command has `--help`.
+Resolve the installed script by absolute path from this SKILL.md. Quote paths with single quotes (PowerShell: double a single quote inside a path, POSIX shells: write it as `'\''`). Run it as `python3 '<absolute skill directory>/scripts/hub.py' build -- 'example-project'`, or use `py -3` on Windows. Put the subcommand and its options before `--` and use the separator for commands with positional inputs. Each command has `--help`.
 
 ## Show the hub
 

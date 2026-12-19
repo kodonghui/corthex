@@ -288,7 +288,7 @@ class WaitTest(unittest.TestCase):
         self.assertIn("other work goes on. When the turn ends, end it with one line", ask)
         self.assertNotIn("사용자님", self.nexus)
         # The summary that every stage skill loads names the same moments.
-        self.assertIn("once a day where a unit of stage work starts or ends, and afresh before each checkpoint request or "
+        self.assertIn("once daily where work starts or ends, and afresh before each checkpoint request or "
                       "merge and each turn while a request waits", section(read_text(SKILLS / "corthex" / "SKILL.md"), "## Work in NEXUS"))
         take = section(self.nexus, "## Take up a pass or a withdrawal")
         self.assertNotIn("with it otherwise", take)

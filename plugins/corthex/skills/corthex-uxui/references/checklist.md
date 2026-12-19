@@ -100,13 +100,14 @@ with sync_playwright() as p:
 
 It needs Python 3.8 or later and a Chromium browser (Chrome, Chromium, Edge or chrome-headless-shell), and uses the standard library only. It takes the browser from `--chrome`, from `CHROME_PATH` or from the absolute folders on PATH, never from the current folder. The browser it starts may reach only the hosts of the address given and of `--allow-host`, each given by its exact name, and this machine when the address is on it: no other host name resolves, and a request to any other host, one written as numbers included, is refused before it leaves. A plan's paths stay on those hosts, and open a file only when the address given is a file. The script talks to that browser alone, on this machine.
 
+Resolve the installed script by absolute path from this skill's SKILL.md. Quote paths with single quotes (PowerShell: double a single quote inside a path, POSIX shells: write it as `'\''`). Put options before `--`, which ends option parsing for positional inputs. On Windows, use `py -3`.
+
 ```sh
-python3 scripts/interaction-check.py http://localhost:3000/                        # one address, found without a plan
-python3 scripts/interaction-check.py http://localhost:3000/ --plan plan.json       # the plan's scenes and what to expect of them
-python3 scripts/interaction-check.py http://localhost:3000/ --route /a --route /b  # more routes, for the shell
-python3 scripts/interaction-check.py http://localhost:3000/ --plan plan.json --save before.json
-python3 scripts/interaction-check.py http://localhost:3000/ --plan plan.json --baseline before.json
-# on Windows, py instead of python3
+python3 '<absolute skill directory>/scripts/interaction-check.py' -- 'http://localhost:3000/'
+python3 '<absolute skill directory>/scripts/interaction-check.py' --plan 'plan.json' -- 'http://localhost:3000/'
+python3 '<absolute skill directory>/scripts/interaction-check.py' --route /a --route /b -- 'http://localhost:3000/'
+python3 '<absolute skill directory>/scripts/interaction-check.py' --plan 'plan.json' --save 'before.json' -- 'http://localhost:3000/'
+python3 '<absolute skill directory>/scripts/interaction-check.py' --plan 'plan.json' --baseline 'before.json' -- 'http://localhost:3000/'
 ```
 
 - **Options**: `--width` (repeat it; 1440 by default) and `--height`; `--json`; `--chrome`; `--chrome-arg` (a flag the browser needs, such as `--chrome-arg=--no-sandbox` in a container); `--allow-host`; `--settle` (ms to wait after each step, 250 by default); `--timeout` (seconds to wait for the browser and for each page, 30 by default; a page still loading then is a `route-error`).

@@ -148,7 +148,7 @@ Functional spec, integration and QA use the same kinds. For each kind that appli
 - Every request field has the limits of its column.
 - Security is defined for every operation, and every operation that needs a signed-in caller has a 401 response.
 - The contract loads in the mock server and in the contract test tool.
-- Breaking changes are listed and decided by the user before they ship.
+- List the screens and clients affected by a breaking change and get the user's decision before making the change.
 
 ## Output template
 

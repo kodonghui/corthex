@@ -4,14 +4,14 @@ description: "Use when designing or reworking web/app screens, dashboards, landi
 license: Apache-2.0
 metadata:
   author: kodonghui
-  version: "0.35.1"
+  version: "0.36.0"
 ---
 
 # Screens and UI motion
 
 Turn feeling words, such as "clean" or "make it pop", into the **names and numbers** of parts and motions, build from them, and **measure** before you show anything. The skill works on its own. Inside a CORTHEX project it serves the screen stages (the screen states of stage `wireframe`, and stage `mockup`) and the screen implementation and checks of an approved presentation (stage `presentation`).
 
-- The project's own design contract comes first: its design tokens (stage `mockup`, by default `design/base.tokens.json` over IBM Carbon's tokens with the CORTHEX layer, from the `corthex-screen` skill), its screen definitions (stage `wireframe`) or a `DESIGN.md`. Their values win over the numbers in this skill.
+- The project's own design contract comes first: its design tokens (stage `mockup`, by default `design/base.tokens.json` over IBM Carbon's tokens with the CORTHEX layer, from the `corthex-screen` skill), its screen definitions (stage `wireframe`) and the project's design policy (the `DESIGN.md` file when the project uses one). Their values win over the numbers in this skill.
 - `[default]` marks a value this skill chose where sources disagree ([sources.md](references/sources.md)). `[proposal]` marks a rule of thumb with no source behind it; treat it as a starting point. When the person asking sets a value, use theirs.
 - A small edit, such as one colour or one gap, does not go through every step below. Use the terms and checks it needs.
 
@@ -93,7 +93,7 @@ Measure on a real render before showing anything. Always measure these where the
 | Widths to check | The widths the project supports come first. Otherwise 390, 768 and 1440, plus 320 for reflow; add 1280 when many users are on laptops |
 | Length of UI motion | Up to 300 ms. Only modals, drawers and page transitions go up to 500 ms, with the reason written down |
 | Accelerating curve (ease-in) in UI | Only for exits that leave the screen completely |
-| Spring bounce | 0.1–0.2 in product UI |
+| Spring bounce | 0 by default, 0.1–0.2 only for motion that follows the user, such as dragging |
 | Target size | 24 px is the floor; aim for 44 pt on iOS and 48 dp on Android |
 | Side panel | From 840 px wide it stands beside the content, which shrinks; under that it is a modal over a scrim |
 | The wheel over a diagram or board | Ctrl or ⌘ + wheel zooms it, and never the page with it. The wheel alone moves it when it fills its panel or the window, and is left to the page when the picture sits in a page that scrolls |

@@ -4,7 +4,7 @@ A walk that opens each screen with a script and saves a capture proves that the 
 
 ## Who walks
 
-- **Never the one who built it.** The session, agent or person that built or changed a screen does not walk it: they know where to press and what it was meant to do. The orchestrator gives the walk to a tester in a session of its own, and names in the report who built the screen and who walked it.
+- **Never the one who built it.** The session, agent or person that built or changed a screen does not walk it: they know where to press and what it was meant to do. The orchestrator gives the walk to an independent tester. For a short or single-role run, it may walk the screens itself if it meets the same tester rules, including staying unfamiliar with the maker's plan and code. Name in the report who built the screen and who walked it.
 - **The tester gets** the address, the roles, the tasks from the user flows and the screen definitions. It does not get the maker's plan, notes, pull request, code or reasoning.
 - **A person's try stays.** Before a checkpoint that shows a screen, the report says plainly that an agent used it and no person has, when that is so.
 

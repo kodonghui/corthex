@@ -794,7 +794,7 @@ The three requests to the curator model, to curate (API-006), to merge a group (
     "effort": "xhigh",
     "format": {"type": "json_schema", "schema": {"type": "object", "...": "one of the three answer schemas"}}
   },
-  "system": "<the fixed instructions: curate-3, merge-2 or state-2>",
+  "system": "<the fixed instructions: curate-3, merge-2 or state-3>",
   "messages": [{"role": "user", "content": "<the request document>"}]
 }
 ```
@@ -841,13 +841,13 @@ The user message is one text: a document of tags. Every text in it is escaped, `
 
 - `<items form>`: `full`, each item with its title and text; `short`, titles only; `part`, titles only and only part of the list, as SPEC-015 orders it: the items that the current state cites, the pinned items, whole open-candidate/two-item bundles, then those that rank highest by words for the batch's turns. In every form an `<item>` carries its ID, kind and the deciding quote's speaker and date, as the item list does (TBL-015), and only current items go.
 - A `<session>` has `started` and `ended` from its boundaries, when the raw log has them: `started` from the file's first start boundary, and `ended` from an end boundary that is the file's last entry. A turn sent in parts is `<turn seq="42" part="2" parts="3">`, and each part goes with the same state and item list (SPEC-015).
-- A merge request is `<request kind="merge" instructions="merge-2" group="<kind>">` with `<items>` of one group, each item with its title, text and quotes as `<quote n="1" speaker="user" said="…">words</quote>`. A request to shorten the current state is `<request kind="state" instructions="state-2">` with the `<state>` and the item list as `<items form>`.
+- A merge request is `<request kind="merge" instructions="merge-2" group="<kind>">` with `<items>` of one group, each item with its title, text and quotes as `<quote n="1" speaker="user" said="…">words</quote>`. A request to shorten the current state is `<request kind="state" instructions="state-3">` with the `<state>` and the item list as `<items form>`.
 
 State uses the TBL-013 validity view. A partial list takes state citations and pins first, then whole open-candidate/two-item bundles, then word-ranked items. Rotate candidates in at/ID order after conflict_after and record the last selected bundle after each batch. <conflicts omitted="N"> counts open candidates left out for the request budget. Include or omit the candidate and both endpoints together; omitted candidates remain open and counted. Keep the 40,000 item budget, 100,000 input limit and 60,000 turn allowance. Every request carries `<conflicts>`, empty when no candidate goes.
 
 #### Instructions
 
-The three fixed texts are versioned in the code and named in each usage line (`instructions`): `curate-3`, `merge-2` and `state-2`, which TASK-111 made from `curate-2` and `state-1` below by the additions after them. Usage lines written before TASK-111 name `curate-2` and `state-1`, and the usage log still accepts those names, as it accepts `curate-1` and `merge-1`. Their wording is code, which the trial may tune; it must state these rules, which stage 12's questions test.
+The code names the instruction versions in each usage line (`instructions`): `curate-3`, `merge-2` and `state-3`. TASK-111 added the rules below to `curate-2` and `state-1` to make `curate-3` and `state-2`. State-3 keeps the state-2 text and clarifies the response schema. Usage lines written before TASK-111 name `curate-2` and `state-1`, and the usage log still accepts those names, as it accepts `curate-1` and `merge-1`. Their wording is code, which the trial may tune; it must state these rules, which stage 12's questions test.
 
 `curate-2`:
 
@@ -912,7 +912,7 @@ Required conflicts is a list of items pairs. Code checks exactly two distinct cu
 
 #### State answers (API-008)
 
-[memory-state.schema.json](memory-state.schema.json) retains the last request's whole-state rewrite, as state-1 had it and state-2 keeps it: five parts and lines with keeps. This schema is unchanged. Only its line text/cites/changes definitions are shared with curate line-add and compared by tests. Lines cite request items or entries already cited by state; changes numbers cite nothing here because this request has no item changes.
+[memory-state.schema.json](memory-state.schema.json) retains the last request's whole-state rewrite, as state-1 had it and state-2 keeps it: five parts and lines with keeps. State-3 keeps the same fields and clarifies that each line's `changes` is always an empty array. Tests compare the line's text, cites and changes definitions with curate line-add, excluding the changes description. Lines cite request items or entries already cited by state.
 
 - The answer is checked and applied together under the leases (TASK-090), against the lines that the request carried and the items of its list. A line that names a line of the request in `keeps` keeps that line's ID, and its time when its text and citations stay; an empty `keeps` adds a line with a code-made ID. A line cites items of the request's list or entries that the request's state already cites, and at least one. A dropped line counts once, under the first check it fails: `not-in-request` (a `keeps` that names no line of the request), `duplicate` (every line that keeps a line named more than once), `shape` (a text that is empty or holds a line break), `cites` (no citation, one outside those, or any `changes`) and `decision` (a line under decisions in force without a current decision item). The line that a dropped line keeps stays as it was, so a bad line never loses an existing one; the consolidation record keeps these counts.
 - A line of the request that the answer leaves out is removed, and a kept line whose text or citations change is changed, each with the reason `consolidation`; a line that only moves records `changed` with `position`. Five empty parts keep the state. Lines hidden for privacy or a removal stay for their own owners, a decision line without a current decision item is removed as `stale`, and lines are cut as a curate answer's are, first those that stay as they were, then changed and then added ones; a cut here does not make consolidation due again. Every earlier version goes to TBL-119 before the one state rewrite; when that append fails, the state stays as it was and the consolidation fails.

@@ -64,7 +64,7 @@ When neither the documents nor the request set colours and fonts, screens made i
 Naming only what to avoid moves the result to the next most common answer. Name what you want, as values.
 
 - ✗ "Avoid greens"
-- ✓ "Background #F6F1E7, text #1E2A2F, one accent #B4532A, used only on the primary button and the selected state"
+- ✓ "Background #EAF2F8, text #152D40, one accent #175B80, used only on the primary button and the selected state"
 - Fonts as values too: "Headings [font] 700, 40 px, letter-spacing −0.02em; body [font] 400, 16 px, line-height 1.6"
 
 ## 6. What to open first, by task

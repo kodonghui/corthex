@@ -1,6 +1,6 @@
 # Project design policy
 
-The design policy is the project's design contract for every screen: what the tokens are for, which components exist, how states look and how the copy reads. It is distinct from the stage `requirements` policy definition (POL); do not put business decisions here. Write it in the project, by default `design/design-policy.md`, in two parts:
+The design policy is the project's design contract for every screen: what the tokens are for, which components exist, how states look and how the copy reads. It is distinct from the stage `requirements` policy definition (POL); do not put business decisions here. Use the project's existing design policy (the `DESIGN.md` file when the project uses one). For a new policy, default to `design/design-policy.md`. Give it two parts:
 
 - **Baseline**, after the wireframe checkpoint and alongside API, approved by the mockup checkpoint owner before integration freeze, even when mockup is skipped: the base system and token files, the accessibility floors, Korean typography, how each screen state is presented, the component list and the copy rules. These come from the contracts, the standards and the default base, not from taste, so builders and candidates share them from the start.
 - **Approved taste rules**, after the blind vote: the rules that make the chosen direction repeatable, such as its accent use, density or type scale.

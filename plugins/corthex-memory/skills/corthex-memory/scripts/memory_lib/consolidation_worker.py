@@ -12,7 +12,7 @@ Unprocessed turns and a curation trigger are not needed. It sends the current
 items in groups by kind, in the order of stage 06's kinds, and a kind's items
 in parts by time, oldest first: each part is one merge request (merge-2),
 sized as API-009 sizes a curate request, with the open candidates whose two
-items it carries. Once every group has succeeded, the last request (state-2)
+items it carries. Once every group has succeeded, the last request (state-3)
 sends the current state and the item list and asks for a shorter state that
 keeps its dead ends and its done condition (TASK-111).
 

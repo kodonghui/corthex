@@ -66,7 +66,7 @@ A run of Aside's agent uses the credits of the user's Aside plan, or the user's 
 
 ### Signing in and signing up
 
-Aside Vault fills saved passwords, passkeys and one-time codes into a page without showing them to the agent. Aside's own setting decides whether agents may use it: Settings > Passwords > Access policy for AI agents, set to always, while unlocked or never. Through it, unless `ask_before` (the project's or the profile's) lists `sign-ins` or `sign-ups`, Aside's agent may:
+Aside Vault fills saved passwords, passkeys and one-time codes into a page without showing them to the agent. Aside's own setting decides whether agents may use it: Settings > Passwords > Access policy for AI agents, set to always, while unlocked or never. Through it, unless `ask_before` (the valid project list, else the profile list) lists `sign-ins` or `sign-ups`, Aside's agent may:
 
 - sign in to the sites the task needs, as the account the task names;
 - sign up for an account that the task needs and the user does not have yet, giving only the details the site requires, and keep the new login in Aside Vault.

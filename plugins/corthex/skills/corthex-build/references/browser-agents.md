@@ -4,7 +4,7 @@ QA (stage `qa`) walks flows on every QA run, without waiting for the user to ask
 
 ## Two passes
 
-- **Coverage walk.** Fan out the rows from the run list. Walk as each role that uses the flow. Report what works, what fails and what is blocked, with the evidence, and pin the rows that work.
+- **Coverage walk.** One eligible tester may walk a short or single-role run directly. Fan out larger multi-role runs. Walk as each role that uses the flow. Report what works, what fails and what is blocked, with the evidence, and pin the rows that work.
 - **Persona pass.** Give one or two testers goals about finding things as first-time users, drawing on the PRD's users where available. Give them the goal without the route, such as finding where to turn on update notices. Record their impressions and screenshots. A persona pass never passes a case.
 
 ## Where it runs
@@ -66,7 +66,7 @@ A product whose screens are desktop windows, such as a native or an Electron app
 
 ## Who does what
 
-- **The orchestrator** is the agent the user works with. It builds the run list, starts the testers, merges their results into one report and files the bugs. It does not drive a browser itself.
+- **The orchestrator** is the agent the user works with. It builds the run list, assigns eligible testers, reports evidence and files bugs. For a short or single-role run it may be the tester if it meets the [independence rules](interaction-walk.md#who-walks).
 - **A tester** takes one flow, by default. It reads the flow, its test cases and the screen definitions (stage `wireframe`), and walks the flow's rows.
 - **A tester's sub-agents**: where the host lets an agent start agents of its own, the tester gives each of its rows to one, so the paths, roles and personas of a flow run side by side. Otherwise the orchestrator starts one tester per row.
 

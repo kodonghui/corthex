@@ -494,7 +494,7 @@ class ConsolidationWorkerTest(unittest.TestCase):
         (_, body), = self.server.requests
         sent = ET.fromstring(body['messages'][0]['content'])
         self.assertEqual((sent.get('kind'), sent.get('instructions'), body['system']),
-                         ('state', 'state-2', model_prompts.PROMPTS['state-2']))
+                         ('state', 'state-3', model_prompts.PROMPTS['state-3']))
         self.assertIn('`Done when:`', body['system'])
         self.assertIn('its marker, in English', body['system'])
         self.assertEqual([(line.get('id'), line.text) for line in sent.find('state')],
@@ -502,7 +502,7 @@ class ConsolidationWorkerTest(unittest.TestCase):
         lines = self.state()
         self.assertEqual((lines[dead['id']], lines[done['id']]), (dead, done))
         self.assertEqual(lines[step['id']]['text'], 'Write and run the hook check.')
-        self.assertEqual([used['instructions'] for used in self.usage()], ['state-2'])
+        self.assertEqual([used['instructions'] for used in self.usage()], ['state-3'])
 
         # A week later, a last answer that does not fit its schema fails as bad-answer and keeps the state.
         before = self.snapshot()['layer/state.json']
@@ -511,7 +511,7 @@ class ConsolidationWorkerTest(unittest.TestCase):
             outcome = self.consolidate(when=WHEN + timedelta(days=8))
         self.assertEqual((outcome.reason, self.progress()['recent'][0]['error']), ('failed', 'bad-answer'))
         self.assertEqual(self.snapshot()['layer/state.json'], before)
-        self.assertEqual({used['instructions'] for used in self.usage()}, {'state-2'})
+        self.assertEqual({used['instructions'] for used in self.usage()}, {'state-3'})
 
     # SPEC-019: when it runs, and what it sends
 
@@ -667,7 +667,7 @@ class ConsolidationWorkerTest(unittest.TestCase):
         # Each request adds one usage line, and each count of a large part one more.
         rows = self.usage()
         self.assertEqual([row['instructions'] for row in rows if row['call'] == 'consolidate'],
-                         ['merge-2'] * len(merged) + ['state-2'])
+                         ['merge-2'] * len(merged) + ['state-3'])
         self.assertEqual(len([row for row in rows if row['call'] == 'count-tokens']), len(self.server.counts))
 
     # SPEC-018 and SPEC-012

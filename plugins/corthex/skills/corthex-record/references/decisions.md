@@ -1,6 +1,6 @@
 # Decision log
 
-One row per decision. The log lives in the project's records location, or in `docs/decisions.md` in the repository when the project has no other place.
+One row per decision. Keep the log where the project settings specify, or where the profile specifies if the project gives no location. If neither gives one, ask once and suggest `docs/records/decisions.md` in the repository.
 
 ## Template
 

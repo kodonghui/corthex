@@ -198,7 +198,7 @@ These come from the same retrospective and stay open until a real diagram answer
 - Fix a few tag axes in the grammar, or choose one per diagram (version 1 chooses per diagram).
 - Keep seven kinds and two marks, or merge some, such as the key step and the LLM.
 - Give delete and update lines of their own, apart from write.
-- Outside services keep their box kind and use a dashed boundary labelled "outside" ("바깥"), without a new colour. This is the proposed answer from the form studies of 2026-12-06; the decision is pending.
+- In forms, outside services keep their box kind and use a dashed boundary labelled "outside" ("바깥"), without a new colour. Whether to use this convention in Mermaid diagrams is still open.
 - Show a path with a label beside the line or with a line style.
 
 ## 10. Forms
