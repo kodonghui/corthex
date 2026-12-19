@@ -69,7 +69,7 @@ The shell is what every route shares: the header, the navigation, and where the 
 
 ## 7. interaction-check.py
 
-It starts a headless Chromium, opens each scene of the plan, uses it with the wheel, Ctrl + wheel, a drag and Escape, and reports what the page did. It needs Python 3.8 or later and Chrome, Chromium, Edge or chrome-headless-shell. Run it on a local, development or staging copy, never on production: it clicks what the plan names and drags inside pictures. How to run it and its check names are in [checklist.md](checklist.md) section 5.
+It starts a headless Chromium, opens each scene of the plan, uses it with the wheel, Ctrl + wheel, a drag and Escape, and reports what the page did. It needs Python 3.8 or later and Chrome, Chromium, Edge or chrome-headless-shell. Run it on a local, development or staging copy, never on production: it clicks what the plan names and drags inside pictures. How to run it and its check names are in [checklist.md](checklist.md) section 2.
 
 Without a plan it checks the one address it is given and finds panels, scroll boxes, pictures, frames and cut text itself. What it finds itself it reports mostly as warnings, since it cannot know what a region is meant to be. A plan says what each region is, and then a missing behaviour is an error.
 
