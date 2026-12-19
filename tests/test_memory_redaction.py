@@ -913,7 +913,8 @@ class KoreanAndPersonalRedactionTest(StoreCase):
                    random_text(21, string.digits) + '"}')
         span = random_text(16) + "<private>" + random_text(16) + "</private>" + random_text(16)
         jwt = "eyJ" + random_text(12) + ".eyJ" + random_text(12) + google + "." + random_text(24)
-        lines = random_text(10) + "\n" + random_text(10)
+        lines, header = random_text(10) + "\n" + random_text(10), "Authorization: Basic " + random_text(16)
+        broken = "\n" + random_text(14)
         cases = [(account, {"GCP_SERVICE_ACCOUNT_KEY": account}, "[redacted:environment]"),
                  (span, {"DEPLOY_SECRET": span}, "[redacted:environment]"),
                  # A JWT right after a key block, which holds a key, still goes whole after the block's mark.
@@ -927,7 +928,16 @@ class KoreanAndPersonalRedactionTest(StoreCase):
                  ("Authorization: Basic <private>" + lines + "</private>" + random_text(12) + "\n요청", {},
                   "Authorization: [redacted:authorization]\n요청"),
                  ("Authorization: Basic " + lines + random_text(12) + "\n요청", {"DEPLOY_SECRET": lines},
-                  "Authorization: [redacted:authorization]\n요청")]
+                  "Authorization: [redacted:authorization]\n요청"),
+                 # A value that begins with a line break right after the colon still leaves the header its
+                 # value, as when the value's mark stood there.
+                 ("Authorization:" + broken + random_text(8) + "\n요청", {"DEPLOY_SECRET": broken},
+                  "Authorization:[redacted:authorization]\n요청"),
+                 # A header inside a private span or a value is no header, as when their marks hid it, so
+                 # the request after them on its line stays.
+                 ("<private>" + header + "</private> 요청 " + body[:20], {}, "[redacted:private] 요청 " + body[:20]),
+                 ('curl -H "' + header + '" 요청 ' + body[:20], {"DEPLOY_TOKEN": header},
+                  'curl -H "[redacted:environment]" 요청 ' + body[:20])]
         for text, environment, expected in cases:
             with self.subTest(expected=expected, values=len(environment)):
                 self.assertTrue(self.both("값 " + text + " 끝", environment) == "값 " + expected + " 끝")
