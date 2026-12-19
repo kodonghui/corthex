@@ -69,7 +69,7 @@ After the screen checks, give `corthex-present` the per-screen review sheet (one
 ### page-check.js (in the browser; changes nothing on the page)
 
 - **Console**: paste the file's contents into the developer tools console and press Enter. A summary is printed, and the full result stays in `window.__pageCheckReport`. Change the window width and paste it again.
-- **Automation**: pass the file's contents as a string to `evaluate` (Playwright, Puppeteer or a browser tool) and the report object comes back. In Node: `await page.evaluate(fs.readFileSync("scripts/page-check.js", "utf8"))`.
+- **Automation**: pass the file's contents as a string to `evaluate` (Playwright, Puppeteer or a browser tool) and the report object comes back. In Node: `await page.emulateMedia({ reducedMotion: "no-preference" })`, then `await page.evaluate(fs.readFileSync("scripts/page-check.js", "utf8"))`. Turn reduced motion off explicitly: some systems report it on by default (a Windows Server 2025 CI runner did), and then `motion-reduced` warns.
 - **Options**: before running, `window.__pageCheckOptions = { maxIssues: 300, maxChars: 40000 }`. With more text than that, only part is measured and the report says `truncated: true`.
 
 ```python
@@ -80,7 +80,7 @@ from playwright.sync_api import sync_playwright
 src = pathlib.Path("scripts/page-check.js").read_text(encoding="utf-8")
 with sync_playwright() as p:
     browser = p.chromium.launch()
-    page = browser.new_page()
+    page = browser.new_page(reduced_motion="no-preference")  # whatever the system says
     page.goto("http://localhost:3000/")  # the page to check
     for w in (320, 390, 768, 1440):
         page.set_viewport_size({"width": w, "height": 900})

@@ -998,8 +998,9 @@ class InteractionCheckTest(unittest.TestCase):
         warned = [issue["msg"] for issue in report["issues"] if issue["check"] == "reduced-motion"]
         self.assertEqual(len(warned), 1)
         self.assertTrue(warned[0].startswith("3 moving elements" if report["probe"] else "2 moving elements"), warned)
-        # With reduced motion on, the page's own reset shortens a real layout transition below the threshold, so the
-        # report says it measured the reduced state; with it off, the transition is named.
+        # page-check's motion checks are for a run with reduced motion off. With it on, the page's own reset shortens a real
+        # layout transition below the threshold, so the report warns that it measured the reduced state; with it off, the
+        # transition is named.
         reset = self.page("motion-reduced.html", """
             <style>@media (prefers-reduced-motion: reduce) { * { transition-duration: 0.01ms !important } }</style>
             <main style="padding: 24px"><h1>Motion</h1><p id="panel" style="transition: height 300ms">Panel</p></main>""")
@@ -1012,32 +1013,31 @@ class InteractionCheckTest(unittest.TestCase):
         self.assertNotIn("transition-layout", reduced)
         note = [issue for issue in issues if issue["check"] == "motion-reduced"][0]
         self.assertEqual(note["level"], "warn", note)
-        self.assertIn("10 ms or less", note["msg"])
-        # A reset that sets transitions or animations to "none" stills them as fully, so it is a warning too.
-        for name, style in (("none", ".card { transition: all 300ms } @media (prefers-reduced-motion: reduce) { * { transition: none !important } }"),
-                            ("spin", "@keyframes spin { to { transform: rotate(1turn) } } .card { animation: spin 1s infinite }"
-                                     " @media (prefers-reduced-motion: reduce) { .card { animation: none } }")):
-            gone = self.page("motion-reduced-%s.html" % name, """
-                <style>%s</style><main style="padding: 24px"><h1>Motion</h1><p class="card">Card</p></main>""" % style)
-            note = [issue for issue in self.page_check(gone, reduced=True)["issues"] if issue["check"] == "motion-reduced"]
-            self.assertEqual([issue["level"] for issue in note], ["warn"], (name, note))
-        # A reset in a style sheet that cannot be read is a warning when elements look stilled.
+        self.assertIn("under the page's reduced-motion rules", note["msg"])
+        # Whatever the page does under the setting, a run with it on is a warning: a reset to "none", a token the rule
+        # changes, a reset in a sheet that cannot be read, a sheet linked for reduced motion only, and a page with no such
+        # rule, whose scripts may still read the setting.
         (Path(self.tmp.name) / "motion-far.css").write_text(
             "@media (prefers-reduced-motion: reduce) { * { transition-duration: 0.01ms !important } }", encoding="utf-8")
-        far = self.page("motion-reduced-far.html", """<link rel="stylesheet" href="motion-far.css">
-            <main style="padding: 24px"><h1>Motion</h1><p style="transition: height 300ms">Panel</p></main>""")
-        note = [issue for issue in self.page_check(far, reduced=True)["issues"] if issue["check"] == "motion-reduced"]
-        self.assertEqual([issue["level"] for issue in note], ["warn"], note)
-        self.assertIn("could not be read", note[0]["msg"])
-        # A reduced-motion rule that stilled nothing leaves only a note.
-        calm = self.page("motion-reduced-calm.html", """
-            <style>.panel { transition: opacity 200ms } @media (prefers-reduced-motion: reduce) { .panel { background: #eee } }</style>
-            <main style="padding: 24px"><h1>Motion</h1><p class="panel">Panel</p></main>""")
-        note = [issue for issue in self.page_check(calm, reduced=True)["issues"] if issue["check"] == "motion-reduced"]
-        self.assertEqual([issue["level"] for issue in note], ["info"], note)
-        # A page with no reduced-motion rule has nothing the setting shortens, so there is no such note.
-        bare = [issue["check"] for issue in self.page_check(still, reduced=True)["issues"]]
-        self.assertNotIn("motion-reduced", bare)
+        heads = {
+            "none": "<style>.card { transition: height 300ms } @media (prefers-reduced-motion: reduce) { * { transition: none !important } }</style>",
+            "token": "<style>:root { --motion: 300ms } .card { transition: height var(--motion) }"
+                     " @media (prefers-reduced-motion: reduce) { :root { --motion: 0ms } }</style>",
+            "far": '<style>.card { transition: height 300ms }</style><link rel="stylesheet" href="motion-far.css">',
+            "linked": '<style>.card { transition: height 300ms }</style>'
+                      '<link rel="stylesheet" media="(prefers-reduced-motion: reduce)" href="motion-far.css">',
+        }
+        for name, head in heads.items():
+            page = self.page("motion-reduced-%s.html" % name, head + """
+                <main style="padding: 24px"><h1>Motion</h1><p class="card">Card</p></main>""")
+            notes = [issue for issue in self.page_check(page, reduced=True)["issues"] if issue["check"] == "motion-reduced"]
+            self.assertEqual([issue["level"] for issue in notes], ["warn"], (name, notes))
+            self.assertIn("could not be read" if name == "far" else "under the page's reduced-motion rules", notes[0]["msg"])
+            if name == "linked":
+                # A sheet linked for reduced motion is the page's reduced-motion rule, though it cannot be read.
+                self.assertNotIn("reduced-motion", [issue["check"] for issue in self.page_check(page)["issues"]])
+        bare = [issue for issue in self.page_check(still, reduced=True)["issues"] if issue["check"] == "motion-reduced"]
+        self.assertEqual([issue["level"] for issue in bare], ["warn"], bare)
 
     def page_check(self, page, probe=None, reduced=False):
         """page-check's report on a page, after checking that the page's markup is as it was before; with `probe`, that
@@ -1330,6 +1330,7 @@ class DesignReferencesTest(unittest.TestCase):
         self.assertIn("only when they say so", build)
         self.assertIn("procedure for changing approved work", build)
         self.assertIn("elsewhere show the old and new values", build)
+        self.assertIn("Never replace a `DESIGN.md` that is not your proposal", build)
         # The same four parts make the design contract at the top of the skill and in the rules-file condition, and a
         # proposal already there is revised rather than duplicated.
         top = self.skill[:self.skill.index("## When to use")]

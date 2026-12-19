@@ -496,7 +496,7 @@
   // A duration of 10 ms or less is not motion. The threshold fits the usual reduced-motion resets, 0.01ms and sometimes
   // 0.01s, which set every duration so and leave transition-property at "all"; UI motion people follow takes 100 ms or more.
   const MOVES = 0.01;
-  let moving = 0, stilled = 0, scanned = 0;
+  let moving = 0, scanned = 0;
   for (const el of document.body.querySelectorAll("*")) {
     if (++scanned > 5000) break;
     const s = css(el);
@@ -543,34 +543,28 @@
     });
     // An element counts once, whether a transition, an animation or both move it.
     if (slides || plays) moving++;
-    // One with a duration above zero and no longer than the reset's, or with its transitions set to "none", looks like what
-    // a reduced-motion rule left; this is the only sign of such a rule in style sheets that cannot be read.
-    else if (props.includes("none") || [...dur, ...adur].some((d) => d > 0 && d <= MOVES)) stilled++;
   }
-  let reducedRule = false, motionRule = false, unreadable = 0;
-  // A reduced-motion block (for "reduce" or for "no-preference") that sets transitions or animations changes motion.
-  const setsMotion = (rules) => Array.from(rules).some((x) =>
-    (x.style && Array.from(x.style).some((p) => /^(transition|animation)/.test(p))) || (x.cssRules && setsMotion(x.cssRules)));
+  let reducedRule = false, unreadable = 0;
+  const reduces = (media) => /prefers-reduced-motion/.test((media && media.mediaText) || "");
   const scan = (rules) => {
     for (const r of rules) {
-      const cond = r.conditionText || (r.media && r.media.mediaText) || "";
-      if (/prefers-reduced-motion/.test(cond)) { reducedRule = true; if (r.cssRules && setsMotion(r.cssRules)) motionRule = true; continue; }
+      if (/prefers-reduced-motion/.test(r.conditionText || "") || reduces(r.media)) { reducedRule = true; return; }
       if (r.styleSheet) { try { scan(r.styleSheet.cssRules); } catch (e) { unreadable++; } }
       if (r.cssRules) scan(r.cssRules);
     }
   };
-  for (const sh of document.styleSheets) { try { scan(sh.cssRules); } catch (e) { unreadable++; } }
-  // With reduced motion on, the page's own reduced-motion rules, read or in sheets that cannot be read, may have shortened
-  // or removed its transitions and animations, so the motion results above may describe that state. It is a warning when
-  // a reduced-motion rule that was read sets transitions or animations, or when sheets that could not be read may hold one
-  // and elements look stilled.
-  if ((reducedRule || unreadable) && matchMedia("(prefers-reduced-motion: reduce)").matches) {
-    add(motionRule || (unreadable && stilled) ? "warn" : "info", "motion-reduced",
-      (reducedRule ? "Measured with reduced motion on, under the page's reduced-motion rules" + (motionRule ? ", which set transitions or animations" : "")
-        : "Measured with reduced motion on, with style sheets that could not be read") +
-      (stilled ? " (elements with transitions set to none or durations of 10 ms or less: " + stilled + ")" : "") +
-      (reducedRule ? ": the motion results may show the reduced state" : ": if they hold reduced-motion rules, the motion results show the reduced state") +
-      "; run again with reduced motion off", null);
+  // A linked sheet's own media counts as a rule, whether or not the sheet can be read.
+  for (const sh of document.styleSheets) {
+    if (reduces(sh.media)) { reducedRule = true; continue; }
+    try { scan(sh.cssRules); } catch (e) { unreadable++; }
+  }
+  // The motion checks above are meant for a run with reduced motion off. With it on, the page's reduced-motion rules, in
+  // whatever form (a media block, an import, a linked sheet, a token they change, a sheet that cannot be read), or its
+  // scripts may have shortened or removed its motion, which page-check cannot always see; so any such run is a warning.
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    add("warn", "motion-reduced", "Measured with reduced motion on" +
+      (reducedRule ? ", under the page's reduced-motion rules" : unreadable ? ", with " + unreadable + " style sheets that could not be read" : "") +
+      ": the motion results may show the reduced state; run again with reduced motion off", null);
   }
   if (moving && !reducedRule) {
     add(unreadable ? "info" : "warn", "reduced-motion",
