@@ -14,15 +14,19 @@ takes it only that way; the answer comes from standard output, or from the file
 named by the argument that contains `{output_file}`.
 
 The answers, times and failures are written as perspective-check.json and
-perspective-check.md under ~/.corthex/perspective-checks/<time>/, or under --out,
-and the Markdown is printed. Working files live in ~/.corthex/tmp/ and are removed
-after each reviewer. Stopping the check (Ctrl+C, SIGTERM) stops every reviewer too. The script sends nothing itself and reads no keys:
-each program sends the prompt to its own provider with its own sign-in. It starts
-no shell and takes each program from a path given or from an absolute folder on
-PATH, never from the current folder.
+perspective-check.md under ~/.corthex/perspective-checks/<time>/, or under --out
+when it holds no earlier results, and the Markdown is printed. Working files live
+in ~/.corthex/tmp/ and are removed after each reviewer; a file the system will not
+let go is named on standard error. Stopping the check (Ctrl+C, SIGTERM) stops every
+reviewer and removes the working files. The script sends nothing itself and reads
+no keys: each program sends the prompt to its own provider with its own sign-in. It
+starts no shell and takes each program from a path given or from an absolute folder
+on PATH, never from the current folder.
 
 Needs Python 3.8 or later and the reviewer programs.
-Exit status: 0 when at least one reviewer answered, 1 when none did, 2 for a usage error.
+Exit status: 0 when at least one reviewer answered, 1 when none did, 2 for a usage
+error (nothing was sent), 3 when the reviewers ran but the results could not be
+saved (the Markdown is still printed; do not run the check again for it).
 """
 
 import argparse
@@ -46,7 +50,10 @@ OUTPUT_MARK = "{output_file}"
 NONE_WORDS = {"none", "없음", "없습니다"}
 ERROR_TAIL = 600
 RUNNING = set()
-RUNNING_LOCK = threading.Lock()
+FOLDERS = set()
+STOPPING = []
+# Starting a reviewer and stopping them all take this lock, so none can start after the stop.
+RUNNING_LOCK = threading.RLock()
 
 INSTRUCTIONS = """You are one of several independent reviewers of a planning conversation. Below is its summary: the purpose, scope, non-goals, decisions so far, one decision under review and the evidence.
 
@@ -185,15 +192,30 @@ def private_folder(prefix):
     """A new folder under ~/.corthex/tmp, where the script keeps its working files."""
     base = os.path.join(os.path.expanduser("~"), ".corthex", "tmp")
     os.makedirs(base, mode=0o700, exist_ok=True)
-    return tempfile.mkdtemp(prefix=prefix, dir=base)
+    folder = tempfile.mkdtemp(prefix=prefix, dir=base)
+    with RUNNING_LOCK:
+        FOLDERS.add(folder)
+    return folder
+
+
+def remove_folder(folder):
+    shutil.rmtree(folder, ignore_errors=True)
+    with RUNNING_LOCK:
+        FOLDERS.discard(folder)
+    if os.path.exists(folder):
+        sys.stderr.write("perspective-check: could not remove %s; delete it by hand\n" % folder)
 
 
 def stop_all(signum, frame):
-    """When the check itself is stopped, stop every reviewer it started before exiting."""
+    """When the check itself is stopped, stop every reviewer it started and remove the working files."""
     with RUNNING_LOCK:
+        STOPPING.append(signum)
         processes = list(RUNNING)
+        folders = list(FOLDERS)
     for process in processes:
         stop(process)
+    for folder in folders:
+        shutil.rmtree(folder, ignore_errors=True)
     sys.stderr.write("perspective-check: stopped; the reviewers it started were stopped too and nothing was saved\n")
     os._exit(128 + signum)
 
@@ -247,13 +269,16 @@ def run_one(reviewer, prompt, summary, timeout):
         # Files rather than pipes: a program that leaves a helper running cannot hold the check open.
         with open(prompt_path, "rb") as stdin, open(os.path.join(files, "stdout"), "wb") as stdout, \
                 open(os.path.join(files, "stderr"), "wb") as stderr:
-            try:
-                process = subprocess.Popen(argv, cwd=work, stdin=subprocess.DEVNULL if by_argument else stdin,
-                                           stdout=stdout, stderr=stderr, env=environment, **group)
-            except OSError as error:
-                result.update(status="failed", error="could not start %s (%s)" % (reviewer["command"][0], error))
-                return result
             with RUNNING_LOCK:
+                if STOPPING:
+                    result.update(status="failed", error="the check was stopped before this reviewer started")
+                    return result
+                try:
+                    process = subprocess.Popen(argv, cwd=work, stdin=subprocess.DEVNULL if by_argument else stdin,
+                                               stdout=stdout, stderr=stderr, env=environment, **group)
+                except OSError as error:
+                    result.update(status="failed", error="could not start %s (%s)" % (reviewer["command"][0], error))
+                    return result
                 RUNNING.add(process)
             try:
                 process.wait(timeout=timeout)
@@ -286,8 +311,8 @@ def run_one(reviewer, prompt, summary, timeout):
             result["status"] = "none" if is_none(result["answer"]) else "answered"
         return result
     finally:
-        shutil.rmtree(work, ignore_errors=True)
-        shutil.rmtree(files, ignore_errors=True)
+        remove_folder(work)
+        remove_folder(files)
 
 
 def markdown(report):
@@ -318,6 +343,10 @@ def output_folder(path):
     if path:
         folder = os.path.abspath(os.path.expanduser(path))
         os.makedirs(folder, mode=0o700, exist_ok=True)
+        # A recorded decision points at its result file, so an earlier check's results are never replaced.
+        for name in ("perspective-check.json", "perspective-check.md"):
+            if os.path.exists(os.path.join(folder, name)):
+                raise UsageError("%s already holds a check's results; give a new folder to --out" % folder)
         return folder
     base = os.path.join(os.path.expanduser("~"), ".corthex", "perspective-checks")
     os.makedirs(base, mode=0o700, exist_ok=True)
@@ -387,13 +416,24 @@ def main(argv=None):
             emit("%s: %s\n" % (item["name"], program or "not found: %s" % item["command"][0]))
         emit("Prompt: %d characters; time limit %g s for each reviewer. Nothing was run.\n" % (len(prompt), timeout))
         return 0
+    try:
+        folder = output_folder(args.out)
+    except (OSError, UsageError) as error:
+        sys.stderr.write("perspective-check: %s\n" % error)
+        return 2
     for name in ("SIGINT", "SIGTERM", "SIGHUP", "SIGBREAK"):
-        if hasattr(signal, name):
-            signal.signal(getattr(signal, name), stop_all)
+        number = getattr(signal, name, None)
+        # A signal already ignored, as under nohup, stays ignored.
+        if number is not None and signal.getsignal(number) != signal.SIG_IGN:
+            signal.signal(number, stop_all)
     started = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     clock = time.monotonic()
     with concurrent.futures.ThreadPoolExecutor(max_workers=len(reviewers)) as pool:
-        results = list(pool.map(lambda item: run_reviewer(item, prompt, summary, timeout), reviewers))
+        futures = [pool.submit(run_reviewer, item, prompt, summary, timeout) for item in reviewers]
+        # Short waits, so that Ctrl+C reaches the handler on Windows too.
+        while concurrent.futures.wait(futures, timeout=0.5)[1]:
+            pass
+        results = [future.result() for future in futures]
     report = {
         "summary": {"file": args.summary, "sha256": hashlib.sha256(raw).hexdigest(), "characters": len(summary)},
         "started": started,
@@ -401,18 +441,17 @@ def main(argv=None):
         "timeout_seconds": timeout,
         "reviewers": results,
     }
+    text = markdown(report)
     try:
-        folder = output_folder(args.out)
         with open(os.path.join(folder, "perspective-check.json"), "w", encoding="utf-8", newline="\n") as handle:
             json.dump(report, handle, ensure_ascii=False, indent=2)
             handle.write("\n")
-        text = markdown(report)
         with open(os.path.join(folder, "perspective-check.md"), "w", encoding="utf-8", newline="\n") as handle:
             handle.write(text)
-    except (OSError, UsageError) as error:
-        sys.stderr.write("perspective-check: could not save the results (%s)\n" % error)
-        emit(markdown(report))
-        return 2
+    except OSError as error:
+        sys.stderr.write("perspective-check: the reviewers ran but the results could not be saved (%s)\n" % error)
+        emit(text)
+        return 3
     emit(text + "\nSaved in %s\n" % folder)
     return 0 if any(item["status"] in ("answered", "none") for item in results) else 1
 

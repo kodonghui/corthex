@@ -50,6 +50,13 @@ elif mode == "pid":
     with open(args[0], "w") as handle:
         handle.write(str(os.getpid()))
     time.sleep(60)
+elif mode == "clobber":
+    import shutil
+    sys.stdin.read()
+    shutil.rmtree(args[0])
+    with open(args[0], "w") as handle:
+        handle.write("not a folder")
+    print("Missing: a saved result")
 '''
 
 
@@ -171,19 +178,22 @@ class PerspectiveCheckTest(unittest.TestCase):
         self.assertEqual((item["status"], item["answer"]), ("empty", ""))
         self.assertIn("Thinking... done", item["error"])
 
-    @unittest.skipIf(os.name == "nt", "signals are sent differently on Windows")
-    def test_stopping_the_check_stops_the_reviewers(self):
-        import signal
+    def start_slow_check(self, **options):
         settings = self.folder / "reviewers.json"
         pid_file = self.folder / "reviewer.pid"
         settings.write_text(json.dumps({"reviewers": [self.reviewer("slow", "pid", str(pid_file))]}), encoding="utf-8")
         check = subprocess.Popen([sys.executable, str(SCRIPT), str(self.summary), "--reviewers", str(settings),
                                   "--out", str(self.folder / "out")], stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                                 env=self.env)
+                                 env=self.env, **options)
         deadline = time.monotonic() + 30
         while not (pid_file.exists() and pid_file.read_text()) and time.monotonic() < deadline:
             time.sleep(0.1)
-        reviewer = int(pid_file.read_text())
+        return check, int(pid_file.read_text())
+
+    @unittest.skipIf(os.name == "nt", "signals are sent differently on Windows")
+    def test_stopping_the_check_stops_the_reviewers(self):
+        import signal
+        check, reviewer = self.start_slow_check()
         check.send_signal(signal.SIGTERM)
         _, err = check.communicate(timeout=30)
         self.assertEqual(check.returncode, 128 + signal.SIGTERM)
@@ -191,6 +201,36 @@ class PerspectiveCheckTest(unittest.TestCase):
         self.assertFalse((self.folder / "out" / "perspective-check.json").exists())
         with self.assertRaises(OSError):
             os.kill(reviewer, 0)
+        # The summary and the prompt are not left behind.
+        self.assertEqual(list((self.home / ".corthex" / "tmp").iterdir()), [])
+
+    @unittest.skipIf(os.name == "nt", "no hangup signal on Windows")
+    def test_a_hangup_ignored_by_the_caller_stays_ignored(self):
+        import signal
+        check, reviewer = self.start_slow_check(preexec_fn=lambda: signal.signal(signal.SIGHUP, signal.SIG_IGN))
+        self.addCleanup(lambda: check.poll() is None and check.kill())
+        check.send_signal(signal.SIGHUP)
+        time.sleep(1)
+        self.assertIsNone(check.poll())
+        os.kill(reviewer, 0)
+        check.send_signal(signal.SIGTERM)
+        check.communicate(timeout=30)
+        self.assertEqual(check.returncode, 128 + signal.SIGTERM)
+
+    def test_earlier_results_are_never_replaced(self):
+        done, report, _ = self.run_check([self.reviewer("A", "none")])
+        self.assertEqual(done.returncode, 0, done.stderr)
+        done, _, _ = self.run_check([self.reviewer("B", "echo")])
+        self.assertEqual(done.returncode, 2)
+        self.assertIn("already holds", done.stderr.decode("utf-8"))
+        kept = json.loads((self.folder / "out" / "perspective-check.json").read_text(encoding="utf-8"))
+        self.assertEqual(kept, report)
+
+    def test_results_that_cannot_be_saved_exit_with_three(self):
+        done, _, _ = self.run_check([self.reviewer("A", "clobber", str(self.folder / "out"))])
+        self.assertEqual(done.returncode, 3)
+        self.assertIn("could not be saved", done.stderr.decode("utf-8"))
+        self.assertIn("Missing: a saved result", done.stdout.decode("utf-8"))
 
     def test_only_runs_the_named_reviewers(self):
         done, report, _ = self.run_check([self.reviewer("A", "none"), self.reviewer("B", "fail")], "--only", "A")
@@ -201,6 +241,7 @@ class PerspectiveCheckTest(unittest.TestCase):
                                "--out", str(self.folder / "out2")], stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                               timeout=120, env=self.env)
         self.assertEqual(done.returncode, 0, done.stderr)
+        report = json.loads((self.folder / "out2" / "perspective-check.json").read_text(encoding="utf-8"))
         self.assertEqual([item["name"] for item in report["reviewers"]], ["A"])
 
     def test_dry_run_runs_nothing(self):
