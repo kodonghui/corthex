@@ -261,11 +261,14 @@ class MemoryRedactionTest(StoreCase):
             redaction.redact(random_text(32), environment)
         broken = mock.Mock()
         # The services' formats and bearer tokens are searched together with search, the other patterns
-        # replaced with sub.
-        broken.sub.side_effect = broken.search.side_effect = ValueError("made-up pattern error")
-        with mock.patch.object(redaction, "COMPILED", (redaction.COMPILED[0], ("openai-key", broken))):
-            with self.assertRaises(ValueError):
-                redaction.redact(random_text(32), {})
+        # replaced one by one with sub; an error from either reaches the caller.
+        broken.search.side_effect = ValueError("made-up search error")
+        broken.sub.side_effect = ValueError("made-up sub error")
+        for kind, method in (("openai-key", "search"), ("assigned-secret", "sub")):
+            with self.subTest(kind=kind):
+                with mock.patch.object(redaction, "COMPILED", (redaction.COMPILED[0], (kind, broken))):
+                    with self.assertRaisesRegex(ValueError, "made-up " + method + " error"):
+                        redaction.redact(random_text(32), {})
         self.assertEqual(self.snapshot(), before)
 
     def test_tc028_lone_surrogates_are_normalized_before_utf8_cuts(self):
@@ -915,6 +918,9 @@ class KoreanAndPersonalRedactionTest(StoreCase):
         jwt = "eyJ" + random_text(12) + ".eyJ" + random_text(12) + google + "." + random_text(24)
         lines, header = random_text(10) + "\n" + random_text(10), "Authorization: Basic " + random_text(16)
         broken = "\n" + random_text(14)
+        user, password, long_value = random_text(8), random_text(12), random_text(300)
+        long_jwt = "eyJ" + random_text(12) + ".eyJ" + random_text(12) + "." + random_text(300)
+        address = "@example.com/path 요청"
         cases = [(account, {"GCP_SERVICE_ACCOUNT_KEY": account}, "[redacted:environment]"),
                  (span, {"DEPLOY_SECRET": span}, "[redacted:environment]"),
                  # A JWT right after a key block, which holds a key, still goes whole after the block's mark.
@@ -937,7 +943,18 @@ class KoreanAndPersonalRedactionTest(StoreCase):
                  # the request after them on its line stays.
                  ("<private>" + header + "</private> 요청 " + body[:20], {}, "[redacted:private] 요청 " + body[:20]),
                  ('curl -H "' + header + '" 요청 ' + body[:20], {"DEPLOY_TOKEN": header},
-                  'curl -H "[redacted:environment]" 요청 ' + body[:20])]
+                  'curl -H "[redacted:environment]" 요청 ' + body[:20]),
+                 # A header inside an address's user name and password is no header either, as when
+                 # url-credentials ran before it, so the host and the request after it stay. A JWT or a value
+                 # too long for url-credentials before their marks stood in their places does not change it.
+                 ("https://" + user + ":" + password + "authorization:" + password + address, {},
+                  "https://[redacted:url-credentials]" + address),
+                 ("https://" + user + "-authorization:" + password + address, {},
+                  "https://[redacted:url-credentials]" + address),
+                 ("https://" + user + ":" + long_jwt + "authorization:" + password + address, {},
+                  "https://[redacted:url-credentials]" + address),
+                 ("https://" + user + ":" + long_value + "authorization:" + password + address,
+                  {"DEPLOY_SECRET": long_value}, "https://[redacted:url-credentials]" + address)]
         for text, environment, expected in cases:
             with self.subTest(expected=expected, values=len(environment)):
                 self.assertTrue(self.both("값 " + text + " 끝", environment) == "값 " + expected + " 끝")
