@@ -32,6 +32,8 @@ Measure each width on its own: the widths the project supports come first; other
 | Motion | Only `transform` and `opacity` move; no `transition: all`; reduced motion drops changes of position and size; anything that moves on its own for more than 5 s can be paused (2.2.2) | page-check: `transition-all`, `transition-layout`, `reduced-motion`; then by hand with reduced motion on |
 | Flashes | No more than three a second | Record the actual screen and use the read-only media check in `corthex-video`, or a flash analysis tool |
 | Basic accessibility | Meaningful images have alt text, decorative ones `alt=""`; `html` has `lang` | page-check: `img-alt`, `lang` |
+| Look (aesthetics) | Findings written against [craft-principles.md](craft-principles.md) (principles and AI-tell list); when there are findings, the largest fixed at least once, captured again and compared before and after; with none, the captures looked at listed; detector name and version, or "detector not run" | By eye on captures of the real render at the narrowest and widest width; an installed and approved detector only |
+| Parts | Each region uses a part from [components.md](components.md) or the project's library, with every state that applies drawn | By hand, against the parts table |
 
 Interaction: what the screen does when it is used. The rules are in [interaction.md](interaction.md). Measure each state a plan reaches, at the widest and the narrowest supported width.
 
@@ -118,7 +120,10 @@ python3 scripts/interaction-check.py http://localhost:3000/ --plan plan.json --b
 
 ```text
 Made: [screen name, file or address]
+Personal references: read [titles] · not read [title (reason)] / or: no personal references
 References used: [name, link] · likeness [50]% · what was taken (layout, rhythm, curves)
+Dials: design variance [3] · motion [2] · density [8]
+Look review: detector [name version / not run] · findings [principle or tell, place] · fixed [largest finding] · before/after [captures]
 Defaults used: widths 390, 768, 1440 + 320 … (the person asking did not set them)
 Check results: page-check at 320, 390, 768, 1440: 0 errors, 2 warnings (reasons) / interaction-check, 6 scenes at 1440 and 390: 0 errors, 1 warning (reason)
 Code/format evidence: [contract/schema, tokens and static check results]
