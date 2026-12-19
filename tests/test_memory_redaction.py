@@ -894,3 +894,28 @@ class KoreanAndPersonalRedactionTest(StoreCase):
         for text, environment, expected in cases:
             with self.subTest(expected=expected):
                 self.assertTrue(self.both("curl -H x " + text + " y", environment) == "curl -H x " + expected + " y")
+
+    def test_tc442_a_value_that_holds_a_key_block_or_a_private_span_goes_whole(self):
+        # BUG-006: steps 2 and 3 marked a private span or a key block before step 4 looked for an environment
+        # value that held it, so the value no longer occurred and the rest of it stayed, and a private span's
+        # mark broke a key block that began inside it. Every value here is made up while the test runs.
+        body, google = random_text(64), "AIza" + random_text(35)
+        # The block's lines come from key_block, as in the other tests; in JSON its line breaks are written as \n.
+        begin = key_block("PRIVATE KEY", "", False)
+        end = key_block("PRIVATE KEY", "")[len(begin):]
+        account = ('{"type": "service_account", "private_key_id": "' + random_text(40, "0123456789abcdef") +
+                   '", "private_key": "' + key_block("PRIVATE KEY", body).replace("\n", "\\n") + '\\n", "client_id": "' +
+                   random_text(21, string.digits) + '"}')
+        span = random_text(16) + "<private>" + random_text(16) + "</private>" + random_text(16)
+        jwt = "eyJ" + random_text(12) + ".eyJ" + random_text(12) + google + "." + random_text(24)
+        cases = [(account, {"GCP_SERVICE_ACCOUNT_KEY": account}, "[redacted:environment]"),
+                 (span, {"DEPLOY_SECRET": span}, "[redacted:environment]"),
+                 ("<private>" + begin + body[:8] + "</private>" + body[8:] + end, {}, "[redacted:private-key]"),
+                 # A JWT right after a key block, which holds a key, still goes whole after the block's mark.
+                 (key_block("PRIVATE KEY", body) + jwt, {}, "[redacted:private-key][redacted:jwt]")]
+        for text, environment, expected in cases:
+            with self.subTest(expected=expected, values=len(environment)):
+                self.assertTrue(self.both("값 " + text + " 끝", environment) == "값 " + expected + " 끝")
+        # A key block that begins inside a private span and has no END line runs to the end of the text.
+        text = "값 <private>" + begin + body[:8] + "</private>" + body[8:] + " 끝"
+        self.assertTrue(self.both(text) == "값 [redacted:private-key]")
