@@ -913,13 +913,21 @@ class KoreanAndPersonalRedactionTest(StoreCase):
                    random_text(21, string.digits) + '"}')
         span = random_text(16) + "<private>" + random_text(16) + "</private>" + random_text(16)
         jwt = "eyJ" + random_text(12) + ".eyJ" + random_text(12) + google + "." + random_text(24)
+        lines = random_text(10) + "\n" + random_text(10)
         cases = [(account, {"GCP_SERVICE_ACCOUNT_KEY": account}, "[redacted:environment]"),
                  (span, {"DEPLOY_SECRET": span}, "[redacted:environment]"),
                  # A JWT right after a key block, which holds a key, still goes whole after the block's mark.
                  (key_block("PRIVATE KEY", body) + jwt, {}, "[redacted:private-key][redacted:jwt]"),
                  # A BEGIN line inside a private span still starts no block, as when the span's mark stood in
                  # its place, so the request after the span stays.
-                 ("<private>" + begin + "(cut)</private> 요청 " + body[:20], {}, "[redacted:private] 요청 " + body[:20])]
+                 ("<private>" + begin + "(cut)</private> 요청 " + body[:20], {}, "[redacted:private] 요청 " + body[:20]),
+                 # A header's value still takes the rest of its line, marks too, as when the header was looked
+                 # for after them: a span or a value that runs past the line's end brings the rest of the line
+                 # where it ends into the value.
+                 ("Authorization: Basic <private>" + lines + "</private>" + random_text(12) + "\n요청", {},
+                  "Authorization: [redacted:authorization]\n요청"),
+                 ("Authorization: Basic " + lines + random_text(12) + "\n요청", {"DEPLOY_SECRET": lines},
+                  "Authorization: [redacted:authorization]\n요청")]
         for text, environment, expected in cases:
             with self.subTest(expected=expected, values=len(environment)):
                 self.assertTrue(self.both("값 " + text + " 끝", environment) == "값 " + expected + " 끝")
