@@ -4,6 +4,7 @@ Limits use KiB (1024 UTF-8 bytes). The cut value is the original byte size,
 not the redacted size. This module performs no I/O except environment access.
 """
 
+import bisect
 import datetime
 import os
 import re
@@ -87,8 +88,10 @@ JOINED = FORMATS | {"bearer-token", "authorization"}
 # The value after `Authorization:` takes the rest of its line, a mark too, so it is looked for once,
 # in step 1's text with the private spans, the key blocks and step 4's values hidden, as their marks
 # hid them when steps 2 to 4 ran first (`_hide`): a header inside one of them is none, and one whose
-# value holds one that runs past the line's end takes the rest of the line where it ends.
+# value holds one that runs past the line's end takes the rest of the line where it ends. The URL
+# credentials are hidden too, as url-credentials' mark hid them when it ran before the header (`_once`).
 ONCE = frozenset({"authorization"})
+CREDENTIALS = next(pattern for kind, pattern in COMPILED if kind == "url-credentials")
 # Longer than every format's fixed beginning, the Slack webhook's address of 33 characters being the
 # longest, and than every key of fixed length, Google's 39 characters being the longest.
 REACH = 64
@@ -379,6 +382,74 @@ def _blocks(text, private):
     return [match.span() for match in COMPILED[0][1].finditer(_hide(text, private) if private else text)]
 
 
+def _runs(found):
+    """Found items, (start, end, shorter, rank), that overlap joined into runs of the same form.
+
+    Each run covers the characters of its items and takes the kind of the longest,
+    or of the first among equally long ones. `found` is sorted in place.
+    """
+    found.sort()
+    runs = []
+    for start, end, shorter, rank in found:
+        if runs and start < runs[-1][1]:
+            run = runs[-1]
+            run[1] = max(run[1], end)
+            run[2:] = min(run[2:], [shorter, rank])
+        else:
+            runs.append([start, end, shorter, rank])
+    return runs
+
+
+def _credentials(text, runs, kinds):
+    """url-credentials' matches in the text with each run's mark in its place, as (start, end) in `text`.
+
+    When the patterns ran one by one, url-credentials ran after the spans, the key
+    blocks, the values and the formats had become marks, and a mark's length and
+    its colon decide where its match ends; so it is looked for with the marks in
+    their places. A match starts right after `://` and ends right before `@`,
+    which no mark holds, so each of its ends lies outside the marks, or at the
+    start of one, and is taken back to `text` across the marks before it.
+    """
+    marked, starts, places, used, shift = [], [], [], 0, 0
+    for start, end, _, rank in runs:
+        mark = "[redacted:" + kinds[rank] + "]"
+        marked += [text[used:start], mark]
+        starts.append(start + shift)
+        shift += len(mark) - (end - start)
+        places.append((start, shift))
+        used = end
+    marked = "".join(marked) + text[used:]
+
+    def back(position):
+        index = bisect.bisect_right(starts, position) - 1
+        if index < 0:
+            return position
+        start, shift = places[index]
+        return start if position == starts[index] else position - shift
+    return [(back(match.start()), back(match.end())) for match in CREDENTIALS.finditer(marked)]
+
+
+def _once(text, hidden, found, patterns, kinds):
+    """The matches of the patterns in ONCE, as found items, in step 1's text with `hidden` hidden.
+
+    When the patterns ran one by one, url-credentials ran before `authorization`,
+    and its mark hid a header inside an address's user name and password. So where
+    a header is found and the text holds `://`, url-credentials is looked for with
+    the marks of the items found so far in their places (`_credentials`), and the
+    header again with its matches hidden too. More hidden characters can only take
+    headers away, so a text without one is searched once.
+    """
+    once = [(rank, pattern) for rank, (kind, pattern) in enumerate(patterns, 4) if kind in ONCE]
+
+    def search(spans):
+        hidden_text = _hide(text, spans) if spans else text
+        return [(start, end, start - end, rank) for rank, pattern in once for start, end in _every(pattern, hidden_text)]
+    matches = search(hidden) if once else []
+    if matches and "://" in text:
+        matches = search(sorted(hidden + _credentials(text, _runs(found), kinds)))
+    return matches
+
+
 def _join(text, values, patterns, boundary):
     """Steps 2 to 5: the private spans, the key blocks, step 4's values and the joined patterns, in the same text.
 
@@ -394,7 +465,9 @@ def _join(text, values, patterns, boundary):
     or a match, where a mark will stand, is looked for in the same text (`_jwts`).
     A mark can still let another match start, so the patterns are searched again
     until none is found; the values, the spans, the blocks and the patterns in
-    ONCE are looked for once, in step 1's text, the last with the others hidden.
+    ONCE are looked for once, in step 1's text, the last with the others and the
+    URL credentials hidden (`_once`), after the JWTs: a match of theirs ends at a
+    line's end or the text's, where no JWT starts.
     """
     kinds = ("memory-key", "environment", "private", "private-key") + tuple(kind for kind, _ in patterns)
     jwt = kinds.index("jwt") if "jwt" in kinds else None
@@ -407,28 +480,19 @@ def _join(text, values, patterns, boundary):
             private = [match.span() for match in PRIVATE.finditer(text)]
             found += [(start, end, start - end, 2) for start, end in private]
             found += [(start, end, start - end, 3) for start, end in _blocks(text, private)]
-            hidden = _hide(text, sorted(item[:2] for item in found)) if found else text
+            hidden = sorted(item[:2] for item in found)
         for rank, (kind, pattern) in enumerate(patterns, 4):
             if kind not in ONCE:
                 found += [(start, end, start - end, rank) for start, end in _every(pattern, text)]
-            elif first:
-                found += [(start, end, start - end, rank) for start, end in _every(pattern, hidden)]
-        first = False
         if jwt is not None:
             found += [(start, end, start - end, jwt) for start, end in _jwts(text, [end for _, end, _, _ in found])]
+        if first:
+            found += _once(text, hidden, found, patterns, kinds)
+            first = False
         if not found:
             return text, boundary
-        found.sort()
-        runs = []
-        for start, end, shorter, rank in found:
-            if runs and start < runs[-1][1]:
-                run = runs[-1]
-                run[1] = max(run[1], end)
-                run[2:] = min(run[2:], [shorter, rank])
-            else:
-                runs.append([start, end, shorter, rank])
         pieces, used, delta = [], 0, 0
-        for start, end, _, rank in runs:
+        for start, end, _, rank in _runs(found):
             mark = "[redacted:" + kinds[rank] + "]"
             pieces += [text[used:start], mark]
             if boundary is not None:
