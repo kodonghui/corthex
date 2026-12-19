@@ -494,6 +494,7 @@
   // A duration of 10 ms or less is not motion. The threshold fits the usual reduced-motion resets, 0.01ms and sometimes
   // 0.01s, which set every duration so and leave transition-property at "all"; UI motion people follow takes 100 ms or more.
   const MOVES = 0.01;
+  const fix = matchMedia("(prefers-reduced-motion: reduce)").matches ? "stop it with animation: none under reduced motion" : "slow it down or remove it";
   let moving = 0, scanned = 0;
   for (const el of document.body.querySelectorAll("*")) {
     if (++scanned > 5000) break;
@@ -501,7 +502,8 @@
     const dur = secs(s.transitionDuration);
     const props = s.transitionProperty.split(",").map((x) => x.trim());
     // CSS gives each property the duration at its place in the list, repeating the list; extra durations apply to nothing.
-    const own = props.map((p, i) => (p === "none" ? 0 : dur[i % dur.length] || 0));
+    // A later entry for the same property, or a later "all", replaces an earlier one.
+    const own = props.map((p, i) => (p === "none" || props.slice(i + 1).some((q) => q === p || q === "all") ? 0 : dur[i % dur.length] || 0));
     if (own.some((d) => d > MOVES)) {
       moving++;
       if (props.some((p, i) => p === "all" && own[i] > MOVES)) add("warn", "transition-all", "transition: all (name only the properties that move)", el);
@@ -509,23 +511,23 @@
       if (lay.length) add("warn", "transition-layout", "Animates properties that trigger layout: " + lay.join(", ") + " (use transform and opacity)", el);
       if (Math.max(...own) > 0.5) add("info", "transition-long", "Transition longer than 0.5 s: " + Math.max(...own) + "s", el);
     }
-    // Animations line up with animation-name, as transitions do with their properties. One at the reset's speed that keeps
-    // repeating, for more than 0.1 s in all [proposal], flickers: it is motion and is named, with or without a reduced-motion rule.
+    // Animations line up with animation-name, as transitions do with their properties. One driven by scrolling, or with
+    // the duration "auto", moves whatever its duration says. One at the reset's speed that keeps repeating, for more than
+    // 0.1 s in all [proposal], flickers: it is motion and is named, with or without a reduced-motion rule. Like transitions,
+    // an animation counts while hidden or paused, since it runs once shown or started; only a flicker on screen is named.
+    // Slower loops that flash are for the Flashes check, which records the real screen.
     const names = s.animationName.split(",").map((x) => x.trim());
     const adur = secs(s.animationDuration), runs = s.animationIterationCount.split(",").map((x) => x.trim());
-    const play = s.animationPlayState.split(",").map((x) => x.trim());
-    const rendered = el.checkVisibility ? el.checkVisibility() : el.getClientRects().length > 0;
+    const lines = (s.animationTimeline || "auto").split(",").map((x) => x.trim());
     let animated = false;
-    // Like transitions, an animation counts as motion while hidden or paused, since it runs once shown or started; only a
-    // flicker on screen now is named.
-    const fix = matchMedia("(prefers-reduced-motion: reduce)").matches ? "stop it with animation: none under reduced motion" : "slow it down or remove it";
     names.forEach((n, i) => {
       if (n === "none") return;
-      const d = adur[i % adur.length] || 0, r = runs[i % runs.length];
-      if (d > MOVES) animated = true;
+      const raw = adur[i % adur.length], d = raw || 0, r = runs[i % runs.length];
+      if (lines[i % lines.length] !== "auto" || Number.isNaN(raw) || d > MOVES) animated = true;
       else if (d > 0 && (r === "infinite" ? Infinity : parseFloat(r) || 0) * d > 0.1) {
         animated = true;
-        if (rendered && play[i % play.length] !== "paused") {
+        const play = s.animationPlayState.split(",").map((x) => x.trim());
+        if (play[i % play.length] !== "paused" && (el.checkVisibility ? el.checkVisibility() : el.getClientRects().length > 0)) {
           add("warn", "animation-flicker", "Animation " + n + " repeats every " + +(d * 1000).toFixed(3) + " ms, " + r + " times: it flickers (" + fix + ")", el);
         }
       }

@@ -962,6 +962,7 @@ class InteractionCheckTest(unittest.TestCase):
               <p id="reset" style="transition: width 0.01ms; animation: spin 0.01ms">Reset to almost nothing</p>
               <p id="extra" style="transition-property: all; transition-duration: 0.01ms, 900ms">A duration for no property</p>
               <p id="ten" style="transition-duration: 0.01s">The reset written in seconds</p>
+              <p id="after" style="transition: opacity 200ms, all 0.01ms">A later "all" replaces the fade</p>
               <p id="twice" style="animation: spin 0.01ms 2; animation-name: spin; animation-duration: 0.01ms, 900ms">Twice, at once</p>
             </main>""")
         checks = [issue["check"] for issue in self.page_check(still)["issues"]]
@@ -979,11 +980,15 @@ class InteractionCheckTest(unittest.TestCase):
             </main>""")
         found = [issue["where"] for issue in self.page_check(strobe)["issues"] if issue["check"] == "animation-flicker"]
         self.assertEqual(found, ["p#second", "p#many", "p#five"])
-        # An animation still counts as motion while hidden or paused, since it runs once shown or started.
+        # An animation still counts as motion while hidden or paused, since it runs once shown or started, and one driven
+        # by scrolling counts whatever its duration.
         later = self.page("motion-later.html", """
             <style>@keyframes slide { from { transform: translateY(8px) } }</style>
-            <main style="padding: 24px"><h1>Motion</h1><nav style="display: none; animation: slide 300ms">Menu</nav></main>""")
-        self.assertIn("reduced-motion", [issue["check"] for issue in self.page_check(later)["issues"]])
+            <main style="padding: 24px"><h1>Motion</h1><nav style="display: none; animation: slide 300ms">Menu</nav>
+              <p style="animation: slide 1ms linear both; animation-timeline: view()">Slides in as the page scrolls</p></main>""")
+        warned = [issue["msg"] for issue in self.page_check(later)["issues"] if issue["check"] == "reduced-motion"]
+        self.assertEqual(len(warned), 1)
+        self.assertTrue(warned[0].startswith("2 moving elements"), warned)
 
     def page_check(self, page):
         module = load_script(INTERACTION)
