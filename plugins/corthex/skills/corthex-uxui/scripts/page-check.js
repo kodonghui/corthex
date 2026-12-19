@@ -6,7 +6,7 @@
  *      call of an automation tool (Playwright, Puppeteer, a browser tool).
  *      Resize the window for each width (such as 320, 390, 768 and 1440) and run it again.
  * Result: returns a report object and prints a summary to the console. pass is true when there are no errors.
- * Options: before running, set window.__pageCheckOptions = { maxIssues: 300, maxChars: 40000 }.
+ * Options: before running, set window.__pageCheckOptions = { maxIssues: 300, maxChars: 40000 } (findings about the whole page are kept beyond maxIssues).
  *
  * What it measures
  *   Korean line breaks: missing keep-all or break-all, words split at a line end, orphans

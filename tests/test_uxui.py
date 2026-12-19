@@ -1359,6 +1359,7 @@ class DesignReferencesTest(unittest.TestCase):
         policy = read_text(PLUGINS / "corthex" / "skills" / "corthex-screen" / "references" / "design-policy.md")
         self.assertIn("A project `DESIGN.md` from before the policy, whether `corthex-uxui` proposed it or a person or another tool wrote it", policy)
         self.assertIn("except the rules in it the user confirmed", policy)
+        self.assertIn("propose that the file point to it, and change it only when the user agrees", policy)
         self.assertIn("One the user approved is part of the design contract", step)
         # A file with neither mark is asked about once, not taken as approved; confirmed rules hold inside a proposal.
         self.assertIn("ask the user once whether it holds and record the answer", step)
@@ -1375,7 +1376,8 @@ class DesignReferencesTest(unittest.TestCase):
         self.assertIn("craft-principles.md", look)
         self.assertIn("detector not run", look)
         self.assertIn("design review, layer 2", look)
-        # A clean detector is not enough, and candidates are compared with their names hidden, here and in layer 2.
+        # A clean detector is not enough, here and in layer 2; candidates are compared with their names hidden before the user
+        # chooses.
         self.assertIn("names hidden", look)
         self.assertIn("A detector that finds nothing is not enough to pass Look", look)
         review = read_text(PLUGINS / "corthex" / "skills" / "corthex-screen" / "references" / "design-review.md")

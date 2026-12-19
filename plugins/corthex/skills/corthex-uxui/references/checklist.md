@@ -70,7 +70,7 @@ After the screen checks, give `corthex-present` the per-screen review sheet (one
 
 - **Console**: if the system prefers reduced motion, turn that setting off for the run first; the developer tools' Rendering panel can emulate only `reduce`, while the automation below can set `no-preference`. Paste the file's contents into the developer tools console and press Enter. A summary is printed, and the full result stays in `window.__pageCheckReport`. Change the window width and paste it again.
 - **Automation**: pass the file's contents as a string to `evaluate` (Playwright, Puppeteer or a browser tool) and the report object comes back. Run with reduced motion off: some systems report it on by default (a Windows Server 2025 CI runner did), and then `motion-reduced` warns. Playwright's pages start with it off (`reducedMotion: "no-preference"`); in Puppeteer, first call `await page.emulateMediaFeatures([{ name: "prefers-reduced-motion", value: "no-preference" }])`. In Node: `await page.evaluate(fs.readFileSync("scripts/page-check.js", "utf8"))`.
-- **Options**: before running, `window.__pageCheckOptions = { maxIssues: 300, maxChars: 40000 }`. With more text than that, only part is measured and the report says `truncated: true`.
+- **Options**: before running, `window.__pageCheckOptions = { maxIssues: 300, maxChars: 40000 }`. With more text than that, only part is measured and the report says `truncated: true`. Findings about the whole page, a handful, are kept beyond `maxIssues`.
 
 ```python
 # Python. Once: pip install playwright && playwright install chromium
