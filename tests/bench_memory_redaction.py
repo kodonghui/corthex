@@ -35,7 +35,7 @@ GROWTH = ("private-openers", "pem-begin-name-repeat", "jwt-no-dots",
     "huggingface-near-minimum", "npm-near-minimum", "langsmith-near-minimum", "bearer-short-token",
     "korean-password-count", "korean-token-digits", "korean-quote-phrase", "resident-bad-date",
     "resident-label-short",
-    "phone-near-miss", "card-luhn-fail", "card-security-code", "account-long-digits")
+    "phone-near-miss", "card-luhn-fail", "card-security-code", "account-long-digits", "format-overlaps")
 
 
 def made_up_card(body):
@@ -91,6 +91,8 @@ def slow_input(name, size):
         # The match runs on into the code; the check refuses it and passes the card before it.
         "card-security-code": ("", " ".join(re.findall("....", made_up_card("4" + "1" * 14))) + " 123 "),
         "account-long-digits": ("", "계좌 " + "1" * 17 + " "),
+        # One token of a later format that holds many keys of an earlier one: every key's match joins the token's.
+        "format-overlaps": ("ATATT3", "AIza" + "b" * 35),
     }[name]
     text = (prefix + seed * (size // len(seed) + 1)).encode("utf-8")[:size].decode("utf-8", "ignore")
     return text + "." * (size - len(text.encode("utf-8")))
