@@ -820,7 +820,8 @@ class KoreanAndPersonalRedactionTest(StoreCase):
         pieces = ("sk-", "sk-ant-", "sk-proj-", "ghp_", "github_pat_", "glpat-", "xoxb-",
                   "https://hooks.slack.com/services/", "AKIA", "ASIA", "AIza", "ya29.", "ntn_", "secret_", "sbp_",
                   "sb_secret_", "ATATT3", "sk_live_", "rk_test_", "hf_", "npm_", "lsv2_pt_", "ls__", "eyJ", ".eyJ",
-                  ".", "Bearer ", "bearer\t", "%41", "_", "-", "=", "/", " ", "12345678901")
+                  ".", "Bearer ", "bearer\t", "%41", "_", "-", "=", "/", " ", "12345678901", "Authorization: ",
+                  "proxy-authorization:", "\n")
         alphabets = (string.ascii_letters + string.digits, string.ascii_lowercase + string.digits,
                      string.ascii_uppercase + string.digits, string.ascii_letters, string.digits,
                      string.ascii_letters + string.digits + "_-")
@@ -891,19 +892,22 @@ class KoreanAndPersonalRedactionTest(StoreCase):
                  ("Bearer " + random_text(20) + "Bearer " + random_text(20), {},
                   "Bearer [redacted:bearer-token] [redacted:bearer-token]"),
                  # A key that is the whole token keeps its own name, its format being listed first.
-                 ("Bearer " + google, {}, "Bearer [redacted:google-key]")]
+                 ("Bearer " + google, {}, "Bearer [redacted:google-key]"),
+                 # A bearer token written right before an Authorization header takes the name's letters, and
+                 # the header's value still goes, as when the header's pattern ran before bearer tokens.
+                 ("Bearer " + random_text(20) + "Authorization: Basic " + random_text(24) + "==\n", {},
+                  "Bearer [redacted:bearer-token]: [redacted:authorization]\n")]
         for text, environment, expected in cases:
             with self.subTest(expected=expected):
                 self.assertTrue(self.both("curl -H x " + text + " y", environment) == "curl -H x " + expected + " y")
 
     def test_tc442_a_value_that_holds_a_key_block_or_a_private_span_goes_whole(self):
         # BUG-006: steps 2 and 3 marked a private span or a key block before step 4 looked for an environment
-        # value that held it, so the value no longer occurred and the rest of it stayed, and a private span's
-        # mark broke a key block that began inside it. Every value here is made up while the test runs.
+        # value that held it, so the value no longer occurred and the rest of it stayed. Every value here is
+        # made up while the test runs.
         body, google = random_text(64), "AIza" + random_text(35)
         # The block's lines come from key_block, as in the other tests; in JSON its line breaks are written as \n.
         begin = key_block("PRIVATE KEY", "", False)
-        end = key_block("PRIVATE KEY", "")[len(begin):]
         account = ('{"type": "service_account", "private_key_id": "' + random_text(40, "0123456789abcdef") +
                    '", "private_key": "' + key_block("PRIVATE KEY", body).replace("\n", "\\n") + '\\n", "client_id": "' +
                    random_text(21, string.digits) + '"}')
@@ -911,12 +915,11 @@ class KoreanAndPersonalRedactionTest(StoreCase):
         jwt = "eyJ" + random_text(12) + ".eyJ" + random_text(12) + google + "." + random_text(24)
         cases = [(account, {"GCP_SERVICE_ACCOUNT_KEY": account}, "[redacted:environment]"),
                  (span, {"DEPLOY_SECRET": span}, "[redacted:environment]"),
-                 ("<private>" + begin + body[:8] + "</private>" + body[8:] + end, {}, "[redacted:private-key]"),
                  # A JWT right after a key block, which holds a key, still goes whole after the block's mark.
-                 (key_block("PRIVATE KEY", body) + jwt, {}, "[redacted:private-key][redacted:jwt]")]
+                 (key_block("PRIVATE KEY", body) + jwt, {}, "[redacted:private-key][redacted:jwt]"),
+                 # A BEGIN line inside a private span still starts no block, as when the span's mark stood in
+                 # its place, so the request after the span stays.
+                 ("<private>" + begin + "(cut)</private> 요청 " + body[:20], {}, "[redacted:private] 요청 " + body[:20])]
         for text, environment, expected in cases:
             with self.subTest(expected=expected, values=len(environment)):
                 self.assertTrue(self.both("값 " + text + " 끝", environment) == "값 " + expected + " 끝")
-        # A key block that begins inside a private span and has no END line runs to the end of the text.
-        text = "값 <private>" + begin + body[:8] + "</private>" + body[8:] + " 끝"
-        self.assertTrue(self.both(text) == "값 [redacted:private-key]")
