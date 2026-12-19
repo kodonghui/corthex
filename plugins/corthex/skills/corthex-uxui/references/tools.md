@@ -10,7 +10,7 @@ Tools and their terms change. The tables give the date their published terms wer
 
 | Tool | What it does | When | License and cost | Data leaving the device | Checked (UTC) |
 | --- | --- | --- | --- | --- | --- |
-| [shadcn/ui](https://ui.shadcn.com) | Accessible React parts copied into the project and adapted there | The second source of parts after the project's own ([components.md](components.md)); names and combinations of parts ([ui-terms.md](ui-terms.md) section 6) | MIT for repository code; no fee for local code | Local components; CLI downloads from registries, and external components may make further requests | 2026-12-19 |
+| [shadcn/ui](https://ui.shadcn.com) | Accessible React parts copied into the project and adapted there | The second source of parts after the project's own ([components.md](components.md)); names and combinations of parts ([ui-terms.md](ui-terms.md) section 6) | MIT for repository code; no fee for local code | Local components; CLI downloads from registries, and external components may make further requests | 2026-12-06 |
 
 - The project's own component library and design contract come first. In a CORTHEX project, the tokens of stage `mockup`.
 - Use CSS or the Web Animations API with the values in [motion-values.md](motion-values.md) for small interactions and interface transitions.

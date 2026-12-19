@@ -15,7 +15,6 @@ Primary sources and the choices for screen design and UI motion. Values that cha
 | Springs | Flutter's [`SpringDescription.withDurationAndBounce`](https://github.com/flutter/flutter/blob/master/packages/flutter/lib/src/physics/spring_simulation.dart): damping ratio 1 − bounce for a bounce above 0, 1 ÷ (1 + bounce) otherwise |
 | Continuity, alignment by eye, icons and marks, fresh-eye review | [Stageshow](https://github.com/benjitaylor/skills/tree/main/stageshow)'s `references/craft.md`, `references/motion.md` and `references/review.md` (commit 8020574, read on 2026-11-03), a skill for promotional product demos; only rules that hold for real screens were taken |
 | Loading without a jump | [Skullet](https://skullet.lochie.me)'s documentation and [code](https://github.com/lochie/skullet) (version 0.0.3, read on 2026-11-03), a library that draws skeletons by measuring the components they stand for; only its principles were taken |
-
 | Craft principles and baseline parts | The design and motion skills, component library and pages listed in [craft-principles.md](craft-principles.md) section 7 and [components.md](components.md) section 6, read at the commits given on 2026-12-19 |
 
 ### Screen tool terms (checked 2026-12-06 UTC)
@@ -40,7 +39,8 @@ Most of these are `[default]`: when the person asking sets a value, theirs wins.
 | Squash on text | 0% on names, numbers and prices; up to 3% on decorative text | motion-terms.md section 2 |
 | M3's "emphasized" curve | Pick by value, not by name | motion-values.md section 2 |
 | The same word under different headings | Name and values instead of headings | motion-terms.md |
-| Toasts and reveals at 400 ms (Emil Kowalski's toast recipe, transitions.dev's reveal) | UI up to 300 ms still holds | craft-principles.md principles 14 and 15 |
+| Toasts and reveals at 400 ms (the toast recipe of emilkowalski/skills' animate skill, transitions.dev's reveal) | UI up to 300 ms still holds | craft-principles.md principles 14 and 15 |
+| How long a toast stays: KRDS gives 2–3 s for information and 3–4 s for caution; [ui-terms.md](ui-terms.md) shows "Saved" with "Undo" for 4 s | KRDS's lengths for a toast without an action; at least 4 s with an action, paused while hovered or focused | components.md section 4, Toast |
 | An error message that clears itself after a hold (transitions.dev's error shake: 3 s) | The message stays until the value changes, so it cannot be missed | craft-principles.md principle 15 |
 | The swap from skeleton to content under reduced motion (instant / a fade) | A short crossfade stays, like other changes of opacity; Skullet makes it instant | ui-terms.md section 4 |
 

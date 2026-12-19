@@ -1229,7 +1229,7 @@ class DesignReferencesTest(unittest.TestCase):
         parts = section(self.parts, "## 4.")
         for name in ("Metric tile", "Sparkline", "Status chip", "List row", "Table", "Empty state",
                      "Loading", "Error", "Toast", "Dialog", "Tabs", "Filter bar"):
-            self.assertIn("| %s |" % name, parts)
+            self.assertRegex(parts, r"\n\| %s[ |]" % re.escape(name))
         self.assertIn("default, hover, pressed, focus, disabled, loading, selected and error", self.parts)
         self.assertIn("shadcn", self.parts)
 
