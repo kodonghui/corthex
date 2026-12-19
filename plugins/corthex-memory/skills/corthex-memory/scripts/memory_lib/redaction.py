@@ -41,6 +41,8 @@ KO_VALUE = (r'''"(?:[\t !#-\[\]-~]|\\[\t -~]){1,512}"?|'''
 KO_SECRET_VALUE = (r'''"(?=[ !#-~]{8}|(?:[\t !#-\[\]-~]|\\[\t -~]){8})(?=(?:[\t !#-\[\]-~]|\\[\t -~]){0,512}\\?[A-Za-z])(?:[\t !#-\[\]-~]|\\[\t -~]){1,512}"?|'''
                    r"""'(?=[ -&(-~]{8}|(?:[\t -&(-\[\]-~]|\\[\t -~]){8})(?=(?:[\t -&(-\[\]-~]|\\[\t -~]){0,512}\\?[A-Za-z])(?:[\t -&(-\[\]-~]|\\[\t -~]){1,512}'?|"""
                    r'''(?=[!#-&(-+\--:<-~]{0,512}[A-Za-z])[!#-&(-+\--:<-~]{8,512}''')
+# A JWT's payload and signature, after its header; `_jwts` uses them without the pattern's start check.
+JWT_REST = r"\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}"
 PATTERNS = (
     ("private-key", r"-{5}BEGIN [A-Z0-9 ]{0,40}PRIVATE KEY[A-Z ]{0,40}-{5}[\s\S]*?(?:-{5}END [A-Z0-9 ]{0,40}PRIVATE KEY[A-Z ]{0,40}-{5}|\Z)"),
     ("anthropic-key", r"sk-ant-[A-Za-z0-9_-]{20,}"),
@@ -57,7 +59,7 @@ PATTERNS = (
     ("huggingface-token", r"hf_[A-Za-z]{34,}"),
     ("npm-token", r"npm_[A-Za-z0-9]{36,}"),
     ("langsmith-key", r"lsv2_(?:pt|sk|tr)_[A-Za-z0-9_]{20,}|ls__[A-Za-z0-9]{20,}"),
-    ("jwt", r"(?:(?<![A-Za-z0-9_-])|(?<=%[0-9A-Fa-f]{2}))eyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}"),
+    ("jwt", r"(?:(?<![A-Za-z0-9_-])|(?<=%[0-9A-Fa-f]{2}))eyJ[A-Za-z0-9_-]{8,}" + JWT_REST),
     ("url-credentials", r"(?<=://)[^/\s:@]{1,256}:[^/\s@]{1,256}(?=@)"),
     ("authorization", r"(?i)((?:proxy-)?authorization[ \t]*:[ \t]*)[^\r\n]+"),
     ("bearer-token", r"([Bb]earer[ \t]+)[A-Za-z0-9._~+/-]{16,}=*"),
@@ -83,6 +85,8 @@ JOINED = FORMATS | {"bearer-token"}
 # Longer than every format's fixed beginning, the Slack webhook's address of 33 characters being the
 # longest, and than every key of fixed length, Google's 39 characters being the longest.
 REACH = 64
+REST = re.compile(JWT_REST)
+NOT_TOKEN = re.compile("[^A-Za-z0-9_-]")
 SEPARATOR = re.compile("[ -]")
 # Luhn doubles every second digit from the right; these are the doubled digits' digit sums.
 DOUBLED = str.maketrans("0123456789", "0246813579")
@@ -314,6 +318,32 @@ def _places(text, value):
         start = text.find(value, end)
 
 
+def _jwts(text, ends):
+    """The JWT that starts right where a value or a match ends, for each such end, as (start, end).
+
+    A mark ends in `]`, after which a JWT may start, so a JWT right after a value or
+    a match is found only once the marks stand, and a key or a value inside it would
+    by then be marked too and break it. So the JWT is looked for at each such end in
+    the same text, as if the mark stood before it. A JWT's header takes the whole
+    run of token characters after `eyJ`, so JWTs whose headers end in the same run
+    end alike: each run's end is found and tried once, which keeps this linear.
+    """
+    known, run = {}, -1
+    for start in sorted(set(ends)):
+        if not text.startswith("eyJ", start):
+            continue
+        if start + 3 > run:
+            other = NOT_TOKEN.search(text, start + 3)
+            run = other.start() if other else len(text)
+        if run - start - 3 < 8:
+            continue
+        if run not in known:
+            match = REST.match(text, run)
+            known[run] = match.end() if match else None
+        if known[run] is not None:
+            yield start, known[run]
+
+
 def _join(text, values, patterns, boundary):
     """Steps 4 and 5: step 4's values and the joined patterns, found in the same text.
 
@@ -324,10 +354,12 @@ def _join(text, values, patterns, boundary):
     match that `_every` gives, in the same text, and those that overlap become one
     mark over the characters they cover, named for the longest of them, or for the
     first among equally long ones: the memory keys, the other values, then the
-    patterns in order. A mark can let another match start, as a JWT may right
-    after a key, so the patterns are searched again until none is found.
+    patterns in order. A JWT right after a value or a match, where a mark will
+    stand, is looked for in the same text (`_jwts`). A mark can still let another
+    match start, so the patterns are searched again until none is found.
     """
     kinds = ("memory-key", "environment") + tuple(kind for kind, _ in patterns)
+    jwt = kinds.index("jwt") if "jwt" in kinds else None
     ranked = [(value, kinds.index(kind)) for value, kind in values.items()]
     while True:
         found = []
@@ -337,6 +369,8 @@ def _join(text, values, patterns, boundary):
         ranked = ()
         for rank, (_, pattern) in enumerate(patterns, 2):
             found += [(start, end, start - end, rank) for start, end in _every(pattern, text)]
+        if jwt is not None:
+            found += [(start, end, start - end, jwt) for start, end in _jwts(text, [end for _, end, _, _ in found])]
         if not found:
             return text, boundary
         found.sort()

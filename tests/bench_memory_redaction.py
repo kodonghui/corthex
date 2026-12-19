@@ -36,7 +36,7 @@ GROWTH = ("private-openers", "pem-begin-name-repeat", "jwt-no-dots",
     "korean-password-count", "korean-token-digits", "korean-quote-phrase", "resident-bad-date",
     "resident-label-short",
     "phone-near-miss", "card-luhn-fail", "card-security-code", "account-long-digits", "format-overlaps",
-    "format-same-overlaps", "format-contained", "bearer-format")
+    "format-same-overlaps", "format-contained", "bearer-format", "jwt-after-keys")
 
 
 def made_up_card(body):
@@ -100,6 +100,8 @@ def slow_input(name, size):
         "format-contained": ("", "sk-"),
         # Bearer tokens that each hold a key, found in the same text.
         "bearer-format": ("", "Bearer " + "a" * 10 + "AIza" + "d" * 35 + "." + "e" * 20 + " "),
+        # Keys that each end where a JWT could start, in one run of token characters.
+        "jwt-after-keys": ("", "AKIA" + "A" * 16 + "eyJ"),
     }[name]
     text = (prefix + seed * (size // len(seed) + 1)).encode("utf-8")[:size].decode("utf-8", "ignore")
     return text + "." * (size - len(text.encode("utf-8")))

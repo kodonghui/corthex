@@ -156,7 +156,7 @@ class MemoryRedactionTest(StoreCase):
 
     def test_tc028_four_small_calls_and_one_large_stay_within_growth_limit(self):
         worker = Path(__file__).with_name("bench_memory_redaction.py")
-        # About 18 seconds on Linux for 33 inputs, before format-overlaps and BUG-005's three; macOS Intel runners
+        # About 18 seconds on Linux for 33 inputs, before format-overlaps and BUG-005's four; macOS Intel runners
         # took 1.7 times as long.
         run = subprocess.run([sys.executable, str(worker), "--growth", "--samples", "5"],
                              capture_output=True, text=True, timeout=60)
@@ -178,7 +178,7 @@ class MemoryRedactionTest(StoreCase):
                           "langsmith-near-minimum", "bearer-short-token", "korean-password-count",
                           "korean-token-digits", "korean-quote-phrase", "resident-bad-date", "resident-label-short", "phone-near-miss",
                           "card-luhn-fail", "card-security-code", "account-long-digits", "format-overlaps",
-                          "format-same-overlaps", "format-contained", "bearer-format"})
+                          "format-same-overlaps", "format-contained", "bearer-format", "jwt-after-keys"})
         for row in data["rows"]:
             self.assertEqual(row["samples"],5)
             self.assertEqual(row["large_bytes"], row["small_bytes"] * 4)
@@ -785,6 +785,31 @@ class KoreanAndPersonalRedactionTest(StoreCase):
         for kind, text, environment in cases:
             with self.subTest(kind=kind, values=len(environment)):
                 self.assertTrue(self.both("값 " + text + " 끝", environment) == "값 [redacted:" + kind + "] 끝")
+
+    def test_tc440_a_jwt_right_after_a_value_or_a_key_goes_whole_with_what_it_holds(self):
+        # BUG-005: a JWT right after a value or a key could start only once their marks stood, and a key or
+        # a value inside it was marked first, which broke it, so most of it stayed. Every value here is
+        # made up while the test runs.
+        google, value, other = "AIza" + random_text(35), random_text(20), random_text(16)
+        holding_key = "eyJ" + random_text(12) + ".eyJ" + random_text(12) + google + "xxx." + random_text(24)
+        holding_value = "eyJ" + random_text(12) + ".eyJ" + random_text(6) + other + random_text(6) + "." + random_text(24)
+        cases = [(value + holding_key, {"DEPLOY_TOKEN": value}, "[redacted:environment][redacted:jwt]"),
+                 (google + holding_value, {"OTHER_TOKEN": other}, "[redacted:google-key][redacted:jwt]"),
+                 (value + holding_value, {"DEPLOY_TOKEN": value, "OTHER_TOKEN": other},
+                  "[redacted:environment][redacted:jwt]")]
+        for text, environment, expected in cases:
+            with self.subTest(expected=expected, values=len(environment)):
+                self.assertTrue(self.both("값 " + text + " 끝", environment) == "값 " + expected + " 끝")
+        # The JWTs that would start after 1,000 keys in one run of token characters are tried once.
+        tried, rest = [], redaction.REST
+
+        class Counting:
+            def match(self, text, position):
+                tried.append(position)
+                return rest.match(text, position)
+        with mock.patch.object(redaction, "REST", Counting()):
+            redaction.redact(("AKIA" + random_text(16, string.ascii_uppercase) + "eyJ") * 1000, {})
+        self.assertEqual(len(tried), 1)
 
     def test_tc440_the_search_covers_what_a_match_from_every_start_covers(self):
         # Step 5 looks again from one character after each match's start, but past a match that ends
