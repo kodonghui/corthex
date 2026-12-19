@@ -295,7 +295,7 @@ Historical server/Worker receipts are preserved in the product history. Current 
 
 
 
-In0.2, the pushed material comes from Git objects of the latest fetched default branch and includes the allowed domain/SQL/sitemap sources and part-specific repository stage records. It is no longer described as only the0.1 item list. Follow the hub format's redaction and source/item/check/1,000,000-byte bounds. Preserve precedence of `.corthex/stages/PART.json` over device records, and explicit context/term/terms:none and exemption annotations for picture cross-checks. No completed state is inferred without its actual human checkpoint.
+In 0.2, the pushed material comes from Git objects of the latest fetched default branch and includes the allowed domain/SQL/sitemap sources and part-specific repository stage records. It is no longer described as only the 0.1 item list. Follow the hub format's redaction and source/item/check/1,000,000-byte bounds. Preserve precedence of `.corthex/stages/PART.json` over device records, and explicit context/term/terms:none and exemption annotations for picture cross-checks. No completed state is inferred without its actual human checkpoint.
 
 The optional core 0.7 workflow teaches one to-do read per session/project, explicit user work first, claims/PR holds, comment decisions, accepted reflections, stage records and withdrawal checks. It remains skills-only and adds no automatic network hook. It retains PR C's valid project ask_before replacement rule, existing explicit authorization and irreversible-action boundaries. When splitting parts or repositories, preserve only the verified records of each source. NEXUS product sources/records belong to their separate repository and never overwrite MEMORY records.
 
@@ -305,7 +305,7 @@ With the hub's `can-send`, `todo --if-due`, `comment --look-first` and `push --f
 
 Core 0.12 also makes NEXUS the default human view of a project on the user's NEXUS server. When the profile names a server and a project's settings do not say whether it is on it, the entry skill asks once and writes the answer as `on_nexus`; a yes for that project lets the agent add it to the push list, and its first push still shows its dry run and waits for a yes of its own. The stage skills give the stage's NEXUS address whenever they show its work, merge a stage's draft of documents and push it before its checkpoint request, and keep the stage's tool for editing by hand and workshops: stage 01's steps run on a Miro board, since NEXUS draws a DDD board only once the contexts have IDs and cannot edit yet, and NEXUS shows the board from checkpoint 3 on.
 
-The Windows/macOS unrun sentence above is historical0.1 evidence. The2026-11-04 CLI supplement checks PR117's59 named methods in all six OS/Python-endpoint cells; build's three cases are separate PR118 six-method/six-cell evidence. Actual human/server/full original acceptance remains separately adjudicated in each run report.
+The Windows/macOS unrun sentence above is historical 0.1 evidence. The 2026-11-04 CLI supplement checks PR 117's 59 named methods in all six OS/Python-endpoint cells; build's three cases are separate PR 118 six-method/six-cell evidence. Actual human/server/full original acceptance remains separately adjudicated in each run report.
 
 ## Versions and releases
 
