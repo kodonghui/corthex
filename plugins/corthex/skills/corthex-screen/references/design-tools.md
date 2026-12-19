@@ -1,6 +1,6 @@
 # Design tools
 
-How stage `mockup` works with Figma and Claude Design. Whichever tool people use, give it the reconciled brief through integration brief, synthetic fixtures, candidate method/controlled axis and tokens, not a reference screenshot in place of the contract. Compare its result with the brief and run the same checks. A design tool's export alone does not approve an interaction. Keep project data local unless the user authorizes sending it.
+How stage `mockup` works with Figma and Claude Design. Whichever tool people use, give it a brief reconciled from the sources of stages `brief` through `integration`, synthetic fixtures, candidate method/controlled axis and tokens, not a reference screenshot in place of the contract. Compare its result with the brief and run the same checks. A design tool's export alone does not approve an interaction. Keep project data local unless the user authorizes sending it.
 
 ## Figma
 
