@@ -150,11 +150,14 @@ def find_program(name):
     if os.path.dirname(name):
         folders, name = ([os.path.dirname(name)], os.path.basename(name)) if os.path.isabs(name) else ([], name)
     else:
-        here = os.getcwd()
+        try:
+            here = os.getcwd()
+        except OSError:  # The current folder is gone, so no PATH entry can be it.
+            here = None
         folders = []
         for folder in (entry.strip('"') for entry in os.environ.get("PATH", "").split(os.pathsep)):
             try:
-                if os.path.isabs(folder) and os.path.samefile(folder, here):
+                if here and os.path.isabs(folder) and os.path.samefile(folder, here):
                     continue
             except OSError:
                 pass
