@@ -991,14 +991,27 @@ class InteractionCheckTest(unittest.TestCase):
         warned = [issue["msg"] for issue in report["issues"] if issue["check"] == "reduced-motion"]
         self.assertEqual(len(warned), 1)
         self.assertTrue(warned[0].startswith("3 moving elements" if report["probe"] else "2 moving elements"), warned)
+        # With reduced motion on, the page's own reset shortens a real layout transition below the threshold, so the
+        # report says it measured the reduced state; with it off, the transition is named.
+        reset = self.page("motion-reduced.html", """
+            <style>@media (prefers-reduced-motion: reduce) { * { transition-duration: 0.01ms !important } }</style>
+            <main style="padding: 24px"><h1>Motion</h1><p id="panel" style="transition: height 300ms">Panel</p></main>""")
+        normal = [issue["check"] for issue in self.page_check(reset)["issues"]]
+        self.assertIn("transition-layout", normal)
+        self.assertNotIn("motion-reduced", normal)
+        reduced = [issue["check"] for issue in self.page_check(reset, reduced=True)["issues"]]
+        self.assertIn("motion-reduced", reduced)
+        self.assertNotIn("transition-layout", reduced)
 
-    def page_check(self, page, probe=None):
+    def page_check(self, page, probe=None, reduced=False):
         """page-check's report on a page, after checking that the page's markup is as it was before; with `probe`, that
-        expression's value on the page goes in as "probe"."""
+        expression's value on the page goes in as "probe". With `reduced`, the browser prefers reduced motion."""
         module = load_script(INTERACTION)
         with mock.patch.dict(os.environ, {"HOME": str(self.home), "USERPROFILE": str(self.home)}):
             browser = module.Browser(module.find_browser(), {"localhost"}, [flag.split("=", 1)[1] for flag in self.flags], 30)
         try:
+            if reduced:
+                browser.call("Emulation.setEmulatedMedia", {"features": [{"name": "prefers-reduced-motion", "value": "reduce"}]})
             browser.call("Page.navigate", {"url": page.as_uri()})
             for _ in range(100):
                 if browser.evaluate("location.protocol + document.readyState") == "file:complete":

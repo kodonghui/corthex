@@ -544,6 +544,11 @@
     }
   };
   for (const sh of document.styleSheets) { try { scan(sh.cssRules); } catch (e) { unreadable++; } }
+  // With reduced motion on, the page's own reset may have shortened its transitions to the 10 ms that does not count,
+  // so the motion checks above describe the reduced state only.
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    add("info", "motion-reduced", "Measured with reduced motion on: transition-all and transition-layout show the reduced state; run again with reduced motion off", null);
+  }
   if (moving && !reducedRule) {
     add(unreadable ? "info" : "warn", "reduced-motion",
       moving + " moving elements and no prefers-reduced-motion rule found" + (unreadable ? " (" + unreadable + " external style sheets could not be read)" : " (ignore this if script handles it)"), null);

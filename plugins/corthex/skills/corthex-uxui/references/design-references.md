@@ -2,7 +2,7 @@
 
 References decide **how** to make something. **What** to make, the features, screens and copy, comes from the request and the project's documents: requirements, user flows and screen definitions.
 
-Read the user's personal references and [craft-principles.md](craft-principles.md) first, as step 2 of the skill says. The galleries and devices here come after them, to find a shape by picture or to move away from a first answer.
+Read the user's personal references, [craft-principles.md](craft-principles.md) and the project's `DESIGN.md` first, as step 2 of the skill says. The galleries and devices here come after them, to find a shape by picture or to move away from a first answer.
 
 ## 1. Rules
 
@@ -85,7 +85,7 @@ Naming only what to avoid moves the result to the next most common answer. Name 
 | Task | Order |
 | --- | --- |
 | Web app screens | Whole frame: navbar.gallery → empty and error states: 404s.design, cta.gallery → motion: 60fps.design → names: [ui-terms.md](ui-terms.md) → motion values: [motion-values.md](motion-values.md) → checks: [checklist.md](checklist.md) |
-| Widgets, dashboards and control boards | Personal references → [craft-principles.md](craft-principles.md), the dials in section 1 and the AI-tell list in section 6 included → parts and states: [components.md](components.md) → names: [ui-terms.md](ui-terms.md) → checks: [checklist.md](checklist.md) with the Look row |
+| Widgets, dashboards and control boards | Personal references → [craft-principles.md](craft-principles.md), the dials in section 1 and the AI-tell list in section 6 included → the project's `DESIGN.md`, when it has one → parts and states: [components.md](components.md) → names: [ui-terms.md](ui-terms.md) → checks: [checklist.md](checklist.md) with the Look row |
 | Landing or about page | Section order: unsection.com, jiro.build (structure only) → footer.design |
 | Approved interactive deck screens | Use the approved stage `presentation` content and visual direction; implement and check each screen and its keyboard and pointer states |
 | Comparing what one tool does | That tool only. Do not look at results made another way either |
