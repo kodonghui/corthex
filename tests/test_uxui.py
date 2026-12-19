@@ -1002,6 +1002,9 @@ class InteractionCheckTest(unittest.TestCase):
         reduced = [issue["check"] for issue in self.page_check(reset, reduced=True)["issues"]]
         self.assertIn("motion-reduced", reduced)
         self.assertNotIn("transition-layout", reduced)
+        # A page with no reduced-motion rule has nothing the setting shortens, so there is no such note.
+        bare = [issue["check"] for issue in self.page_check(still, reduced=True)["issues"]]
+        self.assertNotIn("motion-reduced", bare)
 
     def page_check(self, page, probe=None, reduced=False):
         """page-check's report on a page, after checking that the page's markup is as it was before; with `probe`, that
@@ -1312,7 +1315,7 @@ class DesignReferencesTest(unittest.TestCase):
         self.assertIn("`DESIGN.md` that `corthex-uxui` proposed before the policy is an input", policy)
         self.assertIn("One the user approved is part of the design contract", step)
         self.assertIn("IMPECCABLE_OFFLINE=1", self.skill)
-        self.assertIn("DESIGN.md [read / none / written]", read_text(CHECKLIST))
+        self.assertIn("DESIGN.md [approved / proposal / none; proposed or revised this time;", read_text(CHECKLIST))
 
     def test_build_uses_parts_and_check_has_a_look_row(self):
         build = self.skill[self.skill.index("### 4. Build"):self.skill.index("### 5. Check")]

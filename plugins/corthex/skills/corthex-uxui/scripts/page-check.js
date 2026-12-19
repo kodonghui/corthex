@@ -520,7 +520,8 @@
     }
     // Animations line up with animation-name, as transitions do with their properties. One driven by scrolling moves
     // whatever its duration says; one whose timeline is "none" does not run. One at the reset's speed that keeps
-    // repeating, for more than 0.1 s in all [proposal], still moves. Like transitions, an animation counts while hidden or
+    // repeating, for more than 0.1 s in all [proposal], still moves. A named timeline counts whether or not an element
+    // defines it, which can only over-count. Like transitions, an animation counts while hidden or
     // paused, since it runs once shown or started. Whether a loop flashes is the Flashes check, on a recording.
     const names = s.animationName.split(",").map((x) => x.trim());
     const adur = secs(s.animationDuration), runs = s.animationIterationCount.split(",").map((x) => x.trim());
@@ -544,10 +545,10 @@
     }
   };
   for (const sh of document.styleSheets) { try { scan(sh.cssRules); } catch (e) { unreadable++; } }
-  // With reduced motion on, the page's own reset may have shortened its transitions to the 10 ms that does not count,
-  // so the motion checks above describe the reduced state only.
-  if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
-    add("info", "motion-reduced", "Measured with reduced motion on: transition-all and transition-layout show the reduced state; run again with reduced motion off", null);
+  // With reduced motion on, the page's own reduced-motion rules apply and may have shortened its transitions to the
+  // 10 ms that does not count, so every motion result above describes the reduced state only.
+  if (reducedRule && matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    add("info", "motion-reduced", "Measured with reduced motion on, under the page's reduced-motion rules: every motion result shows the reduced state; run again with reduced motion off", null);
   }
   if (moving && !reducedRule) {
     add(unreadable ? "info" : "warn", "reduced-motion",
