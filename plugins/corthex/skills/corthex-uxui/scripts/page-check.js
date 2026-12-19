@@ -501,7 +501,7 @@
     const props = s.transitionProperty.split(",").map((x) => x.trim());
     if (dur.some((d) => d > MOVES)) {
       moving++;
-      if (props.includes("all")) add("warn", "transition-all", "transition: all (name only the properties that move)", el);
+      if (props.some((p, i) => p === "all" && (dur[i % dur.length] || 0) > MOVES)) add("warn", "transition-all", "transition: all (name only the properties that move)", el);
       const lay = props.filter((p, i) => LAYOUT.test(p) && (dur[i % dur.length] || 0) > MOVES);
       if (lay.length) add("warn", "transition-layout", "Animates properties that trigger layout: " + lay.join(", ") + " (use transform and opacity)", el);
       if (Math.max(...dur) > 0.5) add("info", "transition-long", "Transition longer than 0.5 s: " + Math.max(...dur) + "s", el);

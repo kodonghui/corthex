@@ -951,7 +951,22 @@ class InteractionCheckTest(unittest.TestCase):
             <main style="padding: 24px"><h1>Motion</h1>
               <p id="reset" style="transition-duration: 0.01ms; animation-duration: 0.01ms">Reset to almost nothing</p>
               <p id="moves" style="transition: all 200ms">Still moves</p>
+              <p id="fades" style="transition: all 0.01ms, opacity 200ms">Reset, then a fade</p>
             </main>""")
+        report = self.page_check(page)
+        found = [issue["where"] for issue in report["issues"] if issue["check"] == "transition-all"]
+        self.assertEqual(found, ["p#moves"], report["issues"])
+        # Without a reduced-motion rule, a reset that names a layout property and an animation is still not motion.
+        still = self.page("motion-reset-only.html", """
+            <style>@keyframes spin { to { transform: rotate(1turn) } }</style>
+            <main style="padding: 24px"><h1>Motion</h1>
+              <p id="reset" style="transition: width 0.01ms; animation: spin 0.01ms">Reset to almost nothing</p>
+            </main>""")
+        checks = [issue["check"] for issue in self.page_check(still)["issues"]]
+        for check in ("transition-all", "transition-layout", "reduced-motion"):
+            self.assertNotIn(check, checks)
+
+    def page_check(self, page):
         module = load_script(INTERACTION)
         with mock.patch.dict(os.environ, {"HOME": str(self.home), "USERPROFILE": str(self.home)}):
             browser = module.Browser(module.find_browser(), {"localhost"}, [flag.split("=", 1)[1] for flag in self.flags], 30)
@@ -961,11 +976,9 @@ class InteractionCheckTest(unittest.TestCase):
                 if browser.evaluate("location.protocol + document.readyState") == "file:complete":
                     break
                 browser.pump(0.2)
-            report = browser.evaluate(read_text(PAGE))
+            return browser.evaluate(read_text(PAGE))
         finally:
             browser.close()
-        found = [issue["where"] for issue in report["issues"] if issue["check"] == "transition-all"]
-        self.assertEqual(found, ["p#moves"], report["issues"])
 
     def test_a_box_the_plan_says_keeps_the_wheel_is_judged_when_nothing_behind_it_scrolls(self):
         box = "<div id='box' style='height: 200px; overflow: auto; border: 1px solid #888%s'><p>Lines</p><div style='height: 900px'></div></div>"
