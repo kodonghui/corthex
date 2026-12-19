@@ -491,20 +491,22 @@
   // ---------- 6. Motion ----------
   const LAYOUT = /^(width|height|top|left|right|bottom|inset|margin|padding|min-|max-)/;
   const secs = (v) => v.split(",").map((x) => (x.trim().endsWith("ms") ? parseFloat(x) / 1000 : parseFloat(x)));
+  // A duration of 1 ms or less is the usual reduced-motion reset (0.01ms), which leaves transition-property at "all": not motion.
+  const MOVES = 0.001;
   let moving = 0, scanned = 0;
   for (const el of document.body.querySelectorAll("*")) {
     if (++scanned > 5000) break;
     const s = css(el);
     const dur = secs(s.transitionDuration);
     const props = s.transitionProperty.split(",").map((x) => x.trim());
-    if (dur.some((d) => d > 0)) {
+    if (dur.some((d) => d > MOVES)) {
       moving++;
       if (props.includes("all")) add("warn", "transition-all", "transition: all (name only the properties that move)", el);
-      const lay = props.filter((p, i) => LAYOUT.test(p) && (dur[i % dur.length] || 0) > 0);
+      const lay = props.filter((p, i) => LAYOUT.test(p) && (dur[i % dur.length] || 0) > MOVES);
       if (lay.length) add("warn", "transition-layout", "Animates properties that trigger layout: " + lay.join(", ") + " (use transform and opacity)", el);
       if (Math.max(...dur) > 0.5) add("info", "transition-long", "Transition longer than 0.5 s: " + Math.max(...dur) + "s", el);
     }
-    if (s.animationName !== "none" && secs(s.animationDuration).some((d) => d > 0)) moving++;
+    if (s.animationName !== "none" && secs(s.animationDuration).some((d) => d > MOVES)) moving++;
   }
   let reducedRule = false, unreadable = 0;
   const scan = (rules) => {

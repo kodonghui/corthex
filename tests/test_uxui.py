@@ -943,6 +943,30 @@ class InteractionCheckTest(unittest.TestCase):
         self.assertEqual(len([where for where in found if "td" in where]), 32, found)
         self.assertEqual([where for where in found if "td" not in where], ["p#plain"], found)
 
+    def test_page_check_does_not_count_the_usual_reduced_motion_reset_as_motion(self):
+        # The usual reset sets every duration to 0.01ms and leaves transition-property at its default, "all". Before,
+        # each element so reset was reported as "transition: all"; only the one that still moves is.
+        page = self.page("motion-reset.html", """
+            <style>@media (prefers-reduced-motion: reduce) { #moves { transition: none } }</style>
+            <main style="padding: 24px"><h1>Motion</h1>
+              <p id="reset" style="transition-duration: 0.01ms; animation-duration: 0.01ms">Reset to almost nothing</p>
+              <p id="moves" style="transition: all 200ms">Still moves</p>
+            </main>""")
+        module = load_script(INTERACTION)
+        with mock.patch.dict(os.environ, {"HOME": str(self.home), "USERPROFILE": str(self.home)}):
+            browser = module.Browser(module.find_browser(), {"localhost"}, [flag.split("=", 1)[1] for flag in self.flags], 30)
+        try:
+            browser.call("Page.navigate", {"url": page.as_uri()})
+            for _ in range(100):
+                if browser.evaluate("location.protocol + document.readyState") == "file:complete":
+                    break
+                browser.pump(0.2)
+            report = browser.evaluate(read_text(PAGE))
+        finally:
+            browser.close()
+        found = [issue["where"] for issue in report["issues"] if issue["check"] == "transition-all"]
+        self.assertEqual(found, ["p#moves"], report["issues"])
+
     def test_a_box_the_plan_says_keeps_the_wheel_is_judged_when_nothing_behind_it_scrolls(self):
         box = "<div id='box' style='height: 200px; overflow: auto; border: 1px solid #888%s'><p>Lines</p><div style='height: 900px'></div></div>"
         scene = {"name": "short page", "expect": [{"contain": "#box"}]}

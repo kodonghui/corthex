@@ -8,6 +8,8 @@ The parts to assemble widgets, dashboards, control boards and ordinary screens f
 2. **A shadcn/ui part** (MIT), copied into the project and dressed in the project's tokens. Keep the license notice with copied code and pin the version ([tools.md](tools.md)).
 3. **Your own part**, only when neither has one. Add it to the design policy's component list with the reason.
 
+For the AI product parts at the end of section 4, which shadcn/ui does not have, [beautifului.dev](https://www.beautifului.dev) (MIT) comes second instead: copy a part's code from its site, keep its license notice with the code, and map its colours, type and motion to the project's tokens ([tools.md](tools.md)).
+
 Use one name for a part in the screen definition, the design policy and the code. With another library, keep the structure below and use its names.
 
 ## 2. States
@@ -57,6 +59,19 @@ Every part that can be pressed keeps the 24 × 24 px target floor and aims at 44
 | Tabs | Switching sections in one place (a segmented control switches views of the same content) | A selected indicator that is not colour alone; arrow keys move between tabs; the labels fit without being cut | Default, hover, pressed, focus, selected, disabled with its reason | 40 px tall `[proposal]` | Tabs, Toggle Group |
 | Filter bar | Narrowing a list | A labelled search field; filter chips or selects; the applied filters in sight, each removable, with "clear all"; the number of results | Default, focus, selected chips, disabled options with their reason; loading results (the old ones stay); no results (an empty state with "clear filters") | Chips 32 px tall `[proposal]` | Input Group, Combobox, Toggle Group, Badge |
 
+### AI product parts
+
+Parts for screens where agents ask, wait and work. The states are the point of these parts: an agent's request that has lapsed or failed must never look like one that still waits. Sizes follow the parts above.
+
+| Part | Use it for | Must have | States that apply | Start from (beautifului.dev) |
+| --- | --- | --- | --- | --- |
+| Approval card | An agent asks a person to allow one action | What will happen and to what, in the largest text on the card; why, one line; what it touches (files, checks, cost); the time left, in tabular figures; "Decline" and "Approve", the accent on "Approve" only. On the screen it is the first thing read, never a narrow side column | Waiting; sending; approved (folds to one quiet line with the time); declined; expired, timed out and failed, each with its own colour, word and shape, a title that no longer asks, and exactly one way on (ask again, resume or retry) | Approval Card, Expired Approval |
+| Agent question | An agent needs an answer to go on | One question at a time; the step and the count ("2 of 3"); the choices; "Skip" and "Continue"; one choice moves on by itself, several wait for "Continue" | Waiting; answered; skipped; the controls' eight states | Agent Ask, Approval Card |
+| Thinking indicator | An agent is working and has nothing to show yet | What it is doing in words ("Reading 6 files"), with the time it has taken; never a spinner alone past 1 s | Working; done (gives way to the result); stopped; failed with the reason; reduced motion (still) | Thinking, Loading State |
+| Streaming text | An answer that arrives as it is written | Text that grows in place without moving what is above it; the reading position kept when the person scrolls away; a way to stop | Streaming; stopped by the person; done; failed with what arrived kept | Streaming Text |
+| Task plan | The steps an agent will take or is taking | Each step as a short line with its own state; the current step marked by more than colour; the count done | Each step: to do, running, done, skipped, failed; the plan: loading, changed (what changed in sight) | Task Plan, Task Rows |
+| Tool chip | One action an agent ran: a search, a file read, a command | The tool and its subject in words; the result in one line; the whole input and output a press away | Running; done; failed; hover, pressed and focus when it opens detail | Tool Chips |
+
 ## 5. Charts and numbers
 
 When a chart skill or the project's chart rules are installed, they decide forms, marks and colours; the rows above only place the parts on a screen.
@@ -77,4 +92,5 @@ Read on 2026-12-19 (UTC).
 | Table row heights | [Carbon data table usage](https://carbondesignsystem.com/components/data-table/usage/): five heights from 24 to 64 px, with 40 px ("md") as the default |
 | Token names and sizes | The Carbon tokens copied into `corthex-screen`'s assets (Apache-2.0), and the CORTHEX layer |
 | Toast lengths and count | [KRDS toast](https://www.krds.go.kr/html/site/component/component_12_05.html): information 2–3 s, caution and warning 3–4 s; [KRDS snackbar](https://www.krds.go.kr/html/site/component/component_12_06.html): one per page, at most one action |
+| AI product parts | [beautifului.dev](https://www.beautifului.dev) (MIT, Copyright (c) 2026 Shane Levine), its Approval Card, Expired Approval, Agent Ask, Thinking, Loading State, Streaming Text, Task Plan, Task Rows and Tool Chips; the states above are written for this skill, not copied. Tried on 2026-12-19: a blind review found an approval card built on its structure, with the reason strip behind the card, uncommon and little machine-made, and marked it down for giving "expired" the colour of "waiting" ([sources.md](sources.md) section 3) |
 | Waiting | [NN/g, progress indicators](https://www.nngroup.com/articles/progress-indicators/): no looped animation under 1 s, a spinner for 2–10 s, a percent-done bar from 10 s. This skill keeps its spinner from 1 s and its 150 ms skeleton delay ([ui-terms.md](ui-terms.md) "Loading without a jump") |

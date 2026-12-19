@@ -30,6 +30,19 @@ Collections of real product screens. The captures belong to each site and to the
 | [jiro.build](https://jiro.build) | Design prompts for AI site builders: landing pages and sections | How a section prompt is put together | "Write our pricing section's prompt anew in the order name, purpose, elements, states" (take the structure, never the sentences) |
 | [footer.design](https://footer.design) | Website footers | The last area of a page; necessary notices and sources | "Footer: three small lines with the data sources, the notices and the team" |
 
+### Principles and copy
+
+Sites that give reasons and wording rather than pictures. Checked on 2026-12-19; all open without an account.
+
+| Site | What it collects | Open it for |
+| --- | --- | --- |
+| [Laws of UX](https://lawsofux.com) | Principles from psychology, such as choice overload, chunking and the aesthetic-usability effect | Naming why a layout works or fails in a review |
+| [Microcopy](https://www.microcopy.me) | Error, notice and empty-state wording from real products | Messages for failures, limits and endings, such as a trial that ends in two days |
+| [Growth.Design](https://growth.design/case-studies) | Case studies of real product flows, drawn as comics | How a flow loses people, before changing one |
+| [Design Good Practices](https://goodpractices.design) | Guides on component design and keeping a design system | Writing parts and their states down |
+| [UX Hints](https://uxhints.com) | Research, usability testing and working material | Planning a usability walk |
+| [Sharpen](https://sharpen.design) | Random design briefs | Practising a direction away from the first answer |
+
 ## 3. Likeness dial
 
 When you get a reference, ask first. Without an answer, 50% `[default]`. "Not too different" starts at 70%.
