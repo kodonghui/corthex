@@ -9,7 +9,7 @@ metadata:
 
 # Screens and UI motion
 
-Turn feeling words, such as "clean" or "make it pop", into the **names and numbers** of parts and motions, build from them, and **measure** before you show anything. The skill works on its own. Inside a CORTHEX project it serves the screen stages (08 screen states, 09 mockup) and the screen implementation and checks of an approved presentation (13).
+Turn feeling words, such as "clean" or "make it pop", into the **names and numbers** of parts and motions, build from them, and **measure** before you show anything. The skill works on its own. Inside a CORTHEX project it serves the screen stages (the screen states of stage `wireframe`, and stage `mockup`) and the screen implementation and checks of an approved presentation (stage `presentation`).
 
 - The project's own design contract comes first: its design tokens (stage `mockup`, by default `design/base.tokens.json` over IBM Carbon's tokens with the CORTHEX layer, from the `corthex-screen` skill), its screen definitions (stage `wireframe`) or an approved `DESIGN.md`. Their values win over the numbers in this skill.
 - `[default]` marks a value this skill chose where sources disagree ([sources.md](references/sources.md)). `[proposal]` marks a rule of thumb with no source behind it; treat it as a starting point. When the person asking sets a value, use theirs.
