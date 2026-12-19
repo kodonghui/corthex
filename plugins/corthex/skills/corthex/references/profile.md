@@ -20,12 +20,34 @@ Claude Code and Codex read the same file. The file never holds secrets.
 | `ask_before` | array of strings | the list in the example | Kinds of actions to ask about first, in addition to anything that cannot be undone. A project's own valid `ask_before` replaces this list for that project |
 | `nexus` | object | unset | Settings of the optional `corthex-nexus` plugin: `url`, the address of your own NEXUS server, and `push`, the projects that may be sent there. With a `url`, NEXUS is the default human view of the projects on it, and the entry skill asks once for each new project whether to put it there. Optional `auth_headers` selects `cf-access` or `nexus-agent`; `CORTHEX_NEXUS_AUTH_HEADERS` overrides it. The service token stays in environment variables |
 | `device_hosts` | object | unset | Hosts for QA's on-demand device pool: optional `android` and `ios` values, each `local` for this machine, a configured SSH alias, or an object with exactly `ssh_alias` and `jump_alias` strings for a target alias configured on a jump host. No other keys. This setting tells the agent where to ask for devices, not permission to use another person's device, a production target or an occupied host |
+| `planning` | object | unset | Optional. `question_led`: `true` makes [question-led planning](starting-conversation.md#question-led-planning) the way of working in the planning stages; `reviewers`: the command-line agents that its perspective check asks; `timeout_seconds`: how long each may take, 300 by default. See Question-led planning below |
 
 Unknown fields are kept and ignored, so a newer version can add fields without breaking an older one.
 
 For mobile QA, put the actual device hosts only in the private profile. For example, `"device_hosts": {"android": "android-qa", "ios": "ios-qa"}` names two illustrative SSH aliases. If the target alias is defined only on an authorized jump host, use a route object, for example `"ios": {"ssh_alias": "ios-qa", "jump_alias": "qa-gateway"}`; neither alias can be `local` in any letter case. A locally resolved alias with `ProxyJump` in SSH configuration can remain a string. An alias must start with an ASCII letter and contain only letters, digits, underscores or hyphens. Dotted hostnames, raw addresses, account names, paths, the reserved loopback name `localhost` and SSH options are not aliases in this field. The local-host sentinel is exactly lowercase `local`; other letter cases are invalid. Use it only in a profile for that execution host. Keep addresses, SSH accounts, jump hosts and key paths in private SSH configuration, never in a product runbook or the public plugin. Before any mobile device launch or remote connection, run `python3 <CORTHEX_SKILL_DIR>/scripts/settings.py check-device-hosts android` (select `ios` or both as required; on Windows use `py -3`). This read-only command checks the complete host map and that the requested platforms are present; it prints only platform names. A nonzero exit blocks startup, even if an external profile edit has been accepted by the guard. A programmatic launcher must use `read_device_hosts(path, platforms)` from that settings module and use the returned validated values, not re-read unchecked JSON. It validates shape, not SSH reachability or authorization. If the field is missing, invalid or a named alias is not configured, ask before choosing a host. No existing guard approval or restore meaning changes. Update it with `settings.py set device_hosts JSON_OBJECT` or set just one platform with `settings.py set device_hosts.android JSON_VALUE` (or `device_hosts.ios`). Setting the object merges its fields, so omitting a platform does not remove it. To remove a retired host use `settings.py --words ... --place ... --time ... unset device_hosts.<platform>` with the user's approval evidence, as below. Use the same guarded removal before replacing a route object with a direct string alias. Do not copy this setting into public records; a command report hides its values.
 
 Aside's agent may sign in to the sites a task needs, and sign up for the accounts it needs, through Aside Vault without asking first, as [computer-and-web.md](computer-and-web.md) says. Add `sign-ins` or `sign-ups` to `ask_before` to be asked first instead.
+
+### Question-led planning
+
+`planning` turns on [question-led planning](starting-conversation.md#question-led-planning) and lists the reviewers of its perspective check: command-line agents that the user installed and signed in to, run by [perspective-check.py](../scripts/perspective-check.py).
+
+```json
+"planning": {
+  "question_led": true,
+  "timeout_seconds": 300,
+  "reviewers": [
+    { "name": "Reviewer A", "command": ["agent-a", "--print", "--no-tools"] },
+    { "name": "Reviewer B", "command": ["agent-b", "run", "--read-only", "--last-message", "{output_file}", "-"] },
+    { "name": "Reviewer C", "command": ["agent-c", "--prompt={prompt}"] }
+  ]
+}
+```
+
+- `command` is the program and its arguments, run without a shell, in a new empty folder that holds only the summary. The program comes from a path given or from an absolute folder on PATH, never from the current folder. The prompt goes to standard input; an argument containing `{prompt}` takes it instead, for a program that reads no standard input, and other local users can then see it in the process list. The answer comes from standard output, or from the file that an argument containing `{output_file}` names.
+- Give each program the options that turn off its tools, hooks and saved sessions where it has them. The script reads no keys and passes the environment on: which account a call uses, and what it costs, follows the program's own sign-in.
+- Reviewers come from the profile, or from a file named with `--reviewers`; a project's settings cannot add one. `--dry-run` checks them and runs nothing.
+- Set the field with `settings.py set planning '<the object as JSON>'`.
 
 ## Example
 
