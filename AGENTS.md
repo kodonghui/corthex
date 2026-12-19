@@ -14,7 +14,7 @@ This repository is a plugin marketplace for Claude Code and Codex. Read [docs/ar
 - Skill text is English. README and docs come in pairs, `<name>.md` and `<name>.ko.md`, and a change to one is made to both.
 - How to address the user, their language and where records go come from the profile. Never write a person's name, title, email or home path into a skill, doc or example.
 - The two manifests of a plugin agree on their shared fields. A version change updates both manifests and every skill's `metadata.version` together.
-- A change to the stage contract updates the stage's reference file, `skills/corthex/references/stage-contract.md` when IDs or slots change, the stage table in `corthex-nexus`'s `hub.py`, and the tests. `tests/test_hub.py` reads the stage skills' output templates, so a template change must stay readable by the hub.
+- A change to the stage contract updates the stage's reference file, `plugins/corthex/skills/corthex/references/stage-contract.md` when IDs or slots change, the stage table in `corthex-nexus`'s `hub.py`, and the tests. `tests/test_hub.py` reads the stage skills' output templates, so a template change must stay readable by the hub.
 - The NEXUS server, browser views, design and stage sources live in `kodonghui/corthex-nexus`; this repository owns the `corthex-nexus` hub plugin and its tests. A PR that changes the hub snapshot format or page template must link a product PR updating `hub-ref.json` to that exact commit and include its compatibility-check results.
 - Never commit secrets. Keys belong in the host's secret store or environment variables.
 
