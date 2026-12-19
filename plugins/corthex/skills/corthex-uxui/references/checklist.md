@@ -120,7 +120,7 @@ python3 scripts/interaction-check.py http://localhost:3000/ --plan plan.json --b
 
 ```text
 Made: [screen name, file or address]
-Personal references: read [titles] · not read [title (reason)] / or: no personal references · DESIGN.md [approved / proposal / none; proposed or revised this time; what tokens, screen definitions or the design policy override in it]
+Personal references: read [titles] · not read [title (reason)] / or: no personal references · DESIGN.md [approved / proposal / unmarked, asked / none; proposed or revised this time; what tokens, screen definitions or the design policy override in it]
 References used: [name, link] · likeness [50]% · what was taken (layout, rhythm, curves)
 Dials: design variance [3] · motion [2] · density [8]
 Look review: detector [name version / not run] · blind comparison [candidates and the pick / one candidate] · findings [principle or tell, place] · fixed [largest finding] · before/after [captures]

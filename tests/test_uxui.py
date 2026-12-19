@@ -1293,7 +1293,7 @@ class DesignReferencesTest(unittest.TestCase):
         self.assertLess(step.index("**Craft principles.**"), step.index("**The project's rules file.**"))
         self.assertLess(step.index("**The project's rules file.**"), step.index("**One line in the report**"))
         build = self.skill[self.skill.index("### 4. Build"):self.skill.index("### 5. Check")]
-        self.assertIn("propose a `DESIGN.md` once the direction is chosen", build)
+        self.assertIn("once the direction is chosen", build)
         self.assertIn("Mark it as a proposal", build)
         self.assertIn("only when they say so", build)
         self.assertIn("procedure for changing approved work", build)
@@ -1318,10 +1318,14 @@ class DesignReferencesTest(unittest.TestCase):
         self.assertIn("A detector that finds nothing does not pass a screen by itself", craft)
         policy = read_text(PLUGINS / "corthex" / "skills" / "corthex-screen" / "references" / "design-policy.md")
         self.assertIn("`DESIGN.md` that `corthex-uxui` proposed before the policy is an input", policy)
-        self.assertIn("One the user approved, or one with no proposal mark, is part of the design contract", step)
-        self.assertIn("(one with no proposal mark counts as approved)", self.skill[:self.skill.index("## When to use")])
+        self.assertIn("One the user approved is part of the design contract", step)
+        # A file with neither mark is asked about once, not taken as approved; confirmed rules hold inside a proposal.
+        self.assertIn("ask the user once whether it holds and record the answer", step)
+        self.assertIn("except the rules in it that the user confirmed", step)
+        self.assertIn("marked as confirmed so it holds even in a proposal", build)
+        self.assertIn("propose a `DESIGN.md` at the repository root", build)
         self.assertIn("IMPECCABLE_OFFLINE=1", self.skill)
-        self.assertIn("DESIGN.md [approved / proposal / none; proposed or revised this time;", read_text(CHECKLIST))
+        self.assertIn("DESIGN.md [approved / proposal / unmarked, asked / none; proposed or revised this time;", read_text(CHECKLIST))
 
     def test_build_uses_parts_and_check_has_a_look_row(self):
         build = self.skill[self.skill.index("### 4. Build"):self.skill.index("### 5. Check")]

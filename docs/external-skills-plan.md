@@ -97,7 +97,7 @@ Under "Where", public corthex is the public plugin of this repository, and the p
 | [NVIDIA/auto-ontology](https://github.com/NVIDIA/auto-ontology) | To the research owner | The owner of the memory and ontology research is studying it and is writing the report. This table does not decide it. | Follows the research | Not applicable (memory research) | Follows the research. | Not checked. | Not checked. | None |  |
 | [cursor/plugins (create-formal-verification-skill)](https://github.com/cursor/plugins) | Decided in the formal verification work | A separate worker opened a draft pull request for formal verification guidance (section 6). The decision is made there; this table records the license only. | Follows the formal verification work | Follows the formal verification work | Follows the formal verification work. | Not checked. | Not checked. | The formal verification PR (separate work) | [개발·QA 단계에 선택적 형식 검증 안내 추가](https://github.com/kodonghui/corthex/pull/242), Trial pull request in a personal private repository, bug issue from that trial |
 
-### 2.7 Added candidates decided by separate studies
+### 2.7 Added candidates decided by separate studies and the 2026-12-19 trial
 
 | Candidate | Decision | Why | Where | Stage | Value | Cost | Risk | Which pull request | PR link |
 |---|---|---|---|---|---|---|---|---|---|
