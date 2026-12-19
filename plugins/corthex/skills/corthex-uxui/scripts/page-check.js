@@ -508,14 +508,21 @@
       if (lay.length) add("warn", "transition-layout", "Animates properties that trigger layout: " + lay.join(", ") + " (use transform and opacity)", el);
       if (Math.max(...own) > 0.5) add("info", "transition-long", "Transition longer than 0.5 s: " + Math.max(...own) + "s", el);
     }
-    // Animations line up with animation-name, as transitions do with their properties. One that repeats forever at the
-    // reset's speed still flickers, so it counts as motion.
+    // Animations line up with animation-name, as transitions do with their properties. One at the reset's speed that keeps
+    // repeating, for more than 0.1 s in all [proposal], flickers: it is motion and is named, with or without a reduced-motion rule.
     const names = s.animationName.split(",").map((x) => x.trim());
     const adur = secs(s.animationDuration), runs = s.animationIterationCount.split(",").map((x) => x.trim());
-    if (names.some((n, i) => {
-      const d = adur[i % adur.length] || 0;
-      return n !== "none" && (d > MOVES || (d > 0 && runs[i % runs.length] === "infinite"));
-    })) moving++;
+    let animated = false;
+    names.forEach((n, i) => {
+      if (n === "none") return;
+      const d = adur[i % adur.length] || 0, r = runs[i % runs.length];
+      if (d > MOVES) animated = true;
+      else if (d > 0 && (r === "infinite" ? Infinity : parseFloat(r) || 0) * d > 0.1) {
+        animated = true;
+        add("warn", "animation-flicker", "Animation " + n + " repeats every " + +(d * 1000).toFixed(3) + " ms, " + r + " times: it flickers (stop it with animation: none under reduced motion)", el);
+      }
+    });
+    if (animated) moving++;
   }
   let reducedRule = false, unreadable = 0;
   const scan = (rules) => {

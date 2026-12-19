@@ -966,13 +966,15 @@ class InteractionCheckTest(unittest.TestCase):
         checks = [issue["check"] for issue in self.page_check(still)["issues"]]
         for check in ("transition-all", "transition-layout", "transition-long", "reduced-motion"):
             self.assertNotIn(check, checks)
-        # An animation that repeats at the reset's speed flickers, so it is motion.
+        # An animation that keeps repeating at the reset's speed flickers. It is named even beside a reduced-motion rule.
         strobe = self.page("motion-strobe.html", """
-            <style>@keyframes blink { to { opacity: 0 } }</style>
+            <style>@keyframes blink { to { opacity: 0 } } @media (prefers-reduced-motion: reduce) { h1 { color: inherit } }</style>
             <main style="padding: 24px"><h1>Motion</h1>
-              <p style="animation-name: blink, blink; animation-duration: 0.01ms; animation-iteration-count: 1, infinite">Blinks</p>
+              <p id="second" style="animation-name: blink, blink; animation-duration: 0.01ms; animation-iteration-count: 1, infinite">Blinks</p>
+              <p id="many" style="animation: blink 1ms 100000">Blinks for 100 s</p>
             </main>""")
-        self.assertIn("reduced-motion", [issue["check"] for issue in self.page_check(strobe)["issues"]])
+        found = [issue["where"] for issue in self.page_check(strobe)["issues"] if issue["check"] == "animation-flicker"]
+        self.assertEqual(found, ["p#second", "p#many"])
 
     def page_check(self, page):
         module = load_script(INTERACTION)
