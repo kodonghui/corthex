@@ -16,8 +16,8 @@
 
 - **포크해서 합치기(b)는 하나도 없어요.** 핵심 플러그인은 스킬 문서와 Python 표준 라이브러리 스크립트만 담기 때문에 Node로 만든 도구를 합칠 수 없어요. 포크는 원본을 계속 따라가야 하는 비용도 만들어요. 후보들에서 필요한 것은 규칙과 절차였고, 그것은 우리 문장으로 다시 쓰면 돼요.
 - **그대로 의존(a):** Hallmark의 검사 도구(고정 커밋, 보조 검사), Stageshow, Astryx와 Montage(제품의 npm 의존), HyperFrames, Remotion(회사 규모 조건), agent-device, mobile-agent-testers, mobile-mcp(측정 뒤), agent-desktop(이미 반영), OpenMontage(따로 설치하는 도구로만). 결정은 (c)이지만 개인 기기에 따로 설치해 쓰는 것은 (a)로 허용한 행이 다섯이에요: grill-me, emilkowalski/skills, Impeccable, diagram-design, Floorplan.
-- **우리 것으로 다시 만들기(c):** grill-me의 질문 방법, emilkowalski/skills의 네 가지, Impeccable의 검사 보고 방식, Taste Skill의 검사 방식과 취향 축, Huashu Design의 자산 규칙, 도식 후보 네 개의 형식과 아이디어, 영상 프롬프트 목록의 장면 패턴, wireflow-review의 아이디어(흐름 그래프 검사, 눌러 걷는 와이어프레임, TC 초안), Floorplan의 아이디어(계약과 코드의 차이 검사, 화면별 의존 보드, 호출자나 테스트가 없는 API 찾기), REA의 아이디어(근거 기록 방식, 출처 확인 절차, 설치·제거 왕복 시험).
-- **넣지 않기(d):** UI UX Pro Max, Open Design, React Bits(하네스에는), html-video, openmotion, phone-harness, mcpfs(보류).
+- **우리 것으로 다시 만들기(c):** grill-me의 질문 방법, emilkowalski/skills의 네 가지, Impeccable의 검사 보고 방식, Taste Skill의 검사 방식과 취향 축, Huashu Design의 자산 규칙, 도식 후보 네 개의 형식과 아이디어, 영상 프롬프트 목록의 장면 패턴, wireflow-review의 아이디어(흐름 그래프 검사, 눌러 걷는 와이어프레임, TC 초안), Floorplan의 아이디어(계약과 코드의 차이 검사, 화면별 의존 보드, 호출자나 테스트가 없는 API 찾기), REA의 아이디어(근거 기록 방식, 출처 확인 절차, 설치·제거 왕복 시험), beautifului.dev의 AI 제품 부품(제품에 복사), Google DESIGN.md의 프로젝트 규칙 파일 형식(CLI 보류).
+- **넣지 않기(d):** UI UX Pro Max, Open Design, React Bits(하네스에는), html-video, openmotion, phone-harness, mcpfs(보류), HotGaze(설치는 당분간 넣지 않고 참고용 목록), 21st.dev(설치는 넣지 않고 찾아보기용 목록).
 - **다른 작업이 정해요:** auto-ontology(연구 담당), create-formal-verification-skill(형식 검증 작업).
 - **라이선스 게이트에 걸린 것:** LICENSE 파일이 어디에도 없는 저장소 둘(excalidraw-diagram-skill, wireflow-review)은 코드와 문장을 복사하지 않아요. AGPL-3.0인 OpenMontage는 코드를 섞지 않아요. React Bits와 Remotion은 상용 조건이 붙어 있어서 3.2절에 원문을 옮겼어요.
 - **설치하거나 실행하기 전에 출처를 확인해요.** REA 평가에서 나온 절차를 게이트의 다섯째 규칙으로 넣었어요(3절). 결정표의 공통 칸으로는 넣지 않았고, 이유와 반론은 3.4절에 있어요.

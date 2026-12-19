@@ -924,7 +924,6 @@ class InteractionCheckTest(unittest.TestCase):
               <p id="plain" style="width: 160px; %s">Plain text that is cut off with nothing that leads to the whole of it</p>
             </main>""" % ("".join("<tr>%s</tr>" % "".join(cell % (row, column) for column in range(4)) for row in range(8)), cut, cut, cut))
         report = self.page_check(page)
-        self.assertFalse(report["changed"])
         found = [issue["where"] for issue in report["issues"] if issue["check"] == "text-ellipsis" and issue["level"] == "error"]
         # Each cell of the table, which only its scroll region's tabindex is around, and the plain paragraph. Not the box
         # that takes the focus itself, and not the list item around its link.
@@ -973,22 +972,23 @@ class InteractionCheckTest(unittest.TestCase):
         self.assertEqual(len(warned), 1)
         self.assertTrue(warned[0].startswith("3 moving elements"), warned)
         # An animation still counts as motion while hidden or paused, since it runs once shown or started. One driven by
-        # scrolling counts whatever its duration, and one whose timeline is "none" does not run; browsers before
-        # scroll-driven animations (Chromium 115) ignore both timelines.
+        # scrolling counts whatever its duration, and one whose timeline is "none" does not run, so the hidden menu and the
+        # two that slide count. Browsers before scroll-driven animations (Chromium 115) ignore both timelines: the menu and
+        # the 300 ms one count.
         later = self.page("motion-later.html", """
             <style>@keyframes slide { from { transform: translateY(8px) } }</style>
             <main style="padding: 24px"><h1>Motion</h1><nav style="display: none; animation: slide 300ms">Menu</nav>
               <p style="animation: slide 1ms linear both; animation-timeline: view()">Slides in as the page scrolls</p>
+              <p style="animation: slide 1ms linear both; animation-timeline: view()">Slides in too</p>
               <p style="animation: slide 300ms; animation-timeline: none">Does not run</p></main>""")
         report = self.page_check(later, 'CSS.supports("animation-timeline: view()")')
         warned = [issue["msg"] for issue in report["issues"] if issue["check"] == "reduced-motion"]
         self.assertEqual(len(warned), 1)
-        if report["probe"]:
-            self.assertTrue(warned[0].startswith("2 moving elements"), warned)
+        self.assertTrue(warned[0].startswith("3 moving elements" if report["probe"] else "2 moving elements"), warned)
 
     def page_check(self, page, probe=None):
-        """page-check's report on a page, with "changed" saying whether the page's markup changed under it; with `probe`,
-        that expression's value on the page goes in as "probe"."""
+        """page-check's report on a page, after checking that the page's markup is as it was before; with `probe`, that
+        expression's value on the page goes in as "probe"."""
         module = load_script(INTERACTION)
         with mock.patch.dict(os.environ, {"HOME": str(self.home), "USERPROFILE": str(self.home)}):
             browser = module.Browser(module.find_browser(), {"localhost"}, [flag.split("=", 1)[1] for flag in self.flags], 30)
@@ -1000,7 +1000,7 @@ class InteractionCheckTest(unittest.TestCase):
                 browser.pump(0.2)
             before = browser.evaluate("document.documentElement.outerHTML")
             report = browser.evaluate(read_text(PAGE))
-            report["changed"] = browser.evaluate("document.documentElement.outerHTML") != before
+            self.assertEqual(browser.evaluate("document.documentElement.outerHTML"), before, "page-check changed the page")
             if probe:
                 report["probe"] = browser.evaluate(probe)
             return report
@@ -1273,6 +1273,13 @@ class DesignReferencesTest(unittest.TestCase):
         self.assertIn("Mark it as a proposal", build)
         self.assertIn("only when they say so", build)
         self.assertIn("procedure for changing approved work", build)
+        # The same four parts make the design contract at the top of the skill and in the rules-file condition, and a
+        # proposal already there is revised rather than duplicated.
+        top = self.skill[:self.skill.index("## When to use")]
+        for part in ("stage `wireframe`", "approved design policy", "an approved `DESIGN.md`"):
+            self.assertIn(part, top)
+            self.assertIn(part, build)
+        self.assertIn("revise it and show it again", build)
         self.assertIn("One the user approved is part of the design contract", step)
         self.assertIn("IMPECCABLE_OFFLINE=1", self.skill)
         self.assertIn("DESIGN.md [read / none / written]", read_text(CHECKLIST))
