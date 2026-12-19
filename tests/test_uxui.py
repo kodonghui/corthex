@@ -1011,9 +1011,15 @@ class InteractionCheckTest(unittest.TestCase):
         note = [issue for issue in issues if issue["check"] == "motion-reduced"][0]
         self.assertEqual(note["level"], "warn", note)
         self.assertIn("10 ms or less", note["msg"])
-        # A reduced-motion rule that shortened nothing to the reset's length leaves only a note.
+        # A reset that sets transitions to "none" stills them as fully, so it is a warning too.
+        gone = self.page("motion-reduced-none.html", """
+            <style>.card { transition: all 300ms } @media (prefers-reduced-motion: reduce) { * { transition: none !important } }</style>
+            <main style="padding: 24px"><h1>Motion</h1><p class="card">Card</p></main>""")
+        note = [issue for issue in self.page_check(gone, reduced=True)["issues"] if issue["check"] == "motion-reduced"]
+        self.assertEqual([issue["level"] for issue in note], ["warn"], note)
+        # A reduced-motion rule that stilled nothing leaves only a note.
         calm = self.page("motion-reduced-calm.html", """
-            <style>.panel { transition: opacity 200ms } @media (prefers-reduced-motion: reduce) { .panel { transition: none } }</style>
+            <style>.panel { transition: opacity 200ms } @media (prefers-reduced-motion: reduce) { .panel { background: #eee } }</style>
             <main style="padding: 24px"><h1>Motion</h1><p class="panel">Panel</p></main>""")
         note = [issue for issue in self.page_check(calm, reduced=True)["issues"] if issue["check"] == "motion-reduced"]
         self.assertEqual([issue["level"] for issue in note], ["info"], note)
@@ -1310,6 +1316,7 @@ class DesignReferencesTest(unittest.TestCase):
         self.assertIn("Mark it as a proposal", build)
         self.assertIn("only when they say so", build)
         self.assertIn("procedure for changing approved work", build)
+        self.assertIn("elsewhere show the old and new values", build)
         # The same four parts make the design contract at the top of the skill and in the rules-file condition, and a
         # proposal already there is revised rather than duplicated.
         top = self.skill[:self.skill.index("## When to use")]

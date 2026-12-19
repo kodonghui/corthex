@@ -496,7 +496,7 @@
   // A duration of 10 ms or less is not motion. The threshold fits the usual reduced-motion resets, 0.01ms and sometimes
   // 0.01s, which set every duration so and leave transition-property at "all"; UI motion people follow takes 100 ms or more.
   const MOVES = 0.01;
-  let moving = 0, short = 0, scanned = 0;
+  let moving = 0, stilled = 0, scanned = 0;
   for (const el of document.body.querySelectorAll("*")) {
     if (++scanned > 5000) break;
     const s = css(el);
@@ -543,8 +543,9 @@
     });
     // An element counts once, whether a transition, an animation or both move it.
     if (slides || plays) moving++;
-    // One with a duration above zero and no longer than the reset's is likely what a reduced-motion rule left.
-    else if ([...dur, ...adur].some((d) => d > 0 && d <= MOVES)) short++;
+    // One with a duration above zero and no longer than the reset's, or with its transitions set to "none", is likely what
+    // a reduced-motion rule left.
+    else if (props.includes("none") || [...dur, ...adur].some((d) => d > 0 && d <= MOVES)) stilled++;
   }
   let reducedRule = false, unreadable = 0;
   const scan = (rules) => {
@@ -557,11 +558,11 @@
   };
   for (const sh of document.styleSheets) { try { scan(sh.cssRules); } catch (e) { unreadable++; } }
   // With reduced motion on, the page's own reduced-motion rules, read or in sheets that cannot be read, may have shortened
-  // its transitions to the 10 ms that does not count, so the motion results above may describe that state. It is a
-  // warning when the page has such rules and elements that such a reset seems to have shortened.
+  // its transitions to the 10 ms that does not count or removed them, so the motion results above may describe that state.
+  // It is a warning when the page has such rules and elements that such a rule seems to have stilled.
   if ((reducedRule || unreadable) && matchMedia("(prefers-reduced-motion: reduce)").matches) {
-    add(reducedRule && short ? "warn" : "info", "motion-reduced", reducedRule
-      ? "Measured with reduced motion on, under the page's reduced-motion rules" + (short ? " (elements with durations of 10 ms or less: " + short + ")" : "") + ": the motion results may show the reduced state; run again with reduced motion off"
+    add(reducedRule && stilled ? "warn" : "info", "motion-reduced", reducedRule
+      ? "Measured with reduced motion on, under the page's reduced-motion rules" + (stilled ? " (elements with transitions set to none or durations of 10 ms or less: " + stilled + ")" : "") + ": the motion results may show the reduced state; run again with reduced motion off"
       : "Measured with reduced motion on, with style sheets that could not be read: if they hold reduced-motion rules, the motion results show the reduced state; run again with reduced motion off", null);
   }
   if (moving && !reducedRule) {
