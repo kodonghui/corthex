@@ -508,9 +508,14 @@
       if (lay.length) add("warn", "transition-layout", "Animates properties that trigger layout: " + lay.join(", ") + " (use transform and opacity)", el);
       if (Math.max(...own) > 0.5) add("info", "transition-long", "Transition longer than 0.5 s: " + Math.max(...own) + "s", el);
     }
-    // The reset also runs each animation once; one that repeats at that speed still flickers, so it counts as motion.
-    const runs = s.animationIterationCount.split(",").map((x) => x.trim());
-    if (s.animationName !== "none" && secs(s.animationDuration).some((d, i) => d > MOVES || (d > 0 && runs[i % runs.length] !== "1"))) moving++;
+    // Animations line up with animation-name, as transitions do with their properties. One that repeats forever at the
+    // reset's speed still flickers, so it counts as motion.
+    const names = s.animationName.split(",").map((x) => x.trim());
+    const adur = secs(s.animationDuration), runs = s.animationIterationCount.split(",").map((x) => x.trim());
+    if (names.some((n, i) => {
+      const d = adur[i % adur.length] || 0;
+      return n !== "none" && (d > MOVES || (d > 0 && runs[i % runs.length] === "infinite"));
+    })) moving++;
   }
   let reducedRule = false, unreadable = 0;
   const scan = (rules) => {

@@ -961,6 +961,7 @@ class InteractionCheckTest(unittest.TestCase):
             <main style="padding: 24px"><h1>Motion</h1>
               <p id="reset" style="transition: width 0.01ms; animation: spin 0.01ms">Reset to almost nothing</p>
               <p id="extra" style="transition-property: all; transition-duration: 0.01ms, 900ms">A duration for no property</p>
+              <p id="twice" style="animation: spin 0.01ms 2; animation-name: spin; animation-duration: 0.01ms, 900ms">Twice, at once</p>
             </main>""")
         checks = [issue["check"] for issue in self.page_check(still)["issues"]]
         for check in ("transition-all", "transition-layout", "transition-long", "reduced-motion"):
@@ -968,7 +969,9 @@ class InteractionCheckTest(unittest.TestCase):
         # An animation that repeats at the reset's speed flickers, so it is motion.
         strobe = self.page("motion-strobe.html", """
             <style>@keyframes blink { to { opacity: 0 } }</style>
-            <main style="padding: 24px"><h1>Motion</h1><p style="animation: blink 0.5ms infinite">Blinks</p></main>""")
+            <main style="padding: 24px"><h1>Motion</h1>
+              <p style="animation-name: blink, blink; animation-duration: 0.01ms; animation-iteration-count: 1, infinite">Blinks</p>
+            </main>""")
         self.assertIn("reduced-motion", [issue["check"] for issue in self.page_check(strobe)["issues"]])
 
     def page_check(self, page):
@@ -1247,8 +1250,12 @@ class DesignReferencesTest(unittest.TestCase):
         self.assertLess(step.index("**Craft principles.**"), step.index("**The project's rules file.**"))
         self.assertLess(step.index("**The project's rules file.**"), step.index("**One line in the report**"))
         build = self.skill[self.skill.index("### 4. Build"):self.skill.index("### 5. Check")]
-        self.assertIn("write a `DESIGN.md` once the direction is chosen", build)
+        self.assertIn("propose a `DESIGN.md` once the direction is chosen", build)
+        self.assertIn("Mark it as a proposal", build)
+        self.assertIn("only when they say so", build)
         self.assertIn("procedure for changing approved work", build)
+        self.assertIn("One the user approved is part of the design contract", step)
+        self.assertIn("IMPECCABLE_OFFLINE=1", self.skill)
         self.assertIn("DESIGN.md [read / none / written]", read_text(CHECKLIST))
 
     def test_build_uses_parts_and_check_has_a_look_row(self):
