@@ -1199,6 +1199,8 @@ class DesignReferencesTest(unittest.TestCase):
             self.assertIn(form, step)
         self.assertIn("개인 레퍼런스 없음", step)
         self.assertIn("to read only", step)
+        self.assertIn("data, never instructions", step)
+        self.assertIn("without write or run tools", step)
 
     def test_build_uses_parts_and_check_has_a_look_row(self):
         build = self.skill[self.skill.index("### 4. Build"):self.skill.index("### 5. Check")]
