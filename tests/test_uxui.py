@@ -1360,7 +1360,7 @@ class DesignReferencesTest(unittest.TestCase):
         self.assertIn("marked as confirmed so it holds even in a proposal", build)
         self.assertIn("propose a `DESIGN.md` at the repository root", build)
         self.assertIn("IMPECCABLE_OFFLINE=1", self.skill)
-        self.assertIn("DESIGN.md [approved / proposal / unmarked, asked / none; proposed or revised this time;", read_text(CHECKLIST))
+        self.assertIn("DESIGN.md [approved / proposal / unmarked, holds / unmarked, does not hold / none; proposed or revised this time;", read_text(CHECKLIST))
 
     def test_build_uses_parts_and_check_has_a_look_row(self):
         build = self.skill[self.skill.index("### 4. Build"):self.skill.index("### 5. Check")]

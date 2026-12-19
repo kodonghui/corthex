@@ -68,7 +68,7 @@ After the screen checks, give `corthex-present` the per-screen review sheet (one
 
 ### page-check.js (in the browser; changes nothing on the page)
 
-- **Console**: paste the file's contents into the developer tools console and press Enter. A summary is printed, and the full result stays in `window.__pageCheckReport`. Change the window width and paste it again.
+- **Console**: if the system prefers reduced motion, first set Rendering → Emulate CSS media feature `prefers-reduced-motion` to `no-preference` in the developer tools. Paste the file's contents into the developer tools console and press Enter. A summary is printed, and the full result stays in `window.__pageCheckReport`. Change the window width and paste it again.
 - **Automation**: pass the file's contents as a string to `evaluate` (Playwright, Puppeteer or a browser tool) and the report object comes back. In Node: `await page.emulateMedia({ reducedMotion: "no-preference" })`, then `await page.evaluate(fs.readFileSync("scripts/page-check.js", "utf8"))`. Turn reduced motion off explicitly: some systems report it on by default (a Windows Server 2025 CI runner did), and then `motion-reduced` warns.
 - **Options**: before running, `window.__pageCheckOptions = { maxIssues: 300, maxChars: 40000 }`. With more text than that, only part is measured and the report says `truncated: true`.
 
@@ -120,7 +120,7 @@ python3 scripts/interaction-check.py http://localhost:3000/ --plan plan.json --b
 
 ```text
 Made: [screen name, file or address]
-Personal references: read [titles] · not read [title (reason)] / or: no personal references · DESIGN.md [approved / proposal / unmarked, asked / none; proposed or revised this time; what tokens, screen definitions or the design policy override in it]
+Personal references: read [titles] · not read [title (reason)] / or: no personal references · DESIGN.md [approved / proposal / unmarked, holds / unmarked, does not hold / none; proposed or revised this time; what tokens, screen definitions or the design policy override in it]
 References used: [name, link] · likeness [50]% · what was taken (layout, rhythm, curves)
 Dials: design variance [3] · motion [2] · density [8]
 Look review: detector [name version / not run] · blind comparison [candidates and the pick / one candidate] · findings [principle or tell, place] · fixed [largest finding] · before/after [captures]
