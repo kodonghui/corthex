@@ -965,7 +965,6 @@ class InteractionCheckTest(unittest.TestCase):
               <p id="after" style="transition: opacity 200ms, all 0.01ms">A later "all" replaces the fade</p>
               <p id="held" style="transition: margin-top 300ms, margin 0s">A later shorthand holds margin-top</p>
               <p id="logical" style="transition: margin-block-start 300ms, margin-block 0s">So does a logical one</p>
-              <p id="idle" style="animation: spin 300ms; animation-timeline: none">A timeline of none does not run</p>
               <p id="twice" style="animation: spin 0.01ms 2; animation-name: spin; animation-duration: 0.01ms, 900ms">Twice, at once</p>
             </main>""")
         checks = [issue["check"] for issue in self.page_check(still)["issues"]]
@@ -983,21 +982,28 @@ class InteractionCheckTest(unittest.TestCase):
               <p id="hidden" style="display: none; animation: blink 0.01ms infinite">Not shown</p>
               <div style="visibility: hidden"><p id="unseen" style="animation: blink 0.01ms infinite">Not seen</p></div>
               <div style="opacity: 0"><p id="clear" style="animation: blink 0.01ms infinite">Not seen either</p></div>
+              <div style="position: relative"><span id="dot" style="position: absolute; animation: blink 0.01ms infinite">•</span></div>
+              <div style="display: contents"><p id="through" style="animation: blink 5ms infinite">Through a box-less parent</p></div>
               <p id="caret" style="animation: caret 0.01ms step-end infinite">A blink that hides itself half the time</p>
             </main>""")
         found = [issue["where"] for issue in self.page_check(strobe)["issues"] if issue["check"] == "animation-flicker"]
-        self.assertEqual(found, ["p#second", "p#many", "p#five", "p#caret"])
-        # An animation still counts as motion while hidden or paused, since it runs once shown or started, and one driven
-        # by scrolling counts whatever its duration.
+        self.assertEqual(found, ["p#second", "p#many", "p#five", "span#dot", "p#through", "p#caret"])
+        # An animation still counts as motion while hidden or paused, since it runs once shown or started. One driven by
+        # scrolling counts whatever its duration, and one whose timeline is "none" does not run; browsers before
+        # scroll-driven animations (Chromium 115) ignore both timelines.
         later = self.page("motion-later.html", """
             <style>@keyframes slide { from { transform: translateY(8px) } }</style>
             <main style="padding: 24px"><h1>Motion</h1><nav style="display: none; animation: slide 300ms">Menu</nav>
-              <p style="animation: slide 1ms linear both; animation-timeline: view()">Slides in as the page scrolls</p></main>""")
-        warned = [issue["msg"] for issue in self.page_check(later)["issues"] if issue["check"] == "reduced-motion"]
+              <p style="animation: slide 1ms linear both; animation-timeline: view()">Slides in as the page scrolls</p>
+              <p style="animation: slide 300ms; animation-timeline: none">Does not run</p></main>""")
+        report = self.page_check(later, 'CSS.supports("animation-timeline: view()")')
+        warned = [issue["msg"] for issue in report["issues"] if issue["check"] == "reduced-motion"]
         self.assertEqual(len(warned), 1)
-        self.assertTrue(warned[0].startswith("2 moving elements"), warned)
+        if report["probe"]:
+            self.assertTrue(warned[0].startswith("2 moving elements"), warned)
 
-    def page_check(self, page):
+    def page_check(self, page, probe=None):
+        """page-check's report on a page; with `probe`, that expression's value on the page goes in as "probe"."""
         module = load_script(INTERACTION)
         with mock.patch.dict(os.environ, {"HOME": str(self.home), "USERPROFILE": str(self.home)}):
             browser = module.Browser(module.find_browser(), {"localhost"}, [flag.split("=", 1)[1] for flag in self.flags], 30)
@@ -1007,7 +1013,10 @@ class InteractionCheckTest(unittest.TestCase):
                 if browser.evaluate("location.protocol + document.readyState") == "file:complete":
                     break
                 browser.pump(0.2)
-            return browser.evaluate(read_text(PAGE))
+            report = browser.evaluate(read_text(PAGE))
+            if probe:
+                report["probe"] = browser.evaluate(probe)
+            return report
         finally:
             browser.close()
 

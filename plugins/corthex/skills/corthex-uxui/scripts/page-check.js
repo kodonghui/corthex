@@ -531,8 +531,12 @@
       else if (d > 0 && (r === "infinite" ? Infinity : parseFloat(r) || 0) * d > 0.1) {
         animated = true;
         const play = s.animationPlayState.split(",").map((x) => x.trim());
-        // The element's own opacity and visibility are left out, since a blink changes exactly those; a hidden parent is not.
-        const seen = (el.checkVisibility ? el.checkVisibility() : el.getClientRects().length > 0) && (!el.parentElement || shown(el.parentElement));
+        // The element's own opacity and visibility are left out, since a blink changes exactly those. What hides it from
+        // outside counts: a parent box, past any with display: contents, that is hidden or transparent, whatever its size.
+        let host = el.parentElement;
+        while (host && css(host).display === "contents") host = host.parentElement;
+        const seen = (el.checkVisibility ? el.checkVisibility() : el.getClientRects().length > 0) &&
+          (!host || !host.checkVisibility || host.checkVisibility({ opacityProperty: true, visibilityProperty: true }));
         if (play[i % play.length] !== "paused" && seen) {
           add("warn", "animation-flicker", "Animation " + n + " repeats every " + +(d * 1000).toFixed(3) + " ms, " + (r === "infinite" ? "without end" : r + " times") + ": it flickers (" + fix + ")", el);
         }
