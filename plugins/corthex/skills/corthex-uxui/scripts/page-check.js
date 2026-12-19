@@ -15,8 +15,8 @@
  *             (text over images, gradients or other boxes is flagged for a check by hand)
  *   Target size: 24×24 px (WCAG 2.5.8, with the spacing, in-sentence link and browser-sized control exceptions)
  *   Basic accessibility: img alt, field labels, html lang
- *   Motion: transition: all, properties that trigger layout, prefers-reduced-motion rules, loops at reset speed that
- *           flicker (durations of 10 ms or less, the usual reduced-motion reset, are not motion)
+ *   Motion: transition: all, properties that trigger layout, prefers-reduced-motion rules (durations of 10 ms or less,
+ *           the usual reduced-motion reset, are not motion)
  */
 (async (opts) => {
   const o = Object.assign({ maxIssues: 300, maxChars: 40000 }, opts || {});
@@ -495,7 +495,6 @@
   // A duration of 10 ms or less is not motion. The threshold fits the usual reduced-motion resets, 0.01ms and sometimes
   // 0.01s, which set every duration so and leave transition-property at "all"; UI motion people follow takes 100 ms or more.
   const MOVES = 0.01;
-  const fix = matchMedia("(prefers-reduced-motion: reduce)").matches ? "stop it with animation: none under reduced motion" : "slow it down or remove it";
   let moving = 0, scanned = 0;
   for (const el of document.body.querySelectorAll("*")) {
     if (++scanned > 5000) break;
@@ -504,6 +503,7 @@
     const props = s.transitionProperty.split(",").map((x) => x.trim());
     // CSS gives each property the duration at its place in the list, repeating the list; extra durations apply to nothing.
     // A later entry for the same property, a later "all" or a later layout shorthand that holds it replaces an earlier one.
+    // Other shorthands (border, background, font and the rest) are not matched, which can only over-count motion.
     const holds = (q, p) => q === p || q === "all" || (/^(margin|padding|inset)(-block|-inline)?$/.test(q) && p.startsWith(q + "-")) ||
       (q === "inset" && /^(top|right|bottom|left)$/.test(p));
     const own = props.map((p, i) => (p === "none" || props.slice(i + 1).some((q) => holds(q, p)) ? 0 : dur[i % dur.length] || 0));
@@ -515,34 +515,17 @@
       if (Math.max(...own) > 0.5) add("info", "transition-long", "Transition longer than 0.5 s: " + Math.max(...own) + "s", el);
     }
     // Animations line up with animation-name, as transitions do with their properties. One driven by scrolling moves
-    // whatever its duration says; one whose timeline is "none" does not run. One at the reset's speed that keeps repeating, for more than
-    // 0.1 s in all [proposal], flickers: it is motion and is named, with or without a reduced-motion rule. Like transitions,
-    // an animation counts while hidden or paused, since it runs once shown or started; only a flicker on screen is named.
-    // Slower loops that flash are for the Flashes check, which records the real screen.
+    // whatever its duration says; one whose timeline is "none" does not run. One at the reset's speed that keeps
+    // repeating, for more than 0.1 s in all [proposal], still moves. Like transitions, an animation counts while hidden or
+    // paused, since it runs once shown or started. Whether a loop flashes is the Flashes check, on a recording.
     const names = s.animationName.split(",").map((x) => x.trim());
     const adur = secs(s.animationDuration), runs = s.animationIterationCount.split(",").map((x) => x.trim());
     const lines = (s.animationTimeline || "auto").split(",").map((x) => x.trim());
-    let animated = false;
-    names.forEach((n, i) => {
-      if (n === "none") return;
+    if (names.some((n, i) => {
       const line = lines[i % lines.length], d = adur[i % adur.length] || 0, r = runs[i % runs.length];
-      if (line === "none") return;
-      if (line !== "auto" || d > MOVES) animated = true;
-      else if (d > 0 && (r === "infinite" ? Infinity : parseFloat(r) || 0) * d > 0.1) {
-        animated = true;
-        const play = s.animationPlayState.split(",").map((x) => x.trim());
-        // The element's own opacity and visibility are left out, since a blink changes exactly those. What hides it from
-        // outside counts: a parent box, past any with display: contents, that is hidden or transparent, whatever its size.
-        let host = el.parentElement;
-        while (host && css(host).display === "contents") host = host.parentElement;
-        const seen = (el.checkVisibility ? el.checkVisibility() : el.getClientRects().length > 0) &&
-          (!host || !host.checkVisibility || host.checkVisibility({ opacityProperty: true, visibilityProperty: true }));
-        if (play[i % play.length] !== "paused" && seen) {
-          add("warn", "animation-flicker", "Animation " + n + " repeats every " + +(d * 1000).toFixed(3) + " ms, " + (r === "infinite" ? "without end" : r + " times") + ": it flickers (" + fix + ")", el);
-        }
-      }
-    });
-    if (animated) moving++;
+      if (n === "none" || line === "none") return false;
+      return line !== "auto" || d > MOVES || (d > 0 && (r === "infinite" ? Infinity : parseFloat(r) || 0) * d > 0.1);
+    })) moving++;
   }
   let reducedRule = false, unreadable = 0;
   const scan = (rules) => {

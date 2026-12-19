@@ -35,7 +35,7 @@ Their principles are not optional: [craft-principles.md](craft-principles.md) re
 | [web-quality-skills](https://github.com/addyosmani/web-quality-skills) | Lighthouse, axe and Core Web Vitals measurement | A lab score on a local server is not field performance or a screen-reader walk |
 | [UI UX Pro Max](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill) | Explore a distinct visual direction when a design is open | Search/recommendation is not verified coverage or user preference |
 | [Open Design](https://github.com/nexu-io/open-design) | Optional design workspace for candidate comparison | Retain project source, review and checkpoint authority; no automatic installation or new service |
-| [HotGaze](https://github.com/suryakosaraju/hotgaze) | An offline estimate of where attention falls on a screenshot, per named region | MIT, Python, alpha. A heuristic that favours large areas: a hint about one region, never a pass or a ranking |
+| [HotGaze](https://github.com/suryakosaraju/hotgaze) | An estimate of where attention falls on a screenshot, per named region; its README says it runs locally | MIT, Python, alpha. A heuristic that favours large areas: a hint about one region, never a pass or a ranking |
 
 Detectors compared on 2026-12-19, on six versions of one dashboard made in six ways ([sources.md](sources.md) section 3):
 
