@@ -58,7 +58,7 @@ If the user asks whether you and they mean the same thing, or the board no longe
 
 ## Checkpoints
 
-At each checkpoint, stop and send a short note. Begin it with what the work drops or changes from earlier approvals, as step 6 of [SKILL.md](../SKILL.md) says, or say there is nothing; then give only these three bundles, linking the frames concerned. Keep the rest on the board and in the document:
+At each checkpoint, stop and send a short note. Begin it with what the work drops or changes from earlier approvals, as step 6 of [SKILL.md](../SKILL.md) says, and ask about each unanswered item as a question of its own, outside the limit of bundle 2; or say there is nothing. Then give only these three bundles, linking the frames concerned. Keep the rest on the board and in the document:
 
 1. Items the AI marked as guesses.
 2. Two or three questions about what the AI is least sure of, each with two choices, a number and a recommended answer. The user can answer by number, such as "1 to 3 as recommended" or "1 and 3 as recommended, 2: B"; a question that the answer does not name stays open. These answers settle board items under this checkpoint procedure; if a question would establish or redefine the product's intended purpose, users or goals, apply the starting conversation reference's Facts and decisions rule before counting an intent decision.
