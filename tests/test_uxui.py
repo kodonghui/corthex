@@ -963,6 +963,8 @@ class InteractionCheckTest(unittest.TestCase):
               <p id="extra" style="transition-property: all; transition-duration: 0.01ms, 900ms">A duration for no property</p>
               <p id="ten" style="transition-duration: 0.01s">The reset written in seconds</p>
               <p id="after" style="transition: opacity 200ms, all 0.01ms">A later "all" replaces the fade</p>
+              <p id="held" style="transition: margin-top 300ms, margin 0s">A later shorthand holds margin-top</p>
+              <p id="idle" style="animation: spin 300ms; animation-timeline: none">A timeline of none does not run</p>
               <p id="twice" style="animation: spin 0.01ms 2; animation-name: spin; animation-duration: 0.01ms, 900ms">Twice, at once</p>
             </main>""")
         checks = [issue["check"] for issue in self.page_check(still)["issues"]]
@@ -977,6 +979,7 @@ class InteractionCheckTest(unittest.TestCase):
               <p id="five" style="animation: blink 5ms infinite">Blinks every 5 ms</p>
               <p id="paused" style="animation: blink 0.01ms infinite paused">Held</p>
               <p id="hidden" style="display: none; animation: blink 0.01ms infinite">Not shown</p>
+              <p id="unseen" style="visibility: hidden; animation: blink 0.01ms infinite">Not seen</p>
             </main>""")
         found = [issue["where"] for issue in self.page_check(strobe)["issues"] if issue["check"] == "animation-flicker"]
         self.assertEqual(found, ["p#second", "p#many", "p#five"])
