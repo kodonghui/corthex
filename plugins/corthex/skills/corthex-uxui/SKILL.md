@@ -84,7 +84,7 @@ Measure on a real render before showing anything. Always measure these where the
 
 - Read rendered copy by hand against the natural-language and content-only rules in Build and the checklist, including each slide or scene.
 - Write "not measured" for what you could not measure, never "passed". If you measured the numbers but did not look at or use the screen, write "measured only".
-- The report gives what you made, the personal references read and not read, the references you used, the defaults you used, the results of the checks as numbers, the look review with its before and after, and what you did not measure. The template is in checklist.md.
+- The report gives what you made, the personal references read and not read, the references you used, the dials, the defaults you used, the results of the checks as numbers, the look review with its before and after, and what you did not measure. The template is in checklist.md.
 
 ## Defaults (chosen where sources disagree)
 

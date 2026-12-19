@@ -1211,6 +1211,8 @@ class DesignReferencesTest(unittest.TestCase):
         self.assertIn("| Look (aesthetics) |", checklist)
         self.assertIn("Personal references: ", checklist)
         self.assertIn("Look review: ", checklist)
+        self.assertIn("Dials: ", checklist)
+        self.assertIn("the dials", self.skill)
 
     def test_craft_principles_are_short_sourced_and_shared_with_design_review(self):
         rows = re.findall(r"^\| (\d+) \| .+ \| (.+) \|$", self.principles, re.M)
