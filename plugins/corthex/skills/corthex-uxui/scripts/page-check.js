@@ -491,8 +491,8 @@
   // ---------- 6. Motion ----------
   const LAYOUT = /^(width|height|top|left|right|bottom|inset|margin|padding|min-|max-)/;
   const secs = (v) => v.split(",").map((x) => (x.trim().endsWith("ms") ? parseFloat(x) / 1000 : parseFloat(x)));
-  // A duration of 10 ms or less ends within one frame at 60 Hz (about 17 ms): not motion. The usual reduced-motion reset
-  // (0.01ms, sometimes 0.01s) sets every duration so and leaves transition-property at "all".
+  // A duration of 10 ms or less is not motion. The threshold fits the usual reduced-motion resets, 0.01ms and sometimes
+  // 0.01s, which set every duration so and leave transition-property at "all"; UI motion people follow takes 100 ms or more.
   const MOVES = 0.01;
   let moving = 0, scanned = 0;
   for (const el of document.body.querySelectorAll("*")) {
@@ -516,13 +516,18 @@
     const play = s.animationPlayState.split(",").map((x) => x.trim());
     const rendered = el.checkVisibility ? el.checkVisibility() : el.getClientRects().length > 0;
     let animated = false;
+    // Like transitions, an animation counts as motion while hidden or paused, since it runs once shown or started; only a
+    // flicker on screen now is named.
+    const fix = matchMedia("(prefers-reduced-motion: reduce)").matches ? "stop it with animation: none under reduced motion" : "slow it down or remove it";
     names.forEach((n, i) => {
-      if (n === "none" || !rendered || play[i % play.length] === "paused") return;
+      if (n === "none") return;
       const d = adur[i % adur.length] || 0, r = runs[i % runs.length];
       if (d > MOVES) animated = true;
       else if (d > 0 && (r === "infinite" ? Infinity : parseFloat(r) || 0) * d > 0.1) {
         animated = true;
-        add("warn", "animation-flicker", "Animation " + n + " repeats every " + +(d * 1000).toFixed(3) + " ms, " + r + " times: it flickers (stop it with animation: none under reduced motion)", el);
+        if (rendered && play[i % play.length] !== "paused") {
+          add("warn", "animation-flicker", "Animation " + n + " repeats every " + +(d * 1000).toFixed(3) + " ms, " + r + " times: it flickers (" + fix + ")", el);
+        }
       }
     });
     if (animated) moving++;

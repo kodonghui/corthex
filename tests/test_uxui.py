@@ -979,6 +979,11 @@ class InteractionCheckTest(unittest.TestCase):
             </main>""")
         found = [issue["where"] for issue in self.page_check(strobe)["issues"] if issue["check"] == "animation-flicker"]
         self.assertEqual(found, ["p#second", "p#many", "p#five"])
+        # An animation still counts as motion while hidden or paused, since it runs once shown or started.
+        later = self.page("motion-later.html", """
+            <style>@keyframes slide { from { transform: translateY(8px) } }</style>
+            <main style="padding: 24px"><h1>Motion</h1><nav style="display: none; animation: slide 300ms">Menu</nav></main>""")
+        self.assertIn("reduced-motion", [issue["check"] for issue in self.page_check(later)["issues"]])
 
     def page_check(self, page):
         module = load_script(INTERACTION)
