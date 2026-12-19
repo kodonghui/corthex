@@ -42,6 +42,9 @@ KO_VALUE = (r'''"(?:[\t !#-\[\]-~]|\\[\t -~]){1,512}"?|'''
 KO_SECRET_VALUE = (r'''"(?=[ !#-~]{8}|(?:[\t !#-\[\]-~]|\\[\t -~]){8})(?=(?:[\t !#-\[\]-~]|\\[\t -~]){0,512}\\?[A-Za-z])(?:[\t !#-\[\]-~]|\\[\t -~]){1,512}"?|'''
                    r"""'(?=[ -&(-~]{8}|(?:[\t -&(-\[\]-~]|\\[\t -~]){8})(?=(?:[\t -&(-\[\]-~]|\\[\t -~]){0,512}\\?[A-Za-z])(?:[\t -&(-\[\]-~]|\\[\t -~]){1,512}'?|"""
                    r'''(?=[!#-&(-+\--:<-~]{0,512}[A-Za-z])[!#-&(-+\--:<-~]{8,512}''')
+# The ASCII names of assigned secrets, each with up to 40 more of a name's characters.
+PASSWORD_NAME = "(?:password|passwd|secret)[A-Za-z0-9_.-]{0,40}"
+TOKEN_NAME = "(?:token|api[_-]?key|access[_-]?key)[A-Za-z0-9_.-]{0,40}"
 # A JWT's payload and signature, after its header; `_jwts` uses them without the pattern's start check.
 JWT_REST = r"\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}"
 PATTERNS = (
@@ -64,8 +67,8 @@ PATTERNS = (
     ("url-credentials", r"(?<=://)[^/\s:@]{1,256}:[^/\s@]{1,256}(?=@)"),
     ("authorization", r"(?i)((?:proxy-)?authorization[ \t]*:[ \t]*)[^\r\n]+"),
     ("bearer-token", r"([Bb]earer[ \t]+)[A-Za-z0-9._~+/-]{16,}=*"),
-    ("assigned-secret", r'''(?i)((?:password|passwd|secret)[A-Za-z0-9_.-]{0,40}["']?[ \t]*[:=][ \t]*)(?:''' + VALUE + ")"),
-    ("assigned-secret", r'''(?i)((?:token|api[_-]?key|access[_-]?key)[A-Za-z0-9_.-]{0,40}["']?[ \t]*[:=][ \t]*)(?:''' + SECRET_VALUE + ")"),
+    ("assigned-secret", "(?i)(" + PASSWORD_NAME + r'''["']?[ \t]*[:=][ \t]*)(?:''' + VALUE + ")"),
+    ("assigned-secret", "(?i)(" + TOKEN_NAME + r'''["']?[ \t]*[:=][ \t]*)(?:''' + SECRET_VALUE + ")"),
     ("assigned-secret", "(" + KO_PASSWORD + KO_SEPARATOR + ")(?:" + KO_VALUE + ")"),
     ("assigned-secret", "(" + KO_KEY + KO_SEPARATOR + ")(?:" + KO_SECRET_VALUE + ")"),
     # Stage 06 prints these patterns, so no character class comes right before
@@ -92,6 +95,14 @@ JOINED = FORMATS | {"bearer-token", "authorization"}
 # credentials are hidden too, as url-credentials' mark hid them when it ran before the header (`_once`).
 ONCE = frozenset({"authorization"})
 CREDENTIALS = next(pattern for kind, pattern in COMPILED if kind == "url-credentials")
+# The assignments by an ASCII name, `password` to `access_key`, whose letters token characters can take: a
+# format, a JWT or a bearer token written right before the name takes them, and the assignment's value
+# would then stay. So one whose name a joined match takes in part is found with them (`_once`).
+NAMED = tuple(pattern for kind, pattern in COMPILED if kind == "assigned-secret" and pattern.pattern.isascii())
+# Where one of them may start, with the group of its pattern: its name, then a quote, white space, `:` or
+# `=`, within 51 characters. A name's characters end at the first that NOT_NAME finds.
+NAME = re.compile("(?i)(?=(?:(" + PASSWORD_NAME + ")|(" + TOKEN_NAME + "))[\"' \t:=])")
+NOT_NAME = re.compile("(?i)[^A-Za-z0-9_.-]")
 # Longer than every format's fixed beginning, the Slack webhook's address of 33 characters being the
 # longest, and than every key of fixed length, Google's 39 characters being the longest.
 REACH = 64
@@ -430,23 +441,55 @@ def _credentials(text, runs, kinds):
 
 
 def _once(text, hidden, found, patterns, kinds):
-    """The matches of the patterns in ONCE, as found items, in step 1's text with `hidden` hidden.
+    """The matches of the patterns in ONCE and of the assignments in NAMED, as found items, in step 1's text
+    with `hidden` hidden.
 
-    When the patterns ran one by one, url-credentials ran before `authorization`,
-    and its mark hid a header inside an address's user name and password. So where
-    a header is found and the text holds `://`, url-credentials is looked for with
-    the marks of the items found so far in their places (`_credentials`), and the
-    header again with its matches hidden too. More hidden characters can only take
-    headers away, so a text without one is searched once.
+    When the patterns ran one by one, url-credentials ran before `authorization` and
+    the assignments, and its mark hid a header or a name inside an address's user
+    name and password. So where the text holds `://` and a header or an item is
+    found, url-credentials is looked for first, with the marks of the items in their
+    places (`_credentials`), and its matches are hidden too.
+
+    An assignment counts only where a run of the items covers part of its name,
+    which the run's mark would take; its value is the item, named last. A name and
+    its characters are at most 50 long, so such a name starts inside the run or less
+    than 50 characters before it, and at most 50 characters before the first
+    character from the run's start on that no name holds (NOT_NAME). Only there is
+    one looked for (NAME), each pattern going on from the end of its last match
+    there, as its search through the text would. The other assignments are found
+    after the joined search, with the other patterns.
     """
     once = [(rank, pattern) for rank, (kind, pattern) in enumerate(patterns, 4) if kind in ONCE]
+    runs = _runs(found)
+    if "://" in text and (runs or any(pattern.search(text) for _, pattern in once)):
+        hidden = sorted(hidden + _credentials(text, runs, kinds))
+    hidden_text = _hide(text, hidden) if hidden else text
+    matches = [(start, end, start - end, rank) for rank, pattern in once for start, end in _every(pattern, hidden_text)]
+    starts, named, places, stop, covered = [run[0] for run in runs], len(kinds) - 1, [], 0, [0] * len(NAMED)
+    for start, end, _, _ in runs:
+        if stop < start:  # the first character from the run's start on that no name holds
+            other = NOT_NAME.search(hidden_text, start)
+            stop = other.start() if other else len(hidden_text)
+        low = max(start - 49, stop - 50)
+        if low < end and places and low <= places[-1][1] + 51:  # the last place's search reads that far anyway
+            places[-1][1] = end
+        elif low < end:
+            places.append([low, end])
 
-    def search(spans):
-        hidden_text = _hide(text, spans) if spans else text
-        return [(start, end, start - end, rank) for rank, pattern in once for start, end in _every(pattern, hidden_text)]
-    matches = search(hidden) if once else []
-    if matches and "://" in text:
-        matches = search(sorted(hidden + _credentials(text, _runs(found), kinds)))
+    def taken(start, end):
+        """Whether a run covers a character from `start` to `end`."""
+        index = bisect.bisect_right(starts, start) - 1
+        return index >= 0 and runs[index][1] > start or index + 1 < len(runs) and starts[index + 1] < end
+    for low, high in places:
+        for name in NAME.finditer(hidden_text, low, high + 51):
+            place, index = name.start(), name.lastindex - 1
+            if place >= high:
+                break
+            match = NAMED[index].match(hidden_text, place) if place >= covered[index] else None
+            if match:
+                covered[index] = match.end()
+                if taken(place, match.end(1)):
+                    matches.append((match.end(1), match.end(), match.end(1) - match.end(), named))
     return matches
 
 
@@ -461,15 +504,17 @@ def _join(text, values, patterns, boundary):
     `_every` gives, in the same text, and those that overlap become one mark over
     the characters they cover, named for the longest of them, or for the first
     among equally long ones: the memory keys, the other values, the private spans,
-    the key blocks, then the patterns in order. A JWT right after a span, a value
-    or a match, where a mark will stand, is looked for in the same text (`_jwts`).
-    A mark can still let another match start, so the patterns are searched again
-    until none is found; the values, the spans, the blocks and the patterns in
-    ONCE are looked for once, in step 1's text, the last with the others and the
-    URL credentials hidden (`_once`), after the JWTs: a match of theirs ends at a
-    line's end or the text's, where no JWT starts.
+    the key blocks, then the patterns in order, the assignments last. A JWT right
+    after a span, a value or a match, where a mark will stand, is looked for in the
+    same text (`_jwts`). A mark can still let another match start, so the patterns
+    are searched again until none is found; the values, the spans, the blocks, the
+    patterns in ONCE and the assignments whose names a match takes are looked for
+    once, in step 1's text, the last two with the others and the URL credentials
+    hidden (`_once`), after the JWTs: a header's value ends at a line's end or the
+    text's, where no JWT starts, and `assigned-secret` came after `jwt`.
     """
-    kinds = ("memory-key", "environment", "private", "private-key") + tuple(kind for kind, _ in patterns)
+    kinds = (("memory-key", "environment", "private", "private-key") + tuple(kind for kind, _ in patterns) +
+             ("assigned-secret",))
     jwt = kinds.index("jwt") if "jwt" in kinds else None
     first = True
     while True:
