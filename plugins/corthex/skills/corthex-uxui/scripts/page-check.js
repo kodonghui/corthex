@@ -550,10 +550,10 @@
   };
   for (const sh of document.styleSheets) { try { scan(sh.cssRules); } catch (e) { unreadable++; } }
   // With reduced motion on, the page's own reduced-motion rules, read or in sheets that cannot be read, may have shortened
-  // its transitions to the 10 ms that does not count; with a rule found, every motion result above describes that state.
+  // its transitions to the 10 ms that does not count, so the motion results above may describe that state.
   if ((reducedRule || unreadable) && matchMedia("(prefers-reduced-motion: reduce)").matches) {
     add(reducedRule ? "warn" : "info", "motion-reduced", reducedRule
-      ? "Measured with reduced motion on, under the page's reduced-motion rules: every motion result shows the reduced state; run again with reduced motion off"
+      ? "Measured with reduced motion on, under the page's reduced-motion rules: the motion results may show the reduced state; run again with reduced motion off"
       : "Measured with reduced motion on, with style sheets that could not be read: if they hold reduced-motion rules, the motion results show the reduced state; run again with reduced motion off", null);
   }
   if (moving && !reducedRule) {
@@ -565,7 +565,7 @@
   if (underOpacity) add("info", "contrast-opacity", "Contrast of " + underOpacity + " texts under opacity worked out from their ancestors only (anything else showing through is not counted)", null);
   const report = {
     tool: "corthex-uxui page-check",
-    version: "1.0",
+    version: "1.1",
     url: location.href,
     viewport: { width: innerWidth, height: innerHeight, dpr: devicePixelRatio },
     env: { reducedMotion: matchMedia("(prefers-reduced-motion: reduce)").matches, dark: matchMedia("(prefers-color-scheme: dark)").matches },
@@ -581,6 +581,7 @@
       "3:1 contrast of control borders and state indicators (WCAG 1.4.11)",
       "The order and names a screen reader reads",
       "The real screen with reduced motion turned on",
+      "Motion on ::before and ::after (page-check reads elements only)",
       "Content inside Shadow DOM and iframes",
       "Text inside an SVG, such as a diagram's boxes (only text cut with an ellipsis is found there)",
       "What the page does when it is used: scrolling, panels, zooming and dragging (interaction-check.py)",

@@ -1318,7 +1318,8 @@ class DesignReferencesTest(unittest.TestCase):
         self.assertIn("A detector that finds nothing does not pass a screen by itself", craft)
         policy = read_text(PLUGINS / "corthex" / "skills" / "corthex-screen" / "references" / "design-policy.md")
         self.assertIn("`DESIGN.md` that `corthex-uxui` proposed before the policy is an input", policy)
-        self.assertIn("One the user approved is part of the design contract", step)
+        self.assertIn("One the user approved, or one with no proposal mark, is part of the design contract", step)
+        self.assertIn("(one with no proposal mark counts as approved)", self.skill[:self.skill.index("## When to use")])
         self.assertIn("IMPECCABLE_OFFLINE=1", self.skill)
         self.assertIn("DESIGN.md [approved / proposal / none; proposed or revised this time;", read_text(CHECKLIST))
 
