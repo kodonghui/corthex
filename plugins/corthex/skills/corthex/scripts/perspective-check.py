@@ -52,6 +52,7 @@ ERROR_TAIL = 600
 RUNNING = set()
 FOLDERS = set()
 STOPPING = []
+RESULTS = []
 # Starting a reviewer and stopping them all take this lock, so none can start after the stop.
 RUNNING_LOCK = threading.RLock()
 
@@ -216,6 +217,11 @@ def stop_all(signum, frame):
         stop(process)
     for folder in folders:
         shutil.rmtree(folder, ignore_errors=True)
+    for folder in RESULTS:
+        try:
+            os.rmdir(folder)  # Only while it is still empty.
+        except OSError:
+            pass
     sys.stderr.write("perspective-check: stopped; the reviewers it started were stopped too and nothing was saved\n")
     os._exit(128 + signum)
 
@@ -416,11 +422,14 @@ def main(argv=None):
             emit("%s: %s\n" % (item["name"], program or "not found: %s" % item["command"][0]))
         emit("Prompt: %d characters; time limit %g s for each reviewer. Nothing was run.\n" % (len(prompt), timeout))
         return 0
+    made = not (args.out and os.path.isdir(os.path.expanduser(args.out)))
     try:
         folder = output_folder(args.out)
     except (OSError, UsageError) as error:
         sys.stderr.write("perspective-check: %s\n" % error)
         return 2
+    if made:
+        RESULTS.append(folder)  # A folder the check made is removed again if it is stopped.
     for name in ("SIGINT", "SIGTERM", "SIGHUP", "SIGBREAK"):
         number = getattr(signal, name, None)
         # A signal already ignored, as under nohup, stays ignored.

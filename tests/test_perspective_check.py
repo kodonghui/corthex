@@ -198,7 +198,7 @@ class PerspectiveCheckTest(unittest.TestCase):
         _, err = check.communicate(timeout=30)
         self.assertEqual(check.returncode, 128 + signal.SIGTERM)
         self.assertIn("stopped", err.decode("utf-8"))
-        self.assertFalse((self.folder / "out" / "perspective-check.json").exists())
+        self.assertFalse((self.folder / "out").exists())
         with self.assertRaises(OSError):
             os.kill(reviewer, 0)
         # The summary and the prompt are not left behind.
