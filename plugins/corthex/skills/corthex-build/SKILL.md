@@ -4,7 +4,7 @@ description: CORTHEX WBS, development and QA. Use when breaking the spec into ta
 license: Apache-2.0
 metadata:
   author: kodonghui
-  version: "0.35.1"
+  version: "0.36.0"
 ---
 
 # Building and testing

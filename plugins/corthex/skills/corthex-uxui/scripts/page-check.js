@@ -6,7 +6,7 @@
  *      call of an automation tool (Playwright, Puppeteer, a browser tool).
  *      Resize the window for each width (such as 320, 390, 768 and 1440) and run it again.
  * Result: returns a report object and prints a summary to the console. pass is true when there are no errors.
- * Options: before running, set window.__pageCheckOptions = { maxIssues: 300, maxChars: 40000 }.
+ * Options: before running, set window.__pageCheckOptions = { maxIssues: 300, maxChars: 40000 } (findings about the whole page are kept beyond maxIssues).
  *
  * What it measures
  *   Korean line breaks: missing keep-all or break-all, words split at a line end, orphans
@@ -15,7 +15,9 @@
  *             (text over images, gradients or other boxes is flagged for a check by hand)
  *   Target size: 24×24 px (WCAG 2.5.8, with the spacing, in-sentence link and browser-sized control exceptions)
  *   Basic accessibility: img alt, field labels, html lang
- *   Motion: transition: all, properties that trigger layout, prefers-reduced-motion rules
+ *   Motion: transition: all, properties that trigger layout, prefers-reduced-motion rules (durations of 10 ms or less,
+ *           the usual reduced-motion reset, are not motion, except an animation driven by scrolling or one that keeps
+ *           repeating for more than 0.1 s in all)
  */
 (async (opts) => {
   const o = Object.assign({ maxIssues: 300, maxChars: 40000 }, opts || {});
@@ -32,10 +34,12 @@
   const issues = [];
   const counts = { error: 0, warn: 0, info: 0 };
   const byCheck = {};
+  // A finding about the whole page is kept past maxIssues: there are a handful, and one of them says the motion results
+  // describe the reduced state.
   const add = (level, check, msg, el, extra) => {
     counts[level]++;
     byCheck[check] = (byCheck[check] || 0) + 1;
-    if (issues.length < o.maxIssues) {
+    if (issues.length < o.maxIssues || !el) {
       issues.push(Object.assign({ level, check, msg, where: el ? where(el) : "", text: el ? snippet(el.textContent) : "" }, extra || {}));
     }
   };
@@ -491,31 +495,79 @@
   // ---------- 6. Motion ----------
   const LAYOUT = /^(width|height|top|left|right|bottom|inset|margin|padding|min-|max-)/;
   const secs = (v) => v.split(",").map((x) => (x.trim().endsWith("ms") ? parseFloat(x) / 1000 : parseFloat(x)));
+  // A duration of 10 ms or less is not motion. The threshold fits the usual reduced-motion resets, 0.01ms and sometimes
+  // 0.01s, which set every duration so and leave transition-property at "all"; UI motion people follow takes 100 ms or more.
+  const MOVES = 0.01;
   let moving = 0, scanned = 0;
   for (const el of document.body.querySelectorAll("*")) {
     if (++scanned > 5000) break;
     const s = css(el);
     const dur = secs(s.transitionDuration);
     const props = s.transitionProperty.split(",").map((x) => x.trim());
-    if (dur.some((d) => d > 0)) {
-      moving++;
-      if (props.includes("all")) add("warn", "transition-all", "transition: all (name only the properties that move)", el);
-      const lay = props.filter((p, i) => LAYOUT.test(p) && (dur[i % dur.length] || 0) > 0);
+    // CSS gives each property the duration at its place in the list, repeating the list; extra durations apply to nothing.
+    // A later entry for the same property, a later "all" or a later layout shorthand that holds it replaces an earlier one.
+    // Other shorthands (border, background, font and the rest) are not matched, which can only over-count motion.
+    // A physical shorthand holds only its physical sides and a logical one only its start and end; a logical property
+    // under a physical shorthand, or a physical one under a logical shorthand, is not matched, which can only over-count
+    // as well.
+    const holds = (q, p) => q === p || q === "all" ||
+      (/^(margin|padding)$/.test(q) && /^(margin|padding)-(top|right|bottom|left)$/.test(p) && p.startsWith(q + "-")) ||
+      (/^(margin|padding|inset)-(block|inline)$/.test(q) && (p === q + "-start" || p === q + "-end")) ||
+      (q === "inset" && /^(top|right|bottom|left)$/.test(p));
+    const own = props.map((p, i) => (p === "none" || props.slice(i + 1).some((q) => holds(q, p)) ? 0 : dur[i % dur.length] || 0));
+    // A property that a later entry holds moves for as long as the last such entry gives it, so a layout property under a
+    // later "all" still triggers layout. One that a later layout entry holds is named by that entry alone.
+    const holder = (i) => { for (let j = props.length - 1; j > i; j--) if (holds(props[j], props[i])) return j; return -1; };
+    const slides = own.some((d) => d > MOVES);
+    if (slides) {
+      if (props.some((p, i) => p === "all" && own[i] > MOVES)) add("warn", "transition-all", "transition: all (name only the properties that move)", el);
+      const lay = [...new Set(props.filter((p, i) => {
+        if (!LAYOUT.test(p) || props.some((q, j) => j > i && LAYOUT.test(q) && holds(q, p))) return false;
+        const j = holder(i);
+        return (j < 0 ? own[i] : own[j]) > MOVES;
+      }))];
       if (lay.length) add("warn", "transition-layout", "Animates properties that trigger layout: " + lay.join(", ") + " (use transform and opacity)", el);
-      if (Math.max(...dur) > 0.5) add("info", "transition-long", "Transition longer than 0.5 s: " + Math.max(...dur) + "s", el);
+      if (Math.max(...own) > 0.5) add("info", "transition-long", "Transition longer than 0.5 s: " + Math.max(...own) + "s", el);
     }
-    if (s.animationName !== "none" && secs(s.animationDuration).some((d) => d > 0)) moving++;
+    // Animations line up with animation-name, as transitions do with their properties. One driven by scrolling moves
+    // whatever its duration says; one whose timeline is "none" does not run. One at the reset's speed that keeps
+    // repeating, for more than 0.1 s in all [proposal], still moves. A named timeline counts whether or not an element
+    // defines it, which can only over-count. Like transitions, an animation counts while hidden or
+    // paused, since it runs once shown or started. Whether a loop flashes is the Flashes check, on a recording.
+    const names = s.animationName.split(",").map((x) => x.trim());
+    const adur = secs(s.animationDuration), runs = s.animationIterationCount.split(",").map((x) => x.trim());
+    const lines = (s.animationTimeline || "auto").split(",").map((x) => x.trim());
+    const plays = names.some((n, i) => {
+      const line = lines[i % lines.length], d = adur[i % adur.length] || 0, r = runs[i % runs.length];
+      const times = r === "infinite" ? Infinity : parseFloat(r) || 0;
+      if (n === "none" || line === "none" || times === 0) return false;
+      return line !== "auto" || d > MOVES || (d > 0 && times * d > 0.1);
+    });
+    // An element counts once, whether a transition, an animation or both move it.
+    if (slides || plays) moving++;
   }
   let reducedRule = false, unreadable = 0;
+  const reduces = (media) => /prefers-reduced-motion/.test((media && media.mediaText) || "");
   const scan = (rules) => {
     for (const r of rules) {
-      const cond = r.conditionText || (r.media && r.media.mediaText) || "";
-      if (/prefers-reduced-motion/.test(cond)) { reducedRule = true; return; }
+      if (/prefers-reduced-motion/.test(r.conditionText || "") || reduces(r.media)) { reducedRule = true; return; }
       if (r.styleSheet) { try { scan(r.styleSheet.cssRules); } catch (e) { unreadable++; } }
       if (r.cssRules) scan(r.cssRules);
     }
   };
-  for (const sh of document.styleSheets) { try { scan(sh.cssRules); } catch (e) { unreadable++; } }
+  // A linked sheet's own media counts as a rule, whether or not the sheet can be read.
+  for (const sh of document.styleSheets) {
+    if (reduces(sh.media)) { reducedRule = true; continue; }
+    try { scan(sh.cssRules); } catch (e) { unreadable++; }
+  }
+  // The motion checks above are meant for a run with reduced motion off. With it on, the page's reduced-motion rules, in
+  // whatever form (a media block, an import, a linked sheet, a token they change, a sheet that cannot be read), or its
+  // scripts may have shortened or removed its motion, which page-check cannot always see; so any such run is a warning.
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    add("warn", "motion-reduced", "Measured with reduced motion on" +
+      (reducedRule ? ", under the page's reduced-motion rules" : unreadable ? ", with " + unreadable + " style sheets that could not be read" : "") +
+      ": the motion results may show the reduced state; run again with reduced motion off", null);
+  }
   if (moving && !reducedRule) {
     add(unreadable ? "info" : "warn", "reduced-motion",
       moving + " moving elements and no prefers-reduced-motion rule found" + (unreadable ? " (" + unreadable + " external style sheets could not be read)" : " (ignore this if script handles it)"), null);
@@ -525,7 +577,7 @@
   if (underOpacity) add("info", "contrast-opacity", "Contrast of " + underOpacity + " texts under opacity worked out from their ancestors only (anything else showing through is not counted)", null);
   const report = {
     tool: "corthex-uxui page-check",
-    version: "1.0",
+    version: "1.1",
     url: location.href,
     viewport: { width: innerWidth, height: innerHeight, dpr: devicePixelRatio },
     env: { reducedMotion: matchMedia("(prefers-reduced-motion: reduce)").matches, dark: matchMedia("(prefers-color-scheme: dark)").matches },
@@ -541,6 +593,7 @@
       "3:1 contrast of control borders and state indicators (WCAG 1.4.11)",
       "The order and names a screen reader reads",
       "The real screen with reduced motion turned on",
+      "Motion on ::before and ::after (page-check reads elements only)",
       "Content inside Shadow DOM and iframes",
       "Text inside an SVG, such as a diagram's boxes (only text cut with an ellipsis is found there)",
       "What the page does when it is used: scrolling, panels, zooming and dragging (interaction-check.py)",

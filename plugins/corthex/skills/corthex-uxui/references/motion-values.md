@@ -1,6 +1,6 @@
 # Motion values
 
-These lengths and curves are for UI, such as buttons, menus and modals. When the product has a design contract (tokens or a `DESIGN.md`), its values come first. `[default]` marks a value this skill chose where sources disagree (the table of choices in [sources.md](sources.md)).
+These lengths and curves are for UI, such as buttons, menus and modals. When the product has a design contract (any of the four parts listed at the top of [the skill](../SKILL.md): stage `mockup` tokens, stage `wireframe` screen definitions, an approved design policy or an approved `DESIGN.md`), its values come first. `[default]` marks a value this skill chose where sources disagree (the table of choices in [sources.md](sources.md)).
 
 ## 1. Decide whether it moves at all (UI)
 

@@ -29,10 +29,10 @@ Measure each width on its own: the widths the project supports come first; other
 | Forms | Every field has a label; errors say in text what is wrong and how to fix it (3.3.1, 3.3.3); a placeholder is not a label | page-check: `label`; the wording by hand |
 | Content on hover or focus | It can be dismissed, stays while the pointer moves onto it, and does not vanish by itself (1.4.13) | By hand |
 | Text spacing | No clipping or overlap at line height 1.5, 2em after paragraphs, letter spacing 0.12em and word spacing 0.16em (1.4.12) | Add the snippet below and run page-check again |
-| Motion | Only `transform` and `opacity` move; no `transition: all`; reduced motion drops changes of position and size; anything that moves on its own for more than 5 s can be paused (2.2.2) | page-check: `transition-all`, `transition-layout`, `reduced-motion`; then by hand with reduced motion on |
+| Motion | Only `transform` and `opacity` move; no `transition: all`; reduced motion drops changes of position and size; anything that moves on its own for more than 5 s can be paused (2.2.2) | page-check with reduced motion off: `transition-all`, `transition-layout`, `reduced-motion` (`motion-reduced` says it ran with reduced motion on); then by hand with reduced motion on |
 | Flashes | No more than three a second | Record the actual screen and use the read-only media check in `corthex-video`, or a flash analysis tool |
 | Basic accessibility | Meaningful images have alt text, decorative ones `alt=""`; `html` has `lang` | page-check: `img-alt`, `lang` |
-| Look (aesthetics) | Findings written against [craft-principles.md](craft-principles.md) (principles and AI-tell list); when there are findings, the largest fixed at least once, captured again and compared before and after; with none, the captures looked at listed; detector name and version, or "detector not run" | By eye on captures of the real render at the narrowest and widest width; an installed and approved detector only |
+| Look (aesthetics) | Findings written against [craft-principles.md](craft-principles.md) (principles and AI-tell list); when there are findings, the largest fixed at least once, captured again and compared before and after; with none, the captures looked at listed; detector name and version, or "detector not run"; a detector that finds nothing is not enough to pass this row | By eye on captures of the real render at the narrowest and widest width; with two or more candidates, their captures compared with the names hidden; an installed and approved detector only, run without network access (Impeccable with `IMPECCABLE_OFFLINE=1` and `IMPECCABLE_NO_UPDATE_CHECK=1`), otherwise "detector not run" |
 | Parts | Each region uses a part from [components.md](components.md) or the project's library, with every state that applies drawn | By hand, against the parts table |
 
 Interaction: what the screen does when it is used. The rules are in [interaction.md](interaction.md). Measure each state a plan reaches, at the widest and the narrowest supported width.
@@ -68,9 +68,9 @@ After the screen checks, give `corthex-present` the per-screen review sheet (one
 
 ### page-check.js (in the browser; changes nothing on the page)
 
-- **Console**: paste the file's contents into the developer tools console and press Enter. A summary is printed, and the full result stays in `window.__pageCheckReport`. Change the window width and paste it again.
-- **Automation**: pass the file's contents as a string to `evaluate` (Playwright, Puppeteer or a browser tool) and the report object comes back. In Node: `await page.evaluate(fs.readFileSync("scripts/page-check.js", "utf8"))`.
-- **Options**: before running, `window.__pageCheckOptions = { maxIssues: 300, maxChars: 40000 }`. With more text than that, only part is measured and the report says `truncated: true`.
+- **Console**: if the system prefers reduced motion, turn that setting off for the run first; the developer tools' Rendering panel can emulate only `reduce`, while the automation below can set `no-preference`. Paste the file's contents into the developer tools console and press Enter. A summary is printed, and the full result stays in `window.__pageCheckReport`. Change the window width and paste it again.
+- **Automation**: pass the file's contents as a string to `evaluate` (Playwright, Puppeteer or a browser tool) and the report object comes back. Run with reduced motion off: some systems report it on by default (a Windows Server 2025 CI runner did), and then `motion-reduced` warns. Playwright's pages start with it off (`reducedMotion: "no-preference"`); in Puppeteer, first call `await page.emulateMediaFeatures([{ name: "prefers-reduced-motion", value: "no-preference" }])`. In Node: `await page.evaluate(fs.readFileSync("scripts/page-check.js", "utf8"))`.
+- **Options**: before running, `window.__pageCheckOptions = { maxIssues: 300, maxChars: 40000 }`. With more text than that, only part is measured and the report says `truncated: true`. Findings about the whole page, a handful, are kept beyond `maxIssues`.
 
 ```python
 # Python. Once: pip install playwright && playwright install chromium
@@ -80,7 +80,7 @@ from playwright.sync_api import sync_playwright
 src = pathlib.Path("scripts/page-check.js").read_text(encoding="utf-8")
 with sync_playwright() as p:
     browser = p.chromium.launch()
-    page = browser.new_page()
+    page = browser.new_page(reduced_motion="no-preference")  # whatever the system says
     page.goto("http://localhost:3000/")  # the page to check
     for w in (320, 390, 768, 1440):
         page.set_viewport_size({"width": w, "height": 900})
@@ -94,7 +94,7 @@ with sync_playwright() as p:
 
 - **Result**: `pass` (true when there are no errors), `counts` (errors, warnings, info), `byCheck`, `issues` (level, check name, message, a selector for where, the start of the text), `notMeasured`, `viewport` and `env` (reduced motion and dark mode).
 - **Levels**: an `error` must be fixed to pass; a `warn` is fixed or given a reason; `info` is for reference.
-- **Check names**: `hangul-keepall`, `hangul-breakall`, `hangul-overflowwrap`, `hangul-split`, `latin-split`, `text-overflow`, `text-clipped`, `text-ellipsis`, `text-ellipsis-control`, `orphan`, `orphan-body`, `page-overflow`, `contrast`, `contrast-image`, `contrast-opacity`, `target-size`, `target-size-spacing`, `target-goal`, `img-alt`, `label`, `lang`, `transition-all`, `transition-layout`, `transition-long`, `reduced-motion`.
+- **Check names**: `hangul-keepall`, `hangul-breakall`, `hangul-overflowwrap`, `hangul-split`, `latin-split`, `text-overflow`, `text-clipped`, `text-ellipsis`, `text-ellipsis-control`, `orphan`, `orphan-body`, `page-overflow`, `contrast`, `contrast-image`, `contrast-opacity`, `target-size`, `target-size-spacing`, `target-goal`, `img-alt`, `label`, `lang`, `transition-all`, `transition-layout`, `transition-long`, `reduced-motion`, `motion-reduced`.
 
 ### interaction-check.py (uses the page; never run it on production)
 
@@ -120,10 +120,10 @@ python3 scripts/interaction-check.py http://localhost:3000/ --plan plan.json --b
 
 ```text
 Made: [screen name, file or address]
-Personal references: read [titles] · not read [title (reason)] / or: no personal references
+Personal references: read [titles] · not read [title (reason)] / or: no personal references · DESIGN.md [approved / proposal / unmarked, holds / unmarked, does not hold / none; proposed or revised this time; what tokens, screen definitions or the design policy override in it]
 References used: [name, link] · likeness [50]% · what was taken (layout, rhythm, curves)
 Dials: design variance [3] · motion [2] · density [8]
-Look review: detector [name version / not run] · findings [principle or tell, place] · fixed [largest finding] · before/after [captures]
+Look review: detector [name version / not run] · blind comparison [candidates and the pick / one candidate] · findings [principle or tell, place] · fixed [largest finding] · before/after [captures]
 Defaults used: widths 390, 768, 1440 + 320 … (the person asking did not set them)
 Check results: page-check at 320, 390, 768, 1440: 0 errors, 2 warnings (reasons) / interaction-check, 6 scenes at 1440 and 390: 0 errors, 1 warning (reason)
 Code/format evidence: [contract/schema, tokens and static check results]
