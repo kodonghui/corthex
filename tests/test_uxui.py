@@ -1318,6 +1318,7 @@ class DesignReferencesTest(unittest.TestCase):
         self.assertIn("A detector that finds nothing does not pass a screen by itself", craft)
         policy = read_text(PLUGINS / "corthex" / "skills" / "corthex-screen" / "references" / "design-policy.md")
         self.assertIn("`DESIGN.md` that `corthex-uxui` proposed before the policy is an input", policy)
+        self.assertIn("except the rules in it the user confirmed", policy)
         self.assertIn("One the user approved is part of the design contract", step)
         # A file with neither mark is asked about once, not taken as approved; confirmed rules hold inside a proposal.
         self.assertIn("ask the user once whether it holds and record the answer", step)

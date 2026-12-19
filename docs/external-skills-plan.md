@@ -121,7 +121,7 @@ The gate has five rules.
 
 ### 3.1 License of each candidate
 
-Every row was checked on 2026-12-06 (UTC), except the four rows of 2026-12-19, checked on that date. The commit is the head of the default branch at that time, and the date is that commit's date. Where the copyright holder is an individual named by a real name, the name is not copied into this document and the cell says "one individual". Where the holder is written only as the GitHub account that owns the repository (Taste Skill, Huashu Design, stack-diagram, awesome-opus5-5-videos, REA), that name may identify a person, so it is not copied either and the cell says "the repository owner's account" (the same name stays in the repository's address). Where the holder is a company or an organization, the notice is copied as written. The exact notice is in the license file linked in each row.
+Every row was checked on 2026-12-06 (UTC), except the four rows of 2026-12-19, checked on that date; beautifului.dev and 21st.dev have no repository, so their rows name where the license comes from instead of a commit. The commit is the head of the default branch at that time, and the date is that commit's date. Where the copyright holder is an individual named by a real name, the name is not copied into this document and the cell says "one individual". Where the holder is written only as the GitHub account that owns the repository (Taste Skill, Huashu Design, stack-diagram, awesome-opus5-5-videos, REA), that name may identify a person, so it is not copied either and the cell says "the repository owner's account" (the same name stays in the repository's address). Where the holder is a company or an organization, the notice is copied as written. The exact notice is in the license file linked in each row.
 
 Two phrases in the "Conditions to keep" column mean the following.
 
@@ -512,7 +512,7 @@ These are not made into pull requests now; each starts after the work before it 
 
 **Checked**
 
-- For the 33 candidate repositories, the LICENSE file (or its absence) and the head commit of the default branch with its date, read through the GitHub API; for the four rows of 2026-12-19, the same on that date (section 3.1).
+- For the 33 candidate repositories, the LICENSE file (or its absence) and the head commit of the default branch with its date, read through the GitHub API; on 2026-12-19 the same for Google DESIGN.md and HotGaze, while beautifului.dev's license came with its copied code and 21st.dev's is on each part's page (section 3.1).
 - Asset conditions and cost notes in each README, NOTICE, CREDITS and third-party notice file.
 - For Taste Skill: SKILL.md (381 lines), the CHANGELOG, the examples' CREDITS.md and the old version's SKILL.md. For grill-me: three skill files and two documentation pages.
 - On our side: the skill text and check scripts of this repository's `main` (commit `cb9b1d1`).
