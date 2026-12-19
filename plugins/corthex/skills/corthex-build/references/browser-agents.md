@@ -68,7 +68,7 @@ A product whose screens are desktop windows, such as a native or an Electron app
 
 - **The orchestrator** is the agent the user works with. It builds the run list, assigns eligible testers, reports evidence and files bugs. For a short or single-role run it may be the tester if it meets the [independence rules](interaction-walk.md#who-walks).
 - **A tester** takes one flow, by default. It reads the flow, its test cases and the screen definitions (stage `wireframe`), and walks the flow's rows.
-- **A tester's sub-agents**: where the host lets an agent start agents of its own, the tester gives each of its rows to one, so the paths, roles and personas of a flow run side by side. Otherwise the orchestrator starts one tester per row.
+- **A tester's sub-agents**: for runs that fan out, each tester gives one row to each sub-agent if the host supports it. Otherwise the orchestrator starts one tester per row in those runs.
 
 Hosts cap how many agents run at once and how deeply agents can start others, for example Claude Code with `CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS` and `CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH`, and Codex with `agents.max_concurrent_threads_per_session`. Read the current limits and keep the run within them.
 

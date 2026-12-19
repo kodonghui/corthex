@@ -104,7 +104,7 @@ Fix every `error`; fix a `warn` or give its reason; `info` is for reference. The
 
 ## 8. The hand walk, by someone who did not build the screen
 
-The one who built a screen knows where to press and what it was meant to do, so they do not find what a newcomer finds. The walk is done by a person, or by an agent in a session of its own, who gets the address and the tasks and not the maker's plan, notes or reasoning. The agent uses a real browser window with a real pointer, not a script that reads the page.
+The one who built a screen knows where to press and what it was meant to do, so they do not find what a newcomer finds. An independent person or agent walks using the address and tasks. Keep the maker's plan, notes and reasoning from the tester. On a short or single-role QA run, the orchestrator may be the tester if it meets these same rules. The agent uses a real browser window with a real pointer, not a script that reads the page.
 
 On every screen kind in the sitemap, at the widest and the narrowest supported width:
 
