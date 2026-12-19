@@ -35,7 +35,8 @@ GROWTH = ("private-openers", "pem-begin-name-repeat", "jwt-no-dots",
     "huggingface-near-minimum", "npm-near-minimum", "langsmith-near-minimum", "bearer-short-token",
     "korean-password-count", "korean-token-digits", "korean-quote-phrase", "resident-bad-date",
     "resident-label-short",
-    "phone-near-miss", "card-luhn-fail", "card-security-code", "account-long-digits", "format-overlaps")
+    "phone-near-miss", "card-luhn-fail", "card-security-code", "account-long-digits", "format-overlaps",
+    "format-same-overlaps", "format-contained", "bearer-format")
 
 
 def made_up_card(body):
@@ -93,6 +94,12 @@ def slow_input(name, size):
         "account-long-digits": ("", "계좌 " + "1" * 17 + " "),
         # One token of a later format that holds many keys of an earlier one: every key's match joins the token's.
         "format-overlaps": ("ATATT3", "AIza" + "b" * 35),
+        # Keys of fixed length that each start inside the one before: every match runs past the earlier ones.
+        "format-same-overlaps": ("", "AIza" + "c" * 10),
+        # One token that holds its own beginning again and again: every later match ends inside the first.
+        "format-contained": ("", "sk-"),
+        # Bearer tokens that each hold a key, found in the same text.
+        "bearer-format": ("", "Bearer " + "a" * 10 + "AIza" + "d" * 35 + "." + "e" * 20 + " "),
     }[name]
     text = (prefix + seed * (size // len(seed) + 1)).encode("utf-8")[:size].decode("utf-8", "ignore")
     return text + "." * (size - len(text.encode("utf-8")))

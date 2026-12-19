@@ -156,7 +156,8 @@ class MemoryRedactionTest(StoreCase):
 
     def test_tc028_four_small_calls_and_one_large_stay_within_growth_limit(self):
         worker = Path(__file__).with_name("bench_memory_redaction.py")
-        # About 18 seconds on Linux for 33 inputs, before format-overlaps; macOS Intel runners took 1.7 times as long.
+        # About 18 seconds on Linux for 33 inputs, before format-overlaps and BUG-005's three; macOS Intel runners
+        # took 1.7 times as long.
         run = subprocess.run([sys.executable, str(worker), "--growth", "--samples", "5"],
                              capture_output=True, text=True, timeout=60)
         self.assertEqual(run.returncode, 0, "growth worker exit %d; input remains suppressed" % run.returncode)
@@ -176,7 +177,8 @@ class MemoryRedactionTest(StoreCase):
                           "stripe-near-minimum", "huggingface-near-minimum", "npm-near-minimum",
                           "langsmith-near-minimum", "bearer-short-token", "korean-password-count",
                           "korean-token-digits", "korean-quote-phrase", "resident-bad-date", "resident-label-short", "phone-near-miss",
-                          "card-luhn-fail", "card-security-code", "account-long-digits", "format-overlaps"})
+                          "card-luhn-fail", "card-security-code", "account-long-digits", "format-overlaps",
+                          "format-same-overlaps", "format-contained", "bearer-format"})
         for row in data["rows"]:
             self.assertEqual(row["samples"],5)
             self.assertEqual(row["large_bytes"], row["small_bytes"] * 4)
@@ -257,8 +259,9 @@ class MemoryRedactionTest(StoreCase):
         with self.assertRaises(ValueError):
             redaction.redact(random_text(32), environment)
         broken = mock.Mock()
-        # The services' formats are searched together with finditer, the other patterns replaced with sub.
-        broken.sub.side_effect = broken.finditer.side_effect = ValueError("made-up pattern error")
+        # The services' formats and bearer tokens are searched together with search, the other patterns
+        # replaced with sub.
+        broken.sub.side_effect = broken.search.side_effect = ValueError("made-up pattern error")
         with mock.patch.object(redaction, "COMPILED", (redaction.COMPILED[0], ("openai-key", broken))):
             with self.assertRaises(ValueError):
                 redaction.redact(random_text(32), {})
@@ -473,7 +476,7 @@ def resident_numbers():
     return values
 
 
-def sent_text(text):
+def sent_text(text, environment=None):
     """The text as the pre-send pass gives it, inside a curator request."""
     from html import escape
     import xml.etree.ElementTree as ET
@@ -481,7 +484,8 @@ def sent_text(text):
     credentials = model_access.Credentials.read({redaction.MEMORY_KEYS[0]: "fixture-" + random_text(32)})
     document = ('<request kind="curate" instructions="curate-3"><turns><entry id="e_sample">' + escape(text) +
                 '</entry></turns></request>')
-    sent = model_request.document(document, instructions="curate-3", environment={}, credentials=credentials)
+    sent = model_request.document(document, instructions="curate-3", environment={} if environment is None else environment,
+                                  credentials=credentials)
     return ET.fromstring(sent).find(".//entry").text or ""
 
 
@@ -495,9 +499,10 @@ def escaped_values(quote):
 
 
 class KoreanAndPersonalRedactionTest(StoreCase):
-    def both(self, text):
+    def both(self, text, environment=None):
         """The recorded text and the sent text, which must agree."""
-        recorded, sent = redaction.redact(text, {}).text, sent_text(text)
+        environment = {} if environment is None else environment
+        recorded, sent = redaction.redact(text, environment).text, sent_text(text, environment)
         self.assertTrue(recorded == sent, "the record and pre-send passes differ")
         return recorded
 
@@ -763,3 +768,77 @@ class KoreanAndPersonalRedactionTest(StoreCase):
                 self.assertNotIn("[redacted:google-key]", result.text)
                 self.assertFalse(token[:12] in result.text or token[-12:] in result.text)
                 self.assertEqual(result.cut, len(source.encode("utf-8")))
+
+    def test_tc440_a_token_that_overlaps_a_value_or_another_key_of_its_format_goes_whole(self):
+        # BUG-005: step 4 broke a token around an environment value before step 5 looked for it, and a
+        # format's search went on from the end of a match that a whole key had started inside, so part
+        # of the token stayed. Every value here is made up while the test runs.
+        upper, letters = string.ascii_uppercase + string.digits, string.ascii_letters
+        google, token, value, lead = "AIza" + random_text(35), "ATATT3" + random_text(194), random_text(30), random_text(6)
+        cases = [("atlassian-token", token, {"DEPLOY_TOKEN": token[90:102]}),
+                 ("atlassian-token", token, {redaction.MEMORY_KEYS[0]: token[:30], "API_SECRET": token[-40:]}),
+                 ("google-key", lead + google, {"DEPLOY_TOKEN": lead + google[:10]}),
+                 ("environment", value, {"FIRST_TOKEN": value[:20], "SECOND_SECRET": value[10:]}),
+                 ("google-key", "AIza" + random_text(10) + google, {}),
+                 ("aws-key", "AKIA" + random_text(5, upper) + "AKIA" + random_text(16, upper), {}),
+                 ("huggingface-token", "hf_" + random_text(34, letters) + "hf_" + random_text(34, letters), {})]
+        for kind, text, environment in cases:
+            with self.subTest(kind=kind, values=len(environment)):
+                self.assertTrue(self.both("값 " + text + " 끝", environment) == "값 [redacted:" + kind + "] 끝")
+
+    def test_tc440_the_search_covers_what_a_match_from_every_start_covers(self):
+        # Step 5 looks again from one character after each match's start, but past a match that ends
+        # inside the earlier ones it skips the starts that could not run past it. On texts made of the
+        # joined patterns' beginnings and runs of their characters, it covers what a match tried at
+        # every start covers.
+        pieces = ("sk-", "sk-ant-", "sk-proj-", "ghp_", "github_pat_", "glpat-", "xoxb-",
+                  "https://hooks.slack.com/services/", "AKIA", "ASIA", "AIza", "ya29.", "ntn_", "secret_", "sbp_",
+                  "sb_secret_", "ATATT3", "sk_live_", "rk_test_", "hf_", "npm_", "lsv2_pt_", "ls__", "eyJ", ".eyJ",
+                  ".", "Bearer ", "bearer\t", "%41", "_", "-", "=", "/", " ", "12345678901")
+        alphabets = (string.ascii_letters + string.digits, string.ascii_lowercase + string.digits,
+                     string.ascii_uppercase + string.digits, string.ascii_letters, string.digits,
+                     string.ascii_letters + string.digits + "_-")
+
+        def piece():
+            if secrets.randbelow(20) < 9:
+                return secrets.choice(pieces)
+            return random_text(secrets.choice((1, 3, 8, 10, 16, 20, 30, 35, 40, 45)), secrets.choice(alphabets))
+
+        def covered(spans):
+            runs = []
+            for start, end in sorted(spans):
+                if runs and start < runs[-1][1]:
+                    runs[-1][1] = max(runs[-1][1], end)
+                else:
+                    runs.append([start, end])
+            return runs
+
+        # A webhook whose address starts at the end of a Slack token inside an earlier webhook, and a
+        # Google token whose last characters begin another after a key inside it.
+        texts = ["https://hooks.slack.com/services/" + random_text(8) + "xoxb-" + random_text(10) +
+                 "https://hooks.slack.com/services/" + random_text(8),
+                 "ya29." + "AIza" + random_text(35) + "ya29." + random_text(25)]
+        texts += ["".join(piece() for _ in range(1 + secrets.randbelow(14))) for _ in range(2000)]
+        patterns = [(kind, pattern) for kind, pattern in redaction.COMPILED if kind in redaction.JOINED]
+        for text in texts:
+            for kind, pattern in patterns:
+                every = [(match.end(1) if pattern.groups else match.start(), match.end())
+                         for match in (pattern.match(text, start) for start in range(len(text))) if match]
+                if covered(redaction._every(pattern, text)) != covered(every):
+                    self.fail("%s: %r" % (kind, text))
+
+    def test_tc441_a_bearer_token_that_holds_a_key_or_a_value_goes_whole(self):
+        # BUG-005: a key or an environment value inside a bearer token became a mark first, which ended the
+        # token, and a token right after another lost its name to the first, so the rest of each stayed.
+        # Every value here is made up while the test runs.
+        google, value = "AIza" + random_text(35), random_text(16)
+        cases = [("Bearer " + random_text(10) + google + "." + random_text(30), {}, "Bearer [redacted:bearer-token]"),
+                 ("bearer\t" + random_text(10) + value + random_text(10), {"DEPLOY_TOKEN": value},
+                  "bearer\t[redacted:bearer-token]"),
+                 ("Bearer " + random_text(20) + "Bearer " + random_text(20), {},
+                  "Bearer [redacted:bearer-token] [redacted:bearer-token]"),
+                 # A key that is the whole token keeps its own name, its format being listed first.
+                 ("Bearer " + google, {}, "Bearer [redacted:google-key]")]
+        for text, environment, expected in cases:
+            with self.subTest(expected=expected):
+                self.assertTrue(self.both("curl -H x " + text + " y", environment) == "curl -H x " + expected + " y")
