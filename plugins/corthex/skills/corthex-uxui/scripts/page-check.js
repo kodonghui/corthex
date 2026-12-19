@@ -550,10 +550,11 @@
   };
   for (const sh of document.styleSheets) { try { scan(sh.cssRules); } catch (e) { unreadable++; } }
   // With reduced motion on, the page's own reduced-motion rules, read or in sheets that cannot be read, may have shortened
-  // its transitions to the 10 ms that does not count, so every motion result above describes the reduced state only.
+  // its transitions to the 10 ms that does not count; with a rule found, every motion result above describes that state.
   if ((reducedRule || unreadable) && matchMedia("(prefers-reduced-motion: reduce)").matches) {
-    add("warn", "motion-reduced", "Measured with reduced motion on" + (reducedRule ? ", under the page's reduced-motion rules" : ", with style sheets that could not be read") +
-      ": every motion result shows the reduced state; run again with reduced motion off", null);
+    add(reducedRule ? "warn" : "info", "motion-reduced", reducedRule
+      ? "Measured with reduced motion on, under the page's reduced-motion rules: every motion result shows the reduced state; run again with reduced motion off"
+      : "Measured with reduced motion on, with style sheets that could not be read: if they hold reduced-motion rules, the motion results show the reduced state; run again with reduced motion off", null);
   }
   if (moving && !reducedRule) {
     add(unreadable ? "info" : "warn", "reduced-motion",

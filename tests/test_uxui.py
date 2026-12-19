@@ -1310,6 +1310,7 @@ class DesignReferencesTest(unittest.TestCase):
         # In a CORTHEX project the design policy takes a proposed file over, so there is one source of design rules.
         self.assertIn("takes these rules over", build)
         self.assertIn("until then an approved `DESIGN.md` stays in force", build)
+        self.assertIn("from then on a confirmed rule goes into the policy, not into `DESIGN.md`", build)
         self.assertIn("then the project's `DESIGN.md`", step.splitlines()[0])
         # The craft principles that step 2 reads carry the same detector rule as the Look check.
         craft = read_text(SKILL / "references" / "craft-principles.md")
