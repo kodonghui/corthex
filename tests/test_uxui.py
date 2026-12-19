@@ -964,6 +964,7 @@ class InteractionCheckTest(unittest.TestCase):
               <p id="ten" style="transition-duration: 0.01s">The reset written in seconds</p>
               <p id="after" style="transition: opacity 200ms, all 0.01ms">A later "all" replaces the fade</p>
               <p id="held" style="transition: margin-top 300ms, margin 0s">A later shorthand holds margin-top</p>
+              <p id="logical" style="transition: margin-block-start 300ms, margin-block 0s">So does a logical one</p>
               <p id="idle" style="animation: spin 300ms; animation-timeline: none">A timeline of none does not run</p>
               <p id="twice" style="animation: spin 0.01ms 2; animation-name: spin; animation-duration: 0.01ms, 900ms">Twice, at once</p>
             </main>""")
@@ -972,17 +973,20 @@ class InteractionCheckTest(unittest.TestCase):
             self.assertNotIn(check, checks)
         # An animation that keeps repeating at the reset's speed flickers. It is named even beside a reduced-motion rule.
         strobe = self.page("motion-strobe.html", """
-            <style>@keyframes blink { to { transform: scale(0.9) } } @media (prefers-reduced-motion: reduce) { h1 { color: inherit } }</style>
+            <style>@keyframes blink { to { transform: scale(0.9) } } @keyframes caret { 50% { opacity: 0 } }
+              @media (prefers-reduced-motion: reduce) { h1 { color: inherit } }</style>
             <main style="padding: 24px"><h1>Motion</h1>
               <p id="second" style="animation-name: blink, blink; animation-duration: 0.01ms; animation-iteration-count: 1, infinite">Blinks</p>
               <p id="many" style="animation: blink 1ms 100000">Blinks for 100 s</p>
               <p id="five" style="animation: blink 5ms infinite">Blinks every 5 ms</p>
               <p id="paused" style="animation: blink 0.01ms infinite paused">Held</p>
               <p id="hidden" style="display: none; animation: blink 0.01ms infinite">Not shown</p>
-              <p id="unseen" style="visibility: hidden; animation: blink 0.01ms infinite">Not seen</p>
+              <div style="visibility: hidden"><p id="unseen" style="animation: blink 0.01ms infinite">Not seen</p></div>
+              <div style="opacity: 0"><p id="clear" style="animation: blink 0.01ms infinite">Not seen either</p></div>
+              <p id="caret" style="animation: caret 0.01ms step-end infinite">A blink that hides itself half the time</p>
             </main>""")
         found = [issue["where"] for issue in self.page_check(strobe)["issues"] if issue["check"] == "animation-flicker"]
-        self.assertEqual(found, ["p#second", "p#many", "p#five"])
+        self.assertEqual(found, ["p#second", "p#many", "p#five", "p#caret"])
         # An animation still counts as motion while hidden or paused, since it runs once shown or started, and one driven
         # by scrolling counts whatever its duration.
         later = self.page("motion-later.html", """

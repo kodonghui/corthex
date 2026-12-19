@@ -504,7 +504,7 @@
     const props = s.transitionProperty.split(",").map((x) => x.trim());
     // CSS gives each property the duration at its place in the list, repeating the list; extra durations apply to nothing.
     // A later entry for the same property, a later "all" or a later layout shorthand that holds it replaces an earlier one.
-    const holds = (q, p) => q === p || q === "all" || ((q === "margin" || q === "padding" || q === "inset") && p.startsWith(q + "-")) ||
+    const holds = (q, p) => q === p || q === "all" || (/^(margin|padding|inset)(-block|-inline)?$/.test(q) && p.startsWith(q + "-")) ||
       (q === "inset" && /^(top|right|bottom|left)$/.test(p));
     const own = props.map((p, i) => (p === "none" || props.slice(i + 1).some((q) => holds(q, p)) ? 0 : dur[i % dur.length] || 0));
     if (own.some((d) => d > MOVES)) {
@@ -531,8 +531,10 @@
       else if (d > 0 && (r === "infinite" ? Infinity : parseFloat(r) || 0) * d > 0.1) {
         animated = true;
         const play = s.animationPlayState.split(",").map((x) => x.trim());
-        if (play[i % play.length] !== "paused" && shown(el)) {
-          add("warn", "animation-flicker", "Animation " + n + " repeats every " + +(d * 1000).toFixed(3) + " ms, " + r + " times: it flickers (" + fix + ")", el);
+        // The element's own opacity and visibility are left out, since a blink changes exactly those; a hidden parent is not.
+        const seen = (el.checkVisibility ? el.checkVisibility() : el.getClientRects().length > 0) && (!el.parentElement || shown(el.parentElement));
+        if (play[i % play.length] !== "paused" && seen) {
+          add("warn", "animation-flicker", "Animation " + n + " repeats every " + +(d * 1000).toFixed(3) + " ms, " + (r === "infinite" ? "without end" : r + " times") + ": it flickers (" + fix + ")", el);
         }
       }
     });
