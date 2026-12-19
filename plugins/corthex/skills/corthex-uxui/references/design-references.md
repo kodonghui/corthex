@@ -2,6 +2,8 @@
 
 References decide **how** to make something. **What** to make, the features, screens and copy, comes from the request and the project's documents: requirements, user flows and screen definitions.
 
+Read the user's personal references and [craft-principles.md](craft-principles.md) first, as step 2 of the skill says. The galleries and devices here come after them, to find a shape by picture or to move away from a first answer.
+
 ## 1. Rules
 
 - Never add a feature, a screen or copy that the documents do not have because a reference has it.
@@ -9,7 +11,8 @@ References decide **how** to make something. **What** to make, the features, scr
 - Settle the likeness first (section 3).
 - When comparing what one tool does, do not mix in references. Bring references in to refine a direction already chosen, and to give feedback on a screen with shared names.
 - Put the references you used in the report, on one line. Without that record nobody can tell later what helped.
-- Some sites do not open from every working environment. A person can pick three to five per screen on their own computer and collect the links and captures on one page, so "something like this" can be matched by picture.
+- Personal references steer before any gallery: when they show a direction, a gallery adds detail to it and does not replace it.
+- Some sites do not open from every working environment. Hand a page that does not open to the configured browser agent, read only, and report the pages still unread. A person can also pick three to five per screen on their own computer and collect the links and captures on one page, so "something like this" can be matched by picture.
 - To settle structure before colour takes over, draw grayscale wireframes without colours or fonts first and agree on them. In a CORTHEX project these are stage `wireframe`'s wireframes.
 
 ## 2. Galleries
@@ -69,6 +72,7 @@ Naming only what to avoid moves the result to the next most common answer. Name 
 | Task | Order |
 | --- | --- |
 | Web app screens | Whole frame: navbar.gallery → empty and error states: 404s.design, cta.gallery → motion: 60fps.design → names: [ui-terms.md](ui-terms.md) → motion values: [motion-values.md](motion-values.md) → checks: [checklist.md](checklist.md) |
+| Widgets, dashboards and control boards | Personal references → [craft-principles.md](craft-principles.md) sections 2 and 5 → parts and states: [components.md](components.md) → names: [ui-terms.md](ui-terms.md) → checks: [checklist.md](checklist.md) with the Look row |
 | Landing or about page | Section order: unsection.com, jiro.build (structure only) → footer.design |
 | Approved interactive deck screens | Use the approved stage `presentation` content and visual direction; implement and check each screen and its keyboard and pointer states |
 | Comparing what one tool does | That tool only. Do not look at results made another way either |

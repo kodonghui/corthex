@@ -17,7 +17,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from _common import PLUGINS, read_text
+from _common import PLUGINS, read_text, section
 
 SKILL = PLUGINS / "corthex" / "skills" / "corthex-uxui"
 VIDEO = SKILL.parent / "corthex-video"
@@ -1181,6 +1181,70 @@ class InteractionCheckTest(unittest.TestCase):
             if browser.proc.poll() is None:
                 browser.proc.kill()
                 browser.proc.wait(10)
+
+
+class DesignReferencesTest(unittest.TestCase):
+    """Personal references and craft principles are read before design and used in build and check."""
+
+    def setUp(self):
+        self.skill = read_text(SKILL / "SKILL.md")
+        self.principles = read_text(SKILL / "references" / "craft-principles.md")
+        self.parts = read_text(SKILL / "references" / "components.md")
+
+    def test_step_two_reads_personal_references_then_craft_principles(self):
+        step = self.skill[self.skill.index("### 2. Read references"):self.skill.index("### 3. Name it")]
+        self.assertIn("`design_references`", step)
+        self.assertLess(step.index("**Personal references.**"), step.index("**Craft principles.**"))
+        for form in ("`<plugin>:<skill>/<path>`", "a file path", "an address"):
+            self.assertIn(form, step)
+        self.assertIn("개인 레퍼런스 없음", step)
+        self.assertIn("to read only", step)
+
+    def test_build_uses_parts_and_check_has_a_look_row(self):
+        build = self.skill[self.skill.index("### 4. Build"):self.skill.index("### 5. Check")]
+        self.assertIn("[components.md](references/components.md)", build)
+        look = next(line for line in self.skill.splitlines() if line.startswith("| Look (aesthetics) |"))
+        self.assertIn("craft-principles.md", look)
+        self.assertIn("detector not run", look)
+        self.assertIn("design review, layer 2", look)
+        checklist = read_text(CHECKLIST)
+        self.assertIn("| Look (aesthetics) |", checklist)
+        self.assertIn("Personal references: ", checklist)
+        self.assertIn("Look review: ", checklist)
+
+    def test_craft_principles_are_short_sourced_and_shared_with_design_review(self):
+        rows = re.findall(r"^\| (\d+) \| .+ \| (.+) \|$", self.principles, re.M)
+        self.assertTrue(15 <= len(rows) <= 25, len(rows))
+        self.assertEqual([int(number) for number, _ in rows], list(range(1, len(rows) + 1)))
+        for number, source in rows:
+            self.assertRegex(source, r"\]\(|◆", "principle %s has no source" % number)
+        tells = section(self.principles, "## 6. AI tells")
+        self.assertGreaterEqual(len(re.findall(r"^\d+\. ", tells, re.M)), 10)
+        review = read_text(PLUGINS / "corthex" / "skills" / "corthex-screen" / "references" / "design-review.md")
+        self.assertIn("`references/craft-principles.md`", section(review, "## 2. AI-pattern review"))
+        self.assertIn("## 7. Sources", self.principles)
+        self.assertIn("2026-12-19", section(self.principles, "## 7. Sources"))
+
+    def test_components_cover_the_baseline_parts_and_states(self):
+        parts = section(self.parts, "## 4.")
+        for name in ("Metric tile", "Sparkline", "Status chip", "List row", "Table", "Empty state",
+                     "Loading", "Error", "Toast", "Dialog", "Tabs", "Filter bar"):
+            self.assertIn("| %s |" % name, parts)
+        self.assertIn("default, hover, pressed, focus, disabled, loading, selected and error", self.parts)
+        self.assertIn("shadcn", self.parts)
+
+    def test_profile_documents_design_references_and_their_forms(self):
+        profile = read_text(PLUGINS / "corthex" / "skills" / "corthex" / "references" / "profile.md")
+        self.assertIn("| `design_references` | array of objects | unset |", profile)
+        resolving = profile[profile.index("### Design references"):profile.index("## Example")]
+        self.assertIn("installed_plugins.json", resolving)
+        self.assertIn("~/.codex/plugins/cache/<marketplace>/<plugin>/", resolving)
+        self.assertIn("Keep private references private", resolving)
+
+    def test_new_references_carry_no_private_links(self):
+        for text in (self.principles, self.parts):
+            self.assertNotIn("notion.so", text)
+            self.assertNotIn("notion.site", text)
 
 
 if __name__ == "__main__":

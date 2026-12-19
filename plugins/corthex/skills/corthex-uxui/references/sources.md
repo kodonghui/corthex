@@ -16,6 +16,8 @@ Primary sources and the choices for screen design and UI motion. Values that cha
 | Continuity, alignment by eye, icons and marks, fresh-eye review | [Stageshow](https://github.com/benjitaylor/skills/tree/main/stageshow)'s `references/craft.md`, `references/motion.md` and `references/review.md` (commit 8020574, read on 2026-11-03), a skill for promotional product demos; only rules that hold for real screens were taken |
 | Loading without a jump | [Skullet](https://skullet.lochie.me)'s documentation and [code](https://github.com/lochie/skullet) (version 0.0.3, read on 2026-11-03), a library that draws skeletons by measuring the components they stand for; only its principles were taken |
 
+| Craft principles and baseline parts | The design and motion skills, component library and pages listed in [craft-principles.md](craft-principles.md) section 7 and [components.md](components.md) section 6, read at the commits given on 2026-12-19 |
+
 ### Screen tool terms (checked 2026-12-06 UTC)
 
 [shadcn/ui license](https://github.com/shadcn-ui/ui/blob/main/LICENSE.md) and [CLI](https://ui.shadcn.com/docs/cli): MIT code with no local fee; registries and external assets may make requests. See [tools.md](tools.md) for the local setup boundary.
@@ -32,12 +34,14 @@ Most of these are `[default]`: when the person asking sets a value, theirs wins.
 | Spring bounce | 0.1–0.2 in product UI | motion-values.md section 4 |
 | Target size | 24 px floor; aim for 44 pt and 48 dp | checklist.md section 1 |
 | The unit of large text | WCAG's points: 24 px, or 18.7 px bold | checklist.md section 1 |
-| keep-all in narrow boxes | Keep it, and fix the box or the copy | ui-terms.md section 3 |
+| keep-all in narrow boxes (giting-skills' `hangul-wrap` leaves it off in narrow cells) | Keep it, and fix the box or the copy | ui-terms.md section 3 |
 | Widths to check | The project's widths first; otherwise 390, 768 and 1440, plus 320 for reflow (1280 when many users are on laptops). Stage `wireframe`'s 360 and 1280 are its example of a project's narrowest and widest widths | checklist.md section 1 |
 | One curve name, different values | Write `cubic-bezier` values | motion-values.md section 2 |
 | Squash on text | 0% on names, numbers and prices; up to 3% on decorative text | motion-terms.md section 2 |
 | M3's "emphasized" curve | Pick by value, not by name | motion-values.md section 2 |
 | The same word under different headings | Name and values instead of headings | motion-terms.md |
+| Toasts and reveals at 400 ms (Emil Kowalski's toast recipe, transitions.dev's reveal) | UI up to 300 ms still holds | craft-principles.md principles 14 and 15 |
+| An error message that clears itself after a hold (transitions.dev's error shake: 3 s) | The message stays until the value changes, so it cannot be missed | craft-principles.md principle 15 |
 | The swap from skeleton to content under reduced motion (instant / a fade) | A short crossfade stays, like other changes of opacity; Skullet makes it instant | ui-terms.md section 4 |
 
 ## 3. What to check again, and limits
