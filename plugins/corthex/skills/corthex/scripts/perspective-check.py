@@ -138,7 +138,8 @@ def find_program(name):
     """The program's full path: the path given, or the program in an absolute folder of PATH.
 
     A relative PATH entry is the current folder, and Windows looks in the current folder
-    before PATH, so neither is searched: a folder being worked on cannot supply its own reviewer.
+    before PATH, so neither is searched, nor is an absolute PATH entry that is the current
+    folder: a folder being worked on cannot supply its own reviewer.
     """
     name = os.path.expanduser(name)
     if os.name == "nt":
@@ -149,7 +150,15 @@ def find_program(name):
     if os.path.dirname(name):
         folders, name = ([os.path.dirname(name)], os.path.basename(name)) if os.path.isabs(name) else ([], name)
     else:
-        folders = [folder.strip('"') for folder in os.environ.get("PATH", "").split(os.pathsep)]
+        here = os.getcwd()
+        folders = []
+        for folder in (entry.strip('"') for entry in os.environ.get("PATH", "").split(os.pathsep)):
+            try:
+                if os.path.isabs(folder) and os.path.samefile(folder, here):
+                    continue
+            except OSError:
+                pass
+            folders.append(folder)
     for folder in folders:
         if not os.path.isabs(folder):
             continue

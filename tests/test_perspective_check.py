@@ -321,10 +321,14 @@ class ProgramLookupTest(unittest.TestCase):
             os.environ["PATH"] = os.pathsep.join([".", ""])
             self.assertIsNone(perspective.find_program("corthex-fake-reviewer"))
             self.assertIsNone(perspective.find_program(os.path.join(".", name)))
+            # Named by its absolute path on PATH, the current folder is still the current folder.
             os.environ["PATH"] = folder
+            self.assertIsNone(perspective.find_program("corthex-fake-reviewer"))
+            # A path the user gives names the program itself.
+            self.assertEqual(os.path.normcase(perspective.find_program(path)), os.path.normcase(path))
+            os.chdir(here)
             self.assertEqual(os.path.normcase(perspective.find_program("corthex-fake-reviewer")),
                              os.path.normcase(path))
-            self.assertEqual(os.path.normcase(perspective.find_program(path)), os.path.normcase(path))
         finally:
             os.chdir(here)
             os.environ["PATH"] = old_path
