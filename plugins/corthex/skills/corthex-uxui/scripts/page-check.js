@@ -523,8 +523,9 @@
     const lines = (s.animationTimeline || "auto").split(",").map((x) => x.trim());
     if (names.some((n, i) => {
       const line = lines[i % lines.length], d = adur[i % adur.length] || 0, r = runs[i % runs.length];
-      if (n === "none" || line === "none") return false;
-      return line !== "auto" || d > MOVES || (d > 0 && (r === "infinite" ? Infinity : parseFloat(r) || 0) * d > 0.1);
+      const times = r === "infinite" ? Infinity : parseFloat(r) || 0;
+      if (n === "none" || line === "none" || times === 0) return false;
+      return line !== "auto" || d > MOVES || (d > 0 && times * d > 0.1);
     })) moving++;
   }
   let reducedRule = false, unreadable = 0;

@@ -61,7 +61,7 @@ Every part that can be pressed keeps the 24 × 24 px target floor and aims at 44
 
 ### AI product parts
 
-Parts for screens where agents ask, wait and work. The states are the point of these parts: an agent's request that has lapsed or failed must never look like one that still waits. Sizes follow the parts above.
+Parts for screens where agents ask, wait and work. The states are the point of these parts: an agent's request that has lapsed or failed must never look like one that still waits. Minimum sizes follow the baseline part each is built on: an approval card and an agent question take the metric tile's 160 px width, a task plan's steps are list rows (48 px tall on touch, 40 px with a pointer), a tool chip is a status chip (24 px tall, 13 px text), and thinking and streaming text take the body text size `[proposal]`.
 
 | Part | Use it for | Must have | States that apply | Start from (beautifului.dev) |
 | --- | --- | --- | --- | --- |

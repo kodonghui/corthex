@@ -923,20 +923,8 @@ class InteractionCheckTest(unittest.TestCase):
               <ul style="width: 220px; list-style: none; padding: 0"><li style="%s"><a href="#doc">A long title that the list item cuts off at its edge</a></li></ul>
               <p id="plain" style="width: 160px; %s">Plain text that is cut off with nothing that leads to the whole of it</p>
             </main>""" % ("".join("<tr>%s</tr>" % "".join(cell % (row, column) for column in range(4)) for row in range(8)), cut, cut, cut))
-        module = load_script(INTERACTION)
-        with mock.patch.dict(os.environ, {"HOME": str(self.home), "USERPROFILE": str(self.home)}):
-            browser = module.Browser(module.find_browser(), {"localhost"}, [flag.split("=", 1)[1] for flag in self.flags], 30)
-        try:
-            browser.call("Page.navigate", {"url": page.as_uri()})
-            for _ in range(100):
-                if browser.evaluate("location.protocol + document.readyState") == "file:complete":
-                    break
-                browser.pump(0.2)
-            before = browser.evaluate("document.documentElement.outerHTML")
-            report = browser.evaluate(read_text(PAGE))
-            self.assertEqual(browser.evaluate("document.documentElement.outerHTML"), before)
-        finally:
-            browser.close()
+        report = self.page_check(page)
+        self.assertFalse(report["changed"])
         found = [issue["where"] for issue in report["issues"] if issue["check"] == "text-ellipsis" and issue["level"] == "error"]
         # Each cell of the table, which only its scroll region's tabindex is around, and the plain paragraph. Not the box
         # that takes the focus itself, and not the list item around its link.
@@ -979,6 +967,7 @@ class InteractionCheckTest(unittest.TestCase):
               <p id="many" style="animation: blink 1ms 100000">Blinks for 100 s</p>
               <p id="five" style="animation: blink 5ms infinite">Blinks every 5 ms</p>
               <p id="once" style="animation: blink 0.01ms">Runs once at the reset's speed</p>
+              <p id="never" style="animation: blink 1s 0">Runs no times</p>
             </main>""")
         warned = [issue["msg"] for issue in self.page_check(strobe)["issues"] if issue["check"] == "reduced-motion"]
         self.assertEqual(len(warned), 1)
@@ -998,7 +987,8 @@ class InteractionCheckTest(unittest.TestCase):
             self.assertTrue(warned[0].startswith("2 moving elements"), warned)
 
     def page_check(self, page, probe=None):
-        """page-check's report on a page; with `probe`, that expression's value on the page goes in as "probe"."""
+        """page-check's report on a page, with "changed" saying whether the page's markup changed under it; with `probe`,
+        that expression's value on the page goes in as "probe"."""
         module = load_script(INTERACTION)
         with mock.patch.dict(os.environ, {"HOME": str(self.home), "USERPROFILE": str(self.home)}):
             browser = module.Browser(module.find_browser(), {"localhost"}, [flag.split("=", 1)[1] for flag in self.flags], 30)
@@ -1008,7 +998,9 @@ class InteractionCheckTest(unittest.TestCase):
                 if browser.evaluate("location.protocol + document.readyState") == "file:complete":
                     break
                 browser.pump(0.2)
+            before = browser.evaluate("document.documentElement.outerHTML")
             report = browser.evaluate(read_text(PAGE))
+            report["changed"] = browser.evaluate("document.documentElement.outerHTML") != before
             if probe:
                 report["probe"] = browser.evaluate(probe)
             return report
