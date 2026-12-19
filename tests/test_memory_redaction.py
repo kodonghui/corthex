@@ -827,6 +827,33 @@ class KoreanAndPersonalRedactionTest(StoreCase):
                 if covered(redaction._every(pattern, text)) != covered(every):
                     self.fail("%s: %r" % (kind, text))
 
+    def test_tc440_a_value_s_places_are_those_found_from_every_start(self):
+        # Step 4 checks only a period's characters past each place of a value and joins the places that
+        # overlap. On values that overlap themselves in each way, such as abaaba, whose periods 3 and 5
+        # are not multiples of one another, and texts made of their pieces, it gives the runs that
+        # looking for the value at every start gives.
+        def every(text, value):
+            runs = []
+            for start in range(len(text) - len(value) + 1):
+                if text.startswith(value, start):
+                    if runs and start < runs[-1][1]:
+                        runs[-1][1] = start + len(value)
+                    else:
+                        runs.append([start, start + len(value)])
+            return [tuple(run) for run in runs]
+
+        values = ["a", "ab", "aa", "aba", "abaaba", "abaababaab", "aabaabaa", "abcab", "a" * 12, "ab" * 6 + "a"]
+        values += [random_text(1 + secrets.randbelow(12), "ab") for _ in range(300)]
+        for value in values:
+            self.assertEqual(redaction._period(value), next(shift for shift in range(1, len(value) + 1)
+                                                            if value[shift:] == value[:len(value) - shift]), value)
+            for _ in range(20):
+                text = "".join(secrets.choice((value, value[:1 + secrets.randbelow(len(value))],
+                                               value[secrets.randbelow(len(value)):], random_text(1, "abc")))
+                               for _ in range(1 + secrets.randbelow(12)))
+                if list(redaction._places(text, value)) != every(text, value):
+                    self.fail("%r in %r" % (value, text))
+
     def test_tc441_a_bearer_token_that_holds_a_key_or_a_value_goes_whole(self):
         # BUG-005: a key or an environment value inside a bearer token became a mark first, which ended the
         # token, and a token right after another lost its name to the first, so the rest of each stayed.

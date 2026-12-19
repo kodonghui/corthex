@@ -271,6 +271,49 @@ def _every(pattern, text):
             position = max(match.start() + 1, match.end() - REACH)
 
 
+def _period(value):
+    """The least shift after which a value matches itself: its length less its longest border."""
+    border, borders = 0, [0] * len(value)
+    for index in range(1, len(value)):
+        while border and value[index] != value[border]:
+            border = borders[border - 1]
+        if value[index] == value[border]:
+            border += 1
+        borders[index] = border
+    return len(value) - border
+
+
+def _places(text, value):
+    """Each run of places where a value occurs, places that overlap joined, as (start, end).
+
+    A value occurs again inside one of its places only a period of it later. So
+    the next place starts no sooner than the value's least period p after the
+    last, and there just when the p characters after the last place end the value
+    again; a place further inside overlaps the last by fewer than p characters and
+    is searched for once. Checking p characters, not the whole value, keeps a
+    value that repeats a short period, such as one character twelve times, linear
+    in the text's length. The places of a run share their length and kind, so one
+    span for the run marks what a span for each place would.
+    """
+    start = text.find(value)
+    if start < 0:
+        return
+    length, period = len(value), _period(value)
+    tail = value[length - period:]
+    while start >= 0:
+        first, end = start, start + length
+        while period < length:
+            if text.startswith(tail, end):
+                start, end = start + period, end + period
+                continue
+            start = text.find(value, start + period + 1, end + length - 1)
+            if start < 0:
+                break
+            end = start + length
+        yield first, end
+        start = text.find(value, end)
+
+
 def _join(text, values, patterns, boundary):
     """Steps 4 and 5: step 4's values and the joined patterns, found in the same text.
 
@@ -289,10 +332,7 @@ def _join(text, values, patterns, boundary):
     while True:
         found = []
         for value, rank in ranked:
-            start = text.find(value)
-            while start >= 0:
-                found.append((start, start + len(value), -len(value), rank))
-                start = text.find(value, start + 1)
+            found += [(start, end, -len(value), rank) for start, end in _places(text, value)]
         # The values are looked for once, in the text that steps 2 and 3 left.
         ranked = ()
         for rank, (_, pattern) in enumerate(patterns, 2):
