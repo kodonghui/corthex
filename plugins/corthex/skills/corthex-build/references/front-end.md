@@ -16,7 +16,7 @@ Resolve stage sources, part, feature, aliases and custom IDs. Read approved item
 | `wbs` · TASK | Approved scope, dependencies, ownership/waves and done conditions; each screen task depends on its own approved mockup |
 | `mockup` · approved design | Exact pressable revision, frozen tokens/modes, shared frame and design policy. If skipped, use the tokens and component list of the design policy's baseline and completed screens (the integration-approved baseline). Use `tokens.py init` only when the approved baseline names the CORTHEX default and the base is uninitialized; never replace approved tokens |
 
-Derive expectations from sources. Explain skips/inapplicability. Identify work affected by missing, stale, conflicting or unapproved inputs; ask before proceeding. Never silently resolve disagreements in code, use unapproved mockups/captures or treat permission as approval. Follow owning-stage updates/checkpoints; reread changes, stop on withdrawal.
+Derive expectations from sources. Explain skips/inapplicability. For missing or inaccessible sources, follow the stage's Inputs step. Ask before using stale or conflicting sources. For unapproved sources, ask before use outside marked stage overlaps. Never silently resolve disagreements in code, use unapproved mockups/captures or treat permission as approval. Follow owning-stage updates/checkpoints; reread changes, stop on withdrawal.
 
 ## Checks
 
