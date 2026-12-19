@@ -24,7 +24,7 @@ SLOW = ("pem-begin-name-repeat", "pem-end-name-repeat", "jwt-no-dots", "jwt-base
 WORD_INPUTS = ("token", "passwd", "secret", "apikey")
 # The hostile inputs of the joined search (BUG-003, BUG-005), timed at 512 KiB too.
 JOINED_INPUTS = ("format-overlaps", "format-same-overlaps", "format-contained", "bearer-format", "jwt-after-keys",
-                 "header-in-credentials")
+                 "header-in-credentials", "names-in-tokens")
 # Inputs whose matches a check refuses, or cuts back to a card: each match runs Python code.
 KOREAN_INPUTS = ("korean-password-count", "korean-token-digits", "korean-quote-phrase", "resident-bad-date",
                  "card-luhn-fail", "card-security-code")
@@ -39,7 +39,8 @@ GROWTH = ("private-openers", "pem-begin-name-repeat", "jwt-no-dots",
     "korean-password-count", "korean-token-digits", "korean-quote-phrase", "resident-bad-date",
     "resident-label-short",
     "phone-near-miss", "card-luhn-fail", "card-security-code", "account-long-digits", "format-overlaps",
-    "format-same-overlaps", "format-contained", "bearer-format", "jwt-after-keys", "header-in-credentials")
+    "format-same-overlaps", "format-contained", "bearer-format", "jwt-after-keys", "header-in-credentials",
+    "names-in-tokens")
 
 
 def made_up_card(body):
@@ -108,6 +109,9 @@ def slow_input(name, size):
         # Headers inside addresses' user names and passwords that hold keys, on one line: url-credentials is
         # looked for with the keys' marks in their places, and every header is hidden.
         "header-in-credentials": ("", "https://u:AIza" + "c" * 35 + "authorization:x@h "),
+        # Bearer tokens that each take the name of a `password=` right after them: the name is looked for
+        # where the token's mark stands, and each value is found.
+        "names-in-tokens": ("", "Bearer " + "a" * 16 + ".password=x "),
     }[name]
     text = (prefix + seed * (size // len(seed) + 1)).encode("utf-8")[:size].decode("utf-8", "ignore")
     return text + "." * (size - len(text.encode("utf-8")))

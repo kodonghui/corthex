@@ -156,10 +156,10 @@ class MemoryRedactionTest(StoreCase):
 
     def test_tc028_four_small_calls_and_one_large_stay_within_growth_limit(self):
         worker = Path(__file__).with_name("bench_memory_redaction.py")
-        # About 18 seconds on Linux for 33 inputs, before format-overlaps and BUG-005's four; macOS Intel runners
-        # took 1.7 times as long.
+        # About 24 seconds on Linux for 40 inputs, each calibrated to the same time; macOS Intel runners took 1.7
+        # times as long, so the bound leaves room for them twice over.
         run = subprocess.run([sys.executable, str(worker), "--growth", "--samples", "5"],
-                             capture_output=True, text=True, timeout=60)
+                             capture_output=True, text=True, timeout=90)
         self.assertEqual(run.returncode, 0, "growth worker exit %d; input remains suppressed" % run.returncode)
         marked = [line for line in run.stdout.splitlines() if line.startswith("CORTHEX_REDACTION_BENCH=")]
         self.assertEqual(len(marked), 1)
@@ -179,7 +179,7 @@ class MemoryRedactionTest(StoreCase):
                           "korean-token-digits", "korean-quote-phrase", "resident-bad-date", "resident-label-short", "phone-near-miss",
                           "card-luhn-fail", "card-security-code", "account-long-digits", "format-overlaps",
                           "format-same-overlaps", "format-contained", "bearer-format", "jwt-after-keys",
-                          "header-in-credentials"})
+                          "header-in-credentials", "names-in-tokens"})
         for row in data["rows"]:
             self.assertEqual(row["samples"],5)
             self.assertEqual(row["large_bytes"], row["small_bytes"] * 4)
@@ -903,6 +903,33 @@ class KoreanAndPersonalRedactionTest(StoreCase):
                   "Bearer [redacted:bearer-token]: [redacted:authorization]\n")]
         for text, environment, expected in cases:
             with self.subTest(expected=expected):
+                self.assertTrue(self.both("curl -H x " + text + " y", environment) == "curl -H x " + expected + " y")
+
+    def test_tc441_an_assignment_whose_name_a_token_takes_still_loses_its_value(self):
+        # BUG-005: a token written right before `password=` took the name's letters, and with an environment
+        # value inside it the token went whole too, so the assignment's value stayed. Every value here is made
+        # up while the test runs.
+        value, secret = random_text(16), random_text(12)
+        cases = [("Bearer " + random_text(10) + value + ".password=" + secret, {"DEPLOY_TOKEN": value},
+                  "Bearer [redacted:bearer-token][redacted:assigned-secret]"),
+                 ("Bearer " + random_text(20) + ".password=" + secret, {},
+                  "Bearer [redacted:bearer-token][redacted:assigned-secret]"),
+                 ("sk-" + random_text(10) + value + "-password:" + secret, {"DEPLOY_TOKEN": value},
+                  "[redacted:openai-key]:[redacted:assigned-secret]"),
+                 # A key written right after the name takes part of it too, and white space may come before
+                 # the colon or the equals sign.
+                 ("password" + "sk-" + random_text(20) + "=" + secret, {},
+                  "password[redacted:openai-key]=[redacted:assigned-secret]"),
+                 ("Bearer " + random_text(20) + "password" + " " * 300 + "= " + secret, {},
+                  "Bearer [redacted:bearer-token]" + " " * 300 + "= [redacted:assigned-secret]"),
+                 # A token that ends in a name's letters and base64 padding stays one mark.
+                 ("Bearer " + random_text(20) + "secretXY==", {}, "Bearer [redacted:bearer-token]"),
+                 # A name inside an address's user name and password is none, as when url-credentials ran
+                 # before the names, so the host and the request after it stay.
+                 ("https://" + random_text(8) + ":sk-" + random_text(24) + "password=" + secret + "@example.com/path 요청",
+                  {}, "https://[redacted:url-credentials]@example.com/path 요청")]
+        for text, environment, expected in cases:
+            with self.subTest(expected=expected, values=len(environment)):
                 self.assertTrue(self.both("curl -H x " + text + " y", environment) == "curl -H x " + expected + " y")
 
     def test_tc442_a_value_that_holds_a_key_block_or_a_private_span_goes_whole(self):
