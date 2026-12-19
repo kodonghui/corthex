@@ -235,6 +235,7 @@ def stop_all(signum, frame):
         except OSError:
             pass
     sys.stderr.write("perspective-check: stopped; the reviewers it started were stopped too and nothing was saved\n")
+    sys.stderr.flush()  # os._exit skips the flush, and before Python 3.9 stderr is not line-buffered.
     os._exit(128 + signum)
 
 

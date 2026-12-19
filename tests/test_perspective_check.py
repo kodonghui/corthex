@@ -152,7 +152,8 @@ class PerspectiveCheckTest(unittest.TestCase):
         markdown = (self.folder / "out" / "perspective-check.md").read_text(encoding="utf-8")
         self.assertIn("## broken: failed", markdown)
         self.assertIn("not found: 1, of 4", markdown)
-        self.assertIn(markdown, done.stdout.decode("utf-8"))
+        # Windows writes standard output with CRLF line ends; the saved file keeps LF.
+        self.assertIn(markdown, done.stdout.decode("utf-8").replace("\r\n", "\n"))
 
     def test_no_answer_at_all_exits_with_one(self):
         done, report, _ = self.run_check([self.reviewer("broken", "fail")])
