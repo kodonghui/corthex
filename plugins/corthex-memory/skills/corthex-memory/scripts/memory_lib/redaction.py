@@ -77,6 +77,12 @@ COMPILED = tuple((kind, re.compile(pattern)) for kind, pattern in PATTERNS)
 # The services' key and token formats, which step 5 matches together: one can hold another,
 # as an Atlassian token can hold AIza and 35 characters. None has a group or a check.
 FORMATS = frozenset(kind for kind, _ in PATTERNS[1:[kind for kind, _ in PATTERNS].index("jwt") + 1])
+# Step 5 finds bearer tokens with the formats and step 4's values: a bearer token holds only token
+# characters, so a mark inside it would end it and leave the rest of it in the text (BUG-005).
+JOINED = FORMATS | {"bearer-token"}
+# Longer than every format's fixed beginning, the Slack webhook's address of 33 characters being the
+# longest, and than every key of fixed length, Google's 39 characters being the longest.
+REACH = 64
 SEPARATOR = re.compile("[ -]")
 # Luhn doubles every second digit from the right; these are the doubled digits' digit sums.
 DOUBLED = str.maketrans("0123456789", "0246813579")
@@ -239,21 +245,61 @@ def _replace(text, pattern, kind, boundary):
     return pattern.sub(emit, text), boundary + delta
 
 
-def _formats(text, formats, boundary):
-    """Replace the matches of the formats, each run of overlapping matches as one mark.
+def _every(pattern, text):
+    """The span of each match of a pattern that runs past the ones before it, as (start, end).
 
-    Run one after another, a format found inside a longer token of a later one
-    would break that token and leave the rest of it in the text. So every format
-    is matched in the same text; matches that overlap become one mark over the
-    characters they cover, named for the longest of them, or for the format
-    listed first among equally long ones. A mark can let another match start,
-    as a JWT may right after a key, so the search runs again until none is found.
+    A match can start inside an earlier match of its pattern and run past its end,
+    as a whole key can follow a few characters that begin one. So after each match
+    the search goes on from one character after its start, not from its end. A
+    match that ends inside the earlier ones adds nothing; the search then goes on
+    from REACH characters before its end, if that is later, which keeps it linear.
+    A match that starts further inside would take the character that stopped the
+    shorter one past its own fixed beginning, and no joined pattern takes there a
+    character that ends another of its matches (TC-440 compares this search with
+    one from every start). A span leaves out the pattern's group, whose text stays
+    before the mark.
     """
+    covered = position = 0
     while True:
-        found = sorted((match.start(), match.end(), match.start() - match.end(), rank)
-                       for rank, (_, pattern) in enumerate(formats) for match in pattern.finditer(text))
+        match = pattern.search(text, position)
+        if match is None:
+            return
+        if match.end() > covered:
+            yield match.end(1) if pattern.groups else match.start(), match.end()
+            covered, position = match.end(), match.start() + 1
+        else:
+            position = max(match.start() + 1, match.end() - REACH)
+
+
+def _join(text, values, patterns, boundary):
+    """Steps 4 and 5: step 4's values and the joined patterns, found in the same text.
+
+    Run one after another, a value or a format found inside a longer token would
+    break that token and leave the rest of it in the text, as an environment value
+    inside an Atlassian token or a key inside a bearer token would (BUG-003,
+    BUG-005). So each value is found wherever it occurs and each pattern with every
+    match that `_every` gives, in the same text, and those that overlap become one
+    mark over the characters they cover, named for the longest of them, or for the
+    first among equally long ones: the memory keys, the other values, then the
+    patterns in order. A mark can let another match start, as a JWT may right
+    after a key, so the patterns are searched again until none is found.
+    """
+    kinds = ("memory-key", "environment") + tuple(kind for kind, _ in patterns)
+    ranked = [(value, kinds.index(kind)) for value, kind in values.items()]
+    while True:
+        found = []
+        for value, rank in ranked:
+            start = text.find(value)
+            while start >= 0:
+                found.append((start, start + len(value), -len(value), rank))
+                start = text.find(value, start + 1)
+        # The values are looked for once, in the text that steps 2 and 3 left.
+        ranked = ()
+        for rank, (_, pattern) in enumerate(patterns, 2):
+            found += [(start, end, start - end, rank) for start, end in _every(pattern, text)]
         if not found:
             return text, boundary
+        found.sort()
         runs = []
         for start, end, shorter, rank in found:
             if runs and start < runs[-1][1]:
@@ -264,7 +310,7 @@ def _formats(text, formats, boundary):
                 runs.append([start, end, shorter, rank])
         pieces, used, delta = [], 0, 0
         for start, end, _, rank in runs:
-            mark = "[redacted:" + formats[rank][0] + "]"
+            mark = "[redacted:" + kinds[rank] + "]"
             pieces += [text[used:start], mark]
             if boundary is not None:
                 delta += _adjust(boundary, start, end, len(mark))
@@ -274,17 +320,8 @@ def _formats(text, formats, boundary):
             boundary += delta
 
 
-def _patterns(text, boundary):
-    """Step 5: the services' formats together, then each other pattern in order."""
-    patterns = COMPILED[1:]
-    text, boundary = _formats(text, [item for item in patterns if item[0] in FORMATS], boundary)
-    for kind, pattern in patterns:
-        if kind not in FORMATS:
-            text, boundary = _replace(text, pattern, kind, boundary)
-    return text, boundary
-
-
-def _environment(text, environment, boundary):
+def _values(environment):
+    """Step 4's values of 12 characters or more, each with its kind."""
     values = {}
     for name, value in environment.items():
         if not isinstance(name, str) or not isinstance(value, str):
@@ -296,24 +333,18 @@ def _environment(text, environment, boundary):
             continue
         if name in MEMORY_KEYS:
             values[value] = "memory-key"
-        elif SECRET_NAME.search(name):
+        else:
             values.setdefault(value, "environment")
-    for value in sorted(values, key=lambda item: (-len(item), item)):
-        mark = "[redacted:" + values[value] + "]"
-        if boundary is None:
-            text = text.replace(value, mark)
-            continue
-        pieces, used, delta = [], 0, 0
-        while True:
-            start = text.find(value, used)
-            if start < 0:
-                break
-            end = start + len(value)
-            pieces.extend((text[used:start], mark))
-            delta += _adjust(boundary, start, end, len(mark))
-            used = end
-        text = "".join(pieces) + text[used:]
-        boundary += delta
+    return values
+
+
+def _patterns(text, values, boundary):
+    """Steps 4 and 5: the values and the joined patterns together, then each other pattern in order."""
+    patterns = COMPILED[1:]
+    text, boundary = _join(text, values, [item for item in patterns if item[0] in JOINED], boundary)
+    for kind, pattern in patterns:
+        if kind not in JOINED:
+            text, boundary = _replace(text, pattern, kind, boundary)
     return text, boundary
 
 
@@ -337,9 +368,9 @@ def redact(text, environment=None):
     text, boundary = _replace(text, PRIVATE, "private", boundary)
     text, boundary = _replace(text, COMPILED[0][1], "private-key", boundary)
     # 4. All environment values are used only for redaction, never API auth.
-    text, boundary = _environment(text, dict(os.environ) if environment is None else environment, boundary)
+    values = _values(dict(os.environ) if environment is None else environment)
     # 5. Keep each pattern's name/header group, as the contract requires.
-    text, boundary = _patterns(text, boundary)
+    text, boundary = _patterns(text, values, boundary)
     # 6. A cut in either step reports the size before any transformation.
     if boundary is not None:
         text = text[:boundary]
