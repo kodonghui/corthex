@@ -85,7 +85,7 @@ When the work needs a desktop app, or a web page that the web search and fetch t
 | — | Study documents on one learning question, at any stage or on its own | `corthex-study` |
 | — | Diagrams explaining a flow, structure, comparison or change, at any stage or on its own | `corthex-diagram` |
 
-Use the current key names and display order in the stage contract. An unmigrated project retains its old layout, paths and records until explicit migration. Carry forward legacy checkpoint passes only where the alias table maps them to the current stage. Wireframe requires both old passes. No old pass implies brief, service-flow or integration approval.
+Use the current key names and display order in the stage contract. An unmigrated project retains its old layout, paths and records until explicit migration. Carry forward a legacy pass only for its approved scope and the alias table's mapped stage. Wireframe requires both old passes. No old pass implies brief, service-flow or integration approval.
 
 Every stage follows the six-slot [contract](references/stage-contract.md): inputs, outputs, human view, sync, human checkpoints and trace IDs. A project may skip stages or start in the middle; say which inputs are then missing. This does not hold for a feature change or a bug fix once a stage's checkpoint has been passed: follow section 5.
 

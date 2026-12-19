@@ -11,7 +11,7 @@ metadata:
 
 After release, compare the product brief's measured outcome metrics with their targets in a progress record or retrospective; they are not release-gate verdicts.
 
-Records let a later session, or another person, pick up the work without asking again. Write them where the project says (`records` in `.corthex/project.json`), or else where the profile says (`records` in `~/.corthex/profile.json`). If neither says, ask once and suggest a `docs/records/` folder in the repository.
+Records let a later session, or another person, pick up the work without asking again. Write them where the project says (`records` in `.corthex/project.json`), or else where the profile says (`records` in `~/.corthex/profile.json`). If neither says, ask once and suggest a `docs/records/` folder in the repository. When choosing a decision log, use [its location rules](references/decisions.md) to preserve any existing log.
 
 | Record | Use | Format |
 | --- | --- | --- |
@@ -52,7 +52,7 @@ Create a record page only as a row of one of these databases. A table inside an 
 
 Write readable names in narrative and in human-facing title and summary fields. If the title is the ID property, keep its exact ID there and use readable names in the body or what-changed field. Use titled Markdown links in the body and in text properties where the writer converts them to clickable links. When writing through the Notion API, use linked rich text (`text.link.url`) in text properties. If the writer only stores the Markdown as literal text, write the source title in the text property and link it in the row body. If the project schema has an evidence URL field, put the URL there. Keep the repository path in the source field. Keep IDs in the related IDs field and in any dedicated trace fields. Use the existing schema.
 
-Read the schema before writing. Find and reuse the existing row by its trace fields or source, even if its title follows an older format; mark rows replaced or removed instead of deleting them. The project's `records.location`, or the profile's `records.hub`, points to the records database.
+Read the schema before writing. Find and reuse the existing row by its trace fields or source, even if its title follows an older format; mark rows replaced or removed instead of deleting them. The project's `records.location`, or the profile's `records.hub`, points to the records database. Apply the [decision log location rules](references/decisions.md) before using the profile fallback for decisions.
 
 ## Finding past decisions
 

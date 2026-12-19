@@ -66,7 +66,7 @@ Keep an unmigrated project's old 13-stage layout, paths and approvals. Aliases r
 | `12-qa` | `qa` |
 | `13-presentation` | `presentation` |
 
-Carry forward legacy checkpoint passes only where the alias table maps them to the current stage. Wireframe requires both old passes. No old pass implies brief, service-flow or integration approval. Keep original evidence (`legacy`) and surface conflicts. Before new-key writes, use explicit migration ([project.md](project.md)).
+Carry forward a legacy pass only for its approved scope and the alias table's mapped stage. Wireframe requires both old passes. No old pass implies brief, service-flow or integration approval. Keep original evidence (`legacy`) and surface conflicts. Before new-key writes, use explicit migration ([project.md](project.md)).
 
 ## Trace IDs
 
@@ -99,7 +99,7 @@ After a stage's checkpoint, a feature change goes through every stage again from
 
 - `truth: source`: change the text source first, then update the human view.
 - `truth: human`: people edit in the human view. Refresh the text copy from it and do not edit the copy directly. Start each copied file or item with where it came from and when: its link, the human view's last edit time if the tool shows one, and the refresh time.
-- In domain, follow the documented board sync direction and preserve human edits as dated feedback before refreshing. If both sides changed since the last sync or the direction is unset, list the differences and ask before changing either side. In other stages, list differences and ask before changing either side.
+- In domain, follow the documented board sync direction and preserve human edits in the project records before refreshing. If both sides changed since the last sync or the direction is unset, list the differences and ask before changing either side. In other stages, list differences and ask before changing either side.
 - When the copy is older than the human view's last edit, say so before you rely on it, and offer to refresh it.
 
 ## Default human views

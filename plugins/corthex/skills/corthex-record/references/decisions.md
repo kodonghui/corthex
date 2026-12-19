@@ -1,6 +1,6 @@
 # Decision log
 
-One row per decision. Keep the log where the project settings specify, or where the profile specifies if the project gives no location. If neither gives one, ask once and suggest `docs/records/decisions.md` in the repository.
+One row per decision. Follow the project's records location. If none is set, continue in the existing decision log, including `docs/decisions.md` if the project used it. Keep its decision IDs. With no project setting or existing log, use the profile default. If no default exists, ask once and suggest `docs/records/decisions.md` in the repository.
 
 ## Template
 
