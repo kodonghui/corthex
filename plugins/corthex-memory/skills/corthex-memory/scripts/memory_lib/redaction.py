@@ -74,6 +74,9 @@ PATTERNS = (
     ("card-number", r"[0-9]{4}(?<![0-9]{5})(?:[0-9]{9,15}|(?:[ -][0-9]{3,6}){2,4})(?![0-9])"),
 )
 COMPILED = tuple((kind, re.compile(pattern)) for kind, pattern in PATTERNS)
+# The services' key and token formats, which step 5 matches together: one can hold another,
+# as an Atlassian token can hold AIza and 35 characters. None has a group or a check.
+FORMATS = frozenset(kind for kind, _ in PATTERNS[1:[kind for kind, _ in PATTERNS].index("jwt") + 1])
 SEPARATOR = re.compile("[ -]")
 # Luhn doubles every second digit from the right; these are the doubled digits' digit sums.
 DOUBLED = str.maketrans("0123456789", "0246813579")
@@ -236,6 +239,51 @@ def _replace(text, pattern, kind, boundary):
     return pattern.sub(emit, text), boundary + delta
 
 
+def _formats(text, formats, boundary):
+    """Replace the matches of the formats, each run of overlapping matches as one mark.
+
+    Run one after another, a format found inside a longer token of a later one
+    would break that token and leave the rest of it in the text. So every format
+    is matched in the same text; matches that overlap become one mark over the
+    characters they cover, named for the longest of them, or for the format
+    listed first among equally long ones. A mark can let another match start,
+    as a JWT may right after a key, so the search runs again until none is found.
+    """
+    while True:
+        found = sorted((match.start(), match.end(), match.start() - match.end(), rank)
+                       for rank, (_, pattern) in enumerate(formats) for match in pattern.finditer(text))
+        if not found:
+            return text, boundary
+        runs = []
+        for start, end, shorter, rank in found:
+            if runs and start < runs[-1][1]:
+                run = runs[-1]
+                run[1] = max(run[1], end)
+                run[2:] = min(run[2:], [shorter, rank])
+            else:
+                runs.append([start, end, shorter, rank])
+        pieces, used, delta = [], 0, 0
+        for start, end, _, rank in runs:
+            mark = "[redacted:" + formats[rank][0] + "]"
+            pieces += [text[used:start], mark]
+            if boundary is not None:
+                delta += _adjust(boundary, start, end, len(mark))
+            used = end
+        text = "".join(pieces) + text[used:]
+        if boundary is not None:
+            boundary += delta
+
+
+def _patterns(text, boundary):
+    """Step 5: the services' formats together, then each other pattern in order."""
+    patterns = COMPILED[1:]
+    text, boundary = _formats(text, [item for item in patterns if item[0] in FORMATS], boundary)
+    for kind, pattern in patterns:
+        if kind not in FORMATS:
+            text, boundary = _replace(text, pattern, kind, boundary)
+    return text, boundary
+
+
 def _environment(text, environment, boundary):
     values = {}
     for name, value in environment.items():
@@ -291,8 +339,7 @@ def redact(text, environment=None):
     # 4. All environment values are used only for redaction, never API auth.
     text, boundary = _environment(text, dict(os.environ) if environment is None else environment, boundary)
     # 5. Keep each pattern's name/header group, as the contract requires.
-    for kind, pattern in COMPILED[1:]:
-        text, boundary = _replace(text, pattern, kind, boundary)
+    text, boundary = _patterns(text, boundary)
     # 6. A cut in either step reports the size before any transformation.
     if boundary is not None:
         text = text[:boundary]
