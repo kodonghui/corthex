@@ -1038,6 +1038,12 @@ class InteractionCheckTest(unittest.TestCase):
                 self.assertNotIn("reduced-motion", [issue["check"] for issue in self.page_check(page)["issues"]])
         bare = [issue for issue in self.page_check(still, reduced=True)["issues"] if issue["check"] == "motion-reduced"]
         self.assertEqual([issue["level"] for issue in bare], ["warn"], bare)
+        # The warning stays in the issues when findings on elements have filled them to maxIssues.
+        capped = self.page("motion-reduced-cap.html", """<script>window.__pageCheckOptions = { maxIssues: 1 }</script>
+            <main style="padding: 24px"><h1>Motion</h1><p style="color: #ccc">Faint</p><p style="color: #ddd">Fainter</p></main>""")
+        report = self.page_check(capped, reduced=True)
+        self.assertGreater(report["counts"]["error"], 1, report)
+        self.assertIn("motion-reduced", [issue["check"] for issue in report["issues"]])
 
     def page_check(self, page, probe=None, reduced=False):
         """page-check's report on a page, after checking that the page's markup is as it was before; with `probe`, that

@@ -34,10 +34,12 @@
   const issues = [];
   const counts = { error: 0, warn: 0, info: 0 };
   const byCheck = {};
+  // A finding about the whole page is kept past maxIssues: there are a handful, and one of them says the motion results
+  // describe the reduced state.
   const add = (level, check, msg, el, extra) => {
     counts[level]++;
     byCheck[check] = (byCheck[check] || 0) + 1;
-    if (issues.length < o.maxIssues) {
+    if (issues.length < o.maxIssues || !el) {
       issues.push(Object.assign({ level, check, msg, where: el ? where(el) : "", text: el ? snippet(el.textContent) : "" }, extra || {}));
     }
   };
