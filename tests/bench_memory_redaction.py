@@ -23,7 +23,8 @@ MARKER = "CORTHEX_REDACTION_BENCH="
 SLOW = ("pem-begin-name-repeat", "pem-end-name-repeat", "jwt-no-dots", "jwt-base64-json", "token-quoted-escapes")
 WORD_INPUTS = ("token", "passwd", "secret", "apikey")
 # The hostile inputs of the joined search (BUG-003, BUG-005), timed at 512 KiB too.
-JOINED_INPUTS = ("format-overlaps", "format-same-overlaps", "format-contained", "bearer-format", "jwt-after-keys")
+JOINED_INPUTS = ("format-overlaps", "format-same-overlaps", "format-contained", "bearer-format", "jwt-after-keys",
+                 "header-in-credentials")
 # Inputs whose matches a check refuses, or cuts back to a card: each match runs Python code.
 KOREAN_INPUTS = ("korean-password-count", "korean-token-digits", "korean-quote-phrase", "resident-bad-date",
                  "card-luhn-fail", "card-security-code")
@@ -38,7 +39,7 @@ GROWTH = ("private-openers", "pem-begin-name-repeat", "jwt-no-dots",
     "korean-password-count", "korean-token-digits", "korean-quote-phrase", "resident-bad-date",
     "resident-label-short",
     "phone-near-miss", "card-luhn-fail", "card-security-code", "account-long-digits", "format-overlaps",
-    "format-same-overlaps", "format-contained", "bearer-format", "jwt-after-keys")
+    "format-same-overlaps", "format-contained", "bearer-format", "jwt-after-keys", "header-in-credentials")
 
 
 def made_up_card(body):
@@ -104,6 +105,9 @@ def slow_input(name, size):
         "bearer-format": ("", "Bearer " + "a" * 10 + "AIza" + "d" * 35 + "." + "e" * 20 + " "),
         # Keys that each end where a JWT could start, in one run of token characters.
         "jwt-after-keys": ("", "AKIA" + "A" * 16 + "eyJ"),
+        # Headers inside addresses' user names and passwords that hold keys, on one line: url-credentials is
+        # looked for with the keys' marks in their places, and every header is hidden.
+        "header-in-credentials": ("", "https://u:AIza" + "c" * 35 + "authorization:x@h "),
     }[name]
     text = (prefix + seed * (size // len(seed) + 1)).encode("utf-8")[:size].decode("utf-8", "ignore")
     return text + "." * (size - len(text.encode("utf-8")))

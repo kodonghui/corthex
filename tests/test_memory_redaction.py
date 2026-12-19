@@ -178,7 +178,8 @@ class MemoryRedactionTest(StoreCase):
                           "langsmith-near-minimum", "bearer-short-token", "korean-password-count",
                           "korean-token-digits", "korean-quote-phrase", "resident-bad-date", "resident-label-short", "phone-near-miss",
                           "card-luhn-fail", "card-security-code", "account-long-digits", "format-overlaps",
-                          "format-same-overlaps", "format-contained", "bearer-format", "jwt-after-keys"})
+                          "format-same-overlaps", "format-contained", "bearer-format", "jwt-after-keys",
+                          "header-in-credentials"})
         for row in data["rows"]:
             self.assertEqual(row["samples"],5)
             self.assertEqual(row["large_bytes"], row["small_bytes"] * 4)
