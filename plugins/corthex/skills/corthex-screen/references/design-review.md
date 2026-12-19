@@ -12,7 +12,7 @@ Use `corthex-uxui`'s page, interaction and token checks on the actual render; us
 
 Use an installed and approved detector such as [Hallmark's sloplint](https://github.com/Nutlope/hallmark), or review its kind of findings manually. Pin and record the detector version and configuration; do not install a dependency, hook or remote service automatically. Separate Floor, Reflex and Finish (or the corresponding severities) and keep the original report. Only a reproduced Floor finding that violates an applicable product contract or independently verified usability/accessibility requirement blocks the work on this layer. Fix and rerun it. Inspect the others with a reason and a decision, whether to fix or keep; no grade or aggregate count ranks the candidates.
 
-- Review such patterns as interchangeable empty cards, arbitrary decoration, invented brand/copy or numbers, gratuitous motion and mixed spacing/types. Test the indicated control or state before calling it broken.
+- The patterns to review are the AI-tell list in `corthex-uxui`'s `references/craft-principles.md`, the same list its Look check uses on every screen. Test the indicated control or state before calling it broken.
 - A method-specific stamp, styling convention or token naming requirement is not a common Floor. Distinguish the project's own token contract from one tool's format. Korean text mixed with legitimate uppercase abbreviations can be flagged as all-caps when a detector ignores Hangul. Preserve the approved terms and mark a reproduced false positive; do not lowercase them or remove required information to improve a score.
 - If no detector can run, review the same kinds of findings on the actual render and report detector not run. Never say the detector passed without running it.
 
