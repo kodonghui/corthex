@@ -491,8 +491,9 @@
   // ---------- 6. Motion ----------
   const LAYOUT = /^(width|height|top|left|right|bottom|inset|margin|padding|min-|max-)/;
   const secs = (v) => v.split(",").map((x) => (x.trim().endsWith("ms") ? parseFloat(x) / 1000 : parseFloat(x)));
-  // A duration of 1 ms or less is the usual reduced-motion reset (0.01ms), which leaves transition-property at "all": not motion.
-  const MOVES = 0.001;
+  // A duration of 10 ms or less ends within one frame at 60 Hz (about 17 ms): not motion. The usual reduced-motion reset
+  // (0.01ms, sometimes 0.01s) sets every duration so and leaves transition-property at "all".
+  const MOVES = 0.01;
   let moving = 0, scanned = 0;
   for (const el of document.body.querySelectorAll("*")) {
     if (++scanned > 5000) break;
@@ -512,9 +513,11 @@
     // repeating, for more than 0.1 s in all [proposal], flickers: it is motion and is named, with or without a reduced-motion rule.
     const names = s.animationName.split(",").map((x) => x.trim());
     const adur = secs(s.animationDuration), runs = s.animationIterationCount.split(",").map((x) => x.trim());
+    const play = s.animationPlayState.split(",").map((x) => x.trim());
+    const rendered = el.checkVisibility ? el.checkVisibility() : el.getClientRects().length > 0;
     let animated = false;
     names.forEach((n, i) => {
-      if (n === "none") return;
+      if (n === "none" || !rendered || play[i % play.length] === "paused") return;
       const d = adur[i % adur.length] || 0, r = runs[i % runs.length];
       if (d > MOVES) animated = true;
       else if (d > 0 && (r === "infinite" ? Infinity : parseFloat(r) || 0) * d > 0.1) {

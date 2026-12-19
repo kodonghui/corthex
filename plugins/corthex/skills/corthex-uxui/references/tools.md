@@ -26,7 +26,7 @@ Their principles are not optional: [craft-principles.md](craft-principles.md) re
 | Public reference | Where it may help | Boundary |
 | --- | --- | --- |
 | [Google DESIGN.md](https://github.com/google-labs-code/design.md) | The format of a project's rules file: YAML tokens for colours, type, corners, spacing, motion and parts, with the reasons in prose. Its CLI lints the file (WCAG contrast included), diffs two versions and exports tokens for Tailwind or DTCG | Apache-2.0; the format is alpha. A clean lint does not check what each colour means |
-| [Impeccable](https://github.com/pbakaus/impeccable) | Stage `mockup` working-screen critique, stage `qa` hardening; its `detect` for the Look check | Inspect actual render; its conventions and motion exceptions do not override the project. Run `detect` with `IMPECCABLE_OFFLINE=1` and `IMPECCABLE_NO_UPDATE_CHECK=1` |
+| [Impeccable](https://github.com/pbakaus/impeccable) | Stage `mockup` working-screen critique, stage `qa` hardening; its `detect` for the Look check | Inspect actual render; its conventions and motion exceptions do not override the project. Run `detect` without network access, with `IMPECCABLE_OFFLINE=1` and `IMPECCABLE_NO_UPDATE_CHECK=1` |
 | [Hallmark](https://github.com/Nutlope/hallmark) | Anti-slop observations and visual-method candidate; its `sloplint` for the Look check | Only reproduced common Floor violations block; style-specific warnings and Korean abbreviation false positives need review |
 | [Prototype and learn-taste](https://github.com/emilkowalski/skills) | Compare real-size alternatives and derive approved durable design rules; motion values and recipes | A vote is not grounds to change frozen tokens or add a hook |
 | [taste-skill](https://github.com/Leonxlnx/taste-skill) | Direction for public pages and dashboards; its local browser check | Its hooks and scripts need Node; install only with approval |
@@ -41,5 +41,5 @@ Detectors compared on 2026-12-19, on six versions of one dashboard made in six w
 
 | Detector | Time per page | Needs | Findings |
 | --- | --- | --- | --- |
-| Impeccable `detect` 4.13.16 | About 0.3 s | Node; no network with the two variables above set | 0–1 per version, each specific (such as a flat type scale) |
+| Impeccable `detect` 4.13.16 | About 0.3 s | Node; ran without network access and with the two variables above; the variables alone were not tested | 0–1 per version, each specific (such as a flat type scale) |
 | Hallmark `sloplint --render` 2.0.0 | About 3 s | Node and Chrome | 0–37 per version, mostly code hygiene: values outside the tokens, a 4 px grid, pure white. The version built under Hallmark had none and ranked last in the blind review |

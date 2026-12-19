@@ -961,6 +961,7 @@ class InteractionCheckTest(unittest.TestCase):
             <main style="padding: 24px"><h1>Motion</h1>
               <p id="reset" style="transition: width 0.01ms; animation: spin 0.01ms">Reset to almost nothing</p>
               <p id="extra" style="transition-property: all; transition-duration: 0.01ms, 900ms">A duration for no property</p>
+              <p id="ten" style="transition-duration: 0.01s">The reset written in seconds</p>
               <p id="twice" style="animation: spin 0.01ms 2; animation-name: spin; animation-duration: 0.01ms, 900ms">Twice, at once</p>
             </main>""")
         checks = [issue["check"] for issue in self.page_check(still)["issues"]]
@@ -968,13 +969,16 @@ class InteractionCheckTest(unittest.TestCase):
             self.assertNotIn(check, checks)
         # An animation that keeps repeating at the reset's speed flickers. It is named even beside a reduced-motion rule.
         strobe = self.page("motion-strobe.html", """
-            <style>@keyframes blink { to { opacity: 0 } } @media (prefers-reduced-motion: reduce) { h1 { color: inherit } }</style>
+            <style>@keyframes blink { to { transform: scale(0.9) } } @media (prefers-reduced-motion: reduce) { h1 { color: inherit } }</style>
             <main style="padding: 24px"><h1>Motion</h1>
               <p id="second" style="animation-name: blink, blink; animation-duration: 0.01ms; animation-iteration-count: 1, infinite">Blinks</p>
               <p id="many" style="animation: blink 1ms 100000">Blinks for 100 s</p>
+              <p id="five" style="animation: blink 5ms infinite">Blinks every 5 ms</p>
+              <p id="paused" style="animation: blink 0.01ms infinite paused">Held</p>
+              <p id="hidden" style="display: none; animation: blink 0.01ms infinite">Not shown</p>
             </main>""")
         found = [issue["where"] for issue in self.page_check(strobe)["issues"] if issue["check"] == "animation-flicker"]
-        self.assertEqual(found, ["p#second", "p#many"])
+        self.assertEqual(found, ["p#second", "p#many", "p#five"])
 
     def page_check(self, page):
         module = load_script(INTERACTION)
