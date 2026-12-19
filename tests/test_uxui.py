@@ -1280,6 +1280,11 @@ class DesignReferencesTest(unittest.TestCase):
             self.assertIn(part, top)
             self.assertIn(part, build)
         self.assertIn("revise it and show it again", build)
+        self.assertIn("stage `wireframe` screen definitions or the project's approved design policy", step)
+        # In a CORTHEX project the design policy takes a proposed file over, so there is one source of design rules.
+        self.assertIn("takes these rules over", build)
+        policy = read_text(PLUGINS / "corthex" / "skills" / "corthex-screen" / "references" / "design-policy.md")
+        self.assertIn("`DESIGN.md` that `corthex-uxui` proposed before the policy is an input", policy)
         self.assertIn("One the user approved is part of the design contract", step)
         self.assertIn("IMPECCABLE_OFFLINE=1", self.skill)
         self.assertIn("DESIGN.md [read / none / written]", read_text(CHECKLIST))

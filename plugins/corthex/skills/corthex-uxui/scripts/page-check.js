@@ -16,7 +16,8 @@
  *   Target size: 24×24 px (WCAG 2.5.8, with the spacing, in-sentence link and browser-sized control exceptions)
  *   Basic accessibility: img alt, field labels, html lang
  *   Motion: transition: all, properties that trigger layout, prefers-reduced-motion rules (durations of 10 ms or less,
- *           the usual reduced-motion reset, are not motion)
+ *           the usual reduced-motion reset, are not motion, except an animation driven by scrolling or one that keeps
+ *           repeating for more than 0.1 s in all)
  */
 (async (opts) => {
   const o = Object.assign({ maxIssues: 300, maxChars: 40000 }, opts || {});
