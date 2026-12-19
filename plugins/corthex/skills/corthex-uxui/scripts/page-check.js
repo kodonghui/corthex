@@ -505,7 +505,11 @@
     // CSS gives each property the duration at its place in the list, repeating the list; extra durations apply to nothing.
     // A later entry for the same property, a later "all" or a later layout shorthand that holds it replaces an earlier one.
     // Other shorthands (border, background, font and the rest) are not matched, which can only over-count motion.
-    const holds = (q, p) => q === p || q === "all" || (/^(margin|padding|inset)(-block|-inline)?$/.test(q) && p.startsWith(q + "-")) ||
+    // A physical shorthand holds only its physical sides and a logical one only its start and end; a logical property
+    // under a physical shorthand is not matched, which can only over-count as well.
+    const holds = (q, p) => q === p || q === "all" ||
+      (/^(margin|padding)$/.test(q) && /^(margin|padding)-(top|right|bottom|left)$/.test(p) && p.startsWith(q + "-")) ||
+      (/^(margin|padding|inset)-(block|inline)$/.test(q) && (p === q + "-start" || p === q + "-end")) ||
       (q === "inset" && /^(top|right|bottom|left)$/.test(p));
     const own = props.map((p, i) => (p === "none" || props.slice(i + 1).some((q) => holds(q, p)) ? 0 : dur[i % dur.length] || 0));
     // A property that a later entry holds moves for as long as that entry gives it, so a layout property under a later
@@ -545,10 +549,11 @@
     }
   };
   for (const sh of document.styleSheets) { try { scan(sh.cssRules); } catch (e) { unreadable++; } }
-  // With reduced motion on, the page's own reduced-motion rules apply and may have shortened its transitions to the
-  // 10 ms that does not count, so every motion result above describes the reduced state only.
-  if (reducedRule && matchMedia("(prefers-reduced-motion: reduce)").matches) {
-    add("info", "motion-reduced", "Measured with reduced motion on, under the page's reduced-motion rules: every motion result shows the reduced state; run again with reduced motion off", null);
+  // With reduced motion on, the page's own reduced-motion rules, read or in sheets that cannot be read, may have shortened
+  // its transitions to the 10 ms that does not count, so every motion result above describes the reduced state only.
+  if ((reducedRule || unreadable) && matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    add("warn", "motion-reduced", "Measured with reduced motion on" + (reducedRule ? ", under the page's reduced-motion rules" : ", with style sheets that could not be read") +
+      ": every motion result shows the reduced state; run again with reduced motion off", null);
   }
   if (moving && !reducedRule) {
     add(unreadable ? "info" : "warn", "reduced-motion",

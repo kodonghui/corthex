@@ -939,13 +939,15 @@ class InteractionCheckTest(unittest.TestCase):
               <p id="moves" style="transition: all 200ms">Still moves</p>
               <p id="fades" style="transition: all 0.01ms, opacity 200ms">Reset, then a fade</p>
               <p id="under" style="transition: height 400ms, all 400ms">Height moves under a later all</p>
+              <p id="cross" style="transition: margin-inline-start 300ms, margin 0s">A physical shorthand does not hold a logical side</p>
             </main>""")
         report = self.page_check(page)
         found = [issue["where"] for issue in report["issues"] if issue["check"] == "transition-all"]
         self.assertEqual(found, ["p#moves", "p#under"], report["issues"])
-        # A layout property under a later "all" still moves, and still triggers layout.
+        # A layout property under a later "all" still moves, and still triggers layout; so does a logical side that a later
+        # physical shorthand does not hold.
         layout = [issue for issue in report["issues"] if issue["check"] == "transition-layout"]
-        self.assertEqual([issue["where"] for issue in layout], ["p#under"], report["issues"])
+        self.assertEqual([issue["where"] for issue in layout], ["p#under", "p#cross"], report["issues"])
         self.assertIn("height", layout[0]["msg"])
         # Without a reduced-motion rule, a reset that names a layout property and an animation is still not motion.
         still = self.page("motion-reset-only.html", """
@@ -1302,6 +1304,8 @@ class DesignReferencesTest(unittest.TestCase):
             self.assertIn(part, top)
             self.assertIn(part, build)
         self.assertIn("revise it and show it again", build)
+        # Keeping and changing the file does not depend on the condition for proposing one.
+        self.assertIn("- Keeping the rules file: once the project has a `DESIGN.md`, proposed or approved,", build)
         self.assertIn("stage `wireframe` screen definitions or the project's approved design policy", step)
         # In a CORTHEX project the design policy takes a proposed file over, so there is one source of design rules.
         self.assertIn("takes these rules over", build)

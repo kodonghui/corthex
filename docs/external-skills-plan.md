@@ -121,7 +121,7 @@ The gate has five rules.
 
 ### 3.1 License of each candidate
 
-Every row was checked on 2026-12-06 (UTC). The commit is the head of the default branch at that time, and the date is that commit's date. Where the copyright holder is an individual named by a real name, the name is not copied into this document and the cell says "one individual". Where the holder is written only as the GitHub account that owns the repository (Taste Skill, Huashu Design, stack-diagram, awesome-opus5-5-videos, REA), that name may identify a person, so it is not copied either and the cell says "the repository owner's account" (the same name stays in the repository's address). Where the holder is a company or an organization, the notice is copied as written. The exact notice is in the license file linked in each row.
+Every row was checked on 2026-12-06 (UTC), except the four rows of 2026-12-19, checked on that date. The commit is the head of the default branch at that time, and the date is that commit's date. Where the copyright holder is an individual named by a real name, the name is not copied into this document and the cell says "one individual". Where the holder is written only as the GitHub account that owns the repository (Taste Skill, Huashu Design, stack-diagram, awesome-opus5-5-videos, REA), that name may identify a person, so it is not copied either and the cell says "the repository owner's account" (the same name stays in the repository's address). Where the holder is a company or an organization, the notice is copied as written. The exact notice is in the license file linked in each row.
 
 Two phrases in the "Conditions to keep" column mean the following.
 
