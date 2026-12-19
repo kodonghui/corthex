@@ -80,8 +80,12 @@ COMPILED = tuple((kind, re.compile(pattern)) for kind, pattern in PATTERNS)
 # as an Atlassian token can hold AIza and 35 characters. None has a group or a check.
 FORMATS = frozenset(kind for kind, _ in PATTERNS[1:[kind for kind, _ in PATTERNS].index("jwt") + 1])
 # Step 5 finds bearer tokens with the formats and step 4's values: a bearer token holds only token
-# characters, so a mark inside it would end it and leave the rest of it in the text (BUG-005).
-JOINED = FORMATS | {"bearer-token"}
+# characters, so a mark inside it would end it and leave the rest of it in the text (BUG-005). The
+# value after `Authorization:` is found with them too, since a bearer token written right before the
+# name takes its letters, which would leave the value without its name.
+JOINED = FORMATS | {"bearer-token", "authorization"}
+# The value after `Authorization:` takes the rest of its line, a mark too, so it is looked for once.
+ONCE = frozenset({"authorization"})
 # Longer than every format's fixed beginning, the Slack webhook's address of 33 characters being the
 # longest, and than every key of fixed length, Google's 39 characters being the longest.
 REACH = 64
@@ -345,6 +349,23 @@ def _jwts(text, ends):
             yield start, known[run]
 
 
+def _blocks(text, private):
+    """Step 3's key blocks in step 1's text, as (start, end): a line inside a private span counts for none.
+
+    When step 2 ran first, a span's mark stood in place of the lines inside it, so
+    such a line neither began nor ended a block. The spans' characters are hidden
+    here in the same way, by characters that no line of a block holds, so that the
+    blocks are those that step 3 found then, at their places in step 1's text.
+    """
+    if private:
+        pieces, used = [], 0
+        for start, end in private:
+            pieces += [text[used:start], "\0" * (end - start)]
+            used = end
+        text = "".join(pieces) + text[used:]
+    return [match.span() for match in COMPILED[0][1].finditer(text)]
+
+
 def _join(text, values, patterns, boundary):
     """Steps 2 to 5: the private spans, the key blocks, step 4's values and the joined patterns, in the same text.
 
@@ -359,22 +380,24 @@ def _join(text, values, patterns, boundary):
     the key blocks, then the patterns in order. A JWT right after a span, a value
     or a match, where a mark will stand, is looked for in the same text (`_jwts`).
     A mark can still let another match start, so the patterns are searched again
-    until none is found.
+    until none is found; the values, the spans, the blocks and the patterns in
+    ONCE are looked for once, in step 1's text.
     """
     kinds = ("memory-key", "environment", "private", "private-key") + tuple(kind for kind, _ in patterns)
     jwt = kinds.index("jwt") if "jwt" in kinds else None
-    ranked = [(value, kinds.index(kind)) for value, kind in values.items()]
-    spans = ((PRIVATE, 2), (COMPILED[0][1], 3))
+    first = True
     while True:
         found = []
-        for value, rank in ranked:
-            found += [(start, end, -len(value), rank) for start, end in _places(text, value)]
-        for pattern, rank in spans:
-            found += [(match.start(), match.end(), match.start() - match.end(), rank) for match in pattern.finditer(text)]
-        # The values and the spans are looked for once, in step 1's text.
-        ranked = spans = ()
-        for rank, (_, pattern) in enumerate(patterns, 4):
-            found += [(start, end, start - end, rank) for start, end in _every(pattern, text)]
+        if first:
+            for value, kind in values.items():
+                found += [(start, end, -len(value), kinds.index(kind)) for start, end in _places(text, value)]
+            private = [match.span() for match in PRIVATE.finditer(text)]
+            found += [(start, end, start - end, 2) for start, end in private]
+            found += [(start, end, start - end, 3) for start, end in _blocks(text, private)]
+        for rank, (kind, pattern) in enumerate(patterns, 4):
+            if first or kind not in ONCE:
+                found += [(start, end, start - end, rank) for start, end in _every(pattern, text)]
+        first = False
         if jwt is not None:
             found += [(start, end, start - end, jwt) for start, end in _jwts(text, [end for _, end, _, _ in found])]
         if not found:

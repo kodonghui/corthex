@@ -22,6 +22,8 @@ from memory_lib import redaction
 MARKER = "CORTHEX_REDACTION_BENCH="
 SLOW = ("pem-begin-name-repeat", "pem-end-name-repeat", "jwt-no-dots", "jwt-base64-json", "token-quoted-escapes")
 WORD_INPUTS = ("token", "passwd", "secret", "apikey")
+# The hostile inputs of the joined search (BUG-003, BUG-005), timed at 512 KiB too.
+JOINED_INPUTS = ("format-overlaps", "format-same-overlaps", "format-contained", "bearer-format", "jwt-after-keys")
 # Inputs whose matches a check refuses, or cuts back to a card: each match runs Python code.
 KOREAN_INPUTS = ("korean-password-count", "korean-token-digits", "korean-quote-phrase", "resident-bad-date",
                  "card-luhn-fail", "card-security-code")
@@ -125,6 +127,7 @@ def inputs():
         **{name + "-repeat": fill(name) for name in WORD_INPUTS},
         "jwt-percent-repeat": slow_input("jwt-percent-repeat", redaction.ENTRY_BYTES),
         **{name: fill(slow_input(name, 4096)) for name in KOREAN_INPUTS},
+        **{name: slow_input(name, redaction.ENTRY_BYTES) for name in JOINED_INPUTS},
     }
 
 
