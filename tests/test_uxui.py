@@ -1029,13 +1029,14 @@ class InteractionCheckTest(unittest.TestCase):
 
     def page_check(self, page, probe=None, reduced=False):
         """page-check's report on a page, after checking that the page's markup is as it was before; with `probe`, that
-        expression's value on the page goes in as "probe". With `reduced`, the browser prefers reduced motion."""
+        expression's value on the page goes in as "probe". With `reduced`, the browser prefers reduced motion; without it,
+        it prefers none, whatever the system says: on a Windows runner in CI the browser reported reduced motion unasked."""
         module = load_script(INTERACTION)
         with mock.patch.dict(os.environ, {"HOME": str(self.home), "USERPROFILE": str(self.home)}):
             browser = module.Browser(module.find_browser(), {"localhost"}, [flag.split("=", 1)[1] for flag in self.flags], 30)
         try:
-            if reduced:
-                browser.call("Emulation.setEmulatedMedia", {"features": [{"name": "prefers-reduced-motion", "value": "reduce"}]})
+            browser.call("Emulation.setEmulatedMedia", {"features": [
+                {"name": "prefers-reduced-motion", "value": "reduce" if reduced else "no-preference"}]})
             browser.call("Page.navigate", {"url": page.as_uri()})
             for _ in range(100):
                 if browser.evaluate("location.protocol + document.readyState") == "file:complete":
