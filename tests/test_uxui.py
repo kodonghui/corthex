@@ -1283,6 +1283,12 @@ class DesignReferencesTest(unittest.TestCase):
         self.assertIn("stage `wireframe` screen definitions or the project's approved design policy", step)
         # In a CORTHEX project the design policy takes a proposed file over, so there is one source of design rules.
         self.assertIn("takes these rules over", build)
+        self.assertIn("until then an approved `DESIGN.md` stays in force", build)
+        self.assertIn("then the project's `DESIGN.md`", step.splitlines()[0])
+        # The craft principles that step 2 reads carry the same detector rule as the Look check.
+        craft = read_text(SKILL / "references" / "craft-principles.md")
+        self.assertIn("approved detector, without network access", craft)
+        self.assertIn("A detector that finds nothing does not pass a screen by itself", craft)
         policy = read_text(PLUGINS / "corthex" / "skills" / "corthex-screen" / "references" / "design-policy.md")
         self.assertIn("`DESIGN.md` that `corthex-uxui` proposed before the policy is an input", policy)
         self.assertIn("One the user approved is part of the design contract", step)

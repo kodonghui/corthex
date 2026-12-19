@@ -2,7 +2,7 @@
 
 [English](external-skills-plan.md)
 
-밖에서 모은 스킬과 도구 33개를 CORTHEX에 어떻게 들일지 정한 표와, 그 결정에서 나온 PR 계획이에요. 조사 기록이고 코드는 바꾸지 않았어요.
+밖에서 모은 스킬과 도구 33개를 CORTHEX에 어떻게 들일지 정한 표와, 그 결정에서 나온 PR 계획이에요. 2026-12-19에 네 행을 더했어요(2.7절). 조사 기록이고 코드는 바꾸지 않았어요.
 
 - **확인한 날:** 2026-12-06 (UTC, 한국 시간으로 2026-12-07 새벽). 라이선스는 저장소마다 LICENSE 파일을 GitHub API로 읽어서 확인했고, 표에 확인한 커밋을 적었어요.
 - **결정 권한:** 도구별 결정은 사용자가 이 조사에 맡겼어요(조율 세션이 전한 지시, 한국 시간 2026-12-07 01:49). 그래서 결정 칸은 추천이 아니라 결정이에요. 측정이나 다른 조사를 기다리는 행은 그렇게 적었어요.
@@ -511,7 +511,7 @@ CORTHEX 밖의 일(글, 사업 판단)에 원본을 쓰고 싶으면 개인 기�
 
 **확인한 것**
 
-- 후보 33개 저장소의 LICENSE 파일(또는 없음), 기본 브랜치의 맨 위 커밋과 날짜를 GitHub API로 읽었어요.
+- 후보 33개 저장소의 LICENSE 파일(또는 없음), 기본 브랜치의 맨 위 커밋과 날짜를 GitHub API로 읽었어요. 2026-12-19의 네 행은 그날 같은 방법으로 읽었어요(3.1절).
 - README, NOTICE, CREDITS, 서드파티 고지 파일에서 자산 조건과 비용 안내를 읽었어요.
 - Taste Skill은 SKILL.md(381줄), CHANGELOG, 예시의 CREDITS.md, 이전 버전의 SKILL.md를 읽었어요. grill-me는 스킬 파일 셋과 설명 문서 둘을 읽었어요.
 - 우리 쪽은 이 저장소 `main`(커밋 `cb9b1d1`)의 스킬 문서와 검사 스크립트를 읽었어요.
@@ -594,3 +594,6 @@ CORTHEX 밖의 일(글, 사업 판단)에 원본을 쓰고 싶으면 개인 기�
 - [JeongK7998/wireflow-review](https://github.com/JeongK7998/wireflow-review/tree/094b1c6f12b0368d8e38e511cb66190bc9587eaf)
 - [haydenschmitty/floorplan](https://github.com/haydenschmitty/floorplan/tree/94f81b463b7617e06d873ac71323ce71644c8399)
 - [morluto/rea (REA)](https://github.com/morluto/rea/tree/67bc13b79f9e3899bb3adcb9aa27a8d6bb835aeb)
+- [google-labs-code/design.md](https://github.com/google-labs-code/design.md/tree/326ec860e51fce0241ce4d750df0fe880a374759)
+- [suryakosaraju/hotgaze](https://github.com/suryakosaraju/hotgaze/tree/a018facf07fbe6f26b589c2df5d66dfbbba93676)
+- [beautifului.dev](https://www.beautifului.dev/), [21st.dev](https://21st.dev): 2026-12-19에 읽은 사이트

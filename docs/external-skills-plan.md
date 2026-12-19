@@ -2,7 +2,7 @@
 
 [한국어](external-skills-plan.ko.md)
 
-A table that decides how each of 33 outside skills and tools comes into CORTHEX, and the pull request plan that follows from it. This is a research record; no code changed.
+A table that decides how each of 33 outside skills and tools comes into CORTHEX, and the pull request plan that follows from it; four more rows were added on 2026-12-19 (section 2.7). This is a research record; no code changed.
 
 - **Checked on:** 2026-12-06 (UTC; the early hours of 2026-12-07 in Korea time). Each license was read from the repository's LICENSE file through the GitHub API, and the table names the commit that was read.
 - **Authority:** the user left the per-tool decisions to this research (an instruction relayed by the coordinating session, 2026-12-07 01:49 Korea time). So the decision column holds decisions, not recommendations. A row that waits for a measurement or for other research says so.
@@ -511,7 +511,7 @@ These are not made into pull requests now; each starts after the work before it 
 
 **Checked**
 
-- For the 33 candidate repositories, the LICENSE file (or its absence) and the head commit of the default branch with its date, read through the GitHub API.
+- For the 33 candidate repositories, the LICENSE file (or its absence) and the head commit of the default branch with its date, read through the GitHub API; for the four rows of 2026-12-19, the same on that date (section 3.1).
 - Asset conditions and cost notes in each README, NOTICE, CREDITS and third-party notice file.
 - For Taste Skill: SKILL.md (381 lines), the CHANGELOG, the examples' CREDITS.md and the old version's SKILL.md. For grill-me: three skill files and two documentation pages.
 - On our side: the skill text and check scripts of this repository's `main` (commit `cb9b1d1`).
@@ -594,3 +594,6 @@ These are not made into pull requests now; each starts after the work before it 
 - [JeongK7998/wireflow-review](https://github.com/JeongK7998/wireflow-review/tree/094b1c6f12b0368d8e38e511cb66190bc9587eaf)
 - [haydenschmitty/floorplan](https://github.com/haydenschmitty/floorplan/tree/94f81b463b7617e06d873ac71323ce71644c8399)
 - [morluto/rea (REA)](https://github.com/morluto/rea/tree/67bc13b79f9e3899bb3adcb9aa27a8d6bb835aeb)
+- [google-labs-code/design.md](https://github.com/google-labs-code/design.md/tree/326ec860e51fce0241ce4d750df0fe880a374759)
+- [suryakosaraju/hotgaze](https://github.com/suryakosaraju/hotgaze/tree/a018facf07fbe6f26b589c2df5d66dfbbba93676)
+- [beautifului.dev](https://www.beautifului.dev/) and [21st.dev](https://21st.dev), sites read on 2026-12-19
