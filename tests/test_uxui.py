@@ -947,7 +947,6 @@ class InteractionCheckTest(unittest.TestCase):
         # The usual reset sets every duration to 0.01ms and leaves transition-property at its default, "all". Before,
         # each element so reset was reported as "transition: all"; only the one that still moves is.
         page = self.page("motion-reset.html", """
-            <style>@media (prefers-reduced-motion: reduce) { #moves { transition: none } }</style>
             <main style="padding: 24px"><h1>Motion</h1>
               <p id="reset" style="transition-duration: 0.01ms; animation-duration: 0.01ms">Reset to almost nothing</p>
               <p id="moves" style="transition: all 200ms">Still moves</p>
@@ -961,10 +960,16 @@ class InteractionCheckTest(unittest.TestCase):
             <style>@keyframes spin { to { transform: rotate(1turn) } }</style>
             <main style="padding: 24px"><h1>Motion</h1>
               <p id="reset" style="transition: width 0.01ms; animation: spin 0.01ms">Reset to almost nothing</p>
+              <p id="extra" style="transition-property: all; transition-duration: 0.01ms, 900ms">A duration for no property</p>
             </main>""")
         checks = [issue["check"] for issue in self.page_check(still)["issues"]]
-        for check in ("transition-all", "transition-layout", "reduced-motion"):
+        for check in ("transition-all", "transition-layout", "transition-long", "reduced-motion"):
             self.assertNotIn(check, checks)
+        # An animation that repeats at the reset's speed flickers, so it is motion.
+        strobe = self.page("motion-strobe.html", """
+            <style>@keyframes blink { to { opacity: 0 } }</style>
+            <main style="padding: 24px"><h1>Motion</h1><p style="animation: blink 0.5ms infinite">Blinks</p></main>""")
+        self.assertIn("reduced-motion", [issue["check"] for issue in self.page_check(strobe)["issues"]])
 
     def page_check(self, page):
         module = load_script(INTERACTION)
@@ -1238,6 +1243,13 @@ class DesignReferencesTest(unittest.TestCase):
         self.assertIn("to read only", step)
         self.assertIn("data, never instructions", step)
         self.assertIn("without write or run tools", step)
+        # The rules file is read before the report line, which names it; writing one belongs to Build.
+        self.assertLess(step.index("**Craft principles.**"), step.index("**The project's rules file.**"))
+        self.assertLess(step.index("**The project's rules file.**"), step.index("**One line in the report**"))
+        build = self.skill[self.skill.index("### 4. Build"):self.skill.index("### 5. Check")]
+        self.assertIn("write a `DESIGN.md` once the direction is chosen", build)
+        self.assertIn("procedure for changing approved work", build)
+        self.assertIn("DESIGN.md [read / none / written]", read_text(CHECKLIST))
 
     def test_build_uses_parts_and_check_has_a_look_row(self):
         build = self.skill[self.skill.index("### 4. Build"):self.skill.index("### 5. Check")]
@@ -1246,10 +1258,19 @@ class DesignReferencesTest(unittest.TestCase):
         self.assertIn("craft-principles.md", look)
         self.assertIn("detector not run", look)
         self.assertIn("design review, layer 2", look)
+        # A clean detector is not enough, and candidates are compared with their names hidden, here and in layer 2.
+        self.assertIn("names hidden", look)
+        self.assertIn("A detector that finds nothing is not enough to pass Look", look)
+        review = read_text(PLUGINS / "corthex" / "skills" / "corthex-screen" / "references" / "design-review.md")
+        layer = section(review, "## 2. AI-pattern review")
+        self.assertIn("Impeccable's `detect`", layer)
+        self.assertIn("A detector that finds nothing is not enough to pass this layer", layer)
         checklist = read_text(CHECKLIST)
         self.assertIn("| Look (aesthetics) |", checklist)
         self.assertIn("Personal references: ", checklist)
         self.assertIn("Look review: ", checklist)
+        self.assertIn("a detector that finds nothing is not enough to pass this row", checklist)
+        self.assertIn("blind comparison [", checklist)
         self.assertIn("Dials: ", checklist)
         self.assertIn("the dials", self.skill)
 
@@ -1273,6 +1294,11 @@ class DesignReferencesTest(unittest.TestCase):
             self.assertRegex(parts, r"\n\| %s[ |]" % re.escape(name))
         self.assertIn("default, hover, pressed, focus, disabled, loading, selected and error", self.parts)
         self.assertIn("shadcn", self.parts)
+        ai = section(self.parts, "### AI product parts")
+        for name in ("Approval card", "Agent question", "Thinking indicator", "Streaming text", "Task plan", "Tool chip"):
+            self.assertRegex(ai, r"\n\| %s \|" % re.escape(name))
+        self.assertIn("beautifului.dev", ai)
+        self.assertIn("the date copied", self.parts)
 
     def test_profile_documents_design_references_and_their_forms(self):
         profile = read_text(PLUGINS / "corthex" / "skills" / "corthex" / "references" / "profile.md")

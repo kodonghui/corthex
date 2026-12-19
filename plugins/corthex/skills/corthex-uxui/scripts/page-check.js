@@ -499,14 +499,18 @@
     const s = css(el);
     const dur = secs(s.transitionDuration);
     const props = s.transitionProperty.split(",").map((x) => x.trim());
-    if (dur.some((d) => d > MOVES)) {
+    // CSS gives each property the duration at its place in the list, repeating the list; extra durations apply to nothing.
+    const own = props.map((p, i) => (p === "none" ? 0 : dur[i % dur.length] || 0));
+    if (own.some((d) => d > MOVES)) {
       moving++;
-      if (props.some((p, i) => p === "all" && (dur[i % dur.length] || 0) > MOVES)) add("warn", "transition-all", "transition: all (name only the properties that move)", el);
-      const lay = props.filter((p, i) => LAYOUT.test(p) && (dur[i % dur.length] || 0) > MOVES);
+      if (props.some((p, i) => p === "all" && own[i] > MOVES)) add("warn", "transition-all", "transition: all (name only the properties that move)", el);
+      const lay = props.filter((p, i) => LAYOUT.test(p) && own[i] > MOVES);
       if (lay.length) add("warn", "transition-layout", "Animates properties that trigger layout: " + lay.join(", ") + " (use transform and opacity)", el);
-      if (Math.max(...dur) > 0.5) add("info", "transition-long", "Transition longer than 0.5 s: " + Math.max(...dur) + "s", el);
+      if (Math.max(...own) > 0.5) add("info", "transition-long", "Transition longer than 0.5 s: " + Math.max(...own) + "s", el);
     }
-    if (s.animationName !== "none" && secs(s.animationDuration).some((d) => d > MOVES)) moving++;
+    // The reset also runs each animation once; one that repeats at that speed still flickers, so it counts as motion.
+    const runs = s.animationIterationCount.split(",").map((x) => x.trim());
+    if (s.animationName !== "none" && secs(s.animationDuration).some((d, i) => d > MOVES || (d > 0 && runs[i % runs.length] !== "1"))) moving++;
   }
   let reducedRule = false, unreadable = 0;
   const scan = (rules) => {
