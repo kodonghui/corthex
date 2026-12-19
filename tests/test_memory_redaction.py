@@ -244,7 +244,8 @@ class MemoryRedactionTest(StoreCase):
     def test_tc027_pattern_failure_propagates_without_returning_or_writing_source(self):
         before = self.snapshot()
         broken = mock.Mock()
-        broken.sub.side_effect = ValueError("made-up redaction error")
+        # The key block pattern is searched with finditer, in the same text as step 4's values and the formats.
+        broken.finditer.side_effect = ValueError("made-up redaction error")
         with mock.patch.object(redaction, "COMPILED", (("private-key", broken),)):
             with self.assertRaisesRegex(ValueError, "made-up redaction error"):
                 redaction.redact(random_text(32), {})

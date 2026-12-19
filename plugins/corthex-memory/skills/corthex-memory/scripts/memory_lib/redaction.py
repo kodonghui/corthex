@@ -319,14 +319,15 @@ def _places(text, value):
 
 
 def _jwts(text, ends):
-    """The JWT that starts right where a value or a match ends, for each such end, as (start, end).
+    """The JWT that starts right where a span, a value or a match ends, for each such end, as (start, end).
 
-    A mark ends in `]`, after which a JWT may start, so a JWT right after a value or
-    a match is found only once the marks stand, and a key or a value inside it would
-    by then be marked too and break it. So the JWT is looked for at each such end in
-    the same text, as if the mark stood before it. A JWT's header takes the whole
-    run of token characters after `eyJ`, so JWTs whose headers end in the same run
-    end alike: each run's end is found and tried once, which keeps this linear.
+    A mark ends in `]`, after which a JWT may start, so a JWT right after a span, a
+    value or a match is found only once the marks stand, and a key or a value inside
+    it would by then be marked too and break it. So the JWT is looked for at each
+    such end in the same text, as if the mark stood before it. A JWT's header takes
+    the whole run of token characters after `eyJ`, so JWTs whose headers end in the
+    same run end alike: each run's end is found and tried once, which keeps this
+    linear.
     """
     known, run = {}, -1
     for start in sorted(set(ends)):
@@ -345,29 +346,34 @@ def _jwts(text, ends):
 
 
 def _join(text, values, patterns, boundary):
-    """Steps 4 and 5: step 4's values and the joined patterns, found in the same text.
+    """Steps 2 to 5: the private spans, the key blocks, step 4's values and the joined patterns, in the same text.
 
-    Run one after another, a value or a format found inside a longer token would
-    break that token and leave the rest of it in the text, as an environment value
-    inside an Atlassian token or a key inside a bearer token would (BUG-003,
-    BUG-005). So each value is found wherever it occurs and each pattern with every
-    match that `_every` gives, in the same text, and those that overlap become one
-    mark over the characters they cover, named for the longest of them, or for the
-    first among equally long ones: the memory keys, the other values, then the
-    patterns in order. A JWT right after a value or a match, where a mark will
-    stand, is looked for in the same text (`_jwts`). A mark can still let another
-    match start, so the patterns are searched again until none is found.
+    Run one after another, a span, a value or a format found inside a longer one
+    would break it and leave the rest of it in the text, as an environment value
+    inside an Atlassian token, a key inside a bearer token or a key block inside an
+    environment value would (BUG-003, BUG-005, BUG-006). So each span and each
+    value is found wherever it occurs and each pattern with every match that
+    `_every` gives, in the same text, and those that overlap become one mark over
+    the characters they cover, named for the longest of them, or for the first
+    among equally long ones: the memory keys, the other values, the private spans,
+    the key blocks, then the patterns in order. A JWT right after a span, a value
+    or a match, where a mark will stand, is looked for in the same text (`_jwts`).
+    A mark can still let another match start, so the patterns are searched again
+    until none is found.
     """
-    kinds = ("memory-key", "environment") + tuple(kind for kind, _ in patterns)
+    kinds = ("memory-key", "environment", "private", "private-key") + tuple(kind for kind, _ in patterns)
     jwt = kinds.index("jwt") if "jwt" in kinds else None
     ranked = [(value, kinds.index(kind)) for value, kind in values.items()]
+    spans = ((PRIVATE, 2), (COMPILED[0][1], 3))
     while True:
         found = []
         for value, rank in ranked:
             found += [(start, end, -len(value), rank) for start, end in _places(text, value)]
-        # The values are looked for once, in the text that steps 2 and 3 left.
-        ranked = ()
-        for rank, (_, pattern) in enumerate(patterns, 2):
+        for pattern, rank in spans:
+            found += [(match.start(), match.end(), match.start() - match.end(), rank) for match in pattern.finditer(text)]
+        # The values and the spans are looked for once, in step 1's text.
+        ranked = spans = ()
+        for rank, (_, pattern) in enumerate(patterns, 4):
             found += [(start, end, start - end, rank) for start, end in _every(pattern, text)]
         if jwt is not None:
             found += [(start, end, start - end, jwt) for start, end in _jwts(text, [end for _, end, _, _ in found])]
@@ -413,7 +419,7 @@ def _values(environment):
 
 
 def _patterns(text, values, boundary):
-    """Steps 4 and 5: the values and the joined patterns together, then each other pattern in order."""
+    """Steps 2 to 5: the spans, the values and the joined patterns together, then each other pattern in order."""
     patterns = COMPILED[1:]
     text, boundary = _join(text, values, [item for item in patterns if item[0] in JOINED], boundary)
     for kind, pattern in patterns:
@@ -438,12 +444,9 @@ def redact(text, environment=None):
         # its prefix even if that scalar straddles it. The final cut is safe.
         if len(prefix.encode("utf-8")) < ENTRY_BYTES:
             boundary += 1
-    # 2–3. Private spans and key blocks precede all exact-value/pattern passes.
-    text, boundary = _replace(text, PRIVATE, "private", boundary)
-    text, boundary = _replace(text, COMPILED[0][1], "private-key", boundary)
     # 4. All environment values are used only for redaction, never API auth.
     values = _values(dict(os.environ) if environment is None else environment)
-    # 5. Keep each pattern's name/header group, as the contract requires.
+    # 2–5. Private spans, key blocks, values and patterns; each pattern keeps its name/header group.
     text, boundary = _patterns(text, values, boundary)
     # 6. A cut in either step reports the size before any transformation.
     if boundary is not None:

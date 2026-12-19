@@ -31,8 +31,6 @@ _ATTRS = dict(request={'kind','instructions','group'},state=set(),line={'id','pa
 def _redact(text, environment, credentials):
     text = redaction._unicode(text)
     if len(text.encode('utf-8')) > _LIMIT:raise ValueError('memory request too large')
-    text, _ = redaction._replace(text, redaction.PRIVATE, 'private', None)
-    text, _ = redaction._replace(text, redaction.COMPILED[0][1], 'private-key', None)
     # The original keys count as memory keys, also after the environment no longer holds them.
     values = redaction._values(environment)
     values.update((secret, 'memory-key') for secret in credentials._values if secret)
