@@ -84,8 +84,12 @@ FORMATS = frozenset(kind for kind, _ in PATTERNS[1:[kind for kind, _ in PATTERNS
 # value after `Authorization:` is found with them too, since a bearer token written right before the
 # name takes its letters, which would leave the value without its name.
 JOINED = FORMATS | {"bearer-token", "authorization"}
-# The value after `Authorization:` takes the rest of its line, a mark too, so it is looked for once.
-ONCE = frozenset({"authorization"})
+# The value after `Authorization:` takes the rest of its line, marks too, as when the header was
+# looked for after them: a mark that runs past the line's end, as a private span's can, brings the
+# rest of the line where it ends into the value. So the header is looked for again while one was
+# found, but a value that is one mark, which every later search would find again, adds nothing.
+LINE_VALUES = frozenset({"authorization"})
+MARK = re.compile(r"\[redacted:[a-z-]+\]")
 # Longer than every format's fixed beginning, the Slack webhook's address of 33 characters being the
 # longest, and than every key of fixed length, Google's 39 characters being the longest.
 REACH = 64
@@ -380,12 +384,13 @@ def _join(text, values, patterns, boundary):
     the key blocks, then the patterns in order. A JWT right after a span, a value
     or a match, where a mark will stand, is looked for in the same text (`_jwts`).
     A mark can still let another match start, so the patterns are searched again
-    until none is found; the values, the spans, the blocks and the patterns in
-    ONCE are looked for once, in step 1's text.
+    until none is found; the values, the spans and the blocks are looked for once,
+    in step 1's text, and a pattern in LINE_VALUES again only where step 1's text
+    holds one, for a value that is not one mark.
     """
     kinds = ("memory-key", "environment", "private", "private-key") + tuple(kind for kind, _ in patterns)
     jwt = kinds.index("jwt") if "jwt" in kinds else None
-    first = True
+    first, lines = True, False
     while True:
         found = []
         if first:
@@ -395,8 +400,13 @@ def _join(text, values, patterns, boundary):
             found += [(start, end, start - end, 2) for start, end in private]
             found += [(start, end, start - end, 3) for start, end in _blocks(text, private)]
         for rank, (kind, pattern) in enumerate(patterns, 4):
-            if first or kind not in ONCE:
+            if kind not in LINE_VALUES:
                 found += [(start, end, start - end, rank) for start, end in _every(pattern, text)]
+            elif first or lines:
+                spans = [(start, end, start - end, rank) for start, end in _every(pattern, text)
+                         if first or not MARK.fullmatch(text, start, end)]
+                lines = lines or bool(spans)
+                found += spans
         first = False
         if jwt is not None:
             found += [(start, end, start - end, jwt) for start, end in _jwts(text, [end for _, end, _, _ in found])]
