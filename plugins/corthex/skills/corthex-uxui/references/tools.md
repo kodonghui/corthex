@@ -10,7 +10,7 @@ Tools and their terms change. The tables give the date their published terms wer
 
 | Tool | What it does | When | License and cost | Data leaving the device | Checked (UTC) |
 | --- | --- | --- | --- | --- | --- |
-| [shadcn/ui](https://ui.shadcn.com) | Accessible React parts copied into the project and adapted there | Names and combinations of parts as a starting point ([ui-terms.md](ui-terms.md) section 6) | MIT for repository code; no fee for local code | Local components; CLI downloads from registries, and external components may make further requests | 2026-12-06 |
+| [shadcn/ui](https://ui.shadcn.com) | Accessible React parts copied into the project and adapted there | The second source of parts after the project's own ([components.md](components.md)); names and combinations of parts ([ui-terms.md](ui-terms.md) section 6) | MIT for repository code; no fee for local code | Local components; CLI downloads from registries, and external components may make further requests | 2026-12-06 |
 
 - The project's own component library and design contract come first. In a CORTHEX project, the tokens of stage `mockup`.
 - Use CSS or the Web Animations API with the values in [motion-values.md](motion-values.md) for small interactions and interface transitions.
@@ -19,12 +19,16 @@ Tools and their terms change. The tables give the date their published terms wer
 
 ## 2. Optional design and finishing references
 
-These are starting points for a project that chooses them, not bundled or required dependencies. Verify their current license/terms and actual compatibility, and do not install or upload data without authorization. Compare separate methods instead of stacking all their rules.
+Their principles are not optional: [craft-principles.md](craft-principles.md) restates the ones this skill uses, with the commits read, and every design task reads it. Installing or running the tools themselves is optional: they are starting points for a project that chooses them, not bundled or required dependencies. Verify their current license/terms and actual compatibility, and do not install or upload data without authorization. Compare separate methods instead of stacking all their rules.
 
 | Public reference | Where it may help | Boundary |
 | --- | --- | --- |
-| [Impeccable](https://github.com/pbakaus/impeccable) | Stage `mockup` working-screen critique, stage `qa` hardening | Inspect actual render; its conventions and motion exceptions do not override the project |
-| [Hallmark](https://github.com/Nutlope/hallmark) | Anti-slop observations and visual-method candidate | Only reproduced common Floor violations block; style-specific warnings and Korean abbreviation false positives need review |
-| [Prototype and learn-taste](https://github.com/emilkowalski/skills) | Compare real-size alternatives and derive approved durable design rules | A vote is not grounds to change frozen tokens or add a hook |
+| [Impeccable](https://github.com/pbakaus/impeccable) | Stage `mockup` working-screen critique, stage `qa` hardening; its `detect` for the Look check | Inspect actual render; its conventions and motion exceptions do not override the project |
+| [Hallmark](https://github.com/Nutlope/hallmark) | Anti-slop observations and visual-method candidate; its `sloplint` for the Look check | Only reproduced common Floor violations block; style-specific warnings and Korean abbreviation false positives need review |
+| [Prototype and learn-taste](https://github.com/emilkowalski/skills) | Compare real-size alternatives and derive approved durable design rules; motion values and recipes | A vote is not grounds to change frozen tokens or add a hook |
+| [taste-skill](https://github.com/Leonxlnx/taste-skill) | Direction for public pages and dashboards; its local browser check | Its hooks and scripts need Node; install only with approval |
+| [transitions.dev](https://github.com/Jakubantalik/transitions.dev) | A transition per scene, with reduced-motion guards | Its own license: use in products is free, redistributing the library is not; Pro transitions need an account |
+| [giting-skills](https://github.com/hanmariyang/giting-skills) | `hangul-wrap` measurement of Korean line breaks; `design-brief` and its slop check | This skill's narrow-cell choice for `keep-all` stands ([sources.md](sources.md) section 2) |
+| [web-quality-skills](https://github.com/addyosmani/web-quality-skills) | Lighthouse, axe and Core Web Vitals measurement | A lab score on a local server is not field performance or a screen-reader walk |
 | [UI UX Pro Max](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill) | Explore a distinct visual direction when a design is open | Search/recommendation is not verified coverage or user preference |
 | [Open Design](https://github.com/nexu-io/open-design) | Optional design workspace for candidate comparison | Retain project source, review and checkpoint authority; no automatic installation or new service |

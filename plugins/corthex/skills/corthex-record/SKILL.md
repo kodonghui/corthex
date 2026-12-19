@@ -4,7 +4,7 @@ description: CORTHEX records at any stage. Use when turning meeting notes, a rec
 license: Apache-2.0
 metadata:
   author: kodonghui
-  version: "0.34.1"
+  version: "0.35.1"
 ---
 
 # Records

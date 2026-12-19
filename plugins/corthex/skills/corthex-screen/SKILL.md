@@ -4,7 +4,7 @@ description: CORTHEX wireframe and mockup stages. Use when building or changing 
 license: Apache-2.0
 metadata:
   author: kodonghui
-  version: "0.34.1"
+  version: "0.35.1"
 ---
 
 # Screens
