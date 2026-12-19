@@ -513,16 +513,16 @@
       (/^(margin|padding|inset)-(block|inline)$/.test(q) && (p === q + "-start" || p === q + "-end")) ||
       (q === "inset" && /^(top|right|bottom|left)$/.test(p));
     const own = props.map((p, i) => (p === "none" || props.slice(i + 1).some((q) => holds(q, p)) ? 0 : dur[i % dur.length] || 0));
-    // A property that a later entry holds moves for as long as that entry gives it, so a layout property under a later
-    // "all" still triggers layout. Under a later layout shorthand it is named by that shorthand alone.
+    // A property that a later entry holds moves for as long as the last such entry gives it, so a layout property under a
+    // later "all" still triggers layout. One that a later layout entry holds is named by that entry alone.
     const holder = (i) => { for (let j = props.length - 1; j > i; j--) if (holds(props[j], props[i])) return j; return -1; };
     const slides = own.some((d) => d > MOVES);
     if (slides) {
       if (props.some((p, i) => p === "all" && own[i] > MOVES)) add("warn", "transition-all", "transition: all (name only the properties that move)", el);
       const lay = [...new Set(props.filter((p, i) => {
-        if (!LAYOUT.test(p)) return false;
+        if (!LAYOUT.test(p) || props.some((q, j) => j > i && LAYOUT.test(q) && holds(q, p))) return false;
         const j = holder(i);
-        return j < 0 ? own[i] > MOVES : !LAYOUT.test(props[j]) && own[j] > MOVES;
+        return (j < 0 ? own[i] : own[j]) > MOVES;
       }))];
       if (lay.length) add("warn", "transition-layout", "Animates properties that trigger layout: " + lay.join(", ") + " (use transform and opacity)", el);
       if (Math.max(...own) > 0.5) add("info", "transition-long", "Transition longer than 0.5 s: " + Math.max(...own) + "s", el);
@@ -543,27 +543,34 @@
     });
     // An element counts once, whether a transition, an animation or both move it.
     if (slides || plays) moving++;
-    // One with a duration above zero and no longer than the reset's, or with its transitions set to "none", is likely what
-    // a reduced-motion rule left.
+    // One with a duration above zero and no longer than the reset's, or with its transitions set to "none", looks like what
+    // a reduced-motion rule left; this is the only sign of such a rule in style sheets that cannot be read.
     else if (props.includes("none") || [...dur, ...adur].some((d) => d > 0 && d <= MOVES)) stilled++;
   }
-  let reducedRule = false, unreadable = 0;
+  let reducedRule = false, motionRule = false, unreadable = 0;
+  // A reduced-motion block (for "reduce" or for "no-preference") that sets transitions or animations changes motion.
+  const setsMotion = (rules) => Array.from(rules).some((x) =>
+    (x.style && Array.from(x.style).some((p) => /^(transition|animation)/.test(p))) || (x.cssRules && setsMotion(x.cssRules)));
   const scan = (rules) => {
     for (const r of rules) {
       const cond = r.conditionText || (r.media && r.media.mediaText) || "";
-      if (/prefers-reduced-motion/.test(cond)) { reducedRule = true; return; }
+      if (/prefers-reduced-motion/.test(cond)) { reducedRule = true; if (r.cssRules && setsMotion(r.cssRules)) motionRule = true; continue; }
       if (r.styleSheet) { try { scan(r.styleSheet.cssRules); } catch (e) { unreadable++; } }
       if (r.cssRules) scan(r.cssRules);
     }
   };
   for (const sh of document.styleSheets) { try { scan(sh.cssRules); } catch (e) { unreadable++; } }
   // With reduced motion on, the page's own reduced-motion rules, read or in sheets that cannot be read, may have shortened
-  // its transitions to the 10 ms that does not count or removed them, so the motion results above may describe that state.
-  // It is a warning when the page has such rules and elements that such a rule seems to have stilled.
+  // or removed its transitions and animations, so the motion results above may describe that state. It is a warning when
+  // a reduced-motion rule that was read sets transitions or animations, or when sheets that could not be read may hold one
+  // and elements look stilled.
   if ((reducedRule || unreadable) && matchMedia("(prefers-reduced-motion: reduce)").matches) {
-    add(reducedRule && stilled ? "warn" : "info", "motion-reduced", reducedRule
-      ? "Measured with reduced motion on, under the page's reduced-motion rules" + (stilled ? " (elements with transitions set to none or durations of 10 ms or less: " + stilled + ")" : "") + ": the motion results may show the reduced state; run again with reduced motion off"
-      : "Measured with reduced motion on, with style sheets that could not be read: if they hold reduced-motion rules, the motion results show the reduced state; run again with reduced motion off", null);
+    add(motionRule || (unreadable && stilled) ? "warn" : "info", "motion-reduced",
+      (reducedRule ? "Measured with reduced motion on, under the page's reduced-motion rules" + (motionRule ? ", which set transitions or animations" : "")
+        : "Measured with reduced motion on, with style sheets that could not be read") +
+      (stilled ? " (elements with transitions set to none or durations of 10 ms or less: " + stilled + ")" : "") +
+      (reducedRule ? ": the motion results may show the reduced state" : ": if they hold reduced-motion rules, the motion results show the reduced state") +
+      "; run again with reduced motion off", null);
   }
   if (moving && !reducedRule) {
     add(unreadable ? "info" : "warn", "reduced-motion",

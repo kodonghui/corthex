@@ -941,17 +941,19 @@ class InteractionCheckTest(unittest.TestCase):
               <p id="under" style="transition: height 400ms, all 400ms">Height moves under a later all</p>
               <p id="cross" style="transition: margin-inline-start 300ms, margin 0s">A logical side under a physical shorthand</p>
               <p id="sides" style="transition: margin-top 300ms, margin 300ms">A side, then its shorthand</p>
+              <p id="three" style="transition: margin-top 300ms, margin 300ms, all 300ms">A side, its shorthand, then all</p>
             </main>""")
         report = self.page_check(page)
         found = [issue["where"] for issue in report["issues"] if issue["check"] == "transition-all"]
-        self.assertEqual(found, ["p#moves", "p#under"], report["issues"])
+        self.assertEqual(found, ["p#moves", "p#under", "p#three"], report["issues"])
         # A layout property under a later "all" still moves, and still triggers layout. page-check does not match a logical
         # side against a physical shorthand, so it names margin-inline-start: it may over-count there, never miss one. A
-        # side under a later layout shorthand is named by that shorthand alone.
+        # side under a later layout shorthand is named by that shorthand alone, also when a later "all" holds both.
         layout = [issue for issue in report["issues"] if issue["check"] == "transition-layout"]
-        self.assertEqual([issue["where"] for issue in layout], ["p#under", "p#cross", "p#sides"], report["issues"])
+        self.assertEqual([issue["where"] for issue in layout], ["p#under", "p#cross", "p#sides", "p#three"], report["issues"])
         self.assertIn("height", layout[0]["msg"])
         self.assertIn(": margin (", layout[2]["msg"])
+        self.assertIn(": margin (", layout[3]["msg"])
         # Without a reduced-motion rule, a reset that names a layout property and an animation is still not motion.
         still = self.page("motion-reset-only.html", """
             <style>@keyframes spin { to { transform: rotate(1turn) } }</style>
@@ -1011,12 +1013,22 @@ class InteractionCheckTest(unittest.TestCase):
         note = [issue for issue in issues if issue["check"] == "motion-reduced"][0]
         self.assertEqual(note["level"], "warn", note)
         self.assertIn("10 ms or less", note["msg"])
-        # A reset that sets transitions to "none" stills them as fully, so it is a warning too.
-        gone = self.page("motion-reduced-none.html", """
-            <style>.card { transition: all 300ms } @media (prefers-reduced-motion: reduce) { * { transition: none !important } }</style>
-            <main style="padding: 24px"><h1>Motion</h1><p class="card">Card</p></main>""")
-        note = [issue for issue in self.page_check(gone, reduced=True)["issues"] if issue["check"] == "motion-reduced"]
+        # A reset that sets transitions or animations to "none" stills them as fully, so it is a warning too.
+        for name, style in (("none", ".card { transition: all 300ms } @media (prefers-reduced-motion: reduce) { * { transition: none !important } }"),
+                            ("spin", "@keyframes spin { to { transform: rotate(1turn) } } .card { animation: spin 1s infinite }"
+                                     " @media (prefers-reduced-motion: reduce) { .card { animation: none } }")):
+            gone = self.page("motion-reduced-%s.html" % name, """
+                <style>%s</style><main style="padding: 24px"><h1>Motion</h1><p class="card">Card</p></main>""" % style)
+            note = [issue for issue in self.page_check(gone, reduced=True)["issues"] if issue["check"] == "motion-reduced"]
+            self.assertEqual([issue["level"] for issue in note], ["warn"], (name, note))
+        # A reset in a style sheet that cannot be read is a warning when elements look stilled.
+        (Path(self.tmp.name) / "motion-far.css").write_text(
+            "@media (prefers-reduced-motion: reduce) { * { transition-duration: 0.01ms !important } }", encoding="utf-8")
+        far = self.page("motion-reduced-far.html", """<link rel="stylesheet" href="motion-far.css">
+            <main style="padding: 24px"><h1>Motion</h1><p style="transition: height 300ms">Panel</p></main>""")
+        note = [issue for issue in self.page_check(far, reduced=True)["issues"] if issue["check"] == "motion-reduced"]
         self.assertEqual([issue["level"] for issue in note], ["warn"], note)
+        self.assertIn("could not be read", note[0]["msg"])
         # A reduced-motion rule that stilled nothing leaves only a note.
         calm = self.page("motion-reduced-calm.html", """
             <style>.panel { transition: opacity 200ms } @media (prefers-reduced-motion: reduce) { .panel { background: #eee } }</style>
