@@ -43,6 +43,13 @@ elif mode == "file":
     with open(args[0], "w", encoding="utf-8") as handle:
         handle.write("Missing: from the output file")
     print("progress on standard output")
+elif mode == "nofile":
+    sys.stdin.read()
+    print("Thinking... done")
+elif mode == "pid":
+    with open(args[0], "w") as handle:
+        handle.write(str(os.getpid()))
+    time.sleep(60)
 '''
 
 
@@ -64,6 +71,9 @@ class PerspectiveCheckTest(unittest.TestCase):
         self.fake.write_text(FAKE, encoding="utf-8")
         self.summary = self.folder / "summary.md"
         self.summary.write_text("# 기획 요약\n\n- 목적: 새 담당자가 첫날 미결 승인을 놓치지 않게 한다.\n", encoding="utf-8")
+        # The script keeps its working files under the home folder's .corthex/tmp: use a home of the test's own.
+        self.home = self.folder / "home"
+        self.env = dict(os.environ, HOME=str(self.home), USERPROFILE=str(self.home))
 
     def reviewer(self, name, *mode):
         return {"name": name, "command": [sys.executable, str(self.fake)] + list(mode)}
@@ -75,7 +85,7 @@ class PerspectiveCheckTest(unittest.TestCase):
         started = time.monotonic()
         done = subprocess.run([sys.executable, str(SCRIPT), str(self.summary), "--reviewers", str(settings),
                                "--out", str(out)] + list(extra),
-                              stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=180)
+                              stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=180, env=self.env)
         elapsed = time.monotonic() - started
         report = None
         if (out / "perspective-check.json").exists():
@@ -94,8 +104,10 @@ class PerspectiveCheckTest(unittest.TestCase):
                 self.assertTrue(answer["prompt"].startswith(perspective.INSTRUCTIONS))
                 self.assertIn("미결 승인", answer["prompt"])
         self.assertEqual([item["status"] for item in report["reviewers"]], ["answered", "answered"])
-        self.assertEqual(report["summary"]["sha256"],
-                         hashlib.sha256(self.summary.read_text(encoding="utf-8").strip().encode("utf-8")).hexdigest())
+        # The hash is the file's own, so that a later reader can check which summary informed a decision.
+        self.assertEqual(report["summary"]["sha256"], hashlib.sha256(self.summary.read_bytes()).hexdigest())
+        # Working files are removed after each reviewer.
+        self.assertEqual(list((self.home / ".corthex" / "tmp").iterdir()), [])
 
     def test_reviewers_run_at_the_same_time(self):
         done, report, elapsed = self.run_check([self.reviewer(name, "sleep", "2") for name in "ABC"])
@@ -152,8 +164,42 @@ class PerspectiveCheckTest(unittest.TestCase):
         # The command is recorded with its placeholders, never the prompt.
         self.assertEqual(by_argument["command"][-1], "--prompt={prompt}")
 
+    def test_an_empty_output_file_is_no_answer(self):
+        done, report, _ = self.run_check([self.reviewer("file", "nofile", "{output_file}")])
+        self.assertEqual(done.returncode, 1)
+        item = report["reviewers"][0]
+        self.assertEqual((item["status"], item["answer"]), ("empty", ""))
+        self.assertIn("Thinking... done", item["error"])
+
+    @unittest.skipIf(os.name == "nt", "signals are sent differently on Windows")
+    def test_stopping_the_check_stops_the_reviewers(self):
+        import signal
+        settings = self.folder / "reviewers.json"
+        pid_file = self.folder / "reviewer.pid"
+        settings.write_text(json.dumps({"reviewers": [self.reviewer("slow", "pid", str(pid_file))]}), encoding="utf-8")
+        check = subprocess.Popen([sys.executable, str(SCRIPT), str(self.summary), "--reviewers", str(settings),
+                                  "--out", str(self.folder / "out")], stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                 env=self.env)
+        deadline = time.monotonic() + 30
+        while not (pid_file.exists() and pid_file.read_text()) and time.monotonic() < deadline:
+            time.sleep(0.1)
+        reviewer = int(pid_file.read_text())
+        check.send_signal(signal.SIGTERM)
+        _, err = check.communicate(timeout=30)
+        self.assertEqual(check.returncode, 128 + signal.SIGTERM)
+        self.assertIn("stopped", err.decode("utf-8"))
+        self.assertFalse((self.folder / "out" / "perspective-check.json").exists())
+        with self.assertRaises(OSError):
+            os.kill(reviewer, 0)
+
     def test_only_runs_the_named_reviewers(self):
         done, report, _ = self.run_check([self.reviewer("A", "none"), self.reviewer("B", "fail")], "--only", "A")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual([item["name"] for item in report["reviewers"]], ["A"])
+        settings = self.folder / "reviewers.json"
+        done = subprocess.run([sys.executable, str(SCRIPT), "--only", "A", str(self.summary), "--reviewers", str(settings),
+                               "--out", str(self.folder / "out2")], stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                              timeout=120, env=self.env)
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertEqual([item["name"] for item in report["reviewers"]], ["A"])
 
@@ -187,6 +233,13 @@ class PerspectiveCheckTest(unittest.TestCase):
         self.summary.write_text("  \n", encoding="utf-8")
         done, _, _ = self.run_check([self.reviewer("A", "none")])
         self.assertEqual(done.returncode, 2)
+        self.summary.write_text("목적\x00", encoding="utf-8")
+        done, _, _ = self.run_check([self.reviewer("A", "none")])
+        self.assertEqual(done.returncode, 2)
+        self.assertIn("NUL", done.stderr.decode("utf-8"))
+        done = subprocess.run([sys.executable, str(SCRIPT), str(self.summary), "--reviewers", str(self.folder)],
+                              stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=120, env=self.env)
+        self.assertEqual(done.returncode, 2)
 
     def test_the_profile_supplies_reviewers_and_a_project_cannot(self):
         profile = self.folder / "profile.json"
@@ -194,11 +247,11 @@ class PerspectiveCheckTest(unittest.TestCase):
             "question_led": True, "timeout_seconds": 60, "reviewers": [self.reviewer("A", "none")]}}), encoding="utf-8")
         done = subprocess.run([sys.executable, str(SCRIPT), str(self.summary), "--profile", str(profile),
                                "--out", str(self.folder / "out")], stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                              timeout=120)
+                              timeout=120, env=self.env)
         self.assertEqual(done.returncode, 0, done.stderr)
         profile.write_text(json.dumps({"language": "ko"}), encoding="utf-8")
         done = subprocess.run([sys.executable, str(SCRIPT), str(self.summary), "--profile", str(profile)],
-                              stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=120)
+                              stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=120, env=self.env)
         self.assertEqual(done.returncode, 2)
         self.assertIn("planning.reviewers", done.stderr.decode("utf-8"))
         source = read_text(SCRIPT)

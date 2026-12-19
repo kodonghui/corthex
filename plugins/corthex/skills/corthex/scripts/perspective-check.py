@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Perspective check: give one planning summary to several reviewer agents at once.
 
-    perspective-check.py SUMMARY [--profile FILE | --reviewers FILE] [--only NAME ...]
+    perspective-check.py SUMMARY [--profile FILE | --reviewers FILE] [--only NAME]...
                          [--timeout SECONDS] [--out DIR] [--dry-run]
 
 The reviewers are command-line agents that the user installed and listed in the
@@ -15,7 +15,8 @@ named by the argument that contains `{output_file}`.
 
 The answers, times and failures are written as perspective-check.json and
 perspective-check.md under ~/.corthex/perspective-checks/<time>/, or under --out,
-and the Markdown is printed. The script sends nothing itself and reads no keys:
+and the Markdown is printed. Working files live in ~/.corthex/tmp/ and are removed
+after each reviewer. Stopping the check (Ctrl+C, SIGTERM) stops every reviewer too. The script sends nothing itself and reads no keys:
 each program sends the prompt to its own provider with its own sign-in. It starts
 no shell and takes each program from a path given or from an absolute folder on
 PATH, never from the current folder.
@@ -35,6 +36,7 @@ import signal
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 
 DEFAULT_TIMEOUT = 300
@@ -43,6 +45,8 @@ PROMPT_MARK = "{prompt}"
 OUTPUT_MARK = "{output_file}"
 NONE_WORDS = {"none", "없음", "없습니다"}
 ERROR_TAIL = 600
+RUNNING = set()
+RUNNING_LOCK = threading.Lock()
 
 INSTRUCTIONS = """You are one of several independent reviewers of a planning conversation. Below is its summary: the purpose, scope, non-goals, decisions so far, one decision under review and the evidence.
 
@@ -69,6 +73,8 @@ def load_json(path):
             return json.load(handle)
     except FileNotFoundError:
         raise UsageError("%s does not exist" % path)
+    except OSError as error:
+        raise UsageError("cannot read %s (%s)" % (path, error))
     except (ValueError, UnicodeError) as error:
         raise UsageError("%s is not valid JSON (%s)" % (path, error))
 
@@ -175,6 +181,23 @@ def stop(process):
         pass
 
 
+def private_folder(prefix):
+    """A new folder under ~/.corthex/tmp, where the script keeps its working files."""
+    base = os.path.join(os.path.expanduser("~"), ".corthex", "tmp")
+    os.makedirs(base, mode=0o700, exist_ok=True)
+    return tempfile.mkdtemp(prefix=prefix, dir=base)
+
+
+def stop_all(signum, frame):
+    """When the check itself is stopped, stop every reviewer it started before exiting."""
+    with RUNNING_LOCK:
+        processes = list(RUNNING)
+    for process in processes:
+        stop(process)
+    sys.stderr.write("perspective-check: stopped; the reviewers it started were stopped too and nothing was saved\n")
+    os._exit(128 + signum)
+
+
 def read_text(path):
     try:
         with open(path, "rb") as handle:
@@ -184,6 +207,14 @@ def read_text(path):
 
 
 def run_reviewer(reviewer, prompt, summary, timeout):
+    try:
+        return run_one(reviewer, prompt, summary, timeout)
+    except Exception as error:  # One reviewer's surprise must not lose the others' answers.
+        return {"name": reviewer["name"], "command": reviewer["command"], "status": "failed", "seconds": 0.0,
+                "exit_code": None, "answer": "", "error": "%s: %s" % (type(error).__name__, error)}
+
+
+def run_one(reviewer, prompt, summary, timeout):
     result = {"name": reviewer["name"], "command": reviewer["command"], "status": "", "seconds": 0.0,
               "exit_code": None, "answer": "", "error": ""}
     program = find_program(reviewer["command"][0])
@@ -196,8 +227,8 @@ def run_reviewer(reviewer, prompt, summary, timeout):
         result.update(status="failed", error="a batch file cannot take the prompt as an argument safely; "
                       "give it on standard input")
         return result
-    work = tempfile.mkdtemp(prefix="corthex-perspective-work-")
-    files = tempfile.mkdtemp(prefix="corthex-perspective-io-")
+    work = private_folder("perspective-work-")
+    files = private_folder("perspective-io-")
     try:
         # The reviewer's folder holds only the summary; its input and output files live elsewhere.
         with open(os.path.join(work, "summary.md"), "w", encoding="utf-8", newline="\n") as handle:
@@ -222,17 +253,28 @@ def run_reviewer(reviewer, prompt, summary, timeout):
             except OSError as error:
                 result.update(status="failed", error="could not start %s (%s)" % (reviewer["command"][0], error))
                 return result
+            with RUNNING_LOCK:
+                RUNNING.add(process)
             try:
                 process.wait(timeout=timeout)
                 timed_out = False
             except subprocess.TimeoutExpired:
                 stop(process)
                 timed_out = True
+            finally:
+                with RUNNING_LOCK:
+                    RUNNING.discard(process)
         result["seconds"] = round(time.monotonic() - started, 1)
         result["exit_code"] = process.returncode
-        answer = read_text(output_path) if OUTPUT_MARK in " ".join(reviewer["command"]) else ""
-        result["answer"] = (answer if answer.strip() else read_text(os.path.join(files, "stdout"))).strip()
+        stdout = read_text(os.path.join(files, "stdout")).strip()
         error = read_text(os.path.join(files, "stderr")).strip()
+        if any(OUTPUT_MARK in arg for arg in reviewer["command"][1:]):
+            # The answer is the file alone; what the program printed is only progress.
+            result["answer"] = read_text(output_path).strip()
+            if not result["answer"] and stdout:
+                error = (error + "\n" if error else "") + "standard output: " + stdout[-ERROR_TAIL:]
+        else:
+            result["answer"] = stdout
         if timed_out:
             result.update(status="timeout", error="no answer within %g seconds" % timeout
                           + ("; the partial answer is kept" if result["answer"] else ""))
@@ -304,7 +346,7 @@ def main(argv=None):
     parser.add_argument("--profile", default=os.path.join(os.path.expanduser("~"), ".corthex", "profile.json"),
                         help="the CORTHEX profile (default ~/.corthex/profile.json)")
     parser.add_argument("--reviewers", help="a JSON file with the reviewers, in place of the profile's")
-    parser.add_argument("--only", nargs="+", metavar="NAME", help="run only these reviewers")
+    parser.add_argument("--only", action="append", metavar="NAME", help="run only this reviewer; repeat for more")
     parser.add_argument("--timeout", type=float, help="seconds each reviewer may take (default: the profile's, else 300)")
     parser.add_argument("--out", help="folder for the JSON and Markdown (default ~/.corthex/perspective-checks/<time>)")
     parser.add_argument("--dry-run", action="store_true", help="check the settings and programs; run nothing")
@@ -330,6 +372,8 @@ def main(argv=None):
             raise UsageError("the summary is not UTF-8 text")
         if not summary:
             raise UsageError("the summary is empty")
+        if "\x00" in summary:
+            raise UsageError("the summary contains a NUL character; save it as plain text")
         if len(summary) > MAX_CHARS:
             raise UsageError("the summary has %d characters; keep it to the purpose, scope, non-goals, decisions, "
                              "the decision under review and its evidence, at most %d" % (len(summary), MAX_CHARS))
@@ -343,13 +387,15 @@ def main(argv=None):
             emit("%s: %s\n" % (item["name"], program or "not found: %s" % item["command"][0]))
         emit("Prompt: %d characters; time limit %g s for each reviewer. Nothing was run.\n" % (len(prompt), timeout))
         return 0
+    for name in ("SIGINT", "SIGTERM", "SIGHUP", "SIGBREAK"):
+        if hasattr(signal, name):
+            signal.signal(getattr(signal, name), stop_all)
     started = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     clock = time.monotonic()
     with concurrent.futures.ThreadPoolExecutor(max_workers=len(reviewers)) as pool:
         results = list(pool.map(lambda item: run_reviewer(item, prompt, summary, timeout), reviewers))
     report = {
-        "summary": {"file": args.summary, "sha256": hashlib.sha256(summary.encode("utf-8")).hexdigest(),
-                    "characters": len(summary)},
+        "summary": {"file": args.summary, "sha256": hashlib.sha256(raw).hexdigest(), "characters": len(summary)},
         "started": started,
         "seconds": round(time.monotonic() - clock, 1),
         "timeout_seconds": timeout,
