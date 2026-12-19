@@ -638,10 +638,15 @@ class KoreanAndPersonalRedactionTest(StoreCase):
                                 "curl -H x " + prefix + "[redacted:bearer-token] y")
         short = "Bearer " + random_text(15)
         self.assertEqual(self.both(short), short)
-        # Shorter than each format's minimum, the look-alikes stay.
-        for text in ("ntn_" + random_text(11, string.digits) + random_text(34), "secret_" + random_text(42),
+        # Shorter than each format's minimum, the look-alikes stay. Nothing in them may form
+        # another format: a letter ends the Notion look-alike's 11 digits, since random digits
+        # after them can make a card number, and the two long tails are lower case, in which
+        # no google-key AIza can form.
+        for text in ("ntn_" + random_text(11, string.digits) + random_text(1, string.ascii_letters) + random_text(33),
+                     "secret_" + random_text(42, string.ascii_lowercase),
                      "sbp_" + random_text(39, string.ascii_lowercase), "sb_secret_" + random_text(15),
-                     "ATATT3" + random_text(185), "sk_live_" + random_text(9), "hf_" + random_text(33, string.ascii_letters),
+                     "ATATT3" + random_text(185, string.ascii_lowercase), "sk_live_" + random_text(9),
+                     "hf_" + random_text(33, string.ascii_letters),
                      "npm_" + random_text(35), "lsv2_pt_" + random_text(19), "ls__" + random_text(19)):
             with self.subTest(text=text[:12]):
                 self.assertEqual(self.both(text + " 끝"), text + " 끝")
