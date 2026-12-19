@@ -939,16 +939,19 @@ class InteractionCheckTest(unittest.TestCase):
               <p id="moves" style="transition: all 200ms">Still moves</p>
               <p id="fades" style="transition: all 0.01ms, opacity 200ms">Reset, then a fade</p>
               <p id="under" style="transition: height 400ms, all 400ms">Height moves under a later all</p>
-              <p id="cross" style="transition: margin-inline-start 300ms, margin 0s">A physical shorthand does not hold a logical side</p>
+              <p id="cross" style="transition: margin-inline-start 300ms, margin 0s">A logical side under a physical shorthand</p>
+              <p id="sides" style="transition: margin-top 300ms, margin 300ms">A side, then its shorthand</p>
             </main>""")
         report = self.page_check(page)
         found = [issue["where"] for issue in report["issues"] if issue["check"] == "transition-all"]
         self.assertEqual(found, ["p#moves", "p#under"], report["issues"])
-        # A layout property under a later "all" still moves, and still triggers layout; so does a logical side that a later
-        # physical shorthand does not hold.
+        # A layout property under a later "all" still moves, and still triggers layout. page-check does not match a logical
+        # side against a physical shorthand, so it names margin-inline-start: it may over-count there, never miss one. A
+        # side under a later layout shorthand is named by that shorthand alone.
         layout = [issue for issue in report["issues"] if issue["check"] == "transition-layout"]
-        self.assertEqual([issue["where"] for issue in layout], ["p#under", "p#cross"], report["issues"])
+        self.assertEqual([issue["where"] for issue in layout], ["p#under", "p#cross", "p#sides"], report["issues"])
         self.assertIn("height", layout[0]["msg"])
+        self.assertIn(": margin (", layout[2]["msg"])
         # Without a reduced-motion rule, a reset that names a layout property and an animation is still not motion.
         still = self.page("motion-reset-only.html", """
             <style>@keyframes spin { to { transform: rotate(1turn) } }</style>
@@ -1001,9 +1004,19 @@ class InteractionCheckTest(unittest.TestCase):
         normal = [issue["check"] for issue in self.page_check(reset)["issues"]]
         self.assertIn("transition-layout", normal)
         self.assertNotIn("motion-reduced", normal)
-        reduced = [issue["check"] for issue in self.page_check(reset, reduced=True)["issues"]]
+        issues = self.page_check(reset, reduced=True)["issues"]
+        reduced = [issue["check"] for issue in issues]
         self.assertIn("motion-reduced", reduced)
         self.assertNotIn("transition-layout", reduced)
+        note = [issue for issue in issues if issue["check"] == "motion-reduced"][0]
+        self.assertEqual(note["level"], "warn", note)
+        self.assertIn("10 ms or less", note["msg"])
+        # A reduced-motion rule that shortened nothing to the reset's length leaves only a note.
+        calm = self.page("motion-reduced-calm.html", """
+            <style>.panel { transition: opacity 200ms } @media (prefers-reduced-motion: reduce) { .panel { transition: none } }</style>
+            <main style="padding: 24px"><h1>Motion</h1><p class="panel">Panel</p></main>""")
+        note = [issue for issue in self.page_check(calm, reduced=True)["issues"] if issue["check"] == "motion-reduced"]
+        self.assertEqual([issue["level"] for issue in note], ["info"], note)
         # A page with no reduced-motion rule has nothing the setting shortens, so there is no such note.
         bare = [issue["check"] for issue in self.page_check(still, reduced=True)["issues"]]
         self.assertNotIn("motion-reduced", bare)
@@ -1317,7 +1330,7 @@ class DesignReferencesTest(unittest.TestCase):
         self.assertIn("approved detector, without network access", craft)
         self.assertIn("A detector that finds nothing does not pass a screen by itself", craft)
         policy = read_text(PLUGINS / "corthex" / "skills" / "corthex-screen" / "references" / "design-policy.md")
-        self.assertIn("`DESIGN.md` that `corthex-uxui` proposed before the policy is an input", policy)
+        self.assertIn("A project `DESIGN.md` from before the policy, whether `corthex-uxui` proposed it or a person or another tool wrote it", policy)
         self.assertIn("except the rules in it the user confirmed", policy)
         self.assertIn("One the user approved is part of the design contract", step)
         # A file with neither mark is asked about once, not taken as approved; confirmed rules hold inside a proposal.

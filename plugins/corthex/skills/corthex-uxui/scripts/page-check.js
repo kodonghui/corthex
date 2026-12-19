@@ -496,7 +496,7 @@
   // A duration of 10 ms or less is not motion. The threshold fits the usual reduced-motion resets, 0.01ms and sometimes
   // 0.01s, which set every duration so and leave transition-property at "all"; UI motion people follow takes 100 ms or more.
   const MOVES = 0.01;
-  let moving = 0, scanned = 0;
+  let moving = 0, short = 0, scanned = 0;
   for (const el of document.body.querySelectorAll("*")) {
     if (++scanned > 5000) break;
     const s = css(el);
@@ -506,19 +506,24 @@
     // A later entry for the same property, a later "all" or a later layout shorthand that holds it replaces an earlier one.
     // Other shorthands (border, background, font and the rest) are not matched, which can only over-count motion.
     // A physical shorthand holds only its physical sides and a logical one only its start and end; a logical property
-    // under a physical shorthand is not matched, which can only over-count as well.
+    // under a physical shorthand, or a physical one under a logical shorthand, is not matched, which can only over-count
+    // as well.
     const holds = (q, p) => q === p || q === "all" ||
       (/^(margin|padding)$/.test(q) && /^(margin|padding)-(top|right|bottom|left)$/.test(p) && p.startsWith(q + "-")) ||
       (/^(margin|padding|inset)-(block|inline)$/.test(q) && (p === q + "-start" || p === q + "-end")) ||
       (q === "inset" && /^(top|right|bottom|left)$/.test(p));
     const own = props.map((p, i) => (p === "none" || props.slice(i + 1).some((q) => holds(q, p)) ? 0 : dur[i % dur.length] || 0));
     // A property that a later entry holds moves for as long as that entry gives it, so a layout property under a later
-    // "all" still triggers layout.
-    const last = (i) => { for (let j = props.length - 1; j > i; j--) if (holds(props[j], props[i])) return own[j]; return own[i]; };
+    // "all" still triggers layout. Under a later layout shorthand it is named by that shorthand alone.
+    const holder = (i) => { for (let j = props.length - 1; j > i; j--) if (holds(props[j], props[i])) return j; return -1; };
     const slides = own.some((d) => d > MOVES);
     if (slides) {
       if (props.some((p, i) => p === "all" && own[i] > MOVES)) add("warn", "transition-all", "transition: all (name only the properties that move)", el);
-      const lay = [...new Set(props.filter((p, i) => LAYOUT.test(p) && last(i) > MOVES))];
+      const lay = [...new Set(props.filter((p, i) => {
+        if (!LAYOUT.test(p)) return false;
+        const j = holder(i);
+        return j < 0 ? own[i] > MOVES : !LAYOUT.test(props[j]) && own[j] > MOVES;
+      }))];
       if (lay.length) add("warn", "transition-layout", "Animates properties that trigger layout: " + lay.join(", ") + " (use transform and opacity)", el);
       if (Math.max(...own) > 0.5) add("info", "transition-long", "Transition longer than 0.5 s: " + Math.max(...own) + "s", el);
     }
@@ -538,6 +543,8 @@
     });
     // An element counts once, whether a transition, an animation or both move it.
     if (slides || plays) moving++;
+    // One with a duration above zero and no longer than the reset's is likely what a reduced-motion rule left.
+    else if ([...dur, ...adur].some((d) => d > 0 && d <= MOVES)) short++;
   }
   let reducedRule = false, unreadable = 0;
   const scan = (rules) => {
@@ -550,10 +557,11 @@
   };
   for (const sh of document.styleSheets) { try { scan(sh.cssRules); } catch (e) { unreadable++; } }
   // With reduced motion on, the page's own reduced-motion rules, read or in sheets that cannot be read, may have shortened
-  // its transitions to the 10 ms that does not count, so the motion results above may describe that state.
+  // its transitions to the 10 ms that does not count, so the motion results above may describe that state. It is a
+  // warning when the page has such rules and elements that such a reset seems to have shortened.
   if ((reducedRule || unreadable) && matchMedia("(prefers-reduced-motion: reduce)").matches) {
-    add(reducedRule ? "warn" : "info", "motion-reduced", reducedRule
-      ? "Measured with reduced motion on, under the page's reduced-motion rules: the motion results may show the reduced state; run again with reduced motion off"
+    add(reducedRule && short ? "warn" : "info", "motion-reduced", reducedRule
+      ? "Measured with reduced motion on, under the page's reduced-motion rules" + (short ? " (elements with durations of 10 ms or less: " + short + ")" : "") + ": the motion results may show the reduced state; run again with reduced motion off"
       : "Measured with reduced motion on, with style sheets that could not be read: if they hold reduced-motion rules, the motion results show the reduced state; run again with reduced motion off", null);
   }
   if (moving && !reducedRule) {
