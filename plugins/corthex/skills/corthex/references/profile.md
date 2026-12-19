@@ -86,7 +86,7 @@ Changes to `checkpoints`, `nexus.url` or `nexus.push` also require the user's ow
 
 Use `unset KEY` to remove a profile field, or `project-unset NAME KEY` to remove a field from a project; both require the user's words, place and time. `init` also needs that evidence when the new file sets checkpoints or NEXUS fields.
 
-The guard cannot detect changes before its first observation, changes reverted between starts, or a reset that removes its marker and baselines and all guard-format backups. Where a guard version without the marker created the baselines, a loss of both baselines before the first observation by a version with the marker cannot be detected. If the marker cannot be written, the guard warns alongside any changes; repair its storage before relying on loss detection. Other programs can still write the settings and can race a guarded write; the guard is not a filesystem lock.
+The guard cannot detect changes before its first observation, changes reverted between starts, or a reset that removes its marker and baselines and all guard-format backups. Where a guard version without the marker created the baselines and no guard archive or guard-format backup remains, a loss of both baselines before the first observation by a version with the marker cannot be detected. If the marker cannot be written, the guard warns alongside any changes; repair its storage before relying on loss detection. Other programs can still write the settings and can race a guarded write; the guard is not a filesystem lock.
 
 Use `append nexus.push JSON_STRING` to add a project without replacing the list. A reduction of `nexus.push` requires the user's explicit reduction words in `--reduction-words`, in addition to `--words`, `--place` and `--time`.
 
