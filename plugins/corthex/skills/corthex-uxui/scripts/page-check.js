@@ -508,10 +508,13 @@
     const holds = (q, p) => q === p || q === "all" || (/^(margin|padding|inset)(-block|-inline)?$/.test(q) && p.startsWith(q + "-")) ||
       (q === "inset" && /^(top|right|bottom|left)$/.test(p));
     const own = props.map((p, i) => (p === "none" || props.slice(i + 1).some((q) => holds(q, p)) ? 0 : dur[i % dur.length] || 0));
-    if (own.some((d) => d > MOVES)) {
-      moving++;
+    // A property that a later entry holds moves for as long as that entry gives it, so a layout property under a later
+    // "all" still triggers layout.
+    const last = (i) => { for (let j = props.length - 1; j > i; j--) if (holds(props[j], props[i])) return own[j]; return own[i]; };
+    const slides = own.some((d) => d > MOVES);
+    if (slides) {
       if (props.some((p, i) => p === "all" && own[i] > MOVES)) add("warn", "transition-all", "transition: all (name only the properties that move)", el);
-      const lay = props.filter((p, i) => LAYOUT.test(p) && own[i] > MOVES);
+      const lay = [...new Set(props.filter((p, i) => LAYOUT.test(p) && last(i) > MOVES))];
       if (lay.length) add("warn", "transition-layout", "Animates properties that trigger layout: " + lay.join(", ") + " (use transform and opacity)", el);
       if (Math.max(...own) > 0.5) add("info", "transition-long", "Transition longer than 0.5 s: " + Math.max(...own) + "s", el);
     }
@@ -522,12 +525,14 @@
     const names = s.animationName.split(",").map((x) => x.trim());
     const adur = secs(s.animationDuration), runs = s.animationIterationCount.split(",").map((x) => x.trim());
     const lines = (s.animationTimeline || "auto").split(",").map((x) => x.trim());
-    if (names.some((n, i) => {
+    const plays = names.some((n, i) => {
       const line = lines[i % lines.length], d = adur[i % adur.length] || 0, r = runs[i % runs.length];
       const times = r === "infinite" ? Infinity : parseFloat(r) || 0;
       if (n === "none" || line === "none" || times === 0) return false;
       return line !== "auto" || d > MOVES || (d > 0 && times * d > 0.1);
-    })) moving++;
+    });
+    // An element counts once, whether a transition, an animation or both move it.
+    if (slides || plays) moving++;
   }
   let reducedRule = false, unreadable = 0;
   const scan = (rules) => {

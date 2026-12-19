@@ -938,10 +938,15 @@ class InteractionCheckTest(unittest.TestCase):
               <p id="reset" style="transition-duration: 0.01ms; animation-duration: 0.01ms">Reset to almost nothing</p>
               <p id="moves" style="transition: all 200ms">Still moves</p>
               <p id="fades" style="transition: all 0.01ms, opacity 200ms">Reset, then a fade</p>
+              <p id="under" style="transition: height 400ms, all 400ms">Height moves under a later all</p>
             </main>""")
         report = self.page_check(page)
         found = [issue["where"] for issue in report["issues"] if issue["check"] == "transition-all"]
-        self.assertEqual(found, ["p#moves"], report["issues"])
+        self.assertEqual(found, ["p#moves", "p#under"], report["issues"])
+        # A layout property under a later "all" still moves, and still triggers layout.
+        layout = [issue for issue in report["issues"] if issue["check"] == "transition-layout"]
+        self.assertEqual([issue["where"] for issue in layout], ["p#under"], report["issues"])
+        self.assertIn("height", layout[0]["msg"])
         # Without a reduced-motion rule, a reset that names a layout property and an animation is still not motion.
         still = self.page("motion-reset-only.html", """
             <style>@keyframes spin { to { transform: rotate(1turn) } }</style>
@@ -958,7 +963,7 @@ class InteractionCheckTest(unittest.TestCase):
         for check in ("transition-all", "transition-layout", "transition-long", "reduced-motion"):
             self.assertNotIn(check, checks)
         # An animation that keeps repeating at the reset's speed still moves: the second of two, a long finite run and a
-        # 5 ms loop count, and the reset's single run does not.
+        # 5 ms loop count, and the reset's single run does not. An element that both slides and plays counts once.
         strobe = self.page("motion-strobe.html", """
             <style>@keyframes blink { to { transform: scale(0.9) } }</style>
             <main style="padding: 24px"><h1>Motion</h1>
@@ -967,10 +972,11 @@ class InteractionCheckTest(unittest.TestCase):
               <p id="five" style="animation: blink 5ms infinite">Blinks every 5 ms</p>
               <p id="once" style="animation: blink 0.01ms">Runs once at the reset's speed</p>
               <p id="never" style="animation: blink 1s 0">Runs no times</p>
+              <p id="both" style="transition: opacity 200ms; animation: blink 1s infinite">Fades and blinks</p>
             </main>""")
         warned = [issue["msg"] for issue in self.page_check(strobe)["issues"] if issue["check"] == "reduced-motion"]
         self.assertEqual(len(warned), 1)
-        self.assertTrue(warned[0].startswith("3 moving elements"), warned)
+        self.assertTrue(warned[0].startswith("4 moving elements"), warned)
         # An animation still counts as motion while hidden or paused, since it runs once shown or started. One driven by
         # scrolling counts whatever its duration, and one whose timeline is "none" does not run, so the hidden menu and the
         # two that slide count. Browsers before scroll-driven animations (Chromium 115) ignore both timelines: the menu and
