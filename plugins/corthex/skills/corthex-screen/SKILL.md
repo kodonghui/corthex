@@ -30,13 +30,13 @@ This skill covers two stages. It drafts the screen structure and specification a
 ## Notes for these stages
 
 - Write or update the screen definition before changing a screen's code. It is the project's screen specification, whatever the project calls it: with its copy and components, not only its layout.
-- On the project's first screen task, follow the Rules file step in `corthex-uxui` to propose and get approval for a root `DESIGN.md`.
+- On the project's first screen task, follow the Rules file step in `corthex-uxui`. Carry a pending `DESIGN.md` proposal through direction selection and approval.
 - Draft the design policy's baseline alongside API, after the wireframe checkpoint; approve it before integration freeze even when mockup is skipped, and add the approved taste rules after the vote; see [design-policy.md](references/design-policy.md).
 - Before making a stage `mockup` mockup, read and reconcile the actual sources from brief through integration. Keep an input/coverage record, not just a list of IDs. For an open visual direction, compare distinct methods in a blind vote, then freeze the chosen direction and tokens; follow [mockup.md](references/mockup.md).
 - Stage `mockup` starts from a default base, IBM Carbon's design tokens with a CORTHEX layer of rounded corners, fonts and the colours of AI proposals, stages and stickies. [scripts/tokens.py](scripts/tokens.py) copies it into the project, writes CSS from it and finds colours outside it; see Default base in [references/mockup.md](references/mockup.md).
 - A passing design check is not a screen review. Say which widths and states you actually looked at.
 - A capture is not a screen either. A screen definition says what each region does when used, a mockup is a link to press, and every route of the sitemap wears the same shell; say what you used by hand and what only a script opened.
-- For the craft inside a screen, use the `corthex-uxui` skill. Choose the brief's design experiment before building. Use names and numbers for parts, spacing, type and motion, and check the real render (line breaks, including Korean, contrast, target size and what the screen does when used). The project's tokens and screen definitions win over its numbers.
+- For the craft inside a screen, use the `corthex-uxui` skill. Record the design experiment for a new design in the working screen brief or mockup candidate record. Use names and numbers for parts, spacing, type and motion, and check the real render (line breaks, including Korean, contrast, target size and what the screen does when used). The project's tokens and screen definitions win over its numbers.
 
 ## Work in NEXUS
 

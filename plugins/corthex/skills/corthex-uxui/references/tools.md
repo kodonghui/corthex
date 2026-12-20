@@ -39,7 +39,7 @@ Their principles are not optional: [craft-principles.md](craft-principles.md) re
 
 ### Default AI-pattern detector
 
-Use Impeccable `detect` 4.13.16 for Look when the project has approved and installed that version. Pin the exact npm version in a dedicated tool-only folder for an approved installation.
+Use Impeccable `detect` 4.13.16 for Look when the project has approved and installed that version. Set up the detector separately with the user's approval. Pin the exact npm version in a dedicated tool-only folder.
 
 ```sh
 mkdir -p .external-tools/npm

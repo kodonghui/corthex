@@ -1375,17 +1375,21 @@ class DesignReferencesTest(unittest.TestCase):
         self.assertIn("first screen task", corthex_rule)
         self.assertIn("propose a `DESIGN.md` at the repository root", corthex_rule)
         self.assertIn("single widget or screen", corthex_rule)
+        self.assertIn("record the proposal in the first task and carry it forward", corthex_rule)
         self.assertIn("more than one screen or session", outside)
         self.assertIn("Get the user's approval", rules)
+        self.assertIn("remove the proposal mark", rules)
+        self.assertIn("points to that policy and its token resolver", rules)
 
     def test_design_experiment_is_briefed_before_build_and_checked_on_the_render(self):
         before_check = self.skill.split("### 5. Check", 1)[0]
-        self.assertIn("Before building, choose one design experiment", before_check)
-        self.assertIn("Put it in the brief", before_check)
+        self.assertIn("Before building a new design, choose one design experiment", before_check)
+        self.assertIn("working screen brief, or in the mockup candidate record", before_check)
+        self.assertIn("When implementing an approved mockup, use the experiment from its record", before_check)
         self.assertIn("Visible in:", before_check)
         look = next(line for line in self.skill.splitlines() if line.startswith("| Look (aesthetics) |"))
         self.assertIn("still visible where planned", look)
-        self.assertIn("design experiment [brief line, capture location, visible or lost]", read_text(CHECKLIST))
+        self.assertIn("design experiment [screen brief or candidate record, capture location, visible or lost", read_text(CHECKLIST))
 
     def test_default_detector_is_pinned_offline_and_has_a_fallback(self):
         tools = read_text(SKILL / "references" / "tools.md")
@@ -1398,10 +1402,14 @@ class DesignReferencesTest(unittest.TestCase):
             self.assertIn(rule, detector)
         look = next(line for line in self.skill.splitlines() if line.startswith("| Look (aesthetics) |"))
         self.assertIn("Default to [Impeccable `detect` 4.13.16]", look)
+        self.assertIn("Do not install a detector as part of Look", look)
+        self.assertIn("review the same AI patterns by eye", look)
         review = read_text(SKILL.parent / "corthex-screen" / "references" / "design-review.md")
         layer = section(review, "## 2. AI-pattern review")
         self.assertIn("Impeccable's `detect` 4.13.16 by default", layer)
         self.assertIn('"detector not run" with the reason', layer)
+        self.assertIn("Inspect the same AI patterns by eye", layer)
+        self.assertIn("Set up tools separately with the user's approval", layer)
         self.assertIn("page-check", layer)
 
     def test_21st_dev_is_browse_only_without_an_account(self):
