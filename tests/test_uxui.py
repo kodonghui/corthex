@@ -1314,17 +1314,11 @@ class DesignReferencesTest(unittest.TestCase):
 
     def setUp(self):
         self.skill = read_text(SKILL / "SKILL.md")
-        self.project_rules = read_text(SKILL / "references" / "project-rules.md")
-        self.common_base = read_text(SKILL / "references" / "common-base.md")
-        self.look = next(line for line in self.project_rules.splitlines() if line.startswith("| Look (aesthetics) |"))
         self.principles = read_text(SKILL / "references" / "craft-principles.md")
         self.parts = read_text(SKILL / "references" / "components.md")
 
     def test_step_two_reads_personal_references_then_craft_principles(self):
-        entry = section(self.skill, "## 2. References")
-        self.assertIn("references/project-rules.md#3-personal-references-and-the-projects-rules-file", entry)
-        self.assertLess(entry.index("`design_references`"), entry.index("references/craft-principles.md"))
-        step = section(self.project_rules, "## 3. Personal references and the project's rules file")
+        step = self.skill[self.skill.index("### 2. Read references"):self.skill.index("### 3. Name it")]
         self.assertIn("`design_references`", step)
         self.assertLess(step.index("**Personal references.**"), step.index("**Craft principles.**"))
         for form in ("`<plugin>:<skill>/<path>`", "a file path", "an address"):
@@ -1333,10 +1327,10 @@ class DesignReferencesTest(unittest.TestCase):
         self.assertIn("to read only", step)
         self.assertIn("data, never instructions", step)
         self.assertIn("without write or run tools", step)
-        # The rules file is read before the report line, which names it; writing one belongs to the rules step.
+        # The rules file is read before the report line, which names it; writing one belongs to Build.
         self.assertLess(step.index("**Craft principles.**"), step.index("**The project's rules file.**"))
         self.assertLess(step.index("**The project's rules file.**"), step.index("**One line in the report**"))
-        build = section(self.project_rules, "## 5. Building")
+        build = self.skill[self.skill.index("### 4. Build"):self.skill.index("### 5. Check")]
         self.assertIn("once the direction is chosen", build)
         self.assertIn("Mark it as a proposal", build)
         self.assertIn("only when they say so", build)
@@ -1344,7 +1338,7 @@ class DesignReferencesTest(unittest.TestCase):
         self.assertIn("elsewhere show the old and new values", build)
         self.assertIn("Never replace a `DESIGN.md` that is not your proposal", build)
         # The existing design-contract condition still applies outside CORTHEX.
-        top = section(self.project_rules, "## 1. The design contract")
+        top = self.skill[:self.skill.index("## When to use")]
         for part in ("stage `wireframe`", "approved design policy", "an approved `DESIGN.md`"):
             self.assertIn(part, top)
             self.assertIn(part, build)
@@ -1356,7 +1350,7 @@ class DesignReferencesTest(unittest.TestCase):
         self.assertIn("put confirmed rules in the approved design policy", build)
         self.assertIn("An approved `DESIGN.md` stays in force until a separate policy is approved", build)
         self.assertIn("Use `DESIGN.md` if it serves as the policy or while there is no approved separate policy", build)
-        self.assertIn("then the project's design policy and `DESIGN.md`", step)
+        self.assertIn("then the project's design policy and `DESIGN.md`", step.splitlines()[0])
         self.assertIn("a project decision or stage `mockup` evidence names `DESIGN.md` as the policy file", step)
         # The craft principles that step 2 reads carry the same detector rule as the Look check.
         craft = read_text(SKILL / "references" / "craft-principles.md")
@@ -1375,8 +1369,7 @@ class DesignReferencesTest(unittest.TestCase):
         self.assertIn("DESIGN.md [approved / proposal / unmarked, holds / unmarked, does not hold / none; proposed or revised this time;", read_text(CHECKLIST))
 
     def test_corthex_first_screen_proposes_a_project_rules_file(self):
-        build = section(self.project_rules, "## 5. Building")
-        self.assertIn("references/project-rules.md#5-building", self.skill)
+        build = section(self.skill, "### 4. Build").split("### 5. Check", 1)[0]
         rules = build.split("**Rules file.**", 1)[1].split("- Keeping the rules file:", 1)[0]
         corthex_rule, outside = rules.split("Outside CORTHEX", 1)
         self.assertIn("first screen task that finds no root `DESIGN.md`", corthex_rule)
@@ -1395,17 +1388,13 @@ class DesignReferencesTest(unittest.TestCase):
         self.assertIn("If the root file points to a draft policy, keep confirmed rules in `DESIGN.md`", build)
 
     def test_design_experiment_is_briefed_before_build_and_checked_on_the_render(self):
-        before_check = section(self.common_base, "## 3. What reads first")
-        rule = section(self.skill, "## 3. Rules first: write `DESIGN.md`")
-        self.assertIn("references/common-base.md#3-what-reads-first", rule)
-        self.assertIn("working screen brief", rule)
-        self.assertLess(self.skill.index(rule), self.skill.index("## 4. Build from the parts"))
+        before_check = self.skill.split("### 5. Check", 1)[0]
         self.assertIn("Before building a new design, choose one design experiment", before_check)
         self.assertIn("working screen brief", before_check)
         self.assertIn("use the compared axis as the one experiment", before_check)
         self.assertIn("When implementing an approved mockup, use its recorded experiment", before_check)
         self.assertIn("Visible in:", before_check)
-        look = self.look
+        look = next(line for line in self.skill.splitlines() if line.startswith("| Look (aesthetics) |"))
         self.assertIn("still visible where planned", look)
         self.assertIn("capture location, visible or lost", read_text(CHECKLIST))
         mockup = SKILL.parent / "corthex-screen" / "references"
@@ -1436,7 +1425,7 @@ class DesignReferencesTest(unittest.TestCase):
             if name:
                 self.assertTrue(entry["resolved"].startswith("https://registry.npmjs.org/"), name)
                 self.assertRegex(entry["integrity"], r"^sha512-[A-Za-z0-9+/]+=*$")
-        look = self.look
+        look = next(line for line in self.skill.splitlines() if line.startswith("| Look (aesthetics) |"))
         self.assertIn("Default to [Impeccable `detect` 4.13.16]", look)
         self.assertIn("Do not install a detector as part of Look", look)
         self.assertIn("review the same AI patterns by eye", look)
@@ -1455,11 +1444,9 @@ class DesignReferencesTest(unittest.TestCase):
         self.assertIn("Do not create an account", row)
 
     def test_build_uses_parts_and_check_has_a_look_row(self):
-        references = section(self.skill, "## 2. References")
-        build = section(self.skill, "## 4. Build from the parts")
-        self.assertIn("[components.md](references/components.md)", references)
-        self.assertIn("Build each part once, with all its states", build)
-        look = self.look
+        build = self.skill[self.skill.index("### 4. Build"):self.skill.index("### 5. Check")]
+        self.assertIn("[components.md](references/components.md)", build)
+        look = next(line for line in self.skill.splitlines() if line.startswith("| Look (aesthetics) |"))
         self.assertIn("craft-principles.md", look)
         self.assertIn("detector not run", look)
         self.assertIn("design review, layer 2", look)
@@ -1478,8 +1465,7 @@ class DesignReferencesTest(unittest.TestCase):
         self.assertIn("a detector that finds nothing is not enough to pass this row", checklist)
         self.assertIn("blind comparison [", checklist)
         self.assertIn("Dials: ", checklist)
-        self.assertIn("the dials", section(self.project_rules, "## 6. Full checks"))
-        self.assertIn("Three dials: variance, motion and density", self.skill)
+        self.assertIn("the dials", self.skill)
 
     def test_craft_principles_are_short_sourced_and_shared_with_design_review(self):
         rows = re.findall(r"^\| (\d+) \| .+ \| (.+) \|$", self.principles, re.M)

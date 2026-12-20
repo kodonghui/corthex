@@ -2,7 +2,7 @@
 
 References decide **how** to make something. **What** to make, the features, screens and copy, comes from the request and the project's documents: requirements, user flows and screen definitions.
 
-Read the user's personal references, [craft-principles.md](craft-principles.md) and the project's `DESIGN.md` first, as far as the steps of [the skill](../SKILL.md) ask. The galleries and devices here come after them, to find a shape by picture or to move away from a first answer.
+Read the user's personal references, [craft-principles.md](craft-principles.md) and the project's `DESIGN.md` first, as step 2 of the skill says. The galleries and devices here come after them, to find a shape by picture or to move away from a first answer.
 
 ## 1. Rules
 
