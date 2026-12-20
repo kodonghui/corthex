@@ -62,6 +62,11 @@ def field(data, *keys):
     return data
 
 
+def planning_reviewers(profile):
+    planning = field(profile, 'planning')
+    return planning.get('reviewers', MISSING) if isinstance(planning, dict) else MISSING
+
+
 def reduction(old, new):
     if not isinstance(old, list): return False
     if not isinstance(new, list): return True
@@ -208,6 +213,10 @@ def differences(folder):
                 before, after = field(old, *keys), field(new, *keys)
                 if before != after and not any(item[0] == key for item in diff):
                     diff.append((key, before, after))
+            before_reviewers, after_reviewers = planning_reviewers(old), planning_reviewers(new)
+            reviewers_changed = name == 'profile.json' and before_reviewers != after_reviewers
+            if reviewers_changed and not any(item[0] == 'planning.reviewers' for item in diff):
+                diff.append(('planning.reviewers', before_reviewers, after_reviewers))
             if not diff: diff = [('file', previous, current)]
             old_projects, new_projects = field(old, 'projects'), field(new, 'projects')
             def names(entries):
@@ -219,6 +228,7 @@ def differences(folder):
                     field(old, 'nexus', 'url') != field(new, 'nexus', 'url') or
                     field(old, 'checkpoints') != field(new, 'checkpoints') or
                     field(old, 'nexus', 'push') != field(new, 'nexus', 'push') or
+                    reviewers_changed or
                     approval_reduced(field(old, 'ask_before'), field(new, 'ask_before')) or
                     project_reduced(old_projects, new_projects))
             result.append((name, backup, diff, warn))
@@ -254,7 +264,7 @@ def observe(folder, own_lock=False):
     parts = []
     for name, backup, diff, warn in diffs:
         details = []
-        priority = {'removed ask_before': 0, 'removed nexus.push': 1, 'removed projects': 2, 'ask_before': 3, 'nexus.url': 4, 'nexus.push': 5, 'projects': 6, 'checkpoints.user': 7, 'checkpoints.delegate.role': 8}
+        priority = {'removed ask_before': 0, 'removed nexus.push': 1, 'removed projects': 2, 'ask_before': 3, 'nexus.url': 4, 'nexus.push': 5, 'projects': 6, 'checkpoints.user': 7, 'checkpoints.delegate.role': 8, 'planning.reviewers': 9}
         for key, before, after in sorted(diff, key=lambda item: priority.get(item[0], 100)):
             # Do not echo possible credentials from unknown fields into host context.
             safe = key in ('nexus.url', 'nexus.push', 'ask_before', 'projects', 'removed projects', 'removed ask_before', 'removed nexus.push', 'checkpoints.user', 'checkpoints.delegate.role')

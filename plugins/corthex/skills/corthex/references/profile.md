@@ -64,7 +64,7 @@ Aside's agent may sign in to the sites a task needs, and sign up for the account
 - `command` is the program and its arguments, run without a shell, in a new empty folder that holds only the summary. The program comes from a path given or from an absolute folder on PATH, never from the current folder. The prompt goes to standard input; an argument containing `{prompt}` takes it instead, for a program that reads no standard input, and other local users can then see it in the process list. The answer comes from standard output, or from the file that an argument containing `{output_file}` names.
 - Give each program the options that turn off its tools, hooks and saved sessions where it has them. The script reads no keys and passes the environment on: which account a call uses, and what it costs, follows the program's own sign-in.
 - Reviewers come from the profile, or from a file named with `--reviewers`; a project's settings cannot add one. Add or change a reviewer only on the user's word, after showing the change, since it decides where planning material goes. `--dry-run` checks them and runs nothing.
-- Set the field with `settings.py set planning '<the object as JSON>'`.
+- Set the field with `settings.py set planning '<the object as JSON>'`. A change to `planning.reviewers` requires the user's words, place and time (`--words`, `--place`, `--time`), plus `--reduction-words` to remove or replace an existing entry, and an external edit to the list triggers a protected-change warning.
 
 ## Example
 

@@ -196,7 +196,7 @@ def main():
     parser.add_argument('--place', help='where the user said them')
     parser.add_argument('--time', help='when the user said them')
     parser.add_argument('--ask-before-words', help='separate user approval for reducing ask_before')
-    parser.add_argument('--reduction-words', help='user words explicitly approving a push or project reduction')
+    parser.add_argument('--reduction-words', help='user words explicitly approving a push, project or reviewer reduction')
     sub = parser.add_subparsers(dest='command', required=True)
     init = sub.add_parser('init', help='create a missing profile from a JSON object'); init.add_argument('value')
     setting = sub.add_parser('set'); setting.add_argument('key'); setting.add_argument('value', help='JSON value')
@@ -275,6 +275,8 @@ def run(args, folder):
                         raise ValueError('ask_before reduction requires separate --ask-before-words approval')
                     if lost(get(previous, 'nexus', 'push'), get(current, 'nexus', 'push')) and not args.reduction_words:
                         raise ValueError('NEXUS push reduction requires explicit --reduction-words')
+                    if lost(profile_guard.planning_reviewers(previous), profile_guard.planning_reviewers(current)) and not args.reduction_words:
+                        raise ValueError('planning.reviewers reduction requires explicit --reduction-words')
         profile_guard.accept(folder, args.digest, validate)
         print(json.dumps({'accepted': 'external settings', 'words': args.words, 'place': args.place, 'time': args.time, 'ask_before_words': args.ask_before_words, 'reduction_words': args.reduction_words}, ensure_ascii=True))
         return
@@ -348,7 +350,7 @@ def run(args, folder):
                             restored.append(item)
                     new['projects'] = restored
             # Preserve unrelated fields added since the baseline, but restore
-            # protected approval and NEXUS fields exactly to their prior state.
+            # protected approval, reviewer and NEXUS fields exactly to their prior state.
             current = copy.deepcopy(old)
             if path.name == 'projects.json' and 'projects' in new:
                 current.pop('projects', None)
@@ -358,6 +360,12 @@ def run(args, folder):
                 current['nexus'].pop('url', None)
                 current['nexus'].pop('push', None)
                 if not current['nexus']: current.pop('nexus')
+            if path.name == 'profile.json':
+                planning = current.get('planning')
+                if isinstance(planning, dict) and 'reviewers' in planning:
+                    del planning['reviewers']
+                    if not planning:
+                        del current['planning']
             new = restore_merge(current, new)
         keys = []
     elif args.command == 'init':
@@ -434,11 +442,15 @@ def run(args, folder):
         if not isinstance(new_push, list) or any(not isinstance(item, str) or not item.strip() for item in new_push):
             raise ValueError('nexus.push must be a list of nonempty strings')
     ask_reduced = profile_guard.approval_reduced(old.get('ask_before'), new.get('ask_before'))
-    protected = (get(old, 'nexus', 'url') != get(new, 'nexus', 'url')) or (get(old, 'nexus', 'push') != get(new, 'nexus', 'push')) or (get(old, 'checkpoints') != get(new, 'checkpoints')) or ask_reduced or args.command in ('unset', 'project-unset') or (args.command == 'project' and args.action in ('update', 'remove')) or (args.command == 'restore' and path.name == 'projects.json' and profile_guard.project_reduced(old.get('projects'), new.get('projects')))
+    old_reviewers, new_reviewers = profile_guard.planning_reviewers(old), profile_guard.planning_reviewers(new)
+    reviewers_changed = path.name == 'profile.json' and old_reviewers != new_reviewers
+    protected = (get(old, 'nexus', 'url') != get(new, 'nexus', 'url')) or (old_push != new_push) or (get(old, 'checkpoints') != get(new, 'checkpoints')) or reviewers_changed or ask_reduced or args.command in ('unset', 'project-unset') or (args.command == 'project' and args.action in ('update', 'remove')) or (args.command == 'restore' and path.name == 'projects.json' and profile_guard.project_reduced(old.get('projects'), new.get('projects')))
     if protected and not all((args.words, args.place, args.time)): raise ValueError('protected change requires --words, --place and --time')
     if ask_reduced and not args.ask_before_words: raise ValueError('ask_before reduction requires separate --ask-before-words approval')
-    if lost(get(old, 'nexus', 'push'), get(new, 'nexus', 'push')) and not args.reduction_words:
+    if lost(old_push, new_push) and not args.reduction_words:
         raise ValueError('NEXUS push reduction requires explicit --reduction-words')
+    if reviewers_changed and lost(old_reviewers, new_reviewers) and not args.reduction_words:
+        raise ValueError('planning.reviewers reduction requires explicit --reduction-words')
     if path.name == 'projects.json' and profile_guard.project_reduced(old.get('projects'), new.get('projects')) and not args.reduction_words:
         raise ValueError('project reduction or change requires explicit --reduction-words')
     if existed and old == new and not restore_missing and not unreadable_old:

@@ -780,4 +780,108 @@ runpy.run_path(sys.argv[0], run_name='__main__')
         self.assertNotEqual(self.run_guard('set', 'language', '"ko"').returncode, 0)
         self.assertIn('WARNING', self.hook())
 
+    def test_planning_reviewer_changes_require_approval(self):
+        reviewer = {'name': 'Reviewer A', 'command': ['agent-a']}
+        additional = {'name': 'Reviewer B', 'command': ['agent-b', '--example-option']}
+        self.profile.write_text(json.dumps({'planning': {'reviewers': [reviewer], 'question_led': True}}))
+        before = self.profile.read_bytes()
+        for command in (
+            ('append', 'planning.reviewers', json.dumps(additional)),
+            ('set', 'planning', json.dumps({'reviewers': [reviewer, additional]})),
+            ('set', 'planning.reviewers', json.dumps([additional])),
+        ):
+            with self.subTest(command=command):
+                result = self.run_guard(*command)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn('--words, --place and --time', result.stderr)
+                self.assertEqual(self.profile.read_bytes(), before)
+        args = ('--words', 'add the reviewer', '--place', 'chat', '--time', 'today')
+        result = self.run_guard(*args, 'append', 'planning.reviewers', json.dumps(additional))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        approval = json.loads(result.stdout)['approval']
+        self.assertEqual((approval['words'], approval['place'], approval['time']), args[1::2])
+        self.assertNotIn('--example-option', result.stdout)
+        result = self.run_guard('set', 'planning.timeout_seconds', '60')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(json.loads(self.profile.read_text())['planning'], {
+            'reviewers': [reviewer, additional], 'question_led': True, 'timeout_seconds': 60,
+        })
+
+    def test_init_with_planning_reviewers_requires_approval(self):
+        self.profile.unlink()
+        value = '{"planning":{"reviewers":[{"name":"Reviewer A","command":["agent-a"]}]}}'
+        result = self.run_guard('init', value)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertFalse(self.profile.exists())
+        result = self.run_guard('--words', 'use this reviewer', '--place', 'chat', '--time', 'today', 'init', value)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(json.loads(self.profile.read_text()), json.loads(value))
+
+    def test_planning_reviewer_removal_needs_explicit_words(self):
+        self.profile.write_text('{"planning":{"reviewers":[{"name":"Reviewer A","command":["agent-a"]}]}}')
+        before = self.profile.read_bytes()
+        args = ('--words', 'change planning', '--place', 'chat', '--time', 'today')
+        for command in (('set', 'planning.reviewers', '[]'), ('unset', 'planning.reviewers'), ('unset', 'planning')):
+            with self.subTest(command=command):
+                result = self.run_guard(*args, *command)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn('--reduction-words', result.stderr)
+                self.assertEqual(self.profile.read_bytes(), before)
+        result = self.run_guard(*args, '--reduction-words', 'remove the reviewer', 'set', 'planning.reviewers', '[]')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(json.loads(self.profile.read_text())['planning']['reviewers'], [])
+        self.assertEqual(json.loads(result.stdout)['approval']['reduction_words'], 'remove the reviewer')
+
+    def test_external_planning_reviewer_addition_warns_and_requires_approval(self):
+        self.assertEqual(self.hook(), '')
+        data = json.loads(self.profile.read_text())
+        data['planning'] = {'reviewers': [{'name': 'Reviewer A', 'command': ['agent-a', '--example-option']}]}
+        self.profile.write_text(json.dumps(data))
+        warning = self.hook()
+        self.assertIn('WARNING', warning)
+        self.assertIn('planning.reviewers', warning)
+        self.assertNotIn('--example-option', warning)
+        self.assertEqual(self.run_guard('check').stdout.strip(), warning)
+        digest = warning.rsplit('digest: ', 1)[1]
+        self.assertNotEqual(self.run_guard('accept-external', digest).returncode, 0)
+        self.assertEqual(self.hook(), warning)
+        result = self.run_guard('--words', 'use this reviewer', '--place', 'chat', '--time', 'today', 'accept-external', digest)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.hook(), '')
+
+    def test_external_planning_reviewer_replacement_needs_reduction_approval(self):
+        self.profile.write_text('{"planning":{"reviewers":[{"name":"Reviewer A","command":["agent-a"]}]}}')
+        self.hook()
+        self.profile.write_text('{"planning":{"reviewers":[{"name":"Reviewer A","command":["agent-b"]}]}}')
+        warning = self.hook()
+        self.assertIn('WARNING', warning)
+        self.assertIn('planning.reviewers', warning)
+        digest = warning.rsplit('digest: ', 1)[1]
+        args = ('--words', 'change planning', '--place', 'chat', '--time', 'today')
+        result = self.run_guard(*args, 'accept-external', digest)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('--reduction-words', result.stderr)
+        self.assertEqual(self.hook(), warning)
+        result = self.run_guard(*args, '--reduction-words', 'replace the old command', 'accept-external', digest)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.hook(), '')
+
+    def test_restore_planning_reviewers_requires_explicit_removal_and_keeps_other_fields(self):
+        reviewer = {'name': 'Reviewer A', 'command': ['agent-a']}
+        self.profile.write_text(json.dumps({'planning': {'reviewers': [reviewer]}}))
+        self.hook()
+        current = {'planning': {'reviewers': [reviewer, {'name': 'Reviewer B', 'command': ['agent-b']}],
+                                'timeout_seconds': 60}}
+        self.profile.write_text(json.dumps(current))
+        digest = self.hook().rsplit('digest: ', 1)[1]
+        args = ('--words', 'restore planning reviewers', '--place', 'chat', '--time', 'today')
+        result = self.run_guard(*args, 'restore', 'profile', digest)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('--reduction-words', result.stderr)
+        self.assertEqual(json.loads(self.profile.read_text()), current)
+        result = self.run_guard(*args, '--reduction-words', 'remove the added reviewer', 'restore', 'profile', digest)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(json.loads(self.profile.read_text())['planning'], {'reviewers': [reviewer], 'timeout_seconds': 60})
+        self.assertEqual(self.hook(), '')
+
 if __name__ == '__main__': unittest.main()
