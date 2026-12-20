@@ -22,6 +22,9 @@ from memory_lib import redaction
 MARKER = "CORTHEX_REDACTION_BENCH="
 SLOW = ("pem-begin-name-repeat", "pem-end-name-repeat", "jwt-no-dots", "jwt-base64-json", "token-quoted-escapes")
 WORD_INPUTS = ("token", "passwd", "secret", "apikey")
+# The hostile inputs of the joined search (BUG-003, BUG-005), timed at 512 KiB too.
+JOINED_INPUTS = ("format-overlaps", "format-same-overlaps", "format-contained", "bearer-format", "jwt-after-keys",
+                 "header-in-credentials", "names-in-tokens", "names-in-values", "numbers-in-tokens")
 # Inputs whose matches a check refuses, or cuts back to a card: each match runs Python code.
 KOREAN_INPUTS = ("korean-password-count", "korean-token-digits", "korean-quote-phrase", "resident-bad-date",
                  "card-luhn-fail", "card-security-code")
@@ -35,7 +38,9 @@ GROWTH = ("private-openers", "pem-begin-name-repeat", "jwt-no-dots",
     "huggingface-near-minimum", "npm-near-minimum", "langsmith-near-minimum", "bearer-short-token",
     "korean-password-count", "korean-token-digits", "korean-quote-phrase", "resident-bad-date",
     "resident-label-short",
-    "phone-near-miss", "card-luhn-fail", "card-security-code", "account-long-digits", "format-overlaps")
+    "phone-near-miss", "card-luhn-fail", "card-security-code", "account-long-digits", "format-overlaps",
+    "format-same-overlaps", "format-contained", "bearer-format", "jwt-after-keys", "header-in-credentials",
+    "names-in-tokens", "names-in-values", "numbers-in-tokens")
 
 
 def made_up_card(body):
@@ -93,6 +98,26 @@ def slow_input(name, size):
         "account-long-digits": ("", "계좌 " + "1" * 17 + " "),
         # One token of a later format that holds many keys of an earlier one: every key's match joins the token's.
         "format-overlaps": ("ATATT3", "AIza" + "b" * 35),
+        # Keys of fixed length that each start inside the one before: every match runs past the earlier ones.
+        "format-same-overlaps": ("", "AIza" + "c" * 10),
+        # One token that holds its own beginning again and again: every later match ends inside the first.
+        "format-contained": ("", "sk-"),
+        # Bearer tokens that each hold a key, found in the same text.
+        "bearer-format": ("", "Bearer " + "a" * 10 + "AIza" + "d" * 35 + "." + "e" * 20 + " "),
+        # Keys that each end where a JWT could start, in one run of token characters.
+        "jwt-after-keys": ("", "AKIA" + "A" * 16 + "eyJ"),
+        # Headers inside addresses' user names and passwords that hold keys, on one line: url-credentials is
+        # looked for with the keys' marks in their places, and every header is hidden.
+        "header-in-credentials": ("", "https://u:AIza" + "c" * 35 + "authorization:x@h "),
+        # Bearer tokens that each take the name of a `password=` right after them: the name is looked for
+        # where the token's mark stands, and each value is found.
+        "names-in-tokens": ("", "Bearer " + "a" * 16 + ".password=x "),
+        # Bearer tokens that each take the name of an assignment whose quoted value holds the next token and the
+        # name it takes: each name is looked for, and each value found.
+        "names-in-values": ("", 'password="Bearer ' + "a" * 16 + "token='Bearer " + "b" * 16 + 'password="'),
+        # Bearer tokens that each take a card number's first digits: each card is found.
+        "numbers-in-tokens": ("", "Bearer " + "a" * 16
+                              + " ".join(re.findall("....", made_up_card("4" + "1" * 14))) + " "),
     }[name]
     text = (prefix + seed * (size // len(seed) + 1)).encode("utf-8")[:size].decode("utf-8", "ignore")
     return text + "." * (size - len(text.encode("utf-8")))
@@ -116,6 +141,7 @@ def inputs():
         **{name + "-repeat": fill(name) for name in WORD_INPUTS},
         "jwt-percent-repeat": slow_input("jwt-percent-repeat", redaction.ENTRY_BYTES),
         **{name: fill(slow_input(name, 4096)) for name in KOREAN_INPUTS},
+        **{name: slow_input(name, redaction.ENTRY_BYTES) for name in JOINED_INPUTS},
     }
 
 
