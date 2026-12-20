@@ -89,7 +89,7 @@ class ActivationTest(unittest.TestCase):
         self.turn_on("0.2.2")
         original = (self.root / "store.json").read_bytes()
         manifest = load_json(ROOT / "plugins/corthex-memory/.codex-plugin/plugin.json")
-        self.assertEqual(manifest["version"], "0.2.5")
+        self.assertEqual(manifest["version"], "0.2.6")
         with mock.patch.object(activation, "_release", []):
             self.assertFalse(activation.c2())
         observations = []
@@ -288,7 +288,7 @@ class ActivationTest(unittest.TestCase):
         self.assertIn("migrate command", value["say"])
 
     def test_tc428_repair_writes_the_projects_format_and_migrate_accepts_it(self):
-        for source in ("0.2.0", "0.2.1", "0.2.2", "0.2.3", "0.2.4", "0.2.5", "0.3.0"):
+        for source in ("0.2.0", "0.2.1", "0.2.2", "0.2.3", "0.2.4", "0.2.5", "0.2.6", "0.3.0"):
             self.assertTrue(migration_command._supported(source, "0.3.0"), source)
         self.assertTrue(migration_command._supported("0.3.0", "0.4.0"))
         for source in ("0.3.1", "0.1.0", "0.2.99", "x"):

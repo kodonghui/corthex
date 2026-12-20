@@ -20,7 +20,7 @@ from . import migration_inventory, store
 
 # The C1 releases, which all write the same format-1 store record. A later C1 release joins them in the
 # change that sets its version (BUG-004).
-SUPPORTED_C1 = frozenset(('0.2.0', '0.2.1', '0.2.2', '0.2.3', '0.2.4', '0.2.5'))
+SUPPORTED_C1 = frozenset(('0.2.0', '0.2.1', '0.2.2', '0.2.3', '0.2.4', '0.2.5', '0.2.6'))
 # The running release; tests replace this name.
 release = activation.release
 # One operation deadline that answers within a ten-minute host command limit.
