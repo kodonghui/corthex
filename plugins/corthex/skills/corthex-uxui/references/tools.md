@@ -2,7 +2,7 @@
 
 Tools and their terms change. The tables give the date their published terms were checked (UTC), with the primary sources in [sources.md](sources.md). Recheck the exact version, license and price before installing or using a tool. Prices are in USD, separate from the cost of the host AI agent, local hardware and any cloud compute. The license notes are summaries, not legal advice.
 
-- The agent selects the tools, records why, and stays within the user's approved scope. A tool being listed here is not permission to install it globally, share a project, sign up or spend money. Install only in the working project, pin versions or commits, and turn off optional telemetry before the first run. CORTHEX ships none of these tools. Prefer an already approved, pinned local installation. For an npm tool that is absent, prepare a dedicated tool-only folder and manifest such as `.external-tools/npm` in the consuming project; use its own dependency lock. Keep installation files and locks local by default (use precise local excludes for untracked tool files); do not change a product manifest, lockfile or shared ignore rules without approval. Check the source and exact release first, download with install scripts disabled, and review the package, lock and any setup scripts before executing the local binary. If required additional setup cannot be verified and approved, use another path. Invoke the verified local binary from the project root; on Windows use the corresponding local `.cmd`.
+- Select tools within the user's approved scope and record why. Get separate approval for installation, sharing, accounts or spending. Pin versions or commits and turn off optional telemetry before the first run. Prefer an already approved, pinned local installation. For a missing npm tool, use a clean tool-only directory you control outside the project checkout, with its own manifest and lock. Keep the install and lock local to the project that approved them. Check the source and exact release, disable install scripts and verify the package and lock before execution. Use the verified binary's absolute path or its local `.cmd` on Windows.
 - "Local" below describes the rendering path, not a blanket privacy guarantee: package downloads, fonts, remote images, analytics, external AI agents and media APIs can still send requests. Keep assets and rendering local, check network behaviour before using private material, and do not transfer project content, enable telemetry or incur charges without the user's permission. If a path requires an unapproved transfer or payment, choose another.
 - License gates: no copying from a source with no clear license or AGPL into CORTHEX; no copying of code under a commercial-use restriction. For MIT and Apache-2.0 material that is actually copied, preserve the required copyright and license text, and for Apache-2.0 the relevant notices and change markings. Check the license for every third-party font, photo, icon, clip and catalog block separately.
 
@@ -39,21 +39,29 @@ Their principles are not optional: [craft-principles.md](craft-principles.md) re
 
 ### Default AI-pattern detector
 
-Use Impeccable `detect` 4.13.16 for Look when the project has approved and installed that version. Set up the detector separately with the user's approval. Pin the exact npm version in a dedicated tool-only folder.
+Use Impeccable `detect` 4.13.16 for Look when the project has approved and installed that version. Set up the detector separately with the user's approval. Run setup from a fresh tool-only directory outside the checkout, in a trusted shell. Pin the exact version from the official npm registry over TLS.
 
 ```sh
-mkdir -p .external-tools/npm
-npm install --prefix .external-tools/npm --save-exact --ignore-scripts --no-audit impeccable@4.13.16
+npm install --registry=https://registry.npmjs.org/ --strict-ssl=true \
+  --save-exact --ignore-scripts --no-audit --no-fund impeccable@4.13.16
 ```
 
-Keep the tool-only lock and use `npm ci` with install scripts disabled to reproduce it. Verify the pinned version before executing the local binary. Pass a local UI source file or directory. Run in a process with no network access and set `IMPECCABLE_OFFLINE=1`, `IMPECCABLE_NO_UPDATE_CHECK=1` and `DO_NOT_TRACK=1`. On Linux with user namespaces enabled, run this command from the project root.
+Before executing anything from the install, check the `node_modules/impeccable` entry in the tool's `package-lock.json`. Require version `4.13.16`, [the official tarball](https://registry.npmjs.org/impeccable/-/impeccable-4.13.16.tgz) as `resolved`, and this `integrity` value:
+
+```text
+sha512-jD/mdT/Hzchu2KQ3pkK6eRi+qTGVC2NwpgpvlhP9RZe7D4dVRu7IaHVSNewv++y1TgyNG9AuaXfnvv/I+FM2ww==
+```
+
+Verify that the locked `@impeccable/cli-*` native packages are version `0.1.51` and that their tarball URLs and integrity values match the official npm registry. Keep the verified lock. Reinstall with `npm ci` from the same tool directory, with the same registry, TLS and script flags.
+
+Run the verified binary from the tool directory with no network access. Set `IMPECCABLE_OFFLINE=1`, `IMPECCABLE_NO_UPDATE_CHECK=1` and `DO_NOT_TRACK=1`. On Linux with user namespaces enabled, set `UXUI_SOURCE_PATH` to the absolute path of the local UI source file or directory and run:
 
 ```sh
 unshare -Urn -- env -u IMPECCABLE_BIN IMPECCABLE_OFFLINE=1 IMPECCABLE_NO_UPDATE_CHECK=1 DO_NOT_TRACK=1 \
-  ./.external-tools/npm/node_modules/.bin/impeccable detect --json ./src
+  "$(pwd -P)/node_modules/.bin/impeccable" detect --json "$UXUI_SOURCE_PATH"
 ```
 
-Use a network-disabled container if a network namespace is unavailable. Record the version, configuration and findings. Exit code `2` reports findings. If the pinned tool is absent, isolation is unavailable or the scan fails, write "detector not run" with the reason. Inspect the same AI patterns by eye on the actual render. Continue with page-check and the blind comparison where applicable.
+Use a network-disabled container if a network namespace is unavailable. Record the version, configuration and findings. Exit code `2` reports findings. If the pinned tool is absent, verification or isolation is unavailable, or the scan fails, write "detector not run" with the reason. Inspect the same AI patterns by eye on the actual render. Continue with page-check and the blind comparison where applicable.
 
 When redistributing Impeccable material, include the [Apache-2.0 license](https://github.com/pbakaus/impeccable/blob/46fe6de/LICENSE). Keep applicable copyright, patent, trademark and attribution notices in redistributed source. Reproduce applicable [NOTICE attributions](https://github.com/pbakaus/impeccable/blob/46fe6de/NOTICE.md) for redistributed derivatives when a NOTICE ships with the material. Mark modified files prominently.
 

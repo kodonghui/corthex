@@ -1404,7 +1404,14 @@ class DesignReferencesTest(unittest.TestCase):
     def test_default_detector_is_pinned_offline_and_has_a_fallback(self):
         tools = read_text(SKILL / "references" / "tools.md")
         detector = section(tools, "### Default AI-pattern detector")
-        for rule in ("--save-exact --ignore-scripts", "impeccable@4.13.16", "no network access",
+        for rule in ("fresh tool-only directory outside the checkout",
+                     "--registry=https://registry.npmjs.org/ --strict-ssl=true",
+                     "--save-exact --ignore-scripts", "impeccable@4.13.16",
+                     "registry.npmjs.org/impeccable/-/impeccable-4.13.16.tgz",
+                     "sha512-jD/mdT/Hzchu2KQ3pkK6eRi+qTGVC2NwpgpvlhP9RZe7D4dVRu7IaHVSNewv++y1TgyNG9AuaXfnvv/I+FM2ww==",
+                     "`@impeccable/cli-*` native packages are version `0.1.51`",
+                     "Run the verified binary from the tool directory with no network access",
+                     '"$(pwd -P)/node_modules/.bin/impeccable" detect --json "$UXUI_SOURCE_PATH"',
                      "IMPECCABLE_OFFLINE=1", "IMPECCABLE_NO_UPDATE_CHECK=1", "DO_NOT_TRACK=1",
                      "Exit code `2` reports findings", '"detector not run" with the reason',
                      "Inspect the same AI patterns by eye", "Continue with page-check and the blind comparison",
