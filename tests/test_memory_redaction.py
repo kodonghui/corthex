@@ -924,8 +924,8 @@ class KoreanAndPersonalRedactionTest(StoreCase):
                   "Bearer [redacted:bearer-token]" + " " * 300 + "= [redacted:assigned-secret]"),
                  # A token that ends in a name's letters and base64 padding stays one mark.
                  ("Bearer " + random_text(20) + "secretXY==", {}, "Bearer [redacted:bearer-token]"),
-                 # A name whose `=` the token or key holds, with no value right after it, has none, as when the
-                 # name stayed: the quote after the mark and the text after that stay.
+                 # A name whose `=` the token or key holds and goes on past, with no value right after it, has
+                 # none, as when the name stayed: the quote after the mark and the text after that stay.
                  ('"X-Auth: Bearer ' + random_text(16) + 'token==" https://example.com/v1 please fix', {},
                   '"X-Auth: Bearer [redacted:bearer-token]" https://example.com/v1 please fix'),
                  ("ATATT3" + random_text(186) + 'token=1234" and the rest of the line stays', {},

@@ -590,11 +590,11 @@ def _once(text, hidden, found, patterns, kinds):
     runs on past their marks at its pattern's turn, as when its name stayed, and
     counts as any other. Where none follows, it has nothing more to hide, and
     neither has a later one that starts in them. One whose `:` or `=` they hold
-    with no value right after it, as `token==`, has none, as when its name
-    stayed: its pattern would look for one at their marks' end, in text that
-    never followed it. No white space or quote stands in runs, so a name in them
-    takes at most TAKEN characters with its `:` or `=`: the search then goes on
-    from TAKEN characters before the runs' end.
+    and go on past, as in `token==`, with no value starting right after it, has
+    none, as when its name stayed: its pattern would look for one at their marks'
+    end, in text that never followed it. No white space or quote stands in runs,
+    so a name in them takes at most TAKEN characters with its `:` or `=`: the
+    search then goes on from TAKEN characters before the runs' end.
 
     A number counts only where a run covers its start and not its end. At most 32
     long, it starts inside a match that ends in a digit or `-`, less than 32
