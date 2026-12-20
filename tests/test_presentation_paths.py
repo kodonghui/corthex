@@ -93,14 +93,14 @@ class PresentationPathsTest(unittest.TestCase):
                 self.assertIn(variable, text)
             self.assertIn("outside the project", text)
             self.assertIn("archive integrity", text)
-            self.assertIn("npm --registry=https://registry.npmjs.org/ --strict-ssl=true --userconfig=\"$tool_dir/user.npmrc\" --globalconfig=\"$tool_dir/global.npmrc\" install --ignore-scripts --save-exact hyperframes@<exact-version>", text)
+            self.assertIn("npm --prefix \"$tool_dir\" --registry=https://registry.npmjs.org/ --strict-ssl=true --userconfig=\"$tool_dir/user.npmrc\" --globalconfig=\"$tool_dir/global.npmrc\" install --ignore-scripts --save-exact hyperframes@<exact-version>", text)
         for path in (DECK_TOOLS, VIDEO / "compose.md", VIDEO / "checklist.md", PRESENT):
             with self.subTest(file=path):
                 self.assertNotIn("npx hyperframes ", read_text(path))
         self.assertIn('"$tool_dir/node_modules/.bin/hyperframes" lint', tools)
         self.assertIn("before any command", tools)
-        self.assertIn("npm --registry=https://registry.npmjs.org/ --strict-ssl=true --userconfig=\"$tool_dir/user.npmrc\" --globalconfig=\"$tool_dir/global.npmrc\" install --ignore-scripts --save-exact skills@1.10.1", tools)
-        self.assertIn("npm --registry=https://registry.npmjs.org/ --strict-ssl=true --userconfig=\"$tool_dir/user.npmrc\" --globalconfig=\"$tool_dir/global.npmrc\" install --ignore-scripts --save-exact @marp-team/marp-cli@<exact-version>", read_text(PRESENT))
+        self.assertIn("npm --prefix \"$tool_dir\" --registry=https://registry.npmjs.org/ --strict-ssl=true --userconfig=\"$tool_dir/user.npmrc\" --globalconfig=\"$tool_dir/global.npmrc\" install --ignore-scripts --save-exact skills@1.10.1", tools)
+        self.assertIn("npm --prefix \"$tool_dir\" --registry=https://registry.npmjs.org/ --strict-ssl=true --userconfig=\"$tool_dir/user.npmrc\" --globalconfig=\"$tool_dir/global.npmrc\" install --ignore-scripts --save-exact @marp-team/marp-cli@<exact-version>", read_text(PRESENT))
         self.assertIn("Check the resolved commit in the project root's `skills-lock.json` before using the skill", tools)
         self.assertIn("Do not overwrite them or change a tracked/shared lock or skill folder without approval", tools)
         for path in (PRESENT, UXUI / "tools.md", DECK_TOOLS, VIDEO / "compose.md", VIDEO / "checklist.md"):
