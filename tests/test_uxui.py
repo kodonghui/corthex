@@ -1376,11 +1376,15 @@ class DesignReferencesTest(unittest.TestCase):
         self.assertIn("propose a `DESIGN.md` at the repository root", corthex_rule)
         self.assertIn("single widget or screen", corthex_rule)
         self.assertIn("existing projects", corthex_rule)
+        self.assertIn("honour any recorded refusal or deferral before proposing", corthex_rule)
+        self.assertIn("Record a new refusal or deferral there", corthex_rule)
         self.assertIn("record the proposal in that task and carry it forward", corthex_rule)
         self.assertIn("more than one screen or session", outside)
         self.assertIn("Get the user's approval", rules)
         self.assertIn("remove the proposal mark", rules)
         self.assertIn("points to that policy and its token resolver", rules)
+        self.assertIn("separate design policy, draft or approved", rules)
+        self.assertIn("apply them after the policy checkpoint", rules)
 
     def test_design_experiment_is_briefed_before_build_and_checked_on_the_render(self):
         before_check = self.skill.split("### 5. Check", 1)[0]
