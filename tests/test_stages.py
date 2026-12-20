@@ -727,6 +727,23 @@ class CaseKindsTest(unittest.TestCase):
         self.assertEqual([row[0].strip() for row in rows], ["R01", "R02", "R03"])
         self.assertNotRegex(report, r"\|\s*(?:TC|BUG|FL|SCR)-\d+\s*\|")
 
+    def test_optional_simulated_user_walk_reports_cost_and_six_measures(self):
+        qa = section(self.reference("qa"), "## Exploratory testing (optional)")
+        self.assertIn("(exploratory-testing.md#simulated-user-walk)", qa)
+        reference = read_text(SKILLS / "corthex-build" / "references" / "exploratory-testing.md")
+        walk, report = reference.split("```markdown", 1)
+        self.assertIn("after the required TC runs", walk)
+        self.assertIn("alters a user-facing flow", walk)
+        self.assertIn("outside TC verdicts and merge and release gates", walk)
+        self.assertIn("actual cost or reported subscription usage", walk)
+        self.assertIn("## Impressions", report)
+        self.assertIn("### Simulated user walk (optional)", report)
+        self.assertIn("Estimated and actual model/device cost", report)
+        for measure in ("Goal completion rate", "Elapsed time", "Unnecessary clicks", "Backtracks",
+                        "Wrong-button clicks", "Abandonment point"):
+            self.assertIn(measure, walk)
+            self.assertIn(measure, report)
+
     def test_qa_keeps_five_statuses_and_unforced_platform_evidence(self):
         qa = self.reference("qa")
         results = section(qa, "## Results")

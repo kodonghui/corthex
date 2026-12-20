@@ -1337,8 +1337,7 @@ class DesignReferencesTest(unittest.TestCase):
         self.assertIn("procedure for changing approved work", build)
         self.assertIn("elsewhere show the old and new values", build)
         self.assertIn("Never replace a `DESIGN.md` that is not your proposal", build)
-        # The same four parts make the design contract at the top of the skill and in the rules-file condition, and a
-        # proposal already there is revised rather than duplicated.
+        # The existing design-contract condition still applies outside CORTHEX.
         top = self.skill[:self.skill.index("## When to use")]
         for part in ("stage `wireframe`", "approved design policy", "an approved `DESIGN.md`"):
             self.assertIn(part, top)
@@ -1367,8 +1366,49 @@ class DesignReferencesTest(unittest.TestCase):
         self.assertIn("except the rules in it that the user confirmed", step)
         self.assertIn("marked as confirmed so it holds even in a proposal", build)
         self.assertIn("propose a `DESIGN.md` at the repository root", build)
-        self.assertIn("IMPECCABLE_OFFLINE=1", self.skill)
         self.assertIn("DESIGN.md [approved / proposal / unmarked, holds / unmarked, does not hold / none; proposed or revised this time;", read_text(CHECKLIST))
+
+    def test_corthex_first_screen_proposes_a_project_rules_file(self):
+        build = section(self.skill, "### 4. Build").split("### 5. Check", 1)[0]
+        rules = build.split("**Rules file.**", 1)[1].split("- Keeping the rules file:", 1)[0]
+        corthex_rule, outside = rules.split("Outside CORTHEX", 1)
+        self.assertIn("first screen task", corthex_rule)
+        self.assertIn("propose a `DESIGN.md` at the repository root", corthex_rule)
+        self.assertIn("single widget or screen", corthex_rule)
+        self.assertIn("more than one screen or session", outside)
+        self.assertIn("Get the user's approval", rules)
+
+    def test_design_experiment_is_briefed_before_build_and_checked_on_the_render(self):
+        before_check = self.skill.split("### 5. Check", 1)[0]
+        self.assertIn("Before building, choose one design experiment", before_check)
+        self.assertIn("Put it in the brief", before_check)
+        self.assertIn("Visible in:", before_check)
+        look = next(line for line in self.skill.splitlines() if line.startswith("| Look (aesthetics) |"))
+        self.assertIn("still visible where planned", look)
+        self.assertIn("design experiment [brief line, capture location, visible or lost]", read_text(CHECKLIST))
+
+    def test_default_detector_is_pinned_offline_and_has_a_fallback(self):
+        tools = read_text(SKILL / "references" / "tools.md")
+        detector = section(tools, "### Default AI-pattern detector")
+        for rule in ("--save-exact --ignore-scripts", "impeccable@4.13.16", "no network access",
+                     "IMPECCABLE_OFFLINE=1", "IMPECCABLE_NO_UPDATE_CHECK=1", "DO_NOT_TRACK=1",
+                     "Exit code `2` reports findings", '"detector not run" with the reason',
+                     "Continue with page-check and the blind comparison", "Apache-2.0", "NOTICE attributions",
+                     "Mark modified files"):
+            self.assertIn(rule, detector)
+        look = next(line for line in self.skill.splitlines() if line.startswith("| Look (aesthetics) |"))
+        self.assertIn("Default to [Impeccable `detect` 4.13.16]", look)
+        review = read_text(SKILL.parent / "corthex-screen" / "references" / "design-review.md")
+        layer = section(review, "## 2. AI-pattern review")
+        self.assertIn("Impeccable's `detect` 4.13.16 by default", layer)
+        self.assertIn('"detector not run" with the reason', layer)
+        self.assertIn("page-check", layer)
+
+    def test_21st_dev_is_browse_only_without_an_account(self):
+        tools = read_text(SKILL / "references" / "tools.md")
+        row = next(line for line in tools.splitlines() if line.startswith("| [21st.dev]"))
+        self.assertIn("Browse the public site only", row)
+        self.assertIn("Do not create an account", row)
 
     def test_build_uses_parts_and_check_has_a_look_row(self):
         build = self.skill[self.skill.index("### 4. Build"):self.skill.index("### 5. Check")]
