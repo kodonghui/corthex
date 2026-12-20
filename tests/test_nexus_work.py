@@ -55,14 +55,15 @@ class NexusWorkTest(unittest.TestCase):
         intro = text[:text.index("\n## ")]
         for rule in (
             "Local stage work does not require the hub, a service token or a server.",
-            "Three sections need no hub and no token",
+            "Four sections need no hub and no token",
             "also in a session that cannot send",
             "when the hub's `can-send` answers `expected`",
             "when the project's settings say `on_nexus` or the push list names the project, or when the user says so",
         ):
             with self.subTest(rule=rule):
                 self.assertIn(rule, intro)
-        for heading in ("## Ask for a checkpoint", "## Tell the user where the work stands",
+        for heading in ("## Merge a draft before its checkpoint request", "## Ask for a checkpoint",
+                        "## Tell the user where the work stands",
                         "## Walk a NEXUS server's pages in a browser"):
             with self.subTest(heading=heading):
                 self.assertIn(heading[3:], intro)

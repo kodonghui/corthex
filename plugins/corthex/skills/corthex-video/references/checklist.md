@@ -69,12 +69,13 @@ Measure and match the mix as in [compose.md](compose.md) section 3. After matchi
 
 It needs Python 3.8 or later and FFmpeg (`ffmpeg` and `ffprobe`), and uses the standard library only. It opens local files only, so a playlist that points elsewhere cannot reach the network, and it takes `ffmpeg` and `ffprobe` from the absolute folders on PATH, never from the current folder, unless you give their paths. Its JSON report identifies the tool as `corthex-video media-check`, including when it could not measure a file.
 
+Resolve the installed script by absolute path from this skill's SKILL.md. Quote paths with single quotes (PowerShell: double a single quote inside a path, POSIX shells: write it as `'\''`). Put options before `--`, which ends option parsing for positional inputs. On Windows, use `py -3`.
+
 ```sh
-python3 scripts/media-check.py out.mp4                       # loudness (online, -14) + flashes + file
-python3 scripts/media-check.py out.mp4 --target tv-kr        # South Korean broadcast
-python3 scripts/media-check.py out.mp4 --expect-size 1920x1080 --expect-fps 30 --expect-duration 60
-python3 scripts/media-check.py out.mp4 --json                # a result other tools can read
-# on Windows, py instead of python3
+python3 '<absolute skill directory>/scripts/media-check.py' -- 'out.mp4'
+python3 '<absolute skill directory>/scripts/media-check.py' --target tv-kr -- 'out.mp4'
+python3 '<absolute skill directory>/scripts/media-check.py' --expect-size 1920x1080 --expect-fps 30 --expect-duration 60 -- 'out.mp4'
+python3 '<absolute skill directory>/scripts/media-check.py' --json -- 'out.mp4'
 ```
 
 - **Options**: `--lufs`, `--lu-tol` and `--tp` (set the target yourself); `--grid` (cells across for counting flashes, 48 by default; 32 is faster for long videos); `--freeze` (seconds without change to report, 3 by default); `--no-video`, `--no-audio`; `--ffmpeg`, `--ffprobe` (paths).

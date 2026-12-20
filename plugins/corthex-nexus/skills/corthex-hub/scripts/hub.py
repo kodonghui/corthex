@@ -28,7 +28,7 @@ from datetime import datetime
 from pathlib import Path
 from types import SimpleNamespace
 
-VERSION = "0.12.0"
+VERSION = "0.12.1"
 SCHEMA = "corthex-hub/0.4"
 LEGACY_SCHEMA = "corthex-hub/0.2"
 PAGE_SCHEMA = "corthex-hub-page/0.3"

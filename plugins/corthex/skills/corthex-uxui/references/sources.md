@@ -31,7 +31,7 @@ Most of these are `[default]`: when the person asking sets a value, theirs wins.
 | Several dictionaries of motion names | Merged into one | motion-terms.md |
 | The accelerating curve (ease-in) | Only for exits that leave the screen completely | motion-values.md section 2 |
 | Lengths (UI) | UI up to 300 ms (modals, drawers and pages up to 500 ms with a reason) | motion-values.md section 3 |
-| Spring bounce | 0.1–0.2 in product UI | motion-values.md section 4 |
+| Spring bounce | 0 by default, 0.1–0.2 only for motion that follows the user, such as dragging | motion-values.md section 4 |
 | Target size | 24 px floor; aim for 44 pt and 48 dp | checklist.md section 1 |
 | The unit of large text | WCAG's points: 24 px, or 18.7 px bold | checklist.md section 1 |
 | keep-all in narrow boxes (giting-skills' `hangul-wrap` leaves it off in narrow cells) | Keep it, and fix the box or the copy | ui-terms.md section 3 |

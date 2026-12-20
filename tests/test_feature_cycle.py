@@ -221,7 +221,8 @@ class StartingConversationTest(unittest.TestCase):
                      "Where a passage could be a decision or could be talk", "ask the user",
                      "Quote the passage with its turn, one question each, using the rounds in How to ask above", "nothing is built on it",
                      "Keep the stage's own checkpoint timing, owner and question limits; the rounds do not change those",
-                     "Look up facts as How to ask says", "ask about it rather than fill it in", "the stage that needs an input asks for it now, before relying on it",
+                     "Look up facts as How to ask says", "Ask for it when its answer could change the result, before relying on it",
+                     "Otherwise record your assumption and continue",
                      "Only defer questions that need later work to answer, naming that stage",
                      "do not treat a deferred question as a settled input"):
             with self.subTest(rule=rule):
@@ -288,7 +289,7 @@ class WaitTest(unittest.TestCase):
         self.assertIn("other work goes on. When the turn ends, end it with one line", ask)
         self.assertNotIn("사용자님", self.nexus)
         # The summary that every stage skill loads names the same moments.
-        self.assertIn("once a day where a unit of stage work starts or ends, and afresh before each checkpoint request or "
+        self.assertIn("once daily where work starts or ends, and afresh before each checkpoint request or "
                       "merge and each turn while a request waits", section(read_text(SKILLS / "corthex" / "SKILL.md"), "## Work in NEXUS"))
         take = section(self.nexus, "## Take up a pass or a withdrawal")
         self.assertNotIn("with it otherwise", take)
