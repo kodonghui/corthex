@@ -156,7 +156,7 @@ class MemoryRedactionTest(StoreCase):
 
     def test_tc028_four_small_calls_and_one_large_stay_within_growth_limit(self):
         worker = Path(__file__).with_name("bench_memory_redaction.py")
-        # About 18 seconds on Linux for 33 inputs; macOS Intel runners took 1.7 times as long.
+        # About 18 seconds on Linux for 33 inputs, before format-overlaps; macOS Intel runners took 1.7 times as long.
         run = subprocess.run([sys.executable, str(worker), "--growth", "--samples", "5"],
                              capture_output=True, text=True, timeout=60)
         self.assertEqual(run.returncode, 0, "growth worker exit %d; input remains suppressed" % run.returncode)
@@ -176,7 +176,7 @@ class MemoryRedactionTest(StoreCase):
                           "stripe-near-minimum", "huggingface-near-minimum", "npm-near-minimum",
                           "langsmith-near-minimum", "bearer-short-token", "korean-password-count",
                           "korean-token-digits", "korean-quote-phrase", "resident-bad-date", "resident-label-short", "phone-near-miss",
-                          "card-luhn-fail", "card-security-code", "account-long-digits"})
+                          "card-luhn-fail", "card-security-code", "account-long-digits", "format-overlaps"})
         for row in data["rows"]:
             self.assertEqual(row["samples"],5)
             self.assertEqual(row["large_bytes"], row["small_bytes"] * 4)
@@ -257,7 +257,8 @@ class MemoryRedactionTest(StoreCase):
         with self.assertRaises(ValueError):
             redaction.redact(random_text(32), environment)
         broken = mock.Mock()
-        broken.sub.side_effect = ValueError("made-up pattern error")
+        # The services' formats are searched together with finditer, the other patterns replaced with sub.
+        broken.sub.side_effect = broken.finditer.side_effect = ValueError("made-up pattern error")
         with mock.patch.object(redaction, "COMPILED", (redaction.COMPILED[0], ("openai-key", broken))):
             with self.assertRaises(ValueError):
                 redaction.redact(random_text(32), {})
@@ -715,3 +716,50 @@ class KoreanAndPersonalRedactionTest(StoreCase):
         for name, prompt in model_prompts.PROMPTS.items():
             with self.subTest(prompt=name):
                 self.assertEqual(model_request._redact(prompt, {}, credentials), prompt)
+
+    def test_tc438_a_format_inside_a_longer_token_goes_with_it(self):
+        # BUG-003: run one after another, the format listed first broke a longer token around it and
+        # left the rest in the record. Made up while the test runs, as every token here is.
+        hexadecimal = "0123456789ABCDEF"
+        google, openai = "AIza" + random_text(35), "sk-" + random_text(24)
+        aws = "AKIA" + random_text(16, string.ascii_uppercase + string.digits)
+        cases = [("atlassian-token", "ATATT3" + random_text(40) + google + random_text(120) + "=" + random_text(8, hexadecimal)),
+                 ("atlassian-token", "ATATT3" + random_text(40) + openai + "_" + random_text(140) + "=" + random_text(8, hexadecimal)),
+                 ("atlassian-token", "ATATT3" + random_text(60) + aws + random_text(120)),
+                 ("notion-token", "secret_" + random_text(4) + google + random_text(4)),
+                 ("notion-token", "ntn_" + random_text(11, string.digits) + random_text(2) + google),
+                 ("supabase-key", "sb_secret_" + random_text(5) + openai),
+                 ("stripe-key", "sk_live_" + random_text(5) + google),
+                 ("huggingface-token", "hf_" + random_text(10, string.ascii_letters) + "AIza" + random_text(35, string.ascii_letters)),
+                 ("npm-token", "npm_" + random_text(10) + aws + random_text(10)),
+                 ("langsmith-key", "lsv2_pt_" + random_text(10) + "_" + google),
+                 ("gitlab-token", "glpat-" + random_text(10) + openai),
+                 ("google-key", "AIza" + random_text(8) + "sk-" + random_text(24)),
+                 ("jwt", "eyJ" + random_text(12) + ".eyJ" + random_text(12) + google + "." + random_text(24)),
+                 # A key whose characters run into a longer token: the two become one mark.
+                 ("atlassian-token", "AIza" + random_text(20) + "ATATT3" + random_text(190)),
+                 # The outer format is listed first: as before.
+                 ("github-token", "ghp_" + random_text(4) + google),
+                 ("anthropic-key", "sk-ant-" + random_text(10) + google + random_text(10))]
+        for kind, token in cases:
+            with self.subTest(kind=kind, start=token[:6]):
+                self.assertTrue(self.both("값 " + token + " 끝") == "값 [redacted:" + kind + "] 끝")
+        # Side by side, each keeps its own mark, and a JWT right after a key is found once the key's mark is in.
+        jwt = "eyJ" + random_text(12) + ".eyJ" + random_text(12) + "." + random_text(24)
+        for text, expected in ((google + " " + openai, "[redacted:google-key] [redacted:openai-key]"),
+                               (google + google, "[redacted:google-key][redacted:google-key]"),
+                               (google + jwt, "[redacted:google-key][redacted:jwt]")):
+            with self.subTest(expected=expected):
+                self.assertTrue(self.both(text) == expected)
+
+    def test_tc438_a_joined_mark_keeps_the_source_point_of_its_first_match(self):
+        prefix = "<private>" + "p" * 20000 + "</private>"
+        token = "ATATT3" + random_text(40) + "AIza" + random_text(35) + random_text(150)
+        for offset, kept in ((-8, True), (0, False), (8, False)):
+            source = prefix + "z" * (redaction.ENTRY_BYTES + offset - len(prefix) - 1) + " " + token + " q" * 5000
+            result = redaction.redact(source, {})
+            with self.subTest(offset=offset):
+                self.assertEqual("[redacted:atlassian-token]" in result.text, kept)
+                self.assertNotIn("[redacted:google-key]", result.text)
+                self.assertFalse(token[:12] in result.text or token[-12:] in result.text)
+                self.assertEqual(result.cut, len(source.encode("utf-8")))

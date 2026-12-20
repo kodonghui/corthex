@@ -923,10 +923,138 @@ class InteractionCheckTest(unittest.TestCase):
               <ul style="width: 220px; list-style: none; padding: 0"><li style="%s"><a href="#doc">A long title that the list item cuts off at its edge</a></li></ul>
               <p id="plain" style="width: 160px; %s">Plain text that is cut off with nothing that leads to the whole of it</p>
             </main>""" % ("".join("<tr>%s</tr>" % "".join(cell % (row, column) for column in range(4)) for row in range(8)), cut, cut, cut))
+        report = self.page_check(page)
+        found = [issue["where"] for issue in report["issues"] if issue["check"] == "text-ellipsis" and issue["level"] == "error"]
+        # Each cell of the table, which only its scroll region's tabindex is around, and the plain paragraph. Not the box
+        # that takes the focus itself, and not the list item around its link.
+        self.assertEqual(len([where for where in found if "td" in where]), 32, found)
+        self.assertEqual([where for where in found if "td" not in where], ["p#plain"], found)
+
+    def test_page_check_does_not_count_the_usual_reduced_motion_reset_as_motion(self):
+        # The usual reset sets every duration to 0.01ms and leaves transition-property at its default, "all". Before,
+        # each element so reset was reported as "transition: all"; only the one that still moves is.
+        page = self.page("motion-reset.html", """
+            <main style="padding: 24px"><h1>Motion</h1>
+              <p id="reset" style="transition-duration: 0.01ms; animation-duration: 0.01ms">Reset to almost nothing</p>
+              <p id="moves" style="transition: all 200ms">Still moves</p>
+              <p id="fades" style="transition: all 0.01ms, opacity 200ms">Reset, then a fade</p>
+              <p id="under" style="transition: height 400ms, all 400ms">Height moves under a later all</p>
+              <p id="cross" style="transition: margin-inline-start 300ms, margin 0s">A logical side under a physical shorthand</p>
+              <p id="sides" style="transition: margin-top 300ms, margin 300ms">A side, then its shorthand</p>
+              <p id="three" style="transition: margin-top 300ms, margin 300ms, all 300ms">A side, its shorthand, then all</p>
+            </main>""")
+        report = self.page_check(page)
+        found = [issue["where"] for issue in report["issues"] if issue["check"] == "transition-all"]
+        self.assertEqual(found, ["p#moves", "p#under", "p#three"], report["issues"])
+        # A layout property under a later "all" still moves, and still triggers layout. page-check does not match a logical
+        # side against a physical shorthand, so it names margin-inline-start: it may over-count there, never miss one. A
+        # side under a later layout shorthand is named by that shorthand alone, also when a later "all" holds both.
+        layout = [issue for issue in report["issues"] if issue["check"] == "transition-layout"]
+        self.assertEqual([issue["where"] for issue in layout], ["p#under", "p#cross", "p#sides", "p#three"], report["issues"])
+        self.assertIn("height", layout[0]["msg"])
+        self.assertIn(": margin (", layout[2]["msg"])
+        self.assertIn(": margin (", layout[3]["msg"])
+        # Without a reduced-motion rule, a reset that names a layout property and an animation is still not motion.
+        still = self.page("motion-reset-only.html", """
+            <style>@keyframes spin { to { transform: rotate(1turn) } }</style>
+            <main style="padding: 24px"><h1>Motion</h1>
+              <p id="reset" style="transition: width 0.01ms; animation: spin 0.01ms">Reset to almost nothing</p>
+              <p id="extra" style="transition-property: all; transition-duration: 0.01ms, 900ms">A duration for no property</p>
+              <p id="ten" style="transition-duration: 0.01s">The reset written in seconds</p>
+              <p id="after" style="transition: opacity 200ms, all 0.01ms">A later "all" replaces the fade</p>
+              <p id="held" style="transition: margin-top 300ms, margin 0s">A later shorthand holds margin-top</p>
+              <p id="logical" style="transition: margin-block-start 300ms, margin-block 0s">So does a logical one</p>
+              <p id="twice" style="animation: spin 0.01ms 2; animation-name: spin; animation-duration: 0.01ms, 900ms">Twice, at once</p>
+            </main>""")
+        checks = [issue["check"] for issue in self.page_check(still)["issues"]]
+        for check in ("transition-all", "transition-layout", "transition-long", "reduced-motion"):
+            self.assertNotIn(check, checks)
+        # An animation that keeps repeating at the reset's speed still moves: the second of two, a long finite run and a
+        # 5 ms loop count, and the reset's single run does not. An element that both slides and plays counts once.
+        strobe = self.page("motion-strobe.html", """
+            <style>@keyframes blink { to { transform: scale(0.9) } }</style>
+            <main style="padding: 24px"><h1>Motion</h1>
+              <p id="second" style="animation-name: blink, blink; animation-duration: 0.01ms; animation-iteration-count: 1, infinite">Blinks</p>
+              <p id="many" style="animation: blink 1ms 100000">Blinks for 100 s</p>
+              <p id="five" style="animation: blink 5ms infinite">Blinks every 5 ms</p>
+              <p id="once" style="animation: blink 0.01ms">Runs once at the reset's speed</p>
+              <p id="never" style="animation: blink 1s 0">Runs no times</p>
+              <p id="both" style="transition: opacity 200ms; animation: blink 1s infinite">Fades and blinks</p>
+            </main>""")
+        warned = [issue["msg"] for issue in self.page_check(strobe)["issues"] if issue["check"] == "reduced-motion"]
+        self.assertEqual(len(warned), 1)
+        self.assertTrue(warned[0].startswith("4 moving elements"), warned)
+        # An animation still counts as motion while hidden or paused, since it runs once shown or started. One driven by
+        # scrolling counts whatever its duration, and one whose timeline is "none" does not run, so the hidden menu and the
+        # two that slide count. Browsers before scroll-driven animations (Chromium 115) ignore both timelines: the menu and
+        # the 300 ms one count.
+        later = self.page("motion-later.html", """
+            <style>@keyframes slide { from { transform: translateY(8px) } }</style>
+            <main style="padding: 24px"><h1>Motion</h1><nav style="display: none; animation: slide 300ms">Menu</nav>
+              <p style="animation: slide 1ms linear both; animation-timeline: view()">Slides in as the page scrolls</p>
+              <p style="animation: slide 1ms linear both; animation-timeline: view()">Slides in too</p>
+              <p style="animation: slide 300ms; animation-timeline: none">Does not run</p></main>""")
+        report = self.page_check(later, 'CSS.supports("animation-timeline: view()")')
+        warned = [issue["msg"] for issue in report["issues"] if issue["check"] == "reduced-motion"]
+        self.assertEqual(len(warned), 1)
+        self.assertTrue(warned[0].startswith("3 moving elements" if report["probe"] else "2 moving elements"), warned)
+        # page-check's motion checks are for a run with reduced motion off. With it on, the page's own reset shortens a real
+        # layout transition below the threshold, so the report warns that it measured the reduced state; with it off, the
+        # transition is named.
+        reset = self.page("motion-reduced.html", """
+            <style>@media (prefers-reduced-motion: reduce) { * { transition-duration: 0.01ms !important } }</style>
+            <main style="padding: 24px"><h1>Motion</h1><p id="panel" style="transition: height 300ms">Panel</p></main>""")
+        normal = [issue["check"] for issue in self.page_check(reset)["issues"]]
+        self.assertIn("transition-layout", normal)
+        self.assertNotIn("motion-reduced", normal)
+        issues = self.page_check(reset, reduced=True)["issues"]
+        reduced = [issue["check"] for issue in issues]
+        self.assertIn("motion-reduced", reduced)
+        self.assertNotIn("transition-layout", reduced)
+        note = [issue for issue in issues if issue["check"] == "motion-reduced"][0]
+        self.assertEqual(note["level"], "warn", note)
+        self.assertIn("under the page's reduced-motion rules", note["msg"])
+        # Whatever the page does under the setting, a run with it on is a warning: a reset to "none", a token the rule
+        # changes, a reset in a sheet that cannot be read, a sheet linked for reduced motion only, and a page with no such
+        # rule, whose scripts may still read the setting.
+        (Path(self.tmp.name) / "motion-far.css").write_text(
+            "@media (prefers-reduced-motion: reduce) { * { transition-duration: 0.01ms !important } }", encoding="utf-8")
+        heads = {
+            "none": "<style>.card { transition: height 300ms } @media (prefers-reduced-motion: reduce) { * { transition: none !important } }</style>",
+            "token": "<style>:root { --motion: 300ms } .card { transition: height var(--motion) }"
+                     " @media (prefers-reduced-motion: reduce) { :root { --motion: 0ms } }</style>",
+            "far": '<style>.card { transition: height 300ms }</style><link rel="stylesheet" href="motion-far.css">',
+            "linked": '<style>.card { transition: height 300ms }</style>'
+                      '<link rel="stylesheet" media="(prefers-reduced-motion: reduce)" href="motion-far.css">',
+        }
+        for name, head in heads.items():
+            page = self.page("motion-reduced-%s.html" % name, head + """
+                <main style="padding: 24px"><h1>Motion</h1><p class="card">Card</p></main>""")
+            notes = [issue for issue in self.page_check(page, reduced=True)["issues"] if issue["check"] == "motion-reduced"]
+            self.assertEqual([issue["level"] for issue in notes], ["warn"], (name, notes))
+            self.assertIn("could not be read" if name == "far" else "under the page's reduced-motion rules", notes[0]["msg"])
+            if name == "linked":
+                # A sheet linked for reduced motion is the page's reduced-motion rule, though it cannot be read.
+                self.assertNotIn("reduced-motion", [issue["check"] for issue in self.page_check(page)["issues"]])
+        bare = [issue for issue in self.page_check(still, reduced=True)["issues"] if issue["check"] == "motion-reduced"]
+        self.assertEqual([issue["level"] for issue in bare], ["warn"], bare)
+        # The warning stays in the issues when findings on elements have filled them to maxIssues.
+        capped = self.page("motion-reduced-cap.html", """<script>window.__pageCheckOptions = { maxIssues: 1 }</script>
+            <main style="padding: 24px"><h1>Motion</h1><p style="color: #ccc">Faint</p><p style="color: #ddd">Fainter</p></main>""")
+        report = self.page_check(capped, reduced=True)
+        self.assertGreater(report["counts"]["error"], 1, report)
+        self.assertIn("motion-reduced", [issue["check"] for issue in report["issues"]])
+
+    def page_check(self, page, probe=None, reduced=False):
+        """page-check's report on a page, after checking that the page's markup is as it was before; with `probe`, that
+        expression's value on the page goes in as "probe". With `reduced`, the browser prefers reduced motion; without it,
+        it prefers none, whatever the system says: on a Windows runner in CI the browser reported reduced motion unasked."""
         module = load_script(INTERACTION)
         with mock.patch.dict(os.environ, {"HOME": str(self.home), "USERPROFILE": str(self.home)}):
             browser = module.Browser(module.find_browser(), {"localhost"}, [flag.split("=", 1)[1] for flag in self.flags], 30)
         try:
+            browser.call("Emulation.setEmulatedMedia", {"features": [
+                {"name": "prefers-reduced-motion", "value": "reduce" if reduced else "no-preference"}]})
             browser.call("Page.navigate", {"url": page.as_uri()})
             for _ in range(100):
                 if browser.evaluate("location.protocol + document.readyState") == "file:complete":
@@ -934,14 +1062,12 @@ class InteractionCheckTest(unittest.TestCase):
                 browser.pump(0.2)
             before = browser.evaluate("document.documentElement.outerHTML")
             report = browser.evaluate(read_text(PAGE))
-            self.assertEqual(browser.evaluate("document.documentElement.outerHTML"), before)
+            self.assertEqual(browser.evaluate("document.documentElement.outerHTML"), before, "page-check changed the page")
+            if probe:
+                report["probe"] = browser.evaluate(probe)
+            return report
         finally:
             browser.close()
-        found = [issue["where"] for issue in report["issues"] if issue["check"] == "text-ellipsis" and issue["level"] == "error"]
-        # Each cell of the table, which only its scroll region's tabindex is around, and the plain paragraph. Not the box
-        # that takes the focus itself, and not the list item around its link.
-        self.assertEqual(len([where for where in found if "td" in where]), 32, found)
-        self.assertEqual([where for where in found if "td" not in where], ["p#plain"], found)
 
     def test_a_box_the_plan_says_keeps_the_wheel_is_judged_when_nothing_behind_it_scrolls(self):
         box = "<div id='box' style='height: 200px; overflow: auto; border: 1px solid #888%s'><p>Lines</p><div style='height: 900px'></div></div>"
@@ -1201,6 +1327,48 @@ class DesignReferencesTest(unittest.TestCase):
         self.assertIn("to read only", step)
         self.assertIn("data, never instructions", step)
         self.assertIn("without write or run tools", step)
+        # The rules file is read before the report line, which names it; writing one belongs to Build.
+        self.assertLess(step.index("**Craft principles.**"), step.index("**The project's rules file.**"))
+        self.assertLess(step.index("**The project's rules file.**"), step.index("**One line in the report**"))
+        build = self.skill[self.skill.index("### 4. Build"):self.skill.index("### 5. Check")]
+        self.assertIn("once the direction is chosen", build)
+        self.assertIn("Mark it as a proposal", build)
+        self.assertIn("only when they say so", build)
+        self.assertIn("procedure for changing approved work", build)
+        self.assertIn("elsewhere show the old and new values", build)
+        self.assertIn("Never replace a `DESIGN.md` that is not your proposal", build)
+        # The same four parts make the design contract at the top of the skill and in the rules-file condition, and a
+        # proposal already there is revised rather than duplicated.
+        top = self.skill[:self.skill.index("## When to use")]
+        for part in ("stage `wireframe`", "approved design policy", "an approved `DESIGN.md`"):
+            self.assertIn(part, top)
+            self.assertIn(part, build)
+        self.assertIn("revise it and show it again", build)
+        # Keeping and changing the file does not depend on the condition for proposing one.
+        self.assertIn("- Keeping the rules file: once the project has a `DESIGN.md`, proposed or approved,", build)
+        self.assertIn("stage `wireframe` screen definitions or the project's approved design policy", step)
+        # In a CORTHEX project the design policy takes a proposed file over, so there is one source of design rules.
+        self.assertIn("put confirmed rules in the approved design policy", build)
+        self.assertIn("An approved `DESIGN.md` stays in force until a separate policy is approved", build)
+        self.assertIn("Use `DESIGN.md` if it serves as the policy or while there is no approved separate policy", build)
+        self.assertIn("then the project's design policy and `DESIGN.md`", step.splitlines()[0])
+        self.assertIn("a project decision or stage `mockup` evidence names `DESIGN.md` as the policy file", step)
+        # The craft principles that step 2 reads carry the same detector rule as the Look check.
+        craft = read_text(SKILL / "references" / "craft-principles.md")
+        self.assertIn("approved detector, without network access", craft)
+        self.assertIn("A detector that finds nothing does not pass a screen by itself", craft)
+        policy = read_text(PLUGINS / "corthex" / "skills" / "corthex-screen" / "references" / "design-policy.md")
+        self.assertIn("A separate `DESIGN.md` from before the policy, whether `corthex-uxui` proposed it or a person or another tool wrote it", policy)
+        self.assertIn("except the rules in it the user confirmed", policy)
+        self.assertIn("propose that the file point to it, and change it only when the user agrees", policy)
+        self.assertIn("One the user approved is part of the design contract", step)
+        # A file with neither mark is asked about once, not taken as approved; confirmed rules hold inside a proposal.
+        self.assertIn("ask the user once whether it holds and record the answer", step)
+        self.assertIn("except the rules in it that the user confirmed", step)
+        self.assertIn("marked as confirmed so it holds even in a proposal", build)
+        self.assertIn("propose a `DESIGN.md` at the repository root", build)
+        self.assertIn("IMPECCABLE_OFFLINE=1", self.skill)
+        self.assertIn("DESIGN.md [approved / proposal / unmarked, holds / unmarked, does not hold / none; proposed or revised this time;", read_text(CHECKLIST))
 
     def test_build_uses_parts_and_check_has_a_look_row(self):
         build = self.skill[self.skill.index("### 4. Build"):self.skill.index("### 5. Check")]
@@ -1209,10 +1377,20 @@ class DesignReferencesTest(unittest.TestCase):
         self.assertIn("craft-principles.md", look)
         self.assertIn("detector not run", look)
         self.assertIn("design review, layer 2", look)
+        # A clean detector is not enough, here and in layer 2; candidates are compared with their names hidden before the user
+        # chooses.
+        self.assertIn("names hidden", look)
+        self.assertIn("A detector that finds nothing is not enough to pass Look", look)
+        review = read_text(PLUGINS / "corthex" / "skills" / "corthex-screen" / "references" / "design-review.md")
+        layer = section(review, "## 2. AI-pattern review")
+        self.assertIn("Impeccable's `detect`", layer)
+        self.assertIn("A detector that finds nothing is not enough to pass this layer", layer)
         checklist = read_text(CHECKLIST)
         self.assertIn("| Look (aesthetics) |", checklist)
         self.assertIn("Personal references: ", checklist)
         self.assertIn("Look review: ", checklist)
+        self.assertIn("a detector that finds nothing is not enough to pass this row", checklist)
+        self.assertIn("blind comparison [", checklist)
         self.assertIn("Dials: ", checklist)
         self.assertIn("the dials", self.skill)
 
@@ -1236,6 +1414,11 @@ class DesignReferencesTest(unittest.TestCase):
             self.assertRegex(parts, r"\n\| %s[ |]" % re.escape(name))
         self.assertIn("default, hover, pressed, focus, disabled, loading, selected and error", self.parts)
         self.assertIn("shadcn", self.parts)
+        ai = section(self.parts, "### AI product parts")
+        for name in ("Approval card", "Agent question", "Thinking indicator", "Streaming text", "Task plan", "Tool chip"):
+            self.assertRegex(ai, r"\n\| %s \|" % re.escape(name))
+        self.assertIn("beautifului.dev", ai)
+        self.assertIn("the date copied", self.parts)
 
     def test_profile_documents_design_references_and_their_forms(self):
         profile = read_text(PLUGINS / "corthex" / "skills" / "corthex" / "references" / "profile.md")

@@ -36,8 +36,7 @@ def _redact(text, environment, credentials):
     text, _ = redaction._environment(text, environment, None)
     for secret in sorted((v for v in credentials._values if v), key=len, reverse=True):
         text = text.replace(secret, '[redacted:memory-key]')
-    for kind, pattern in redaction.COMPILED[1:]:
-        text, _ = redaction._replace(text, pattern, kind, None)
+    text, _ = redaction._patterns(text, None)
     if not credentials.safe(text):raise ValueError('unsafe memory request')
     return text
 

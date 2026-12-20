@@ -11,6 +11,8 @@ Tools and their terms change. The tables give the date their published terms wer
 | Tool | What it does | When | License and cost | Data leaving the device | Checked (UTC) |
 | --- | --- | --- | --- | --- | --- |
 | [shadcn/ui](https://ui.shadcn.com) | Accessible React parts copied into the project and adapted there | The second source of parts after the project's own ([components.md](components.md)); names and combinations of parts ([ui-terms.md](ui-terms.md) section 6) | MIT for repository code; no fee for local code | Local components; CLI downloads from registries, and external components may make further requests | 2026-12-06 |
+| [beautifului.dev](https://www.beautifului.dev) | React and Tailwind parts for AI products: approval cards, agent questions, thinking, streaming text, task plans, tool chips | The second source of the AI product parts in [components.md](components.md) section 4 | MIT (keep the copyright notice with copied code); no fee and no account. No official registry: copy the code from the site; registries others made are unofficial | Local code once copied; the site serves the code | 2026-12-19 |
+| [21st.dev](https://21st.dev) | A searchable library of community React parts, with an MCP server and a CLI | Looking for how others built a part that neither the project nor shadcn/ui has; take the structure. Search it in the browser only, with the user's approval; never install its CLI or MCP server | Searching is free. Installing needs an account (OAuth sign-in) and a global CLI; the free plan installs two parts a day. Each part has its author's license | Searches and installs go to its service | 2026-12-19 |
 
 - The project's own component library and design contract come first. In a CORTHEX project, the tokens of stage `mockup`.
 - Use CSS or the Web Animations API with the values in [motion-values.md](motion-values.md) for small interactions and interface transitions.
@@ -23,8 +25,9 @@ Their principles are not optional: [craft-principles.md](craft-principles.md) re
 
 | Public reference | Where it may help | Boundary |
 | --- | --- | --- |
-| [Impeccable](https://github.com/pbakaus/impeccable) | Stage `mockup` working-screen critique, stage `qa` hardening; its `detect` for the Look check | Inspect actual render; its conventions and motion exceptions do not override the project |
-| [Hallmark](https://github.com/Nutlope/hallmark) | Anti-slop observations and visual-method candidate; its `sloplint` for the Look check | Only reproduced common Floor violations block; style-specific warnings and Korean abbreviation false positives need review |
+| [Google DESIGN.md](https://github.com/google-labs-code/design.md) | The format of a project's rules file: YAML tokens for colours, type, corners, spacing, motion and parts, with the reasons in prose. Its CLI lints the file (WCAG contrast included), diffs two versions and exports tokens for Tailwind or DTCG | Apache-2.0; the format is alpha. A clean lint does not check what each colour means. Run the CLI only where the project installed and approved it after a first run with the network off |
+| [Impeccable](https://github.com/pbakaus/impeccable) | Stage `mockup` working-screen critique, stage `qa` hardening; its `detect` for the Look check | Inspect actual render; its conventions and motion exceptions do not override the project. Run `detect` without network access, such as in a Linux network namespace or a container with no network, with `IMPECCABLE_OFFLINE=1` and `IMPECCABLE_NO_UPDATE_CHECK=1`; where the network cannot be cut, write "detector not run" for it |
+| [Hallmark](https://github.com/Nutlope/hallmark) | Anti-slop observations and visual-method candidate; its `sloplint` for the Look check | Only reproduced common Floor violations block; style-specific warnings and Korean abbreviation false positives need review. Run `sloplint` without network access, as for Impeccable; where the network cannot be cut, write "detector not run" for it |
 | [Prototype and learn-taste](https://github.com/emilkowalski/skills) | Compare real-size alternatives and derive approved durable design rules; motion values and recipes | A vote is not grounds to change frozen tokens or add a hook |
 | [taste-skill](https://github.com/Leonxlnx/taste-skill) | Direction for public pages and dashboards; its local browser check | Its hooks and scripts need Node; install only with approval |
 | [transitions.dev](https://github.com/Jakubantalik/transitions.dev) | A transition per scene, with reduced-motion guards | Its own license: use in products is free, redistributing the library is not; Pro transitions need an account |
@@ -32,3 +35,11 @@ Their principles are not optional: [craft-principles.md](craft-principles.md) re
 | [web-quality-skills](https://github.com/addyosmani/web-quality-skills) | Lighthouse, axe and Core Web Vitals measurement | A lab score on a local server is not field performance or a screen-reader walk |
 | [UI UX Pro Max](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill) | Explore a distinct visual direction when a design is open | Search/recommendation is not verified coverage or user preference |
 | [Open Design](https://github.com/nexu-io/open-design) | Optional design workspace for candidate comparison | Retain project source, review and checkpoint authority; no automatic installation or new service |
+| [HotGaze](https://github.com/suryakosaraju/hotgaze) | An estimate of where attention falls on a screenshot, per named region; its README says it runs locally. Decide on installing it only after a run with the network off from a scratch install | MIT, Python, alpha. A heuristic that favours large areas: a hint about one region, never a pass or a ranking |
+
+Detectors compared on 2026-12-19, on six versions of one dashboard made in six ways ([sources.md](sources.md) section 3):
+
+| Detector | Time per page | Needs | Findings |
+| --- | --- | --- | --- |
+| Impeccable `detect` 4.13.16 | About 0.3 s | Node; ran without network access and with the two variables above; the variables alone were not tested | 0–1 per version, each specific (such as a flat type scale) |
+| Hallmark `sloplint --render` 2.0.0 | About 3 s | Node and Chrome | 0–37 per version, mostly code hygiene: values outside the tokens, a 4 px grid, pure white. The version built under Hallmark had none and ranked last in the blind review |
