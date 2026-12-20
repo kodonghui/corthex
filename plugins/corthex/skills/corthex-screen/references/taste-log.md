@@ -4,7 +4,7 @@ The ballot records a person's preference under particular conditions; it does no
 
 ## Candidate manifest
 
-Keep a versioned `design/candidates.json` (or in the existing records location) with one entry per immutable candidate revision: ID, stable blind label, method, model/version if known, screen/flow and fixture revisions, token resolver, render/interaction link, measured feature tags, checks and creation revision. Keep a separate record of which labels were shown in which order, at which state and width, and of any blinding break. Do not show the method/model/creator or their identifying labels until the comparison ends; preserve original attribution notices outside the blind comparison. A revised candidate gets a new ID; a previous ballot still refers to the old one.
+Keep a versioned `design/candidates.json` (or in the existing records location) with one entry per immutable candidate revision: ID, stable blind label, method, model/version if known, screen/flow and fixture revisions, token resolver, render/interaction link, measured feature tags, checks and creation revision. Keep a separate record of which labels were shown in which order, at which state and width, and of any blinding break. Link the working screen brief from this comparison record. The brief names the design experiment and where to see it. Do not show the method/model/creator or their identifying labels until the comparison ends; preserve original attribution notices outside the blind comparison. A revised candidate gets a new ID; a previous ballot still refers to the old one.
 
 Example for a controlled pair; the IDs and data are illustrative:
 

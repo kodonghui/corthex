@@ -52,7 +52,7 @@ A case about platform behaviour can pass only under unforced conditions. This ap
 
 ## Exploratory testing (optional)
 
-After TC runs, see [exploratory-testing.md](exploratory-testing.md).
+After TC runs, consider [exploratory testing](exploratory-testing.md), including [simulated user walks](exploratory-testing.md#simulated-user-walk) for changed user-facing flows.
 
 ## Release gate
 

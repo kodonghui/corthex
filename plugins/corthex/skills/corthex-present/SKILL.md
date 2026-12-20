@@ -4,7 +4,7 @@ description: "Use when preparing an overall CORTHEX presentation or project demo
 license: Apache-2.0
 metadata:
   author: kodonghui
-  version: "0.39.0"
+  version: "0.40.0"
 ---
 
 # Presentation
@@ -36,7 +36,7 @@ This skill covers one stage. Its contract, steps, checks and output template are
 - Choose Marp slides, an interactive HTML presentation or a timed video using the [path selection and checks](references/presentation.md#choose-the-path); keep the chosen path, engine and fallback tied to the scene table. Record the reason before any change; if the script and scene document have already been approved, ask their checkpoint owner before changing the path or engine, wherever it was recorded. Rebuild and check the affected deliverables, and repeat the rehearsal if it already happened.
 - Write the complete scene review document before production, at the project-designated stage or records location. In Notion, the scene database is the storyboard overview and each row holds its scene's details. In other tools, start with the whole storyboard as one overview table (section number, title, content, duration) and follow with each scene's details. Give each scene's title → one-line narration → screen, including ordered video cuts, what moves where and how, durations and number sources. Keep the five-column SCENE table as the linked stage source. Stop at the script/scene-document checkpoint for the owner's agreement before generating assets, building moving screens or rendering even a preview. For video the user's personal agreement is required under the video skill's existing first approval; the stage checkpoint alone does not override it.
 - Record the user's actual agreement as `storyboard_agreed` via `corthex-record` under `corthex/references/stage-contract-events.md`; before each video render (including previews), require the latest agreement or withdrawal record for the same video ID (`target_id`) and immutable storyboard `version` to be `storyboard_agreed`. If missing or withdrawn, stop and ask; record `render_started` with the same ID and version only at actual render start.
-- Decide each slide's message and visuals with [slide-visuals.md](references/slide-visuals.md). After script approval, use `corthex-uxui` for deck screen implementation and checks. For timed media or MP4 use `corthex-video` with the [approved presentation handoff](references/presentation.md#video). The video skill requires an agreed scene document in the project records before making assets or rendering; link chapters to the approved SCENE IDs and keep the existing five-column table. This stage retains the messages, claims, path, SCENE table, per-screen line check, rehearsal and checkpoints.
+- Decide each slide's message and visuals with [slide-visuals.md](references/slide-visuals.md). After script approval, follow `corthex-uxui`’s presentation screen rules in `references/project-rules.md`, then use the skill for deck design rules, implementation and checks. For timed media or MP4 use `corthex-video` with the [approved presentation handoff](references/presentation.md#video). The video skill requires an agreed scene document in the project records before making assets or rendering; link chapters to the approved SCENE IDs and keep the existing five-column table. This stage retains the messages, claims, path, SCENE table, per-screen line check, rehearsal and checkpoints.
 
 ## Work in NEXUS
 

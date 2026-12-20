@@ -4,7 +4,7 @@
 
 How CORTHEX is put together, and why. The file formats are defined once, in the entry skill's references, and this page links to them instead of repeating them.
 
-Status: core `corthex` 0.39.0; MEMORY 0.2.6 includes project approval context; its release decisions and known limits are tracked in the MEMORY WBS and QA report; NEXUS is 0.12.1. Memory includes session context, local recording and management controls; model curation and recall remain C2. NEXUS includes its local project hub and a server to deploy yourself. Remaining work is in the [Roadmap](#roadmap).
+Status: core `corthex` 0.40.0; MEMORY 0.2.6 includes project approval context; its release decisions and known limits are tracked in the MEMORY WBS and QA report; NEXUS is 0.12.1. Memory includes session context, local recording and management controls; model curation and recall remain C2. NEXUS includes its local project hub and a server to deploy yourself. Remaining work is in the [Roadmap](#roadmap).
 
 The rebuild v2 publication preview uses the repository’s committed source index and exact Git blobs. Its explicit publisher command uses a project-scoped credential and requires an owner-recorded digest for the first publication. The existing hub push and automatic Actions path retain their Access-based contract.
 
@@ -44,7 +44,8 @@ Out of scope: a custom updater or machine sync, editing the user's global instru
 │   │       ├── corthex-record/          minutes, decisions, progress and handoffs, retrospectives
 │   │       ├── corthex-study/           study documents: one question researched, run, published and recorded
 │   │       ├── corthex-uxui/            screens and UI motion
-│   │       │   ├── references/          names, values, screen checks and their sources
+│   │       │   ├── references/          DESIGN.md template, common screen rules, project approvals and checks
+│   │       │   ├── assets/parts/        plain HTML and CSS examples of parts and their states
 │   │       │   └── scripts/             read-only page-check.js; interaction-check.py uses a page in a browser
 │   │       └── corthex-video/           video production: scene document, assets, motion, editing, composition and playback checks
 │   │           ├── references/          workflow, providers/rights/cost, Korean captions, composition and manifest
@@ -115,7 +116,7 @@ So the core plugin has no hooks, commands, agents, MCP servers or user settings.
 | `corthex-build` | wbs, development, qa, bug fixes |
 | `corthex-present` | presentation: script, SCENE table, format selection and rehearsal |
 | `corthex-record` | minutes, decisions, progress records and handoffs, and retrospectives, at any stage |
-| `corthex-uxui` | web/app screens, UI motion and approved deck screen implementation and checks: in wireframe, mockup and presentation, or on its own |
+| `corthex-uxui` | web/app screens, UI motion and approved deck screens. Settle tokens, states and parts in `DESIGN.md` before markup. Check the rules and the render |
 | `corthex-video` | video production, editing, composition and playback checks: at any stage or on its own |
 | `corthex-study` | study documents that teach one learning question in depth, at any stage or on its own |
 | `corthex-diagram` | diagrams that explain a flow, a structure, a comparison or a change, at any stage or on its own |

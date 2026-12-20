@@ -1,5 +1,7 @@
 # Checklist
 
+The short list that every screen passes is in [common-base.md](common-base.md) section 7. This file has every check, the scripts and the long report.
+
 Measure on a real render before showing anything. Write "not measured" for what you could not measure, never "passed". If you measured the numbers but did not look at or use the screen, write "measured only".
 
 - The scripts only help. Even when their results are clean, a person still looks once, uses the screen by hand.
@@ -12,7 +14,7 @@ Measure each width on its own: the widths the project supports come first; other
 
 | Check | Pass | How |
 | --- | --- | --- |
-| Natural copy | Titles use short topic nouns, not English-derived structures or rhetorical questions. No translationese, exaggerated parallelism or stock AI phrases; preserve verbatim quotations, actual source titles and trace IDs | Read Korean copy against the Build rule and run the `corthex` skill's term check by its absolute path with every path in single quotes |
+| Natural copy | Titles use short topic nouns, not English-derived structures or rhetorical questions. No translationese, exaggerated parallelism or stock AI phrases; preserve verbatim quotations, actual source titles and trace IDs | Read Korean copy against the copy rules in [project-rules.md](project-rules.md) section 5 and run the `corthex` skill's term check by its absolute path with every path in single quotes |
 | Copy | Only the content is visible: no production commentary, incidental fictional-data disclaimers or extraneous operating instructions. Necessary evidence and the source or basis of illustrative values appear alongside the relevant content; control labels and accessible text remain | Read the rendered copy by hand against the content and sources |
 | Korean line breaks | Korean blocks have `word-break: keep-all` and `overflow-wrap: break-word`; no `break-all`; no word split at a line end | page-check: `hangul-keepall`, `hangul-breakall`, `hangul-split`; vertical or turned text by hand |
 | Overflow and clipping | No text outside its box, and none cut off without an ellipsis | page-check: `text-overflow`, `text-clipped`; turned text by hand |
@@ -32,7 +34,7 @@ Measure each width on its own: the widths the project supports come first; other
 | Motion | Only `transform` and `opacity` move; no `transition: all`; reduced motion drops changes of position and size; anything that moves on its own for more than 5 s can be paused (2.2.2) | page-check with reduced motion off: `transition-all`, `transition-layout`, `reduced-motion` (`motion-reduced` says it ran with reduced motion on); then by hand with reduced motion on |
 | Flashes | No more than three a second | Record the actual screen and use the read-only media check in `corthex-video`, or a flash analysis tool |
 | Basic accessibility | Meaningful images have alt text, decorative ones `alt=""`; `html` has `lang` | page-check: `img-alt`, `lang` |
-| Look (aesthetics) | Findings written against [craft-principles.md](craft-principles.md) (principles and AI-tell list); when there are findings, the largest fixed at least once, captured again and compared before and after; with none, the captures looked at listed; detector name and version, or "detector not run"; a detector that finds nothing is not enough to pass this row | By eye on captures of the real render at the narrowest and widest width; with two or more candidates, their captures compared with the names hidden; an installed and approved detector only, run without network access (Impeccable with `IMPECCABLE_OFFLINE=1` and `IMPECCABLE_NO_UPDATE_CHECK=1`), otherwise "detector not run" |
+| Look (aesthetics) | Findings written against [craft-principles.md](craft-principles.md) (principles and AI-tell list); when there are findings, the largest fixed at least once, captured again and compared before and after; with none, the captures looked at listed; detector name and version, or "detector not run" with the reason; a detector that finds nothing is not enough to pass this row | Look at the real render at the narrowest and widest width. Check the recorded design experiment where applicable. Compare two or more candidates with names hidden. Run the [default detector](tools.md#default-ai-pattern-detector) offline when installed and approved. If it cannot run, inspect the AI patterns by eye and continue with page-check and the blind comparison where applicable. |
 | Parts | Each region uses a part from [components.md](components.md) or the project's library, with every state that applies drawn | By hand, against the parts table |
 
 Interaction: what the screen does when it is used. The rules are in [interaction.md](interaction.md). Measure each state a plan reaches, at the widest and the narrowest supported width.
@@ -69,7 +71,7 @@ After the screen checks, give `corthex-present` the per-screen review sheet (one
 ### page-check.js (in the browser; changes nothing on the page)
 
 - **Console**: if the system prefers reduced motion, turn that setting off for the run first; the developer tools' Rendering panel can emulate only `reduce`, while the automation below can set `no-preference`. Paste the file's contents into the developer tools console and press Enter. A summary is printed, and the full result stays in `window.__pageCheckReport`. Change the window width and paste it again.
-- **Automation**: pass the file's contents as a string to `evaluate` (Playwright, Puppeteer or a browser tool) and the report object comes back. Run with reduced motion off: some systems report it on by default (a Windows Server 2025 CI runner did), and then `motion-reduced` warns. Playwright's pages start with it off (`reducedMotion: "no-preference"`); in Puppeteer, first call `await page.emulateMediaFeatures([{ name: "prefers-reduced-motion", value: "no-preference" }])`. In Node: `await page.evaluate(fs.readFileSync("scripts/page-check.js", "utf8"))`.
+- **Automation**: pass the file's contents as a string to `evaluate` (Playwright, Puppeteer or a browser tool) and the report object comes back. Run with reduced motion off: some systems report it on by default (a Windows Server 2025 CI runner did), and then `motion-reduced` warns. Playwright's pages start with it off (`reducedMotion: "no-preference"`); in Puppeteer, first call `await page.emulateMediaFeatures([{ name: "prefers-reduced-motion", value: "no-preference" }])`. In Node: `await page.evaluate(fs.readFileSync("scripts/page-check.js", "utf8"))`, or the script at the end of [common-base.md](common-base.md).
 - **Options**: before running, `window.__pageCheckOptions = { maxIssues: 300, maxChars: 40000 }`. With more text than that, only part is measured and the report says `truncated: true`. Findings about the whole page, a handful, are kept beyond `maxIssues`.
 
 ```python
@@ -124,7 +126,7 @@ Made: [screen name, file or address]
 Personal references: read [titles] · not read [title (reason)] / or: no personal references · DESIGN.md [approved / proposal / unmarked, holds / unmarked, does not hold / none; proposed or revised this time; what tokens, screen definitions or the design policy override in it]
 References used: [name, link] · likeness [50]% · what was taken (layout, rhythm, curves)
 Dials: design variance [3] · motion [2] · density [8]
-Look review: detector [name version / not run] · blind comparison [candidates and the pick / one candidate] · findings [principle or tell, place] · fixed [largest finding] · before/after [captures]
+Look review: design experiment [screen brief or the brief linked from the comparison record, capture location, visible or lost / none and reason] · detector [name version / detector not run and reason] · blind comparison [candidates and the pick / one candidate] · findings [principle or tell, place] · fixed [largest finding] · before/after [captures]
 Defaults used: widths 390, 768, 1440 + 320 … (the person asking did not set them)
 Check results: page-check at 320, 390, 768, 1440: 0 errors, 2 warnings (reasons) / interaction-check, 6 scenes at 1440 and 390: 0 errors, 1 warning (reason)
 Code/format evidence: [contract/schema, tokens and static check results]
