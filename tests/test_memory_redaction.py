@@ -939,6 +939,7 @@ class KoreanAndPersonalRedactionTest(StoreCase):
         secret, value, rest = random_text(9, string.ascii_letters), random_text(16), random_text(6)
         first, second = random_text(3), random_text(3)
         jwt = "eyJ" + random_text(10) + ".eyJ" + random_text(10) + "." + random_text(10)
+        long_jwt = "eyJ" + random_text(200) + ".eyJ" + random_text(200) + "." + random_text(200)
         cases = [
             # A value of a private span and an environment value, whose marks hold letters.
             ("Bearer " + random_text(16) + "token = <private>" + random_text(8) + "</private>://" + value,
@@ -961,7 +962,10 @@ class KoreanAndPersonalRedactionTest(StoreCase):
              "[redacted:assigned-secret][redacted:assigned-secret]"),
             (jwt + "bearer\t" + random_text(10) + "_secret" + first + " = " + random_text(11) + "access_key = token" +
              second + " = " + rest + value, {"DEPLOY_TOKEN": value}, "[redacted:jwt]\t[redacted:bearer-token] = "
-             "[redacted:assigned-secret] = [redacted:assigned-secret] = [redacted:assigned-secret]")]
+             "[redacted:assigned-secret] = [redacted:assigned-secret] = [redacted:assigned-secret]"),
+            # A value that tokens cover up to its length limit runs on past their marks, which are shorter.
+            ("Bearer " + random_text(16) + ".password=" + long_jwt + ":" + secret, {},
+             "Bearer [redacted:bearer-token][redacted:assigned-secret]")]
         for text, environment, expected in cases:
             with self.subTest(expected=expected, values=len(environment)):
                 self.assertTrue(self.both("curl -H x " + text + " y", environment) == "curl -H x " + expected + " y")
