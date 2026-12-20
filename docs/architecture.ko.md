@@ -44,8 +44,7 @@ CORTHEX가 어떻게 짜여 있고 왜 그렇게 했는지 설명합니다. 파�
 │   │       ├── corthex-record/          회의록, 결정, 진행 기록과 인수인계, 회고
 │   │       ├── corthex-study/           스터디 문서: 질문 하나를 조사하고 실행해 페이지와 기록으로 남김
 │   │       ├── corthex-uxui/            화면과 UI 모션
-│   │       │   ├── references/          DESIGN.md 틀, 공통 화면 규칙, 프로젝트 승인과 검사
-│   │       │   ├── assets/parts/        부품과 상태를 담은 HTML·CSS 예시
+│   │       │   ├── references/          용어, 값, 화면 검사와 그 출처
 │   │       │   └── scripts/             page-check.js는 읽기만 하고, interaction-check.py는 브라우저에서 페이지를 써 봄
 │   │       └── corthex-video/           영상 제작: 콘티·장면 문서, 에셋, 움직임, 편집, 합성, 재생 검사
 │   │           ├── references/          제작 절차, 공급자·권리·비용, 한글 자막, 합성, 매니페스트
@@ -116,7 +115,7 @@ Claude Code는 플러그인 매니페스트를 `.claude-plugin/plugin.json`에�
 | `corthex-build` | wbs, development, qa |
 | `corthex-present` | presentation |
 | `corthex-record` | 회의록, 결정, 진행 기록과 인수인계, 회고. 어느 단계에서나 |
-| `corthex-uxui` | 웹·앱 화면과 UI 모션, 승인된 덱 화면. 마크업 전에 `DESIGN.md`에 토큰·상태·부품 규격을 정하고 규칙과 실제 화면 검사 |
+| `corthex-uxui` | 웹·앱 화면과 UI 모션, 승인된 덱 화면의 구현과 검사. 와이어프레임·목업·발표 단계에서, 또는 단독으로 |
 | `corthex-video` | 영상 제작·편집·합성·재생 검사. 어느 단계에서나 영상이 필요할 때, 또는 단독으로 |
 | `corthex-study` | 학습 질문 하나를 깊이 가르치는 스터디 문서. 어느 단계에서나, 또는 단독으로 |
 | `corthex-diagram` | 흐름·구조·비교·변화를 설명하는 다이어그램. 어느 단계에서나, 또는 단독으로 |

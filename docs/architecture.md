@@ -44,8 +44,7 @@ Out of scope: a custom updater or machine sync, editing the user's global instru
 │   │       ├── corthex-record/          minutes, decisions, progress and handoffs, retrospectives
 │   │       ├── corthex-study/           study documents: one question researched, run, published and recorded
 │   │       ├── corthex-uxui/            screens and UI motion
-│   │       │   ├── references/          DESIGN.md template, common screen rules, project approvals and checks
-│   │       │   ├── assets/parts/        plain HTML and CSS examples of parts and their states
+│   │       │   ├── references/          names, values, screen checks and their sources
 │   │       │   └── scripts/             read-only page-check.js; interaction-check.py uses a page in a browser
 │   │       └── corthex-video/           video production: scene document, assets, motion, editing, composition and playback checks
 │   │           ├── references/          workflow, providers/rights/cost, Korean captions, composition and manifest
@@ -116,7 +115,7 @@ So the core plugin has no hooks, commands, agents, MCP servers or user settings.
 | `corthex-build` | wbs, development, qa, bug fixes |
 | `corthex-present` | presentation: script, SCENE table, format selection and rehearsal |
 | `corthex-record` | minutes, decisions, progress records and handoffs, and retrospectives, at any stage |
-| `corthex-uxui` | web/app screens, UI motion and approved deck screens. Settle tokens, states and parts in `DESIGN.md` before markup. Check the rules and the render |
+| `corthex-uxui` | web/app screens, UI motion and approved deck screen implementation and checks: in wireframe, mockup and presentation, or on its own |
 | `corthex-video` | video production, editing, composition and playback checks: at any stage or on its own |
 | `corthex-study` | study documents that teach one learning question in depth, at any stage or on its own |
 | `corthex-diagram` | diagrams that explain a flow, a structure, a comparison or a change, at any stage or on its own |

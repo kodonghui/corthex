@@ -264,9 +264,8 @@ class StageDesignTest(unittest.TestCase):
         self.assertIn("Never count mere recolours as distinct directions", rules)
         self.assertIn("Keep that pair within the limit", rules)
         uxui = SKILLS / "corthex-uxui"
-        self.assertIn("references/project-rules.md#1-the-design-contract", read_text(uxui / "SKILL.md"))
-        design_contract = section(read_text(uxui / "references/project-rules.md"), "## 1. The design contract")
-        self.assertIn("three by default, two when narrow, at most three", design_contract)
+        self.assertIn("three by default, two when narrow, at most three",
+                      read_text(uxui / "SKILL.md"))
         self.assertIn("three by default, two when the direction is narrow, at most three",
                       read_text(uxui / "references/design-references.md"))
 
