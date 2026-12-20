@@ -971,6 +971,12 @@ class KoreanAndPersonalRedactionTest(StoreCase):
             # after the value stays.
             ("Bearer " + random_text(16) + 'password="Bearer ' + random_text(16) + "token=" + secret + '"</header>', {},
              "Bearer [redacted:bearer-token][redacted:assigned-secret]</header>"),
+            # Such a name right before the closing quote of another assignment's value, whose own name stays or a
+            # token took too, is part of that value, as when the name stayed: the text after the quote stays.
+            ('password="Bearer ' + random_text(16) + 'password=" </header> please fix', {},
+             "password=[redacted:assigned-secret] </header> please fix"),
+            ("Bearer " + random_text(16) + 'password="Bearer ' + random_text(16) + 'token=" </header> please fix', {},
+             "Bearer [redacted:bearer-token][redacted:assigned-secret] </header> please fix"),
             # A value cut at its length limit inside another mark takes the rest of that mark, and what comes after
             # it keeps its place: the phone number on the next line still goes.
             ("Bearer " + random_text(16) + ".password=" + secret + "\npassword=" + "x" * 500 + "://" + random_text(8) +
