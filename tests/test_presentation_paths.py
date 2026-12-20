@@ -82,7 +82,7 @@ class PresentationPathsTest(unittest.TestCase):
         stage = read_text(PRESENT)
         self.assertIn("unmodified program in an approved separate folder", engines)
         self.assertIn("may render only the first slide", stage)
-        self.assertIn("./.external-tools/npm/node_modules/.bin/marp docs/presentation/slides.md", stage)
+        self.assertIn('"$tool_dir/node_modules/.bin/marp" "$source" -o "$output"', stage)
 
     def test_video_commands_use_the_pinned_local_cli(self):
         tools = read_text(VIDEO / "compose.md")
@@ -91,18 +91,20 @@ class PresentationPathsTest(unittest.TestCase):
             for variable in ("HYPERFRAMES_NO_TELEMETRY=1",
                              "HYPERFRAMES_NO_UPDATE_CHECK=1", "HYPERFRAMES_SKIP_SKILLS=1"):
                 self.assertIn(variable, text)
-            self.assertIn("npm --prefix .external-tools/npm install --ignore-scripts --save-dev --save-exact hyperframes@<exact-version>", text)
+            self.assertIn("outside the project", text)
+            self.assertIn("archive integrity", text)
+            self.assertIn("npm --registry=https://registry.npmjs.org/ --strict-ssl=true --userconfig=\"$tool_dir/user.npmrc\" --globalconfig=\"$tool_dir/global.npmrc\" install --ignore-scripts --save-exact hyperframes@<exact-version>", text)
         for path in (DECK_TOOLS, VIDEO / "compose.md", VIDEO / "checklist.md", PRESENT):
             with self.subTest(file=path):
                 self.assertNotIn("npx hyperframes ", read_text(path))
-        self.assertIn("./.external-tools/npm/node_modules/.bin/hyperframes lint", tools)
+        self.assertIn('"$tool_dir/node_modules/.bin/hyperframes" lint', tools)
         self.assertIn("before any command", tools)
-        self.assertIn("npm --prefix .external-tools/npm install --ignore-scripts --save-dev --save-exact skills@1.10.1", tools)
-        self.assertIn("npm --prefix .external-tools/npm install --ignore-scripts --save-dev --save-exact @marp-team/marp-cli@<exact-version>", read_text(PRESENT))
+        self.assertIn("npm --registry=https://registry.npmjs.org/ --strict-ssl=true --userconfig=\"$tool_dir/user.npmrc\" --globalconfig=\"$tool_dir/global.npmrc\" install --ignore-scripts --save-exact skills@1.10.1", tools)
+        self.assertIn("npm --registry=https://registry.npmjs.org/ --strict-ssl=true --userconfig=\"$tool_dir/user.npmrc\" --globalconfig=\"$tool_dir/global.npmrc\" install --ignore-scripts --save-exact @marp-team/marp-cli@<exact-version>", read_text(PRESENT))
         self.assertIn("Check the resolved commit in the project root's `skills-lock.json` before using the skill", tools)
         self.assertIn("Do not overwrite them or change a tracked/shared lock or skill folder without approval", tools)
         for path in (PRESENT, UXUI / "tools.md", DECK_TOOLS, VIDEO / "compose.md", VIDEO / "checklist.md"):
-            for old in ("npm install --save-dev", "npx --no-install", "npx skills@", "in `package.json`"):
+            for old in ("npm --prefix .external-tools/npm", "npm install --save-dev", "npx --no-install", "npx skills@", "in `package.json`"):
                 self.assertNotIn(old, read_text(path))
         self.assertIn("pinned local CLI and all three environment settings",
                       read_text(VIDEO / "checklist.md"))

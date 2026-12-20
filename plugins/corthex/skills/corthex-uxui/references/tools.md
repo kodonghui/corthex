@@ -2,7 +2,7 @@
 
 Tools and their terms change. The tables give the date their published terms were checked (UTC), with the primary sources in [sources.md](sources.md). Recheck the exact version, license and price before installing or using a tool. Prices are in USD, separate from the cost of the host AI agent, local hardware and any cloud compute. The license notes are summaries, not legal advice.
 
-- Select tools within the user's approved scope and record why. Get separate approval for installation, sharing, accounts or spending. Pin versions or commits and turn off optional telemetry before the first run. Prefer an already approved, pinned local installation. For a missing npm tool, use a clean tool-only directory you control outside the project checkout, with its own manifest and lock. Keep the install and lock local to the project that approved them. Check the source and exact release, disable install scripts and verify the package and lock before execution. Use the verified binary's absolute path or its local `.cmd` on Windows.
+- Select tools within the user's approved scope. Use a fresh tool-only cache directory outside every project, with exact versions and a separate lock. Use verified Node and npm from trusted absolute paths. For npm, start in that cache directory, exclude inherited npm settings, supply empty user and global config files, and name the approved registry. Verify published archive integrity and review the lock, dependencies and any setup before execution. Keep the product manifest and lock separate. Run the verified binary from a trusted working directory and pass authorized inputs by absolute path. Use the corresponding verified binary on Windows.
 - "Local" below describes the rendering path, not a blanket privacy guarantee: package downloads, fonts, remote images, analytics, external AI agents and media APIs can still send requests. Keep assets and rendering local, check network behaviour before using private material, and do not transfer project content, enable telemetry or incur charges without the user's permission. If a path requires an unapproved transfer or payment, choose another.
 - License gates: no copying from a source with no clear license or AGPL into CORTHEX; no copying of code under a commercial-use restriction. For MIT and Apache-2.0 material that is actually copied, preserve the required copyright and license text, and for Apache-2.0 the relevant notices and change markings. Check the license for every third-party font, photo, icon, clip and catalog block separately.
 
@@ -39,29 +39,48 @@ Their principles are not optional: [craft-principles.md](craft-principles.md) re
 
 ### Default AI-pattern detector
 
-Use Impeccable `detect` 4.13.16 for Look when the project has approved and installed that version. Set up the detector separately with the user's approval. Run setup from a fresh tool-only directory outside the checkout, in a trusted shell. Pin the exact version from the official npm registry over TLS.
+Use the approved Impeccable `detect` 4.13.16 release. The [manifest](../assets/impeccable/package.json) and [lock](../assets/impeccable/package-lock.json) pin the wrapper and every platform-specific optional package. The wrapper's archive integrity comes from the [official npm registry record for 4.13.16](https://registry.npmjs.org/impeccable/4.13.16).
+
+For POSIX shells, set `skill_dir` to the absolute directory of this installed skill and `tool_path` to a PATH of trusted absolute directories with the approved Node and npm. Choose a user cache outside the project. On Windows do the same setup in a fresh directory under the user's cache and run the verified Windows executable.
 
 ```sh
-npm install --registry=https://registry.npmjs.org/ --strict-ssl=true \
-  --save-exact --ignore-scripts --no-audit --no-fund impeccable@4.13.16
+set -eu
+mkdir -p "$HOME/.cache/corthex"
+tool_dir=$(mktemp -d "$HOME/.cache/corthex/impeccable-4.13.16.XXXXXX")
+cd "$tool_dir"
+cp "$skill_dir/assets/impeccable/package.json" "$skill_dir/assets/impeccable/package-lock.json" .
+touch user.npmrc global.npmrc
+tool_npm() {
+  env -i PATH="$tool_path" npm --registry=https://registry.npmjs.org/ --strict-ssl=true \
+    --userconfig="$tool_dir/user.npmrc" --globalconfig="$tool_dir/global.npmrc" \
+    --cache="$tool_dir/npm-cache" "$@"
+}
+tool_npm pack impeccable@4.13.16 --ignore-scripts
+env -i PATH="$tool_path" node -e '
+  const {createHash} = require("node:crypto");
+  const {readFileSync} = require("node:fs");
+  const actual = "sha512-" + createHash("sha512")
+    .update(readFileSync("impeccable-4.13.16.tgz")).digest("base64");
+  if (actual !== process.argv[1]) throw new Error("Impeccable archive integrity mismatch");
+' 'sha512-jD/mdT/Hzchu2KQ3pkK6eRi+qTGVC2NwpgpvlhP9RZe7D4dVRu7IaHVSNewv++y1TgyNG9AuaXfnvv/I+FM2ww=='
+tool_npm ci --ignore-scripts --no-audit --no-fund
 ```
 
-Before executing anything from the install, check the `node_modules/impeccable` entry in the tool's `package-lock.json`. Require version `4.13.16`, [the official tarball](https://registry.npmjs.org/impeccable/-/impeccable-4.13.16.tgz) as `resolved`, and this `integrity` value:
+`npm ci` verifies the archives against the reviewed lock, including the native package for the current platform. Stop setup if verification fails or another dependency needs approval. When preparing a new lock, use the version-specific official record and review every package URL, version and integrity before using it.
 
-```text
-sha512-jD/mdT/Hzchu2KQ3pkK6eRi+qTGVC2NwpgpvlhP9RZe7D4dVRu7IaHVSNewv++y1TgyNG9AuaXfnvv/I+FM2ww==
-```
-
-Verify that the locked `@impeccable/cli-*` native packages are version `0.1.51` and that their tarball URLs and integrity values match the official npm registry. Keep the verified lock. Reinstall with `npm ci` from the same tool directory, with the same registry, TLS and script flags.
-
-Run the verified binary from the tool directory with no network access. Set `IMPECCABLE_OFFLINE=1`, `IMPECCABLE_NO_UPDATE_CHECK=1` and `DO_NOT_TRACK=1`. On Linux with user namespaces enabled, set `UXUI_SOURCE_PATH` to the absolute path of the local UI source file or directory and run:
+Run from the tool directory with no network access and with file access limited to the approved input, the tool and temporary storage. A network namespace only restricts network access. For a container run, set `ui_source` to the absolute path of the approved source file or directory and `node_image` to the reviewed local Node image for the installed package’s platform. Set `container_user` to the container UID and GID that map to the owner of the mounts. Mount only those inputs and the tool. The detector receives an absolute source path inside the container.
 
 ```sh
-unshare -Urn -- env -u IMPECCABLE_BIN IMPECCABLE_OFFLINE=1 IMPECCABLE_NO_UPDATE_CHECK=1 DO_NOT_TRACK=1 \
-  "$(pwd -P)/node_modules/.bin/impeccable" detect --json "$UXUI_SOURCE_PATH"
+docker run --rm --pull never --network none --read-only --tmpfs /tmp \
+  --cap-drop ALL --security-opt no-new-privileges --user "$container_user" \
+  --mount "type=bind,src=$tool_dir,dst=/tool,readonly" \
+  --mount "type=bind,src=$ui_source,dst=/input,readonly" \
+  --workdir /tool \
+  -e IMPECCABLE_OFFLINE=1 -e IMPECCABLE_NO_UPDATE_CHECK=1 -e DO_NOT_TRACK=1 \
+  "$node_image" node /tool/node_modules/impeccable/cli/bin/cli.js detect --json /input
 ```
 
-Use a network-disabled container if a network namespace is unavailable. Record the version, configuration and findings. Exit code `2` reports findings. If the pinned tool is absent, verification or isolation is unavailable, or the scan fails, write "detector not run" with the reason. Inspect the same AI patterns by eye on the actual render. Continue with page-check and the blind comparison where applicable.
+Record the version, configuration and findings. Exit code `2` reports findings. If the pinned tool is absent, isolation is unavailable or the scan fails, write "detector not run" with the reason. Inspect the same AI patterns by eye on the actual render. Continue with page-check and the blind comparison where applicable.
 
 When redistributing Impeccable material, include the [Apache-2.0 license](https://github.com/pbakaus/impeccable/blob/46fe6de/LICENSE). Keep applicable copyright, patent, trademark and attribution notices in redistributed source. Reproduce applicable [NOTICE attributions](https://github.com/pbakaus/impeccable/blob/46fe6de/NOTICE.md) for redistributed derivatives when a NOTICE ships with the material. Mark modified files prominently.
 

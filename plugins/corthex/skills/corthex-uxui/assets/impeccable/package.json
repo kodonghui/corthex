@@ -1,0 +1,7 @@
+{
+  "name": "corthex-impeccable",
+  "private": true,
+  "dependencies": {
+    "impeccable": "4.13.16"
+  }
+}
