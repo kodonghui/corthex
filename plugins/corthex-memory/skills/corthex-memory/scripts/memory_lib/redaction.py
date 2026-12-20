@@ -42,9 +42,11 @@ KO_VALUE = (r'''"(?:[\t !#-\[\]-~]|\\[\t -~]){1,512}"?|'''
 KO_SECRET_VALUE = (r'''"(?=[ !#-~]{8}|(?:[\t !#-\[\]-~]|\\[\t -~]){8})(?=(?:[\t !#-\[\]-~]|\\[\t -~]){0,512}\\?[A-Za-z])(?:[\t !#-\[\]-~]|\\[\t -~]){1,512}"?|'''
                    r"""'(?=[ -&(-~]{8}|(?:[\t -&(-\[\]-~]|\\[\t -~]){8})(?=(?:[\t -&(-\[\]-~]|\\[\t -~]){0,512}\\?[A-Za-z])(?:[\t -&(-\[\]-~]|\\[\t -~]){1,512}'?|"""
                    r'''(?=[!#-&(-+\--:<-~]{0,512}[A-Za-z])[!#-&(-+\--:<-~]{8,512}''')
-# The ASCII names of assigned secrets, each with up to 40 more of a name's characters.
+# The ASCII names of assigned secrets, each with up to 40 more of a name's characters, and what comes
+# between such a name and its value.
 PASSWORD_NAME = "(?:password|passwd|secret)[A-Za-z0-9_.-]{0,40}"
 TOKEN_NAME = "(?:token|api[_-]?key|access[_-]?key)[A-Za-z0-9_.-]{0,40}"
+ASSIGNED = r'''["']?[ \t]*[:=][ \t]*'''
 # A JWT's payload and signature, after its header; `_jwts` uses them without the pattern's start check.
 JWT_REST = r"\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}"
 PATTERNS = (
@@ -67,8 +69,8 @@ PATTERNS = (
     ("url-credentials", r"(?<=://)[^/\s:@]{1,256}:[^/\s@]{1,256}(?=@)"),
     ("authorization", r"(?i)((?:proxy-)?authorization[ \t]*:[ \t]*)[^\r\n]+"),
     ("bearer-token", r"([Bb]earer[ \t]+)[A-Za-z0-9._~+/-]{16,}=*"),
-    ("assigned-secret", "(?i)(" + PASSWORD_NAME + r'''["']?[ \t]*[:=][ \t]*)(?:''' + VALUE + ")"),
-    ("assigned-secret", "(?i)(" + TOKEN_NAME + r'''["']?[ \t]*[:=][ \t]*)(?:''' + SECRET_VALUE + ")"),
+    ("assigned-secret", "(?i)(" + PASSWORD_NAME + ASSIGNED + ")(?:" + VALUE + ")"),
+    ("assigned-secret", "(?i)(" + TOKEN_NAME + ASSIGNED + ")(?:" + SECRET_VALUE + ")"),
     ("assigned-secret", "(" + KO_PASSWORD + KO_SEPARATOR + ")(?:" + KO_VALUE + ")"),
     ("assigned-secret", "(" + KO_KEY + KO_SEPARATOR + ")(?:" + KO_SECRET_VALUE + ")"),
     # Stage 06 prints these patterns, so no character class comes right before
@@ -95,10 +97,25 @@ JOINED = FORMATS | {"bearer-token", "authorization"}
 # credentials are hidden too, as url-credentials' mark hid them when it ran before the header (`_once`).
 ONCE = frozenset({"authorization"})
 CREDENTIALS = next(pattern for kind, pattern in COMPILED if kind == "url-credentials")
-# The assignments by an ASCII name, `password` to `access_key`, whose letters token characters can take: a
-# format, a JWT or a bearer token written right before the name takes them, and the assignment's value
-# would then stay. So one whose name a joined match takes in part is found with them (`_once`).
-NAMED = tuple(pattern for kind, pattern in COMPILED if kind == "assigned-secret" and pattern.pattern.isascii())
+# The assignments by an ASCII name, `password` to `access_key`, whose letters token characters can take, and
+# the numbers that no name comes before, whose digits they can: a format, a JWT or a bearer token written
+# right before such a name or number takes its beginning, and the rest of the match, the value or the
+# other digits, would then stay. So each one that a joined match begins is found with them (`_once`) and
+# hidden at its pattern's turn (`_patterns`). Each comes with its place in COMPILED.
+NAMED = tuple((rank, pattern) for rank, (kind, pattern) in enumerate(COMPILED)
+              if kind == "assigned-secret" and pattern.pattern.isascii())
+NUMBERS = tuple((rank, pattern) for rank, (kind, pattern) in enumerate(COMPILED)
+                if kind in ("resident-number", "phone-number", "card-number") and not pattern.groups)
+# NAMED's two patterns apart, in its order and with its flag: each name with what comes before its value,
+# and each value by its pattern's place. `_once` matches a value on its own, and `_replace` matches it again
+# where marks have changed the text after the name.
+HEADS = tuple(re.compile("(?i)" + name + ASSIGNED) for name in (PASSWORD_NAME, TOKEN_NAME))
+VALUES = {rank: re.compile("(?i)" + value) for (rank, _), value in zip(NAMED, (VALUE, SECRET_VALUE))}
+# A character that a value can hold, and the most of a name that a run can hold: 50 characters, and the `:`
+# or `=` after them, the one character between a name and its value that a run can hold.
+VALUE_CHARACTER = re.compile(r'''[^\s"',;]''')
+TAKEN = 51
+DIGITS = frozenset("0123456789")
 # Where one of them may start, with the group of its pattern: its name, then a quote, white space, `:` or
 # `=`, within 51 characters. A name's characters end at the first that NOT_NAME finds.
 NAME = re.compile("(?i)(?=(?:(" + PASSWORD_NAME + ")|(" + TOKEN_NAME + "))[\"' \t:=])")
@@ -183,6 +200,22 @@ def _card(digits):
             (sum(map(int, digits[-1::-2])) + sum(map(int, digits[-2::-2].translate(DOUBLED)))) % 10 == 0)
 
 
+def _card_end(match):
+    """Where the card number that a match of card-number begins with ends, or None if none does.
+
+    The card is the most groups of the match, from its first, that pass `_card`:
+    the groups can run on into a number written after the card, such as a security
+    code or a second card.
+    """
+    # Every candidate begins as the match does, so one industry check serves them all.
+    if not _industry(match.group(0)):
+        return None
+    groups, end = SEPARATOR.split(match.group(0)), match.end()
+    while groups and not _card("".join(groups)):
+        end -= len(groups.pop()) + 1  # the last group and the separator before it
+    return end if groups else None
+
+
 def _account(match):
     """An amount of money in won after the name is not an account number."""
     return not match.string.startswith("원", match.end())
@@ -218,56 +251,127 @@ def _clip(text, limit):
     return data[:limit].decode("utf-8", "ignore"), len(data)
 
 
-def _adjust(boundary, start, end, emitted):
-    """Shift an incoming cutoff, keeping a marker that starts before it."""
-    return emitted - (min(end, boundary) - start) if boundary is not None and start < boundary else 0
+def _move(places, spans):
+    """Positions in a text, in order, where they stand once each span, (start, end, length) in order, has
+    given way to a mark of that length: one inside a span moves to its mark's end, so a mark that starts
+    before a position stays whole before it, as a cutoff keeps such a mark."""
+    if not spans or not places:
+        return places
+    moved, index, shift = [], 0, 0
+    for start, end, length in spans:
+        while index < len(places) and places[index] <= start:
+            moved.append(places[index] + shift)
+            index += 1
+        while index < len(places) and places[index] < end:
+            moved.append(start + shift + length)
+            index += 1
+        shift += length - (end - start)
+    return moved + [place + shift for place in places[index:]]
 
 
-def _cards(text, pattern, mark, boundary):
-    """Replace each card number: the most groups of a match, from its first, that pass `_card`.
+def _moved(items, spans):
+    """Items, [start, end, ...], which may overlap, moved with the text (`_move`)."""
+    if not spans or not items:
+        return items
+    edges = sorted({edge for item in items for edge in item[:2]})
+    moved = dict(zip(edges, _move(edges, spans)))
+    return [[moved[item[0]], moved[item[1]]] + item[2:] for item in items]
 
-    The groups can run on into a number written after the card, such as a
-    security code or a second card. The card then ends at an earlier group, and
-    the search goes on right after it. A match without a card stays.
+
+def _replace(text, pattern, kind, spans, items=(), value=None):
+    """Replace each match of a pattern, its group kept, and each card number (`_card_end`), and hide each item.
+
+    `spans`, a list or None, gets each mark's (start, end, length). `items`,
+    [start, end, ...] in order of their starts, are what the pattern's matches
+    would hide where a joined match took the beginning of a name or a number
+    (`_once`): when the search reaches one, it is hidden as such a match would
+    be, and the search goes on from its end. An assignment's value, `value`, is
+    matched again there, since the marks before its turn can have changed it, as
+    one that takes a value's closing quote lets the value run on; the item hides
+    the longer of the two. A match without a card, or that fails its check,
+    stays. Marks that would overlap become one.
     """
-    pieces, used, position, delta = [], 0, 0, 0
+    mark, check = "[redacted:" + kind + "]", CHECKS.get(pattern)
+    if not items and kind != "card-number":
+        if spans is None:
+            return pattern.sub(lambda m: m.group(0) if check and not check(m) else
+                               (m.group(1) if pattern.groups else "") + mark, text)
+
+        def emit(match):
+            if check and not check(match):
+                return match.group(0)
+            spans.append((match.end(1) if pattern.groups else match.start(), match.end(), len(mark)))
+            return (match.group(1) if pattern.groups else "") + mark
+        return pattern.sub(emit, text)
+    hidden, index, position = [], 0, 0
     while True:
         match = pattern.search(text, position)
+        while index < len(items) and (match is None or items[index][0] <= match.start()):
+            start, end = items[index][:2]
+            found = value.match(text, start) if value else None
+            end = max(end, found.end()) if found else end
+            hidden.append([start, end, 0, 0])
+            position = max(position, end)
+            index += 1
         if match is None:
             break
-        position = end = match.end()
-        # Every candidate begins as the match does, so one industry check serves them all.
-        if not _industry(match.group(0)):
+        if match.start() < position:  # an item that the search reached first took its place
             continue
-        groups = SEPARATOR.split(match.group(0))
-        while groups and not _card("".join(groups)):
-            end -= len(groups.pop()) + 1  # the last group and the separator before it
-        if groups:
-            pieces += [text[used:match.start()], mark]
-            if boundary is not None:
-                delta += _adjust(boundary, match.start(), end, len(mark))
-            used = position = end
-    return "".join(pieces) + text[used:], None if boundary is None else boundary + delta
+        start, end = match.end(1) if pattern.groups else match.start(), match.end()
+        if kind == "card-number":
+            end = _card_end(match)  # the search goes on right after a card
+        position = end or match.end()
+        if end and not (check and not check(match)):
+            hidden.append([start, end, 0, 0])
+    pieces, used = [], 0
+    for start, end, _, _ in _runs([item for item in hidden if item[0] < item[1]]):
+        pieces += [text[used:start], mark]
+        if spans is not None:
+            spans.append((start, end, len(mark)))
+        used = end
+    return "".join(pieces) + text[used:]
 
 
-def _replace(text, pattern, kind, boundary):
-    mark = "[redacted:" + kind + "]"
-    if kind == "card-number":
-        return _cards(text, pattern, mark, boundary)
-    check = CHECKS.get(pattern)
-    if boundary is None:
-        return pattern.sub(lambda m: m.group(0) if check and not check(m) else
-                           (m.group(1) if pattern.groups else "") + mark, text), None
-    delta = 0
-    def emit(match):
-        nonlocal delta
-        if check and not check(match):
-            return match.group(0)
-        prefix = match.group(1) if pattern.groups else ""
-        start = match.end(1) if pattern.groups else match.start()
-        delta += _adjust(boundary, start, match.end(), len(mark))
-        return prefix + mark
-    return pattern.sub(emit, text), boundary + delta
+def _origins(marks, spans, rank):
+    """Marks, [start, end, first, last, rank] in order and apart, each with the span of the first text that it
+    stands for, once each span, (start, end, length) in order and apart, has become a mark of that length of
+    the pattern of that rank: the marks that a span covers become part of its mark. An end inside a mark,
+    which only a value cut at its length limit has, stands for that mark's end."""
+    if not spans:
+        return marks
+    starts, moved, index, shift = [mark[0] for mark in marks], [], 0, 0
+
+    def origin(position, end):
+        found = bisect.bisect_right(starts, position) - 1
+        if found < 0:
+            return position
+        start, stop, first, last, _ = marks[found]
+        if position == start:
+            return first
+        return (last if end else first) if position < stop else last + position - stop
+
+    for start, end, length in spans:
+        first, last = origin(start, False), origin(end, True)
+        while index < len(marks) and marks[index][1] <= start:
+            moved.append([marks[index][0] + shift, marks[index][1] + shift] + marks[index][2:])
+            index += 1
+        while index < len(marks) and marks[index][0] < end:
+            index += 1
+        moved.append([start + shift, start + shift + length, first, last, rank])
+        shift += length - (end - start)
+    return moved + [[mark[0] + shift, mark[1] + shift] + mark[2:] for mark in marks[index:]]
+
+
+def _marks(text, items):
+    """The marks that the patterns `_join` leaves make, in order over `text`, with each item, [start, end, rank]
+    in order, hidden at its pattern's turn (`_replace`), as [first, last, rank]: the span of `text` for each."""
+    marks = []
+    for rank, (kind, pattern) in enumerate(COMPILED):
+        if rank and kind not in JOINED:
+            spans = []
+            text = _replace(text, pattern, kind, spans, [item for item in items if item[2] == rank], VALUES.get(rank))
+            marks, items = _origins(marks, spans, rank), _moved([item for item in items if item[2] > rank], spans)
+    return [mark[2:] for mark in marks]
 
 
 def _every(pattern, text):
@@ -441,59 +545,124 @@ def _credentials(text, runs, kinds):
 
 
 def _once(text, hidden, found, patterns, kinds):
-    """The matches of the patterns in ONCE and of the assignments in NAMED, as found items, in step 1's text
-    with `hidden` hidden.
+    """The matches of the patterns in ONCE, as found items, and the matches of NAMED and NUMBERS that a match
+    begins, as [start, end, rank] over what each would hide, in order, in step 1's text with `hidden` hidden.
 
     When the patterns ran one by one, url-credentials ran before `authorization` and
     the assignments, and its mark hid a header or a name inside an address's user
-    name and password. So where the text holds `://` and a header or an item is
+    name and password. So where the text holds `://` and a header or a match is
     found, url-credentials is looked for first, with the marks of the items in their
     places (`_credentials`), and its matches are hidden too.
 
-    An assignment counts only where a run of the items covers part of its name,
-    which the run's mark would take; its value is the item, named last. A name and
-    its characters are at most 50 long, so such a name starts inside the run or less
+    An assignment counts only where a run covers part of its name, which the
+    run's mark would take; no name holds a hidden character. A name and its
+    characters are at most 50 long, so such a name starts inside the match or less
     than 50 characters before it, and at most 50 characters before the first
-    character from the run's start on that no name holds (NOT_NAME). Only there is
-    one looked for (NAME), each pattern going on from the end of its last match
-    there, as its search through the text would. The other assignments are found
-    after the joined search, with the other patterns.
+    character from the match's start on that no name holds (NOT_NAME). Only there
+    is one looked for (NAME): its name with what comes before its value (HEADS),
+    then its value (VALUES), with each hidden character read as a letter, since
+    the mark in its place holds letters. One whose name no run covers is passed
+    over, as its pattern finds it in the text. Each pattern goes on from the end
+    of the last value it found, as its search would, or from the start of the
+    first span, value or match inside that value: run one by one, the patterns
+    marked these apart, and a name after one could stay in the text. A value
+    that runs cover has nothing more to hide, and neither has a later one that
+    starts in them unless it runs on past their end through a character that a
+    value can hold, for at most 512 characters. No white space or quote stands
+    in runs, a hidden character being read as a letter, so a name in them takes
+    at most TAKEN characters with its `:` or `=`: the search goes on from TAKEN
+    characters before the runs' end, or 511 more where such a character follows
+    them.
+
+    A number counts only where a run covers its start and not its end. At most 32
+    long, it starts inside a match that ends in a digit or `-`, less than 32
+    characters before the match's end, or right where a match ends inside a run,
+    after a digit, as when the match's mark stood before it. Each item ranks by its
+    pattern's place in COMPILED.
     """
     once = [(rank, pattern) for rank, (kind, pattern) in enumerate(patterns, 4) if kind in ONCE]
-    runs = _runs(found)
-    if "://" in text and (runs or any(pattern.search(text) for _, pattern in once)):
+    runs, matched = _runs(found), [item for item in found if item[3] >= 4]
+    if "://" in text and (matched or any(pattern.search(text) for _, pattern in once)):
         hidden = sorted(hidden + _credentials(text, runs, kinds))
     hidden_text = _hide(text, hidden) if hidden else text
     matches = [(start, end, start - end, rank) for rank, pattern in once for start, end in _every(pattern, hidden_text)]
-    starts, named, places, stop, covered = [run[0] for run in runs], len(kinds) - 1, [], 0, [0] * len(NAMED)
-    for start, end, _, _ in runs:
-        if stop < start:  # the first character from the run's start on that no name holds
+    starts, names, numbers, stop, covered, items = [run[0] for run in runs], [], [], 0, [0] * len(NAMED), []
+    ends = [run[1] for run in runs]  # where the runs from each on, one right after another, end
+    firsts = [item[0] for item in found]  # where each span, value and match starts, in order
+    for index in range(len(runs) - 2, -1, -1):
+        if runs[index + 1][0] == runs[index][1]:
+            ends[index] = ends[index + 1]
+    for start, end, _, _ in matched:
+        if stop < start:  # the first character from the match's start on that no name holds
             other = NOT_NAME.search(hidden_text, start)
             stop = other.start() if other else len(hidden_text)
         low = max(start - 49, stop - 50)
-        if low < end and places and low <= places[-1][1] + 51:  # the last place's search reads that far anyway
-            places[-1][1] = end
+        if low < end and names and low <= names[-1][1] + 51:  # the last place's search reads that far anyway
+            names[-1][1] = max(names[-1][1], end)
         elif low < end:
-            places.append([low, end])
+            names.append([low, end])
+        if hidden_text[end - 1] in "0123456789-":
+            low = max(start, end - 31)
+            if numbers and low <= numbers[-1][1]:
+                numbers[-1][1] = max(numbers[-1][1], end)
+            else:
+                numbers.append([low, end])
 
-    def taken(start, end):
-        """Whether a run covers a character from `start` to `end`."""
+    def last(end):
+        """The last run that starts before `end`, or None."""
+        index = bisect.bisect_left(starts, end)
+        return runs[index - 1] if index else None
+
+    def through(start):
+        """The end of the runs, one right after another, that cover `start`, or `start` if none does."""
         index = bisect.bisect_right(starts, start) - 1
-        return index >= 0 and runs[index][1] > start or index + 1 < len(runs) and starts[index + 1] < end
-    for low, high in places:
+        return ends[index] if index >= 0 and start < runs[index][1] else start
+
+    def number(rank, pattern, match, shift):
+        """Add the number that a match in `hidden_text[shift:]` finds, if a run covers its start and not its end."""
+        start, end = match.start() + shift, _card_end(match) if COMPILED[rank][0] == "card-number" else match.end()
+        run = last(start + 1)
+        if end and run and start < run[1] < end + shift and (pattern not in CHECKS or CHECKS[pattern](match)):
+            items.append([start, end + shift, rank])
+    view = None  # the text with each hidden character a letter
+    for low, high in names:
         for name in NAME.finditer(hidden_text, low, high + 51):
             place, index = name.start(), name.lastindex - 1
             if place >= high:
                 break
-            match = NAMED[index].match(hidden_text, place) if place >= covered[index] else None
-            if match:
-                covered[index] = match.end()
-                if taken(place, match.end(1)):
-                    matches.append((match.end(1), match.end(), match.end(1) - match.end(), named))
-    return matches
+            head = HEADS[index].match(hidden_text, place) if place >= covered[index] else None
+            run = last(head.end()) if head else None
+            if not run or run[1] <= place:  # no run covers part of the name
+                continue
+            rank = NAMED[index][0]
+            if view is None:
+                view = hidden_text.replace("\0", "x")
+            value = VALUES[rank].match(view, head.end())
+            end, runs_end = value.end() if value else head.end(), through(head.end())
+            if value and end <= runs_end:  # the runs cover the value too
+                after = 511 if VALUE_CHARACTER.match(view, runs_end) else 0
+                covered[index] = max(place + 1, runs_end - TAKEN - after)
+                continue
+            items.append([head.end(), end, rank])
+            inside = bisect.bisect_right(firsts, head.end())  # the first span, value or match in the value
+            covered[index] = min(end, firsts[inside]) if inside < len(firsts) else end
+    for low, high in numbers:
+        for rank, pattern in NUMBERS:
+            for match in pattern.finditer(hidden_text, low, high + 32):
+                if match.start() >= high:
+                    break
+                number(rank, pattern, match, 0)
+    for _, end, _, _ in matched:
+        if hidden_text[end:end + 1] in DIGITS and last(end)[1] > end:
+            probe = "\0" + hidden_text[end:end + 33]  # the match's mark before the number: no digit
+            for rank, pattern in NUMBERS:
+                match = pattern.match(probe, 1)
+                if match:
+                    number(rank, pattern, match, end - 1)
+    return matches, sorted(items)
 
 
-def _join(text, values, patterns, boundary):
+def _join(text, values, patterns, places):
     """Steps 2 to 5: the private spans, the key blocks, step 4's values and the joined patterns, in the same text.
 
     Run one after another, a span, a value or a format found inside a longer one
@@ -504,19 +673,19 @@ def _join(text, values, patterns, boundary):
     `_every` gives, in the same text, and those that overlap become one mark over
     the characters they cover, named for the longest of them, or for the first
     among equally long ones: the memory keys, the other values, the private spans,
-    the key blocks, then the patterns in order, the assignments last. A JWT right
-    after a span, a value or a match, where a mark will stand, is looked for in the
-    same text (`_jwts`). A mark can still let another match start, so the patterns
-    are searched again until none is found; the values, the spans, the blocks, the
-    patterns in ONCE and the assignments whose names a match takes are looked for
-    once, in step 1's text, the last two with the others and the URL credentials
-    hidden (`_once`), after the JWTs: a header's value ends at a line's end or the
-    text's, where no JWT starts, and `assigned-secret` came after `jwt`.
+    the key blocks, then the patterns in order. A JWT right after a span, a value
+    or a match, where a mark will stand, is looked for in the same text (`_jwts`).
+    A mark can still let another match start, so the patterns are searched again
+    until none is found; the values, the spans, the blocks and the patterns in
+    ONCE are looked for once, in step 1's text, the last with the others and the
+    URL credentials hidden (`_once`), after the JWTs: a match of theirs ends at a
+    line's end or the text's, where no JWT starts. With them come the matches of
+    the other patterns that a match begins, which are returned as items over what
+    they would hide and move with the text as `places` do (`_moved`).
     """
-    kinds = (("memory-key", "environment", "private", "private-key") + tuple(kind for kind, _ in patterns) +
-             ("assigned-secret",))
+    kinds = ("memory-key", "environment", "private", "private-key") + tuple(kind for kind, _ in patterns)
     jwt = kinds.index("jwt") if "jwt" in kinds else None
-    first = True
+    first, items = True, []
     while True:
         found = []
         if first:
@@ -532,20 +701,19 @@ def _join(text, values, patterns, boundary):
         if jwt is not None:
             found += [(start, end, start - end, jwt) for start, end in _jwts(text, [end for _, end, _, _ in found])]
         if first:
-            found += _once(text, hidden, found, patterns, kinds)
+            matches, items = _once(text, hidden, found, patterns, kinds)
+            found += matches
             first = False
         if not found:
-            return text, boundary
-        pieces, used, delta = [], 0, 0
+            return text, places, items
+        pieces, spans, used = [], [], 0
         for start, end, _, rank in _runs(found):
             mark = "[redacted:" + kinds[rank] + "]"
             pieces += [text[used:start], mark]
-            if boundary is not None:
-                delta += _adjust(boundary, start, end, len(mark))
+            spans.append((start, end, len(mark)))
             used = end
         text = "".join(pieces) + text[used:]
-        if boundary is not None:
-            boundary += delta
+        places, items = _move(places, spans), _moved(items, spans)
 
 
 def _values(environment):
@@ -567,13 +735,34 @@ def _values(environment):
 
 
 def _patterns(text, values, boundary):
-    """Steps 2 to 5: the spans, the values and the joined patterns together, then each other pattern in order."""
-    patterns = COMPILED[1:]
-    text, boundary = _join(text, values, [item for item in patterns if item[0] in JOINED], boundary)
-    for kind, pattern in patterns:
-        if kind not in JOINED:
-            text, boundary = _replace(text, pattern, kind, boundary)
-    return text, boundary
+    """Steps 2 to 5: the spans, the values and the joined patterns together, then each other pattern in order.
+
+    Where a joined match took the beginning of an assignment's name or of a
+    number (`_once`), the other patterns run twice over the same text: once as
+    before, with the rest of the name or the number in the text, and once with
+    what the assignment's or the number's match would hide hidden at its
+    pattern's turn, as if its name or its first digits had stayed. Either run's
+    marks can take what the other's patterns would have matched, so each
+    character that either run hides is hidden, and marks that overlap become one,
+    named for the longest (`_runs`). A cutoff moves with the text (`_move`).
+    """
+    places = [] if boundary is None else [boundary]
+    text, places, items = _join(text, values, [item for item in COMPILED[1:] if item[0] in JOINED], places)
+    if not items:
+        for rank, (kind, pattern) in enumerate(COMPILED):
+            if rank and kind not in JOINED:
+                spans = [] if places else None
+                text = _replace(text, pattern, kind, spans)
+                places = _move(places, spans)
+        return text, places[0] if places else None
+    marks, pieces, spans, used = _marks(text, []) + _marks(text, items), [], [], 0
+    for start, end, _, rank in _runs([[first, last, first - last, rank] for first, last, rank in marks]):
+        mark = "[redacted:" + COMPILED[rank][0] + "]"
+        pieces += [text[used:start], mark]
+        spans.append((start, end, len(mark)))
+        used = end
+    places = _move(places, spans)
+    return "".join(pieces) + text[used:], places[0] if places else None
 
 
 def redact(text, environment=None):
