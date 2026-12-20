@@ -40,7 +40,7 @@ The user's current instruction comes first in every stage, then product rules (s
 - Run independent work in parallel. Give each shared deployment, machine or record one owner. Each task names goal, output, resources and stop; show assignments in existing records or hub and start only as many agents as needed.
 - Default to ordinary execution, without mandatory wikis, multi-model debate, extra orchestration or session archiving (opt-in: [question-led planning](starting-conversation.md#question-led-planning)); approved CORTHEX memory recording still applies. Learning tasks use the learning project's explanation and source-preservation rules; do not turn ordinary building or operations into lessons.
 - Check repository root, branch, changes and concurrent work first. Preserve user's files, other work, credentials and domain constraints. Never force-push, rewrite shared history or bulk-delete to tidy; commit only reviewed files.
-- Common harness changes go to canonical Git: where `~/.corthex/sync/config.json` exists, check source and scope there; otherwise follow the approved release procedure (after required approvals: merge, tag, update the plugin and verify a new session). Product-specific rules live in product Git.
+- Common harness changes go to canonical Git and follow the approved release procedure (after required approvals: merge, tag, update the plugin and verify a new session). Product-specific rules live in product Git.
 - Schedule only on explicit request; no incidental background service, hook or hidden autosave. For approved automation record operation, timing, stop, verification and rollback.
 
 ## Checking
