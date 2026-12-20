@@ -46,7 +46,7 @@ Write requirements in the project's language; keep the shape.
 
 ## Scope freeze
 
-Ask about the feature list (where applicable), requirements and policies, against the approved brief and domain. Keep separately required item answers separate.
+Ask about the feature list (where applicable), requirements and policies, against the approved brief and domain. Keep separately required item answers separate. With question-led planning on, first run its perspective check on the scope and the policies this freeze makes active (the `corthex` skill's starting conversation reference); a point the user keeps becomes an open question or an open policy with its owner and decide-by date.
 
 Ask once what might be missing: compare the requirements with an independent list, such as similar services, regulations or stakeholders, and say which list you used. In a small project one short list is enough.
 
