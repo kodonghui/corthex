@@ -30,7 +30,7 @@ This skill covers two stages. It drafts the screen structure and specification a
 ## Notes for these stages
 
 - Write or update the screen definition before changing a screen's code. It is the project's screen specification, whatever the project calls it: with its copy and components, not only its layout.
-- On the project's first screen task, follow the Rules file step in `corthex-uxui`. Carry a pending `DESIGN.md` proposal through direction selection and approval.
+- On the first screen task that finds no root `DESIGN.md`, follow the Rules file step in `corthex-uxui`. Carry a pending proposal through direction selection and approval.
 - Draft the design policy's baseline alongside API, after the wireframe checkpoint; approve it before integration freeze even when mockup is skipped, and add the approved taste rules after the vote; see [design-policy.md](references/design-policy.md).
 - Before making a stage `mockup` mockup, read and reconcile the actual sources from brief through integration. Keep an input/coverage record, not just a list of IDs. For an open visual direction, compare distinct methods in a blind vote, then freeze the chosen direction and tokens; follow [mockup.md](references/mockup.md).
 - Stage `mockup` starts from a default base, IBM Carbon's design tokens with a CORTHEX layer of rounded corners, fonts and the colours of AI proposals, stages and stickies. [scripts/tokens.py](scripts/tokens.py) copies it into the project, writes CSS from it and finds colours outside it; see Default base in [references/mockup.md](references/mockup.md).

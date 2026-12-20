@@ -53,7 +53,7 @@ unshare -Urn -- env -u IMPECCABLE_BIN IMPECCABLE_OFFLINE=1 IMPECCABLE_NO_UPDATE_
   ./.external-tools/npm/node_modules/.bin/impeccable detect --json ./src
 ```
 
-Use a network-disabled container if a network namespace is unavailable. Record the version, configuration and findings. Exit code `2` reports findings. If the pinned tool is absent, isolation is unavailable or the scan fails, write "detector not run" with the reason. Continue with page-check and the blind comparison where applicable.
+Use a network-disabled container if a network namespace is unavailable. Record the version, configuration and findings. Exit code `2` reports findings. If the pinned tool is absent, isolation is unavailable or the scan fails, write "detector not run" with the reason. Inspect the same AI patterns by eye on the actual render. Continue with page-check and the blind comparison where applicable.
 
 When redistributing Impeccable material, include the [Apache-2.0 license](https://github.com/pbakaus/impeccable/blob/46fe6de/LICENSE). Keep applicable copyright, patent, trademark and attribution notices in redistributed source. Reproduce applicable [NOTICE attributions](https://github.com/pbakaus/impeccable/blob/46fe6de/NOTICE.md) for redistributed derivatives when a NOTICE ships with the material. Mark modified files prominently.
 
@@ -61,5 +61,5 @@ Detectors compared on 2026-12-19, on six versions of one dashboard made in six w
 
 | Detector | Time per page | Needs | Findings |
 | --- | --- | --- | --- |
-| Impeccable `detect` 4.13.16 | About 0.3 s | Node; ran without network access and with the two variables above; the variables alone were not tested | 0–1 per version, each specific (such as a flat type scale) |
+| Impeccable `detect` 4.13.16 | About 0.3 s | Node. Ran in a network namespace with `IMPECCABLE_OFFLINE=1`, `IMPECCABLE_NO_UPDATE_CHECK=1` and `DO_NOT_TRACK=1`. | 0–1 per version, each specific (such as a flat type scale) |
 | Hallmark `sloplint --render` 2.0.0 | About 3 s | Node and Chrome | 0–37 per version, mostly code hygiene: values outside the tokens, a 4 px grid, pure white. The version built under Hallmark had none and ranked last in the blind review |

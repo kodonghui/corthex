@@ -1372,10 +1372,11 @@ class DesignReferencesTest(unittest.TestCase):
         build = section(self.skill, "### 4. Build").split("### 5. Check", 1)[0]
         rules = build.split("**Rules file.**", 1)[1].split("- Keeping the rules file:", 1)[0]
         corthex_rule, outside = rules.split("Outside CORTHEX", 1)
-        self.assertIn("first screen task", corthex_rule)
+        self.assertIn("first screen task that finds no root `DESIGN.md`", corthex_rule)
         self.assertIn("propose a `DESIGN.md` at the repository root", corthex_rule)
         self.assertIn("single widget or screen", corthex_rule)
-        self.assertIn("record the proposal in the first task and carry it forward", corthex_rule)
+        self.assertIn("existing projects", corthex_rule)
+        self.assertIn("record the proposal in that task and carry it forward", corthex_rule)
         self.assertIn("more than one screen or session", outside)
         self.assertIn("Get the user's approval", rules)
         self.assertIn("remove the proposal mark", rules)
@@ -1397,8 +1398,8 @@ class DesignReferencesTest(unittest.TestCase):
         for rule in ("--save-exact --ignore-scripts", "impeccable@4.13.16", "no network access",
                      "IMPECCABLE_OFFLINE=1", "IMPECCABLE_NO_UPDATE_CHECK=1", "DO_NOT_TRACK=1",
                      "Exit code `2` reports findings", '"detector not run" with the reason',
-                     "Continue with page-check and the blind comparison", "Apache-2.0", "NOTICE attributions",
-                     "Mark modified files"):
+                     "Inspect the same AI patterns by eye", "Continue with page-check and the blind comparison",
+                     "Apache-2.0", "NOTICE attributions", "Mark modified files"):
             self.assertIn(rule, detector)
         look = next(line for line in self.skill.splitlines() if line.startswith("| Look (aesthetics) |"))
         self.assertIn("Default to [Impeccable `detect` 4.13.16]", look)
