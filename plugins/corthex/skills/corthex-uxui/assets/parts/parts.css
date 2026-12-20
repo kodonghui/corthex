@@ -1,0 +1,122 @@
+/* Base */
+*, ::before, ::after { box-sizing: border-box; }
+[hidden]:not([hidden="until-found"]) { display: none !important; }
+body {
+  margin: 0;
+  background: var(--ground);
+  color: var(--ink);
+  font: 400 var(--size-body)/var(--lines-body) var(--font);
+  word-break: keep-all;
+  overflow-wrap: break-word;
+}
+h1, h2, h3, p, dl, dd, ul, ol { margin: 0; padding: 0; }
+h1, h2, h3 { line-height: var(--lines-tight); text-wrap: balance; }
+p, dd, li { text-wrap: pretty; }
+ul, ol { list-style: none; }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.num { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.quiet { color: var(--ink-quiet); font-size: var(--size-small); }
+
+/* Lead: the answer, its reason, the next step */
+.lead { display: grid; gap: var(--gap-4); max-width: var(--measure); }
+.lead-answer { font-size: var(--size-lead); font-weight: var(--weight-strong); line-height: var(--lines-tight); text-wrap: balance; }
+.lead-next { display: flex; flex-wrap: wrap; align-items: center; gap: var(--gap-3); }
+
+/* State mark: a shape and a word */
+.mark { display: inline-flex; align-items: center; gap: var(--gap-1); font-size: var(--size-small); white-space: nowrap; }
+.mark svg { width: var(--mark); height: var(--mark); flex: none; }
+.mark[data-state="near"] { color: var(--state-near); }
+.mark[data-state="stopped"], .mark[data-state="failed"] { color: var(--state-stopped); }
+.mark[data-state="old"], .mark[data-state="expired"], .mark[data-state="unread"] { color: var(--state-unknown); }
+.mark[data-state="none"] { color: var(--ink-quiet); }
+
+/* Comparison row: the pieces keep their places in every state */
+.item {
+  display: grid;
+  grid-template-columns: var(--column-name) var(--column-value) minmax(0, 1fr) var(--column-name);
+  align-items: center;
+  column-gap: var(--gap-5);
+  padding-block: var(--gap-4);
+  border-top: 1px solid var(--line);
+}
+.items > :last-child { border-bottom: 1px solid var(--line); }
+.item-name { font-size: var(--size-body); font-weight: var(--weight-strong); }
+.item-value { text-align: right; }
+.item-value .num { font-size: var(--size-value); font-weight: var(--weight-strong); }
+.item-words { grid-column: 2 / 4; }
+.item-when { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; column-gap: var(--gap-2); }
+
+/* Meter: one scale for every row; a missing value has no meter */
+.meter { height: var(--meter); border: 1px solid var(--line-strong); border-radius: var(--corner); overflow: hidden; }
+.meter > span { display: block; height: 100%; width: calc(var(--share) * 1%); background: var(--ink); }
+[data-state="near"] .meter > span { background: var(--state-near); }
+[data-state="old"] .meter > span { background: var(--state-unknown); }
+
+/* Facts: name and value lines */
+.facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--gap-1) var(--gap-4); }
+.facts dt { color: var(--ink-quiet); }
+
+/* Sheet: a table */
+.sheet { width: 100%; border-collapse: collapse; }
+.sheet caption { text-align: left; font-weight: var(--weight-strong); padding-bottom: var(--gap-2); }
+.sheet th, .sheet td { padding: var(--gap-2) var(--gap-3); border-bottom: 1px solid var(--line); text-align: left; vertical-align: baseline; }
+.sheet thead th { font-size: var(--size-small); font-weight: 400; color: var(--ink-quiet); }
+.sheet .amount { text-align: right; }
+
+/* Notice: what happened and one way on */
+.notice { display: flex; flex-wrap: wrap; align-items: center; gap: var(--gap-2) var(--gap-4); padding-block: var(--gap-3); border-block: 1px solid var(--line-strong); }
+.notice p { flex: 1 1 var(--column-name); }
+
+/* Empty */
+.empty { display: grid; justify-items: start; gap: var(--gap-3); padding-block: var(--gap-6); max-width: var(--measure); }
+
+/* Button */
+.button {
+  min-height: var(--target);
+  padding: var(--gap-2) var(--gap-4);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--corner);
+  background: var(--raised);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+  transition: transform var(--time-press) var(--curve);
+}
+.button:hover { border-color: var(--ink); }
+.button:active { transform: scale(0.97); }
+.button-main { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.button-main:hover { background: var(--accent-strong); border-color: var(--accent-strong); }
+.button:disabled { background: transparent; border-color: var(--line); color: var(--ink-quiet); cursor: not-allowed; }
+.button[aria-busy="true"] { cursor: progress; }
+
+/* Skeleton: the size of what it stands for */
+.bone { display: block; height: var(--mark); width: var(--wide, 100%); border-radius: var(--corner); background: var(--line); }
+@media (prefers-reduced-motion: no-preference) {
+  .bone { animation: wait var(--time-wait) ease-in-out infinite alternate; }
+  @keyframes wait { to { opacity: 0.5; } }
+}
+
+/* Read by a screen reader only */
+.unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+@media (max-width: 720px) {
+  .item { grid-template-columns: minmax(0, 1fr) auto; row-gap: var(--gap-2); }
+  .item-value { grid-column: 2; }
+  .item .meter { grid-column: 1 / -1; }
+  .item-words { grid-column: 1 / -1; }
+  .item-when { grid-column: 1 / -1; justify-content: flex-start; }
+  .item > .wait-meter { grid-column: 1 / -1; }
+
+  .sheet, .sheet caption, .sheet tbody, .sheet tr { display: block; }
+  .sheet thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .sheet tr { padding-block: var(--gap-3); border-bottom: 1px solid var(--line); }
+  .sheet tbody th { display: block; padding: 0 0 var(--gap-1); border: 0; }
+  .sheet td, .sheet .amount { display: grid; grid-template-columns: var(--column-value) minmax(0, 1fr); gap: var(--gap-4); padding: var(--gap-1) 0; border: 0; text-align: left; }
+  .sheet td::before { content: attr(data-name); color: var(--ink-quiet); }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after {
+    animation: none !important;
+    transition-property: opacity, color, background-color, border-color !important;
+  }
+}

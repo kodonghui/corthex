@@ -4,7 +4,7 @@ description: CORTHEX WBS, development and QA. Use when breaking the spec into ta
 license: Apache-2.0
 metadata:
   author: kodonghui
-  version: "0.38.0"
+  version: "0.39.0"
 ---
 
 # Building and testing
@@ -36,7 +36,7 @@ Read the stage's reference, relevant links and product inputs. For GitHub Projec
 - A test plan comes from the user flows and the acceptance criteria, not from the code, so it can find what the code forgot.
 - QA starts and cleans up the product by its verification runbook ([how to write one](references/verify-runbook.md)).
 - On every QA run, walk the screens using [browser and desktop agents](references/browser-agents.md) or [device agents](references/device-agents.md). Apply the [release gate](references/qa.md#release-gate) before go/no-go and record the [after-release check](references/qa.md#after-release).
-- After the TC runs, consider [optional exploratory testing](references/qa.md#exploratory-testing-optional) when the AI subscription's usage limit has room to spare.
+- After TC runs, consider [optional exploratory testing](references/qa.md#exploratory-testing-optional).
 - A scope change to approved requirements, flows or specs is a feature change: follow the `corthex` skill's change procedure from `brief`. Keep it out of current tasks.
 
 ## Fixing a bug

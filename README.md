@@ -12,7 +12,7 @@ It does not add a service of its own. Installation and updates use the hosts' pl
 
 Two optional plugins build on it. `corthex-memory` starts each session with the principles, your profile and the current project's settings. `corthex-nexus` puts the stages, checks and trace links of all your projects on one page.
 
-> Status: core `corthex` 0.38.0; `corthex-memory` 0.2.6 is the C1 package with project approval context; release decisions and known limits are tracked in the MEMORY WBS and QA report; `corthex-nexus` is 0.12.1. The stage skills grow with real use. Memory model curation/recall are C2 work; NEXUS has its local hub and a first server you deploy yourself.
+> Status: core `corthex` 0.39.0; `corthex-memory` 0.2.6 is the C1 package with project approval context; release decisions and known limits are tracked in the MEMORY WBS and QA report; `corthex-nexus` is 0.12.1. The stage skills grow with real use. Memory model curation/recall are C2 work; NEXUS has its local hub and a first server you deploy yourself.
 
 For a first run from installation to one reviewed requirement and a progress record, follow [Your first project](docs/first-project.md).
 
@@ -82,7 +82,7 @@ The core plugin contains 12 skills. Stage skills take verbs for the work of the 
 | `corthex-build` | wbs, development, qa | work breakdown, development and QA with browser, desktop and Android walks, a release gate, after-release checks and one Markdown file per bug |
 | `corthex-present` | presentation | the overall presentation's claims, evidence, script, SCENE table, format selection and rehearsal; delegate deck screens to `corthex-uxui`, and video/MP4 to `corthex-video` |
 | `corthex-record` | any | minutes, decision log, progress records and retrospectives |
-| `corthex-uxui` | wireframe, mockup, presentation, or on its own | web/app screens, UI motion and approved deck screen implementation, checking line breaks, contrast, target size and interaction |
+| `corthex-uxui` | wireframe, mockup, presentation, or on its own | web/app screens, UI motion and approved deck screens. Settle tokens, states and part specifications in `DESIGN.md` before markup, then check the render |
 | `corthex-video` | any, or on its own | produce video/MP4 from generated images, footage or actual screen recordings after agreement on the storyboard and scene document; edit, compose exact sourced copy/numbers, captions and sound, and check playback |
 | `corthex-study` | any, or on its own | turn one learning question into a study page and a record: read your material, check primary sources, run code or a measured experiment, and write it plainly enough for a high-school student |
 | `corthex-diagram` | any, or on its own | draw flows, structures, comparisons and changes with horizontal/right-angle connectors, named role stickers and clear labels; use Mermaid when the rendered layout passes, fixed SVG for system context maps (inputs left, outputs right), presentation focus steps, concept figures and the other form or stepped figures; check every render before showing it |

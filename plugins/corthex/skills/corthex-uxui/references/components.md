@@ -1,14 +1,17 @@
 # Components
 
-The parts to assemble widgets, dashboards, control boards and ordinary screens from, so that each screen is built from known parts with known states instead of being drawn from scratch. This file sets each part's job, states, sizes and tokens; it holds no component code.
+The parts to assemble widgets, dashboards, control boards and ordinary screens from, so that each screen is built from known parts with known states instead of being drawn from scratch. This file sets each part's job, states, sizes and tokens. Starting code in plain HTML and CSS is in [assets/parts/](../assets/parts/README.md). What a part looks like in this product is written in the project's `DESIGN.md` before it is used ([design-md.md](design-md.md) section 4).
 
 ## 1. Where a part comes from
 
 1. **The project's own part.** Its component library and design contract come first: in CORTHEX, stage `mockup`'s tokens and the design policy's component list (`corthex-screen`).
-2. **A shadcn/ui part** (MIT), copied into the project and dressed in the project's tokens. Keep the license notice with copied code and pin the version ([tools.md](tools.md)).
-3. **Your own part**, only when neither has one. Add it to the design policy's component list with the reason.
+2. **A part in [assets/parts/](../assets/parts/README.md)**, plain HTML and CSS without a framework. Replace its placeholder values with the project's tokens. In a React project that already uses shadcn/ui, go on to the next line instead.
+3. **A shadcn/ui part** (MIT), copied into the project and dressed in the project's tokens. Keep the license notice with copied code and pin the version ([tools.md](tools.md)).
+4. **Your own part**, only when none of them has one. Add it to the design policy's component list, or to `DESIGN.md` when the project has no policy, with the reason.
 
-For the AI product parts at the end of section 4, which shadcn/ui does not have, [beautifului.dev](https://www.beautifului.dev) (MIT) comes second instead: copy a part's code from its site, keep its license notice with the code, record the page address and the date copied beside it, since the site has no versions to pin, and map its colours, type and motion to the project's tokens ([tools.md](tools.md)).
+A part that is not in the rules yet is never built in the page first: write its specification, then its code, then use it.
+
+For the AI product parts at the end of section 4, which shadcn/ui does not have, [beautifului.dev](https://www.beautifului.dev) (MIT) comes after the project's own part instead: copy a part's code from its site, keep its license notice with the code, record the page address and the date copied beside it, since the site has no versions to pin, and map its colours, type and motion to the project's tokens ([tools.md](tools.md)).
 
 Use one name for a part in the screen definition, the design policy and the code. With another library, keep the structure below and use its names.
 
@@ -19,6 +22,24 @@ Use one name for a part in the screen definition, the design policy and the code
 - **Worst cases**: the longest real text, the most items, zero, a missing value and a slow or failed load ([craft-principles.md](craft-principles.md) principle 11).
 
 The table in section 4 names the states that apply to each part. Never leave out a state that applies because it is hard to draw.
+
+### Which state, which part
+
+| Situation | Part |
+| --- | --- |
+| The screen has an answer | Lead, with its reason inside the same block |
+| The same facts about several items | Comparison rows; a table when there are more than about eight items or four facts `[proposal]` |
+| A share of a whole, compared across items | A meter in each row, all on one scale, with the number beside it |
+| One value of one item is missing | Words in the value's place, in the same row. No meter, no number |
+| Some values are old | The mark "old" with the time in each row, and one notice when an action helps |
+| Everything failed | A notice with one way on, in place of the lead. No earlier recommendation |
+| Nothing exists yet | Empty |
+| Waiting, less than about 1 s | Nothing, or the skeleton after 150 ms |
+| Waiting for a first load | Skeleton in the loaded layout |
+| Waiting in one part, 2 to 10 s | Spinner in that part, with words |
+| Waiting, 10 s or more | Progress bar with the share done |
+| A result of an action just taken | Toast, or a change in place when the result is in view |
+| A choice that cannot be undone | Alert dialog |
 
 ## 3. Tokens
 
@@ -43,8 +64,13 @@ Parts use token roles, never raw values. The names below are those of the defaul
 
 Every part that can be pressed keeps the 24 × 24 px target floor and aims at 44 pt on iOS and 48 dp on Android ([checklist.md](checklist.md)). Sizes marked `[proposal]` are starting points without a source.
 
-| Part | Use it for | Must have | States that apply | Minimum size | Start from (shadcn/ui) |
+| Part | Use it for | Must have | States that apply | Minimum size | Start from (shadcn/ui, or `assets/parts/`) |
 | --- | --- | --- | --- | --- | --- |
+| Lead | The answer to the screen's first question, or the thing to do | The largest text on the screen, as a sentence or a name; its reason within the block: the value and the time; at most one main action | An answer; no answer, with why and one way on; old values, saying so; loading; failed | The full width of the main column, at most about 36 em | `lead` |
+| Comparison row | One item among several with the same facts | The name; the main value with its unit; the same pieces in the same places in every row, also in rows without a value; its state mark; the time that matters | Every state in the state table; loading at the same height | 48 px tall on touch, 40 px with a pointer `[proposal]` | `item` |
+| Meter | One share of a whole, next to its number | A track that shows the whole; one scale for all compared meters; the number as text beside it. Left out when there is no value | With a value; near; old | 8 px tall `[proposal]`, 3:1 against its ground | `meter`; Progress |
+| Facts | Two to six facts about one thing | Names quiet, values plain; one line each | Values missing, in words | 13 px text | `facts` |
+| Notice | Something about the whole screen or region | What happened, in one line; one way on | Old; failed | The width of its region | `notice`; Alert |
 | Metric tile (the stat card of [ui-terms.md](ui-terms.md)) | One current value that the screen's question needs | A label in sentence case; the value with its unit; the change with sign, word and period ("+12% from last week"); the time of the data when it refreshes; a sparkline only when the trend matters. Not a row of numbers nobody acts on ([craft-principles.md](craft-principles.md) section 6, item 2) | Default; loading (a skeleton of the same size); empty ("—" with the reason); error (with a retry); stale; unknown. Hover, pressed and focus only when it opens detail | 160 px wide, value text 24 px `[proposal]` | Card |
 | Sparkline | The trend beside a metric's value | One series, no axes, the last point marked, the number in text beside it, the period in its label, and a text alternative | Loading; empty (under two points: no line, and say so); error | 64 × 20 px `[proposal]` | Chart, or inline SVG |
 | Chart card | Comparing values, or showing change across more than one | A title that states the finding; axis labels with units; a legend from two series; a table view as its accessible twin; a container whose height includes the axis labels | Loading; empty; error; stale; focus and selected on legend items that filter | The smallest size at which the axis labels do not overlap, checked at each width | Chart |
@@ -61,7 +87,7 @@ Every part that can be pressed keeps the 24 × 24 px target floor and aims at 44
 
 ### AI product parts
 
-Parts for screens where agents ask, wait and work. The states are the point of these parts: an agent's request that has lapsed or failed must never look like one that still waits. Minimum sizes follow the baseline part each is built on: an approval card and an agent question take the metric tile's 160 px width, a task plan's steps are list rows (48 px tall on touch, 40 px with a pointer), a tool chip is a status chip (24 px tall, 13 px text), and thinking and streaming text take the body text size `[proposal]`.
+Parts for screens where agents ask, wait and work. The states are the point of these parts: an agent's request that has lapsed or failed must never look like one that still waits. Minimum sizes follow the part each is built on: an approval card and an agent question take the metric tile's 160 px width, a task plan's steps are list rows (48 px tall on touch, 40 px with a pointer), a tool chip is a status chip (24 px tall, 13 px text), and thinking and streaming text take the body text size `[proposal]`.
 
 | Part | Use it for | Must have | States that apply | Start from (beautifului.dev) |
 | --- | --- | --- | --- | --- |

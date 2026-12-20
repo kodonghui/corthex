@@ -727,6 +727,23 @@ class CaseKindsTest(unittest.TestCase):
         self.assertEqual([row[0].strip() for row in rows], ["R01", "R02", "R03"])
         self.assertNotRegex(report, r"\|\s*(?:TC|BUG|FL|SCR)-\d+\s*\|")
 
+    def test_optional_simulated_user_walk_reports_cost_and_six_measures(self):
+        qa = section(self.reference("qa"), "## Exploratory testing (optional)")
+        self.assertIn("(exploratory-testing.md#simulated-user-walk)", qa)
+        reference = read_text(SKILLS / "corthex-build" / "references" / "exploratory-testing.md")
+        walk, report = reference.split("```markdown", 1)
+        self.assertIn("after the required TC runs", walk)
+        self.assertIn("alters a user-facing flow", walk)
+        self.assertIn("outside TC verdicts and merge and release gates", walk)
+        self.assertIn("actual cost or reported subscription usage", walk)
+        self.assertIn("## Impressions", report)
+        self.assertIn("### Simulated user walk (optional)", report)
+        self.assertIn("Estimated and actual model/device cost", report)
+        for measure in ("Goal completion rate", "Elapsed time", "Unnecessary clicks", "Backtracks",
+                        "Wrong-button clicks", "Abandonment point"):
+            self.assertIn(measure, walk)
+            self.assertIn(measure, report)
+
     def test_qa_keeps_five_statuses_and_unforced_platform_evidence(self):
         qa = self.reference("qa")
         results = section(qa, "## Results")
@@ -1305,7 +1322,7 @@ class DefaultHumanViewTest(unittest.TestCase):
 class PresentationDocumentTest(unittest.TestCase):
     def test_overview_and_section_detail_precede_assets_and_renders(self):
         present = read_text(SKILLS / "corthex-present" / "references" / "presentation.md")
-        uxui = read_text(SKILLS / "corthex-uxui" / "SKILL.md")
+        uxui = section(read_text(SKILLS / "corthex-uxui" / "references/project-rules.md"), "## 2. Presentation screens")
         video = read_text(SKILLS / "corthex-video" / "references" / "workflow.md")
         # Preserve the existing trace format and the separate, linked human-facing storyboard.
         self.assertIn("| ID | Message | On screen | Narration | Time |", present)
@@ -1349,7 +1366,7 @@ class PresentationDocumentTest(unittest.TestCase):
         self.assertIn("going back to step 5 and making that scene's audio again", audio)
         self.assertIn("agreement is recorded before them", section(present, "## Checks"))
         uxui = SKILLS / "corthex-uxui"
-        handoff = read_text(uxui / "SKILL.md")
+        handoff = section(read_text(uxui / "references/project-rules.md"), "## 2. Presentation screens")
         for phrase in ("not before the agreed scene review document", "one row per screen or beat",
                        "SCENE ID, final capture", "what changes on screen while the line plays",
                        "This skill does not make narration audio"):

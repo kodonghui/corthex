@@ -323,7 +323,8 @@ class RuleTextTest(unittest.TestCase):
                 ("corthex-uxui", "references/checklist.md"),
                 ("corthex-record", "references/progress.md")):
             with self.subTest(skill=skill):
-                body = read_text(SKILLS / skill / "SKILL.md")
+                rules = "references/project-rules.md" if skill == "corthex-uxui" else "SKILL.md"
+                body = read_text(SKILLS / skill / rules)
                 checks = read_text(SKILLS / skill / reference)
                 for phrase in ("translationese", "AI", "term check"):
                     self.assertIn(phrase, body)

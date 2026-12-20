@@ -4,7 +4,7 @@ description: Entry point for CORTHEX project work. Use at the start of multi-ste
 license: Apache-2.0
 metadata:
   author: kodonghui
-  version: "0.38.0"
+  version: "0.39.0"
 ---
 
 # CORTHEX
@@ -80,7 +80,7 @@ When the work needs a desktop app, or a web page that the web search and fetch t
 | `qa` | QA | `corthex-build` |
 | `presentation` | Presentation | `corthex-present` |
 | — | Meetings, decisions and progress records, at any stage | `corthex-record` |
-| — | Web/app and approved deck screens, UI motion/checks | `corthex-uxui` |
+| — | Web/app and approved deck screens: rules in the project design policy or `DESIGN.md` before implementation, UI motion and checks | `corthex-uxui` |
 | — | Video or MP4 production, at any stage or on its own | `corthex-video` |
 | — | Study documents on one learning question, at any stage or on its own | `corthex-study` |
 | — | Diagrams explaining a flow, structure, comparison or change, at any stage or on its own | `corthex-diagram` |
