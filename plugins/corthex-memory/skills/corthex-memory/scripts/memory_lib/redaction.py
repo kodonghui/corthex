@@ -565,14 +565,15 @@ def _once(text, hidden, found, patterns, kinds):
     over, as its pattern finds it in the text. Each pattern goes on from the end
     of the last value it found, as its search would, or from the start of the
     first span, value or match inside that value: run one by one, the patterns
-    marked these apart, and a name after one could stay in the text. A value
-    that runs cover has nothing more to hide, and neither has a later one that
-    starts in them unless it runs on past their end through a character that a
-    value can hold, for at most 512 characters. No white space or quote stands
-    in runs, a hidden character being read as a letter, so a name in them takes
-    at most TAKEN characters with its `:` or `=`: the search goes on from TAKEN
-    characters before the runs' end, or 511 more where such a character follows
-    them.
+    marked these apart, and a name after one could stay in the text. Runs hold
+    only characters that a value can hold, a hidden character being read as a
+    letter, so a value that they cover ends inside them only at its length limit,
+    and their marks are shorter: where such a character follows them, the value
+    runs on past their marks at its pattern's turn, as when its name stayed, and
+    counts as any other. Where none follows, it has nothing more to hide, and
+    neither has a later one that starts in them. No white space or quote stands
+    in runs, so a name in them takes at most TAKEN characters with its `:` or
+    `=`: the search then goes on from TAKEN characters before the runs' end.
 
     A number counts only where a run covers its start and not its end. At most 32
     long, it starts inside a match that ends in a digit or `-`, less than 32
@@ -639,9 +640,8 @@ def _once(text, hidden, found, patterns, kinds):
                 view = hidden_text.replace("\0", "x")
             value = VALUES[rank].match(view, head.end())
             end, runs_end = value.end() if value else head.end(), through(head.end())
-            if value and end <= runs_end:  # the runs cover the value too
-                after = 511 if VALUE_CHARACTER.match(view, runs_end) else 0
-                covered[index] = max(place + 1, runs_end - TAKEN - after)
+            if value and end <= runs_end and not VALUE_CHARACTER.match(view, runs_end):  # nothing more to hide
+                covered[index] = max(place + 1, runs_end - TAKEN)
                 continue
             items.append([head.end(), end, rank])
             inside = bisect.bisect_right(firsts, head.end())  # the first span, value or match in the value
