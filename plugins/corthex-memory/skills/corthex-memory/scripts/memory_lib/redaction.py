@@ -589,9 +589,12 @@ def _once(text, hidden, found, patterns, kinds):
     and their marks are shorter: where such a character follows them, the value
     runs on past their marks at its pattern's turn, as when its name stayed, and
     counts as any other. Where none follows, it has nothing more to hide, and
-    neither has a later one that starts in them. No white space or quote stands
-    in runs, so a name in them takes at most TAKEN characters with its `:` or
-    `=`: the search then goes on from TAKEN characters before the runs' end.
+    neither has a later one that starts in them. One whose `:` or `=` they hold
+    with no value right after it, as `token==`, has none, as when its name
+    stayed: its pattern would look for one at their marks' end, in text that
+    never followed it. No white space or quote stands in runs, so a name in them
+    takes at most TAKEN characters with its `:` or `=`: the search then goes on
+    from TAKEN characters before the runs' end.
 
     A number counts only where a run covers its start and not its end. At most 32
     long, it starts inside a match that ends in a digit or `-`, less than 32
@@ -658,6 +661,8 @@ def _once(text, hidden, found, patterns, kinds):
                 view = hidden_text.replace("\0", "x")
             value = VALUES[rank].match(view, head.end())
             end, runs_end = value.end() if value else head.end(), through(head.end())
+            if not value and runs_end > head.end():  # the runs hold its sign, and no value follows it
+                continue
             if value and end <= runs_end and not VALUE_CHARACTER.match(view, runs_end):  # nothing more to hide
                 covered[index] = max(place + 1, runs_end - TAKEN)
                 continue
