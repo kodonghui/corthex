@@ -61,5 +61,5 @@ Detectors compared on 2026-12-19, on six versions of one dashboard made in six w
 
 | Detector | Time per page | Needs | Findings |
 | --- | --- | --- | --- |
-| Impeccable `detect` 4.13.16 | About 0.3 s | Node. Ran in a network namespace with `IMPECCABLE_OFFLINE=1`, `IMPECCABLE_NO_UPDATE_CHECK=1` and `DO_NOT_TRACK=1`. | 0–1 per version, each specific (such as a flat type scale) |
+| Impeccable `detect` 4.13.16 | About 0.3 s | Node. Measured in a network namespace without network access. The evidence covers that isolated run. | 0–1 per version, each specific (such as a flat type scale) |
 | Hallmark `sloplint --render` 2.0.0 | About 3 s | Node and Chrome | 0–37 per version, mostly code hygiene: values outside the tokens, a 4 px grid, pure white. The version built under Hallmark had none and ranked last in the blind review |

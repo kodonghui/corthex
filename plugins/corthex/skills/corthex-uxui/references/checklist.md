@@ -124,7 +124,7 @@ Made: [screen name, file or address]
 Personal references: read [titles] · not read [title (reason)] / or: no personal references · DESIGN.md [approved / proposal / unmarked, holds / unmarked, does not hold / none; proposed or revised this time; what tokens, screen definitions or the design policy override in it]
 References used: [name, link] · likeness [50]% · what was taken (layout, rhythm, curves)
 Dials: design variance [3] · motion [2] · density [8]
-Look review: design experiment [screen brief or candidate record, capture location, visible or lost / none and reason] · detector [name version / detector not run and reason] · blind comparison [candidates and the pick / one candidate] · findings [principle or tell, place] · fixed [largest finding] · before/after [captures]
+Look review: design experiment [screen brief or the brief linked from the comparison record, capture location, visible or lost / none and reason] · detector [name version / detector not run and reason] · blind comparison [candidates and the pick / one candidate] · findings [principle or tell, place] · fixed [largest finding] · before/after [captures]
 Defaults used: widths 390, 768, 1440 + 320 … (the person asking did not set them)
 Check results: page-check at 320, 390, 768, 1440: 0 errors, 2 warnings (reasons) / interaction-check, 6 scenes at 1440 and 390: 0 errors, 1 warning (reason)
 Code/format evidence: [contract/schema, tokens and static check results]

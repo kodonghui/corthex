@@ -1385,16 +1385,21 @@ class DesignReferencesTest(unittest.TestCase):
         self.assertIn("points to that policy and its token resolver", rules)
         self.assertIn("separate design policy, draft or approved", rules)
         self.assertIn("apply them after the policy checkpoint", rules)
+        self.assertIn("If the root file points to a draft policy, keep confirmed rules in `DESIGN.md`", build)
 
     def test_design_experiment_is_briefed_before_build_and_checked_on_the_render(self):
         before_check = self.skill.split("### 5. Check", 1)[0]
         self.assertIn("Before building a new design, choose one design experiment", before_check)
-        self.assertIn("working screen brief, or in the mockup candidate record", before_check)
-        self.assertIn("When implementing an approved mockup, use the experiment from its record", before_check)
+        self.assertIn("working screen brief", before_check)
+        self.assertIn("use the compared axis as the one experiment", before_check)
+        self.assertIn("When implementing an approved mockup, use its recorded experiment", before_check)
         self.assertIn("Visible in:", before_check)
         look = next(line for line in self.skill.splitlines() if line.startswith("| Look (aesthetics) |"))
         self.assertIn("still visible where planned", look)
-        self.assertIn("design experiment [screen brief or candidate record, capture location, visible or lost", read_text(CHECKLIST))
+        self.assertIn("capture location, visible or lost", read_text(CHECKLIST))
+        mockup = SKILL.parent / "corthex-screen" / "references"
+        self.assertIn("Use the one changed axis as the experiment for a controlled pair", read_text(mockup / "mockup.md"))
+        self.assertIn("Link the working screen brief from this comparison record", read_text(mockup / "taste-log.md"))
 
     def test_default_detector_is_pinned_offline_and_has_a_fallback(self):
         tools = read_text(SKILL / "references" / "tools.md")
