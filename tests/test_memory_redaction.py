@@ -940,6 +940,7 @@ class KoreanAndPersonalRedactionTest(StoreCase):
         first, second = random_text(3), random_text(3)
         jwt = "eyJ" + random_text(10) + ".eyJ" + random_text(10) + "." + random_text(10)
         long_jwt = "eyJ" + random_text(200) + ".eyJ" + random_text(200) + "." + random_text(200)
+        phone = "010 " + random_text(4, string.digits) + " " + random_text(4, string.digits)
         cases = [
             # A value of a private span and an environment value, whose marks hold letters.
             ("Bearer " + random_text(16) + "token = <private>" + random_text(8) + "</private>://" + value,
@@ -965,7 +966,17 @@ class KoreanAndPersonalRedactionTest(StoreCase):
              "[redacted:assigned-secret] = [redacted:assigned-secret] = [redacted:assigned-secret]"),
             # A value that tokens cover up to its length limit runs on past their marks, which are shorter.
             ("Bearer " + random_text(16) + ".password=" + long_jwt + ":" + secret, {},
-             "Bearer [redacted:bearer-token][redacted:assigned-secret]")]
+             "Bearer [redacted:bearer-token][redacted:assigned-secret]"),
+            # A name that a token takes inside the value of such an assignment goes with that value, and the text
+            # after the value stays.
+            ("Bearer " + random_text(16) + 'password="Bearer ' + random_text(16) + "token=" + secret + '"</header>', {},
+             "Bearer [redacted:bearer-token][redacted:assigned-secret]</header>"),
+            # A value cut at its length limit inside another mark takes the rest of that mark, and what comes after
+            # it keeps its place: the phone number on the next line still goes.
+            ("Bearer " + random_text(16) + ".password=" + secret + "\npassword=" + "x" * 500 + "://" + random_text(8) +
+             ":" + random_text(12) + "@example.com/db,\n" + phone + " 요청", {},
+             "Bearer [redacted:bearer-token][redacted:assigned-secret]\npassword=[redacted:assigned-secret]"
+             "@example.com/db,\n[redacted:phone-number] 요청")]
         for text, environment, expected in cases:
             with self.subTest(expected=expected, values=len(environment)):
                 self.assertTrue(self.both("curl -H x " + text + " y", environment) == "curl -H x " + expected + " y")
