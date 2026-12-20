@@ -2,7 +2,7 @@
 
 This is the agent workflow for a project on the user's NEXUS server, with the `corthex-hub` skill installed. A project is on NEXUS when it is expected there, as the next paragraph says. On such a project NEXUS is every stage's default human view: the user reads each stage there, as the DDD board of `domain`, the ERD of `erd` and the sitemap of `wireframe` or as a list of its items or flow files, talks about the items and passes the checkpoints, while the AI writes the stage's text source, which NEXUS draws from the default branch. The hub's own skill and command help define its CLI. Use its installed `scripts/hub.py`, not a program in the current directory. Local stage work does not require the hub, a service token or a server.
 
-Three sections need no hub and no token: Ask for a checkpoint, Tell the user where the work stands, and Walk a NEXUS server's pages in a browser. They hold in every session of a project that is expected on a NEXUS server, also in a session that cannot send. A project is expected there when the hub's `can-send` answers `expected`, which it does when the project's settings say `on_nexus` or the push list names the project, or when the user says so.
+Four sections need no hub and no token: Merge a draft before its checkpoint request, Ask for a checkpoint, Tell the user where the work stands, and Walk a NEXUS server's pages in a browser. They hold in every session of a project that is expected on a NEXUS server, also in a session that cannot send. A project is expected there when the hub's `can-send` answers `expected`, which it does when the project's settings say `on_nexus` or the push list names the project, or when the user says so.
 
 ## Put a project on NEXUS
 

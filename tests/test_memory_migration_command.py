@@ -169,10 +169,17 @@ class MigrateCommandTest(unittest.TestCase):
 
     def test_tc439_c1_releases_after_0_2_2_are_migratable(self):
         # BUG-004: releases 0.2.3 and later write 0.2.2's format-1 store record, so a fresh migration takes
-        # their stores, and the C1 release of this package is one that it takes.
+        # their stores, and the C1 release of this package is one that it takes. A C1 release outside the
+        # list is still refused, also beside one that it takes, and the refusal changes nothing.
         header = self.root/"store.json"
         backup = self.root/"store.json.bak"
         header.write_bytes(fixtures.data(dict(fixtures.HEADER, release="0.2.4")))
+        backup.write_bytes(fixtures.data(dict(fixtures.HEADER, release="0.2.99")))
+        before = self.fixture.tree()
+        blocked = self.command()
+        self.assertEqual((blocked["outcome"], blocked["code"], blocked["data"]),
+                         ("refused", "migration-blocked", dict(reason="unsupported-release")))
+        self.assertEqual(self.fixture.tree(), before)
         backup.write_bytes(fixtures.data(dict(fixtures.HEADER, release="0.2.3")))
         preview = self.command()
         self.assertEqual(preview["data"]["phase"], "fresh")

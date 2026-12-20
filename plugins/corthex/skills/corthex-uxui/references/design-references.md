@@ -2,7 +2,7 @@
 
 References decide **how** to make something. **What** to make, the features, screens and copy, comes from the request and the project's documents: requirements, user flows and screen definitions.
 
-Read the user's personal references and [craft-principles.md](craft-principles.md) first, as step 2 of the skill says. The galleries and devices here come after them, to find a shape by picture or to move away from a first answer.
+Read the user's personal references, [craft-principles.md](craft-principles.md) and the project's `DESIGN.md` first, as step 2 of the skill says. The galleries and devices here come after them, to find a shape by picture or to move away from a first answer.
 
 ## 1. Rules
 
@@ -29,6 +29,19 @@ Collections of real product screens. The captures belong to each site and to the
 | [404s.design](https://404s.design) | 404 pages | The tone and pictures of error, empty and failure screens | "Instead of a big number, one line of help and one home button, like the minimal ones" (services that depend on trust avoid the playful ones) |
 | [jiro.build](https://jiro.build) | Design prompts for AI site builders: landing pages and sections | How a section prompt is put together | "Write our pricing section's prompt anew in the order name, purpose, elements, states" (take the structure, never the sentences) |
 | [footer.design](https://footer.design) | Website footers | The last area of a page; necessary notices and sources | "Footer: three small lines with the data sources, the notices and the team" |
+
+### Principles and copy
+
+Sites that give reasons and wording rather than pictures. Checked on 2026-12-19; all open without an account.
+
+| Site | What it collects | Open it for |
+| --- | --- | --- |
+| [Laws of UX](https://lawsofux.com) | Principles from psychology, such as choice overload, chunking and the aesthetic-usability effect | Naming why a layout works or fails in a review |
+| [Microcopy](https://www.microcopy.me) | Error, notice and empty-state wording from real products | Messages for failures, limits and endings, such as a trial that ends in two days |
+| [Growth.Design](https://growth.design/case-studies) | Case studies of real product flows, drawn as comics | How a flow loses people, before changing one |
+| [Design Good Practices](https://goodpractices.design) | Guides on component design and keeping a design system | Writing parts and their states down |
+| [UX Hints](https://uxhints.com) | Research, usability testing and working material | Planning a usability walk |
+| [Sharpen](https://sharpen.design) | Random design briefs | Practising a direction away from the first answer |
 
 ## 3. Likeness dial
 
@@ -64,7 +77,7 @@ When neither the documents nor the request set colours and fonts, screens made i
 Naming only what to avoid moves the result to the next most common answer. Name what you want, as values.
 
 - ✗ "Avoid greens"
-- ✓ "Background #F6F1E7, text #1E2A2F, one accent #B4532A, used only on the primary button and the selected state"
+- ✓ "Background #EAF2F8, text #152D40, one accent #175B80, used only on the primary button and the selected state"
 - Fonts as values too: "Headings [font] 700, 40 px, letter-spacing −0.02em; body [font] 400, 16 px, line-height 1.6"
 
 ## 6. What to open first, by task
@@ -72,7 +85,7 @@ Naming only what to avoid moves the result to the next most common answer. Name 
 | Task | Order |
 | --- | --- |
 | Web app screens | Whole frame: navbar.gallery → empty and error states: 404s.design, cta.gallery → motion: 60fps.design → names: [ui-terms.md](ui-terms.md) → motion values: [motion-values.md](motion-values.md) → checks: [checklist.md](checklist.md) |
-| Widgets, dashboards and control boards | Personal references → [craft-principles.md](craft-principles.md), the dials in section 1 and the AI-tell list in section 6 included → parts and states: [components.md](components.md) → names: [ui-terms.md](ui-terms.md) → checks: [checklist.md](checklist.md) with the Look row |
+| Widgets, dashboards and control boards | Personal references → [craft-principles.md](craft-principles.md), the dials in section 1 and the AI-tell list in section 6 included → the project's `DESIGN.md`, when it has one → parts and states: [components.md](components.md) → names: [ui-terms.md](ui-terms.md) → checks: [checklist.md](checklist.md) with the Look row |
 | Landing or about page | Section order: unsection.com, jiro.build (structure only) → footer.design |
 | Approved interactive deck screens | Use the approved stage `presentation` content and visual direction; implement and check each screen and its keyboard and pointer states |
 | Comparing what one tool does | That tool only. Do not look at results made another way either |

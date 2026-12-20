@@ -228,7 +228,7 @@ def merge(*, group, items, candidates=(), omitted=0):
 
 
 def shorten(*, lines, items, form, candidates=(), omitted=0):
-    """The request to shorten the state (state-2): the current state and the item list."""
+    """The request to shorten the state (state-3): the current state and the item list."""
     if form not in FORMS:
         raise ValueError('invalid request item form')
     carried, listed = _items(items, form)

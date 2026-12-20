@@ -1,6 +1,6 @@
 # Motion values
 
-These lengths and curves are for UI, such as buttons, menus and modals. When the product has a design contract (tokens or a `DESIGN.md`), its values come first. `[default]` marks a value this skill chose where sources disagree (the table of choices in [sources.md](sources.md)).
+These lengths and curves are for UI, such as buttons, menus and modals. When the product has a design contract (any of the four parts listed at the top of [the skill](../SKILL.md): stage `mockup` tokens, stage `wireframe` screen definitions, an approved design policy or an approved `DESIGN.md`), its values come first. `[default]` marks a value this skill chose where sources disagree (the table of choices in [sources.md](sources.md)).
 
 ## 1. Decide whether it moves at all (UI)
 
@@ -63,8 +63,8 @@ These lengths and curves are for UI, such as buttons, menus and modals. When the
 
 Motion computed from physics instead of a fixed time. It suits motion that can change direction midway, such as dragging.
 
-- Start from `{ type: "spring", duration: 0.5, bounce: 0.2 }`. Most UI needs no bounce (bounce 0).
-- Bounce `[default]`: 0.1–0.2 in product UI.
+- Start from `{ type: "spring", duration: 0.5, bounce: 0 }`.
+- Bounce `[default]`: 0, 0.1–0.2 only for motion that follows the user, such as dragging.
 - The conversion: for a bounce above 0, **damping ratio = 1 − bounce** (a damping ratio of 1 means no bounce; the smaller it is, the more it bounces). For a bounce of 0 or below, damping ratio = 1 ÷ (1 + bounce), so a negative bounce approaches more slowly without bouncing. Flutter's `SpringDescription.withDurationAndBounce` uses this formula; SwiftUI and Motion offer the same duration and bounce controls.
 - Turning a duration into stiffness differs between tools (Motion alone computes `duration` and `visualDuration` differently). Do not convert by hand; use the tool's own parameters.
 

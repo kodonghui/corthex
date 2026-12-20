@@ -42,6 +42,6 @@ On the Seoul server, run project code, tests, and project package installation i
 
 This container separates development environments and reduces accidents; it does not fully isolate malicious code.
 
-- A container can create absent top-level settings or instruction paths such as `.mcp.json`, `.envrc`, `CLAUDE.local.md`, or `.agents/`; inspect them before starting host tools.
+- Inspect any new or changed top-level settings and instruction paths before starting host tools.
 - A container can change tracked executables and launcher files; review `git diff` before running them on the host.
 - Do not run host Git inside a nested repository in a workspace subdirectory; run it at the workspace root.

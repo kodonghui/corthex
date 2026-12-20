@@ -47,6 +47,8 @@ Codex 사용량을 구현 작업에 남겨 두도록 PR 리뷰는 다음과 같�
 
 병합 제목은 `Merge pull request #N: <PR title>`로 씁니다. 본문에 변경 내용, 리뷰 결과, OS별 검사를 적습니다. 병합 메시지 전체에서, attribution 꼬리말까지 `<`와 `>`를 HTML 문자로 바꾸지 않고 그대로 둡니다.
 
+이 저장소의 `ci_checks_run` 이벤트에서 초안의 `linux-checks`는 `scope: partial`, 필수 검사인 `all-checks`는 `scope: full`로 기록합니다.
+
 ## 버전과 릴리스
 
 SemVer 2.0.0을 씁니다. 저장소 공개 뒤에도 초기 개발 중에는 `0.x`를 유지하며, 관리자가 안정 버전 `1.0.0`을 선언합니다. `0.x` 동안 깨지는 변경과 기능은 MINOR, 수정은 PATCH를 올립니다. 깨지는 변경을 MINOR로 올리는 것은 SemVer의 요구사항이 아닌 이 프로젝트의 관례입니다. 릴리스 후보(RC)에는 `-rc.N`을 붙입니다.
