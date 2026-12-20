@@ -18,7 +18,9 @@ from . import activation, base, clock, commands, configuration, locks, maintenan
 from . import migration_finalize, migration_header_resume, migration_initialize, migration_intent
 from . import migration_inventory, store
 
-SUPPORTED_C1 = frozenset(('0.2.0', '0.2.1', '0.2.2'))
+# The C1 releases, which all write the same format-1 store record. A later C1 release joins them in the
+# change that sets its version (BUG-004).
+SUPPORTED_C1 = frozenset(('0.2.0', '0.2.1', '0.2.2', '0.2.3', '0.2.4', '0.2.5'))
 # The running release; tests replace this name.
 release = activation.release
 # One operation deadline that answers within a ten-minute host command limit.

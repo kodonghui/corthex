@@ -16,7 +16,7 @@ from _common import ROOT
 import test_memory_migration_inventory as fixtures
 
 sys.path.insert(0, str(ROOT/'plugins/corthex-memory/skills/corthex-memory/scripts'))
-from memory_lib import commands, format2, migration_command, migration_driver, migration_headers, store
+from memory_lib import activation, commands, format2, migration_command, migration_driver, migration_headers, store
 
 FORMAT2 = dict(format=2, device=fixtures.HEADER['device'], made=fixtures.AT, release='0.3.0')
 
@@ -166,6 +166,29 @@ class MigrateCommandTest(unittest.TestCase):
         self.assertEqual(self.command(preview["confirm"])["data"]["phase"], "migrated")
         for path in (header, backup):
             self.assertEqual(format2.parse_store(path.read_bytes()), FORMAT2)
+
+    def test_tc439_c1_releases_after_0_2_2_are_migratable(self):
+        # BUG-004: releases 0.2.3 and later write 0.2.2's format-1 store record, so a fresh migration takes
+        # their stores, and the C1 release of this package is one that it takes. A C1 release outside the
+        # list is still refused, also beside one that it takes, and the refusal changes nothing.
+        header = self.root/"store.json"
+        backup = self.root/"store.json.bak"
+        header.write_bytes(fixtures.data(dict(fixtures.HEADER, release="0.2.4")))
+        backup.write_bytes(fixtures.data(dict(fixtures.HEADER, release="0.2.99")))
+        before = self.fixture.tree()
+        blocked = self.command()
+        self.assertEqual((blocked["outcome"], blocked["code"], blocked["data"]),
+                         ("refused", "migration-blocked", dict(reason="unsupported-release")))
+        self.assertEqual(self.fixture.tree(), before)
+        backup.write_bytes(fixtures.data(dict(fixtures.HEADER, release="0.2.3")))
+        preview = self.command()
+        self.assertEqual(preview["data"]["phase"], "fresh")
+        self.assertEqual(self.command(preview["confirm"])["data"]["phase"], "migrated")
+        for path in (header, backup):
+            self.assertEqual(format2.parse_store(path.read_bytes()), FORMAT2)
+        manifest = json.loads((ROOT/"plugins/corthex-memory/.claude-plugin/plugin.json").read_text(encoding="utf-8"))
+        if not activation.c2(manifest["version"]):
+            self.assertIn(manifest["version"], migration_command.SUPPORTED_C1)
 
     def test_tc390_a_header_changed_after_the_yes_is_not_migrated(self):
         header = self.root/'store.json'
