@@ -278,7 +278,7 @@ class ModelUsageTest(unittest.TestCase):
         from memory_lib import model_prompts
         self.assertLessEqual(set(model_prompts.PROMPTS), model_usage._INSTRUCTIONS)
         row = self.attempt().line()
-        for name in ('curate-1', 'curate-2', 'curate-3', 'merge-1', 'merge-2', 'state-1', 'state-2'):
+        for name in ('curate-1', 'curate-2', 'curate-3', 'merge-1', 'merge-2', 'state-1', 'state-2', 'state-3'):
             with self.subTest(name=name):
                 parsed = model_usage.parse(json.dumps(dict(row, instructions=name)).encode())
                 self.assertEqual(parsed['instructions'], name)

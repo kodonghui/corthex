@@ -46,7 +46,7 @@ End each sticky the AI makes with a confidence label: `[sure]` when the user's w
 
 ## Starting from an existing document
 
-When the stage already has a domain document, written without a board, still begin Step 0 with the user's words, and compare the document with them before you use it. Where the document serves that purpose, use it as the AI's draft: in each step, draw what the document says in that step's frame, and stop where the chosen way of working says. Where it describes what is already built rather than what the user wants, mark the difference as a hotspot. In a workshop, people still go first, and the AI uses the document for its checks and questions. Put each context's CTX ID in its name on the board, such as "CTX-001 Ordering", so the board and the document keep the same IDs. What changes on the board updates the document under its existing IDs; an item that goes away is marked as removed, never renumbered. At each checkpoint, list what the board leaves out of the document and why, such as reads and sign-ins that are not events, so the user sees everything that was dropped.
+When the stage already has a domain document, written without a board, still begin Step 0 with the user's words, and compare the document with them before you use it. Where the document serves that purpose, use it as the AI's draft: in each step, draw what the document says in that step's frame, and stop where the chosen way of working says. Where it describes what is already built rather than what the user wants, mark the difference as a hotspot. In a workshop, people still go first, and the AI uses the document for its checks and questions. Put each context's CTX ID in its name on the board, such as "CTX-001 Ordering", so the board and the document keep the same IDs. What changes on the board updates the document under its existing IDs; an item that goes away is marked as removed, never renumbered. At each checkpoint, list what the board leaves out of the document and why, such as reads and sign-ins that are not events. Keep omissions of approved items in the earlier-approval list at the start of the note. Keep other omissions on the board and in the document and link the relevant frames in the note.
 
 ## Adding to an existing product
 
@@ -58,7 +58,9 @@ If the user asks whether you and they mean the same thing, or the board no longe
 
 ## Checkpoints
 
-At each checkpoint, stop and send a short note with only these three bundles, linking the frames concerned. Keep the rest on the board and in the document:
+At each checkpoint, stop and start the note with the earlier-approval list: approved items the work removes, defers, changes in meaning or leaves out. Say when there are none. For each item give its exact ID, approved text and the reason for the change. Ask about each unanswered item as a question of its own, numbered A1, A2 and so on. Keep those numbers separate from the questions in bundle 2. A pass or permission to continue answers none of these questions. Each item stays as approved until its owner explicitly answers for it. On NEXUS, show the note and ask the item questions before sending the checkpoint request on its own, in the required short form.
+
+After the list, use these three bundles and link the frames concerned. Keep the rest on the board and in the document:
 
 1. Items the AI marked as guesses.
 2. Two or three questions about what the AI is least sure of, each with two choices, a number and a recommended answer. The user can answer by number, such as "1 to 3 as recommended" or "1 and 3 as recommended, 2: B"; a question that the answer does not name stays open. These answers settle board items under this checkpoint procedure; if a question would establish or redefine the product's intended purpose, users or goals, apply the starting conversation reference's Facts and decisions rule before counting an intent decision.
@@ -88,7 +90,7 @@ In the step-by-step draft, at a non-checkpoint stop send only a short step note,
 - IDs are unique in the whole project, across all parts of the product. Before numbering, search the project's documents for the IDs already used, such as with `grep -rhoE "(CTX|TERM)-[0-9]+" docs/`, and continue after the highest.
 - With `truth: source`, the document holds once the last checkpoint is passed. Make a later change in the document first, then on the board, and say what changed in a comment on the board.
 - A project that keeps working on the board sets `truth: human`. Then refresh the document from the board, and do not edit the document directly.
-- When the board and the document differ, list the differences and ask before changing either side.
+- In domain, follow the documented board sync direction and preserve human edits in the project records before refreshing. If both sides changed since the last sync or the direction is unset, list the differences and ask before changing either side. Before refreshing, tell the user which human edits you found on the side being refreshed. Keep dated copies in the project records and link them in the step log. Keep human-authored board content in its original frame and draw the refreshed view in a new frame if needed. Use the checkpoint procedure for edits that change an approval.
 
 Reconcile the brief's term candidates against the final glossary; list any differences and their reasons for requirements. Aggregate rules and unresolved hotspots are candidates for stage `requirements`'s policy definition (POL). An event storming policy that triggers a command after an event is not itself a POL row; carry it into the definition only when it expresses a business rule that needs approval.
 

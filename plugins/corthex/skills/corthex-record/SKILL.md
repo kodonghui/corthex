@@ -4,14 +4,14 @@ description: CORTHEX records at any stage. Use when turning meeting notes, a rec
 license: Apache-2.0
 metadata:
   author: kodonghui
-  version: "0.36.0"
+  version: "0.37.0"
 ---
 
 # Records
 
 After release, compare the product brief's measured outcome metrics with their targets in a progress record or retrospective; they are not release-gate verdicts.
 
-Records let a later session, or another person, pick up the work without asking again. Write them where the project says (`records` in `.corthex/project.json`), or else where the profile says (`records` in `~/.corthex/profile.json`). If neither says, ask once and suggest a `docs/records/` folder in the repository.
+Records let a later session, or another person, pick up the work without asking again. Write them where the project says (`records` in `.corthex/project.json`), or else where the profile says (`records` in `~/.corthex/profile.json`). If neither says, ask once and suggest a `docs/records/` folder in the repository. When choosing a decision log, use [its location rules](references/decisions.md) to preserve any existing log.
 
 | Record | Use | Format |
 | --- | --- | --- |
@@ -52,7 +52,7 @@ Create a record page only as a row of one of these databases. A table inside an 
 
 Write readable names in narrative and in human-facing title and summary fields. If the title is the ID property, keep its exact ID there and use readable names in the body or what-changed field. Use titled Markdown links in the body and in text properties where the writer converts them to clickable links. When writing through the Notion API, use linked rich text (`text.link.url`) in text properties. If the writer only stores the Markdown as literal text, write the source title in the text property and link it in the row body. If the project schema has an evidence URL field, put the URL there. Keep the repository path in the source field. Keep IDs in the related IDs field and in any dedicated trace fields. Use the existing schema.
 
-Read the schema before writing. Find and reuse the existing row by its trace fields or source, even if its title follows an older format; mark rows replaced or removed instead of deleting them. The project's `records.location`, or the profile's `records.hub`, points to the records database.
+Read the schema before writing. Find and reuse the existing row by its trace fields or source, even if its title follows an older format; mark rows replaced or removed instead of deleting them. The project's `records.location`, or the profile's `records.hub`, points to the records database. Apply the [decision log location rules](references/decisions.md) before using the profile fallback for decisions.
 
 ## Finding past decisions
 
@@ -60,4 +60,4 @@ Search the decision log by DEC ID, by the IDs a decision touches (such as `REQ-0
 
 ## Work in NEXUS
 
-On a project on the user's NEXUS server, NEXUS is where the user reads every stage, talks about its items and passes its checkpoints: follow [references/nexus-work.md](references/nexus-work.md). When the profile names a NEXUS server and neither the project's settings nor the push list say whether the project is on it, ask once to put it there. At a session's start ask the hub whether the session can send, and say once, in one line, what is missing for a project that is expected on a NEXUS server. Read the to-do at the start, once a day where a unit of stage work starts or ends, and afresh before each checkpoint request or merge and each turn while a request waits; keep explicit user work first, and use claims and verified PR/checkpoint outcomes. Merge a stage's draft of documents and push it before its checkpoint request, and give the stage's NEXUS address whenever you show its work. Continue local work when the hub or token is unavailable. For a project that is expected on a NEXUS server, its rules for a checkpoint request, for telling the user where the work stands and for a browser walk of NEXUS pages hold in every session, also in one without the hub.
+On a project on the user's NEXUS server, NEXUS is where the user reads every stage, talks about its items and passes its checkpoints: follow [references/nexus-work.md](references/nexus-work.md). With a configured NEXUS server and unknown project status, ask once to put it there. At a session's start ask the hub whether the session can send, and say once, in one line, what is missing for a project that is expected on a NEXUS server. Read the to-do at startup, once daily where work starts or ends, and afresh before each checkpoint request or merge and each turn while a request waits. Prioritize explicit user work. Use claims and verify PR and checkpoint outcomes. Merge a stage's draft of documents and push it before its checkpoint request, and give the stage's NEXUS address whenever you show its work. Continue local work when the hub or token is unavailable. The NEXUS workflow's four local rules hold in every session, also in one without the hub.

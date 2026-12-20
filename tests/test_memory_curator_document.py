@@ -153,7 +153,7 @@ class CuratorDocumentTest(unittest.TestCase):
         known = candidate(first, second)
         document = curator_document.shorten(lines=lines, items=[first, second, third], form='part',
                                             candidates=[known], omitted=3)
-        _, root = checked(document, 'state-2')
+        _, root = checked(document, 'state-3')
         self.assertEqual([child.tag for child in root], ['state', 'items', 'conflicts'])
         self.assertEqual([(v.get('part'), v.text) for v in root.find('state')],
                          [('goal', 'Earlier goal'), ('decisions', 'Decided <here>'), ('next', 'Next & then')])
@@ -448,7 +448,7 @@ class RequestInputsTest(unittest.TestCase):
                   self.send(curator_document.merge(group='decision', items=[first, second],
                                                    candidates=layer.candidates), 'merge-2')[2],
                   self.send(curator_document.shorten(lines=layer.lines, items=layer.current, form='short',
-                                                     candidates=layer.candidates), 'state-2')[2]]
+                                                     candidates=layer.candidates), 'state-3')[2]]
         sent = json.dumps(bodies, ensure_ascii=False)
         for name, mark in sorted(marks.items()) + [('epoch', epoch), ('applies', '7654321'),
                                                     ('generation', '8765432'), ('revision', '9876543'),

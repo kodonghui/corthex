@@ -6,7 +6,7 @@ REVIEWED_INTERNAL = {
             'from pathlib import Path\n'
             'from types import SimpleNamespace\n'
             '\n'
-            'VERSION = "0.12.0"\n'
+            'VERSION = "0.12.1"\n'
             'SCHEMA = "corthex-hub/0.4"\n'
             'LEGACY_SCHEMA = "corthex-hub/0.2"\n'
             'PAGE_SCHEMA = "corthex-hub-page/0.3"\n',
@@ -1242,7 +1242,7 @@ REVIEWED_INTERNAL = {
             '\n'
             '\n'
             'class Client:\n'
-            '    def __init__(self, base, env, version="0.12.0", timeout=30, publisher=None):\n'
+            '    def __init__(self, base, env, version="0.12.1", timeout=30, publisher=None):\n'
             '        parsed = urllib.parse.urlsplit(base)\n'
             '        local = parsed.hostname in ("localhost", "127.0.0.1", "::1")\n'
             '        if (parsed.scheme not in ("https", "http") or not parsed.hostname or\n',

@@ -26,7 +26,7 @@
         "keeps": {"description": "The ID of the request's line that this line keeps or rewords, or empty for a new line.", "type": "string", "pattern": "^(s_[0-9a-hjkmnp-tv-z]{12})?$"},
         "text": {"description": "One sentence.", "type": "string"},
         "cites": {"description": "The items and entries the line rests on.", "type": "array", "items": {"type": "string", "pattern": "^[ei]_[0-9a-hjkmnp-tv-z]{12}$"}},
-        "changes": {"description": "The numbers of this answer's changes that the line rests on, counted from 1.", "type": "array", "items": {"type": "integer"}}
+        "changes": {"description": "Always an empty array in this answer.", "type": "array", "items": {"type": "integer"}}
       },
       "required": ["keeps", "text", "cites", "changes"],
       "additionalProperties": false

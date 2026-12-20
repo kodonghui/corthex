@@ -1,10 +1,10 @@
 # Screen inputs and coverage
 
-Read before drawing stage `mockup`. Carry evidence to stage `development`; a mockup cannot replace the product contract.
+Read before `mockup`. Carry coverage evidence into `development` and use the product contract.
 
 ## Read before building
 
-Resolve configured sources, part, repository aliases and custom trace prefixes from `.corthex/project.json` for the current feature. Follow truth and checkpoint rules. Read actual approved items, schemas and examples, not titles, IDs, prior UI or summaries. Read shared feature-cycle sources whole; skip unrelated features.
+Read `.corthex/project.json` for the feature's sources, part, repository aliases and ID prefixes. Follow truth and checkpoint rules. Read approved items, schemas and examples directly. Read shared feature-cycle sources whole and skip unrelated features.
 
 | Source | Reconcile in the screen |
 | --- | --- |
@@ -19,13 +19,13 @@ Resolve configured sources, part, repository aliases and custom trace prefixes f
 | `api` · API | Exact request/response schema paths, examples, constraints, permissions and error codes |
 | `integration` | Completed screen specification, approved baseline and frozen contract pack |
 
-Record location, IDs, commit or dated export, and passed checkpoint per source. Explain skips and inapplicability. Name inaccessible, stale, contradictory or unapproved inputs as gaps; ask before proceeding without them, without treating permission as approval. Correct discrepancies in the owning source through the change procedure before approving them.
+Record location, IDs, commit or dated export, and passed checkpoint per source. Explain skips and inapplicability. For missing or inaccessible sources, follow the stage's Inputs step. Ask before using stale or conflicting sources. For unapproved sources, ask before use outside marked stage overlaps. Permission to continue grants no approval. Correct discrepancies in the owning source through the change procedure before approving them.
 
 ## Establish the expected set first
 
 Use one row per applicable field, action, transition, operation response/example, screen state or route, deriving it from the sources before looking at a candidate. Include the source item's exact property path or condition, not just its ID. Put the expected result in words. Generate fixtures from the API schemas and approved examples: ordinary, longest, boundary, null/empty and representative row counts, with the data relationships intact. Only expose approved client fields; do not copy live records, secrets or personal data. Reuse identical fixtures and expectations across candidates. Input/coverage records mention IDs, not define them.
 
-Example record (shortened, not a complete expected set):
+Example coverage rows
 
 | Source and revision | Item and expected result | Candidate scene / evidence | Result |
 | --- | --- | --- | --- |

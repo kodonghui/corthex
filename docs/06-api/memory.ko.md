@@ -794,7 +794,7 @@ PR #140은 격리한 단일 전송 시도와 제한 있는 SSE 판독기를 제�
     "effort": "xhigh",
     "format": {"type": "json_schema", "schema": {"type": "object", "...": "one of the three answer schemas"}}
   },
-  "system": "<the fixed instructions: curate-3, merge-2 or state-2>",
+  "system": "<the fixed instructions: curate-3, merge-2 or state-3>",
   "messages": [{"role": "user", "content": "<the request document>"}]
 }
 ```
@@ -841,13 +841,13 @@ PR #140은 격리한 단일 전송 시도와 제한 있는 SSE 판독기를 제�
 
 - `<items form>`: `full`은 항목마다 제목과 글, `short`는 제목만, `part`는 제목만이며 목록의 일부만입니다. 일부는 SPEC-015가 정한 순서로 고릅니다: 현재 상태가 인용하는 항목, 고정한 항목, 열린 후보와 양쪽 항목의 온전한 묶음, 그다음 묶음의 턴에 대해 낱말로 순위가 가장 높은 항목. 어느 꼴이든 `<item>`에는 항목 목록처럼(TBL-015) ID, 종류, 결정 인용의 화자와 날짜가 붙고, 현재 항목만 갑니다.
 - `<session>`에는 원문 기록에 세션 경계가 있으면 그것으로 `started`와 `ended`가 붙습니다. `started`는 파일의 첫 시작 경계, `ended`는 파일의 마지막 줄인 끝 경계에서 옵니다. 조각으로 나눠 보낸 턴은 `<turn seq="42" part="2" parts="3">`이며, 조각마다 같은 현재 상태와 항목 목록이 함께 갑니다(SPEC-015).
-- 합치기 요청은 `<request kind="merge" instructions="merge-2" group="<kind>">`이며, `<items>`에는 한 무리의 항목이 있고, 항목마다 제목, 글, 그리고 `<quote n="1" speaker="user" said="…">words</quote>` 꼴의 인용이 있습니다. 현재 상태 줄이기 요청은 `<request kind="state" instructions="state-2">`이며, `<state>`와 `<items form>`으로 된 항목 목록이 있습니다.
+- 합치기 요청은 `<request kind="merge" instructions="merge-2" group="<kind>">`이며, `<items>`에는 한 무리의 항목이 있고, 항목마다 제목, 글, 그리고 `<quote n="1" speaker="user" said="…">words</quote>` 꼴의 인용이 있습니다. 현재 상태 줄이기 요청은 `<request kind="state" instructions="state-3">`이며, `<state>`와 `<items form>`으로 된 항목 목록이 있습니다.
 
 상태는 TBL-013 유효성 보기입니다. 부분 목록은 상태의 근거·고정 다음 열린 후보를 두 항목과 한 묶음으로 고른 뒤 단어 검색 순으로 채웁니다. 후보는 at·ID순을 conflict_after 뒤부터 순환하고, 각 묶음 뒤 마지막 선택을 기록합니다. <conflicts omitted="N">은 요청 예산 때문에 뺀 열린 후보 수입니다. 후보·양끝 항목은 함께 들어가거나 함께 빠지며, 뺀 후보도 열린 상태와 전체 수를 유지합니다. 40,000 항목 예산·100,000 입력·60,000 턴 자리는 그대로입니다. 모든 요청에 `<conflicts>`가 있으며, 가는 후보가 없으면 비어 있습니다.
 
 #### 지시문
 
-고정된 글 셋은 코드에서 버전을 붙여 두고, 사용량 줄마다 이름을 적습니다(`instructions`): `curate-3`, `merge-2`, `state-2`. TASK-111이 아래의 `curate-2`와 `state-1`에 그 뒤의 더한 것을 붙여 만들었습니다. TASK-111 전에 쓴 사용량 줄은 `curate-2`와 `state-1`을 적으며, 사용량 기록은 `curate-1`과 `merge-1`처럼 그 이름도 받습니다. 그 문구는 코드이며 시험 운영이 다듬을 수 있지만, 다음 규칙은 반드시 말해야 하고, 12단계의 질문이 이것을 시험합니다.
+코드는 사용량 줄마다 지시문 버전을 적습니다(`instructions`). 현재 버전은 `curate-3`, `merge-2`, `state-3`입니다. TASK-111은 아래의 규칙을 `curate-2`와 `state-1`에 추가해 `curate-3`과 `state-2`를 만들었습니다. `state-3`은 `state-2` 지시문을 유지하고 응답 스키마의 설명을 명확히 합니다. TASK-111 전에 쓴 사용량 줄은 `curate-2`와 `state-1`을 적으며, 사용량 기록은 `curate-1`과 `merge-1`처럼 그 이름도 받습니다. 그 문구는 코드이며 시험 운영이 다듬을 수 있지만, 다음 규칙은 반드시 말해야 하고, 12단계의 질문이 이것을 시험합니다.
 
 `curate-2`:
 
@@ -912,7 +912,7 @@ PR #140은 격리한 단일 전송 시도와 제한 있는 SSE 판독기를 제�
 
 #### 현재 상태 답 (API-008)
 
-마지막 요청은 state-1에서처럼 state-2에서도 [memory-state.schema.json](memory-state.schema.json)의 다섯 부분과 keeps가 있는 line으로 상태 전체를 다시 씁니다. 이 스키마는 그대로 두며 line의 text·cites·changes만 curate의 line-add와 같은 정의인지 검사합니다. 줄은 요청 항목이나 상태가 이미 인용하는 원문을 근거로 들고, 이 요청에는 항목 변경이 없어 changes는 근거가 아닙니다.
+마지막 요청은 state-1에서처럼 state-2에서도 [memory-state.schema.json](memory-state.schema.json)의 다섯 부분과 keeps가 있는 line으로 상태 전체를 다시 씁니다. state-3은 같은 필드를 유지하고 각 줄의 `changes`가 항상 빈 배열임을 명시합니다. 시험에서는 line의 text·cites·changes가 설명을 제외하고 curate의 line-add와 같은지 확인합니다. 줄은 요청 항목이나 상태가 이미 인용하는 원문을 근거로 듭니다.
 
 - 답은 임대 아래에서 한꺼번에 검사하고 적용합니다(TASK-090). 기준은 요청에 실린 줄과 그 목록의 항목입니다. `keeps`에 요청의 줄을 적은 줄은 그 줄의 ID를 지키고, 글과 인용이 그대로면 시각도 지킵니다. `keeps`가 빈 줄은 코드가 만든 ID로 더합니다. 줄은 요청 목록의 항목이나 요청의 상태가 이미 인용한 기록 줄을 적어도 하나 인용합니다. 버린 줄은 처음 걸린 검사 하나로만 셉니다: `not-in-request`(요청의 줄이 아닌 `keeps`), `duplicate`(두 번 이상 적힌 줄을 지키는 모든 줄), `shape`(비었거나 줄바꿈이 든 글), `cites`(인용이 없거나 그 밖의 인용, 또는 `changes`가 있음), `decision`(현재의 결정 항목 없이 지금 유효한 결정 아래에 둔 줄). 버린 줄이 지키려던 줄은 그대로 남으므로, 나쁜 줄 하나가 있던 줄을 잃게 하지 않습니다. 통합 진행 기록이 이 수를 남깁니다.
 - 답이 빠뜨린 요청의 줄은 지우고, 글이나 인용이 바뀐 지킨 줄은 바꾸며, 둘 다 이유는 `consolidation`입니다. 자리만 옮긴 줄은 이유가 `position`인 `changed`를 남깁니다. 다섯 부분이 모두 비면 상태를 그대로 둡니다. 개인정보나 지우기로 숨은 줄은 제 주인을 위해 그대로 두고, 현재의 결정 항목이 없는 결정 줄은 `stale`로 지우며, 정리 답처럼 그대로인 줄을 먼저, 그다음 바꾼 줄, 마지막으로 더한 줄을 잘라 냅니다. 여기서 잘라 내도 통합이 다시 예정되지는 않습니다. 모든 예전 판은 한 번의 상태 다시 쓰기 전에 TBL-119에 덧붙이며, 그 덧붙이기가 실패하면 상태는 그대로 두고 통합은 실패합니다.

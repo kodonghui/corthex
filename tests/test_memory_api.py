@@ -263,8 +263,12 @@ class ModelSchemaTest(unittest.TestCase):
         curate = load_json(API / "memory-curate.schema.json")["$defs"]
         state = load_json(API / "memory-state.schema.json")["$defs"]
         self.assertEqual(set(state), {"state", "line"})
-        for key in ("text", "cites", "changes"):
+        for key in ("text", "cites"):
             self.assertEqual(state["line"]["properties"][key], curate["line-add"]["properties"][key], key)
+        changes = dict(state["line"]["properties"]["changes"])
+        self.assertEqual(changes.pop("description"), "Always an empty array in this answer.")
+        curate_changes = curate["line-add"]["properties"]["changes"]
+        self.assertEqual(changes, {key: value for key, value in curate_changes.items() if key != "description"})
         self.assertEqual(set(state["state"]["properties"]), {"goal", "decisions", "progress", "blockers", "next"})
         self.assertIn("keeps", state["line"]["required"])
 

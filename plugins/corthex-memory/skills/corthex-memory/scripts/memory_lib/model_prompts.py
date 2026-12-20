@@ -4,10 +4,11 @@ CURATE, MERGE and STATE name the versions that the code sends, which each
 request document and usage line name (TBL-003). `curate-3` is `curate-2` with
 rule 12 and `state-2` is `state-1` with its last sentence, which keep dead
 ends and the done condition in the current state (REQ-228, TASK-111); usage
-lines written before them still name the earlier versions.
+lines written before them still name the earlier versions. State-3 keeps
+the state-2 text and clarifies the response schema's changes field.
 """
 
-CURATE, MERGE, STATE = 'curate-3', 'merge-2', 'state-2'
+CURATE, MERGE, STATE = 'curate-3', 'merge-2', 'state-3'
 
 PROMPTS = {
     CURATE: (

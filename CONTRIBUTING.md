@@ -38,7 +38,7 @@ To keep the Codex quota for implementation, pull requests are reviewed this way:
 
 Merge only with a merge commit, after:
 
-- The checks pass, with `all-checks` on the head. A draft pull request's CI runs only the Linux jobs and reports `linux-checks`, so mark the pull request ready for review, which runs every system, before merging. If Actions fails before starting a runner, record the agreed replacement checks and their results in the PR, including each OS, tool versions, pass/fail counts and skips.
+- The checks pass, with `all-checks` on the head. A draft pull request's CI runs only the Linux jobs and reports `linux-checks`, so mark the pull request ready for review, which runs every system, before merging. For this repository's `ci_checks_run` event, the draft's `linux-checks` has `scope: partial` and the required `all-checks` has `scope: full`. If Actions fails before starting a runner, record the agreed replacement checks and their results in the PR, including each OS, tool versions, pass/fail counts and skips.
 - The Claude review has completed at the latest head, and so has `/security-review` when the change touches security. Its PR comment is posted, and every finding has an outcome.
 - The Codex review requested just before merging has completed with no unresolved findings, or the PR notes that it failed. Review conversations are resolved.
 - If `main` has moved, the combined tree has been checked again on the required systems, and the merge commit's tree ID matches the checked tree.

@@ -22,7 +22,7 @@ DOCUMENT = '<request kind="curate" instructions="curate-3"><turns><entry id="e_s
 # One minimal document for each curator instruction set.
 DOCUMENTS = {'curate-3': DOCUMENT,
              'merge-2': '<request kind="merge" instructions="merge-2"><items><item id="i_sample" kind="decision">Keep the choice.</item></items></request>',
-             'state-2': '<request kind="state" instructions="state-2"><state><line id="l_sample">Keep the choice.</line></state></request>'}
+             'state-3': '<request kind="state" instructions="state-3"><state><line id="l_sample">Keep the choice.</line></state></request>'}
 RELEASE = json.loads((ROOT/'plugins/corthex-memory/.codex-plugin/plugin.json').read_text(encoding='utf-8'))['version']
 
 
