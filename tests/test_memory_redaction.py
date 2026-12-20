@@ -156,7 +156,7 @@ class MemoryRedactionTest(StoreCase):
 
     def test_tc028_four_small_calls_and_one_large_stay_within_growth_limit(self):
         worker = Path(__file__).with_name("bench_memory_redaction.py")
-        # About 24 seconds on Linux for 40 inputs, each calibrated to the same time; macOS Intel runners took 1.7
+        # About 26 seconds on Linux for 42 inputs, each calibrated to the same time; macOS Intel runners took 1.7
         # times as long, so the bound leaves room for them twice over.
         run = subprocess.run([sys.executable, str(worker), "--growth", "--samples", "5"],
                              capture_output=True, text=True, timeout=90)
@@ -179,7 +179,7 @@ class MemoryRedactionTest(StoreCase):
                           "korean-token-digits", "korean-quote-phrase", "resident-bad-date", "resident-label-short", "phone-near-miss",
                           "card-luhn-fail", "card-security-code", "account-long-digits", "format-overlaps",
                           "format-same-overlaps", "format-contained", "bearer-format", "jwt-after-keys",
-                          "header-in-credentials", "names-in-tokens"})
+                          "header-in-credentials", "names-in-tokens", "names-in-values", "numbers-in-tokens"})
         for row in data["rows"]:
             self.assertEqual(row["samples"],5)
             self.assertEqual(row["large_bytes"], row["small_bytes"] * 4)
@@ -931,6 +931,72 @@ class KoreanAndPersonalRedactionTest(StoreCase):
         for text, environment, expected in cases:
             with self.subTest(expected=expected, values=len(environment)):
                 self.assertTrue(self.both("curl -H x " + text + " y", environment) == "curl -H x " + expected + " y")
+
+    def test_tc441_such_an_assignment_loses_its_value_among_other_names_marks_and_values(self):
+        # BUG-005: around other assignments, marks and values, the value of an assignment whose name a token took
+        # still stayed, or one that the patterns hid when they ran one by one did. Every value here is made up
+        # while the test runs.
+        secret, value, rest = random_text(9, string.ascii_letters), random_text(16), random_text(6)
+        first, second = random_text(3), random_text(3)
+        jwt = "eyJ" + random_text(10) + ".eyJ" + random_text(10) + "." + random_text(10)
+        cases = [
+            # A value of a private span and an environment value, whose marks hold letters.
+            ("Bearer " + random_text(16) + "token = <private>" + random_text(8) + "</private>://" + value,
+             {"DEPLOY_TOKEN": value}, "Bearer [redacted:bearer-token] = [redacted:assigned-secret]"),
+            # A name inside an earlier assignment's value begins none, and a name that a key takes after it does.
+            ("password" + first + "  :.password" + second + "  :sk-" + random_text(24) + 'passwd = "' + secret + '"',
+             {}, "password" + first + "  :[redacted:assigned-secret]  :[redacted:openai-key] = [redacted:assigned-secret]"),
+            # An assignment whose value other tokens cover has nothing more to hide, and the next still counts.
+            (jwt + "_secret" + first + "  :sk-" + random_text(24) + 'password = "' + secret + '"', {},
+             "[redacted:jwt]  :[redacted:openai-key] = [redacted:assigned-secret]"),
+            # A name in the value of one whose name a token took: what the patterns hide in either order goes.
+            ("Bearer " + random_text(16) + "password=token" + first[0] + ':"' + secret + '"', {},
+             "Bearer [redacted:bearer-token][redacted:assigned-secret][redacted:assigned-secret]"),
+            ("ATATT3" + random_text(186) + 'secretX=password="' + secret + '"', {},
+             "[redacted:atlassian-token][redacted:assigned-secret]"),
+            ("Bearer " + random_text(16) + 'api_key=x_secret="' + value + '"' + rest, {},
+             "Bearer [redacted:bearer-token][redacted:assigned-secret]"),
+            ("sk-" + random_text(24) + "passwd:" + random_text(8) + "passwd  :" + random_text(4) + 'secret"=Token:"' +
+             secret + '"', {}, '[redacted:openai-key]:[redacted:assigned-secret]  :[redacted:assigned-secret]"='
+             "[redacted:assigned-secret][redacted:assigned-secret]"),
+            (jwt + "bearer\t" + random_text(10) + "_secret" + first + " = " + random_text(11) + "access_key = token" +
+             second + " = " + rest + value, {"DEPLOY_TOKEN": value}, "[redacted:jwt]\t[redacted:bearer-token] = "
+             "[redacted:assigned-secret] = [redacted:assigned-secret] = [redacted:assigned-secret]")]
+        for text, environment, expected in cases:
+            with self.subTest(expected=expected, values=len(environment)):
+                self.assertTrue(self.both("curl -H x " + text + " y", environment) == "curl -H x " + expected + " y")
+
+    def test_tc441_a_number_whose_first_digits_a_token_takes_still_goes(self):
+        # BUG-005: a token written right before a card, a phone or a resident number took its first digits, and
+        # the other digits stayed. Every number here is made up while the test runs.
+        token, card = random_text(16, string.ascii_letters), luhn("4" + random_text(14, string.digits))
+        groups = [card[place:place + 4] for place in range(0, 16, 4)]
+        wrong = groups[:3] + [groups[3][:3] + str((int(card[-1]) + 1) % 10)]
+        phone = "010 " + random_text(4, string.digits) + " " + random_text(4, string.digits)
+        resident = resident_numbers()[0]
+        cases = [("Bearer " + token + " ".join(groups), "Bearer [redacted:bearer-token][redacted:card-number]"),
+                 ("Bearer " + token + phone, "Bearer [redacted:bearer-token][redacted:phone-number]"),
+                 ("AKIA" + random_text(12, string.ascii_uppercase) + resident[:6] + "-" + resident[6:],
+                  "[redacted:aws-key][redacted:resident-number]"),
+                 # A key that ends in a digit right before the number, inside a longer token, as if its mark stood
+                 # there.
+                 ("ATATT3" + random_text(186) + "AIza" + random_text(34) + "7" + phone,
+                  "[redacted:atlassian-token][redacted:phone-number]"),
+                 # A token that takes the whole number stays one mark, and digits that make no card stay.
+                 ("Bearer " + token + card, "Bearer [redacted:bearer-token]"),
+                 ("Bearer " + token + " ".join(wrong), "Bearer [redacted:bearer-token] " + " ".join(wrong[1:]))]
+        for text, expected in cases:
+            with self.subTest(expected=expected):
+                self.assertTrue(self.both("curl -H x " + text + " y") == "curl -H x " + expected + " y")
+
+    def test_tc441_the_names_search_matches_an_assignment_s_name_and_value_by_its_pattern_s_parts(self):
+        parts = ((redaction.PASSWORD_NAME, redaction.VALUE), (redaction.TOKEN_NAME, redaction.SECRET_VALUE))
+        self.assertEqual(len(redaction.NAMED), len(parts))
+        for (rank, pattern), head, (name, value) in zip(redaction.NAMED, redaction.HEADS, parts):
+            self.assertIs(redaction.COMPILED[rank][1], pattern)
+            self.assertEqual(pattern.pattern, "(?i)(" + name + redaction.ASSIGNED + ")(?:" + value + ")")
+            self.assertEqual(head.pattern, "(?i)" + name + redaction.ASSIGNED)
+            self.assertEqual(redaction.VALUES[rank].pattern, "(?i)" + value)
 
     def test_tc442_a_value_that_holds_a_key_block_or_a_private_span_goes_whole(self):
         # BUG-006: steps 2 and 3 marked a private span or a key block before step 4 looked for an environment

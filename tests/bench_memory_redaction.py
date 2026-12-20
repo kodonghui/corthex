@@ -24,7 +24,7 @@ SLOW = ("pem-begin-name-repeat", "pem-end-name-repeat", "jwt-no-dots", "jwt-base
 WORD_INPUTS = ("token", "passwd", "secret", "apikey")
 # The hostile inputs of the joined search (BUG-003, BUG-005), timed at 512 KiB too.
 JOINED_INPUTS = ("format-overlaps", "format-same-overlaps", "format-contained", "bearer-format", "jwt-after-keys",
-                 "header-in-credentials", "names-in-tokens")
+                 "header-in-credentials", "names-in-tokens", "names-in-values", "numbers-in-tokens")
 # Inputs whose matches a check refuses, or cuts back to a card: each match runs Python code.
 KOREAN_INPUTS = ("korean-password-count", "korean-token-digits", "korean-quote-phrase", "resident-bad-date",
                  "card-luhn-fail", "card-security-code")
@@ -40,7 +40,7 @@ GROWTH = ("private-openers", "pem-begin-name-repeat", "jwt-no-dots",
     "resident-label-short",
     "phone-near-miss", "card-luhn-fail", "card-security-code", "account-long-digits", "format-overlaps",
     "format-same-overlaps", "format-contained", "bearer-format", "jwt-after-keys", "header-in-credentials",
-    "names-in-tokens")
+    "names-in-tokens", "names-in-values", "numbers-in-tokens")
 
 
 def made_up_card(body):
@@ -112,6 +112,12 @@ def slow_input(name, size):
         # Bearer tokens that each take the name of a `password=` right after them: the name is looked for
         # where the token's mark stands, and each value is found.
         "names-in-tokens": ("", "Bearer " + "a" * 16 + ".password=x "),
+        # Bearer tokens that each take the name of an assignment whose quoted value holds the next token and the
+        # name it takes: each name is looked for, and each value found.
+        "names-in-values": ("", 'password="Bearer ' + "a" * 16 + "token='Bearer " + "b" * 16 + 'password="'),
+        # Bearer tokens that each take a card number's first digits: each card is found.
+        "numbers-in-tokens": ("", "Bearer " + "a" * 16
+                              + " ".join(re.findall("....", made_up_card("4" + "1" * 14))) + " "),
     }[name]
     text = (prefix + seed * (size // len(seed) + 1)).encode("utf-8")[:size].decode("utf-8", "ignore")
     return text + "." * (size - len(text.encode("utf-8")))
