@@ -1322,7 +1322,7 @@ class DefaultHumanViewTest(unittest.TestCase):
 class PresentationDocumentTest(unittest.TestCase):
     def test_overview_and_section_detail_precede_assets_and_renders(self):
         present = read_text(SKILLS / "corthex-present" / "references" / "presentation.md")
-        uxui = read_text(SKILLS / "corthex-uxui" / "SKILL.md")
+        uxui = section(read_text(SKILLS / "corthex-uxui" / "references/project-rules.md"), "## 2. Presentation screens")
         video = read_text(SKILLS / "corthex-video" / "references" / "workflow.md")
         # Preserve the existing trace format and the separate, linked human-facing storyboard.
         self.assertIn("| ID | Message | On screen | Narration | Time |", present)
@@ -1366,7 +1366,7 @@ class PresentationDocumentTest(unittest.TestCase):
         self.assertIn("going back to step 5 and making that scene's audio again", audio)
         self.assertIn("agreement is recorded before them", section(present, "## Checks"))
         uxui = SKILLS / "corthex-uxui"
-        handoff = read_text(uxui / "SKILL.md")
+        handoff = section(read_text(uxui / "references/project-rules.md"), "## 2. Presentation screens")
         for phrase in ("not before the agreed scene review document", "one row per screen or beat",
                        "SCENE ID, final capture", "what changes on screen while the line plays",
                        "This skill does not make narration audio"):

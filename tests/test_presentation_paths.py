@@ -45,7 +45,9 @@ class PresentationPathsTest(unittest.TestCase):
             self.assertIn("repeat the rehearsal if it already happened", read_text(path))
         uxui = read_text(UXUI.parent / "SKILL.md")
         self.assertIn("approved interactive HTML deck screens", uxui)
-        self.assertIn("obtain its checkpoint approval before making assets or building or rendering the deck", uxui)
+        self.assertIn("references/project-rules.md#2-presentation-screens", uxui)
+        self.assertIn("obtain its checkpoint approval before making assets or building or rendering the deck",
+                      read_text(UXUI / "project-rules.md"))
         self.assertIn("Not for video or MP4 — use corthex-video", uxui)
         self.assertIn("`corthex-uxui` after script approval for deck screen craft and checks", text)
         self.assertIn("Hand the approved inputs to `corthex-video`", text)
