@@ -4,7 +4,7 @@ description: CORTHEX data and API contracts. Use when designing or changing the 
 license: Apache-2.0
 metadata:
   author: kodonghui
-  version: "0.38.0"
+  version: "0.38.1"
 ---
 
 # Data and API contracts
