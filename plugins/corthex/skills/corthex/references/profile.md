@@ -21,7 +21,6 @@ Claude Code and Codex read the same file. The file never holds secrets.
 | `nexus` | object | unset | Settings of the optional `corthex-nexus` plugin: `url`, the address of your own NEXUS server, and `push`, the projects that may be sent there. With a `url`, NEXUS is the default human view of the projects on it, and the entry skill asks once for each new project whether to put it there. Optional `auth_headers` selects `cf-access` or `nexus-agent`; `CORTHEX_NEXUS_AUTH_HEADERS` overrides it. The service token stays in environment variables |
 | `design_references` | array of objects | unset | Optional. The user's own design references, which `corthex-uxui` reads before any design work. Each entry is `{"title": "...", "ref": "...", "when": "always"}`; `when` is `always` or a few words on the kind of work it is for. See Design references below |
 | `device_hosts` | object | unset | Hosts for QA's on-demand device pool: optional `android` and `ios` values, each `local` for this machine, a configured SSH alias, or an object with exactly `ssh_alias` and `jump_alias` strings for a target alias configured on a jump host. No other keys. This setting tells the agent where to ask for devices, not permission to use another person's device, a production target or an occupied host |
-| `planning` | object | unset | Optional. `question_led`: `true` makes [question-led planning](starting-conversation.md#question-led-planning) the way of working in the planning stages; `reviewers`: the command-line agents that its perspective check asks; `timeout_seconds`: how long each may take, 300 by default. See Question-led planning below |
 
 Unknown fields are kept and ignored, so a newer version can add fields without breaking an older one.
 
@@ -44,27 +43,6 @@ For mobile QA, put the actual device hosts only in the private profile. For exam
 - Add one entry with `settings.py append design_references '{"title": "...", "ref": "...", "when": "always"}'`. To change or remove entries, show the user the new list, then set it whole with `settings.py set design_references '<the list as JSON>'`.
 
 Aside's agent may sign in to the sites a task needs, and sign up for the accounts it needs, through Aside Vault without asking first, as [computer-and-web.md](computer-and-web.md) says. Add `sign-ins` or `sign-ups` to `ask_before` to be asked first instead.
-
-### Question-led planning
-
-`planning` turns on [question-led planning](starting-conversation.md#question-led-planning) and lists the reviewers of its perspective check: command-line agents that the user installed and signed in to, run by [perspective-check.py](../scripts/perspective-check.py).
-
-```json
-"planning": {
-  "question_led": true,
-  "timeout_seconds": 300,
-  "reviewers": [
-    { "name": "Reviewer A", "command": ["agent-a", "--print", "--no-tools"] },
-    { "name": "Reviewer B", "command": ["agent-b", "run", "--read-only", "--last-message", "{output_file}", "-"] },
-    { "name": "Reviewer C", "command": ["agent-c", "--prompt={prompt}"] }
-  ]
-}
-```
-
-- `command` is the program and its arguments, run without a shell, in a new empty folder that holds only the summary. The program comes from a path given or from an absolute folder on PATH, never from the current folder. The prompt goes to standard input; an argument containing `{prompt}` takes it instead, for a program that reads no standard input, and other local users can then see it in the process list. The answer comes from standard output, or from the file that an argument containing `{output_file}` names.
-- Give each program the options that turn off its tools, hooks and saved sessions where it has them. The script reads no keys and passes the environment on: which account a call uses, and what it costs, follows the program's own sign-in.
-- Reviewers come from the profile, or from a file named with `--reviewers`; a project's settings cannot add one. Add or change a reviewer only on the user's word, after showing the change, since it decides where planning material goes. `--dry-run` checks them and runs nothing.
-- Set the field with `settings.py set planning '<the object as JSON>'`.
 
 ## Example
 
