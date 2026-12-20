@@ -282,14 +282,16 @@ def _replace(text, pattern, kind, spans, items=(), value=None):
     """Replace each match of a pattern, its group kept, and each card number (`_card_end`), and hide each item.
 
     `spans`, a list or None, gets each mark's (start, end, length). `items`,
-    [start, end, rank, again] in order of their starts, are what the pattern's
-    matches would hide where a joined match took the beginning of a name or a
-    number (`_once`): when the search reaches one, it is hidden as such a match
-    would be, and the search goes on from its end. Where `again` holds, an
-    assignment's value, `value`, is matched again there, since the marks before
-    its turn can have changed it, as one that takes a value's closing quote lets
-    the value run on; the item hides the longer of the two. A match without a
-    card, or that fails its check, stays. Marks that would overlap become one.
+    [start, end, rank] in order of their starts, are what the pattern's matches
+    would hide where a joined match took the beginning of a name or a number
+    (`_once`): when the search reaches one, it is hidden as such a match would
+    be, and the search goes on from its end. An assignment's value, `value`, is
+    matched again there, since the marks before its turn can have changed it, as
+    one that takes a value's closing quote lets the value run on; the item hides
+    the longer of the two. An assignment that starts where a match or an item
+    before it hid the text is passed over: that one took its name, as when the
+    name stayed, and the search would not find it. A match without a card, or
+    that fails its check, stays. Marks that would overlap become one.
     """
     mark, check = "[redacted:" + kind + "]", CHECKS.get(pattern)
     if not items and kind != "card-number":
@@ -308,11 +310,13 @@ def _replace(text, pattern, kind, spans, items=(), value=None):
         match = pattern.search(text, position)
         while index < len(items) and (match is None or items[index][0] <= match.start()):
             start, end = items[index][:2]
-            found = value.match(text, start) if value and items[index][3] else None
+            index += 1
+            if value and start < position:  # the one before took its name
+                continue
+            found = value.match(text, start) if value else None
             end = max(end, found.end()) if found else end
             hidden.append([start, end, 0, 0])
             position = max(position, end)
-            index += 1
         if match is None:
             break
         if match.start() < position:  # an item that the search reached first took its place
@@ -369,22 +373,22 @@ def _marks(text, items):
     in order, hidden at its pattern's turn (`_replace`), as [first, last, rank]: the span of `text` for each.
 
     A match of an earlier pattern that covers where an item starts took the
-    name or the first digits before it, so its pattern would not find it there;
-    the item, which moves to that match's mark's end, hides only what is left of
-    it after the mark, and its value is not matched again at a place where it
-    does not start.
+    name or the first digits before it, so its pattern would not find it there.
+    An assignment then hides nothing more, as when its name stayed and that match
+    took it; a number, which moves to that match's mark's end, hides what is left
+    of its digits after the mark.
     """
-    marks, items = [], [item[:3] + [True] for item in items]
+    marks = []
     for rank, (kind, pattern) in enumerate(COMPILED):
         if rank and kind not in JOINED:
             spans = []
             text = _replace(text, pattern, kind, spans, [item for item in items if item[2] == rank], VALUES.get(rank))
-            starts, items = [span[0] for span in spans], [item for item in items if item[2] > rank]
+            starts, later = [span[0] for span in spans], []
             for item in items:
                 index = bisect.bisect_left(starts, item[0]) - 1  # the last mark that starts before the item
-                if index >= 0 and item[0] < spans[index][1]:
-                    item[3] = False
-            marks, items = _origins(marks, spans, rank), _moved(items, spans)
+                if item[2] > rank and (item[2] not in VALUES or index < 0 or spans[index][1] <= item[0]):
+                    later.append(item)
+            marks, items = _origins(marks, spans, rank), _moved(later, spans)
     return [mark[2:] for mark in marks]
 
 
