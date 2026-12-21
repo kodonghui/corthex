@@ -21,14 +21,18 @@ Collections of real product screens. The captures belong to each site and to the
 
 | Site | What it collects | Open it for | Instruct like this |
 | --- | --- | --- | --- |
-| [navbar.gallery](https://navbar.gallery) | Navigation bars: sticky, dropdown, mega menu, sidebar, search | The frame of the whole screen; menu on top or at the side | "Take the navigation principles of these two captures, a sticky top bar and a side menu, for two candidates with five menu items. Draw our own layout; colours, fonts and logo are ours" |
-| [unsection.com](https://unsection.com) | Page sections: hero, testimonials, features, CTA, pricing, FAQ | The order of sections on a landing page or an about page | "Grayscale skeleton first, in this order: first screen, problem, features, how it works, FAQ, start button" |
+| [navbar.gallery](https://navbar.gallery) | Navigation bars: sticky, dropdown, mega menu, sidebar, search (534 on 2026-12-21: mega menu 153, dropdown 131, full screen 106, sticky 82, side bar 52; side bars are rare on websites, so take app shells elsewhere) | The frame of the whole screen; menu on top or at the side | "Take the navigation principles of these two captures, a sticky top bar and a side menu, for two candidates with five menu items. Draw our own layout; colours, fonts and logo are ours" |
+| [unsection.com](https://unsection.com) | Page sections: hero, testimonials, features, CTA, pricing, FAQ (6,102 on 2026-12-21; feature 2,377, hero 860, CTA 536, footer 436, testimonials 367) | The order of sections on a landing page or an about page | "Grayscale skeleton first, in this order: first screen, problem, features, how it works, FAQ, start button" |
 | [bentogrids.com](https://bentogrids.com) | Layouts of cells of different sizes | Summing up several features | "Six features as a bento grid, only the main one in a 2×2 cell, and one line on why bento" (a layout AI often picks, so give the reason) |
 | [60fps.design](https://60fps.design) | Short recordings of app and web motion: loading, done, empty, chat | Finding a motion by name before setting its time and curve | "The done check draws itself within 0.4 s, curve cubic-bezier(0.23, 1, 0.32, 1)" |
 | [cta.gallery](https://cta.gallery) | Buttons, forms and pop-ups that lead to an action | The main button, the screen that explains a permission before asking, empty-state prompts | "Before the notification permission prompt, a panel that explains why. One button, 'Turn on notifications'; 'Later' as a text button" |
 | [404s.design](https://404s.design) | 404 pages | The tone and pictures of error, empty and failure screens | "Instead of a big number, one line of help and one home button, like the minimal ones" (services that depend on trust avoid the playful ones) |
 | [jiro.build](https://jiro.build) | Design prompts for AI site builders: landing pages and sections | How a section prompt is put together | "Write our pricing section's prompt anew in the order name, purpose, elements, states" (take the structure, never the sentences) |
-| [footer.design](https://footer.design) | Website footers | The last area of a page; necessary notices and sources | "Footer: three small lines with the data sources, the notices and the team" |
+| [footer.design](https://footer.design) | Website footers, filtered by 11 styles (typographic, small type, illustrative, grid, flat, animated, cards, bright, dark, large type, bold) | The last area of a page; necessary notices and sources | "Footer: three small lines with the data sources, the notices and the team" |
+
+### Apps
+
+For phone and tablet apps: [Apple HIG](https://developer.apple.com/design/human-interface-guidelines/) and its [design tips](https://developer.apple.com/design/tips/), [Material 3 components](https://m3.material.io/components), [Ionic components](https://ionicframework.com/docs/components) and [daisyUI](https://daisyui.com/components/) for code names, [Mobbin](https://mobbin.com/) for real app screens (partly behind sign-in). Units are pt and dp, never px. Names: [ui-terms.md](ui-terms.md) section 8; navigation by width: StyleGallery [adaptive-navigation.md](../originals/stylegallery/platform-guides/adaptive-navigation.md); platform-wide principles: [hig-universal-principles.md](../originals/stylegallery/platform-guides/hig-universal-principles.md). A Korean consumer service: StyleGallery [korean-service.md](../originals/stylegallery/expression/directions/korean-service.md), starting values from 23 Korean services, as a candidate direction, never as the answer.
 
 ### Principles and copy
 
@@ -85,7 +89,7 @@ Naming only what to avoid moves the result to the next most common answer. Name 
 | Task | Order |
 | --- | --- |
 | Web app screens | Whole frame: navbar.gallery → empty and error states: 404s.design, cta.gallery → motion: 60fps.design → names: [ui-terms.md](ui-terms.md) → motion values: [motion-values.md](motion-values.md) → checks: [checklist.md](checklist.md) |
-| Widgets, dashboards and control boards | Personal references → [craft-principles.md](craft-principles.md), the dials in section 1 and the AI-tell list in section 6 included → the project's `DESIGN.md`, when it has one → parts and states: [components.md](components.md) → names: [ui-terms.md](ui-terms.md) → checks: [checklist.md](checklist.md) with the Look row |
+| Widgets, dashboards and control boards | Personal references → [craft-principles.md](craft-principles.md) and [ai-tells.md](ai-tells.md) → the project's `DESIGN.md`, when it has one → parts and states: [components.md](components.md) → names: [ui-terms.md](ui-terms.md) → checks: [checklist.md](checklist.md) with the Look row |
 | Landing or about page | Section order: unsection.com, jiro.build (structure only) → footer.design |
 | Approved interactive deck screens | Use the approved stage `presentation` content and visual direction; implement and check each screen and its keyboard and pointer states |
 | Comparing what one tool does | That tool only. Do not look at results made another way either |

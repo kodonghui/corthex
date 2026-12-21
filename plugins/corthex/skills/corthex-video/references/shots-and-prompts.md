@@ -69,6 +69,17 @@ Check the chosen model's audio mode; keep any generated sound only after review.
 | Anticipation / follow through / overlap | A preparatory move / lingering secondary movement / parts moving with slightly different timing |
 | Hard cut / match cut / dissolve | Direct change / align shape, motion or eyeline / soften continuity where meaningful |
 | Hold / slow motion / speed ramp | Keep the state for understanding / stretch uniformly / vary velocity. Record intentional holds |
+| Whip pan / snap zoom / punch-in | Very fast pan that smears the frame (about 11 frames at 30 fps) / zoom in a few frames (about 4 at 30 fps) / a cut to a tighter framing with no move. Hide a cut in the whip; see [transitions.md](transitions.md) |
+| Dolly zoom | Camera moves while the zoom compensates, so the subject keeps its size and the background stretches or squeezes; use once, for a realisation |
+| Parallax / 2.5D camera | Layers move at different speeds by depth (for example near 100%, middle 50%, far 20%); a still split into layers with a small camera move |
+| Motion blur | Blur along the direction of motion only; for film the shutter angle sets it (180° ≈ 1/48 s at 24 fps). In composed overlays, blur one axis only |
+| Mask reveal / iris | Content appears through a growing shape; an iris opens or closes as a circle, often from the point that caused it |
+| Zoom through | The camera rushes into an opening or object and comes out in the next scene; see [transitions.md](transitions.md) |
+| Moving hold | A hold that keeps a small motion so the frame does not die; never a breathing or floating loop on titles |
+| Stagger | Items start one after another (words 60–120 ms, list items 40–80 ms apart) |
+| Squash and stretch | Shape compresses on impact and stretches in speed while keeping its volume (width × height ≈ constant); on letters and logos 1–3% at most |
+| Count-up | A number rolls to its final value; the final value is exact, sourced and holds still |
+| Kinetic typography | Type itself moves to carry meaning; composed as an overlay, never drawn by the generation model |
 
 Camera directions refer to generated or filmed views, not drawing a person or room by moving HTML rectangles. Modest pan/zoom of an existing approved plate, crop, overlay transition, and the explicitly approved chart/diagram/kinetic type scene are composition operations (see [compose.md](compose.md)). Keep transitions meaningful; verify the whole cut, including the frames on both sides.
 

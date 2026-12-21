@@ -1,3 +1,6 @@
 # Every text file checks out with LF line endings on every system, so a copy
 # installed on Windows reads the same as the one the checks ran on.
 * text=auto eol=lf
+
+# Preserve upstream bytes across platforms and fold the vendor diff on GitHub.
+/plugins/corthex/skills/*/originals/** -text linguist-vendored

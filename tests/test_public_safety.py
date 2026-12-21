@@ -11,6 +11,13 @@ from _common import ROOT
 # Ignored by git: installed packages and Wrangler's local state.
 SKIP_DIRS = {".git", "__pycache__", "node_modules", ".wrangler"}
 SKIP_FILES = {Path(__file__).resolve()}
+# These byte-checked upstream files contain example addresses in UI samples.
+UPSTREAM_EMAIL_EXAMPLES = {
+    "corthex-build/originals/emil-skills/skills/break-ui/CATALOG.md",
+    "corthex-build/originals/emil-skills/skills/break-ui/SKILL.original.md",
+    "corthex-uxui/originals/giting-ui-menu/menu.json",
+    "corthex-uxui/originals/shadcn/skills/shadcn/design-system-page.md",
+}
 PATTERNS = {
     "honorific reserved for one person": re.compile("대표님"),
     "OpenAI-style key": re.compile(r"sk-[A-Za-z0-9_-]{20,}"),
@@ -39,6 +46,10 @@ class PublicSafetyTest(unittest.TestCase):
     def test_no_private_or_secret_text(self):
         for path, text in text_files():
             for label, pattern in PATTERNS.items():
+                core_skills = ROOT / "plugins" / "corthex" / "skills"
+                if (label == "email address" and core_skills in path.parents
+                        and path.relative_to(core_skills).as_posix() in UPSTREAM_EMAIL_EXAMPLES):
+                    continue
                 with self.subTest(file=str(path.relative_to(ROOT)), check=label):
                     self.assertFalse(
                         bool(pattern.search(text)),
