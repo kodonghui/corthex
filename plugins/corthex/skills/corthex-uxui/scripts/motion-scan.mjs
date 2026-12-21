@@ -46,6 +46,9 @@ const { json, all, out: outputFile } = args.values;
 // whose snippets this harness cannot ship. Our values are in references/motion-values.md.
 const CATALOGUE_RULES = new Set(["off-scale", "recipe-mismatch", "recipe-available"]);
 const DURATION_RULES = new Set(["slow-duration", "hardcoded-duration"]);
+// The pinned scanner names standalone recipe tokens in the finding message.
+// An explicit transition direction distinguishes them from holds and delays.
+const TRANSITION_TOKEN = /\(--[\w-]+-(?:open|close|in|out|enter|exit|expand|collapse|return|uncheck)(?:-dur(?:ation)?)?\):/;
 
 function site({ path, line }) {
   return JSON.stringify([path, line]);
@@ -60,18 +63,19 @@ function durationFindings(findings, folder) {
   const restored = runRules(collectFiles(folder)).filter((finding) =>
     overriddenSites.has(site(finding)) && DURATION_RULES.has(finding.rule));
   const slowSites = new Set(restored.filter((finding) => finding.rule === "slow-duration").map(site));
-  // A standalone recipe token can be too slow even without a transition
-  // declaration for the generic rules to inspect.
   for (const finding of overrides) {
-    const duration = /^([\d.]+)(ms|s)$/.exec(finding.from);
-    const milliseconds = duration && Number(duration[1]) * (duration[2] === "s" ? 1000 : 1);
-    if (milliseconds > 1000 && !slowSites.has(site(finding))) {
-      restored.push({
-        rule: "slow-duration", severity: "warn", path: finding.path, line: finding.line,
-        message: `Motion uses ${finding.from}. Check the timing against the project's motion values.`,
-      });
-      slowSites.add(site(finding));
-    }
+    const measuredDirection = / (?:open|close)$/.test(finding.usage)
+      && finding.message.startsWith(`${finding.usage}:`);
+    if (slowSites.has(site(finding)) || !(measuredDirection || TRANSITION_TOKEN.test(finding.message))) continue;
+    const duration = /^(\d+(?:\.\d+)?|\.\d+)(ms|s)$/.exec(finding.from);
+    if (!duration) continue;
+    const milliseconds = Number(duration[1]) * (duration[2] === "s" ? 1000 : 1);
+    if (milliseconds <= 1000) continue;
+    restored.push({
+      rule: "slow-duration", severity: "warn", path: finding.path, line: finding.line,
+      message: `Opening or closing takes ${finding.from}. Check it against the project's motion values.`,
+    });
+    slowSites.add(site(finding));
   }
   return restored;
 }

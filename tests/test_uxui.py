@@ -129,22 +129,52 @@ def patches(path, together):
 class ScriptTextTest(unittest.TestCase):
     @unittest.skipUnless(shutil.which("node"), "node is not installed")
     def test_motion_scan_keeps_the_timing_warning_after_filtering_recipe_advice(self):
+        command = [shutil.which("node"), str(SKILL / "scripts" / "motion-scan.mjs")]
         with tempfile.TemporaryDirectory() as tmp:
             (Path(tmp) / "modal.css").write_text(
                 ".t-modal { --modal-open-dur: 2s; opacity: 0; transition: opacity var(--modal-open-dur); }\n"
                 ".t-modal[open] { opacity: 1; }\n",
                 encoding="utf-8",
             )
-            command = [shutil.which("node"), str(SKILL / "scripts" / "motion-scan.mjs"), tmp, "--json"]
-            default = subprocess.run(command, capture_output=True, timeout=15)
-            all_rules = subprocess.run(command + ["--all"], capture_output=True, timeout=15)
+            (Path(tmp) / "tooltip.css").write_text(
+                ".t-tt { --tt-delay: 1500ms; --tt-in-dur: 150ms; opacity: 0; transition: opacity var(--tt-in-dur); }\n"
+                ".t-tt.open { opacity: 1; }\n",
+                encoding="utf-8",
+            )
+            default = subprocess.run(command + [tmp, "--json"], capture_output=True, timeout=15)
+            all_rules = subprocess.run(command + [tmp, "--json", "--all"], capture_output=True, timeout=15)
         self.assertEqual(default.returncode, 1, default.stderr)
         self.assertEqual(all_rules.returncode, 1, all_rules.stderr)
         report = json.loads(default.stdout)
-        self.assertIn("slow-duration", report["counts"])
+        self.assertIn(("modal.css", "slow-duration"), {
+            (finding["path"], finding["rule"]) for finding in report["findings"]
+        })
+        self.assertFalse(any(finding["path"] == "tooltip.css" for finding in report["findings"]))
         self.assertNotIn("off-scale", report["counts"])
         self.assertGreater(report["setAside"], 0)
-        self.assertIn("off-scale", json.loads(all_rules.stdout)["counts"])
+        self.assertIn(("tooltip.css", "off-scale"), {
+            (finding["path"], finding["rule"]) for finding in json.loads(all_rules.stdout)["findings"]
+        })
+        timings = (
+            ("tooltip", ".t-tt { --tt-delay: 1500ms; --tt-in-dur: 2s; opacity: 0; }\n"
+                        ".t-tt.open { opacity: 1; }\n", "2s"),
+            ("toast", ".t-toast { --toast-open: 2s; opacity: 0; }\n"
+                      ".t-toast.open { opacity: 1; }\n", "2s"),
+            ("keyframes", ":root { --panel-enter: 2s; }\n"
+                          ".modal { opacity: 0; }\n"
+                          ".modal.open { opacity: 1; animation: appear var(--panel-enter) ease both; }\n"
+                          "@keyframes appear { from { opacity: 0; } to { opacity: 1; } }\n"
+                          "@media (prefers-reduced-motion: reduce) { .modal.open { animation: none; } }\n",
+             "2000ms"),
+        )
+        for name, css, duration in timings:
+            with self.subTest(name=name), tempfile.TemporaryDirectory() as tmp:
+                (Path(tmp) / f"{name}.css").write_text(css, encoding="utf-8")
+                recipe_only = subprocess.run(command + [tmp, "--json"], capture_output=True, timeout=15)
+                self.assertEqual(recipe_only.returncode, 1, recipe_only.stderr)
+                report = json.loads(recipe_only.stdout)
+                self.assertEqual(report["counts"], {"slow-duration": 1})
+                self.assertIn(duration, report["findings"][0]["message"])
 
     def test_media_check_uses_the_video_tool_name(self):
         source = read_text(MEDIA)
