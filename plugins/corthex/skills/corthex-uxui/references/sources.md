@@ -15,7 +15,7 @@ Primary sources and the choices for screen design and UI motion. Values that cha
 | Springs | Flutter's [`SpringDescription.withDurationAndBounce`](https://github.com/flutter/flutter/blob/master/packages/flutter/lib/src/physics/spring_simulation.dart): damping ratio 1 − bounce for a bounce above 0, 1 ÷ (1 + bounce) otherwise |
 | Continuity, alignment by eye, icons and marks, fresh-eye review | [Stageshow](https://github.com/benjitaylor/skills/tree/main/stageshow)'s `references/craft.md`, `references/motion.md` and `references/review.md` (commit 8020574, read on 2026-11-03), a skill for promotional product demos; only rules that hold for real screens were taken |
 | Loading without a jump | [Skullet](https://skullet.lochie.me)'s documentation and [code](https://github.com/lochie/skullet) (version 0.0.3, read on 2026-11-03), a library that draws skeletons by measuring the components they stand for; only its principles were taken |
-| Craft principles and baseline parts | The design and motion skills, component library and pages listed in [craft-principles.md](craft-principles.md) section 7 and [components.md](components.md) section 6, read at the commits given on 2026-12-19 |
+| Craft principles and baseline parts | The design and motion skills, component library and pages listed in [craft-principles.md](craft-principles.md) section 4, the `originals/*/SOURCE.md` files and [components.md](components.md) section 6, read at the commits given on 2026-12-19 and 2026-12-21 |
 | The project rules file, AI product parts and detectors | [Google DESIGN.md](https://github.com/google-labs-code/design.md) at `326ec86` with its CLI 0.5.0, [beautifului.dev](https://www.beautifului.dev), [Impeccable](https://github.com/pbakaus/impeccable) at `46fe6de` (4.13.16), [Hallmark](https://github.com/Nutlope/hallmark) at `04977e1` (2.0.0), [taste-skill](https://github.com/Leonxlnx/taste-skill) at `bada7b7`, [HotGaze](https://github.com/suryakosaraju/hotgaze) at `a018fac` (0.1.1) and the learn-taste skill of [emilkowalski/skills](https://github.com/emilkowalski/skills) at `82d613b`, all read on 2026-12-19. The DESIGN.md CLI, Impeccable and HotGaze were installed in a scratch folder and run, and Hallmark's `sloplint` ran from a clone there; taste-skill was used as skill text and learn-taste only read; beautifului.dev's approval card code was copied from its site, not installed (section 3) |
 
 ### Screen tool terms (checked 2026-12-06 UTC)
@@ -34,16 +34,16 @@ Most of these are `[default]`: when the person asking sets a value, theirs wins.
 | Spring bounce | 0 by default, 0.1–0.2 only for motion that follows the user, such as dragging | motion-values.md section 4 |
 | Target size | 24 px floor; aim for 44 pt and 48 dp | checklist.md section 1 |
 | The unit of large text | WCAG's points: 24 px, or 18.7 px bold | checklist.md section 1 |
-| keep-all in narrow boxes (giting-skills' `hangul-wrap` leaves it off in narrow cells) | Keep it, and fix the box or the copy | ui-terms.md section 3 |
+| keep-all in narrow boxes (giting-skills' `hangul-wrap` leaves it off in narrow cells) | Keep it, and fix the box or the copy | ui-terms.md section 1 |
 | Widths to check | The project's widths first; otherwise 390, 768 and 1440, plus 320 for reflow (1280 when many users are on laptops). Stage `wireframe`'s 360 and 1280 are its example of a project's narrowest and widest widths | checklist.md section 1 |
 | One curve name, different values | Write `cubic-bezier` values | motion-values.md section 2 |
 | Squash on text | 0% on names, numbers and prices; up to 3% on decorative text | motion-terms.md section 2 |
 | M3's "emphasized" curve | Pick by value, not by name | motion-values.md section 2 |
 | The same word under different headings | Name and values instead of headings | motion-terms.md |
-| Toasts and reveals at 400 ms (the toast recipe of emilkowalski/skills' animate skill, transitions.dev's reveal) | UI up to 300 ms still holds | craft-principles.md principles 14 and 15 |
+| Toasts and reveals at 400 ms (the animate toast recipe and transitions.dev's reveal) | UI up to 300 ms still holds | [Motion lengths](motion-values.md#3-lengths-ui) |
 | How long a toast stays: KRDS gives 2–3 s for information and 3–4 s for caution; [ui-terms.md](ui-terms.md) shows "Saved" with "Undo" for 4 s | KRDS's lengths for a toast without an action; at least 4 s with an action, paused while hovered or focused | components.md section 4, Toast |
-| An error message that clears itself after a hold (transitions.dev's error shake: 3 s) | The message stays until the value changes, so it cannot be missed | craft-principles.md principle 15 |
-| The swap from skeleton to content under reduced motion (instant / a fade) | A short crossfade stays, like other changes of opacity; Skullet makes it instant | ui-terms.md section 4 |
+| An error message that clears itself after a hold (transitions.dev's error shake: 3 s) | The message stays until the value changes, so it cannot be missed | [Starting shapes and implementation](motion-values.md#5-starting-shapes-and-implementation-ui) |
+| The swap from skeleton to content under reduced motion (instant / a fade) | A short crossfade stays, like other changes of opacity; Skullet makes it instant | ui-terms.md section 5 |
 
 ## 3. What to check again, and limits
 

@@ -127,6 +127,25 @@ def patches(path, together):
 
 
 class ScriptTextTest(unittest.TestCase):
+    @unittest.skipUnless(shutil.which("node"), "node is not installed")
+    def test_motion_scan_keeps_the_timing_warning_after_filtering_recipe_advice(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "modal.css").write_text(
+                ".t-modal { --modal-open-dur: 2s; opacity: 0; transition: opacity var(--modal-open-dur); }\n"
+                ".t-modal[open] { opacity: 1; }\n",
+                encoding="utf-8",
+            )
+            command = [shutil.which("node"), str(SKILL / "scripts" / "motion-scan.mjs"), tmp, "--json"]
+            default = subprocess.run(command, capture_output=True, timeout=15)
+            all_rules = subprocess.run(command + ["--all"], capture_output=True, timeout=15)
+        self.assertEqual(default.returncode, 1, default.stderr)
+        self.assertEqual(all_rules.returncode, 1, all_rules.stderr)
+        report = json.loads(default.stdout)
+        self.assertIn("slow-duration", report["counts"])
+        self.assertNotIn("off-scale", report["counts"])
+        self.assertGreater(report["setAside"], 0)
+        self.assertIn("off-scale", json.loads(all_rules.stdout)["counts"])
+
     def test_media_check_uses_the_video_tool_name(self):
         source = read_text(MEDIA)
         self.assertIn("corthex-video · media-check.py", source)
@@ -1473,12 +1492,15 @@ class DesignReferencesTest(unittest.TestCase):
         self.assertEqual([int(number) for number, _ in rows], list(range(1, len(rows) + 1)))
         for number, source in rows:
             self.assertRegex(source, r"\]\(|◆", "principle %s has no source" % number)
-        tells = section(self.principles, "## 6. AI tells")
-        self.assertGreaterEqual(len(re.findall(r"^\d+\. ", tells, re.M)), 10)
+        self.assertIn("[ai-tells.md](ai-tells.md)", self.principles)
+        tells = read_text(SKILL / "references" / "ai-tells.md")
+        pattern_rows = re.findall(r"^\| (?!Name \||---)([^|\n]+) \| [^|\n]+ \|", tells, re.M)
+        self.assertGreaterEqual(len(set(pattern_rows)), 10)
         review = read_text(PLUGINS / "corthex" / "skills" / "corthex-screen" / "references" / "design-review.md")
-        self.assertIn("`references/craft-principles.md`", section(review, "## 2. AI-pattern review"))
-        self.assertIn("## 7. Sources", self.principles)
-        self.assertIn("2026-12-19", section(self.principles, "## 7. Sources"))
+        self.assertIn("`references/ai-tells.md`", section(review, "## 2. AI-pattern review"))
+        sources = section(self.principles, "## 4. Sources")
+        self.assertIn("2026-12-21", sources)
+        self.assertIn("each original's `SOURCE.md`", sources)
 
     def test_components_cover_the_baseline_parts_and_states(self):
         parts = section(self.parts, "## 4.")

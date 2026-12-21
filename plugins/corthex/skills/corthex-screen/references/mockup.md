@@ -21,6 +21,9 @@
 - Use the longest permitted values, edge cases and representative row counts derived from the contracts; use synthetic records and real approved UI copy, never personal data or secrets. Placeholder text hides overflow, cut text and scrolling.
 - A mockup shown inside a frame says the device width it is laid out at, how it is scaled and how to see it larger. A phone-sized frame in a wide page is unreadable.
 
+
+- To show two or three candidates inside the running app, switched by `?variant=`, follow the [prototype reference](../originals/mattpocock-skills/skills/engineering/prototype/SKILL.original.md) and its [UI.md](../originals/mattpocock-skills/skills/engineering/prototype/UI.md); skip the commands its SOURCE.md lists.
+- When several independent candidates invent the same thing in the same place, that place is a gap in the screen definition: check the definition for the row, then fill it there, not in the mockup (from the comparison of eleven mockup methods, 2026-12).
 ## Steps
 
 1. Read and reconcile the brief through integration before generating anything, by [screen-inputs.md](screen-inputs.md). Build the expected fields, actions, flows, responses, routes and states from the sources first. Record each source's revision and any gap; do not infer a missing contract from a candidate.

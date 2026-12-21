@@ -12,7 +12,7 @@ Use `corthex-uxui`'s page, interaction and token checks on the actual render; us
 
 Use Impeccable's `detect` 4.13.16 by default when installed and approved. Run it without network access and follow the version pin and command in `corthex-uxui`'s `references/tools.md`. Set up tools separately with the user's approval. Record the version and configuration. Separate Floor, Reflex and Finish (or the corresponding severities) and keep the original report. Only a reproduced Floor finding that violates an applicable product contract or independently verified usability/accessibility requirement blocks the work on this layer. Fix and rerun it. Inspect the others with a reason and a decision, whether to fix or keep; no grade or aggregate count ranks the candidates.
 
-- The patterns to review are the AI-tell list in `corthex-uxui`'s `references/craft-principles.md`, the same list its Look check uses on every screen. Test the indicated control or state before calling it broken.
+- The patterns to review are the AI-tell list in `corthex-uxui`'s `references/ai-tells.md`, the same list its Look check uses on every screen. Test the indicated control or state before calling it broken.
 - Check whether the experiment in the working screen brief linked from the comparison record is still visible where planned. Cite the screen, state and capture in the Look review when there is an experiment.
 - A method-specific stamp, styling convention or token naming requirement is not a common Floor. Distinguish the project's own token contract from one tool's format. Korean text mixed with legitimate uppercase abbreviations can be flagged as all-caps when a detector ignores Hangul. Preserve the approved terms and mark a reproduced false positive; do not lowercase them or remove required information to improve a score.
 - A detector that finds nothing is not enough to pass this layer: it finds habits, not whether the task reads first. In a trial on 2026-12-19 the candidate built to satisfy one detector had no findings from it and came last in the blind comparison (`corthex-uxui`'s `references/sources.md`, section 3). The same rule holds in `corthex-uxui`'s Look check.
@@ -30,6 +30,10 @@ Borrow the rehearsal concept from [Stageshow](https://github.com/benjitaylor/ski
 4. Someone independent of the maker still tries the final screen by hand with the approved tasks, without the maker's explanation. Self-review is not user observation, an independent try, or the final checkpoint.
 
 **Recommendation:** temporal evidence reveals interruptions a still or a scripted interaction result may miss; limit the cost to three or fewer finalists and the chosen direction. **Counterargument:** recordings take machine time and review context, frame sampling misses events, and an automatic motion warning may be a deliberate static or reduced-motion state. If recording is unavailable, say so; don't substitute a fabricated pass.
+
+## Rubric and preference catch different things
+
+In Contra Labs' Frontier Design Benchmark (read 2026-12-21) the designers' own work scored sixth of sixteen on a 34-point rubric, yet reviewers chose it in 74% of pairs (425 of 574): the rubric caught execution slips (a button lost in its background, a clipped wordmark), preference caught direction. Keep both: layer 1 and 2 for slips, the blind vote for direction. When the user judges a board, ask for three marks per finding: blocking (goes back to a fix round), irritating (fix if cheap), taste (record in the taste log, no fix round) (after the design harness loop shared by @lucy._of, Threads).
 
 ## Model choice (proposal)
 
