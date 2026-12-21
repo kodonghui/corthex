@@ -127,55 +127,6 @@ def patches(path, together):
 
 
 class ScriptTextTest(unittest.TestCase):
-    @unittest.skipUnless(shutil.which("node"), "node is not installed")
-    def test_motion_scan_keeps_the_timing_warning_after_filtering_recipe_advice(self):
-        command = [shutil.which("node"), str(SKILL / "scripts" / "motion-scan.mjs")]
-        with tempfile.TemporaryDirectory() as tmp:
-            (Path(tmp) / "modal.css").write_text(
-                ".t-modal { --modal-open-dur: 2s; opacity: 0; transition: opacity var(--modal-open-dur); }\n"
-                ".t-modal[open] { opacity: 1; }\n",
-                encoding="utf-8",
-            )
-            (Path(tmp) / "tooltip.css").write_text(
-                ".t-tt { --tt-delay: 1500ms; --tt-in-dur: 150ms; opacity: 0; transition: opacity var(--tt-in-dur); }\n"
-                ".t-tt.open { opacity: 1; }\n",
-                encoding="utf-8",
-            )
-            default = subprocess.run(command + [tmp, "--json"], capture_output=True, timeout=15)
-            all_rules = subprocess.run(command + [tmp, "--json", "--all"], capture_output=True, timeout=15)
-        self.assertEqual(default.returncode, 1, default.stderr)
-        self.assertEqual(all_rules.returncode, 1, all_rules.stderr)
-        report = json.loads(default.stdout)
-        self.assertIn(("modal.css", "slow-duration"), {
-            (finding["path"], finding["rule"]) for finding in report["findings"]
-        })
-        self.assertFalse(any(finding["path"] == "tooltip.css" for finding in report["findings"]))
-        self.assertNotIn("off-scale", report["counts"])
-        self.assertGreater(report["setAside"], 0)
-        self.assertIn(("tooltip.css", "off-scale"), {
-            (finding["path"], finding["rule"]) for finding in json.loads(all_rules.stdout)["findings"]
-        })
-        timings = (
-            ("tooltip", ".t-tt { --tt-delay: 1500ms; --tt-in-dur: 2s; opacity: 0; }\n"
-                        ".t-tt.open { opacity: 1; }\n", "2s"),
-            ("toast", ".t-toast { --toast-open: 2s; opacity: 0; }\n"
-                      ".t-toast.open { opacity: 1; }\n", "2s"),
-            ("keyframes", ":root { --panel-enter: 2s; }\n"
-                          ".modal { opacity: 0; }\n"
-                          ".modal.open { opacity: 1; animation: appear var(--panel-enter) ease both; }\n"
-                          "@keyframes appear { from { opacity: 0; } to { opacity: 1; } }\n"
-                          "@media (prefers-reduced-motion: reduce) { .modal.open { animation: none; } }\n",
-             "2000ms"),
-        )
-        for name, css, duration in timings:
-            with self.subTest(name=name), tempfile.TemporaryDirectory() as tmp:
-                (Path(tmp) / f"{name}.css").write_text(css, encoding="utf-8")
-                recipe_only = subprocess.run(command + [tmp, "--json"], capture_output=True, timeout=15)
-                self.assertEqual(recipe_only.returncode, 1, recipe_only.stderr)
-                report = json.loads(recipe_only.stdout)
-                self.assertEqual(report["counts"], {"slow-duration": 1})
-                self.assertIn(duration, report["findings"][0]["message"])
-
     def test_media_check_uses_the_video_tool_name(self):
         source = read_text(MEDIA)
         self.assertIn("corthex-video · media-check.py", source)
@@ -1522,15 +1473,12 @@ class DesignReferencesTest(unittest.TestCase):
         self.assertEqual([int(number) for number, _ in rows], list(range(1, len(rows) + 1)))
         for number, source in rows:
             self.assertRegex(source, r"\]\(|◆", "principle %s has no source" % number)
-        self.assertIn("[ai-tells.md](ai-tells.md)", self.principles)
-        tells = read_text(SKILL / "references" / "ai-tells.md")
-        pattern_rows = re.findall(r"^\| (?!Name \||---)([^|\n]+) \| [^|\n]+ \|", tells, re.M)
-        self.assertGreaterEqual(len(set(pattern_rows)), 10)
+        tells = section(self.principles, "## 6. AI tells")
+        self.assertGreaterEqual(len(re.findall(r"^\d+\. ", tells, re.M)), 10)
         review = read_text(PLUGINS / "corthex" / "skills" / "corthex-screen" / "references" / "design-review.md")
-        self.assertIn("`references/ai-tells.md`", section(review, "## 2. AI-pattern review"))
-        sources = section(self.principles, "## 4. Sources")
-        self.assertIn("2026-12-21", sources)
-        self.assertIn("each original's `SOURCE.md`", sources)
+        self.assertIn("`references/craft-principles.md`", section(review, "## 2. AI-pattern review"))
+        self.assertIn("## 7. Sources", self.principles)
+        self.assertIn("2026-12-19", section(self.principles, "## 7. Sources"))
 
     def test_components_cover_the_baseline_parts_and_states(self):
         parts = section(self.parts, "## 4.")

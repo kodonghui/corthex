@@ -53,7 +53,7 @@ Inspect frame hash lists and frame rate, resolution and duration. This check doe
 
 ### Timing and overlay motion
 
-- One effective motion per shot; secondary action serves it. For overlays choose two or three value-defined curves by role, reuse them, and use overshoot or spring emphasis sparingly. Start from the measured values in HyperFrames motion.md (fast move 0.3–0.6 s; exits 40–50% shorter than entrances; next element starts when the previous is 30–50% done; words 60–120 ms apart, list items 40–80 ms); these are overlay durations, not prompts to draw a cinematic camera in HTML. Text stays still while read: a line holds 0.5 s + 0.3 s a word, the last line at least 2 s. Select cut/dissolve for meaning, not every boundary.
+- One effective motion per shot; secondary action serves it. For overlays choose two or three value-defined curves by role, reuse them, and use overshoot or spring emphasis sparingly. Start from 0.3–0.5 s for ordinary reveals, 0.15–0.3 s for a fast one, 0.5–0.8 s for a slow one `[proposal]`; these are overlay durations, not prompts to draw a cinematic camera in HTML. Text stays still while read. Select cut/dissolve for meaning, not every boundary.
 - One output fps; a time of s seconds is s × fps frames. Music tempo is BPM; one beat is 60 ÷ BPM seconds. Compute each cue directly as `round(n * fps * 60 / BPM)`, not by summing a rounded frame interval. Keep the picture and reading pace ahead of beats. A loop must meet its intended beginning; do not distort a generated body to force a loop.
 
 ## 3. Sound and delivery

@@ -14,29 +14,26 @@ Measure each width on its own: the widths the project supports come first; other
 | --- | --- | --- |
 | Natural copy | Titles use short topic nouns, not English-derived structures or rhetorical questions. No translationese, exaggerated parallelism or stock AI phrases; preserve verbatim quotations, actual source titles and trace IDs | Read Korean copy against the Build rule and run the `corthex` skill's term check by its absolute path with every path in single quotes |
 | Copy | Only the content is visible: no production commentary, incidental fictional-data disclaimers or extraneous operating instructions. Necessary evidence and the source or basis of illustrative values appear alongside the relevant content; control labels and accessible text remain | Read the rendered copy by hand against the content and sources |
-| Korean line breaks | Korean blocks have `word-break: keep-all` and `overflow-wrap: break-word`; no `break-all`; no word split at a line end, also with text at 200% (WCAG 1.4.4); numbers stay with their units, also in SVG text | page-check: `hangul-keepall`, `hangul-breakall`, `hangul-split`; then check 200% text at 390 and 1440 (split, overflow, clipped button text and buttons that cannot be pressed); inspect vertical or rotated text by hand |
+| Korean line breaks | Korean blocks have `word-break: keep-all` and `overflow-wrap: break-word`; no `break-all`; no word split at a line end | page-check: `hangul-keepall`, `hangul-breakall`, `hangul-split`; vertical or turned text by hand |
 | Overflow and clipping | No text outside its box, and none cut off without an ellipsis | page-check: `text-overflow`, `text-clipped`; turned text by hand |
 | Text cut with an ellipsis | A press or focus leads to the whole text; no heading, label or message is cut; a `title` is never the only way | page-check: `text-ellipsis`, also inside an SVG's boxes; interaction-check: `text-cut`, which also tries hovering |
 | Sideways scrolling | None; readable at 320 without scrolling sideways (WCAG 1.4.10) | page-check: `page-overflow`, which names the likely causes |
 | Orphans | No heading, button or short text ends with one short word on its last line | page-check: `orphan` (headings warn; body text is only counted) |
-| Text contrast | Text 4.5:1; large text (24 px, or 18.7 px bold, at the size drawn) 3:1 | page-check: `contrast`. Text over images, gradients or other boxes (`contrast-image`): measure the worst spot by hand. A gradient on `body` marks every text this way: check the lightest and darkest end once per text colour |
+| Text contrast | Text 4.5:1; large text (24 px, or 18.7 px bold, at the size drawn) 3:1 | page-check: `contrast`. Text over images, gradients or other boxes (`contrast-image`): measure the worst spot by hand |
 | Token colours | Every colour comes from the project's tokens, or has a reason on its line in a comment that starts with `off-token:` | When the project has a resolver document, `tokens.py check` of the `corthex-screen` skill, on the page's files |
 | Contrast of controls and states | Field borders, check marks, focus indicators and essential graphics 3:1 against their neighbours (1.4.11) | By hand: pick both colours and compute the ratio the same way |
 | Target size | 24×24 px floor (with the spacing, in-sentence link and browser-sized control exceptions); aim for 44 pt on iOS and 48 dp on Android | page-check: `target-size`, `target-goal` |
 | Keyboard | Every control works with Tab; focus is visible (2.4.7), never hidden by something else (2.4.11), and follows the visual order | By hand, with Tab and Shift+Tab |
-| WCAG 2.2 additions | A drag always has a one-pointer alternative, such as buttons (2.5.7); help (contact, chat, FAQ) sits in the same relative place on every page (3.2.6); nothing already entered in the session is asked again, except to re-confirm security (3.3.7); sign-in does not rest on a memory test or puzzle unless paste or autofill, or another way in such as a passkey or email link, is offered (3.3.8) | By hand. A Lighthouse or axe score of 100 is not WCAG conformance |
 | States | Default, hover, pressed, focus, disabled, loading, selected and error, plus the screen's empty, loading and error states | By hand, against the list |
 | Loading | Nothing moves when the data arrives; data that comes within about 150 ms shows with no skeleton; a refetch keeps the content on screen; under reduced motion, skeletons hold still | By hand, with the network slowed in the developer tools; in Chromium, the Performance panel shows layout shifts |
 | Forms | Every field has a label; errors say in text what is wrong and how to fix it (3.3.1, 3.3.3); a placeholder is not a label | page-check: `label`; the wording by hand |
 | Content on hover or focus | It can be dismissed, stays while the pointer moves onto it, and does not vanish by itself (1.4.13) | By hand |
 | Text spacing | No clipping or overlap at line height 1.5, 2em after paragraphs, letter spacing 0.12em and word spacing 0.16em (1.4.12) | Add the snippet below and run page-check again |
-| Motion | Only `transform` and `opacity` move; no `transition: all`; reduced motion drops changes of position and size; anything that moves on its own for more than 5 s can be paused (2.2.2) | page-check with reduced motion off: `transition-all`, `transition-layout`, `reduced-motion` (`motion-reduced` says it ran with reduced motion on); then by hand with reduced motion on. Before a motion review, read the blocking list and fix order in [review-animations/STANDARDS.md](../originals/emil-skills/skills/review-animations/STANDARDS.md). On the source folder, run `node '<absolute skill directory>/scripts/motion-scan.mjs' '<source directory>'`: it adds `hover-without-transition` (a hover that changes colour or border while the transition names only `transform`), `slow-duration` (over 1 s, `var()` chains resolved), `untransitioned-overlay` and `inconsistent-durations`, which page-check does not see |
+| Motion | Only `transform` and `opacity` move; no `transition: all`; reduced motion drops changes of position and size; anything that moves on its own for more than 5 s can be paused (2.2.2) | page-check with reduced motion off: `transition-all`, `transition-layout`, `reduced-motion` (`motion-reduced` says it ran with reduced motion on); then by hand with reduced motion on |
 | Flashes | No more than three a second | Record the actual screen and use the read-only media check in `corthex-video`, or a flash analysis tool |
 | Basic accessibility | Meaningful images have alt text, decorative ones `alt=""`; `html` has `lang` | page-check: `img-alt`, `lang` |
-| Look (aesthetics) | Findings written against [craft-principles.md](craft-principles.md) and named from [ai-tells.md](ai-tells.md); when there are findings, the largest fixed at least once, captured again and compared before and after; with none, the captures looked at listed; detector name and version, or "detector not run" with the reason; a detector that finds nothing is not enough to pass this row | Look at the real render at the narrowest and widest width. Check the recorded design experiment where applicable. Compare two or more candidates with names hidden. Run the [default detector](tools.md#default-ai-pattern-detector) offline when installed and approved (see "Order in the Check step"). If it cannot run, inspect the AI patterns by eye and continue with page-check and the blind comparison where applicable. |
+| Look (aesthetics) | Findings written against [craft-principles.md](craft-principles.md) (principles and AI-tell list); when there are findings, the largest fixed at least once, captured again and compared before and after; with none, the captures looked at listed; detector name and version, or "detector not run" with the reason; a detector that finds nothing is not enough to pass this row | Look at the real render at the narrowest and widest width. Check the recorded design experiment where applicable. Compare two or more candidates with names hidden. Run the [default detector](tools.md#default-ai-pattern-detector) offline when installed and approved. If it cannot run, inspect the AI patterns by eye and continue with page-check and the blind comparison where applicable. |
 | Parts | Each region uses a part from [components.md](components.md) or the project's library, with every state that applies drawn | By hand, against the parts table |
-| Trunk test | Dropped on the page with no context, a person can tell the site, the page, the main sections, what they can do here, where they are and how to search. All six pass; four or five is partial; three or fewer fails | By hand on the capture (gstack design-review, MIT, restated) |
-| Landing and sign-up pages | From the screen alone a reader answers what it is, what they get and where to start, quoting the screen's words; review in order: value, headline, call to action, visual order, trust, objections, friction. Record words, filled buttons, other exits and steps to the result before and after | [screen-simplification.md](../originals/marketingskills/skills/cro/references/screen-simplification.md) and its `screen-counts.mjs`; claims and proof: gstack [craft-audit.md](../originals/gstack/design-review/sections/craft-audit.md) from section 2 |
 
 Interaction: what the screen does when it is used. The rules are in [interaction.md](interaction.md). Measure each state a plan reaches, at the widest and the narrowest supported width.
 
@@ -68,23 +65,6 @@ Before producing a moving presentation screen, verify the agreed project-designa
 After the screen checks, give `corthex-present` the per-screen review sheet (one row per screen or beat: SCENE ID, final capture, its line and what changes on screen); narration audio and the final video wait for its line check.
 
 ## 2. Running the scripts
-
-**Order in the Check step.** Run these checks where applicable.
-
-1. page-check on every screen at 320, 390, 768 and 1440 (rendered: contrast, targets, overflow, Korean breaks, motion CSS).
-2. On Korean screens, double text size at widths of 390 and 1440 on a local or staging copy. Check overflow, clipped buttons, split units and SVG labels. Inspect hidden or intentionally scrolling text in context.
-3. The AI-pattern detector, [Impeccable `detect` 4.13.16](tools.md#default-ai-pattern-detector), offline on the source folder (under 1.5 s). It found contrast on gradients, cramped padding, skipped headings and a cream page that the other checks missed.
-
-When they apply:
-
-- For Korean layout measurements, use the browser text-size check above. The bundled [wrapcheck script](../originals/giting-hangul-wrap/scripts/wrapcheck.mjs) is a reference for additional checks of split units and SVG labels.
-
-- The screen has motion: use Node.js 18.3 or later to run `node '<absolute skill directory>/scripts/motion-scan.mjs' '<source directory>'` on the approved local source directory. Use a trusted local copy without external symlinks or concurrent file changes. The scan runs offline and prints findings or writes a new file with `--out`.
-- If Impeccable is unavailable or unapproved, run giting's [slop_check.mjs](../originals/giting-skills/plugins/design-brief/scripts/slop_check.mjs) with the absolute paths to the installed script and one trusted saved HTML file, with the file argument first. Check that its linked local CSS stays within the approved inputs. Add `--allow g6` after the file for an intentional card grid and record why. Read the printed G1–G6 report. A hit is a prompt to review the render. A failed read or a missing report means the check did not run.
-- A landing page before launch: read StyleGallery's [audit-browser.mjs](../originals/stylegallery/scripts/audit-browser.mjs) and [audit-slop.mjs](../originals/stylegallery/scripts/audit-slop.mjs) as references for viewport, fallback and layout checks. Apply the relevant scenarios to an authorized local or staging copy through the browser route below. The upstream modules require their own browser runner, and some scenarios can reach other hosts.
-- Do not run `motion-lint` from canvas-motion on DOM screens: it greps for the words `prefers-reduced-motion` and flagged two screens with no canvas.
-
-Record each tool, its version, widths and counts in the report.
 
 ### page-check.js (in the browser; changes nothing on the page)
 
@@ -142,11 +122,11 @@ python3 '<absolute skill directory>/scripts/interaction-check.py' --plan 'plan.j
 ```text
 Made: [screen name, file or address]
 Personal references: read [titles] · not read [title (reason)] / or: no personal references · DESIGN.md [approved / proposal / unmarked, holds / unmarked, does not hold / none; proposed or revised this time; what tokens, screen definitions or the design policy override in it]
-Dials: [variance, motion intensity, density for each compared direction / existing approved values]
 References used: [name, link] · likeness [50]% · what was taken (layout, rhythm, curves)
+Dials: design variance [3] · motion [2] · density [8]
 Look review: design experiment [screen brief or the brief linked from the comparison record, capture location, visible or lost / none and reason] · detector [name version / detector not run and reason] · blind comparison [candidates and the pick / one candidate] · findings [principle or tell, place] · fixed [largest finding] · before/after [captures]
 Defaults used: widths 390, 768, 1440 + 320 … (the person asking did not set them)
-Check results: page-check at 320, 390, 768, 1440: 0 errors, 2 warnings (reasons) / Korean text check at 390 and 1440, text 100% and 200%: split 0, overflow 0 (before: split 11, overflow 2) / detector [Impeccable detect 4.13.16: 0 findings / slop_check: 0] / motion-scan: 0 kept, or not run (no motion) / interaction-check, 6 scenes at 1440 and 390: 0 errors, 1 warning (reason)
+Check results: page-check at 320, 390, 768, 1440: 0 errors, 2 warnings (reasons) / interaction-check, 6 scenes at 1440 and 390: 0 errors, 1 warning (reason)
 Code/format evidence: [contract/schema, tokens and static check results]
 Real render review: [widths/states, captures and observations]
 Behaviour evidence: [task/response assertions and observed inputs]

@@ -4,7 +4,7 @@
 
 How CORTHEX is put together, and why. The file formats are defined once, in the entry skill's references, and this page links to them instead of repeating them.
 
-Status: core `corthex` 0.41.0; MEMORY 0.2.6 includes project approval context; its release decisions and known limits are tracked in the MEMORY WBS and QA report; NEXUS is 0.12.1. Memory includes session context, local recording and management controls; model curation and recall remain C2. NEXUS includes its local project hub and a server to deploy yourself. Remaining work is in the [Roadmap](#roadmap).
+Status: core `corthex` 0.42.0; MEMORY 0.2.6 includes project approval context; its release decisions and known limits are tracked in the MEMORY WBS and QA report; NEXUS is 0.12.1. Memory includes session context, local recording and management controls; model curation and recall remain C2. NEXUS includes its local project hub and a server to deploy yourself. Remaining work is in the [Roadmap](#roadmap).
 
 The rebuild v2 publication preview uses the repository’s committed source index and exact Git blobs. Its explicit publisher command uses a project-scoped credential and requires an owner-recorded digest for the first publication. The existing hub push and automatic Actions path retain their Access-based contract.
 
@@ -45,7 +45,7 @@ Out of scope: a custom updater or machine sync, editing the user's global instru
 │   │       ├── corthex-study/           study documents: one question researched, run, published and recorded
 │   │       ├── corthex-uxui/            screens and UI motion
 │   │       │   ├── references/          names, values, screen checks and their sources
-│   │       │   └── scripts/             page-check.js, interaction-check.py and the local motion scanner motion-scan.mjs
+│   │       │   └── scripts/             read-only page-check.js; interaction-check.py uses a page in a browser
 │   │       └── corthex-video/           video production: scene document, assets, motion, editing, composition and playback checks
 │   │           ├── references/          workflow, providers/rights/cost, Korean captions, composition and manifest
 │   │           └── scripts/             read-only media-check.py with FFmpeg
@@ -101,9 +101,7 @@ The optional plugins install the same way, as `corthex-memory@corthex` and `cort
 
 A plugin that holds only skills goes unchanged to Claude Code, Codex, OpenAI's plugin directory and other Agent Plugins clients. OpenAI's directory does not accept plugins with hooks, and Codex does not run Claude Code's `userConfig`. Each skill can also be used on its own, for example uploaded to claude.ai.
 
-So the core plugin has no hooks, commands, agents, MCP servers or user settings. Anything that needs them goes into a separate plugin, and `tests/test_manifests.py` enforces the rule. A skill may still carry scripts in its own `scripts/` folder, as the Agent Skills format allows: the entry skill has a read-only term check there, `corthex-diagram` a read-only Mermaid source and rendered SVG geometry lint that reports unchecked files and three scripts that draw concept, form and stepped figures as SVG at the requested or derived numbered paths, `corthex-uxui` a read-only page check, a browser interaction check and a local Node.js motion scanner, and `corthex-video` a read-only media check. The agent runs these like any other command.
-
-Each relevant skill keeps upstream screen, QA, deck, diagram or video material in `originals/`. The skill opens these references on demand, and [NOTICE](../NOTICE) lists their sources and licenses. Upstream skill documents are stored as `SKILL.original.md`.
+So the core plugin has no hooks, commands, agents, MCP servers or user settings. Anything that needs them goes into a separate plugin, and `tests/test_manifests.py` enforces the rule. A skill may still carry scripts in its own `scripts/` folder, as the Agent Skills format allows: the entry skill has a read-only term check there, `corthex-diagram` a read-only Mermaid source and rendered SVG geometry lint that reports unchecked files and three scripts that draw concept, form and stepped figures as SVG at the requested or derived numbered paths, `corthex-uxui` a read-only page check and a browser interaction check, and `corthex-video` a read-only media check. The agent runs these like any other command.
 
 ## Skills
 
