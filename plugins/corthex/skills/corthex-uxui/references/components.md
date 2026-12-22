@@ -8,7 +8,7 @@ The parts to assemble widgets, dashboards, control boards and ordinary screens f
 2. **A shadcn/ui part** (MIT), copied into the project and dressed in the project's tokens. Keep the license notice with copied code and pin the version ([tools.md](tools.md)).
 3. **Your own part**, only when neither has one. Add it to the design policy's component list with the reason.
 
-For the AI product parts at the end of section 4, which shadcn/ui does not have, [beautifului.dev](https://www.beautifului.dev) (MIT) comes second instead: copy a part's code from its site, keep its license notice with the code, record the page address and the date copied beside it, since the site has no versions to pin, and map its colours, type and motion to the project's tokens ([tools.md](tools.md)).
+For the AI product parts at the end of section 4, which shadcn/ui does not have, [beautifului.dev](https://www.beautifului.dev) (MIT) comes second instead: copy a part's code from its site into the project once, and read every copied line before it is used, as third-party code that may have been changed at the site: it makes no network request, loads no remote script and runs no code from a string. Keep its license notice with the code, and record the page address, the date copied and the SHA-256 of each copied file beside it, since the site has no versions to pin. The project builds only from that reviewed local copy, never from the site, and a later copy is a new review. Map its colours, type and motion to the project's tokens ([tools.md](tools.md)).
 
 Use one name for a part in the screen definition, the design policy and the code. With another library, keep the structure below and use its names.
 

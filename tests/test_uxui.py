@@ -1492,6 +1492,12 @@ class DesignReferencesTest(unittest.TestCase):
             self.assertRegex(ai, r"\n\| %s \|" % re.escape(name))
         self.assertIn("beautifului.dev", ai)
         self.assertIn("the date copied", self.parts)
+        # Copied code has no version to pin, so it is reviewed and hashed as a local copy.
+        self.assertIn("read every copied line before it is used", self.parts)
+        self.assertIn("the SHA-256 of each copied file", self.parts)
+        self.assertIn("builds only from that reviewed local copy, never from the site", self.parts)
+        tools = read_text(SKILL / "references" / "tools.md")
+        self.assertRegex(tools, r"\| \[beautifului\.dev\][^\n]*SHA-256 of each copied file")
 
     def test_profile_documents_design_references_and_their_forms(self):
         profile = read_text(PLUGINS / "corthex" / "skills" / "corthex" / "references" / "profile.md")
