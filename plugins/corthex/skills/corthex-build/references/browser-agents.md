@@ -5,7 +5,7 @@ QA (stage `qa`) walks flows on every QA run, without waiting for the user to ask
 ## Two passes
 
 - **Coverage walk.** One eligible tester may walk a short or single-role run directly. Fan out larger multi-role runs. Walk as each role that uses the flow. Report what works, what fails and what is blocked, with the evidence, and pin the rows that work.
-- **Persona pass.** Give one or two testers goals about finding things as first-time users, drawing on the PRD's users where available. Give them the goal without the route, such as finding where to turn on update notices. Record their impressions and screenshots. A persona pass never passes a case. For mobile guidance, see [exploratory testing](exploratory-testing.md#mobile-personas).
+- **Persona pass.** Give one or two testers goals about finding things as first-time users, drawing on the PRD's users where available. Give them the goal without the route, such as finding where to turn on update notices. Record their impressions and screenshots. A persona pass never passes a case.
 
 ## Where it runs
 

@@ -50,8 +50,5 @@ Hand over the approved shot list, selected source stills and clips (with rights 
 | Rights, consent, provenance, commercial use, charges and approved ceiling | [rights-and-cost.md](references/rights-and-cost.md) |
 | Korean typography, exact copy, caption formats and reading time | [korean-text.md](references/korean-text.md) |
 | Edit approved media, compose overlays/audio, pin engines and reproduce rendering | [compose.md](references/compose.md) |
-| Choose how two shots join, then open the one method file | [transitions.md](references/transitions.md) |
-| Motion, title, hold and transition numbers for composed overlays; the SPEC template and BANNED list; sound effects and levels; reviewing a cut | [originals/hyperframes/references/](originals/hyperframes/references/) `motion.md`, `spec.md`, `sound.md`, `review.md` (`story.md` only for a story film over ~15 s) |
-| Look up a motion the user names in Korean | search [originals/giting-motion-menu/menu.json](originals/giting-motion-menu/menu.json); do not read it whole |
 | Inspect candidates, full playback, file properties, flashes, captions and sound | [checklist.md](references/checklist.md) |
 | Record a shot, references, choices, hashes, rights, budget and approvals | [manifest.example.json](references/manifest.example.json) |

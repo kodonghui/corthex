@@ -7,26 +7,8 @@ Parallel TC execution is part of the required coverage walk, not the optional ex
 ## Devices and tools
 
 - Use Android Virtual Devices (AVDs) or iOS Simulators, remote real devices where available (such as Samsung Remote Test Lab or Android Device Streaming), or a connected phone. Use someone's own phone only with that person's explicit yes.
-- Use the first tool the session can reach that can do the step. Start with the host's device tool; then [agent-device](https://github.com/callstack/agent-device) (MIT) when it is installed and approved, following the help of the installed version; on Android, then Google's Android CLI for agents (`android`), then `adb` and `uiautomator dump`. Use Maestro to pin flows that work. Check each chosen tool's version and help before every run, including the relevant commands and device selection. Record the tool and version.
+- Use the first tool the session can reach that can do the step. Start with the host's device tool; on Android, then Google's Android CLI for agents (`android`), then `adb` and `uiautomator dump`. Use Maestro to pin flows that work. Check each chosen tool's version and help before every run, including the relevant commands and device selection. Record the tool and version.
 - Emulators cover repeatable flows. OEM power saving such as sleeping apps, OEM install blockers such as Auto Blocker, the real notification UI and days of idle need `device` cases. Use a remote real device for what fits in a short session. Use the canary for evidence that needs days on a user's device.
-
-## One step at a time
-
-From [Phone Harness](https://github.com/phone-harness/phone-harness) (MIT, Copyright (c) 2026 shawn pana), restated without its tool:
-
-1. Before acting, name the one thing that should change on the screen. A tap that silently does nothing is the commonest failure.
-2. Do one thing, then check only that change. Wait for the expected text or a stable screen, never a fixed time.
-3. When it did not change, repeat only that action and test one explanation at a time.
-4. Once a sequence works, run it as one script with a cheap check at the end.
-
-## Accessibility on the device
-
-From agent-device's accessibility workflow (MIT, Copyright (c) 2026 Callstack), restated. On each main screen:
-
-- Read the accessibility tree: every control has a name that says its object ("Save invoice 1042", not "Save").
-- Run the flow again at the largest system text size, then restore it; then in dark mode.
-- Walk the screen reader order (TalkBack, VoiceOver) through the main task.
-- A swipe or long press has another way to do the same thing. A sheet closes on a swipe down when nothing was edited, and asks when something was.
 
 ## On-demand device pool
 

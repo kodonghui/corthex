@@ -13,32 +13,30 @@ Write a motion instruction as **[which part, on which screen] + [motion name] + 
 
 ## 1. Timing and feedback
 
-Definitions of these and about 90 more terms (origin-aware, rubber-banding, shared element, view transition, perceptual duration, layout thrashing, jank): [animation-vocabulary](../originals/emil-skills/skills/animation-vocabulary/SKILL.original.md). Use its exact term in the instruction.
-
-| Name | Instruct like this |
-| --- | --- |
-| Easing | "Entrance curve cubic-bezier(0.23, 1, 0.32, 1)" |
-| Ease-out (decelerate) | "The menu decelerates over 200 ms" |
-| Ease-in (accelerate) | "The dismissed panel accelerates away over 195 ms" |
-| Ease-in-out | "The active indicator moves over 250 ms on the within-screen curve" |
-| Linear | "A determinate progress bar moves with the reported value" |
-| Overshoot | "The done indicator reaches 102% then settles, once" |
-| Bounce | "Omit bounce for repeated press feedback" |
-| Spring | "A sheet dragged to close uses a spring with bounce 0.2" |
-| Stagger | "Four items 40 ms apart, in order of importance; keep input enabled" |
-| Continuity | "When reopening a closing menu, reverse from its current position" |
+| Name | What it is | Instruct like this |
+| --- | --- | --- |
+| Easing | Curve by which speed changes over time | "Entrance curve cubic-bezier(0.23, 1, 0.32, 1)" |
+| Ease-out (decelerate) | Starts fast, slows to a stop; for entrances and responses | "The menu decelerates over 200 ms" |
+| Ease-in (accelerate) | Starts slow, speeds up; only for exits leaving the screen | "The dismissed panel accelerates away over 195 ms" |
+| Ease-in-out | Starts and ends slowly; moving within the screen | "The active indicator moves over 250 ms on the within-screen curve" |
+| Linear | Constant speed | "A determinate progress bar moves with the reported value" |
+| Overshoot | Goes slightly past target then settles | "The done indicator reaches 102% then settles, once" |
+| Bounce | Quickly decreasing successive rebounds | "Omit bounce for repeated press feedback" |
+| Spring | Physics-computed movement, useful when interrupted | "A sheet dragged to close uses a spring with bounce 0.2" |
+| Stagger | Several items start slightly apart | "Four items 40 ms apart, in order of importance; keep input enabled" |
+| Continuity | Motion keeps state and position when direction changes | "When reopening a closing menu, reverse from its current position" |
 
 ## 2. Motion that serves the task
 
 Four ideas from the principles of animation are often enough: easing, anticipation, follow through and overlap.
 
-| Name | Instruct like this |
-| --- | --- |
-| Anticipation | "Press feedback before the opened menu appears" |
-| Follow through | "Settle the secondary indicator without delaying the selected state" |
-| Overlapping action | "The selection surface and check indicator settle together, neither blocks input" |
-| Secondary action | "Show the spinner together with the busy state's actual label" |
-| Alignment and continuity | "When a row arrives, shift the rows below it rather than covering them" |
+| Name | What it is | Instruct like this |
+| --- | --- | --- |
+| Anticipation | A small change ahead of a main action | "Press feedback before the opened menu appears" |
+| Follow through | A secondary part settles after the main action | "Settle the secondary indicator without delaying the selected state" |
+| Overlapping action | Related changes start or stop at slightly different times | "The selection surface and check indicator settle together, neither blocks input" |
+| Secondary action | A smaller change that explains the main one | "Show the spinner together with the busy state's actual label" |
+| Alignment and continuity | Related UI elements move with the change, without stretched copy | "When a row arrives, shift the rows below it rather than covering them" |
 
 Never squash names, numbers or prices. The exact copy remains readable. Avoid shaking, strong zoom and parallax on working screens; reduced motion drops changes of size and position. Flashes must follow [checklist.md](checklist.md).
 
@@ -48,9 +46,9 @@ Never squash names, numbers or prices. The exact copy remains readable. Avoid sh
 | --- | --- | --- |
 | Crossfade | Appearance/disappearance or changing content | Opacity on the old/new states, retaining layout |
 | Slide or push | Panel, drawer or navigation | Translate from its origin; keep content reachable |
-| Pop-in | Tooltip, menu, small popover | Start at 0.9–0.97× and zero opacity, with the correct transform origin. Open and close at different speeds: closing takes about 60% of opening (for example 250 ms in, 150 ms out) |
+| Pop-in | Tooltip, menu, small popover | Start at 0.9–0.97× and zero opacity, with the correct transform origin |
 | Reorder | Moving an item within a list | Translate affected items and keep their identities |
 | Drag and settle | A viewer, movable panel or swipe dismissal | Follow pointer, then settle from actual release velocity |
 | Line or fill reveal | State feedback with a known value | Show the exact source value and make the final state available without motion |
 
-Build from the recipe for that part in [animate/RECIPES.md](../originals/emil-skills/skills/animate/RECIPES.md); when several things enter together, [choreograph](../originals/emil-skills/skills/choreograph/SKILL.original.md); for anything dragged or swiped, [gestures](../originals/emil-skills/skills/gestures/SKILL.original.md). Values and the reduced-motion block come from [motion-values.md](motion-values.md), which wins where the recipes differ.
+Choose the simplest property names in CSS, or a Web Animations API/spring implementation for interrupted motion. Animate `transform` and `opacity`; no `transition: all`, no waiting for an animation before accepting input. Match durations and curve values from [motion-values.md](motion-values.md). Under reduced motion retain the meaningful immediate state, with an opacity or colour change if useful.
