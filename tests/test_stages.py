@@ -1249,6 +1249,32 @@ class DefaultHumanViewTest(unittest.TestCase):
             self.assertLessEqual(set(re.findall(r"\bTBL-\d+\b", row[4])),
                                  set(re.findall(r"\bTBL-\d+\b", row[3])))
 
+    def test_functional_spec_keeps_behaviour_and_criteria_for_undecided_values(self):
+        text = self.reference("functional-spec")
+        steps, checks = section(text, "## Steps"), section(text, "## Checks")
+        self.assertIn("When the inputs conflict, or name a value without settling it, still write acceptance "
+                      "criteria with values: one set per possible reading", steps)
+        self.assertIn("with a note that none is chosen", steps)
+        self.assertIn("such as a waiting state, reading the result again or a retry, where each applies", steps)
+        self.assertIn("how a malformed input is refused, even when a value in it is not settled: write that value "
+                      "as step 3 or step 8 says, in Exceptions as well", steps)
+        self.assertIn("write one value with `(proposed)` right after it; the row's Status does not change", steps)
+        self.assertIn("List every proposed value and every unchosen reading once below the table", steps)
+        self.assertIn("also record the `open` POL and name it in that list, not in `From`", steps)
+        self.assertIn("is not an invented rule, and it settles nothing", steps)
+        self.assertIn("values for each named reading, marked as not chosen", checks)
+        self.assertIn("is written as readings or marked `(proposed)`, never left out", checks)
+        self.assertIn("listed in one place below the table", checks)
+        self.assertIn("asks about each proposed value and each unchosen reading on its own", checks)
+        self.assertIn("before integration approves the row's final cases", checks)
+        self.assertIn("proposed values and unchosen readings listed below the table", text.split("## Steps")[0])
+        template = section(text, "## Output template").split("```markdown")[1].split("```")[0]
+        (row,) = table(template)
+        self.assertIn("within 10 seconds (proposed) → keep the order pending and read the result again", row[7])
+        self.assertNotIn("(proposed)", row[8])
+        self.assertEqual(row[9], "active")
+        self.assertIn("Proposed values (not in the inputs) — SPEC-001: wait of 10 seconds", template)
+
     def test_crud_and_wave_checks_allow_the_intended_exceptions(self):
         spec = section(self.reference("functional-spec"), "## Checks")
         self.assertIn("creating behaviour or a recorded source of its rows", spec)
