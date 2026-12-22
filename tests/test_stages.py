@@ -1249,6 +1249,21 @@ class DefaultHumanViewTest(unittest.TestCase):
             self.assertLessEqual(set(re.findall(r"\bTBL-\d+\b", row[4])),
                                  set(re.findall(r"\bTBL-\d+\b", row[3])))
 
+    def test_functional_spec_keeps_behaviour_and_criteria_for_undecided_values(self):
+        text = self.reference("functional-spec")
+        steps, checks = section(text, "## Steps"), section(text, "## Checks")
+        self.assertIn("still write acceptance criteria with values: one set per possible reading", steps)
+        self.assertIn("with a note that none is chosen", steps)
+        self.assertIn("the waiting state, reading the result again, the retry", steps)
+        self.assertIn("how a malformed input is refused, even when a value is undecided", steps)
+        self.assertIn("list every such value once at the end of the document", steps)
+        self.assertIn("acceptance criteria with values for each named reading, marked as not chosen", checks)
+        self.assertIn("only the undecided values are marked `proposed`", checks)
+        self.assertIn("listed in one place at the end of the document", checks)
+        template = section(text, "## Output template").split("```markdown")[1].split("```")[0]
+        self.assertIn("within one minute (proposed)", table(template)[0][8])
+        self.assertIn("Proposed values (not in the inputs) — SPEC-001: confirmation within one minute.", template)
+
     def test_crud_and_wave_checks_allow_the_intended_exceptions(self):
         spec = section(self.reference("functional-spec"), "## Checks")
         self.assertIn("creating behaviour or a recorded source of its rows", spec)
