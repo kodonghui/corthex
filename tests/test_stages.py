@@ -1252,16 +1252,23 @@ class DefaultHumanViewTest(unittest.TestCase):
     def test_functional_spec_keeps_behaviour_and_criteria_for_undecided_values(self):
         text = self.reference("functional-spec")
         steps, checks = section(text, "## Steps"), section(text, "## Checks")
-        self.assertIn("still write acceptance criteria with values: one set per possible reading", steps)
+        self.assertIn("When the inputs conflict, or name a value without settling it, still write acceptance "
+                      "criteria with values: one set per possible reading", steps)
         self.assertIn("with a note that none is chosen", steps)
-        self.assertIn("the waiting state, reading the result again, the retry", steps)
-        self.assertIn("how a malformed input is refused, even when a value is undecided", steps)
-        self.assertIn("list every such value once at the end of the document", steps)
-        self.assertIn("acceptance criteria with values for each named reading, marked as not chosen", checks)
-        self.assertIn("only the undecided values are marked `proposed`", checks)
-        self.assertIn("listed in one place at the end of the document", checks)
+        self.assertIn("such as a waiting state, reading the result again or a retry, where each applies", steps)
+        self.assertIn("how a malformed input is refused, even when a value in it is undecided", steps)
+        self.assertIn("write one value with `(proposed)` right after it; the row's Status does not change", steps)
+        self.assertIn("List every such value once below the table", steps)
+        self.assertIn("also record the `open` POL and name it in `From`", steps)
+        self.assertIn("values for each named reading, marked as not chosen", checks)
+        self.assertIn("with only the undecided values marked `(proposed)`", checks)
+        self.assertIn("listed in one place below the table; the row's Status is unchanged", checks)
+        self.assertIn("asks about each proposed value and each unchosen reading on its own", checks)
+        self.assertIn("values the inputs do not mention listed below the table", text.split("## Steps")[0])
         template = section(text, "## Output template").split("```markdown")[1].split("```")[0]
-        self.assertIn("within one minute (proposed)", table(template)[0][8])
+        (row,) = table(template)
+        self.assertIn("within one minute (proposed)", row[8])
+        self.assertEqual(row[9], "active")
         self.assertIn("Proposed values (not in the inputs) — SPEC-001: confirmation within one minute.", template)
 
     def test_crud_and_wave_checks_allow_the_intended_exceptions(self):
