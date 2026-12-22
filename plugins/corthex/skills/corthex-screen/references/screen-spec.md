@@ -112,14 +112,6 @@ At wireframe check structure, actions, states, regions and draft copy. At integr
 - Every main task has its number of presses, and no control's name is a term only the makers know.
 - A definition that reworks an existing screen lists what that screen does today, each item marked kept, changed or dropped.
 
-## Handing a screen to an agent
-
-When a screen goes to an agent as a prompt rather than a file, write it in six parts, in this order: colours by role name (never raw values), shape, type and motion, the layout in words (top, middle, bottom; left and right; what shares a row and what overlaps what), behaviour and transitions, each part's style, and general rules. End with: "This is a sketch, not a spec. Where it breaks, working behaviour wins over the sketch." (After the prompt that M3E Canvas generates, lnkiai/m3e-canvas `lib/prompt.ts`, MIT.)
-
-## Scoring a plan before building
-
-To review a screen definition before building, score each dimension 0–10, say why it is not 10 and what would make it 10, ask about one gap at a time, apply only what the user picks, then score again; a dimension at 8 or more gets one line (after gstack plan-design-review, MIT).
-
 ## Wireframes
 
 Wireframes show structure and states, not looks, so the review stays on what each screen does.

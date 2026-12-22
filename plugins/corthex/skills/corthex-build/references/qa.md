@@ -111,7 +111,7 @@ The `functional-spec`, `api` and `integration` stages use the same kinds, so tha
 - Every coverage verdict cites screenshots and the data check or a pinned test's assertions, and impressions are reported apart from bugs.
 - Every non-functional Must requirement (REQ) has a test case or a stated way to check it.
 - A behaviour that calls an AI model passes the checks of [ai-cases.md](ai-cases.md).
-- Every performance result names its percentile, its load and where it ran. See [screen checks](exploratory-testing.md#targeted-screen-checks).
+- Every performance result names its percentile, its load and where it ran.
 - Every case uses one of the five `Status` values and records its environment and commit. Every platform-behaviour case names its unforced or real-device check and labels forced evidence.
 - The release gate report counts blocking items, known risks and waivers with their decisions. Every release has an after-release record.
 - Every bug has a status, severity, priority, where it was found, defect type, cause stage, steps, expected and actual results, environment, trace ID and evidence. Every bug found after release has an escape analysis. A repeated bug has its `Stopped by:` line.

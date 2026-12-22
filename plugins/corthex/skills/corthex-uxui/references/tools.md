@@ -10,8 +10,8 @@ Tools and their terms change. The tables give the date their published terms wer
 
 | Tool | What it does | When | License and cost | Data leaving the device | Checked (UTC) |
 | --- | --- | --- | --- | --- | --- |
-| [shadcn/ui](https://ui.shadcn.com) | Accessible React parts copied into the project and adapted there | The second source of parts after the project's own ([components.md](components.md)); names and combinations of parts ([ui-terms.md](ui-terms.md) section 7) | MIT for repository code; no fee for local code | Local components; CLI downloads from registries, and external components may make further requests | 2026-12-06 |
-| [beautifului.dev](https://www.beautifului.dev) | React and Tailwind parts for AI products: approval cards, agent questions, thinking, streaming text, task plans, tool chips | The second source of the AI product parts in [components.md](components.md) section 4 | MIT (keep the copyright notice with copied code); no fee and no account. No official registry: copy the code from the site; registries others made are unofficial | Local code once copied; the site serves the code | 2026-12-19 |
+| [shadcn/ui](https://ui.shadcn.com) | Accessible React parts copied into the project and adapted there | The second source of parts after the project's own ([components.md](components.md)); names and combinations of parts ([ui-terms.md](ui-terms.md) section 6) | MIT for repository code; no fee for local code | Local components; CLI downloads from registries, and external components may make further requests | 2026-12-06 |
+| [beautifului.dev](https://www.beautifului.dev) | React and Tailwind parts for AI products: approval cards, agent questions, thinking, streaming text, task plans, tool chips | The second source of the AI product parts in [components.md](components.md) section 4: copied once, read before use as third-party code, and kept as a local copy with the SHA-256 of each copied file recorded | MIT (keep the copyright notice with copied code); no fee and no account. No official registry and no versions: copy the code from the site; registries others made are unofficial | Local code once copied, and the project builds only from that copy; the site serves the code | 2026-12-19 |
 | [21st.dev](https://21st.dev) | A searchable library of community React parts, with an MCP server and a CLI | Browse the public site only, with the user's approval, for structural ideas. Do not create an account or install its CLI or MCP server. | Searching is free. Each part has its author's license. | Searches go to its service. | 2026-12-19 |
 
 - The project's own component library and design contract come first. In a CORTHEX project, the tokens of stage `mockup`.
@@ -36,10 +36,6 @@ Their principles are not optional: [craft-principles.md](craft-principles.md) re
 | [UI UX Pro Max](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill) | Explore a distinct visual direction when a design is open | Search/recommendation is not verified coverage or user preference |
 | [Open Design](https://github.com/nexu-io/open-design) | Optional design workspace for candidate comparison | Retain project source, review and checkpoint authority; no automatic installation or new service |
 | [HotGaze](https://github.com/suryakosaraju/hotgaze) | An estimate of where attention falls on a screenshot, per named region; its README says it runs locally. Decide on installing it only after a run with the network off from a scratch install | MIT, Python, alpha. A heuristic that favours large areas: a hint about one region, never a pass or a ranking |
-
-### Where eyes land first (optional)
-
-[HotGaze](https://github.com/suryakosaraju/hotgaze) (MIT, commit `a018fac`) predicts attention on a screenshot without a model download: `hotgaze compare a.png b.png --region approve:x,y,w,h` gives the change in each region's share. Use it when two candidates must both keep one control or warning in view. It is a heuristic, not eye tracking: report it as a reference number, never as a pass, a gate or a ranking of candidates. Run it only from a tool-only environment the user approved.
 
 ### Default AI-pattern detector
 
