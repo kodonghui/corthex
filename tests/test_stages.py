@@ -328,6 +328,8 @@ class StageContractTest(unittest.TestCase):
         for rule in ("create a private one under the account the user names",
                      "straight to its default branch: an empty repository has no base for a pull request",
                      "Later changes follow the repository's branch policy",
+                     # The file waits for a rule of the product's own; none is made up to have a file.
+                     "Once a rule comes up that only this product has",
                      "do not repeat there what the profile or these skills say"):
             with self.subTest(rule=rule):
                 self.assertIn(rule, settings)
@@ -1143,9 +1145,9 @@ class ChangeProcedureTest(unittest.TestCase):
                      "## Repeated mistakes\n| Mistake | Seen before in | Stopped by | Why no stronger layer |"):
             with self.subTest(rule=rule):
                 self.assertIn(rule, retrospective)
-        # The lines are read, with the open items that wait for such work, before it starts.
-        self.assertIn("Before similar work, read earlier retrospectives' \"Next time\" lines and open items that wait "
-                      "for it (`corthex-record`)", read_text(SKILLS / "corthex" / "references" / "principles.md"))
+        # The lines are read, with the open work items that wait for such work, before it starts.
+        self.assertIn("Before similar work, read earlier retrospectives' \"Next time\" lines (`corthex-record`) and the "
+                      "open work items that wait for it", read_text(SKILLS / "corthex" / "references" / "principles.md"))
 
 
 class DefaultHumanViewTest(unittest.TestCase):

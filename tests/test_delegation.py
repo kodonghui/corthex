@@ -174,6 +174,7 @@ class WorkerRulesTest(unittest.TestCase):
         self.assertLessEqual(len(rules), 9)
         self.assertLessEqual(len(text.split()), 300)
         for rule in (
+            "These rules hold throughout, even where your brief omits them",
             "Never open a prompt that waits for a person",
             "The bar in your brief is the whole bar",
             "Never merge, deploy, release, pay, send anything outside the project, force-push, or delete what this task "
