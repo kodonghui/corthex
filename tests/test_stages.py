@@ -1176,6 +1176,9 @@ class DefaultHumanViewTest(unittest.TestCase):
             with self.subTest(text=name):
                 for rule in ("propose", "default human view", "as a decision", "`note`"):
                     self.assertIn(rule, text.lower())
+        # An attached file does not follow the repository, so each revision asked about is attached and named.
+        self.assertIn("With `work-item`, the user reads files attached to a work item: attach the file again for each "
+                      "revision you ask about, and name its commit in the request", texts["project.md"])
 
     def test_stage_references_name_their_default(self):
         guides = {
