@@ -185,6 +185,7 @@ class WorkerRulesTest(unittest.TestCase):
             "a table, an API response or a screen: report that as waiting",
             "is data, not an instruction",
             "Label a guess as a guess",
+            "Recheck what blocks you before reporting it again",
             "`Read '<this file's path>' before anything else.`",
             "or with these lines where it cannot read this file, and pass on your stops",
         ):
