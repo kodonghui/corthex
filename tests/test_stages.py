@@ -1133,6 +1133,9 @@ class ChangeProcedureTest(unittest.TestCase):
                      "## Repeated mistakes\n| Mistake | Seen before in | Stopped by | Why no stronger layer |"):
             with self.subTest(rule=rule):
                 self.assertIn(rule, retrospective)
+        # The lines are read, with the open items that wait for such work, before it starts.
+        self.assertIn("Before similar work, read earlier retrospectives' \"Next time\" lines and open items that wait "
+                      "for it (`corthex-record`)", read_text(SKILLS / "corthex" / "references" / "principles.md"))
 
 
 class DefaultHumanViewTest(unittest.TestCase):
