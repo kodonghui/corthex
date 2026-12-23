@@ -322,6 +322,16 @@ class StageContractTest(unittest.TestCase):
                 with self.subTest(doc=doc, kind=kind):
                     self.assertIn("`%s`" % kind, text)
 
+    def test_a_product_without_a_repository_gets_one_first(self):
+        settings = section(read_text(SKILLS / "corthex" / "references" / "project.md"),
+                           "## Project settings: `.corthex/project.json`")
+        for rule in ("create a private one under the account the user names",
+                     "straight to its default branch: an empty repository has no base for a pull request",
+                     "Later changes follow the repository's branch policy",
+                     "do not repeat there what the profile or these skills say"):
+            with self.subTest(rule=rule):
+                self.assertIn(rule, settings)
+
     def test_project_example(self):
         with open(SKILLS / "corthex" / "assets" / "project.example.json", encoding="utf-8") as handle:
             project = json.load(handle)

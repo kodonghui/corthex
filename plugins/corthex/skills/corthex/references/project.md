@@ -4,7 +4,7 @@ One person can run several projects. Each project describes itself in its own re
 
 ## Project settings: `.corthex/project.json`
 
-This file lives in the product repository and is committed with it, so everyone on the project sees the same settings.
+This file lives in the product repository and is committed with it, so everyone on the project sees the same settings. When the product has no repository yet, create a private one under the account the user names, and commit this file and a README straight to its default branch: an empty repository has no base for a pull request. Later changes follow the repository's branch policy. Add a product rules file such as `AGENTS.md` with the first rule that only this product has, such as a data boundary or a check command, and do not repeat there what the profile or these skills say.
 
 | Field | Type | Meaning |
 | --- | --- | --- |
