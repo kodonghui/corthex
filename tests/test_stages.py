@@ -168,6 +168,13 @@ class StageContractTest(unittest.TestCase):
         for heading in ("One-line summary", "Problem and evidence", "Target users", "Goals", "Success metrics", "Non-goals", "Open questions"):
             self.assertIn("## " + heading, brief.split("## Output template", 1)[1])
         self.assertIn("not release-gate tests", checks)
+        # The pass waits for the problem, the users and the goals, and is given for a revision the owner has seen.
+        self.assertIn("While the problem, target users or goals are undecided, ask those questions and do not ask for "
+                      "the pass yet", checks)
+        self.assertIn("What the owner settled in conversation before seeing this revision is a decision, not its pass",
+                      section(brief, "## Steps"))
+        self.assertIn("\n| No. | Question | Why decide | Recommendation | Owner | Decide by |\n",
+                      brief.split("## Output template", 1)[1])
         self.assertEqual(len(STAGES), 15)
 
     def test_stage_skills_share_one_procedure(self):
@@ -314,6 +321,18 @@ class StageContractTest(unittest.TestCase):
             for kind in ID_KINDS:
                 with self.subTest(doc=doc, kind=kind):
                     self.assertIn("`%s`" % kind, text)
+
+    def test_a_product_without_a_repository_gets_one_first(self):
+        settings = section(read_text(SKILLS / "corthex" / "references" / "project.md"),
+                           "## Project settings: `.corthex/project.json`")
+        for rule in ("create a private one under the account the user names",
+                     "straight to its default branch: an empty repository has no base for a pull request",
+                     "Later changes follow the repository's branch policy",
+                     # The file waits for a rule of the product's own; none is made up to have a file.
+                     "Once a rule comes up that only this product has",
+                     "do not repeat there what the profile or these skills say"):
+            with self.subTest(rule=rule):
+                self.assertIn(rule, settings)
 
     def test_project_example(self):
         with open(SKILLS / "corthex" / "assets" / "project.example.json", encoding="utf-8") as handle:
@@ -1126,6 +1145,9 @@ class ChangeProcedureTest(unittest.TestCase):
                      "## Repeated mistakes\n| Mistake | Seen before in | Stopped by | Why no stronger layer |"):
             with self.subTest(rule=rule):
                 self.assertIn(rule, retrospective)
+        # The lines are read, with the open work items that wait for such work, before it starts.
+        self.assertIn("Before similar work, read earlier retrospectives' \"Next time\" lines (`corthex-record`) and the "
+                      "open work items that wait for it", read_text(SKILLS / "corthex" / "references" / "principles.md"))
 
 
 class DefaultHumanViewTest(unittest.TestCase):
@@ -1169,6 +1191,9 @@ class DefaultHumanViewTest(unittest.TestCase):
             with self.subTest(text=name):
                 for rule in ("propose", "default human view", "as a decision", "`note`"):
                     self.assertIn(rule, text.lower())
+        # An attached file does not follow the repository, so each revision asked about is attached and named.
+        self.assertIn("With `work-item`, the user reads files attached to a work item: attach the file again for each "
+                      "revision you ask about, and name its commit in the request", texts["project.md"])
 
     def test_stage_references_name_their_default(self):
         guides = {

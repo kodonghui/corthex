@@ -4,7 +4,7 @@ One person can run several projects. Each project describes itself in its own re
 
 ## Project settings: `.corthex/project.json`
 
-This file lives in the product repository and is committed with it, so everyone on the project sees the same settings.
+This file lives in the product repository and is committed with it, so everyone on the project sees the same settings. When the product has no repository yet, create a private one under the account the user names, and commit this file and a README straight to its default branch: an empty repository has no base for a pull request. Later changes follow the repository's branch policy. Once a rule comes up that only this product has, such as a data boundary or a check command, add a product rules file such as `AGENTS.md`, and do not repeat there what the profile or these skills say.
 
 | Field | Type | Meaning |
 | --- | --- | --- |
@@ -26,7 +26,7 @@ Each entry in `stages` is keyed by a stage key (`brief` through `presentation`, 
 
 | Field | Meaning |
 | --- | --- |
-| `human` | Where people look at and edit this stage, such as `nexus`, `notion`, `miro`, `erd-editor`, `erdcloud`, `figma`, `swagger-ui` or `github`. On a project on NEXUS, NEXUS shows every stage whatever this names, so name `nexus`, or the tool in which people also edit the stage. Propose the stage's default from the table of default human views in [stage-contract.md](stage-contract.md), and when the user picks another, record the choice as a decision and say it in `note`. When a team is still choosing a tool, say which candidates keep their file in the repository or have an MCP server; the choice of a team's tool is the team's |
+| `human` | Where people look at and edit this stage, such as `nexus`, `notion`, `miro`, `erd-editor`, `erdcloud`, `figma`, `swagger-ui`, `github` or `work-item`. With `work-item`, the user reads files attached to a work item: attach the file again for each revision you ask about, and name its commit in the request. On a project on NEXUS, NEXUS shows every stage whatever this names, so name `nexus`, or the tool in which people also edit the stage. Propose the stage's default from the table of default human views in [stage-contract.md](stage-contract.md), and when the user picks another, record the choice as a decision and say it in `note`. When a team is still choosing a tool, say which candidates keep their file in the repository or have an MCP server; the choice of a team's tool is the team's |
 | `link` | Optional. Link to the human view, such as the URL of the shared database, or the path of a file in the repository. The settings file is committed, so in a public repository ask before adding a link to a private workspace, or say in `note` where the view is kept instead |
 | `source` | Path of the text source, a file or a folder, relative to the repository root with forward slashes. Put an alias from `repos` and a colon in front for another repository, such as `design:docs/prd/`. In a folder, translations beside their originals are not read as sources (see [Translations](#translations)). Leave it out while the stage has no text copy |
 | `truth` | Which side wins when the two differ: `source` (the text) or `human` (the tool named in `human`) |

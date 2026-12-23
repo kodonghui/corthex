@@ -52,7 +52,7 @@ The user's current instruction comes first in every stage, then product rules (s
 
 ## Records
 
-- Read earlier retrospectives' "Next time" lines before similar work (`corthex-record`).
+- Before similar work, read earlier retrospectives' "Next time" lines (`corthex-record`) and the open work items that wait for it.
 - Keep Notion pages as database rows. Reuse the same document for the same work; follow the project record destination, else the profile without inventing management systems for simple tasks.
 - After a unit, decision or blocker, record work, reason, result, checks and next action. If recording fails, say it is unrecorded and ask for the needed help. Record decisions with the user's exact words, place, time and replaced decision. Do not repeat an unchanged report.
 

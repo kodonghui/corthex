@@ -4,7 +4,7 @@ description: CORTHEX product definition and integration. Use when writing or rev
 license: Apache-2.0
 metadata:
   author: kodonghui
-  version: "0.43.0"
+  version: "0.44.0"
 ---
 
 # Defining the product
