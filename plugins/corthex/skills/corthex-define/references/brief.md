@@ -19,12 +19,12 @@ In a project cycle keep one brief for the project or release, updated as it deve
 2. Describe the intended outcomes as goals with stable GOAL IDs and the non-goals with reasons. Use the user's words and decisions as their source. If an input is undecided, explicitly mark it open and name its question.
 3. For each goal, identify a qualitative or quantitative success metric with a stable METRIC ID, its goal IDs, calculation or assessment method, target and measurement time. Explain why a metric is not yet known and record an open question where needed. In Notion, write goals and metrics as separate collections, link each metric's `Goal` relation to its goal rows, and sort both new views by their ID with no number column. Product metrics measure outcomes after release. If the system must meet a quality target, record a candidate for a measurable non-functional REQ and link it once requirements define it.
 4. Where useful, summarize key user journeys and link to user flows when available, scope and service makeup via the feature list, constraints, assumptions and risks, target dates, alternative directions and change history. Link the detailed requirements and policy definition; do not copy their rows. Role and authority rules belong to the policy definition.
-5. Draft the feature list, key terms and rule candidates from the agreed problem and journeys. Do not fix REQ, POL or TERM IDs here. Sync the brief and ask its checkpoint owner about the problem, users, goals, metrics and non-goals before domain discovery; record the decision and exact revision. Domain discovery reconciles the terms and candidates, then requirements freezes scope and policies.
+5. Draft the feature list, key terms and rule candidates from the agreed problem and journeys. Do not fix REQ, POL or TERM IDs here. Sync the brief and ask its checkpoint owner about the problem, users, goals, metrics and non-goals before domain discovery; record the decision and exact revision. What the owner settled in conversation before seeing this revision is a decision, not its pass. Domain discovery reconciles the terms and candidates, then requirements freezes scope and policies.
 6. Keep the brief current. A change to an approved goal or non-goal follows the feature-change procedure. Name its ID or existing label and its approval evidence. Keep earlier numbered goal and metric citations resolvable. If assigning IDs to an existing brief, record the old label to ID mapping and keep the original approval evidence. Record answers as DECs. A first answer to an open question starts a feature change only when it changes an approved item. After release, compare measured results with their targets by metric ID.
 
 ## Checks
 
-1. All seven required sections are present. An undecided section says undecided and names the open question.
+1. All seven required sections are present. An undecided section says undecided and names the open question. While the problem, target users or goals are undecided, ask those questions and do not ask for the pass yet.
 2. Problem, target users and goals come from the user's words (transcript turns or DEC), and conjecture is labelled; do not infer intention backwards from code or old documents.
 3. A problem describes a user difficulty or cost, not the absence of a named feature.
 4. Each goal has at least one success metric or a reason why not. Check unique IDs in both collections and verify each metric's relation to its intended goal rows. Each metric gives its calculation, target (or undecided with an open question) and measurement time.
@@ -80,7 +80,7 @@ Invitees can join an event through a valid invitation without asking an organize
 
 ## Open questions
 
-| No. | Question | Why decide | Owner | Decide by |
-| --- | --- | --- | --- | --- |
-| 1 | Which retention period applies after expiry? | Needed to settle the open policy | Product owner | 2026-01-12 |
+| No. | Question | Why decide | Recommendation | Owner | Decide by |
+| --- | --- | --- | --- | --- | --- |
+| 1 | Which retention period applies after expiry? | Needed to settle the open policy | 30 days, so that a late invitee can still be told why | Product owner | 2026-01-12 |
 ```

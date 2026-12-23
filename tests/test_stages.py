@@ -168,6 +168,13 @@ class StageContractTest(unittest.TestCase):
         for heading in ("One-line summary", "Problem and evidence", "Target users", "Goals", "Success metrics", "Non-goals", "Open questions"):
             self.assertIn("## " + heading, brief.split("## Output template", 1)[1])
         self.assertIn("not release-gate tests", checks)
+        # The pass waits for the problem, the users and the goals, and is given for a revision the owner has seen.
+        self.assertIn("While the problem, target users or goals are undecided, ask those questions and do not ask for "
+                      "the pass yet", checks)
+        self.assertIn("What the owner settled in conversation before seeing this revision is a decision, not its pass",
+                      section(brief, "## Steps"))
+        self.assertIn("\n| No. | Question | Why decide | Recommendation | Owner | Decide by |\n",
+                      brief.split("## Output template", 1)[1])
         self.assertEqual(len(STAGES), 15)
 
     def test_stage_skills_share_one_procedure(self):
