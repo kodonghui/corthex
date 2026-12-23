@@ -112,6 +112,10 @@ class StartingConversationTest(unittest.TestCase):
         for rule in ("in the project's records location as it happened", "Do not shorten, reorder, correct or translate it",
                      "a later change of mind is a new sitting, never an edit of an earlier one",
                      "a summary alone is not a transcript", "Point each of its lines to the turns it comes from",
+                     # Another agent can hold the conversation and pass on only parts of it.
+                     "or another agent held it and passed on only parts of it, say at the top of the summary what you have",
+                     "Ask that agent for the whole transcript first; ask the user how to keep the conversation when "
+                     "nobody can export it",
                      "`docs/00-conversation/summary.md`", "Keep the transcript out of the repository unless the user asks",
                      # Records kept in the repository, or none, give the transcript no place of its own.
                      "The records location is the project's, or else the profile's",
