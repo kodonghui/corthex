@@ -63,6 +63,12 @@ class TreeFiguresTest(unittest.TestCase):
                 labels = [el.text for el in root.iter(SVG+"text")]
                 self.assertIn("공용 화면 틀", labels)
                 self.assertIn("/p/{project}/{part}/{stage}/changes", labels)
+                self.assertEqual(labels.count("로그인한 소유자"), 1)
+                self.assertEqual(labels.count("운영 중"), 1)
+                card_y = {el.get("data-diagram-id"): float(el.get("y"))
+                          for el in root.iter(SVG+"rect") if el.get("data-diagram-id")}
+                self.assertEqual(card_y["SCR-142"], card_y["SCR-146"])
+                self.assertGreater(card_y["SCR-143"], card_y["SCR-142"])
                 self.assertEqual(sum(1 for el in root.iter() if el.get("data-diagram-arrow-for")), 4)
 
     def test_sitemap_layout_handles_eight_siblings_and_four_depths(self):
