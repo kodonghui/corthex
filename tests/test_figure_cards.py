@@ -69,3 +69,26 @@ class CardFormTest(unittest.TestCase):
                 self.assertEqual(diagram_check.svg_check(canvas.svg())[0], [])
         data["panels"][0]["parent"] = data["panels"][0]["id"]
         self.assert_rejected(data, "T2", "panels")
+
+    def test_deployment_example_and_binding_names(self):
+        self.assert_renders("deployment-nexus", 1, ("서울 서버", "Docker", "Compose 서비스",
+                                                      "NEXUS_BIND_PORT", "NEXUS_DATA_PATH", "건강 검사 통과"))
+        data = example("deployment-nexus")
+        data["cards"][0]["depends_on"][0]["id"] = "missing"
+        self.assert_rejected(data, "T2", ".depends_on[0].id")
+        data = example("deployment-nexus")
+        data["cards"][1]["ports"] = ["NEXUS_PORT=1234"]
+        self.assert_rejected(data, "T1", "cards[1].ports")
+        data = example("deployment-nexus")
+        data["cards"][1]["depends_on"] = [{"id": "tunnel"}]
+        self.assert_rejected(data, "T2", "cards.depends_on")
+
+    def test_deployment_from_short_and_expanded_service_content(self):
+        data = example("deployment-nexus")
+        for names in (["APP_MODE"], ["APP_MODE", "APP_ZONE", "APP_PATH", "APP_REGION", "APP_OWNER", "APP_NAME",
+                                     "APP_CACHE", "APP_RETRY"]):
+            data["cards"][1].update(environment=names, label="애플리케이션 실행 컨테이너")
+            for mode in ("board", "stage"):
+                findings, canvas = figure.evaluate(data, mode)
+                self.assertEqual(findings, [])
+                self.assertEqual(diagram_check.svg_check(canvas.svg())[0], [])

@@ -1,0 +1,89 @@
+{
+  "form": "deployment",
+  "lang": "ko",
+  "title": "NEXUS 배포 구성",
+  "summary": "NEXUS가 준비된 뒤 터널이 시작됩니다",
+  "caption": "서울 서버의 Docker에서 NEXUS와 터널을 실행합니다. 포트와 볼륨은 배포 변수 이름으로 표시합니다.",
+  "tag": "서울 서버",
+  "icon": "server",
+  "source": "출처: corthex-nexus 80a5cdd, deploy/seoul/compose.yaml",
+  "panels": [
+    {
+      "id": "host",
+      "label": "서울 서버",
+      "icon": "server"
+    },
+    {
+      "id": "runtime",
+      "label": "Docker",
+      "icon": "box",
+      "parent": "host"
+    },
+    {
+      "id": "services",
+      "label": "Compose 서비스",
+      "icon": "layers",
+      "parent": "runtime"
+    }
+  ],
+  "cards": [
+    {
+      "id": "tunnel",
+      "label": "터널",
+      "sub": "tunnel",
+      "icon": "link",
+      "tone": "orange",
+      "role": "automatic",
+      "col": 0,
+      "row": 0,
+      "scope": "services",
+      "image": "cloudflare/cloudflared:2026.11.2",
+      "user": "1000:1000",
+      "memory": "256 MiB",
+      "cpu": "0.5",
+      "volumes": [
+        "NEXUS_TUNNEL_CONFIG",
+        "NEXUS_TUNNEL_CREDENTIALS"
+      ],
+      "depends_on": [
+        {
+          "id": "nexus",
+          "condition": "건강 검사 통과"
+        }
+      ]
+    },
+    {
+      "id": "nexus",
+      "label": "NEXUS",
+      "sub": "nexus",
+      "icon": "server",
+      "tone": "blue",
+      "role": "automatic",
+      "col": 1,
+      "row": 0,
+      "scope": "services",
+      "image": "nexus-v3:${NEXUS_RELEASE}",
+      "user": "1000:1000",
+      "memory": "512 MiB",
+      "cpu": "1.0",
+      "health": "10초마다 검사 · 3초 제한 · 3회 시도",
+      "environment": [
+        "NEXUS_HOST",
+        "NEXUS_PORT",
+        "NEXUS_DATA_DIR",
+        "NEXUS_BACKUP_DIR",
+        "NEXUS_MCP_HOST",
+        "NEXUS_PUBLIC_HOST"
+      ],
+      "ports": [
+        "NEXUS_BIND_PORT",
+        "NEXUS_CONTAINER_PORT"
+      ],
+      "volumes": [
+        "NEXUS_DATA_PATH",
+        "NEXUS_BACKUP_PATH"
+      ]
+    }
+  ],
+  "links": []
+}
