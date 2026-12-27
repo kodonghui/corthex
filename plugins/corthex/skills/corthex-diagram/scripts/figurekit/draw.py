@@ -109,7 +109,8 @@ def header_width(data, theme):
     else:
         tag = pill_width(theme, data["tag"], theme["tag_size"], 600, 17,
                          reserve=True) if data.get("tag") else 0
-        content = max(title, summary, tag)
+        icon = 36 if data.get("stage_title_icon") and data.get("icon") else 0
+        content = max(title+icon, summary, tag)
     return math.ceil(content + 2*theme["margin"])
 
 
@@ -463,7 +464,13 @@ class Canvas:
             if tag:
                 self.pill(w/2, 58, tag, "tag", size=t["tag_size"], weight=600, height=36,
                           anchor="middle", pad=17, radius=18, layer="labels")
-            self.text(w/2, cy, d["title"], size=t["title_size"], weight=t["title_weight"],
+            center = w/2
+            if d.get("stage_title_icon") and icon:
+                center += 18
+                advance = text_advance(d["title"], t["title_size"], t["title_weight"])
+                advance -= .6*max(0, len(d["title"])-1)
+                self.icon(icon, center-advance/2-36, cy-12, 24, stroke=t["white"], layer="labels")
+            self.text(center, cy, d["title"], size=t["title_size"], weight=t["title_weight"],
                       fill=t["white"], anchor="middle", tracking=-.6, layer="labels")
             self.text(w/2, 168 if tag else 153, d["summary"], size=t["summary_size"], anchor="middle",
                       fill=t["source"], layer="labels")
