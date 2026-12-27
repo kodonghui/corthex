@@ -205,7 +205,7 @@ class _Text:
                         anchor=anchor, fill=fill)
 
 
-def _column(pieces, gap, *, rules=False):
+def _column(pieces, gap, *, rule_inset=None):
     def arrange(width):
         parts, offsets, ports = [], [], {}
         y = 0
@@ -218,8 +218,8 @@ def _column(pieces, gap, *, rules=False):
 
         def paint(canvas, x, y):
             for i, (item, top) in enumerate(zip(parts, offsets)):
-                if rules and i:
-                    canvas.hairline(x+ROW_PAD, y+top, x+width-ROW_PAD)
+                if rule_inset is not None and i:
+                    canvas.hairline(x+rule_inset, y+top, x+width-rule_inset)
                 item.paint(canvas, x, y+top)
 
         return _Placed(y-gap if parts else 0, paint, ports)
@@ -449,7 +449,7 @@ def _heading(block, t, where):
     return _Text(block["label"], t["detail_size"]+.5, 500, 2, where+".label").label(fill=t["sub"])
 
 
-def _table_row(item, t, where):
+def _table_row(item, t, where, *, plain=False):
     keys, hot = item.get("keys", ()), item.get("key", False)
     label = _Text(item["label"], t["body_size"], 600 if keys or hot else 400, 2, where+".label")
     detail = _Text(item["detail"], t["detail_size"], 400, 2, where+".detail") if "detail" in item else None
@@ -459,7 +459,7 @@ def _table_row(item, t, where):
     value_minima = [v.minimum for v, _ in values]
     expansions = [max(0, math.ceil(v.full)-v_min) for (v, _), v_min in zip(values, value_minima)]
     extra = sum(expansions)
-    fixed = (row_label_inset(t, keys, reserve=True) + ROW_PAD + ROW_GAP
+    fixed = (row_label_inset(t, keys, reserve=True, plain=plain) + (0 if plain else ROW_PAD) + ROW_GAP
              + pill_pad*len(values) + t["pill_gap"]*max(0, len(values)-1))
     minimum = fixed + label.minimum + (detail.minimum if detail else sum(value_minima))
 
@@ -481,7 +481,7 @@ def _table_row(item, t, where):
 
         def paint(canvas, x, y):
             canvas.row(Rect(x, y, x+width, y+height), names, keys=keys, detail=details,
-                       values=pills, hot=hot, where=where)
+                       values=pills, hot=hot, plain=plain, where=where)
 
         return _Placed(height, paint, {item["id"]: height/2} if "id" in item else {})
 
@@ -489,7 +489,9 @@ def _table_row(item, t, where):
 
 
 def _rows(block, t, where):
-    return _column([_table_row(item, t, loc) for item, loc in _item_paths(block, where)], 0, rules=True)
+    plain = not any(item.get("keys") for item in block["items"])
+    return _column([_table_row(item, t, loc, plain=plain) for item, loc in _item_paths(block, where)],
+                   0, rule_inset=0 if plain else ROW_PAD)
 
 
 def _progress(block, t, where):
