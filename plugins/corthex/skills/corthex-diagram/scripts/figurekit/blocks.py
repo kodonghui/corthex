@@ -614,10 +614,11 @@ def measure_card(card, theme, width=None, *, lang="en", min_width=None, part_pit
     return CardLayout(*_measure(card_piece, width, where), halo)
 
 
-def draw_card(canvas, rect, card, layout, *, soft=False):
+def draw_card(canvas, rect, card, layout, *, soft=False, center=False):
     """Paint a measured card. Return its routing rectangle and absolute port y positions."""
     _check_rect(rect, layout)
     outer = canvas.card(rect, id=card["id"], key=card.get("key", False), gap=card.get("gap", False),
                         outside=card.get("outside", False), soft=soft)
-    layout._placed.paint(canvas, rect.left, rect.top)
-    return outer, {name: outer.top+offset for name, offset in layout.ports.items()}
+    inset = (rect.height-layout.height)/2 if center else 0
+    layout._placed.paint(canvas, rect.left, rect.top+inset)
+    return outer, {name: outer.top+inset+offset for name, offset in layout.ports.items()}
