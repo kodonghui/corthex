@@ -1,7 +1,7 @@
 """Validate, measure and paint the content blocks shared by card forms."""
 from dataclasses import dataclass, field
 import math
-from typing import Callable, Dict
+from typing import Callable, Dict, Tuple
 
 from .draw import ROW_GAP, ROW_PAD, boundary_text, pill_width, row_label_inset
 from .icons import ICONS
@@ -98,7 +98,7 @@ def validate_card(card, findings, where="card", *, required=None, optional=None)
 class _Placed:
     height: float
     paint: Callable
-    ports: Dict[str, float] = field(default_factory=dict)
+    ports: Dict[str, Tuple[float, float]] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -121,7 +121,7 @@ class BlockLayout:
     @property
     def ports(self):
         """Return each part or row center as an offset from the content top."""
-        return dict(self._placed.ports)
+        return {name: (lo+hi)/2 for name, (lo, hi) in self._placed.ports.items()}
 
 
 @dataclass(frozen=True)
@@ -131,7 +131,12 @@ class CardLayout(BlockLayout):
     @property
     def ports(self):
         """Return port offsets from the outside top, including any key halo."""
-        return {name: y + self.halo for name, y in self._placed.ports.items()}
+        return {name: y+self.halo for name, y in super().ports.items()}
+
+    @property
+    def port_spans(self):
+        """Return the vertical ranges of movable part ports, relative to the outside top."""
+        return {name: (lo+self.halo, hi+self.halo) for name, (lo, hi) in self._placed.ports.items() if lo < hi}
 
     def outer(self, rect):
         """Return the routing obstacle for a card placed at rect."""
@@ -216,7 +221,7 @@ def _column(pieces, gap, *, rule_inset=None):
             item = piece.arrange(width)
             parts.append(item)
             offsets.append(y)
-            ports.update({name: y+offset for name, offset in item.ports.items()})
+            ports.update({name: (y+lo, y+hi) for name, (lo, hi) in item.ports.items()})
             y += item.height + gap
 
         def paint(canvas, x, y):
@@ -241,9 +246,9 @@ def _inset(piece, horizontal, vertical, *, inner=False, port=None, min_height=0)
                 canvas.inner(Rect(x, y, x+width, y+height), radius=9)
             inside.paint(canvas, x+horizontal, y+top)
 
-        ports = {name: top+y for name, y in inside.ports.items()}
+        ports = {name: (top+lo, top+hi) for name, (lo, hi) in inside.ports.items()}
         if port:
-            ports[port] = height/2
+            ports[port] = (0, height)
         return _Placed(height, paint, ports)
 
     return _Piece(piece.minimum+2*horizontal, arrange)
@@ -266,7 +271,7 @@ def _icon_text(piece, icon, theme, *, tone=None, size=18, gap=8, top_aligned=Fal
                 canvas.icon(icon, x, iy, size, stroke=theme["sub"])
             body.paint(canvas, x+size+gap, y+top)
 
-        return _Placed(height, paint, {name: top+cy for name, cy in body.ports.items()})
+        return _Placed(height, paint, {name: (top+lo, top+hi) for name, (lo, hi) in body.ports.items()})
 
     return _Piece(piece.minimum+size+gap, arrange)
 
@@ -479,7 +484,7 @@ def _table_row(item, t, where, *, plain=False, compact=False):
             canvas.row(Rect(x, y, x+width, y+height), names, keys=keys, detail=details,
                        values=pills, hot=hot, plain=plain, where=where)
 
-        return _Placed(height, paint, {item["id"]: height/2} if "id" in item else {})
+        return _Placed(height, paint, {item["id"]: (height/2, height/2)} if "id" in item else {})
 
     return _Piece(minimum, arrange)
 

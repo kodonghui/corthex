@@ -27,13 +27,13 @@ A card's optional `align` names another card's content port, such as `backup.cop
 
 ## System architecture
 
-Set `form` to `architecture`. Include an icon and a role for each card. Use `pass`, `read` and `write` to distinguish forwarding, reading and writing. `block` and `back` are available for restrictions and responses. Place actual module or service names in `sub`. Use the same row span for matching parts across columns and link to a specific part using its ID.
+Set `form` to `architecture`. Include an icon and a role for each card. Use `pass`, `read` and `write` to distinguish forwarding, reading and writing. `block` and `back` are available for restrictions and responses. Place actual module or service names in `sub`. Use the same row span for matching parts across columns and link to a specific part using its ID. When a card and a facing part overlap vertically by at least 32 px, their ports can use a shared height for a straight connector.
 
 [Architecture example](../assets/architecture-nexus.json)
 
 ## Deployment
 
-Set `form` to `deployment`. Use panels for the device and Docker boundary. A card's `kind` is `external`, `service` or `folder`. A service requires `image`, `user`, `memory` and `cpu` strings. Its optional `health` describes the service check. Use uppercase variable names in `environment`. Put the port name on the incoming network link. Keep configuration and credential values in the environment or secret store.
+Set `form` to `deployment`. Use panels for the device and Docker boundary. A card's `kind` is `external`, `service` or `folder`. A service requires `image`, `user`, `memory` and `cpu` strings. Its optional `health` describes the service check. Use uppercase variable names in `environment`. Put the port name on the incoming network link. A horizontal ingress label sits between the outside card and the first panel boundary with at least 8 px of clearance on each side. Keep configuration and credential values in the environment or secret store.
 
 Each `mounts` entry has an `id`, a container path in `label`, the ID of a `folder` card, and optional `read_only`. The volume row connects to that folder using the corresponding read or write style. For a folder directly below a service, set `from_side: "bottom"` on the mount. The connector runs from the bottom of the service to the top of the folder. `depends_on` contains objects with a service `id` and an optional `condition` label. A dotted arrow from each prerequisite to its dependent shows startup order. Startup dependencies must be acyclic. Add network requests as `pass` links.
 

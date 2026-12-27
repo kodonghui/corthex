@@ -190,7 +190,7 @@ def _draw_panels(canvas, panels, areas):
             x += canvas.pill(x, cy, item["label"], item.get("tone", "info"), layer="panels")+6
 
 
-def _link(item, theme, layouts=None, label_measure=label_space):
+def _link(item, theme, layouts=None, label_measure=label_space, *, movable_parts=False):
     fixed = None
     if layouts and item.get("_lane"):
         left, right = (layouts[item[end].split(".")[0]] for end in ("from", "to"))
@@ -201,7 +201,8 @@ def _link(item, theme, layouts=None, label_measure=label_space):
         side = item.get(end+"_side")
         sides = (side,) if side else ("left", "right") if part else SIDES
         offset = layouts[card].ports[part] if part and layouts else fixed
-        return Port(card, sides, offset)
+        span = layouts[card].port_spans.get(part) if part and layouts and movable_parts else None
+        return Port(card, sides, offset, span=span)
 
     label = label_measure(theme, item["label"]) if item.get("label") else None
     return Link(item["id"], port("from"), port("to"), label)
@@ -295,7 +296,7 @@ def render_graph(data, theme, font, *, column_gap=None, row_gap=None, paint_wire
                             layout = measure_card(card, t, width, lang=lang, min_width=minimum_card_width,
                                                   part_pitch=pitch, where=where)
                         layouts[id] = layout
-            links = [_link(item, t, layouts, label_measure) for item in data["links"]]
+            links = [_link(item, t, layouts, label_measure, movable_parts=align_parts) for item in data["links"]]
             grid = layout_grid(cells(layouts), links, halos=halos, **config)
 
             def position(id, y):

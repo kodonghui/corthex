@@ -58,7 +58,7 @@ def label_space(theme, value, *, side_gap=None):
     if theme["label_on_line"]:
         return LineLabel(pill_width(theme, value, size, 600, 10, reserve=True), 24,
                          visible=theme["line_space"], side_gap=side_gap)
-    return LineLabel(text_width(value, size, 600), size*1.1, theme["wire_label_rise"], 3, side_gap)
+    return LineLabel(text_width(value, size, 600), size*1.1, theme["wire_label_rise"], 3, side_gap=side_gap)
 
 
 ROW_PAD = 14

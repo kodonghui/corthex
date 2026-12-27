@@ -4,7 +4,6 @@
   "title": "NEXUS 배포 구성",
   "summary": "Cloudflare 요청을 받아 Docker에서 처리하고 서울 서버에 저장합니다",
   "caption": "Cloudflare 요청은 서울 서버의 터널을 거쳐 NEXUS에 도착합니다. 데이터와 백업은 서버 폴더에 쓰고 터널 설정은 읽기 전용으로 연결합니다.",
-  "tag": "서울 서버",
   "icon": "server",
   "source": "출처: corthex-nexus 80a5cdd, deploy/seoul/compose.yaml · README.ko.md",
   "panels": [
@@ -30,7 +29,7 @@
     {
       "id": "cloud",
       "label": "Cloudflare",
-      "sub": "Cloudflare Tunnel",
+      "sub": "Tunnel",
       "kind": "external",
       "icon": "cloud",
       "tone": "orange",
