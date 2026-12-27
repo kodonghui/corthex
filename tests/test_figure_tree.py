@@ -37,6 +37,7 @@ class TreeFiguresTest(unittest.TestCase):
         del data["nodes"][1:2]
         del data["links"][-1]
         self.checked(data, "board")
+        data["nodes"][0]["label"] = "Incoming request"
         group = data["layers"][0]["id"]
         data["nodes"].extend({"id": "entry-"+str(i), "label": "Request "+str(i), "sub": "input",
                               "layer": group, "kind": "term", "role": "Prepare the request"}
@@ -69,6 +70,9 @@ class TreeFiguresTest(unittest.TestCase):
                           for el in root.iter(SVG+"rect") if el.get("data-diagram-id")}
                 self.assertEqual(card_y["SCR-142"], card_y["SCR-146"])
                 self.assertGreater(card_y["SCR-143"], card_y["SCR-142"])
+                card_w = {el.get("data-diagram-id"): float(el.get("width"))
+                          for el in root.iter(SVG+"rect") if el.get("data-diagram-id")}
+                self.assertGreater(card_w["SCR-143"], 2*card_w["SCR-144"])
                 self.assertEqual(sum(1 for el in root.iter() if el.get("data-diagram-arrow-for")), 4)
 
     def test_sitemap_layout_handles_eight_siblings_and_four_depths(self):

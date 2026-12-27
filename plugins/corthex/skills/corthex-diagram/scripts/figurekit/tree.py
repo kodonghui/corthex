@@ -125,7 +125,7 @@ def _layer_styles(theme, links, lang):
 
 def _layer_layout(data, theme, cards, legend, lang):
     t = theme
-    margin, pad, col_gap, edge_track = t["margin"], 16, 32, 28
+    margin, pad, col_gap = t["margin"], 16, 32
     layers = data["layers"]
     members = defaultdict(list)
     for index, node in enumerate(data["nodes"]):
@@ -143,15 +143,20 @@ def _layer_layout(data, theme, cards, legend, lang):
             items = cards[key]["blocks"][-1]["items"]
             chip_width = sum(pill_width(t, item["label"], reserve=True)+6 for item in items)-6
             full_chips[col] = max(full_chips[col], chip_width+2*t["card_padding"])
-    start = margin + pad + title_width + 24
-    reserved = start + col_gap*(len(cols)-1) + pad + margin + edge_track
-    single_row = [max(w, needed) for w, needed in zip(cols, full_chips)]
-    if reserved+sum(single_row) <= max(WIDTHS):
-        cols = single_row
-    width = canvas_width(data, t, reserved + sum(cols), legend)
-    extra = (width-reserved-sum(cols))/len(cols)
-    cols = [size+min(extra, max(0, 338-size)) for size in cols]
+    dense = len(cols) >= 4
+    if dense:
+        col_gap = 22
+        title_width = min(title_width, 94)
+    start = margin + pad + title_width + (12 if dense else 24)
+    reserved = start + col_gap*(len(cols)-1) + pad + margin
+    minimum = max(cols)
+    single_row = max(minimum, *full_chips)
+    if reserved+single_row*len(cols) <= max(WIDTHS):
+        minimum = single_row
+    width = canvas_width(data, t, reserved + minimum*len(cols), legend)
+    cols = [(width-reserved)/len(cols)] * len(cols)
     layouts, rects, headings, tracks_y, bands = {}, {}, [], [], []
+    heading_layouts = []
     traffic = defaultdict(int)
     ranks = {layer["id"]: i for i, layer in enumerate(layers)}
     depth = {node["id"]: ranks[node["layer"]] for node in data["nodes"]}
@@ -165,10 +170,18 @@ def _layer_layout(data, theme, cards, legend, lang):
         for col, (index, key) in enumerate(group):
             layouts[key] = measure_card(cards[key], t, cols[col], lang=lang, min_width=180,
                                         where="nodes[{}]".format(index))
-        height = max([42, *(layouts[key].height for _, key in group)])
+        title = measure_blocks([{"type": "heading", "label": layer["label"]}],
+                               dict(t, detail_size=t["name_size"]-.5, sub=t["on_background"]),
+                               title_width, where="layers[{}].label".format(i))
+        description = measure_blocks([{"type": "heading", "label": layer["sub"]}],
+                                     dict(t, sub=t["on_background"]), title_width,
+                                     where="layers[{}].sub".format(i))
+        head_height = title.height+7+description.height
+        height = max([head_height, *(layouts[key].height for _, key in group)])
         bands.append(Rect(margin, y, width-margin, y+height+2*pad))
         # These same rectangles are reserved as obstacles during routing.
-        headings.append(Rect(margin+pad, y+pad, margin+pad+title_width, y+pad+42))
+        headings.append(Rect(margin+pad, y+pad, margin+pad+title_width, y+pad+head_height))
+        heading_layouts.append((title, description))
         x = start
         for col, (_, key) in enumerate(group):
             rects[key] = Rect(x, y+pad, x+cols[col], y+pad+height)
@@ -176,7 +189,7 @@ def _layer_layout(data, theme, cards, legend, lang):
         channel = max(48, 20+traffic[i]*15) if traffic[i] else 34
         tracks_y.append(bands[-1].bottom+channel/2)
         y = bands[-1].bottom+channel
-    return width, bands, headings, rects, layouts, depth, tracks_y
+    return width, bands, headings, heading_layouts, rects, layouts, depth, tracks_y
 
 
 def _layer_routes(data, theme, width, bands, heads, boxes, depth, tracks):
@@ -195,8 +208,8 @@ def _layer_routes(data, theme, width, bands, heads, boxes, depth, tracks):
         links.append(Link(key, Port(a, (start,), note=note), Port(b, (end,)),
                           label_space(t, label) if label else None))
     m = t["margin"]
-    result = route(boxes, links, bounds=Rect(m+3, bands[0].top-12, width-m-3, tracks[-1]+20),
-                   obstacles=heads, tracks_x=(width-m-18,), tracks_y=tracks,
+    result = route(boxes, links, bounds=Rect(m+3, bands[0].top-12, width-m+28, tracks[-1]+20),
+                   obstacles=heads, tracks_x=(width-m+18,), tracks_y=tracks,
                    clearance=10, radius=t["wire_radius"], head=t["arrow_length"],
                    port=t["port_radius"], note_offset=30)
     return result, labels
@@ -222,7 +235,8 @@ def layers(data, findings, theme, font):
         card = legacy_card(node, lang)
         card["blocks"].insert(0, {"type": "list", "items": [node["role"]]})
         cards[node["id"]] = card
-    width, bands, headings, rects, layouts, depth, tracks = _layer_layout(data, theme, cards, legend, lang)
+    width, bands, headings, heading_layouts, rects, layouts, depth, tracks = _layer_layout(
+        data, theme, cards, legend, lang)
     boxes = {key: layouts[key].outer(rect) for key, rect in rects.items()}
     routes, labels = _layer_routes(data, theme, width, bands, headings, boxes, depth, tracks)
     numbered = sorted((link["n"], link["note"]) for link in data["links"] if "n" in link)
@@ -235,14 +249,11 @@ def layers(data, findings, theme, font):
     rows = (len(numbered)+cols-1)//cols
     height = bottom + (40+30*rows if numbered else 0) + (20+21*len(examples) if examples else 0)
     canvas = Canvas(data, theme, width, height+theme["footer_space"], font)
-    for i, (band, head, layer) in enumerate(zip(bands, headings, data["layers"])):
+    for band, head, (title, description) in zip(bands, headings, heading_layouts):
         canvas.panel(band)
-        canvas.text(head.left, head.top+9, layer["label"], size=theme["name_size"],
-                    weight=600, fill=theme["on_background"], limit=head.width,
-                    where="layers[{}].label".format(i))
-        canvas.text(head.left, head.top+32, layer["sub"], size=theme["detail_size"],
-                    fill=theme["on_background"], limit=head.width,
-                    where="layers[{}].sub".format(i))
+        split = head.top+title.height
+        draw_blocks(canvas, Rect(head.left, head.top, head.right, split), title)
+        draw_blocks(canvas, Rect(head.left, split+7, head.right, head.bottom), description)
     for node in data["nodes"]:
         key = node["id"]
         draw_card(canvas, rects[key], dict(cards[key], gap=gap(node)), layouts[key])
@@ -386,7 +397,7 @@ def _shared_screen_values(shells, screens):
     return shared
 
 
-def _screen_content(screen, shared):
+def _screen_content(screen, shared, wide=False):
     values = shared.get(screen.get("shell"), {})
     chips = _screen_chips({field: screen[field] for field in ("access", "status")
                            if screen[field] != values.get(field)})
@@ -394,8 +405,11 @@ def _screen_content(screen, shared):
     parts = []
     for i, section in enumerate(screen["sections"]):
         part = {"label": section} if isinstance(section, str) else section
-        parts.append({"id": "section-"+str(i), "label": part["label"], "icon": part.get("icon", "list")})
-    return content + [{"type": "parts", "items": parts}]
+        drawn = {"label": part["label"], "icon": part.get("icon", "list")}
+        if not wide:
+            drawn["id"] = "section-"+str(i)
+        parts.append(drawn)
+    return content + [{"type": "tiles" if wide else "parts", "items": parts}]
 
 
 def _screen_layouts(data, theme, screens, levels, shared):
@@ -472,6 +486,30 @@ def _tree_positions(roots, children, levels, heights, xpos, top, spacing):
     return rects
 
 
+def _widen_screen_leaves(screens, shared, levels, children, rects, xpos, layouts, heights, theme):
+    """Use vacant columns beside short branches for pairs of screen sections."""
+    pad = theme["card_padding"]
+    name_theme = dict(theme, detail_size=17.5, sub=theme["ink"])
+    for level, later in zip(levels, levels[1:]):
+        right = xpos[later[0]][1]
+        for key in level:
+            if children[key] or len(screens[key]["sections"]) < 2:
+                continue
+            box = rects[key]
+            reserve = Rect(box.right+2, box.top-14, right+2, box.bottom+14)
+            if any(reserve.touches(other) for other in rects.values()):
+                continue
+            width = right-box.left-2*pad
+            body = _screen_content(screens[key], shared, wide=True)
+            if width < measure_blocks(body, theme).min_width:
+                continue
+            new_body = measure_blocks(body, theme, width)
+            name = measure_blocks([{"type": "heading", "label": screens[key]["label"]}], name_theme, width)
+            height = 89+name.height+new_body.height
+            if height < heights[key]:
+                xpos[key], layouts[key], heights[key] = (box.left, right), (name, new_body), height
+
+
 def _shell_panels(shells, screens, rects, shared, theme):
     panels = []
     for shell in shells:
@@ -486,13 +524,13 @@ def _shell_panels(shells, screens, rects, shared, theme):
         label = max(text_width(shell["label"], theme["name_size"], 600),
                     text_width(shell.get("sub", ""), theme["detail_size"]))
         same_line = label+strip+70 <= panel_width
-        head = (54 if shell.get("sub") else 38) + (28 if chips and not same_line else 0)
+        head = (74 if shell.get("sub") else 54) + (28 if chips and not same_line else 0)
         panel = Rect(min(box.left for box in boxes)-14, min(box.top for box in boxes)-head,
                      max(box.right for box in boxes)+14, max(box.bottom for box in boxes)+14)
         if any(panel.touches(rect) for key, rect in rects.items() if key not in members) or any(
-                panel.touches(other) for _, other, _, _, _ in panels):
+                panel.touches(other) for _, other, _, _ in panels):
             raise LayoutError("keep each shared shell together around its screen branches or split the map")
-        panels.append((shell, panel, chips, strip, same_line))
+        panels.append((shell, panel, chips, same_line))
     return panels
 
 
@@ -526,14 +564,17 @@ def sitemap(data, findings, theme, font):
     shells = data.get("shells", ())
     shared = _shared_screen_values(shells, screens)
     width, heights, layouts, xpos, legend = _screen_layouts(data, t, screens, levels, shared)
+    spacing = 108 if len(shells) > 1 else 28
     rects = _tree_positions(children[None], children, levels, heights, xpos,
-                            0, 76 if len(shells) > 1 else 28)
+                            0, spacing)
+    _widen_screen_leaves(screens, shared, levels, children, rects, xpos, layouts, heights, t)
+    rects = _tree_positions(children[None], children, levels, heights, xpos, 0, spacing)
     panels = _shell_panels(shells, screens, rects, shared, t)
-    top = min([box.top for box in rects.values()]+[box.top for _, box, _, _, _ in panels])
+    top = min([box.top for box in rects.values()]+[box.top for _, box, _, _ in panels])
     offset = t["content_top"]-top
-    bottom = max([box.bottom for box in rects.values()] + [box.bottom for _, box, _, _, _ in panels])+offset
+    bottom = max([box.bottom for box in rects.values()] + [box.bottom for _, box, _, _ in panels])+offset
     canvas = Canvas(data, t, width, bottom+t["footer_space"], font)
-    for shell, box, chips, strip, same_line in panels:
+    for shell, box, chips, same_line in panels:
         panel = Rect(box.left, box.top+offset, box.right, box.bottom+offset)
         canvas.panel(panel)
         canvas.icon("window", panel.left+14, panel.top+12, 20, stroke=t["on_background"])
@@ -542,7 +583,8 @@ def sitemap(data, findings, theme, font):
         if shell.get("sub"):
             canvas.text(panel.left+42, panel.top+40, shell["sub"], size=t["detail_size"],
                         fill=t["on_background"], limit=panel.width-56, where="shell description")
-        x = panel.right-10-strip if same_line else panel.left+42
+        painted = sum(canvas.pill_width(chip["label"])+6 for chip in chips)-6
+        x = panel.right-14-painted if same_line else panel.left+42
         cy = panel.top+(22 if same_line else 63 if shell.get("sub") else 47)
         for chip in chips:
             x += canvas.pill(x, cy, chip["label"], chip["tone"])+6
