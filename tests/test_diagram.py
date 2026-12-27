@@ -576,6 +576,63 @@ class RenderedGeometryTest(unittest.TestCase):
             self.assertEqual(run("--require-check",path).returncode,0)
 
 
+class StaticSvgTest(unittest.TestCase):
+    def svg(self, body, static=True):
+        mark = ' data-diagram-static="true"' if static else ""
+        return '<svg viewBox="0 0 200 100"' + mark + '>' + body + "</svg>"
+
+    def test_static_svg_with_bounds_passes_require_check(self):
+        source = self.svg('<rect x="10" y="10" width="100" height="60"/>'
+                          '<text data-diagram-box="20 20 90 40">Task</text>'
+                          '<line data-diagram-decoration="true" x1="10" x2="110" y1="55" y2="55"/>')
+        self.assertEqual(diagram_check.svg_check(source), ([], 2, 0, True))
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "static.svg"
+            path.write_text(source, encoding="utf-8")
+            self.assertEqual(run("--require-check", path).returncode, 0)
+
+    def test_static_declaration_cannot_hide_connectors(self):
+        for connector in (
+            '<line x1="50" y1="25" x2="95" y2="25"/>',
+            '<path data-diagram-edge="true" data-diagram-decoration="true" d="M50 25 H95"/>',
+            '<path data-diagram-arrow-for="wire-link" data-diagram-box="86 21 95 30" d="M86 21 L95 25 L86 30"/>',
+            '<path marker-end="url(#arrow)" d="M50 25 H95"/>',
+        ):
+            with self.subTest(connector=connector):
+                src = self.svg('<rect x="10" y="10" width="40" height="30"/>'
+                               '<rect x="95" y="10" width="40" height="30"/>' + connector)
+                findings, _, _, complete = diagram_check.svg_check(src)
+                self.assertFalse(complete)
+                self.assertIn((1, "R1", "error", "static SVG contains connector geometry; remove its static declaration"),
+                              findings)
+
+    def test_missing_declaration_and_missing_bounds_remain_unchecked(self):
+        plain = self.svg('<text x="10" y="20">Task</text>', static=False)
+        empty = self.svg('<title>Unmeasured</title>')
+        for src, message in ((plain, "no connectors were checked"), (empty, "no bounds were checked in the static SVG")):
+            with self.subTest(message=message):
+                findings, _, count, complete = diagram_check.svg_check(src)
+                self.assertEqual((findings, count, complete), ([(1, "R1", "warn", message)], 0, False))
+
+    def test_text_outside_a_static_box_or_canvas_is_rejected(self):
+        source = self.svg('<rect x="10" y="10" width="100" height="60"/>'
+                          '<text data-diagram-box="20 20 128 40">Task outside its card</text>'
+                          '<text data-diagram-box="170 20 202 40">Beyond the canvas</text>')
+        findings, _, _, _ = diagram_check.svg_check(source)
+        self.assertIn((1, "R3", "error", "text 3 extends outside box 2"), findings)
+        self.assertIn((1, "R3", "error", "text 4 extends outside the canvas"), findings)
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "overflow.svg"
+            path.write_text(source, encoding="utf-8")
+            self.assertEqual(run("--require-check", path).returncode, 1)
+
+    def test_overlapping_static_labels_are_rejected(self):
+        source = self.svg('<text data-diagram-box="20 20 80 40">Overlapping</text>'
+                          '<text data-diagram-box="55 30 90 50">Labels</text>')
+        findings, _, _, _ = diagram_check.svg_check(source)
+        self.assertEqual(findings, [(1, "R4", "error", "text 3 overlaps text 2")])
+
+
 class CommandTest(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()

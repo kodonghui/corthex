@@ -801,6 +801,54 @@ def label_span(rect, visible, spine, protected, pad):
     return False
 
 
+def static_viewport(root):
+    """Return the viewport in the same coordinates as the measured bounds."""
+    if root.get("viewBox") is not None:
+        parts = numbers(root.get("viewBox"))
+    else:
+        # Fixed SVG may use pixel lengths without an explicit viewBox.
+        parts = [0, 0]
+        for key in ("width", "height"):
+            value = root.get(key, "").strip()
+            parsed = numbers(value[:-2] if value.endswith("px") else value)
+            if len(parsed) != 1:
+                raise ValueError
+            parts.append(parsed[0])
+    if len(parts) != 4 or min(parts[2:]) <= 0:
+        raise ValueError
+    x, y, width, height = parts
+    return x, y, x+width, y+height
+
+
+def static_connector_tag(el):
+    """Explicit connector markup contradicts a static declaration."""
+    return (el.get("data-diagram-edge") == "true" or el.get("data-edge") == "true" or
+            "flowchart-link" in el.get("class", "").split() or
+            "data-diagram-arrow-for" in el.attrib or "data-diagram-port-for" in el.attrib or
+            any(el.get(key, "").strip() not in ("", "none")
+                for key in ("marker", "marker-start", "marker-mid", "marker-end")))
+
+
+def static_overlaps(bounds, viewport, finding):
+    """Check clipping and overlaps while allowing boxes and their contents to nest."""
+    active = []
+    for rect, kind, no, _, _ in sorted(bounds, key=lambda item: item[0][1]):
+        if not contains_rect(viewport, rect):
+            finding("R3", "error", "{} {} extends outside the canvas".format(kind, no))
+        active = [(b, k, n) for b, k, n in active if b[3] - rect[1] > EPS]
+        for other, other_kind, other_no in active:
+            if min(rect[2], other[2]) - max(rect[0], other[0]) <= EPS:
+                continue
+            if kind == other_kind:
+                if kind == "text" or not (contains_rect(rect, other) or contains_rect(other, rect)):
+                    finding("R4", "error", "{} {} overlaps {} {}".format(kind, no, other_kind, other_no))
+            else:
+                text, text_no, box, box_no = (rect, no, other, other_no) if kind == "text" else (other, other_no, rect, no)
+                if not contains_rect(box, text):
+                    finding("R3", "error", "text {} extends outside box {}".format(text_no, box_no))
+        active.append((rect, kind, no))
+
+
 def svg_check(source):
     """Return findings, obstacle count, connector count, fully checked.
 
@@ -1090,7 +1138,22 @@ def svg_check(source):
         if marker.get("id") in used_markers and marker.get("markerUnits", "strokeWidth") == "strokeWidth":
             finding("R5", "warn", 'marker {} scales with stroke width; use markerUnits="userSpaceOnUse" '
                     'for fixed-size arrowheads'.format(number))
-    if not edges and not any(rule == "R2" for _, rule, _, _ in out):
+    if root.get("data-diagram-static") == "true":
+        if edges or endpoints or used_markers or any(static_connector_tag(el) for el in root.iter()):
+            complete = False
+            finding("R1", "error", "static SVG contains connector geometry; remove its static declaration")
+        elif not bounds:
+            complete = False
+            finding("R1", "warn", "no bounds were checked in the static SVG")
+        else:
+            try:
+                viewport = static_viewport(root)
+            except ValueError:
+                complete = False
+                finding("R1", "warn", "static SVG needs a measurable canvas or viewBox")
+            else:
+                static_overlaps(bounds, viewport, finding)
+    elif not edges and not any(rule == "R2" for _, rule, _, _ in out):
         complete = False
         finding("R1","warn","no connectors were checked")
     return out,len(bounds),len(edges),complete
