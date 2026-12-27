@@ -110,7 +110,18 @@ class TreeFiguresTest(unittest.TestCase):
                 self.assertEqual(result.returncode, 0, result.stdout)
                 root = self.checked(data, mode)
                 cards = {el.get("data-diagram-id"): el for el in root.iter(SVG+"rect") if el.get("data-diagram-id")}
-                x = float(cards[data["topic"]["id"]].get("x"))
+                topic = cards[data["topic"]["id"]]
+                x = float(topic.get("x"))
+                center_y = float(topic.get("y"))+float(topic.get("height"))/2
+                for side, edge_x in (("left", x), ("right", x+float(topic.get("width")))):
+                    feed = "wire-"+side+"-feed"
+                    port = next(el for el in root.iter(SVG+"circle") if el.get("data-diagram-port-for") == feed)
+                    self.assertAlmostEqual(float(port.get("cx")), edge_x, places=3)
+                    self.assertAlmostEqual(float(port.get("cy")), center_y, places=3)
+                    path = next(el for el in root.iter(SVG+"path") if el.get("id") == feed)
+                    start, end = path.get("d")[1:].split(" L")
+                    self.assertAlmostEqual(float(start.split()[1]), center_y, places=3)
+                    self.assertAlmostEqual(float(end.split()[1]), center_y, places=3)
                 columns = [[], []]
                 for branch in data["branches"]:
                     card = cards[branch["id"]]
@@ -121,10 +132,27 @@ class TreeFiguresTest(unittest.TestCase):
                     self.assertEqual(column, sorted(column))
                 left, right = (column[-1][0]+column[-1][1]-column[0][0] for column in columns)
                 self.assertLess(abs(left-right), 60)
-                labels = [el.text for el in root.iter(SVG+"text")]
+                labels = {el.text: el for el in root.iter(SVG+"text")}
                 for branch in data["branches"]:
                     self.assertIn("{}개".format(len(branch["items"])), labels)
+                    for item in branch["items"]:
+                        self.assertEqual(labels[item].get("text-anchor"), "middle")
+                self.assertTrue({"트리", "유저 플로우", "양식 스크립트", "corthex-diagram · references/choose.md"} <= labels.keys())
                 self.assertFalse(any(el.get("data-diagram-arrow-for") for el in root.iter()))
+
+    def test_mindmap_uses_one_item_style_with_legacy_branch_settings(self):
+        data = example("mindmap-forms")
+        data["branches"] = [dict(data["branches"][i], display=style)
+                            for i, style in enumerate(("chips", "list"))]
+        data.pop("display")
+        for display, anchor in ((None, "middle"), ("list", "start")):
+            with self.subTest(display=display):
+                if display:
+                    data["display"] = display
+                root = self.checked(data, "board")
+                for item in ("ERD", "WBS"):
+                    text = next(el for el in root.iter(SVG+"text") if el.text == item)
+                    self.assertEqual(text.get("text-anchor"), anchor)
 
     def test_mindmap_handles_single_or_many_branches_with_mixed_labels(self):
         data = example("mindmap-forms")

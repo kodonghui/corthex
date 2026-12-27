@@ -2,21 +2,22 @@
   "form": "mindmap",
   "lang": "ko",
   "title": "CORTHEX 그림 양식",
-  "summary": "여섯 가지 뼈대로 그리는 그림 스물두 종과 원리 그림 두 종",
-  "caption": "가운데 그림 24종 카드 양쪽에 카드와 포트, 표와 시간 축, 세로 시간, 흐름, 나무, 보드와 표, 원리 그림 가지가 놓입니다.",
-  "source": "corthex-diagram 0.45.0 설계 · design.md 3장",
+  "summary": "구조 여섯 가지로 그리는 양식 22종과 원리 그림 2종",
+  "caption": "가운데 그림 24종 카드 양쪽에 카드와 포트, 표와 시간 축, 세로 시간, 흐름, 트리, 보드와 표, 원리 그림 가지가 놓입니다.",
+  "source": "corthex-diagram · references/choose.md",
+  "display": "chips",
   "topic": {
     "id": "forms",
     "label": "그림 24종",
     "sub": "CORTHEX 문서와 발표 자료",
     "blocks": [{"type": "values", "items": [
-      {"label": "뼈대 양식", "value": "22종"},
+      {"label": "양식 스크립트", "value": "22종"},
       {"label": "원리 그림", "value": "2종"}
     ]}]
   },
   "branches": [
     {
-      "id": "cards", "label": "카드와 포트", "icon": "box", "tone": "blue", "display": "chips",
+      "id": "cards", "label": "카드와 포트", "icon": "box", "tone": "blue",
       "items": ["ERD", "클래스 다이어그램", "시스템 아키텍처", "배포 구성도", "시스템 컨텍스트 맵", "데이터 흐름도"]
     },
     {
@@ -24,15 +25,15 @@
       "items": ["간트 차트", "스윔레인", "WBS", "사용자 여정 지도"]
     },
     {
-      "id": "sequence", "label": "세로 시간", "icon": "clock", "tone": "teal", "display": "chips",
+      "id": "sequence", "label": "세로 시간", "icon": "clock", "tone": "teal",
       "items": ["시퀀스"]
     },
     {
-      "id": "flow", "label": "흐름", "icon": "branch", "tone": "orange", "display": "chips",
-      "items": ["플로우차트", "사용자 흐름", "상태 전이도", "요청 경로도", "프로젝트 단계도"]
+      "id": "flow", "label": "흐름", "icon": "branch", "tone": "orange",
+      "items": ["플로우차트", "유저 플로우", "상태 전이도", "요청 경로도", "프로젝트 단계도"]
     },
     {
-      "id": "tree", "label": "나무", "icon": "layers", "tone": "violet",
+      "id": "tree", "label": "트리", "icon": "layers", "tone": "violet",
       "items": ["사이트맵", "마인드맵", "계층도"]
     },
     {
@@ -40,7 +41,7 @@
       "items": ["이벤트 스토밍", "파일 읽기·쓰기 표", "전후 비교도"]
     },
     {
-      "id": "principles", "label": "원리 그림", "icon": "idea", "tone": "gray", "display": "chips",
+      "id": "principles", "label": "원리 그림", "icon": "idea", "tone": "gray",
       "items": ["개념 원리 그림", "단계별로 자라는 그림"]
     }
   ]

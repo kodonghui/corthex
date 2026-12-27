@@ -50,9 +50,11 @@ six layouts and a branch for principle diagrams.
 | Field | Content |
 | --- | --- |
 | Figure | Required `title`, `summary` and accessible `caption`. Optional `tag`, `badge`, `icon`, `source`, `lang`, `asof` and `public_names`. |
+| `display` | One style for all branch items. Use `chips` for short labels or `list` for lines of text. The default is `list`. For older input, the first branch with a `display` sets the default. |
 | `topic` | A card with `id`, `label`, and a description as `sub`, content `blocks` or both. Optional `icon`, `tone` and `role` customize its header. |
 | `branches` | One or more branches with unique `id`, `label` and a nonempty list of `items` as strings. The item count appears on each branch card. |
-| Branch appearance | Optional `sub` adds context. Use `display: chips` for short items and `display: list` for lines of text. Branch icons and tints are assigned by default. Override them with `icon` and `tone` (`blue`, `green`, `teal`, `orange`, `violet`, `pink` or `gray`). |
+| Branch appearance | Optional `sub` adds context. Branch icons and tints are assigned by default. Override them with `icon` and `tone` (`blue`, `green`, `teal`, `orange`, `violet`, `pink` or `gray`). |
 
 Branches are distributed across the two sides by their measured card heights.
-Within each side they follow their input order.
+Within each side they follow their input order. Both trunks start at the
+vertical midpoint of the topic card.

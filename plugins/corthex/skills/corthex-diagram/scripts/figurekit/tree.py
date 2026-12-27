@@ -281,16 +281,22 @@ def layers(data, findings, theme, font):
     return canvas
 
 
-def _fan(canvas, name, box, targets, *, right=True, arrow=True):
+def _fan(canvas, name, box, targets, *, right=True, arrow=True, center_start=False):
     """Paint every segment of a shared trunk exactly once."""
     if not targets:
         return
     edge = box.right if right else box.left
-    tips = [(target.left if right else target.right, target.center[1]) for target in targets]
     cy = box.center[1]
-    near = min(tips, key=lambda point: abs(point[1]-cy))[1]
-    if abs(near-cy) < 20 and box.top+16 <= near <= box.bottom-16:
-        cy = near
+    tips = []
+    for target in targets:
+        target_y = target.center[1]
+        if center_start and abs(target_y-cy) < 20 and target.top+16 <= cy <= target.bottom-16:
+            target_y = cy
+        tips.append((target.left if right else target.right, target_y))
+    if not center_start:
+        near = min(tips, key=lambda point: abs(point[1]-cy))[1]
+        if abs(near-cy) < 20 and box.top+16 <= near <= box.bottom-16:
+            cy = near
     origin = edge, cy
     if len(tips) == 1 and tips[0][1] == cy:
         canvas.wire(name, (origin, tips[0]), arrow=arrow)
@@ -603,7 +609,7 @@ _BRANCH_TONES = ("blue", "green", "teal", "orange", "violet", "pink", "gray")
 
 def _mindmap_schema(data, findings):
     form_fields(data, findings, {"topic": lambda value: isinstance(value, dict), "branches": OBJECTS},
-                {"icon": choice(*ICONS)})
+                {"icon": choice(*ICONS), "display": choice("list", "chips")})
     if failed(findings):
         return
     topic = data["topic"]
@@ -621,11 +627,10 @@ def _mindmap_schema(data, findings):
     unique(ids, findings, "topic and branches")
 
 
-def _mindmap_branch(branch, index, lang):
+def _mindmap_branch(branch, index, lang, display):
     items = branch["items"]
     count = len(items)
     badge = "{}개".format(count) if lang == "ko" else "{} item{}".format(count, "" if count == 1 else "s")
-    display = branch.get("display", "list")
     if display == "chips":
         items = [{"label": item} for item in items]
     return dict(branch, icon=branch.get("icon", _BRANCH_ICONS[index % len(_BRANCH_ICONS)]),
@@ -667,7 +672,9 @@ def mindmap(data, findings, theme, font):
     lang = data.get("lang", "en")
     t = dict(theme, tone=MINDMAP_TONES[theme["name"]], source=theme["on_background"])
     topic = {"icon": ROLE_ICONS.get(data["topic"].get("role"), "shapes"), **data["topic"]}
-    cards = [_mindmap_branch(branch, i, lang) for i, branch in enumerate(data["branches"])]
+    branches = data["branches"]
+    display = data.get("display") or next((branch["display"] for branch in branches if "display" in branch), "list")
+    cards = [_mindmap_branch(branch, i, lang, display) for i, branch in enumerate(branches)]
     title_theme = dict(t, name_size=19, badge_size=38)
     min_topic = max(224, measure_card(topic, title_theme, lang=lang, where="topic").min_width,
                     badge_header_width(topic, title_theme, lang))
@@ -699,7 +706,7 @@ def mindmap(data, findings, theme, font):
             outer, _ = draw_card(canvas, box, cards[index], layout)
             ends.append(outer)
             y = box.bottom+gap
-        _fan(canvas, "right" if right else "left", origin, ends, right=right, arrow=False)
+        _fan(canvas, "right" if right else "left", origin, ends, right=right, arrow=False, center_start=True)
     canvas.footer(bottom+32)
     return canvas
 
