@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """Check and draw fixed-position system diagrams, one SVG per step or a sheet."""
 import argparse
-from collections import defaultdict
+from collections import Counter, defaultdict
 import math
 import sys
 from time import perf_counter
 
-from figurekit.blocks import _ROLE_ICONS, draw_blocks, measure_blocks, validate_blocks
+from figurekit.blocks import _ROLE_ICONS, draw_blocks, measure_blocks, measure_card, validate_blocks
 from figurekit.draw import (Canvas, StepColumn, _attrs, _fit_width, display_text, footer_bottom, label_space,
                             narrative_canvas_size, narrative_legend_width, narrative_sheet, pill_width)
 from figurekit.icons import ICONS
@@ -25,6 +25,7 @@ PANEL_INSET = 14
 CARD_BODY_PADDING = 14
 CARD_PARALLEL_GAP = 24
 CARD_LABEL_GAP = 16
+VERTICAL_LABEL_GAP = 16
 LINES = ("pass", "write", "read")
 STATUS = {
     "new": ("+", "ok"), "gone": ("−", "off"), "changed": ("~", "info"),
@@ -499,6 +500,13 @@ class Model:
             width = math.ceil(max(t["card_min_width"], 2*pad+max(t["badge_size"]+10+max(label, sub),
                                                                detail_width, status_width, values_width, chips_width)))
             _fit_width(width+2*PANEL_INSET, self.sw, where+" card text and badges")
+            icon, tone = KINDS[node["kind"]]
+            header_card = {"label": self.example_label(node, "label"), "sub": self.sub(nid),
+                           "role": role if role != self.shared_role else None,
+                           "icon": node.get("icon", _ROLE_ICONS.get(role, icon)), "tone": node.get("tone", tone)}
+            lang = "ko" if self.ko else "en"
+            header = measure_card(header_card, t, width, lang=lang, where=where)
+            muted = measure_card(dict(header_card, tone="gray"), t, width, lang=lang, where=where)
             usable = width-2*pad
             layouts = {}
             for state in states:
@@ -509,11 +517,13 @@ class Model:
                     block = {"type": "heading", "label": detail} if detail else None
                 layouts[state] = measure_blocks([block], t, usable, where=where) if block else None
             slot = max((layout.height for layout in layouts.values() if layout), default=0)
+            if slot:
+                slot = max(22, slot)
             extras = measure_blocks(node_blocks(node, self.shared_chips), t, usable, where=where)
             body = slot+(10 if slot and extras.height else 0)+extras.height
-            height = math.ceil(t["card_header"]+max(50, body+2*CARD_BODY_PADDING))
+            height = math.ceil(header.height+(body+CARD_BODY_PADDING if body else 0))
             sizes[nid] = (width, height)
-            content[nid] = (layouts, slot, extras, body)
+            content[nid] = (header, muted, layouts, slot, extras, body)
         return sizes, content
 
     def node_boxes(self, sizes):
@@ -640,6 +650,12 @@ class Model:
         occupied += [b for _, b in self.shared_badges]
         occupied += [self.zone_label_box(zones[z], i) for z in state["zones"]]
         panels = [Rect(*self.zone_box(zones[z], i)) for z in state["zones"]]
+        row_y = {}
+        for nid, box in self.box.items():
+            row = self.nodes[nid]["y"]
+            center = mid(box)[1]
+            row_y[row] = min(row_y.get(row, center), center)
+        pair_count = Counter(frozenset((a, b)) for a, b, _, _, _ in moves)
         groups = defaultdict(list)
         sides = {}
         for edge, (a, b, _, _, _) in zip(ids, moves):
@@ -663,15 +679,17 @@ class Model:
             p, q = pin(box_a, start, sa), pin(box_b, end, sb)
             horizontal = start in ("left", "right")
             axis = int(horizontal)
-            if abs(p[axis]-q[axis]) < MIN_STEP:
-                line = (p[axis]+q[axis])/2
+            row = self.nodes[a]["y"]
+            same_row = horizontal and row == self.nodes[b]["y"] and pair_count[frozenset((a, b))] == 1
+            if same_row or abs(p[axis]-q[axis]) < MIN_STEP:
+                line = row_y[row] if same_row else (p[axis]+q[axis])/2
                 limits = [(box.top, box.bottom) if horizontal else (box.left, box.right) for box in (box_a, box_b)]
                 if all(lo+13 <= line <= hi-13 for lo, hi in limits):
                     sa, sb = (line-lo for lo, _ in limits)
                     p, q = pin(box_a, start, sa), pin(box_b, end, sb)
             value = "{} · {}".format(number, label) if number and label else str(number) if number else label
             labels.append(value)
-            space = label_space(t, value) if value else None
+            space = label_space(t, value, side_gap=VERTICAL_LABEL_GAP) if value else None
             first, last = Port(a, (start,), sa), Port(b, (end,), sb)
             if abs(p[axis]-q[axis]) >= MIN_STEP:
                 x, y = box_a.center
@@ -684,7 +702,7 @@ class Model:
         options = dict(bounds=Rect(inset, inset, max(inset+1, self.sw-inset), max(inset+1, self.sh-inset)),
                        obstacles=[Rect(*b) for b in occupied], panels=panels, radius=t["wire_radius"],
                        head=t["arrow_length"], port=t["port_radius"], deadline=deadline,
-                       card_clearance=CARD_PARALLEL_GAP, label_clearance=CARD_LABEL_GAP)
+                       card_clearance=CARD_PARALLEL_GAP, label_clearance=CARD_LABEL_GAP, straight_first=True)
         routed = None
         if links:
             try:
@@ -704,7 +722,9 @@ class Model:
             if not label:
                 continue
             if wire:
-                pills.append((j, wire.label, t["label_on_line"]))
+                on_line = t["label_on_line"] and any(wire.label.touches(Rect(*span(p, q)))
+                                                     for p, q in track_segments(points))
+                pills.append((j, wire.label, on_line))
             else:
                 # Keep an advisory rendering for legacy layouts with geometry warnings.
                 p, q = max(track_segments(points), key=lambda leg: math.dist(*leg)) if len(points) > 1 else (points[0], points[0])
@@ -750,8 +770,8 @@ def lint_model(model, out):
         note, title = st.get("note", ""), model.example_label(st, "title")
         if not note.strip() or len(note) > LIMIT["note"]:
             finding(out, "S7", where, "give a reason of 1 to 220 characters", "warn")
-        if not title.strip() or "\n" in title or "\r" in title or text_width(title, 16) > model.cw-36:
-            finding(out, "S9", where, "give a title that fits one line", "warn")
+        if not title.strip() or "\n" in title or "\r" in title:
+            finding(out, "S9", where, "give a short title without line breaks", "warn")
         if st.get("kind") not in STEP_KINDS:
             finding(out, "S14", where, "unknown step kind", "warn")
         if i and len(state["fresh"]) > LIMIT["new"]:
@@ -865,7 +885,7 @@ def check(data, theme="board"):
 
 def draw_node(canvas, m, i, nid):
     t, step, state = m.theme, m.steps[i], m.states[i]
-    node, box = m.nodes[nid], m.offset_rect(m.box[nid])
+    box = m.offset_rect(m.box[nid])
     status = tuple(m.status(i, nid))
     gone = nid in state["removed"]
     quiet = gone or "dim" in status
@@ -875,22 +895,17 @@ def draw_node(canvas, m, i, nid):
     canvas.card(box, key=key, gap=gone, id=str(m.index[nid]), soft=quiet)
     if quiet and not gone:
         canvas.rect(box, t["inner"], t["inner_border"], radius=t["card_radius"])
-    icon, tone = KINDS[node["kind"]]
-    role = node.get("actor_role")
-    layouts, slot, extras, body = m.content[nid]
-    header_height = t["card_header"]
-    top = box.top+(CARD_BODY_PADDING if body else (box.height-header_height)/2)
-    header = Rect(box.left, top, box.right, top+header_height)
-    canvas.card_header(header, m.example_label(node, "label"), m.sub(nid), role=role if role != m.shared_role else None,
-                       icon=node.get("icon", _ROLE_ICONS.get(role, icon)),
-                       tone="gray" if quiet else node.get("tone", tone), where="nodes[{}]".format(m.index[nid]))
+    header, muted, layouts, slot, extras, body = m.content[nid]
+    header = muted if quiet else header
+    content_top = box.top+header.height
+    draw_blocks(canvas, Rect(box.left, box.top, box.right, content_top), header)
     left, right = box.left+t["card_padding"], box.right-t["card_padding"]
     layout = layouts[status]
     if layout:
-        y = header.bottom+(slot-layout.height)/2
+        y = content_top+(slot-layout.height)/2
         draw_blocks(canvas, Rect(left, y, right, y+layout.height), layout)
     if extras.height:
-        y = header.bottom+body-extras.height
+        y = content_top+body-extras.height
         draw_blocks(canvas, Rect(left, y, right, y+extras.height), extras)
     canvas.add("</g>")
     if nid in m.tags[i]:
@@ -954,8 +969,8 @@ def frame(m, i, font="", *, wire_prefix=""):
     for j, rect, on_line in pills:
         _, _, _, kind, label, _ = routes[j]
         box = Rect(rect.left+m.offset, rect.top+m.top, rect.right+m.offset, rect.bottom+m.top)
-        if on_line or not t["label_on_line"]:
-            canvas.wire_label(str(j), box, label, kind)
+        if not m.routes[i][-1] or not t["label_on_line"]:
+            canvas.wire_label(str(j), box, label, kind, on_line=on_line)
         else:
             canvas.text(*box.center, label, size=t["line_label_size"], fill=t["wire_ink"][kind],
                         anchor="middle", layer="labels", where="flow label")

@@ -25,7 +25,7 @@ These rules come from the maintainer's retrospective of 2026-11-19, where HNSW w
 - **Draw layers as layers.** Put one plane per level, from the top level down, and keep every node in the same place on every level, joined by dotted lines. A label such as "layer 2" on a box does not show the structure.
 - **Keep one example through the series.** Use the same nodes, positions and question in every picture. A new example in each picture makes the reader start again.
 - **Draw one frame per step.** Draw the frame's layer large and the other layers small and faded, so the reader keeps the whole picture in view.
-- **Put a step column beside the picture.** It holds one line for every step, the current step's reason in a sentence or two, and the list the algorithm keeps, nearest first.
+- **Put a step column beside the picture.** It holds a short title for every step, the current step's reason in a sentence or two, and the list the algorithm keeps, nearest first.
 - **Show what distances are measured from.** The question is a point in the same place on every layer. Draw a distance as a line from the question, with its value.
 - **Say which numbers are made up.** The script measures distances in the figure's own coordinates and says so under the picture. Use the source's numbers, and name the source, wherever it has them.
 - **Show the comparison that makes the point,** such as a search that keeps one candidate beside one that keeps three.
@@ -60,7 +60,7 @@ python3 '<skill>/scripts/concept-figure.py' --theme stage --font '<local.woff2>'
 | `title`, `caption` | The SVG's title and description, for readers who cannot see the picture. Show the caption under the picture as well |
 | `summary`, `source` | Optional takeaway in the header and source in the footer |
 | `lang` | `en` or `ko`: the language of the words the script writes itself, such as the legend |
-| `labels` | Your words for legend items, such as `{"link": "Link kept for search (no meaning)"}` |
+| `labels` | Your words for legend items, such as `{"link": "Search link"}` |
 | `view` | `stack` for layers (the default when there are two or more), `flat` for one plane |
 | `layers` | `[{"id": "L2", "label": "Layer 2"}, ...]`, from the top layer down |
 | `nodes` | `[{"id": "E", "x": 10, "y": 25, "layer": "L2", "label": "E"}]`. `x` runs left to right and `y` back to front, both from 0 to 100. `layer` is the highest layer the node reaches; it is on every layer below as well. Without `layer` a node is on the lowest layer only |
@@ -75,7 +75,7 @@ A frame holds:
 
 | Field | What it holds |
 | --- | --- |
-| `title` | One line for the step column |
+| `title` | A short title for the step column. A closed title wraps to two lines at the same font size when needed. |
 | `note` | The step's reason, shown only while the step is current |
 | `example`, `alternative` | Set `example: true` when the frame shows one of several viable ways. The generator adds `(예시)` or `(example)` to the frame title and puts the one-line `alternative` in its current step note. |
 | `layer` | The layer the step happens on, drawn large |
@@ -104,7 +104,7 @@ A frame holds:
 | Same node on another layer | Dotted grey line |
 | Distance from the question | Dashed red line with the value |
 
-The focused plane sits above the panel background. The surrounding planes are shallower and their marks are quieter. The question label sits to the left of or above the star within the plane. The structure view labels the repeated question once. Distance labels start beside the middle of their own segment, with shorter segments placed first and alternate positions used where a mark or line is in the way. In the step column, the current card expands for the reason and the ranked list with distances. Past and future cards show their title on one line. The legend contains the marks and lines used in that frame.
+The focused plane sits above the panel background. The surrounding planes are shallower and their marks are quieter. The question label sits to the left of or above the star within the plane. The structure view labels the repeated question once. Distance labels start beside the middle of their own segment, with shorter segments placed first and alternate positions used where a mark or line is in the way. In the step column, the current card expands for the reason and the ranked list with distances. Past and future cards share one title size. The legend contains the marks and lines used in that frame.
 
 ### What it checks
 

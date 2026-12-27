@@ -305,7 +305,7 @@ class SpecTest(unittest.TestCase):
     def test_zone_warns_for_nonmember_tag_even_when_box_is_outside(self):
         data = small()
         data["nodes"][0].update(x=50, y=70)
-        data["nodes"][1].update(x=50, y=10)
+        data["nodes"][1].update(x=50, y=35)
         data["zones"] = [{"label": "Zone", "nodes": ["a"]}]
         data["steps"][0]["tags"] = {"b": "B note"}
         findings, model = figure.evaluate(data)
@@ -392,8 +392,9 @@ class SpecTest(unittest.TestCase):
                             dx = max(0, card.left-label.right, label.left-card.right)
                             dy = max(0, card.top-label.bottom, label.top-card.bottom)
                             self.assertGreaterEqual(math.hypot(dx, dy), 15.999)
-                    if theme == "stage":
-                        self.assertIsNotNone(root.find(".//*[@data-diagram-label-for]"))
+                    covered = {"wire-{}".format(j) for j, _, on_line in labels if on_line}
+                    self.assertEqual({el.get("data-diagram-label-for")
+                                      for el in root.findall(".//*[@data-diagram-label-for]")}, covered)
             source = figure.sheet(model, [0, 2, 0], 2)
             found, _, count, complete = diagram_check.svg_check(source)
             self.assertEqual(found, [])
@@ -419,7 +420,55 @@ class SpecTest(unittest.TestCase):
         self.assertEqual(edges, 2)
         self.assertTrue(complete)
 
-    def test_stage_uses_spare_panel_space_for_legacy_connector_labels(self):
+    def test_worked_example_routes_use_the_card_row_and_column(self):
+        for theme in figure.THEMES:
+            with self.subTest(theme=theme):
+                findings, model = figure.evaluate(example(), theme)
+                self.assertEqual(findings, [])
+                cache, app, database = (figure.Rect(*model.box[n]) for n in ("cache", "app", "database"))
+                self.assertEqual(cache.center[0], app.center[0])
+                self.assertEqual(database.center[0], app.center[0])
+                self.assertGreaterEqual(min(app.top-cache.bottom, database.top-app.bottom), 64)
+
+                for i in range(len(model.steps)):
+                    routes, labels, _ = model.frame_geometry(i)
+                    for j, (_, _, points, kind, text, _) in enumerate(routes):
+                        if kind not in ("read", "write"):
+                            continue
+                        self.assertEqual(len(points), 2)
+                        (x, y), (u, v) = points
+                        self.assertEqual(x, u)
+                        self.assertEqual(x, app.center[0])
+                        self.assertGreaterEqual(abs(y-v), 64)
+                        _, label, on_line = next(item for item in labels if item[0] == j)
+                        self.assertFalse(on_line, text)
+                        self.assertAlmostEqual(max(label.left-x, x-label.right), 16, places=3)
+                        self.assertAlmostEqual(label.center[1], (y+v)/2, places=3)
+
+                idle = next(points for a, b, points, kind, _, _ in model.frame_geometry(2)[0]
+                            if (a, b, kind) == ("client", "app", "inactive"))
+                self.assertEqual(idle, ((model.box["client"][2], app.center[1]), (app.left, app.center[1])))
+                for i in (4, 5):
+                    row = [points for _, _, points, kind, _, _ in model.frame_geometry(i)[0] if kind == "pass"]
+                    self.assertEqual([len(points) for points in row], [2, 2])
+                    self.assertEqual({y for points in row for _, y in points}, {app.center[1]})
+
+    def test_a_clear_inactive_path_gets_room_before_a_bend(self):
+        boxes = {
+            "left": figure.Rect(150, 200, 220, 248),
+            "right": figure.Rect(360, 200, 430, 248),
+            "upper": figure.Rect(250, 60, 310, 110),
+            "lower": figure.Rect(278, 345, 338, 395),
+        }
+        links = [
+            figure.Link("flow", figure.Port("upper", ("bottom",), 30), figure.Port("lower", ("top",), 30)),
+            figure.Link("idle", figure.Port("left", ("right",), 24), figure.Port("right", ("left",), 24)),
+        ]
+        paths = figure.route(boxes, links, bounds=figure.Rect(0, 0, 600, 460), straight_first=True)
+        self.assertEqual(paths["idle"].points, ((220, 224), (360, 224)))
+        self.assertGreater(len(paths["flow"].points), 2)
+
+    def test_stage_fits_legacy_positions_and_connector_labels(self):
         from test_diagram import diagram_check
 
         data = example()
@@ -436,7 +485,7 @@ class SpecTest(unittest.TestCase):
 
         findings, model = figure.evaluate(data, "stage")
         self.assertEqual(findings, [])
-        self.assertGreater(model.sw, data["size"]["stage_width"])
+        self.assertGreaterEqual(model.sw, data["size"]["stage_width"])
         self.assertLessEqual(model.sw, model.panel_width)
         found, _, count, complete = diagram_check.svg_check(figure.sheet(model, list(range(6)), 2))
         self.assertEqual(found, [])
@@ -474,6 +523,25 @@ class SpecTest(unittest.TestCase):
 
 
 class SvgTest(unittest.TestCase):
+    def test_english_closed_steps_use_two_lines_at_the_same_size(self):
+        data = small()
+        data.update(lang="en", title="Data flow")
+        long_title = "Read the stored value for the next request before sending the response"
+        data["steps"][1]["title"] = long_title
+        data["steps"].append({"title": "Review", "kind": "recap", "note": "Review the direct connection.",
+                              "flows": [{"via": ["a", "b"]}]})
+        for theme in figure.THEMES:
+            with self.subTest(theme=theme):
+                findings, model = figure.evaluate(data, theme)
+                self.assertEqual(findings, [])
+                root = parse(model, 0)
+                long_lines = root.find(".//*[@data-step-number='2']").findall(SVG+"text")[1:]
+                short_line = root.find(".//*[@data-step-number='3']").findall(SVG+"text")[1]
+                self.assertEqual(len(long_lines), 2)
+                self.assertEqual(" ".join(el.text for el in long_lines), long_title)
+                self.assertEqual({el.get("font-size") for el in [*long_lines, short_line]}, {"13"})
+                self.assertIn("Data flow", [el.text for el in root.iter(SVG+"text")])
+
     def test_shared_badges_and_accent_budget(self):
         data = small()
         data.update(lang="ko", labels={"inactive": "바깥"})
@@ -507,8 +575,8 @@ class SvgTest(unittest.TestCase):
                 self.assertAlmostEqual(float(metric.get("x")), model.offset+first_card, places=3)
                 legend = root.find(".//*[@data-legend='series']")
                 labels = {el.text for el in legend.iter(SVG+"text")}
-                self.assertEqual(labels, {"Pass", "Write", "Read", "Inactive connection", "New",
-                                          "Changed", "Key step", "Down", "Faded", "+", "~", "×"})
+                keys = ("pass", "write", "read", "inactive", "new", "changed", "key", "down", "dim")
+                self.assertEqual(labels, {model.words[k] for k in keys} | {"+", "~", "×"})
                 source = next(el for el in root.iter(SVG+"text") if el.text == model.header["source"])
                 inset = model.theme["board_inset"] if theme == "board" else 0
                 self.assertAlmostEqual(model.height-inset-text_box(source).bottom, 24, places=3)
@@ -521,9 +589,9 @@ class SvgTest(unittest.TestCase):
             self.assertEqual(marked.get("data-box"), normal.get("data-box"))
             marked_labels = {el.text: text_box(el) for el in marked.iter(SVG+"text")}
             normal_labels = {el.text: text_box(el) for el in normal.iter(SVG+"text")}
-            self.assertEqual(marked_labels["Cache"], normal_labels["Cache"])
-            self.assertAlmostEqual(marked_labels["System"].center[1], marked_labels["Cache"].center[1])
-            self.assertAlmostEqual(marked_labels["+ New"].center[1], normal_labels["Keeps copies in memory"].center[1])
+            self.assertEqual(marked_labels["캐시"], normal_labels["캐시"])
+            self.assertAlmostEqual(marked_labels["시스템"].center[1], marked_labels["캐시"].center[1])
+            self.assertAlmostEqual(marked_labels["+ 등장"].center[1], normal_labels["읽은 값의 사본을 보관"].center[1])
             self.assertEqual(marked.findall(SVG+"line"), [])
             pill = next(rect for rect in marked.findall(SVG+"rect") if rect.get("height") == "22")
             y = float(pill.get("y"))
@@ -531,9 +599,23 @@ class SvgTest(unittest.TestCase):
             self.assertGreaterEqual(y-card.top, 14)
             self.assertGreaterEqual(card.bottom-(y+22), 14)
 
+            names_y, detail_y = set(), set()
+            for nid in ("client", "balancer", "app"):
+                node = model.nodes[nid]
+                group = roots[-1].find(".//*[@data-node-index='{}']".format(model.index[nid]))
+                icon_size = str(model.theme["badge_size"])
+                icon = next(rect for rect in group.findall(SVG+"rect") if rect.get("width") == icon_size)
+                card = model.offset_rect(model.box[nid])
+                self.assertAlmostEqual(float(icon.get("y"))-card.top, model.theme["card_padding"])
+                texts = {el.text: text_box(el) for el in group.iter(SVG+"text")}
+                names_y.add(texts[node["label"]].center[1])
+                detail_y.add(texts[node["detail"]].center[1])
+            self.assertEqual(len(names_y), 1)
+            self.assertEqual(len(detail_y), 1)
+
             step = roots[-1].find(".//*[@aria-current='step']")
             step_labels = {el.text: text_box(el) for el in step.iter(SVG+"text")}
-            self.assertAlmostEqual(step_labels["Final request path"].center[1], step_labels["Recap"].center[1])
+            self.assertAlmostEqual(step_labels["최종 요청 경로"].center[1], step_labels["정리"].center[1])
             self.assertTrue(any(rect.get("width") == rect.get("height") == "24"
                                 for rect in step.findall(SVG+"rect")))
             rule = min(float(line.get("y1")) for line in step.findall(SVG+"line"))
@@ -650,7 +732,7 @@ class SvgTest(unittest.TestCase):
             words = " ".join(e.text or "" for e in column.iter(SVG+"text"))
             self.assertIn(model.words[step["kind"]], words)
             self.assertIn(step["title"], words)
-            self.assertEqual("What changed" in words, bool(step.get("changes")))
+            self.assertEqual(model.words["changes"] in words, bool(step.get("changes")))
         root = parse(model, 0)
         self.assertNotIn(str(model.index["cache"]), node_positions(root))
 
@@ -763,9 +845,9 @@ class SvgTest(unittest.TestCase):
         root = ET.fromstring(source)
         nested = root.findall(SVG+"svg")
         self.assertEqual(len(nested), 3)
-        self.assertIn("Step 1:", nested[0].find(SVG+"title").text)
-        self.assertIn("Step 3:", nested[1].find(SVG+"title").text)
-        self.assertIn("Step 5:", nested[2].find(SVG+"title").text)
+        self.assertIn("단계 1:", nested[0].find(SVG+"title").text)
+        self.assertIn("단계 3:", nested[1].find(SVG+"title").text)
+        self.assertIn("단계 5:", nested[2].find(SVG+"title").text)
         self.assertEqual(nested[0].get("x"), nested[2].get("x"))
         self.assertNotEqual(nested[0].get("y"), nested[2].get("y"))
 
@@ -808,7 +890,7 @@ class CliTest(unittest.TestCase):
             for path in expected:
                 self.assertEqual(ET.parse(path).getroot().tag, SVG+"svg")
             self.assertEqual(run("--step", 3, "-o", out, "--", spec).returncode, 0)
-            self.assertIn("Step 3:", ET.parse(out).getroot().find(SVG+"title").text)
+            self.assertIn("단계 3:", ET.parse(out).getroot().find(SVG+"title").text)
             self.assertEqual(run("--sheet", "1,3,5", "--cols", 2, "-o", out, "--", spec).returncode, 0)
             self.assertEqual(len(ET.parse(out).getroot().findall(SVG+"svg")), 3)
             self.assertEqual(run("-o", out, "--sheet", "--", spec).returncode, 0)

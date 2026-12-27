@@ -100,6 +100,7 @@ class ExampleTest(unittest.TestCase):
 
     def test_example_frame_names_an_alternative_in_its_note(self):
         data = example()
+        data["lang"] = "en"
         data["frames"][0].update(title="Start at the top", example=True, alternative="Start on the base layer.")
         spec = figure.Spec(data)
         self.assertEqual(figure.check(spec), [])
@@ -171,9 +172,11 @@ class ExampleTest(unittest.TestCase):
                     self.assertIn(frame["note"], " ".join(rows))
                     self.assertEqual(len(rail.findall(SVG+"g")), len(spec.frames))
                     self.assertEqual(rail.find(".//*[@aria-current='step']").get("data-step-number"), str(no))
-                    for other in spec.frames:
+                    for index, other in enumerate(spec.frames, 1):
                         if other is not frame:
-                            self.assertIn(other["title"], rows)
+                            closed = rail.find(".//*[@data-step-number='{}']".format(index))
+                            title = [el.text for el in closed.findall(SVG+"text")][1:]
+                            self.assertEqual(" ".join(title), other["title"])
                             self.assertNotIn(other["note"], " ".join(rows))
                     for nid in frame.get("list", []):
                         self.assertIn("{:.2f}".format(spec.dist(nid)), rows)
@@ -181,6 +184,24 @@ class ExampleTest(unittest.TestCase):
             self.assertEqual(report, [])
             self.assertTrue(checked)
             self.assertGreater(segments, 0)
+
+    def test_english_closed_titles_wrap_at_the_same_size_as_short_titles(self):
+        data = small(layer="L0", current="C")
+        long_title = "The search checks the nearest candidate and then explores its remaining neighbors"
+        data.update(lang="en", title="Nearest neighbor search")
+        data["frames"] += [{"title": long_title, "layer": "L0", "current": "B"},
+                           {"title": "Result", "layer": "L0", "result": "C"}]
+        spec = figure.Spec(data)
+        self.assertEqual(figure.check(spec), [])
+        for theme in figure.THEMES:
+            with self.subTest(theme=theme):
+                root = ET.fromstring(figure.draw(spec, 1, theme))
+                long_lines = root.find(".//*[@data-step-number='2']").findall(SVG+"text")[1:]
+                short_line = root.find(".//*[@data-step-number='3']").findall(SVG+"text")[1]
+                self.assertEqual(len(long_lines), 2)
+                self.assertEqual(" ".join(el.text for el in long_lines), long_title)
+                self.assertEqual({el.get("font-size") for el in [*long_lines, short_line]}, {"13"})
+                self.assertIn("Question", [el.text for el in root.iter(SVG+"text")])
 
     def test_plotted_segments_keep_diagonal_coordinates_without_exempting_a_wire(self):
         from test_diagram import diagram_check
@@ -243,12 +264,12 @@ class ExampleTest(unittest.TestCase):
     def test_the_legend_shows_only_what_the_picture_uses(self):
         spec = figure.Spec(example())
         texts = [el.text for el in ET.fromstring(figure.draw(spec)).iter(SVG + "text")]
-        self.assertIn("Link kept for search (no meaning)", texts)
-        self.assertIn("Same node on another layer", texts)
-        for word in ("Result", "Dropped", "Move", "Distance from the question"):
+        self.assertIn("탐색용 연결", texts)
+        self.assertIn("다른 층의 같은 노드", texts)
+        for word in ("결과", "버림", "이동", "질문까지 거리"):
             self.assertNotIn(word, texts)
         texts = [el.text for el in ET.fromstring(figure.draw(spec, 5)).iter(SVG + "text")]
-        for word in ("Result", "Dropped", "Kept in the list", "Distance from the question"):
+        for word in ("결과", "버림", "목록에 남김", "질문까지 거리"):
             self.assertIn(word, texts)
 
 

@@ -1,20 +1,20 @@
 {
-  "title": "Cached request path",
-  "summary": "One server, then a cache, then a stable entry point",
-  "caption": "An invented service and illustrative read times: 20 ms for a database read and 1 ms for a cache hit. The numbers are assumptions, not a benchmark.",
+  "title": "캐시를 거치는 요청 경로",
+  "summary": "앱 서버에 캐시와 로드 밸런서를 차례로 추가",
+  "caption": "데이터베이스 읽기 20 ms와 캐시 적중 1 ms는 예시다.",
   "source": "corthex 8d72b736 · request-path.json",
-  "lang": "en",
+  "lang": "ko",
   "size": {
     "stage_width": 998,
-    "stage_height": 454,
+    "stage_height": 562,
     "column_width": 310
   },
   "nodes": [
     {
       "id": "client",
-      "label": "Client",
-      "sub": "one request",
-      "detail": "Sends a read request",
+      "label": "클라이언트",
+      "sub": "요청 한 건",
+      "detail": "값을 읽어 달라고 요청",
       "kind": "term",
       "icon": "user",
       "x": 0,
@@ -23,43 +23,45 @@
     },
     {
       "id": "balancer",
-      "label": "Load balancer",
-      "detail": "Routes requests to app servers",
+      "label": "로드 밸런서",
+      "detail": "요청을 앱 서버에 분배",
       "kind": "proc",
       "icon": "queue",
       "tone": "violet",
       "x": 46,
       "y": 50,
-      "actor_role": "automatic"
+      "actor_role": "automatic",
+      "sub": "진입점"
     },
     {
       "id": "app",
-      "label": "App server",
-      "detail": "Reads from cache or database",
+      "label": "앱 서버",
+      "detail": "캐시나 데이터베이스에서 읽음",
       "kind": "proc",
       "x": 92,
       "y": 50,
-      "actor_role": "system"
+      "actor_role": "system",
+      "sub": "읽기 처리"
     },
     {
       "id": "cache",
-      "label": "Cache",
-      "sub": "memory",
-      "detail": "Keeps copies in memory",
+      "label": "캐시",
+      "sub": "메모리",
+      "detail": "읽은 값의 사본을 보관",
       "kind": "store",
       "icon": "box",
       "tone": "green",
-      "x": 58,
+      "x": 92,
       "y": 0,
       "actor_role": "system"
     },
     {
       "id": "database",
-      "label": "Database",
-      "sub": "disk",
-      "detail": "Stores the source data",
+      "label": "데이터베이스",
+      "sub": "디스크",
+      "detail": "원본 데이터를 저장",
       "kind": "store",
-      "x": 100,
+      "x": 92,
       "y": 100,
       "actor_role": "system"
     }
@@ -98,14 +100,14 @@
   "metrics": [
     {
       "id": "read-time",
-      "label": "Read time (example)"
+      "label": "읽기 시간 (예시)"
     }
   ],
   "steps": [
     {
-      "title": "Single app server",
+      "title": "앱 서버 한 대",
       "kind": "setup",
-      "note": "The client asks the app for a value. The app reads the database before returning it.",
+      "note": "클라이언트가 읽기를 요청하면 앱 서버가 데이터베이스에서 값을 읽어 응답한다.",
       "show": [
         "client",
         "app",
@@ -117,7 +119,7 @@
             "client",
             "app"
           ],
-          "label": "request"
+          "label": "요청"
         },
         {
           "via": [
@@ -132,16 +134,16 @@
       }
     },
     {
-      "title": "Database outage",
+      "title": "데이터베이스 장애",
       "kind": "problem",
-      "note": "Every repeated read depends on the database. The request reaches the app, but no value comes back from the stopped database.",
+      "note": "읽기 요청이 모두 데이터베이스를 거친다. 데이터베이스가 멈추면 앱 서버는 값을 읽을 수 없다.",
       "flows": [
         {
           "via": [
             "client",
             "app"
           ],
-          "label": "request"
+          "label": "요청"
         }
       ],
       "accent": [
@@ -151,16 +153,16 @@
         "database"
       ],
       "metrics": {
-        "read-time": "unavailable"
+        "read-time": "읽기 불가"
       },
       "changes": [
-        "~ Database: unavailable"
+        "~ 데이터베이스 읽기 불가"
       ]
     },
     {
-      "title": "Cache write",
+      "title": "캐시 채우기",
       "kind": "solution",
-      "note": "After recovery, the app reads the database on a miss and writes the copy to memory.",
+      "note": "데이터베이스가 복구됐다. 캐시 미스가 나면 앱 서버가 데이터베이스에서 값을 읽고 캐시에 저장한다.",
       "add": [
         "cache"
       ],
@@ -171,7 +173,7 @@
             "app"
           ],
           "line": "read",
-          "label": "miss"
+          "label": "캐시 미스"
         },
         {
           "via": [
@@ -179,24 +181,24 @@
             "cache"
           ],
           "line": "write",
-          "label": "fill"
+          "label": "캐시 채우기"
         }
       ],
       "metrics": {
         "read-time": "20 ms"
       },
       "changes": [
-        "+ Cache and connection",
-        "~ Database: restored"
+        "+ 캐시와 앱 서버 연결",
+        "~ 데이터베이스 복구"
       ],
       "changed": [
         "database"
       ]
     },
     {
-      "title": "Cache hit",
+      "title": "캐시 적중",
       "kind": "technique",
-      "note": "The next read finds the value in memory. The database does not handle this read.",
+      "note": "다음 요청에서 캐시 적중이 일어난다. 앱 서버는 캐시에 담긴 값으로 바로 응답한다.",
       "flows": [
         {
           "via": [
@@ -204,7 +206,7 @@
             "app"
           ],
           "line": "read",
-          "label": "hit"
+          "label": "캐시 적중"
         }
       ],
       "dim": [
@@ -214,13 +216,13 @@
         "read-time": "1 ms"
       },
       "changes": [
-        "~ Read time: cache hit"
+        "~ 캐시 적중으로 읽기 시간 단축"
       ]
     },
     {
-      "title": "Load balancing",
+      "title": "로드 밸런서 추가",
       "kind": "solution",
-      "note": "A stable entry point can route requests to app servers as the service grows.",
+      "note": "로드 밸런서가 요청의 진입점이 된다. 앱 서버가 늘어나면 요청을 여러 서버에 나눠 보낼 수 있다.",
       "add": [
         "balancer"
       ],
@@ -234,14 +236,14 @@
         }
       ],
       "changes": [
-        "+ Load balancer and links",
-        "- Direct client-to-app link"
+        "+ 로드 밸런서와 연결",
+        "- 클라이언트와 앱 서버의 직접 연결"
       ]
     },
     {
-      "title": "Final request path",
+      "title": "최종 요청 경로",
       "kind": "recap",
-      "note": "The balancer routes requests; the app reads memory first and the database on a miss. The cached copy can be stale.",
+      "note": "로드 밸런서가 요청을 앱 서버로 보낸다. 앱 서버는 먼저 캐시를 읽고, 캐시 미스가 나면 데이터베이스에서 읽는다. 캐시에는 이전 값이 남아 있을 수 있다.",
       "flows": [
         {
           "via": [
@@ -256,7 +258,7 @@
             "app"
           ],
           "line": "read",
-          "label": "hit"
+          "label": "캐시 적중"
         }
       ],
       "dim": [
@@ -266,7 +268,7 @@
         "cache"
       ],
       "changes": [
-        "~ Cache: fast read, possible staleness"
+        "~ 캐시로 빠르게 읽음, 이전 값이 남을 수 있음"
       ]
     }
   ]

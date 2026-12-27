@@ -33,9 +33,9 @@ WORDS = {
            "list": "List, nearest first", "steps": "Steps", "made_up": "Distances come from the figure's own coordinates."},
     "ko": {"query": "질문", "current": "지금 보는 노드", "candidates": "목록에 남김",
            "visited": "확인함", "dropped": "버림", "result": "결과", "path": "이동",
-           "descend": "같은 노드로 한 층 내려감", "link": "검색용 연결", "relation": "관계",
+           "descend": "같은 노드로 한 층 내려감", "link": "탐색용 연결", "relation": "관계",
            "copy": "다른 층의 같은 노드", "distance": "질문까지 거리",
-           "list": "목록 (가까운 순)", "steps": "단계", "made_up": "거리는 그림 좌표로 계산한 값입니다."},
+           "list": "후보 목록 (가까운 순)", "steps": "단계", "made_up": "거리는 그림 좌표로 계산한 값입니다."},
 }
 
 
@@ -175,7 +175,7 @@ def check_frame(s, no, frame):
     elif "alternative" in frame:
         s.add("F13", "warn", "{}: set example to true to show the alternative".format(where))
     if not frame.get("title"):
-        s.add("F9", "warn", "{} has no title; each step needs one line".format(where))
+        s.add("F9", "warn", "{} needs a short title".format(where))
     lid = frame.get("layer")
     if lid is not None and lid not in s.layer_index:
         s.add("F2", "error", "{} names an unknown layer '{}'".format(where, lid))

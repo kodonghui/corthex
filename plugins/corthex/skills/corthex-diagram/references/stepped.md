@@ -34,7 +34,7 @@ The kind supplies a default icon and badge tone. Give each actor and action a na
 
 ## 4. The step column
 
-Use a short title, one or two sentences of reason and a list of changes. Choose one step kind from `setup`, `problem`, `solution`, `technique`, `tradeoff`, `insight` and `recap`. The current card expands for the reason and the change list. Past and future cards use a single title line. Moves are numbered across all flows in a step in reading order. The legend stays the same throughout the series and lists the kinds, line styles and marks used in it.
+Use a short title, one or two sentences of reason and a list of changes. Choose one step kind from `setup`, `problem`, `solution`, `technique`, `tradeoff`, `insight` and `recap`. The current card expands for the reason and the change list. Past and future cards share one title size and use two lines when needed. Moves are numbered across all flows in a step in reading order. The legend stays the same throughout the series and lists the kinds, line styles and marks used in it.
 
 ## 5. Numbers
 
@@ -91,8 +91,8 @@ Use `--theme board` (the default) for the light workboard or `--theme stage` for
 
 | Part | Appearance |
 | --- | --- |
-| Nodes | Shared cards with icon, name, actual name and a role badge beside the name. Roles and content chips shared by every card appear once above the panel. Card content is measured across the series to keep position and size fixed. |
-| Connections | Inactive light grey lines. Active numbered flows use pass, write or read colors. Labels stay 16 px from cards and parallel runs stay 24 px from cards. Text already in an endpoint's content stays on that card. |
+| Nodes | Top-aligned cards with icon, name, actual name and a role badge beside the name. Roles and content chips shared by every card appear once above the panel. The tallest content over the series sets each card's height. |
+| Connections | Straight paths between facing ports, including inactive connections, get room before bent paths. Same-row neighbors use a common height. Vertical labels sit 16 px beside their line. Labels stay clear of cards by at least 16 px and parallel runs stay clear by at least 24 px. Text already shown on an endpoint remains there. |
 | Marks | Named pills for added (+), removed (−), changed (~) and stopped (×) states. Removed cards have dashed outlines. Faded cards use a quiet fill. Accent cards have highlighted borders. |
 | Zones | Dotted group boundary with label, enclosing only members drawn in this step and their tags |
 | Metrics | Value chips above the stage, reserved widths throughout |
@@ -111,7 +111,7 @@ Use `--theme board` (the default) for the light workboard or `--theme stage` for
 | S6 | error | Marks or tags only on visible nodes |
 | S7 | warn | A reason is present and at most 220 characters |
 | S8 | warn | At most three never-before-shown nodes added in a step after the first |
-| S9 | warn | A title fits one line |
+| S9 | warn | A short title is present and contains no manual line breaks |
 | S10 | error / warn | Change prefix syntax; additions and removals of nodes or links agree with the plus/minus list after the first step |
 | S11 | warn | Between two and twelve steps |
 | S12 | warn | First step shows at most five nodes; last step is a recap |
