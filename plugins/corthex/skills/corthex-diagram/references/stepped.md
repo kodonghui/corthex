@@ -65,11 +65,13 @@ Use `--theme board` (the default) for the light workboard or `--theme stage` for
 | Field | Meaning |
 | --- | --- |
 | `title`, `caption` | Title and description, also in SVG metadata. Put the caption beside the figure. |
-| `summary`, `source` | Optional takeaway in the header and source in the footer. |
+| `summary`, `source`, `icon` | Optional one-line takeaway with no closing period, footer source and title icon. The title uses the shapes icon by default. |
 | `lang`, `labels` | `en` or `ko`; optional overrides of words in the legend and step column |
 | `size` | `stage_width`, `stage_height`, `column_width` in pixels |
 | `nodes` | Objects with unique `id`, `label`, optional actual name `sub`, `kind` (`term`, `doc`, `store`, `proc`, `decide`, `llm`), `x` and `y` in 0–100. Left to right, top to bottom. Set `actor_role` (`person`, `ai`, `automatic`, `system`) for each actor and action. Data nodes and older specs may omit it. |
-| Node `icon`, `tone` | Optional overrides. `icon` uses a symbol from the [icon catalog](../scripts/figurekit/icons.py). `tone` accepts `green`, `pink`, `orange`, `blue`, `violet` or `gray`. Omit either field to use the node kind's default. |
+| Node `icon`, `tone` | Optional overrides. `icon` uses a symbol from the [icon catalog](../scripts/figurekit/icons.py). Without it, the actor role supplies a user, bot, gear or server icon. A node without a role uses its kind's icon. `tone` accepts `green`, `pink`, `orange`, `blue`, `violet` or `gray` and defaults by node kind. |
+| Node `detail` | Optional one-line description of what the node does. The node's state pills occupy this place during a state change. |
+| Node `values`, `chips` | Optional card blocks. `values` lists objects with `label` and `value` strings. `chips` lists objects with a `label` and optional `tone` (`off`, `ok`, `warn`, `bad`, `info`, `file`, `key`, `person`, `ai` or `auto`). |
 | `links` | Objects with unique `id`, `from`, `to`, optional `label`, `dash` boolean, and `steps` inclusive range [first,last] of visibility. Structural links are undirected; flows supply the direction. |
 | `zones` | Optional objects with `label`, `nodes` list, optional `steps` inclusive range. Dotted rectangles around a group. |
 | `metrics` | Optional ordered objects with unique `id` and `label`. |
@@ -77,7 +79,7 @@ Use `--theme board` (the default) for the light workboard or `--theme stage` for
 
 | Step field | Meaning |
 | --- | --- |
-| `title`, `kind`, `note` | One-line title, step kind, reason |
+| `title`, `kind`, `note` | Short noun heading, step kind and reason |
 | `show`, `add`, `remove` | `show` replaces the previous visible set; otherwise add/remove from the preceding step. Do not combine show with add/remove. |
 | `flows` | Objects with `via` list of at least two connected node ids, optional `line` (pass by default, write, read), `label` for first move, `labels` per move. A nonempty first entry in `labels` overrides `label` with a warning. |
 | `key`, `down`, `dim`, `changed` | Lists of visible node ids to mark, stop, fade or mark with tilde |
@@ -89,7 +91,7 @@ Use `--theme board` (the default) for the light workboard or `--theme stage` for
 
 | Part | Appearance |
 | --- | --- |
-| Nodes | Shared cards with icon, name, actual name and named role when specified. Position and size stay fixed. |
+| Nodes | Shared cards with icon, name, actual name and a role badge beside the name. Card content is measured across the series to keep position and size fixed. |
 | Connections | Inactive light grey lines; active numbered flows in pass, write or read style |
 | Marks | Named pills and borders for added (+), removed (−), changed (~) and stopped (×), plus key and faded states |
 | Zones | Dotted group boundary with label, enclosing only members drawn in this step and their tags |

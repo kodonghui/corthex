@@ -68,6 +68,10 @@ def node_positions(root):
             if g.get("data-state") == "visible"}
 
 
+def text_box(element):
+    return figure.Rect(*map(float, element.get("data-diagram-box").split()))
+
+
 def run(*args, env=None):
     return subprocess.run([sys.executable, str(SCRIPT), *map(str, args)],
                           capture_output=True, timeout=30, env=env)
@@ -359,7 +363,10 @@ class SpecTest(unittest.TestCase):
                     self.assertEqual(found, [])
                     root = ET.fromstring(source)
                     self.assertTrue(all(float(el.get("font-size")) >= 11 for el in root.iter(SVG+"text")))
-                    for j, (_, target, points, _, _, number) in enumerate(model.frame_geometry(i)[0]):
+                    for j, (source, target, points, _, _, number) in enumerate(model.frame_geometry(i)[0]):
+                        self.assertLessEqual(len(points), 4)
+                        if source in ("client", "balancer") and target in ("balancer", "app") and i >= 4:
+                            self.assertEqual(len(points), 2)
                         self.assertTrue(all(math.dist(a, b) >= figure.MIN_STEP-.001
                                             for a, b in zip(points[1:-2], points[2:-1])))
                         if not number:
@@ -428,6 +435,79 @@ class SpecTest(unittest.TestCase):
 
 
 class SvgTest(unittest.TestCase):
+    def test_worked_example_card_content_stays_aligned_through_state_changes(self):
+        for theme in figure.THEMES:
+            findings, model = figure.evaluate(example(), theme)
+            self.assertEqual(findings, [])
+            self.assertEqual(model.width, 1440)
+            roots = [parse(model, i) for i in range(len(model.steps))]
+            for i, root in enumerate(roots):
+                metric = root.find(".//*[@data-metric-index='0']")
+                first_card = min(box[0] for box in model.box.values())
+                self.assertAlmostEqual(float(metric.get("x")), model.offset+first_card, places=3)
+                legend = root.find(".//*[@data-legend='series']")
+                labels = {el.text for el in legend.iter(SVG+"text")}
+                self.assertEqual(labels, {"Pass", "Write", "Read", "Inactive connection", "New",
+                                          "Changed", "Key step", "Down", "Faded", "+", "~", "×"})
+                self.assertTrue(all(model.left+figure.PANEL_INSET <= model.offset+x <=
+                                    model.left+model.panel_width-figure.PANEL_INSET and
+                                    figure.PANEL_INSET <= y <= model.sh-figure.PANEL_INSET
+                                    for _, _, route, _, _, _ in model.frame_geometry(i)[0] for x, y in route))
+
+            marked, normal = (roots[i].find(".//*[@data-node-index='3']") for i in (2, 3))
+            self.assertEqual(marked.get("data-box"), normal.get("data-box"))
+            marked_labels = {el.text: text_box(el) for el in marked.iter(SVG+"text")}
+            normal_labels = {el.text: text_box(el) for el in normal.iter(SVG+"text")}
+            self.assertEqual(marked_labels["Cache"], normal_labels["Cache"])
+            self.assertAlmostEqual(marked_labels["System"].center[1], marked_labels["Cache"].center[1])
+            self.assertAlmostEqual(marked_labels["+ New"].center[1], normal_labels["Keeps copies in memory"].center[1])
+            self.assertEqual(marked.findall(SVG+"line"), [])
+            pill = next(rect for rect in marked.findall(SVG+"rect") if rect.get("height") == "22")
+            y = float(pill.get("y"))
+            card = model.offset_rect(model.box["cache"])
+            self.assertGreaterEqual(y-card.top, 14)
+            self.assertGreaterEqual(card.bottom-(y+22), 14)
+
+            step = roots[-1].find(".//*[@aria-current='step']")
+            step_labels = {el.text: text_box(el) for el in step.iter(SVG+"text")}
+            self.assertAlmostEqual(step_labels["Final request path"].center[1], step_labels["Recap"].center[1])
+            self.assertTrue(any(rect.get("width") == rect.get("height") == "24"
+                                for rect in step.findall(SVG+"rect")))
+            rule = min(float(line.get("y1")) for line in step.findall(SVG+"line"))
+            note_end = max(box.bottom for text, box in step_labels.items()
+                           if text in model.steps[-1]["note"])
+            self.assertGreaterEqual(rule-note_end, 12)
+
+    def test_optional_node_values_and_chips_render_in_both_states(self):
+        data = small()
+        data["nodes"][0]["detail"] = "Starts the lookup"
+        data["nodes"][1].update(actor_role="ai", detail="Finds the best match",
+                                values=[{"label": "Match scope", "value": "Page titles"}],
+                                chips=[{"label": "Metadata only", "tone": "info"}])
+        data["steps"][1]["changed"] = ["b"]
+        data["steps"][1]["changes"].append("~ Matcher updated")
+        for theme in figure.THEMES:
+            findings, model = figure.evaluate(data, theme)
+            self.assertEqual(findings, [])
+            self.assertEqual(model.box["a"][1], model.box["b"][1])
+            self.assertGreater(model.box["b"][3], model.box["a"][3])
+            cards = [parse(model, i).find(".//*[@data-node-index='1']") for i in (0, 1)]
+            self.assertEqual(cards[0].get("data-box"), cards[1].get("data-box"))
+            for card, detail in zip(cards, ("Finds the best match", "~ Changed")):
+                labels = {el.text for el in card.iter(SVG+"text")}
+                self.assertTrue({"Match scope", "Page titles", "Metadata only", "AI", detail} <= labels)
+                badge = card.find(SVG+"g")
+                expected = ET.fromstring('<g xmlns="http://www.w3.org/2000/svg">'+figure.ICONS["bot"]+"</g>")
+                self.assertEqual([ET.tostring(el) for el in badge], [ET.tostring(el) for el in expected])
+
+        for field, invalid in (("detail", "First line\nAnd second"), ("values", [{"label": "Missing value"}]),
+                               ("chips", [{"label": "Unsupported", "tone": "unknown"}])):
+            bad = small()
+            bad["nodes"][0][field] = invalid
+            errors = figure.check(bad)
+            self.assertEqual([(code, level) for code, level, _ in errors], [("S1", "error")])
+            self.assertIn("nodes[0]."+field, errors[0][2])
+
     def test_korean_card_content_fits_three_and_six_nodes_in_both_themes(self):
         from test_diagram import diagram_check
 

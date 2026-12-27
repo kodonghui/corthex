@@ -266,6 +266,20 @@ class Layout:
         return [(self.x0 + self.skew, top), (self.x0 + self.pw + self.skew, top),
                 (self.x0 + self.pw, top + depth), (self.x0, top + depth)]
 
+    def inset_label(self, li, box):
+        """Fit the whole label between the plane's sloping boundaries."""
+        inset = 4
+        top, depth = self.tops[li], self.depths[li]
+        if box.height+2*inset > depth:
+            return None
+        y = min(max(box.top, top+inset), top+depth-inset-box.height)
+        left = self.x0+self.skew*(1-(y-top)/depth)+inset
+        right = self.x0+self.pw+self.skew*(1-(y+box.height-top)/depth)-inset
+        if box.width > right-left:
+            return None
+        x = min(max(box.left, left), right-box.width)
+        return box if (x, y) == (box.left, box.top) else Rect(x, y, x+box.width, y+box.height)
+
 
 # ---------- drawing ----------
 
@@ -393,19 +407,26 @@ class Placer:
         self.canvas, self.bounds = canvas, bounds
         self.boxes, self.lines = [], []
 
-    def label(self, value, candidates, tone="file"):
+    height = 19
+
+    def label(self, value, candidates, tone="file", *, fit=None, kind=None, pad=None):
         if not value:
             return
         t = self.canvas.theme
-        size, height = t["detail_size"], 19
-        width = self.canvas.pill_width(value, size=size)
+        size, height = t["detail_size"], self.height
+        width = self.canvas.pill_width(value, size=size, pad=pad)
         _fit_width(width, self.bounds.width, "plot label")
-        boxes = []
+        boxes, adjusted = [], []
         for x, y, anchor in candidates:
             left = x-width*{"start": 0, "middle": .5, "end": 1}[anchor]
-            if self.bounds.contains(Rect(left, y-height/2, left+width, y+height/2)):
-                boxes.append(Rect(left, y-height/2, left+width, y+height/2))
+            box = Rect(left, y-height/2, left+width, y+height/2)
+            chosen = fit(box) if fit else box
+            if chosen is not None and self.bounds.contains(chosen):
+                (boxes if chosen == box else adjusted).append(chosen)
+        boxes.extend(adjusted)
         if not boxes:
+            if fit:
+                raise LayoutError("plot label needs more room inside the plane")
             x, y, _ = candidates[0]
             left = max(self.bounds.left, min(x-width/2, self.bounds.right-width))
             top = max(self.bounds.top, min(y-height/2, self.bounds.bottom-height))
@@ -417,7 +438,11 @@ class Placer:
 
         box = min(boxes, key=cost)
         self.boxes.append(box.expand(2))
-        self.canvas.pill(box.left, box.center[1], value, tone, size=size, height=height, layer="labels")
+        if kind:
+            self.canvas.add("<g"+_attrs(data_plot_label=kind)+">", "labels")
+        self.canvas.pill(box.left, box.center[1], value, tone, size=size, height=height, pad=pad, layer="labels")
+        if kind:
+            self.canvas.add("</g>", "labels")
 
 
 def around(point, gap):
@@ -427,6 +452,17 @@ def around(point, gap):
             (x+gap, y+gap, "start"), (x-gap, y+gap, "end")]
 
 
+def distance_locations(a, b, width, height):
+    dx, dy = b[0]-a[0], b[1]-a[1]
+    length = math.hypot(dx, dy)
+    nx, ny = (-dy/length, dx/length) if length else (0, 1)
+    clearance = (abs(nx)*width+abs(ny)*height)/2+4
+    # Try both sides of the midpoint before shifting the label along the line.
+    return [(a[0]+dx*f+nx*offset, a[1]+dy*f+ny*offset, "middle")
+            for f in (.5, .4, .6, .3, .7, .2, .8, .1, .9) for extra in (0, 4, 8, 13, 20, 30, 42)
+            for offset in (clearance+extra, -clearance-extra)]
+
+
 def plot(canvas, spec, lay, active, frame, bounds):
     s, t = spec, canvas.theme
     on = [active is None or lid == active for lid in s.layers]
@@ -434,7 +470,7 @@ def plot(canvas, spec, lay, active, frame, bounds):
     points = [{nid: lay.point(i, n["x"], n["y"]) for nid, n in s.nodes.items() if s.on_layer(nid, lid)}
               for i, lid in enumerate(s.layers)]
     questions = [lay.point(i, s.query["x"], s.query["y"]) for i in range(len(on))] if s.query else []
-    annotations = []
+    annotations, distances = [], []
     placer = Placer(canvas, bounds)
     canvas.panel(bounds)
 
@@ -492,17 +528,32 @@ def plot(canvas, spec, lay, active, frame, bounds):
         for nid in frame.get("distances") or []:
             a, b = trim(questions[i], points[i][nid], 10, lay.R+2)
             connect(a, b, "distance")
-            dx, dy = b[0]-a[0], b[1]-a[1]
-            length = math.hypot(dx, dy) or 1
-            spots = [(a[0]+dx*f-dy/length*offset, a[1]+dy*f+dx/length*offset, "middle")
-                     for offset in (13, -13, 21, -21) for f in (.5, .35, .65, .25, .75)]
-            annotations.append(("{:.2f}".format(s.dist(nid)), spots, "bad"))
+            distances.append((a, b, nid))
         for a, b in frame.get("path") or []:
             connect(*trim(points[i][a], points[i][b], lay.R+2, lay.R+3), "path")
         down = frame.get("descend")
         if down:
             a, b = points[i][down], points[i+1][down]
             connect((a[0], a[1]+lay.R+2), (b[0], b[1]-lay.R-3), "descend")
+
+    if distances:
+        level = s.layer_index[active]
+        # A short segment has fewer free positions. Reserve its label first.
+        for a, b, nid in sorted(distances, key=lambda item: math.dist(*item[:2])):
+            value = "{:.2f}".format(s.dist(nid))
+            pad = 4
+            width = canvas.pill_width(value, size=t["detail_size"], pad=pad)
+            placer.label(value, distance_locations(a, b, width, placer.height), "bad",
+                         fit=lambda box: lay.inset_label(level, box), kind="distance", pad=pad)
+
+    for i, (x, y) in enumerate(questions):
+        if on[i]:
+            spots = [(x-gap, y+dy, "end") for dy in (0, -12, 12, -24, 24, -36, 36, -48, 48)
+                     for gap in (17, 25, 35)]
+            spots += [(x+dx, y-rise, "middle") for rise in (24, 33, 45, 57, 70)
+                      for dx in (0, -14, 14, -28, 28, -42, 42, -56, 56)]
+            placer.label(s.query.get("label", s.words["query"]), spots, "bad",
+                         fit=lambda box: lay.inset_label(i, box), kind="query")
 
     states = frame_states(frame)
     for i, lid in enumerate(s.layers):
@@ -518,8 +569,6 @@ def plot(canvas, spec, lay, active, frame, bounds):
                 placer.label(label, around((px, py), r), STATE_TONE[state])
         if questions:
             marker(canvas, *questions[i], 12 if on[i] else 7, "query", quiet=not on[i])
-            if on[i]:
-                placer.label(s.query.get("label", s.words["query"]), around(questions[i], 12), "bad")
 
     for value, spots, tone in annotations:
         placer.label(value, spots, tone)
@@ -581,7 +630,7 @@ def render(s, frame_no=None, theme="board", font=""):
         data["icon"] = "layers" if s.view == "stack" else "search"
     titles = [s.frame_title(item) for item in s.frames] if frame_no else []
     t, lay = THEMES[theme], Layout(s, active)
-    column = max(300, StepColumn.min_width(titles)) if titles else 0
+    column = max(300, StepColumn.min_width(t, titles)) if titles else 0
     gap, margin = 20 if column else 0, t["margin"]
     legacy_width = lay.width+gap+2*margin+(300 if column else 0)
     width, t = narrative_canvas_size(data, t, lay.width+column+gap+2*margin, custom_width=legacy_width)

@@ -1,19 +1,20 @@
 {
-  "title": "A request grows into a cached service",
+  "title": "Cached request path",
   "summary": "One server, then a cache, then a stable entry point",
   "caption": "An invented service and illustrative read times: 20 ms for a database read and 1 ms for a cache hit. The numbers are assumptions, not a benchmark.",
   "source": "corthex 8d72b736 · request-path.json",
   "lang": "en",
   "size": {
-    "stage_width": 1000,
-    "stage_height": 480,
-    "column_width": 340
+    "stage_width": 998,
+    "stage_height": 454,
+    "column_width": 310
   },
   "nodes": [
     {
       "id": "client",
       "label": "Client",
       "sub": "one request",
+      "detail": "Sends a read request",
       "kind": "term",
       "icon": "user",
       "x": 0,
@@ -23,18 +24,20 @@
     {
       "id": "balancer",
       "label": "Load balancer",
+      "detail": "Routes requests to app servers",
       "kind": "proc",
       "icon": "queue",
       "tone": "violet",
-      "x": 26,
+      "x": 46,
       "y": 50,
       "actor_role": "automatic"
     },
     {
       "id": "app",
       "label": "App server",
+      "detail": "Reads from cache or database",
       "kind": "proc",
-      "x": 54,
+      "x": 92,
       "y": 50,
       "actor_role": "system"
     },
@@ -42,10 +45,11 @@
       "id": "cache",
       "label": "Cache",
       "sub": "memory",
+      "detail": "Keeps copies in memory",
       "kind": "store",
       "icon": "box",
       "tone": "green",
-      "x": 100,
+      "x": 58,
       "y": 0,
       "actor_role": "system"
     },
@@ -53,6 +57,7 @@
       "id": "database",
       "label": "Database",
       "sub": "disk",
+      "detail": "Stores the source data",
       "kind": "store",
       "x": 100,
       "y": 100,
@@ -98,7 +103,7 @@
   ],
   "steps": [
     {
-      "title": "Start with one server",
+      "title": "Single app server",
       "kind": "setup",
       "note": "The client asks the app for a value. The app reads the database before returning it.",
       "show": [
@@ -128,7 +133,7 @@
       }
     },
     {
-      "title": "The database stops",
+      "title": "Database outage",
       "kind": "problem",
       "note": "Every repeated read depends on the database. The request reaches the app, but no value comes back from the stopped database.",
       "flows": [
@@ -154,7 +159,7 @@
       ]
     },
     {
-      "title": "Add a cache",
+      "title": "Cache write",
       "kind": "solution",
       "note": "After recovery, the app reads the database on a miss and writes the copy to memory.",
       "add": [
@@ -190,7 +195,7 @@
       ]
     },
     {
-      "title": "Read the cached copy",
+      "title": "Cache hit",
       "kind": "technique",
       "note": "The next read finds the value in memory. The database does not handle this read.",
       "flows": [
@@ -214,7 +219,7 @@
       ]
     },
     {
-      "title": "Route through a balancer",
+      "title": "Load balancing",
       "kind": "solution",
       "note": "A stable entry point can route requests to app servers as the service grows.",
       "add": [
@@ -226,10 +231,6 @@
             "client",
             "balancer",
             "app"
-          ],
-          "labels": [
-            "request",
-            "route"
           ]
         }
       ],
@@ -239,7 +240,7 @@
       ]
     },
     {
-      "title": "Keep the fast path",
+      "title": "Final request path",
       "kind": "recap",
       "note": "The balancer routes requests; the app reads memory first and the database on a miss. The cached copy can be stale.",
       "flows": [

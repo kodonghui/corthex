@@ -6,7 +6,7 @@ import math
 import sys
 from time import perf_counter
 
-from figurekit.blocks import draw_blocks, measure_blocks
+from figurekit.blocks import _ROLE_ICONS, draw_blocks, measure_blocks, validate_blocks
 from figurekit.draw import (Canvas, StepColumn, _attrs, _fit_width, label_space,
                             narrative_canvas_size, narrative_sheet, pill_width)
 from figurekit.icons import ICONS
@@ -21,6 +21,8 @@ KINDS = {
     "term": ("flag", "blue"), "doc": ("file", "green"), "store": ("db", "blue"),
     "proc": ("server", "gray"), "decide": ("shapes", "orange"), "llm": ("bot", "violet"),
 }
+PANEL_INSET = 14
+CARD_BODY_PADDING = 14
 LINES = ("pass", "write", "read")
 STATUS = {
     "new": ("+", "ok"), "gone": ("−", "off"), "changed": ("~", "info"),
@@ -110,10 +112,15 @@ def record(value, where, out, required, optional=None):
             finding(out, "S1", "{}.field[{}]".format(where, i), "unknown field; ignored", "warn")
 
 
+def node_blocks(node):
+    return [{"type": field, "items": node[field]} for field in ("values", "chips") if node.get(field)]
+
+
 def structure(data, out):
     record(data, "spec", out, {"nodes": array(obj), "steps": array(obj)}, {
         "title": string, "caption": string, "lang": lambda v: isinstance(v, str) and v in WORDS,
-        "labels": mapping(string), "size": obj, "summary": string, "source": string, "links": array(obj), "zones": array(obj), "metrics": array(obj),
+        "labels": mapping(string), "size": obj, "summary": string, "source": string, "icon": name,
+        "links": array(obj), "zones": array(obj), "metrics": array(obj),
     })
     if not data["nodes"] or not data["steps"]:
         raise ShapeError("spec: nodes and steps must be nonempty")
@@ -128,7 +135,17 @@ def structure(data, out):
         record(node, where, out, {"id": name, "label": name, "kind": name,
                                  "x": lambda v: True, "y": lambda v: True},
                dict(EXAMPLE_FIELDS, sub=string, actor_role=lambda v: isinstance(v, str) and v in ROLES,
-                    icon=name, tone=name))
+                    icon=name, tone=name, detail=lambda v: name(v) and not set(v) & {"\n", "\r", "\t"},
+                    values=array(obj), chips=array(obj)))
+        blocks = node_blocks(node)
+        block_findings = []
+        validate_blocks(blocks, block_findings, where+".content")
+        for _, level, message in block_findings:
+            for j, block in enumerate(blocks):
+                message = message.replace(".content[{}].items".format(j), "."+block["type"], 1)
+            if level == "error":
+                raise ShapeError(message)
+            out.append(("S1", level, message))
         check_example(node, where, out)
     for i, link in enumerate(data.get("links", [])):
         record(link, "links[{}]".format(i), out, {"id": name, "from": name, "to": name},
@@ -169,6 +186,8 @@ def references(data, out):
     steps = data["steps"]
     links = data.get("links", [])
     metrics = data.get("metrics", [])
+    if "icon" in data and data["icon"] not in ICONS:
+        finding(out, "S2", "spec.icon", "unknown icon")
     for items, loc in ((nodes, "nodes"), (links, "links"), (metrics, "metrics")):
         if duplicates([item["id"] for item in items]):
             finding(out, "S2", loc, "duplicate ids")
@@ -284,11 +303,12 @@ def track_segments(points):
     return list(zip(points, points[1:]))
 
 
-def layout_rows(entries, width, start_y, h, pad=14):
+def layout_rows(entries, width, start_y, h, pad=14, end_pad=None):
     x, y = pad, start_y
+    edge = width-(pad if end_pad is None else end_pad)
     rows = []
     for entry, w in entries:
-        if x != pad and x+w > width-pad:
+        if x != pad and x+w > edge:
             x, y = pad, y+h+8
         rows.append((entry, (x, y, x+w, y+h)))
         x += w+8
@@ -352,13 +372,15 @@ class Model:
         self.words = dict(WORDS[data.get("lang", "en")])
         self.words.update({k: v for k, v in data.get("labels", {}).items() if k in self.words})
         self.header = {k: data.get(k, "") for k in ("title", "caption", "summary", "source", "lang")}
-        if self.header["title"] and theme["name"] == "board":
-            self.header["icon"] = "shapes"
+        if self.header["title"]:
+            self.header["icon"] = data.get("icon", "shapes")
+            theme = dict(theme, stage_title_icon=True)
         size = data.get("size", {})
-        self.sw, self.sh, self.cw = (size.get("stage_width", 580), size.get("stage_height", 340),
+        self.sw, self.sh, self.cw = (size.get("stage_width", 690), size.get("stage_height", 400),
                                      size.get("column_width", 290))
         titles = [self.example_label(st, "title") for st in self.steps]
-        cw = max(self.cw, StepColumn.min_width(titles))
+        kinds = [self.words[st["kind"]] if st.get("kind") in STEP_KINDS else st.get("kind", "") for st in self.steps]
+        cw = max(self.cw, StepColumn.min_width(theme, titles, kinds))
         minimum = self.sw+cw+20+2*theme["margin"]
         custom_width = self.sw+self.cw+20+2*theme["margin"]
         self.width, self.theme = narrative_canvas_size(self.header, theme, minimum, custom_width=custom_width)
@@ -374,21 +396,16 @@ class Model:
         t["wire_ink"] = dict(t["wire_ink"], inactive=t["on_background"], dashed=t["on_background"])
         if t.get("wire_pill"):
             t["wire_pill"] = dict(t["wire_pill"], inactive=t["wire_pill"]["pass"], dashed=t["wire_pill"]["pass"])
-
-        entries = []
-        for metric in data.get("metrics", []):
-            mid = metric["id"]
-            label_width = text_width(metric["label"], t["detail_size"], 500)
-            value = max(text_width(s["metrics"].get(mid, "—"), t["name_size"], 600) for s in resolved)
-            entries.append((metric, math.ceil(label_width+value+46)))
-        self.chips = layout_rows(entries, self.sw, 14, 36)
+            # Leave the visible run clear of the backing and endpoint strokes.
+            t["line_space"] += 2
 
         # Measure all the cards and chip reservations once for the whole series.
-        self.box = self.node_boxes()
+        sizes, self.content = self.measure_nodes()
+        self.box, self.chips = self.node_boxes(sizes)
         self.tags = [self.tag_boxes(i) for i in range(len(self.steps))]
         self.columns = [
             StepColumn(t, self.column_width, titles, i, notes=self.step_notes(i),
-                       kind=self.words[st["kind"]] if st.get("kind") in STEP_KINDS else st.get("kind", ""),
+                       kind=kinds[i],
                        heading=self.words["changes"] if st.get("changes") else "",
                        rows=[(c[2:], "−" if c[0] == "-" else c[0], {"+": "ok", "~": "info", "-": "off"}[c[0]])
                              for c in st.get("changes", [])])
@@ -435,39 +452,85 @@ class Model:
         glyph, _ = STATUS[key]
         return (glyph+" " if glyph else "")+self.words[key]
 
-    def card_chips(self, i, nid):
-        chips = [{"label": self.status_label(k), "tone": STATUS[k][1]} for k in self.status(i, nid)]
-        role = self.nodes[nid].get("actor_role")
-        if role:
-            en, ko, tone = ROLE_BADGES[role]
-            chips.append({"label": ko if self.ko else en, "tone": tone})
-        return chips
-
-    def node_boxes(self):
-        t, sizes = self.theme, {}
-        top = max((b[3] for _, b in self.chips), default=0)+36
+    def measure_nodes(self):
+        t, sizes, content = self.theme, {}, {}
+        pad = t["card_padding"]
         for nid, node in self.nodes.items():
-            start = 2*t["card_padding"]+t["badge_size"]+10
+            where = "nodes[{}]".format(self.index[nid])
             label = text_width(self.example_label(node, "label"), t["name_size"], 600)
             sub = text_width(self.sub(nid), t["detail_size"])
-            chips = max(sum(pill_width(t, item["label"], reserve=True)+6 for item in self.card_chips(i, nid))
-                        for i in range(len(self.steps)))
-            w = math.ceil(max(126, start+label, start+sub, 2*t["card_padding"]+chips))
-            _fit_width(w+24, self.sw, "nodes[{}] card text and badges".format(self.index[nid]))
-            sizes[nid] = (w, 80)
+            if "actor_role" in node:
+                badge = ROLE_BADGES[node["actor_role"]][int(self.ko)]
+                label += pill_width(t, badge, 11, 600, reserve=True)+10
+            detail = node.get("detail", "")
+            detail_width = text_width(detail, t["detail_size"]+.5, 500)
+            values_width = max((text_width(row["label"], t["detail_size"]+.5) +
+                                text_width(row["value"], t["detail_size"]+.5, 600)+36
+                                for row in node.get("values", [])), default=0)
+            chips_width = max((pill_width(t, chip["label"], reserve=True) for chip in node.get("chips", [])), default=0)
+            states = dict.fromkeys(tuple(self.status(i, nid)) for i in range(len(self.steps)))
+            status_width = max((sum(pill_width(t, self.status_label(k), reserve=True)+6 for k in state)
+                                for state in states), default=0)
+            width = math.ceil(max(t["card_min_width"], 2*pad+max(t["badge_size"]+10+max(label, sub),
+                                                               detail_width, status_width, values_width, chips_width)))
+            _fit_width(width+2*PANEL_INSET, self.sw, where+" card text and badges")
+            usable = width-2*pad
+            layouts = {}
+            for state in states:
+                if state:
+                    items = [{"label": self.status_label(k), "tone": STATUS[k][1]} for k in state]
+                    block = {"type": "chips", "items": items}
+                else:
+                    block = {"type": "heading", "label": detail} if detail else None
+                layouts[state] = measure_blocks([block], t, usable, where=where) if block else None
+            slot = max((layout.height for layout in layouts.values() if layout), default=0)
+            extras = measure_blocks(node_blocks(node), t, usable, where=where)
+            body = slot+(10 if slot and extras.height else 0)+extras.height
+            height = math.ceil(t["card_header"]+max(50, body+2*CARD_BODY_PADDING))
+            sizes[nid] = (width, height)
+            content[nid] = (layouts, slot, extras, body)
+        return sizes, content
+
+    def node_boxes(self, sizes):
         px = max(w for w, _ in sizes.values())/2+23
+        left = {nid: px+node["x"]/100*max(0, self.sw-2*px)-sizes[nid][0]/2
+                for nid, node in self.nodes.items()}
+        t, entries = self.theme, []
+        for metric in self.data.get("metrics", []):
+            mid = metric["id"]
+            label_width = text_width(metric["label"], t["detail_size"], 500)
+            value = max(text_width(s["metrics"].get(mid, "—"), t["name_size"], 600) for s in self.states)
+            entries.append((metric, math.ceil(label_width+value+46)))
+        chips = layout_rows(entries, self.sw, PANEL_INSET, 36, pad=min(left.values()), end_pad=PANEL_INSET)
+        top = max((b[3] for _, b in chips), default=0)+24
+        row_heights = defaultdict(int)
+        for nid, node in self.nodes.items():
+            row_heights[node["y"]] = max(row_heights[node["y"]], sizes[nid][1])
         boxes = {}
         for nid, node in self.nodes.items():
             w, h = sizes[nid]
-            cx = min(px, self.sw/2)+node["x"]/100*max(0, self.sw-2*px)
-            y = top+node["y"]/100*max(0, self.sh-top-h-40)
-            boxes[nid] = (cx-w/2, y, cx+w/2, y+h)
-        return boxes
+            row = node["y"]
+            y = top+row/100*max(0, self.sh-top-row_heights[row]-40)
+            boxes[nid] = (left[nid], y, left[nid]+w, y+h)
+
+        # Keep the order of the specified positions when larger cards need more room.
+        spaced = {}
+        for nid in sorted(boxes, key=left.get):
+            x, y, right, bottom = boxes[nid]
+            shift = max((b[2]+20-x for other, b in spaced.items()
+                         if self.nodes[nid]["x"] != self.nodes[other]["x"] and
+                         y < b[3]+4 and b[1] < bottom+4), default=0)
+            shift = max(0, shift)
+            if right+shift > self.sw-PANEL_INSET:
+                return boxes, chips
+            spaced[nid] = (x+shift, y, right+shift, bottom)
+        return {nid: spaced[nid] for nid in boxes}, chips
 
     def legend_layout(self):
         kinds, lines, marks = set(), set(), set()
         for i, state in enumerate(self.states):
-            kinds.update(self.nodes[n]["kind"] for n in state["vis"] | state["removed"])
+            kinds.update(self.nodes[n]["kind"] for n in state["vis"]-set(self.steps[i].get("dim", []))
+                         if not {"icon", "actor_role", "tone"}.intersection(self.nodes[n]))
             used = {m[2] for m in state["moves"]}
             lines.update(m[3] for m in state["moves"])
             for j in state["links"]-used:
@@ -525,6 +588,7 @@ class Model:
         zones = self.data.get("zones", [])
         occupied = [b for _, b in self.chips]+list(self.tags[i].values())
         occupied += [self.zone_label_box(zones[z], i) for z in state["zones"]]
+        panels = [Rect(*self.zone_box(zones[z], i)) for z in state["zones"]]
         groups = defaultdict(list)
         sides = {}
         for edge, (a, b, _, _, _) in zip(ids, moves):
@@ -559,8 +623,9 @@ class Model:
             space = label_space(t, value) if value else None
             links.append(Link(edge, Port(a, (start,), sa), Port(b, (end,), sb), space))
             paths.append(dogleg(p, q, horizontal))
-        options = dict(bounds=Rect(6, 8, max(7, self.sw-6), max(9, self.sh-8)),
-                       obstacles=[Rect(*b) for b in occupied], radius=t["wire_radius"],
+        inset = PANEL_INSET
+        options = dict(bounds=Rect(inset, inset, max(inset+1, self.sw-inset), max(inset+1, self.sh-inset)),
+                       obstacles=[Rect(*b) for b in occupied], panels=panels, radius=t["wire_radius"],
                        head=t["arrow_length"], port=t["port_radius"], deadline=deadline)
         routed = None
         if links:
@@ -737,7 +802,7 @@ def check(data, theme="board"):
 def draw_node(canvas, m, i, nid):
     t, step, state = m.theme, m.steps[i], m.states[i]
     node, box = m.nodes[nid], m.offset_rect(m.box[nid])
-    status = m.status(i, nid)
+    status = tuple(m.status(i, nid))
     gone = nid in state["removed"]
     quiet = gone or "dim" in status
     key = nid in step.get("key", []) and not gone
@@ -751,14 +816,22 @@ def draw_node(canvas, m, i, nid):
         tone = STATUS[emphasis][1]
         canvas.rect(box, stroke=t["pill"][tone][1], stroke_width=1.6, radius=t["card_radius"])
     icon, tone = KINDS[node["kind"]]
-    canvas.card_header(box, m.example_label(node, "label"), m.sub(nid), icon=node.get("icon", icon),
-                       tone="gray" if quiet else node.get("tone", tone),
-                       where="nodes[{}]".format(m.index[nid]))
-    chips = m.card_chips(i, nid)
-    if chips:
-        canvas.hairline(box.left+10, box.bottom-27, box.right-10)
-        content = Rect(box.left+t["card_padding"], box.bottom-25, box.right-t["card_padding"], box.bottom)
-        draw_blocks(canvas, content, measure_blocks([{"type": "chips", "items": chips}], t, content.width))
+    role = node.get("actor_role")
+    layouts, slot, extras, body = m.content[nid]
+    header_height = t["card_header"]
+    top = box.top+(CARD_BODY_PADDING if body else (box.height-header_height)/2)
+    header = Rect(box.left, top, box.right, top+header_height)
+    canvas.card_header(header, m.example_label(node, "label"), m.sub(nid), role=role,
+                       icon=node.get("icon", _ROLE_ICONS.get(role, icon)),
+                       tone="gray" if quiet else node.get("tone", tone), where="nodes[{}]".format(m.index[nid]))
+    left, right = box.left+t["card_padding"], box.right-t["card_padding"]
+    layout = layouts[status]
+    if layout:
+        y = header.bottom+(slot-layout.height)/2
+        draw_blocks(canvas, Rect(left, y, right, y+layout.height), layout)
+    if extras.height:
+        y = header.bottom+body-extras.height
+        draw_blocks(canvas, Rect(left, y, right, y+extras.height), extras)
     canvas.add("</g>")
     if nid in m.tags[i]:
         tag = m.offset_rect(m.tags[i][nid])

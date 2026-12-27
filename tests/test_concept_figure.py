@@ -195,6 +195,31 @@ class ExampleTest(unittest.TestCase):
         malformed = '<svg xmlns="http://www.w3.org/2000/svg"><path data-diagram-geometry="true" d="M0 0 L50 30"/></svg>'
         self.assertFalse(diagram_check.svg_check(malformed)[3])
 
+    def test_question_and_distance_labels_clear_the_lines_inside_the_plane(self):
+        spec = figure.Spec(example())
+        for theme in figure.THEMES:
+            for no, frame in enumerate(spec.frames, 1):
+                with self.subTest(theme=theme, frame=no):
+                    root = ET.fromstring(figure.draw(spec, no, theme=theme))
+                    layer = spec.layer_index[frame["layer"]]
+                    plane = root.find(".//*[@data-layer='{}']".format(layer))
+                    polygon = [tuple(map(float, p.split(","))) for p in plane.get("points").split()]
+                    labels = []
+                    lines = [((float(line.get("x1")), float(line.get("y1"))),
+                              (float(line.get("x2")), float(line.get("y2"))))
+                             for line in root.findall(".//*[@data-diagram-geometry='true']")]
+                    for group in root.findall(".//*[@data-plot-label]"):
+                        rect = group.find(SVG+"rect")
+                        x, y, w, h = (float(rect.get(k)) for k in ("x", "y", "width", "height"))
+                        box = figure.Rect(x, y, x+w, y+h)
+                        self.assertFalse(any(box.touches(other) for other in labels))
+                        self.assertFalse(any(figure.line_hits(a, b, box) for a, b in lines))
+                        for (ax, ay), (bx, by) in zip(polygon, polygon[1:]+polygon[:1]):
+                            self.assertTrue(all((bx-ax)*(py-ay) >= (by-ay)*(px-ax)
+                                                for px in (box.left, box.right) for py in (box.top, box.bottom)))
+                        labels.append(box)
+                    self.assertEqual(len(labels), len(frame.get("distances", []))+1)
+
     def test_small_and_larger_korean_plots_fit_both_themes(self):
         from test_diagram import diagram_check
 
