@@ -105,7 +105,8 @@ def header_width(data, theme):
     else:
         tag = pill_width(theme, data["tag"], theme["tag_size"], 600, 17,
                          reserve=True) if data.get("tag") else 0
-        content = max(title, summary, tag)
+        icon = 34 if theme.get("stage_title_icon") and data.get("icon") else 0
+        content = max(title + icon, summary, tag)
     return math.ceil(content + 2*theme["margin"])
 
 
@@ -454,7 +455,12 @@ class Canvas:
             if tag:
                 self.pill(w/2, 58, tag, "tag", size=t["tag_size"], weight=600, height=36,
                           anchor="middle", pad=17, radius=18, layer="labels")
-            self.text(w/2, cy, d["title"], size=t["title_size"], weight=t["title_weight"],
+            x = w/2
+            if icon and t.get("stage_title_icon"):
+                advance = text_advance(d["title"], t["title_size"], t["title_weight"])-.6*max(0, len(d["title"])-1)
+                self.icon(icon, (w-advance-34)/2, cy-12, 24, stroke=t["white"], layer="labels")
+                x += 17
+            self.text(x, cy, d["title"], size=t["title_size"], weight=t["title_weight"],
                       fill=t["white"], anchor="middle", tracking=-.6, layer="labels")
             self.text(w/2, 168 if tag else 153, d["summary"], size=t["summary_size"], anchor="middle",
                       fill=t["source"], layer="labels")
@@ -533,13 +539,21 @@ def narrative_canvas_size(data, theme, minimum, *, custom_width=0):
 class StepColumn:
     """Measure the shared rail with one open step and one-line closed steps."""
 
-    padding = 12
+    padding = 14
     gap = 8
     closed_height = 36
+    number_size = 24
+    title_inset = 34
 
     @classmethod
-    def min_width(cls, titles):
-        return math.ceil(2*cls.padding + 44 + max((text_width(title, 11, 500) for title in titles), default=0))
+    def min_width(cls, theme, titles, kinds=()):
+        width = 0
+        for j, title in enumerate(titles):
+            kind = kinds[j] if kinds else ""
+            badge = pill_width(theme, kind, reserve=True)+10 if kind else 0
+            word = max(text_width(s, theme["name_size"], 600) for s in (title.split() or ["—"]))
+            width = max(width, text_width(title, 11, 500), word+badge)
+        return math.ceil(2*cls.padding+cls.title_inset+width)
 
     def __init__(self, theme, width, titles, active, *, notes=(), kind="", heading="", rows=()):
         from .blocks import measure_blocks
@@ -548,15 +562,22 @@ class StepColumn:
         self.kind, self.heading = kind, heading
         self.usable = width - 2*self.padding
         title_size, body = theme["name_size"], theme["body_size"]
-        self.title = wrap(titles[active], title_size, self.usable-44, 600) or ["—"]
+        badge = pill_width(theme, kind, reserve=True)+10 if kind else 0
+        self.title_room = self.usable-self.title_inset-badge
+        self.title = wrap(titles[active], title_size, self.title_room, 600) or ["—"]
         self.notes = [line for note in notes for line in wrap(note, body, self.usable)]
         self.details = measure_blocks([{
             "type": "rows", "items": [{"label": label, "values": [{"label": value, "tone": tone}]}
                                       for label, value, tone in rows],
         }], theme, self.usable, where="step details") if rows else None
-        self.open_height = (24 + 20*len(self.title) + 28*bool(kind) +
-                            (10 + 18*len(self.notes) if self.notes else 0) +
-                            26*bool(heading) + (self.details.height+4 if self.details else 0))
+        last_title = 22+20*(len(self.title)-1)
+        self.note_y = last_title+25
+        after_text = (self.note_y+18*(len(self.notes)-1)+.55*body if self.notes
+                      else last_title+max(12, .55*title_size))
+        self.rule_y = math.ceil(after_text)+12
+        self.detail_y = self.rule_y+25
+        self.open_height = math.ceil(self.detail_y+self.details.height+8 if self.details else
+                                     self.rule_y+25 if self.heading else after_text+12)
         self.height = 28 + (len(titles)-1)*self.closed_height + len(titles)*self.gap + self.open_height
 
     def draw(self, canvas, x, y, label):
@@ -572,15 +593,14 @@ class StepColumn:
             canvas.add("<g" + _attrs(aria_current="step" if current else None,
                                      data_step_number=j+1) + ">")
             canvas.card(card, key=current, soft=not current)
-            canvas.pill(x+pad+14, y+18+(4 if current else 0), str(j+1),
-                        "key" if current else "off" if j < self.active else "file",
-                        size=11, height=20, weight=600, anchor="middle")
+            cy = y+(22 if current else 18)
+            canvas.number(x+pad, cy-self.number_size/2, j+1)
             if current:
                 self._open(canvas, card)
             else:
-                room = self.usable-44
+                room = self.usable-self.title_inset
                 size = min(13, max(11, 13*room/max(1, text_width(title, 13, 500))))
-                canvas.text(x+pad+44, y+18, title or "—", size=size, weight=500, fill=t["sub"],
+                canvas.text(x+pad+self.title_inset, cy, title or "—", size=size, weight=500, fill=t["sub"],
                             limit=room, where="step {} title".format(j+1))
             canvas.add("</g>")
             y += h + self.gap
@@ -590,28 +610,22 @@ class StepColumn:
         from .blocks import draw_blocks
 
         t, x = self.theme, card.left+self.padding
-        y = card.top+22
-        for line in self.title:
-            canvas.text(x+44, y, line, size=t["name_size"], weight=600,
-                        limit=self.usable-44, where="current step title")
-            y += 20
+        for i, line in enumerate(self.title):
+            canvas.text(x+self.title_inset, card.top+22+20*i, line, size=t["name_size"], weight=600,
+                        limit=self.title_room, where="current step title")
         if self.kind:
-            _fit_width(canvas.pill_width(self.kind), self.usable, "current step kind")
-            canvas.pill(x, y+4, self.kind, "info")
-            y += 28
-        if self.notes:
-            y += 4
-            for line in self.notes:
-                canvas.text(x, y, line, fill=t["sub"], limit=self.usable, where="current step note")
-                y += 18
+            canvas.pill(card.right-self.padding, card.top+22, self.kind, "info", anchor="end")
+        for i, line in enumerate(self.notes):
+            canvas.text(x, card.top+self.note_y+18*i, line, fill=t["sub"],
+                        limit=self.usable, where="current step note")
         if self.heading:
-            canvas.hairline(x, y-5, card.right-self.padding)
-            y += 9
-            canvas.text(x, y, self.heading, size=t["detail_size"], weight=600,
+            y = card.top+self.rule_y
+            canvas.hairline(x, y, card.right-self.padding)
+            canvas.text(x, y+13, self.heading, size=t["detail_size"], weight=600,
                         limit=self.usable, where="step details heading")
-            y += 17
         if self.details:
-            draw_blocks(canvas, Rect(x, y-6, x+self.usable, y-6+self.details.height), self.details)
+            y = card.top+self.detail_y
+            draw_blocks(canvas, Rect(x, y, x+self.usable, y+self.details.height), self.details)
 
 
 def narrative_sheet(canvases, cols):
