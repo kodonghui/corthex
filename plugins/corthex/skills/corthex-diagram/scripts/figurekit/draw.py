@@ -9,6 +9,10 @@ from .theme import FONT_FAMILY, LINE_LABELS, ROLES
 from .widths import FALLBACK_SCALE, text_advance, text_width
 
 
+_CARD_TITLE_ICONS = {"architecture": "server", "deployment": "box", "erd": "db",
+                     "class": "code", "context": "globe", "data-flow": "branch"}
+
+
 def _n(number):
     return format(number, ".4f").rstrip("0").rstrip(".") or "0"
 
@@ -46,9 +50,9 @@ ROW_PAD = 14
 ROW_GAP = 8
 
 
-def row_label_inset(theme, keys, *, reserve=False):
+def row_label_inset(theme, keys, *, reserve=False, plain=False):
     if not keys:
-        return 48
+        return 0 if plain else 48
     return ROW_PAD + sum(pill_width(theme, key, 11, 600, reserve=reserve) for key in keys) + 4*(len(keys)-1) + 6
 
 
@@ -90,12 +94,12 @@ def _source(data):
 
 def header_width(data, theme):
     """Minimum canvas width for the header typography in its chosen theme."""
-    summary = text_width(data["summary"], theme["summary_size"])
+    summary = text_width(data["summary"].rstrip().rstrip("."), theme["summary_size"])
     title = text_width(data["title"], theme["title_size"], theme["title_weight"])
     if theme["name"] == "board":
         badge = pill_width(theme, data["badge"], theme["badge_text_size"], 600, 14,
                            reserve=True) if data.get("badge") else 0
-        icon = 34 if data.get("icon") else 0
+        icon = 34 if data.get("icon") or data.get("form") in _CARD_TITLE_ICONS else 0
         tag = pill_width(theme, data["tag"], theme["tag_size"], reserve=True) + 14 if data.get("tag") else 0
         content = title + icon + tag + summary + 24 + (badge + 16 if badge else 0)
     else:
@@ -253,6 +257,13 @@ class Canvas:
         return self.pill(x, cy, ko if self.data.get("lang") == "ko" else en, tone,
                          size=11, height=19, weight=600, anchor=anchor, layer=layer)
 
+    def number(self, x, y, number, *, layer="cards"):
+        """Draw a square sequence badge at its upper left."""
+        t = self.theme
+        fill, ink, _ = t["pill"]["tag"] if t["name"] == "stage" else t["pill"]["status"]
+        self.rect(Rect(x, y, x+24, y+24), fill, radius=6, layer=layer)
+        self.text(x+12, y+12, str(number), size=13, weight=600, fill=ink, anchor="middle", layer=layer)
+
     def panel(self, rect, *, layer="panels"):
         """Draw a background scope that connectors can enter or leave."""
         t = self.theme
@@ -299,7 +310,7 @@ class Canvas:
         self.add("<circle" + _attrs(cx=_n(x), cy=_n(y), r=radius, fill=fill or self.theme["faint"],
                                     data_diagram_decoration="true") + "/>", layer)
 
-    def row(self, rect, label, *, keys=(), detail=None, values=(), hot=False, where="row"):
+    def row(self, rect, label, *, keys=(), detail=None, values=(), hot=False, plain=False, where="row"):
         """Draw a tabular row. Its text and values may use measured line tuples."""
         t = self.theme
         cy = rect.center[1]
@@ -310,10 +321,11 @@ class Canvas:
         x = rect.left + ROW_PAD
         for key in keys:
             x += self.pill(x, cy, key, "key" if key == "PK" else "info", size=11, height=18, weight=600) + 4
-        if not keys:
+        if not keys and not plain:
             self.dot(rect.left+27, cy)
-        label_x = rect.left + row_label_inset(t, keys)
-        value_x = rect.right-ROW_PAD
+        label_x = rect.left + row_label_inset(t, keys, plain=plain)
+        right_pad = 0 if plain else ROW_PAD
+        value_x = rect.right-right_pad
         detail_width = 0
         if detail:
             details = (detail,) if isinstance(detail, str) else detail
@@ -327,7 +339,7 @@ class Canvas:
         for value, tone in reversed(values):
             value_x -= self.pill(value_x, cy, value, tone, size=t["source_size"], height=20,
                                  anchor="end", where=where+".values") + t["pill_gap"]
-        end = rect.right - ROW_PAD - detail_width - row_values_width(t, values, reserve=True)
+        end = rect.right - right_pad - detail_width - row_values_width(t, values, reserve=True)
         labels = (label,) if isinstance(label, str) else label
         size = t["body_size"]
         for i, line in enumerate(labels):
@@ -415,6 +427,9 @@ class Canvas:
 
     def _header(self):
         t, d = self.theme, self.data
+        d = dict(d, summary=d["summary"].rstrip().rstrip("."))
+        if not d.get("icon") and d.get("form") in _CARD_TITLE_ICONS:
+            d["icon"] = _CARD_TITLE_ICONS[d["form"]]
         w, m = self.width, t["margin"]
         _fit_width(header_width(d, t), w, "title, summary, tag and badge")
         tag, status, icon = (d.get(key) for key in ("tag", "badge", "icon"))

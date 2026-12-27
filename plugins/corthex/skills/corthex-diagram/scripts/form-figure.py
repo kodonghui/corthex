@@ -92,10 +92,10 @@ def main(argv=None):
                 for output in outputs:
                     checked_output(output)
                 for output, focus in zip(outputs, data["flows"]+[None]):
-                    write_svg(output, legacy.context(data, focus).svg())
+                    write_svg(output, fig.frame(focus).svg())
                     written += 1
             elif args.step is not None and args.step <= len(data["flows"]):
-                write_svg(args.output, legacy.context(data, data["flows"][args.step-1]).svg())
+                write_svg(args.output, fig.frame(data["flows"][args.step-1]).svg())
             else:
                 write_svg(args.output, fig.svg())
         except OutputPathError:

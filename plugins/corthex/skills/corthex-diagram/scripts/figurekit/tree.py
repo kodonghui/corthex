@@ -145,7 +145,7 @@ def _layer_layout(data, theme, cards, legend, lang):
             full_chips[col] = max(full_chips[col], chip_width+2*t["card_padding"])
     dense = len(cols) >= 4
     if dense:
-        col_gap = 22
+        col_gap = 20
         title_width = min(title_width, 94)
     start = margin + pad + title_width + (12 if dense else 24)
     reserved = start + col_gap*(len(cols)-1) + pad + margin
@@ -679,8 +679,8 @@ def mindmap(data, findings, theme, font):
     topic_extra = min(36, (width-minimum)/3)
     topic_width = min_topic+topic_extra
     branch_width = min_branch+(width-minimum-topic_extra)/2
-    root = measure_card(topic, title_theme, topic_width, lang=lang, where="topic", align_header=True)
-    layouts = [measure_card(card, t, branch_width, lang=lang, where="branches[{}]".format(i), align_header=True)
+    root = measure_card(topic, title_theme, topic_width, lang=lang, where="topic")
+    layouts = [measure_card(card, t, branch_width, lang=lang, where="branches[{}]".format(i))
                for i, card in enumerate(cards)]
     columns, heights = _mindmap_columns(layouts, gap)
     height = max(root.height, *heights)

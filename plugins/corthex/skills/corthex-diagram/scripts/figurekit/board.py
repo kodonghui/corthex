@@ -232,7 +232,7 @@ def _draw_comparison_flow(canvas, flow, x, y, key):
     boxes = []
     for card, layout in zip(cards, layouts):
         box = Rect(x, y, x+layout.width, y+(height if horizontal else layout.height))
-        drawn, _ = draw_card(canvas, box, card, layout, soft=True, center="sub" not in card)
+        drawn, _ = draw_card(canvas, box, card, layout, soft=True, center_empty="sub" not in card)
         if canvas.theme["name"] == "stage":
             canvas.rect(box, stroke=canvas.theme["inner_border"], radius=canvas.theme["card_radius"])
         boxes.append(drawn)
@@ -407,7 +407,7 @@ def _event_panel(context, entries, theme, width, top, lang):
     for row in _event_rows(entries, available, gap):
         slack = (available-sum(minimum for _, minimum, _ in row)-gap*(len(row)-1))/len(row)
         widths = [minimum+min(slack, max(0, 320-minimum)) for _, minimum, _ in row]
-        layouts = [measure_card(card, theme, span, lang=lang, min_width=176, where=where, align_header=True)
+        layouts = [measure_card(card, theme, span, lang=lang, min_width=176, where=where)
                    for span, (card, _, where) in zip(widths, row)]
         height = max(layout.height for layout in layouts)
         x = m+pad
@@ -461,7 +461,7 @@ def event_storming(data, findings, theme, font):
                     fill=t["on_background"], anchor="end")
         canvas.icon("arrow-right", panel.right-36, panel.top+14, 20, stroke=t["on_background"])
         for card, layout, box in placements:
-            draw_card(canvas, box, card, layout)
+            draw_card(canvas, box, card, layout, center_empty="sub" not in card)
             canvas.rect(Rect(box.left+5, box.top+12, box.left+8, box.bottom-12),
                         palette[card["kind"]][1], radius=1.5)
     canvas.footer(y)
