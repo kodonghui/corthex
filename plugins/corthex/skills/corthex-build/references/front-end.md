@@ -9,7 +9,7 @@ Resolve stage sources, part, feature, aliases and custom IDs. Read approved item
 | `requirements` · REQ, POL | Business rules, priority, feature status/dependencies, non-functional requirements |
 | `user-flow` · FL | Entry, main/failure transitions, roles, back/exit; pin E2E assertions |
 | `service-flow` | Staff/operator screens and handoffs or recorded skip |
-| `wireframe` · SCR, SCR#state | Active and alternate addresses, router/access, shell exceptions. Open every route, verify removals persist and preserve structure and kept behaviours |
+| `wireframe` · SCR, SCR#state | Active and alternate addresses, router/access, shell exceptions. Open every route and verify removed routes stay removed; preserve structure and kept behaviours |
 | `functional-spec` · SPEC | Each action/field, preconditions, rules, exceptions, criteria and final cases; denied actions have no prohibited effects |
 | `erd` · TBL / `api` · API | Storage type, length, range, precision, nullability, enum, relation/default versus client property paths, examples, validation, permissions and errors. No storage-only data in client |
 | `integration` | Frozen pack, completed screen specification (states, components, copy, widths/presses) and linked test drafts |
@@ -23,11 +23,11 @@ Derive expectations from sources. Explain skips/inapplicability. For missing or 
 - Against the mock API, assert client requests, validation boundaries, each applicable response/relevant named example, state and safe user-facing message. Verify real development/staging traffic and effects against the contract. Report mock-only and real-server agreement separately. Client acceptance requires client tests.
 - Run the chosen mockup interaction plan on implementation. Adapt selectors/addresses, preserving expectations. Compare renders at supported widths with the approved mockup. If mockup was skipped, derive the interaction plan from the completed screen specification and compare with the approved screen specification and design policy baseline instead. Use project tokens/mode names; run `corthex-uxui` page/interaction and token checks. Preserve and rerun kept E2E cases on rework; stage `qa` performs independent QA.
 - Compare missing and unexpected fields/actions/transitions/responses/states/routes. Missing required items fail despite passing scenes; unreachable/unmeasured items are not run with a reason. Count screen types, routes, applicable states and API operations separately. Keep source and commit evidence per result.
-- Run `corthex-screen`'s `scripts/coverage-check.py --development` on source-derived and observed inventories per `references/screen-inputs.md`. Reconcile expectations independently; the script checks declared evidence and revisions, not actual reading or semantic correctness.
+- Run `corthex-screen`'s `scripts/coverage-check.py --development` on source-derived and observed inventories per its `references/screen-inputs.md`. Reconcile expectations independently; the script checks declared evidence and revisions, not actual reading or semantic correctness.
 
 ## Front-end PR evidence
 
-Include TASK/SPEC links, a source/revision inventory and per-item evidence.
+Include TASK/SPEC links, a source/revision inventory and per-item evidence:
 
 | Source / revision | Expected item | Evidence on PR commit | Outcome |
 | --- | --- | --- | --- |
