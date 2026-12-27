@@ -1,0 +1,82 @@
+{
+  "form": "flowchart",
+  "lang": "ko",
+  "title": "새 턴 정리는 언제 시작하나",
+  "tag": "CORTHEX 기억",
+  "icon": "clock",
+  "summary": "훅이 정리할 턴과 시작 조건을 확인하고 정리 프로세스를 띄웁니다.",
+  "caption": "켜진 프로젝트의 정리 시작 흐름. 훅 사건별 조건을 충족하고 진행 기록을 읽을 수 있으며, 실행 중인 정리나 고장 멈춤이 없고 동의와 전용 키가 있으면 뒤에서 정리를 시작합니다.",
+  "source": "corthex f80bdba9 · memory.ko.md SPEC-010 · FL-005-curate-new-turns.ko.md",
+  "nodes": [
+    {"id": "hook", "label": "기억 훅", "kind": "start"},
+    {
+      "id": "trigger", "label": "정리 시작 조건을 만족했나?", "sub": "curation_triggers.met() · SPEC-010",
+      "kind": "decision", "role": "automatic", "blocks": [
+        {"type": "values", "items": [
+          {"label": "턴 끝", "value": "정리 전 턴 10개 이상 또는 대기 30분 초과"},
+          {"label": "세션 끝", "value": "정리 전 턴이 하나 이상"},
+          {"label": "세션 시작", "value": "앞 세션의 정리 전 턴이 남음"},
+          {"label": "임시 기기", "value": "턴 끝 기준을 1개로 적용"}
+        ]}
+      ],
+      "branches": [
+        {"id": "wait", "label": "아니요", "detail": "조건을 충족할 때까지 대기"},
+        {"id": "ready", "label": "예", "detail": "프로젝트의 정리 상태 확인"}
+      ]
+    },
+    {
+      "id": "check", "label": "새 정리를 시작할 수 있나?", "sub": "curation_triggers.decide() · FL-005",
+      "kind": "decision", "role": "automatic",
+      "inputs": ["진행 기록, 실행 상태, 고장 멈춤, 동의, 기억 전용 키"],
+      "branches": [
+        {"id": "record", "label": "진행 기록 없음·손상", "detail": "원문 기록으로 복구"},
+        {"id": "running", "label": "실행 중", "detail": "앞서 시작한 정리가 처리"},
+        {"id": "stopped", "label": "고장 멈춤", "detail": "사용자가 다시 시작할 때까지 대기"},
+        {"id": "permission", "label": "동의·키 없음", "detail": "시작 요약에 대기 이유 표시"},
+        {"id": "launch", "label": "시작 가능", "detail": "정리 프로세스 실행"}
+      ]
+    },
+    {
+      "id": "launch", "label": "뒤에서 정리 시작", "sub": "worker_launch.launch() · SPEC-013",
+      "role": "automatic", "icon": "queue", "tone": "orange",
+      "inputs": ["프로젝트와 훅 사건"], "outputs": ["분리된 정리 프로세스"]
+    },
+    {"id": "done", "label": "훅 반환", "kind": "end"},
+    {
+      "id": "wait", "label": "시작 조건 대기", "sub": "not-met",
+      "role": "automatic", "icon": "clock", "tone": "gray",
+      "outputs": ["정리 전 턴 유지"]
+    },
+    {
+      "id": "record", "label": "진행 기록 복구", "sub": "record",
+      "role": "automatic", "icon": "file", "tone": "gray",
+      "inputs": ["원문 기록"], "outputs": ["새 정리 진행 기록"]
+    },
+    {
+      "id": "running", "label": "실행 중인 정리가 처리", "sub": "fresh",
+      "role": "automatic", "icon": "clock", "tone": "gray",
+      "outputs": ["새 정리는 시작하지 않음"]
+    },
+    {
+      "id": "stopped", "label": "다시 시작 대기", "sub": "stopped · FL-010",
+      "role": "automatic", "icon": "shield", "tone": "gray",
+      "outputs": ["프로젝트의 정리 멈춤 유지"]
+    },
+    {
+      "id": "permission", "label": "동의 또는 전용 키 대기", "sub": "consent / key",
+      "role": "automatic", "icon": "file", "tone": "gray",
+      "outputs": ["정리 전 턴 유지, 시작 요약에 표시"]
+    }
+  ],
+  "links": [
+    {"id": "event", "from": "hook", "to": "trigger", "path": "key"},
+    {"id": "threshold", "from": "trigger.ready", "to": "check", "path": "key"},
+    {"id": "start", "from": "check.launch", "to": "launch", "path": "key"},
+    {"id": "return", "from": "launch", "to": "done", "path": "key"},
+    {"id": "wait", "from": "trigger.wait", "to": "wait"},
+    {"id": "record", "from": "check.record", "to": "record"},
+    {"id": "running", "from": "check.running", "to": "running"},
+    {"id": "stopped", "from": "check.stopped", "to": "stopped"},
+    {"id": "permission", "from": "check.permission", "to": "permission"}
+  ]
+}

@@ -1,0 +1,101 @@
+"""Content, deterministic rendering and geometry for the themed flow forms."""
+from pathlib import Path
+import re
+import tempfile
+import unittest
+import xml.etree.ElementTree as ET
+
+from test_diagram import diagram_check
+from test_form_figure import SKILL, SVG, example, figure, run
+
+
+THEMES = ("board", "stage")
+BASE = {"title": "A flow", "summary": "An ordered run with side paths.", "caption": "An ordered run."}
+
+
+def validate_svg(test, svg, count):
+    findings, _, connectors, complete = diagram_check.svg_check(svg)
+    test.assertEqual((findings, connectors, complete), ([], count, True))
+    root = ET.fromstring(svg)
+    test.assertTrue(all(float(el.get("font-size")) >= 11 for el in root.iter(SVG + "text")))
+    return root
+
+
+class FlowTest(unittest.TestCase):
+    def render(self, data, theme, count):
+        findings, canvas = figure.evaluate(data, theme)
+        self.assertEqual(findings, [])
+        return validate_svg(self, canvas.svg(), count)
+
+    def assert_example(self, name, count):
+        data = example(name)
+        asset = SKILL / "assets" / (name + ".json")
+        with tempfile.TemporaryDirectory() as temporary:
+            for theme in THEMES:
+                with self.subTest(theme=theme):
+                    check = run("--check", "--theme", theme, "--", asset)
+                    self.assertEqual(check.returncode, 0, check.stdout + check.stderr)
+                    self.assertIn(b"0 findings", check.stdout)
+                    output = Path(temporary).resolve() / (theme + ".svg")
+                    rendered = run("-o", output, "--theme", theme, "--", asset)
+                    self.assertEqual(rendered.returncode, 0, rendered.stdout + rendered.stderr)
+                    source = output.read_text(encoding="utf-8")
+                    validate_svg(self, source, count)
+                    findings, again = figure.evaluate(data, theme)
+                    self.assertEqual(findings, [])
+                    self.assertEqual(source, again.svg())
+
+    def assert_error(self, data, code, location):
+        findings, canvas = figure.evaluate(data)
+        self.assertIsNone(canvas)
+        self.assertTrue(any(c == code and level == "error" and location in detail
+                            for c, level, detail in findings), findings)
+
+    def test_flowchart_example(self):
+        self.assert_example("flowchart-curate", 9)
+
+    def test_main_column_and_branch_ports_follow_the_decision_rows(self):
+        data = example("flowchart-curate")
+        for theme in THEMES:
+            with self.subTest(theme=theme):
+                svg = self.render(data, theme, 9)
+                main = [svg.find(".//*[@id='wire-{}']".format(id)).get("d")
+                        for id in ("event", "threshold", "start", "return")]
+                x_values = []
+                for segment in main:
+                    line = re.fullmatch(r"M([\d.]+) [\d.]+ L([\d.]+) [\d.]+", segment)
+                    self.assertIsNotNone(line, segment)
+                    x_values.extend(line.groups())
+                self.assertEqual(len(set(x_values)), 1)
+                branch_y = [float(svg.find(".//*[@data-diagram-port-for='wire-{}']".format(id)).get("cy"))
+                            for id in ("running", "stopped", "permission")]
+                self.assertTrue(branch_y[0] < branch_y[1] < branch_y[2])
+
+    def test_flowchart_scales_and_returns_outside_the_main_column(self):
+        for size in (4, 17):
+            nodes = [{"id": "step-{}".format(i),
+                      "label": "기록에 남은 새 턴의 정리 진행 상태를 확인" if i == 2 else "Step {}".format(i),
+                      "sub": "record.status",
+                      "inputs": ["Pending turns"], "outputs": ["A result"]} for i in range(size)]
+            links = [{"id": "next-{}".format(i), "from": nodes[i]["id"], "to": nodes[i+1]["id"]}
+                     for i in range(size-1)]
+            links.append({"id": "again", "from": nodes[-1]["id"], "to": nodes[0]["id"], "kind": "back"})
+            data = {**BASE, "form": "flowchart", "nodes": nodes, "links": links}
+            for theme in THEMES:
+                with self.subTest(size=size, theme=theme):
+                    svg = self.render(data, theme, size)
+                    wire = svg.find(".//*[@id='wire-again']").get("d")
+                    xs = [float(value) for value in re.findall(r"([\d.]+) [\d.]+", wire)]
+                    first = svg.find(".//*[@data-diagram-id='step-0']")
+                    self.assertLess(min(xs), float(first.get("x")))
+
+    def test_flowchart_names_unknown_rows_missing_ids_and_long_fields(self):
+        data = example("flowchart-curate")
+        data["links"][1]["from"] = "trigger.unknown"
+        self.assert_error(data, "T2", "links[1].from")
+        data = example("flowchart-curate")
+        data["nodes"][0].pop("id")
+        self.assert_error(data, "T1", "nodes[0].id")
+        data = example("flowchart-curate")
+        data["nodes"][1]["label"] = "너무 긴 질문 " * 90
+        self.assert_error(data, "T8", "nodes[1]")

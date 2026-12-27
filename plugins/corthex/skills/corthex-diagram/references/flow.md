@@ -1,0 +1,36 @@
+# Flow figures
+
+Generate these figures with [form-figure.py](../scripts/form-figure.py). Use a single
+line each for `title`, `summary` and the accessible `caption`. Optional fields
+are `tag`, `badge`, `icon`, `source`, `lang` (`en` or `ko`), `asof` and
+`public_names`. Use the default `--theme board` for a document or `--theme stage`
+for a presentation. Pass `--font` and an absolute path to a local WOFF2 file to
+embed the font.
+
+Use unique IDs made of letters, digits, hyphens and underscores. Use `--check`
+before rendering, then run [diagram-check.py](../scripts/diagram-check.py) with
+`--require-check` on the SVG. The layouts measure the text and route orthogonal
+connectors. Shorten a field or split the figure when it exceeds its measured
+space. Use zero-based `col` and `row` to move a card when a connector needs a
+clearer channel.
+
+## Flowchart
+
+[When CORTHEX starts curation](../assets/flowchart-curate.json) shows the start
+conditions and the exceptions from SPEC-010 and FL-005.
+
+| Field | Meaning |
+| --- | --- |
+| `form` | `flowchart` |
+| `nodes` | Cards with `id`, `label` and optional `kind` (`step` by default, `decision`, `start` or `end`). A decision label is its question. Start and end use compact caps. |
+| Step or decision content | Optional actual name `sub`, explicit `number` (otherwise assigned in input order), and `inputs` and `outputs` with one string per row. Optional `blocks` add fields, lists or other card content below these rows. |
+| Decision `branches` | Each row has `id`, a short condition `label` such as `Yes`, and an optional `detail`. Each row supplies one outgoing port. |
+| Card appearance | Optional `icon`, `tone`, `role` (`person`, `ai`, `automatic` or `system`), `key`, `gap` or `outside`. |
+| `links` | An array of `id`, `from` and `to` records. Start a decision link at `card.row`, for example `check.yes`. Use card IDs for other origins and for all destinations. |
+| Link meaning | The default `kind` is `pass`. Use `back` for a return, or use `read`, `write`, `block` or `grade` where appropriate. `path: "key"` marks one connected, directed main path. |
+
+With no coordinates, the first start card anchors the main column. Mark its
+links with `path: "key"`, or list the main successor before other forward
+links. Branches occupy nearby side cells. The primary decision row is placed
+last so it can leave the bottom of the card when the next step is in the same
+column. Back links between cards in the main column use the outside channel.

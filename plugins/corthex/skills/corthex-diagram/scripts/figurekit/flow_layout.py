@@ -1,0 +1,349 @@
+"""Measured card placement, validation and routing shared by flow forms."""
+from collections import Counter, defaultdict, deque
+from dataclasses import dataclass, replace
+from math import ceil
+from time import perf_counter
+
+from .draw import Canvas, boundary_text, footer_width, header_width, label_space, line_legend
+from .icons import ICONS
+from .route import Cell, Grid, Link, Port, Rect, layout_grid, route
+from .spec import (WidthError, array, boolean, check_key_budget, choice, error, failed,
+                   form_fields, identifier, integer, record, string, unique)
+from .theme import LINE_LABELS, ROLES, WIDTHS
+from .widths import text_width
+
+
+CARD_FIELDS = {
+    "sub": string, "icon": lambda value: identifier(value) and value in ICONS,
+    "tone": choice("green", "pink", "orange", "blue", "violet", "gray"), "role": choice(*ROLES),
+    "col": integer, "row": integer, "key": boolean, "gap": boolean, "outside": boolean,
+}
+WIRES = tuple(kind for kind in LINE_LABELS if kind != "key")
+EDGE_FIELDS = {"kind": choice(*WIRES), "path": choice("key"), "label": string}
+
+
+@dataclass(frozen=True)
+class Edge:
+    id: str
+    source: str
+    target: str
+    kind: str = "pass"
+    row: str = ""
+    label: str = ""
+
+
+def word(data, english, korean):
+    return korean if data.get("lang") == "ko" else english
+
+
+def object_record(value):
+    return isinstance(value, dict)
+
+
+def io_blocks(data, inputs, outputs):
+    """Use the same input and output rows on process cards and route stations."""
+    rows = [{"label": label, "value": value}
+            for label, values in ((word(data, "Input", "입력"), inputs),
+                                  (word(data, "Output", "출력"), outputs))
+            for value in values]
+    return [{"type": "values", "items": rows}] if rows else []
+
+
+def validate_graph(data, findings, cards, edges, card_required, card_options, edge_options,
+                   *, row_fields=(), allow_labels=True):
+    """Validate graph records and references before any geometry is computed."""
+    form_fields(data, findings, {cards: array(object_record, 1), edges: array(object_record)})
+    for i, node in enumerate(data.get(cards, ()) if isinstance(data.get(cards), list) else ()):
+        where = "{}[{}]".format(cards, i)
+        record(node, where, findings, {"id": identifier, "label": string, **card_required},
+               {**CARD_FIELDS, **card_options})
+        if not isinstance(node, dict):
+            continue
+        for field, required, optional in row_fields:
+            if isinstance(node.get(field), list):
+                for j, item in enumerate(node[field]):
+                    record(item, "{}.{}[{}]".format(where, field, j), findings, required, optional)
+    options = dict(EDGE_FIELDS, **edge_options)
+    if not allow_labels:
+        options.pop("label")
+    for i, edge in enumerate(data.get(edges, ()) if isinstance(data.get(edges), list) else ()):
+        record(edge, "{}[{}]".format(edges, i), findings, {
+            "id": identifier, "from": endpoint, "to": identifier,
+        }, options)
+    if failed(findings):
+        return
+    if "icon" in data and data["icon"] not in ICONS:
+        error(findings, "T1", "spec.icon", "use an available icon")
+    unique([n["id"] for n in data[cards]], findings, cards)
+    unique([e["id"] for e in data[edges]], findings, edges)
+    by_id = {n["id"]: n for n in data[cards]}
+    ports = {}
+    for i, node in enumerate(data[cards]):
+        rows = [item["id"] for field, _, _ in row_fields for item in node.get(field, ())]
+        unique(rows, findings, "{}[{}] port IDs".format(cards, i))
+        ports[node["id"]] = set(rows)
+    used_ports = set()
+    for i, edge in enumerate(data[edges]):
+        source, _, slot = edge["from"].partition(".")
+        target = edge["to"]
+        where = "{}[{}]".format(edges, i)
+        if source not in by_id:
+            error(findings, "T2", where + ".from", "name an existing card ID")
+        elif slot and slot not in ports[source]:
+            error(findings, "T2", where + ".from", "name an existing row ID")
+        if target not in by_id:
+            error(findings, "T2", where + ".to", "name an existing card ID")
+        if slot and edge["from"] in used_ports:
+            error(findings, "T2", where + ".from", "give each outgoing link its own row port")
+        used_ports.add(edge["from"])
+    check_key_budget([*data[cards], *data[edges]], findings, cards)
+    marked = [e for e in data[edges] if e.get("path") == "key"]
+    if marked:
+        check_path(marked, edges, findings)
+
+
+def endpoint(value):
+    return isinstance(value, str) and 1 <= len(value.split(".")) <= 2 and all(
+        identifier(part) for part in value.split("."))
+
+
+def check_path(marked, where, findings):
+    pairs = [(e["from"].split(".")[0], e["to"]) for e in marked]
+    forward = dict(pairs)
+    targets = {target for _, target in pairs}
+    roots = forward.keys() - targets
+    if len(roots) == 1 and len(forward) == len(targets) == len(pairs):
+        current = next(iter(roots))
+        for _ in pairs:
+            current = forward.get(current)
+        if current is not None and current not in forward:
+            return
+    error(findings, "T4", where, "join highlighted links into one directed path")
+
+
+def edges_from(records):
+    for item in records:
+        source, _, row = item["from"].partition(".")
+        kind = "key" if item.get("path") == "key" else item.get("kind", "pass")
+        yield Edge(item["id"], source, item["to"], kind, row, item.get("label", ""))
+
+
+def primary_path(nodes, edges, start):
+    """Follow the marked path first and then the first forward links in input order."""
+    order = {node["id"]: i for i, node in enumerate(nodes)}
+    outgoing = defaultdict(list)
+    for edge in edges:
+        if edge.kind != "back":
+            outgoing[edge.source].append(edge)
+    path = []
+    while start is not None:
+        path.append(start)
+        next_edge = next((e for e in outgoing[start] if e.kind == "key" and e.target not in path), None)
+        if next_edge is None:
+            next_edge = next((e for e in outgoing[start] if order[e.target] > order[start] and
+                              e.target not in path and e.kind not in ("block", "grade")), None)
+        start = next_edge.target if next_edge else None
+    return path
+
+
+def graph_positions(nodes, edges, spine, *, horizontal=False):
+    """Place the main run first and put each side run next to its point of departure."""
+    by_id = {node["id"]: node for node in nodes}
+    positions = {n["id"]: (n["col"], n["row"]) for n in nodes if "col" in n and "row" in n}
+    occupied = set(positions.values())
+
+    def place(card, along, across):
+        if card in positions:
+            return
+        current = by_id[card]
+        pos = (along, across) if horizontal else (across, along)
+        col, row = current.get("col", pos[0]), current.get("row", pos[1])
+        while (col, row) in occupied:
+            if "col" in current or ("row" not in current and not horizontal):
+                row += 1
+            else:
+                col += 1
+        positions[card] = (col, row)
+        occupied.add((col, row))
+
+    for i, card in enumerate(spine):
+        place(card, i, 0)
+    outgoing = defaultdict(list)
+    for edge in edges:
+        outgoing[edge.source].append(edge.target)
+    pending = deque(dict.fromkeys([*spine, *positions]))
+
+    def visit():
+        while pending:
+            card = pending.popleft()
+            col, row = positions[card]
+            along, across = (col, row) if horizontal else (row, col)
+            for target in outgoing[card]:
+                if target not in positions:
+                    place(target, along if card in spine else along + 1, across + int(card in spine))
+                    pending.append(target)
+
+    visit()
+    for node in nodes:
+        card = node["id"]
+        if card not in positions:
+            along = max((p[int(not horizontal)] for p in positions.values()), default=-1) + 1
+            place(card, along, 0)
+            pending.append(card)
+            visit()
+    return positions
+
+
+def card_width(data, theme, node, where, *, icon=None, right=0, body=0, minimum=0):
+    pad = theme["card_padding"]
+    title = text_width(node["label"], theme["name_size"], 600)
+    role = node.get("role")
+    if role:
+        title += ceil(text_width(word(data, *ROLES[role][:2]), 11, 600) +
+                      2 * theme["pill_padding"]) + 6
+    sub = boundary_text(node.get("sub", ""), node.get("gap"), node.get("outside"), data.get("lang"))
+    width = max(body, 2 * pad + right + max(title, text_width(sub, theme["detail_size"])) +
+                (theme["badge_size"] + 10 if icon else 0))
+    return limit_width(width, minimum or theme["card_min_width"], where)
+
+
+def limit_width(width, minimum, where):
+    limit = 448
+    if width > limit:
+        raise WidthError("{} exceeds its available card width by {:.1f} px".format(where, width - limit))
+    return max(minimum, ceil(width))
+
+
+def channel_ports(edge, positions, *, return_side=None):
+    """Choose facing edges for forward flow and outward edges for returns."""
+    a, b = positions[edge.source], positions[edge.target]
+    if a == b:
+        return ("right",), ("right",)
+    if return_side:
+        return (return_side,), (return_side,)
+    if a[0] == b[0]:
+        return (("bottom",), ("top",)) if a[1] < b[1] else (("top",), ("bottom",))
+    return (("right",), ("left",)) if a[0] < b[0] else (("left",), ("right",))
+
+
+def make_link(edge, sides, theme, *, offset=None, end_offset=None, label=None):
+    source, target = sides
+    if edge.label and label is None:
+        label = label_space(theme, edge.label)
+    return Link(edge.id, Port(edge.source, source, offset), Port(edge.target, target, end_offset),
+                label)
+
+
+def flow_legend(data, edges, names):
+    language = data.get("lang", "en")
+    return line_legend({edge.kind for edge in edges}, language,
+                       {kind: word(data, *labels) for kind, labels in names.items()})
+
+
+def grid_for(data, theme, cells, links, legend, *, compact=(), top=None, margin=None,
+             column_gap=None, row_gap=None, row_center=False, spread=80):
+    """Give column peers matching widths and center short end caps in their cells."""
+    margin = theme["margin"] if margin is None else margin
+    top = theme["content_top"] if top is None else top
+    columns, rows = defaultdict(int), defaultdict(int)
+    for cell in cells:
+        columns[cell.col] = max(columns[cell.col], cell.width)
+        rows[cell.row] = max(rows[cell.row], cell.height)
+    regular = [Cell(c.id, c.col, c.row, columns[c.col], c.height) for c in cells]
+    gaps = {"column_gap": column_gap or theme["column_gap"],
+            "row_gap": row_gap or theme["row_gap"], "track_gap": theme["track_gap"]}
+    min_width = max(header_width(data, theme), footer_width(data, theme, legend))
+    grid = layout_grid(regular, links, top=top, margin=margin, widths=WIDTHS,
+                       min_width=min_width, stretch=False, **gaps)
+    available = grid.width - margin - max(box.right for box in grid.boxes.values())
+    grow = min(spread, max(0, available // len(columns)))
+    if grow:
+        regular = [Cell(c.id, c.col, c.row, c.width+grow, c.height) for c in regular]
+        grid = layout_grid(regular, links, top=top, margin=margin, widths=(grid.width,),
+                           min_width=min_width, stretch=False, **gaps)
+    shift = (grid.width - margin - max(box.right for box in grid.boxes.values())) / 2
+    boxes = {}
+    for cell in cells:
+        box = grid.boxes[cell.id]
+        width = cell.width if cell.id in compact else columns[cell.col] + grow
+        x = box.center[0] + shift
+        y = box.top + ((rows[cell.row] - cell.height) / 2
+                       if row_center or cell.id in compact else 0)
+        boxes[cell.id] = Rect(x-width/2, y, x+width/2, y+cell.height)
+    return Grid(boxes, grid.width, grid.bottom, tuple(x+shift for x in grid.tracks_x), grid.tracks_y)
+
+
+def align_branches(grid, positions, origins, top, gap):
+    """Pack side cards around their source rows without changing the main column."""
+    columns = defaultdict(list)
+    for card, (col, _) in positions.items():
+        columns[col].append(card)
+    boxes = dict(grid.boxes)
+    for cards in columns.values():
+        if any(card not in origins for card in cards):
+            continue
+        groups = defaultdict(list)
+        for card in cards:
+            source, offset = origins[card]
+            groups[source].append((offset, card))
+        floor = top
+        for source in sorted(groups, key=lambda name: boxes[name].top):
+            ordered = sorted(groups[source])
+            height = sum(boxes[card].height for _, card in ordered) + gap*(len(ordered)-1)
+            center = boxes[source].top + (ordered[0][0]+ordered[-1][0])/2
+            y = max(floor, center-height/2)
+            for _, card in ordered:
+                box = boxes[card]
+                boxes[card] = Rect(box.left, y, box.right, y+box.height)
+                y += box.height + gap
+            floor = y
+    return Grid(boxes, grid.width, max(b.bottom for b in boxes.values()), grid.tracks_x, grid.tracks_y)
+
+
+def snap_row_targets(grid, links, keys, theme):
+    """Align a free target port to its row source when the two nearly line up."""
+    targets = Counter(link.end.card for link in links)
+    horizontal = (("left",), ("right",))
+    aligned = []
+    for link in links:
+        start, end = link.start, link.end
+        if (start.offset is not None and end.offset is None and targets[end.card] == 1 and
+                start.sides in horizontal and end.sides in horizontal and start.sides != end.sides):
+            a, b = grid.boxes[start.card], grid.boxes[end.card]
+            halo = theme["key_radius"]
+            y = a.top - (halo if start.card in keys else 0) + start.offset
+            if abs(b.center[1]-y) < 20 and b.top+14 <= y <= b.bottom-14:
+                offset = y - b.top + (halo if end.card in keys else 0)
+                link = replace(link, end=replace(end, offset=offset))
+        aligned.append(link)
+    return aligned
+
+
+def draw_flow(data, theme, font, grid, links, edges, legend, keys, paint,
+              *, panels=(), obstacles=(), paint_label=None, deadline=None):
+    """Route against painted cards and then draw cards, connectors and the source."""
+    footer_y = grid.bottom + 36
+    source_ink = theme["sub"] if theme["name"] == "board" else theme["on_background"]
+    canvas = Canvas(data, {**theme, "source": source_ink}, grid.width,
+                    grid.bottom + theme["footer_space"], font)
+    bounds = Rect(theme["board_inset"]+5, theme["content_top"]-19,
+                  grid.width-theme["board_inset"]-5, footer_y-14)
+    boxes = {card: box.expand(theme["key_radius"]) if card in keys else box
+             for card, box in grid.boxes.items()}
+    routes = route(boxes, links, bounds=bounds, obstacles=obstacles, tracks_x=grid.tracks_x,
+                   tracks_y=grid.tracks_y, radius=theme["wire_radius"],
+                   head=theme["arrow_length"], port=theme["port_radius"],
+                   deadline=deadline if deadline is not None else perf_counter() + 2.5)
+    for panel in panels:
+        canvas.panel(panel)
+    for card, box in grid.boxes.items():
+        paint(canvas, card, box)
+    for edge in edges:
+        wire = routes[edge.id]
+        canvas.wire(edge.id, wire.points, edge.kind)
+        if paint_label:
+            paint_label(canvas, edge, wire.label)
+        elif edge.label:
+            canvas.wire_label(edge.id, wire.label, edge.label, edge.kind)
+    canvas.footer(footer_y, legend)
+    return canvas
