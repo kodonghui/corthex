@@ -6,7 +6,7 @@ from typing import Callable, Dict
 from .draw import ROW_GAP, ROW_PAD, boundary_text, pill_width, row_label_inset
 from .icons import ICONS
 from .route import Rect
-from .spec import (OBJECTS, LayoutError, WidthError, array, boolean, choice, error, identifier,
+from .spec import (OBJECTS, LayoutError, WidthError, array, boolean, choice, error, identifier, integer,
                    record, string, unique)
 from .theme import ROLES, THEMES
 from .widths import text_width
@@ -30,6 +30,8 @@ _ITEMS = {
 }
 _BLOCKS = {
     **{kind: ({"items": OBJECTS}, {}) for kind in _ITEMS},
+    "values": ({"items": OBJECTS}, {"value_lines": lambda value: integer(value) and 1 <= value <= 2}),
+    "chips": ({"items": OBJECTS}, {"columns": lambda value: integer(value) and value > 0}),
     "list": ({"items": array(string, 1)}, {}),
     "choice": ({"items": array(lambda value: isinstance(value, dict), 2), "active": identifier}, {}),
     "note": ({"icon": _ICON, "text": string}, {}),
@@ -302,8 +304,9 @@ def _item_paths(block, where):
 
 def _values(block, t, where):
     size = t["detail_size"] + .5
+    lines = block.get("value_lines", 2)
     items = [_pair(_Text(item["label"], size, 400, 1, loc+".label"),
-                   _Text(item["value"], size, 600, 2, loc+".value"), left_fill=t["sub"], min_height=22)
+                   _Text(item["value"], size, 600, lines, loc+".value"), left_fill=t["sub"], min_height=22)
              for item, loc in _item_paths(block, where)]
     return _inset(_column(items, 0), 12, 6, inner=True)
 
@@ -326,7 +329,7 @@ def _list(block, t, where):
     return _column(pieces, 5)
 
 
-def _chip_group(items, t, where):
+def _chip_group(items, t, where, columns=None):
     pad = t["pill_padding"]
     size, gap = 12, 6
     labels = [_Text(item["label"], size, 500, 2, "{}[{}].label".format(where, i))
@@ -337,7 +340,7 @@ def _chip_group(items, t, where):
         for item, label in zip(items, labels):
             lines = label.lines(width-2*pad)
             need = max(pill_width(t, line, size, reserve=True) for line in lines)
-            if row and used+need > width+.01:
+            if row and (len(row) == columns or used+need > width+.01):
                 rows.append(row)
                 row, used = [], 0
             row.append((used, lines, item.get("tone", "off"), label.where))
@@ -353,11 +356,16 @@ def _chip_group(items, t, where):
 
         return _Placed(sum(heights)+5*(len(rows)-1), paint)
 
-    return _Piece(max(label.minimum for label in labels)+2*pad, arrange)
+    minimum = max(label.minimum for label in labels)+2*pad
+    if columns:
+        widths = [pill_width(t, item["label"], size, reserve=True) for item in items]
+        rows = [widths[i:i+columns] for i in range(0, len(widths), columns)]
+        minimum = max(sum(row)+gap*(len(row)-1) for row in rows)
+    return _Piece(minimum, arrange)
 
 
 def _chips(block, t, where):
-    return _chip_group(block["items"], t, where+".items")
+    return _chip_group(block["items"], t, where+".items", block.get("columns"))
 
 
 def _choice(block, t, where):
@@ -554,23 +562,23 @@ def draw_blocks(canvas, rect, layout):
 
 def _card_header(card, t, lang, where):
     name = _Text(card["label"], t["name_size"], 600, 2, where+".label")
-    sub = boundary_text(card.get("sub", ""), card.get("gap"), card.get("outside"), lang).strip()
+    outside_badge = card.get("outside") and card.get("outside_badge")
+    sub = boundary_text(card.get("sub", ""), card.get("gap"), card.get("outside") and not outside_badge, lang).strip()
     description = _Text(sub, t["detail_size"], 400, 3, where+".sub") if sub else None
     role = card.get("role")
     badge = card.get("badge")
+    badges = [("외부" if lang == "ko" else "Outside", "off")] if outside_badge else []
     if badge:
-        role_label = badge["label"]
+        badges.append((badge["label"], badge["tone"]))
     elif role:
-        en, ko, _ = ROLES[role]
-        role_label = ko if lang == "ko" else en
-    else:
-        role_label = None
-    role_width = pill_width(t, role_label, 11, 600, reserve=True)+8 if role_label else 0
+        en, ko, tone = ROLES[role]
+        badges.append((ko if lang == "ko" else en, tone))
+    badge_width = sum(pill_width(t, label, 11, 600, reserve=True)+8 for label, _ in badges)
     number = card.get("number")
     number_space = 32 if number is not None else 0
 
     def arrange(width):
-        name_slot = width-role_width-number_space
+        name_slot = width-badge_width-number_space
         names = name.lines(name_slot)
         title_height = max(name.line_height(names), 24)
         subtitle = description.label(fill=t["sub"]).arrange(width-number_space) if description else None
@@ -582,18 +590,15 @@ def _card_header(card, t, lang, where):
             name.write(canvas, x+number_space, y+title_height/2, name_slot, names)
             if subtitle:
                 subtitle.paint(canvas, x+number_space, y+title_height+2)
-            if role_label:
-                cy = title_height/2
-                if badge:
-                    canvas.pill(x+width, y+cy, role_label, badge["tone"],
-                                size=11, height=19, weight=600, anchor="end")
-                else:
-                    canvas.role(x+width, y+cy, role)
+            right = x+width
+            for label, tone in reversed(badges):
+                right -= canvas.pill(right, y+title_height/2, label, tone, size=11, height=19, weight=600,
+                                     anchor="end")+6
 
         return _Placed(height, paint)
 
-    name_width = name.full if role_label else name.minimum
-    header = _Piece(number_space+max(name_width+role_width, description.minimum if description else 0), arrange)
+    name_width = name.full if badges else name.minimum
+    header = _Piece(number_space+max(name_width+badge_width, description.minimum if description else 0), arrange)
     icon = card.get("icon") or (_ROLE_ICONS.get(role) if number is None else None)
     return _icon_text(header, icon, t, size=t["badge_size"], gap=10,
                       tone=card.get("tone", "gray"), top_aligned=True)

@@ -354,8 +354,6 @@ def _port_options(boxes, links, lead, bounds, note_offset, note_rise):
         a, b = link.start, link.end
         first, second = boxes[a.card], boxes[b.card]
         aligned[link.id] = []
-        if a.offset is not None and b.offset is not None:
-            continue
         for side in a.sides:
             forward = SIDES.index(side)
             back = (forward+2) % 4
@@ -365,6 +363,8 @@ def _port_options(boxes, links, lead, bounds, note_offset, note_rise):
             blo, bhi = _interval(second, back)
             if a.offset is not None:
                 line = alo+a.offset
+                if b.offset is not None and abs(line-(blo+b.offset)) > 1e-6:
+                    continue
             elif b.offset is not None:
                 line = blo+b.offset
             else:
@@ -376,16 +376,21 @@ def _port_options(boxes, links, lead, bounds, note_offset, note_rise):
     return options, aligned
 
 
+def _parallel_span(box, gap, axis, value):
+    along = (box.left, box.right) if axis == 0 else (box.top, box.bottom)
+    across = (box.top, box.bottom) if axis == 0 else (box.left, box.right)
+    return along if any(abs(value-side) < gap-1e-6 for side in across) else None
+
+
 def _border_clear(a, b, borders):
     direction = _direction(a, b)
     if direction is None:
         return a == b
     axis = direction % 2
     low, high = sorted((a[axis], b[axis]))
-    for panel, inset in borders:
-        along = (panel.left, panel.right) if axis == 0 else (panel.top, panel.bottom)
-        across = (panel.top, panel.bottom) if axis == 0 else (panel.left, panel.right)
-        if max(low, along[0]) < min(high, along[1]) and any(abs(a[1-axis]-side) < inset-1e-6 for side in across):
+    for box, gap in borders:
+        span = _parallel_span(box, gap, axis, a[1-axis])
+        if span and max(low, span[0]) < min(high, span[1]):
             return False
     return True
 
@@ -406,8 +411,7 @@ class _Tracks:
         lo, hi = (getattr(bounds, key) for key in attr)
         coords = {lo, hi, *(end.escape[i] for end in ends),
                   *self.preferred[i], *(getattr(r, key) for r in self.padded for key in attr)}
-        coords.update(getattr(panel, key)+delta for panel, inset in self.borders for key in attr
-                      for delta in (-inset, inset))
+        coords.update(getattr(box, key)+delta for box, gap in self.borders for key in attr for delta in (-gap, gap))
         axis = sorted(v for v in coords if lo <= v <= hi)
         # Add channels between obstacle edges, including a choice on each
         # side of the center when there is room for several parallel lines.
@@ -422,11 +426,15 @@ class _Tracks:
         cache = self.intervals[i]
         if value not in cache:
             if i == 0:
-                spans = sorted((r.left, r.right) for r in self.padded if r.top < value < r.bottom)
+                spans = [(r.left, r.right) for r in self.padded if r.top < value < r.bottom]
             else:
-                spans = sorted((r.top, r.bottom) for r in self.padded if r.left < value < r.right)
+                spans = [(r.top, r.bottom) for r in self.padded if r.left < value < r.right]
+            for box, gap in self.borders:
+                span = _parallel_span(box, gap, i, value)
+                if span:
+                    spans.append(span)
             starts, ends = [], []
-            for lo, hi in spans:
+            for lo, hi in sorted(spans):
                 if ends and lo < ends[-1]:
                     ends[-1] = max(ends[-1], hi)
                 else:
@@ -443,7 +451,7 @@ class _Tracks:
         starts, ends = self._blocked(i, a[1-i])
         low, high = sorted((a[i], b[i]))
         j = bisect_right(ends, low)
-        return (j == len(starts) or starts[j] >= high) and _border_clear(a, b, self.borders)
+        return j == len(starts) or starts[j] >= high
 
     def next_point(self, point, direction):
         i = direction % 2
@@ -535,7 +543,7 @@ def _attached(a, b, points):
             all((u-v) % 4 != 2 for u, v in zip(directions, directions[1:])))
 
 
-def _fit(a, b, points, link, solid, wires, bounds, radius, head, port):
+def _fit(a, b, points, link, solid, wires, label_obstacles, bounds, radius, head, port):
     if any(_distance(p, q) < MIN_STEP-.001 for p, q in zip(points[1:-2], points[2:-1])):
         return None
     segments = [_segment_box(p, q) for p, q in zip(points, points[1:])]
@@ -550,7 +558,7 @@ def _fit(a, b, points, link, solid, wires, bounds, radius, head, port):
     if link.label:
         for i, label in label_candidates(points, link.label, radius, head, port):
             if (bounds.contains(label) and
-                    not any(label.expand(1.5).touches(r) for r in solid + wires + list(notes)) and
+                    not any(label.expand(1.5).touches(r) for r in label_obstacles + wires + list(notes)) and
                     not any(label.expand(1.5).touches(r) for j, r in enumerate(segments) if i != j)):
                 return Routed(points, label, a.note, b.note)
         return None
@@ -558,26 +566,23 @@ def _fit(a, b, points, link, solid, wires, bounds, radius, head, port):
 
 
 def _find(link, options, aligned, boxes, obstacles, wires, bounds, preferred, borders, clearance,
-          radius, head, port, card_label_gap, prefer_short, deadline):
+          label_clearance, radius, head, port, deadline):
     padded = [box.expand(clearance) for box in boxes.values()]
-    solid = [box.expand(max(0, card_label_gap-1.5)) for box in boxes.values()] + obstacles
+    solid = list(boxes.values()) + obstacles
+    label_obstacles = ([box.expand(label_clearance) for box in boxes.values()] + obstacles
+                       if label_clearance else solid)
     # Give labels and endpoint notes a small stroke-clearance buffer.
     blockers = [r.expand(clearance) for r in obstacles] + wires
-    starts, ends = options[link.id, True], options[link.id, False]
-
-    # Close neighboring cards can admit a straight run even when there is no
-    # room for the escape stubs used to route corners.
-    if prefer_short:
-        other_cards = [rect.expand(clearance) for key, rect in boxes.items()
-                       if key not in (link.start.card, link.end.card)]
-        pairs = aligned[link.id]+[(a, b) for a in starts for b in ends]
-        for a, b in pairs:
-            points = (a.point, b.point)
-            if (_attached(a, b, points) and _border_clear(*points, borders) and
-                    not any(_segment_box(*points).touches(r) for r in other_cards+blockers)):
-                found = _fit(a, b, points, link, solid, wires, bounds, radius, head, port)
-                if found:
-                    return found
+    other_cards = [box.expand(clearance) for id, box in boxes.items() if id not in (link.start.card, link.end.card)]
+    for a, b in aligned[link.id]:
+        points = (a.point, b.point)
+        if not _attached(a, b, points) or not _border_clear(*points, borders):
+            continue
+        segment = _segment_box(*points)
+        if not any(segment.touches(box) for box in other_cards+blockers):
+            found = _fit(a, b, points, link, solid, wires, label_obstacles, bounds, radius, head, port)
+            if found:
+                return found
 
     def clear_stub(endpoint, card):
         stub = _segment_box(endpoint.point, endpoint.escape)
@@ -585,23 +590,14 @@ def _find(link, options, aligned, boxes, obstacles, wires, bounds, preferred, bo
                 not any(stub.touches(r.expand(clearance)) for key, r in boxes.items() if key != card) and
                 not any(stub.touches(r) for r in blockers))
 
-    pairs = [] if prefer_short else [(a, b) for a, b in aligned[link.id]
-                                     if clear_stub(a, link.start.card) and clear_stub(b, link.end.card)]
-    starts = [a for a in starts if clear_stub(a, link.start.card)]
-    ends = [b for b in ends if clear_stub(b, link.end.card)]
-    if not pairs and (not starts or not ends):
+    pairs = [(a, b) for a, b in aligned[link.id]
+             if clear_stub(a, link.start.card) and clear_stub(b, link.end.card)]
+    starts = [a for a in options[link.id, True] if clear_stub(a, link.start.card)]
+    ends = [b for b in options[link.id, False] if clear_stub(b, link.end.card)]
+    if not starts or not ends:
         return None
     grid = _Tracks(bounds, padded + blockers, starts + ends + [p for pair in pairs for p in pair],
                    preferred, 2*clearance, borders)
-    for a, b in pairs:
-        points = (a.point, b.point)
-        if (_attached(a, b, points) and _direction(a.escape, b.escape) in (None, a.direction)
-                and grid.open(a.escape, b.escape)):
-            found = _fit(a, b, points, link, solid, wires, bounds, radius, head, port)
-            if found:
-                return found
-    if not starts or not ends:
-        return None
     candidates = []
     for a in starts:
         if perf_counter() >= deadline:
@@ -621,13 +617,13 @@ def _find(link, options, aligned, boxes, obstacles, wires, bounds, preferred, bo
                         bias = abs(points[1][axis]-center)
                     candidates.append((len(points), length, bias, points, a, b))
     for _, _, _, points, a, b in sorted(candidates, key=lambda option: option[:4]):
-        result = _fit(a, b, points, link, solid, wires, bounds, radius, head, port)
+        result = _fit(a, b, points, link, solid, wires, label_obstacles, bounds, radius, head, port)
         if result is not None:
             return result
     for a, b, points in _graph_routes(starts, ends, grid, deadline):
         if not _attached(a, b, points):
             continue
-        result = _fit(a, b, points, link, solid, wires, bounds, radius, head, port)
+        result = _fit(a, b, points, link, solid, wires, label_obstacles, bounds, radius, head, port)
         if result is not None:
             return result
     return None
@@ -635,12 +631,13 @@ def _find(link, options, aligned, boxes, obstacles, wires, bounds, preferred, bo
 
 def route(boxes, links, *, bounds, obstacles=(), tracks_x=(), tracks_y=(),
           clearance=7, radius=9, head=9, port=4, note_offset=15, note_rise=11, deadline=None,
-          panels=(), card_parallel_gap=0, card_label_gap=0):
+          panels=(), card_clearance=0, label_clearance=0):
     """Return all routes or raise RouteError; reserve tracks and label bounds.
 
     Boxes and bounds are in Canvas coordinates. Container outlines are
     decorative; pass their headings or other opaque areas as obstacles.
-    The optional card gaps control parallel runs and label backing separately.
+    Card clearance applies only to parallel segments. Label clearance
+    reserves space between label bounds and card silhouettes.
     An absolute perf_counter deadline can be shared across layout retries.
     """
     if not links:
@@ -652,12 +649,12 @@ def route(boxes, links, *, bounds, obstacles=(), tracks_x=(), tracks_y=(),
         raise LayoutError("give every routed link a distinct ID")
     if any(port.card not in boxes for link in links for port in (link.start, link.end)):
         raise LayoutError("each routed port must name an existing box")
-    options, aligned = _port_options(boxes, links, max(radius, head) + clearance + 2,
+    lead = max(max(radius, head) + clearance + 2, card_clearance)
+    options, aligned = _port_options(boxes, links, lead,
                                      bounds, note_offset, note_rise)
-    borders = [(panel, 14) for panel in panels]
-    if card_parallel_gap:
-        borders.extend((box, card_parallel_gap) for box in boxes.values())
-    prefer_short = bool(card_parallel_gap or card_label_gap)
+    borders = [(box, 14) for box in panels]
+    if card_clearance:
+        borders.extend((box, card_clearance) for box in boxes.values())
 
     def distance(link):
         return _distance(boxes[link.start.card].center, boxes[link.end.card].center)
@@ -678,8 +675,7 @@ def route(boxes, links, *, bounds, obstacles=(), tracks_x=(), tracks_y=(),
             if perf_counter() >= deadline:
                 raise RouteError(link_id, "routing time limit reached")
             found = _find(by_id[link_id], options, aligned, boxes, list(obstacles), wires, bounds,
-                          (tracks_x, tracks_y), borders, clearance, radius, head, port,
-                          card_label_gap, prefer_short, deadline)
+                          (tracks_x, tracks_y), borders, clearance, label_clearance, radius, head, port, deadline)
             if perf_counter() >= deadline:
                 raise RouteError(link_id, "routing time limit reached")
             if found is None:

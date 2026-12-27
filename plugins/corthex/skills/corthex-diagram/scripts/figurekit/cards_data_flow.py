@@ -67,4 +67,4 @@ def data_flow(data, findings, theme, font):
             "pass": theme["pill"]["off"], "read": theme["pill"]["info"],
             "write": theme["pill"]["key"], "key": theme["pill"]["key"],
         })
-    return render_graph(dict(data, cards=cards, links=links), t, font, column_gap=112, row_gap=55)
+    return render_graph(dict(data, cards=cards, links=links), t, font, column_gap=120, row_gap=36)

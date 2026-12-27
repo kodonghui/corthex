@@ -684,7 +684,7 @@ class Model:
         options = dict(bounds=Rect(inset, inset, max(inset+1, self.sw-inset), max(inset+1, self.sh-inset)),
                        obstacles=[Rect(*b) for b in occupied], panels=panels, radius=t["wire_radius"],
                        head=t["arrow_length"], port=t["port_radius"], deadline=deadline,
-                       card_parallel_gap=CARD_PARALLEL_GAP, card_label_gap=CARD_LABEL_GAP)
+                       card_clearance=CARD_PARALLEL_GAP, label_clearance=CARD_LABEL_GAP)
         routed = None
         if links:
             try:

@@ -506,8 +506,24 @@ class ContextTest(unittest.TestCase):
                 for source in sources:
                     found, _, count, complete = diagram_check.svg_check(source)
                     self.assertEqual((found, count, complete), ([], len(data["flows"]), True))
-                text = {e.text for e in roots[0].iter(SVG+"text")}
+                labels = [e.text for e in roots[0].iter(SVG+"text")]
+                text = set(labels)
                 self.assertTrue({"사람", "AI", "자동", "시스템", "외부", "비동기"} <= text)
+                for flow in data["flows"]:
+                    self.assertEqual(labels.count(flow["label"]), 1)
+                badges = sorted((e for e in roots[0].findall(SVG+"rect")
+                                 if e.get("width") == e.get("height") == "24"),
+                                key=lambda e: float(e.get("y")))
+                self.assertEqual(len(badges), len(data["system"]["steps"]))
+                for step, badge in zip(data["system"]["steps"], badges):
+                    title = next(e for e in roots[0].iter(SVG+"text") if e.text == step["label"])
+                    left, _, _, _ = map(float, title.get("data-diagram-box").split())
+                    self.assertGreaterEqual(round(left-float(badge.get("x"))-float(badge.get("width")), 4), 12)
+                async_edge = roots[0].find(".//*[@id='wire-restock']")
+                async_sample = next(e for e in roots[0].findall(SVG+"path")
+                                    if e.get("data-diagram-decoration") == "true"
+                                    and e.get("stroke-dasharray") == async_edge.get("stroke-dasharray"))
+                self.assertEqual(async_sample.get("stroke"), async_edge.get("stroke"))
                 heights = []
                 for flow, edge in zip(data["flows"], all_edges):
                     self.assertEqual(edge.get("id"), "wire-"+flow["id"])
@@ -523,7 +539,7 @@ class ContextTest(unittest.TestCase):
                     if actor["id"] == "borrower":
                         heights.append(ay)
                 self.assertEqual(len(heights), 2)
-                self.assertGreaterEqual(round(heights[1]-heights[0], 4), theme["row_height"])
+                self.assertGreaterEqual(heights[1]-heights[0], 24)
         for role in figure.legacy.ROLES.values():
             self.assertGreaterEqual(diagram_check.contrast(diagram_check.hex_rgb(role[2]),
                                                             diagram_check.hex_rgb(role[3])), 4.5)

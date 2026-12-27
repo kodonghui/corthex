@@ -16,6 +16,7 @@ def texts(source):
 class CardFormTest(unittest.TestCase):
     def assert_renders(self, name, count, labels):
         data = example(name)
+        rendered = {}
         for mode in ("board", "stage"):
             with self.subTest(asset=name, theme=mode), tempfile.TemporaryDirectory() as temp:
                 spec = SKILL / "assets" / (name+".json")
@@ -31,8 +32,9 @@ class CardFormTest(unittest.TestCase):
                 found, _, number, complete = diagram_check.svg_check(source)
                 self.assertEqual((found, number, complete), ([], count, True))
                 self.assertLessEqual(set(labels), set(texts(source)))
-                self.assertTrue(all(float(node.get("font-size")) >= 11 for node in
-                                    ET.fromstring(source).iter(SVG+"text")))
+                root = rendered[mode] = ET.fromstring(source)
+                self.assertTrue(all(float(node.get("font-size")) >= 11 for node in root.iter(SVG+"text")))
+        return rendered
 
     def assert_rejected(self, data, code, field):
         findings, canvas = figure.evaluate(data)
@@ -41,14 +43,23 @@ class CardFormTest(unittest.TestCase):
                             for c, level, message in findings), findings)
 
     def test_architecture_example(self):
-        self.assert_renders("architecture-nexus", 14,
-                            ("NEXUS 컨테이너", "입장 확인", "gate.js", "실행 중", "복사", "쓰기"))
+        rendered = self.assert_renders("architecture-nexus", 14,
+                                        ("NEXUS 컨테이너", "입장 확인", "gate.js", "실행 중", "복사", "쓰기"))
+        for root in rendered.values():
+            cards = [root.find(".//*[@data-diagram-id='{}']".format(id)) for id in ("browser", "hub", "connector")]
+            for high, low in zip(cards, cards[1:]):
+                gap = float(low.get("y"))-float(high.get("y"))-float(high.get("height"))
+                self.assertTrue(36 <= gap <= 46, gap)
         data = example("architecture-nexus")
         data["links"][1]["to"] = "admission.missing"
         self.assert_rejected(data, "T2", "links[1].to")
         data = example("architecture-nexus")
         data["cards"][0]["label"] = "아주긴제목"*100
         self.assert_rejected(data, "T8", "cards[0].label")
+        data = example("architecture-nexus")
+        for card in data["cards"][:len(data["cards"])//3 + 1]:
+            card["accent"] = True
+        self.assert_rejected(data, "T4", "accent at most one third")
 
     def test_architecture_accepts_changed_content_and_panel_trees(self):
         data = example("architecture-nexus")
@@ -72,9 +83,25 @@ class CardFormTest(unittest.TestCase):
         self.assert_rejected(data, "T2", "panels")
 
     def test_deployment_example_and_binding_names(self):
-        self.assert_renders("deployment-nexus", 6, ("서울 서버", "Docker", "compose.yaml",
-                                                      "NEXUS_PORT", "NEXUS_DATA_PATH", "건강 검사 통과"))
+        rendered = self.assert_renders("deployment-nexus", 6, ("서울 서버", "Docker", "compose.yaml",
+                                                                  "NEXUS_PORT", "NEXUS_DATA_PATH", "건강 검사 통과"))
         data = example("deployment-nexus")
+        for svg in rendered.values():
+            for id, axis in (("mount-1-0", 0), ("mount-2-0", 1)):
+                wire = svg.find(".//*[@id='wire-{}']".format(id))
+                segments, _ = diagram_check.path_geometry(wire.get("d"), (1, 1, 0, 0))
+                self.assertEqual(len(segments), 1)
+                self.assertEqual(segments[0][0][axis], segments[0][1][axis])
+            nexus_box = svg.find(".//*[@data-diagram-id='nexus']")
+            left = float(nexus_box.get("x"))
+            right = left+float(nexus_box.get("width"))
+            labels = {e.text: e for e in svg.iter(SVG+"text") if left <= float(e.get("x")) <= right}
+            nexus = data["cards"][2]
+            for name in ("image", "health"):
+                self.assertIn(nexus[name], labels)
+            heights = [labels[name].get("y") for name in nexus["environment"]]
+            self.assertEqual([heights.count(y) for y in set(heights)], [2, 2, 2])
+            self.assertTrue({"1", "2"}.isdisjoint(e.text for e in svg.iter(SVG+"text")))
         data["cards"][1]["depends_on"][0]["id"] = "missing"
         self.assert_rejected(data, "T2", ".depends_on[0].id")
         data = example("deployment-nexus")
@@ -129,20 +156,26 @@ class CardFormTest(unittest.TestCase):
         ids = {actor["id"] for actor in data["actors"]}
         data["flows"] = [item for item in data["flows"] if item["actor"] in ids]
         data["actors"][0]["label"] = "우산을 대여하고 반납하는 이용자"
-        data["actors"][1]["label"] = "Weather service"
+        data["actors"][1]["label"] = "Weather service (바깥)"
         data["actors"][1]["outside"] = True
+        data["system"]["steps"][0].update(sub="신청을 접수하고 보관함을 찾습니다", icon="calendar")
         for mode in ("board", "stage"):
             findings, recap = figure.evaluate(data, mode)
             self.assertEqual(findings, [])
             first = recap.frame(data["flows"][0]).svg()
             self.assertEqual(diagram_check.svg_check(first)[0], [])
-            self.assertIn("Weather service", texts(first))
+            self.assertIn("Weather service (외부)", texts(first))
+            self.assertIn("신청을 접수하고 보관함을 찾습니다", " ".join(texts(first)))
+            _, step, icon, _ = recap.steps[0]
+            self.assertEqual(icon, "calendar")
+            self.assertLessEqual(step.height, 100)
             self.assertEqual(recap.width, int(ET.fromstring(first).get("width")))
 
     def test_data_flow_labels_are_backed_by_their_own_pills(self):
         self.assert_renders("data-flow-memory", 8,
                             ("가린 원문", "가린 턴", "검증한 변경", "현재 항목", "기본 100일", "외부 모델 API"))
         data = example("data-flow-memory")
+        self.assertEqual(data["cards"][0]["role"], "system")
         for mode in ("board", "stage"):
             findings, canvas = figure.evaluate(data, mode)
             self.assertEqual(findings, [])

@@ -280,8 +280,10 @@ def architecture(data, findings, theme, font):
     if failed(findings):
         return None
     columns = {i for card in data["cards"] for i in range(card["col"], card["col"]+card.get("span", (1, 1))[0])}
-    gap = (96, 74, 86, 126) if len(columns) == 5 else 63
-    return render_graph(data, theme, font, column_gap=gap, row_gap=24, align_parts=True)
+    # Leave space for the stage's opaque pills alongside the routing clearance.
+    stage = theme["label_on_line"]
+    gaps = (110, 88, 100, 140) if stage else (96, 74, 86, 126)
+    return render_graph(data, theme, font, column_gap=gaps if len(columns) == 5 else 63, row_gap=40, align_parts=True)
 
 
 FORMS = {"erd": erd, "architecture": architecture, "deployment": deployment,
