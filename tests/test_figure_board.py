@@ -67,3 +67,45 @@ class BoardFiguresTest(unittest.TestCase):
         data = example("matrix-files")
         data["groups"][0]["rows"][0]["writers"] = ["An unreasonably long producer name " * 50]
         self.assertIn("T8", {code for code, _, _ in figure.evaluate(data)[0]})
+
+    def test_comparison_aligns_rows_and_marks_changes_in_both_themes(self):
+        data = example("before-after-release")
+        for mode in ("board", "stage"):
+            with self.subTest(theme=mode):
+                result = run("--theme", mode, "--check", "--", SKILL/"assets/before-after-release.json")
+                self.assertEqual(result.returncode, 0, result.stdout)
+                root = self.checked(data, mode, count=3)
+                rects = {el.get("data-diagram-id"): el for el in root.iter(SVG+"rect")}
+                for row in data["rows"]:
+                    before, after = (rects[side+"-"+row["id"]] for side in ("before", "after"))
+                    for field in ("y", "height"):
+                        self.assertEqual(before.get(field), after.get(field))
+                texts = list(root.iter(SVG+"text"))
+                self.assertIn("더함", [el.text for el in texts])
+                self.assertTrue(all(float(el.get("font-size")) >= 24
+                                    for el in texts if el.text in ("0.43.0", "0.44.0")))
+
+    def test_comparison_sizes_short_long_and_static_inputs(self):
+        data = example("before-after-release")
+        data["lang"] = "en"
+        data["rows"] = [
+            {"id": "retention", "label": "Retention", "before": {"value": 7}, "after": {"value": 30}},
+            {"id": "removed", "label": "Temporary cache", "before": {"value": "Expired"}},
+            {"id": "added", "label": "Queue", "after": {"value": 2}},
+            {"id": "same", "label": "No change", "before": {"value": 1}, "after": {"value": 1}}
+        ]
+        root = self.checked(data, "board", count=0)
+        labels = [el.text for el in root.iter(SVG+"text")]
+        self.assertTrue({"Added", "Removed", "Changed"} <= set(labels))
+        self.assertEqual(labels.count("Changed"), 1)
+        data["rows"].extend({"id": "row-"+str(i), "label": "한국어 비교 항목의 긴 이름",
+                             "after": {"value": i}} for i in range(12))
+        self.checked(data, "stage", count=0)
+
+    def test_comparison_needs_unique_ids_and_reports_wide_text(self):
+        data = example("before-after-release")
+        data["rows"][0]["label"] = "A very long comparison title " * 80
+        self.assertIn("T8", {code for code, _, _ in figure.evaluate(data)[0]})
+        data = example("before-after-release")
+        del data["rows"][0]["id"]
+        self.assertIn("T1", {code for code, _, _ in figure.evaluate(data)[0]})

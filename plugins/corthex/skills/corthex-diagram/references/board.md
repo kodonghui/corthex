@@ -18,3 +18,19 @@ Use up to twelve file rows and three highlighted file cards. Connections
 point from writers into each file and from the file to its readers. An
 unknown writer or reader has a dashed card and connector. The file card
 counts the named writers and readers from the row, leaving gaps out of the counts.
+
+## Before and after
+
+Use `form: before-after` for corresponding rows that can be read across two
+panels. [CORTHEX PR 302](../assets/before-after-release.json) compares release rules.
+
+| Field | Content |
+| --- | --- |
+| Figure | Required `title`, `summary` and accessible `caption`. Optional `before_label` and `after_label` override the panel headings. The common fields `tag`, `badge`, `icon`, `source`, `lang`, `asof` and `public_names` are also available. |
+| `rows` | An ordered list with a unique `id` and a shared `label` for every aligned row. |
+| Row `before` and `after` | Each has any combination of a prominent `value` (number or text), content `blocks` and an ordered `flow`. Give at least one side. Omitting one side marks a removal or an addition automatically. Different content on both sides marks a change. |
+| Row `note` | Optional short explanation on a changed row. These explanations appear between the two panels. |
+| `flow` | Two or more small steps, each with a `label` and optional `sub`. Steps run across if they fit and down if they need a narrower column. |
+
+Both panels keep the same row heights. Equal before and after content stays
+muted and has no change badge.

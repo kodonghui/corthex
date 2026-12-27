@@ -1,0 +1,64 @@
+{
+  "form": "before-after",
+  "lang": "ko",
+  "title": "CORTHEX 0.44.0 작업 규칙",
+  "summary": "첫 대화와 기획안부터 작업 자료를 보고하는 방식까지, 현장 시험에서 드러난 여섯 가지를 고쳤습니다",
+  "caption": "PR 302에서 시작 대화, 기획안 확인, 작업 항목에서 결과 보기, 막힘 재확인, 열린 작업 항목 읽기, 새 저장소 마련 규칙을 바꿨습니다. 단계 계약 ID와 슬롯은 그대로입니다.",
+  "tag": "PR 302",
+  "source": "corthex #302 · README.md · brief.md · starting-conversation.md · project.md · worker.md · principles.md",
+  "rows": [
+    {
+      "id": "version",
+      "label": "코어 버전",
+      "before": {"value": "0.43.0"},
+      "after": {"value": "0.44.0"}
+    },
+    {
+      "id": "conversation",
+      "label": "첫 대화",
+      "before": {"blocks": [{"type": "list", "items": ["대화 전문을 보관", "내보낼 수 없으면 사용자에게 보관 방법 확인"]}]},
+      "after": {"blocks": [{"type": "list", "items": ["대화를 가진 에이전트에게 전문부터 요청", "받은 범위를 요약 첫머리에 표시"]}]},
+      "note": "이어받은 대화의 범위를 남김"
+    },
+    {
+      "id": "brief",
+      "label": "기획안 확인",
+      "before": {"blocks": [{"type": "list", "items": ["미정인 부분에 열린 질문 표시", "도메인 조사 전에 검토 요청"]}]},
+      "after": {"blocks": [{"type": "list", "items": ["문제·대상·목표가 미정이면 먼저 질문", "열린 질문마다 추천안 제시", "앞선 합의는 결정으로 기록하고 개정본으로 통과 확인"]}]},
+      "note": "개정본에 대한 통과 확인"
+    },
+    {
+      "id": "work-item",
+      "label": "작업 항목에서 결과 보기",
+      "after": {"blocks": [{"type": "list", "items": ["결과를 볼 곳에 work-item 추가", "새 버전마다 파일을 다시 첨부하고 커밋을 명시"]}]},
+      "note": "작업 항목으로 검토"
+    },
+    {
+      "id": "blocked",
+      "label": "막힌 작업",
+      "before": {"blocks": [{"type": "list", "items": ["시험에서 원인이 풀린 뒤에도 막힘을 다시 보고"]}]},
+      "after": {"flow": [{"label": "막힌 원인 재확인"}, {"label": "여전히 막혀 있으면 보고"}]},
+      "note": "보고 전에 원인 재확인"
+    },
+    {
+      "id": "open-items",
+      "label": "비슷한 작업 시작",
+      "before": {"blocks": [{"type": "list", "items": ["지난 회고의 다음번 항목을 읽음"]}]},
+      "after": {"blocks": [{"type": "list", "items": ["지난 회고의 다음번 항목을 읽음", "비슷한 일이 생기길 기다리는 열린 작업 항목도 읽음"]}]},
+      "note": "열린 작업 항목을 함께 확인"
+    },
+    {
+      "id": "repository",
+      "label": "새 제품 저장소",
+      "before": {"blocks": [{"type": "list", "items": ["제품 저장소 안에 프로젝트 설정을 둠"]}]},
+      "after": {"flow": [{"label": "비공개 저장소 생성"}, {"label": "기본 브랜치에 설정과 README"}, {"label": "이후 변경은 저장소 규칙에 따름"}]},
+      "note": "첫 PR의 기준 브랜치 마련"
+    },
+    {
+      "id": "contract",
+      "label": "단계 계약",
+      "before": {"blocks": [{"type": "list", "items": ["단계 ID와 슬롯"]}]},
+      "after": {"blocks": [{"type": "list", "items": ["단계 ID와 슬롯"]}]}
+    }
+  ]
+}
