@@ -138,3 +138,39 @@ class CardFormTest(unittest.TestCase):
             self.assertEqual(diagram_check.svg_check(first)[0], [])
             self.assertIn("Weather service", texts(first))
             self.assertEqual(recap.width, int(ET.fromstring(first).get("width")))
+
+    def test_data_flow_labels_are_backed_by_their_own_pills(self):
+        self.assert_renders("data-flow-memory", 8,
+                            ("가린 원문", "가린 턴", "검증한 변경", "현재 항목", "기본 100일", "외부 모델 API"))
+        data = example("data-flow-memory")
+        for mode in ("board", "stage"):
+            findings, canvas = figure.evaluate(data, mode)
+            self.assertEqual(findings, [])
+            root = ET.fromstring(canvas.svg())
+            self.assertEqual(sum("data-diagram-label-for" in node.attrib for node in root.iter()), len(data["links"]))
+            starts = []
+            for id in ("review", "suggest"):
+                path = root.find(".//*[@id='wire-{}']".format(id)).get("d")
+                start, end = (part.split() for part in path[1:].split("L"))
+                self.assertEqual(start[1], end[1])
+                starts.append(float(start[1]))
+            self.assertLess(starts[0], starts[1])
+        data["links"][0].pop("label")
+        self.assert_rejected(data, "T1", "links[0].label")
+        data = example("data-flow-memory")
+        data["links"][1]["to"] = "missing"
+        self.assert_rejected(data, "T2", "links[1].to")
+        data = example("data-flow-memory")
+        data["cards"][2]["label"] = "아주긴저장소이름"*100
+        self.assert_rejected(data, "T8", "cards[2].label")
+
+    def test_data_flow_supports_different_retention_and_process_text(self):
+        data = example("data-flow-memory")
+        for contents in (["가린 대화"], ["정리 전 턴", "원문 줄 ID", "타임스탬프", "프로젝트 출처"]):
+            data["cards"][2]["contents"] = contents
+            data["cards"][1]["label"] = "Append a checked conversation turn"
+            data["cards"][4]["change"] = "원문에서 확인한 인용을 기억 항목의 출처로 함께 저장"
+            for mode in ("board", "stage"):
+                findings, canvas = figure.evaluate(data, mode)
+                self.assertEqual(findings, [])
+                self.assertEqual(diagram_check.svg_check(canvas.svg())[0], [])
