@@ -297,7 +297,7 @@ def before_after(data, findings, theme, font):
         layouts.append((y, height, title, head_height, states))
         y += height+8
     bottom = y+6
-    canvas = Canvas(data, t, width, bottom+t["footer_space"], font)
+    canvas = Canvas(data, t, width, bottom, font)
     headings = ("변경 전", "변경 후") if lang == "ko" else ("Before", "After")
     for left, side, heading in zip(x, sides, headings):
         canvas.panel(Rect(left, top, left+panel_width, bottom))
@@ -422,6 +422,12 @@ def _event_panel(context, entries, theme, width, top, lang, columns, gap):
     return Rect(m, top, width-m, y-gap+pad), placements
 
 
+def _event_legend_sample(canvas, x, y, kind):
+    fill, ink, _ = canvas.theme["pill"][kind]
+    canvas.rect(Rect(x+6, y-7, x+20, y+7), fill, ink, radius=4, layer="labels")
+    return x+canvas.theme["legend_sample"]+8
+
+
 def event_storming(data, findings, theme, font):
     data = {"icon": "queue", **data}
     _event_schema(data, findings)
@@ -429,11 +435,8 @@ def event_storming(data, findings, theme, font):
         return None
     lang = data.get("lang", "en")
     palette = EVENT_STORMING_PILLS[theme["name"]]
-    stage = theme["name"] == "stage"
     t = dict(theme, pill={**theme["pill"], **palette}, source=theme["on_background"],
-             tone={**theme["tone"], **{kind: style[:2] for kind, style in palette.items()}},
-             wire={**theme["wire"], **{kind: (fill if stage else ink, 3, "")
-                                      for kind, (fill, ink, _) in palette.items()}})
+             tone={**theme["tone"], **{kind: style[:2] for kind, style in palette.items()}})
     legend = [(kind, labels[int(lang == "ko")]) for kind, labels in _EVENT_KINDS.items()]
     contexts = data["contexts"]
     rows = []
@@ -456,7 +459,7 @@ def event_storming(data, findings, theme, font):
         panel, placements = _event_panel(context, entries, t, width, y, lang, columns, gap)
         panels.append((context, panel, placements))
         y = panel.bottom+22
-    canvas = Canvas(data, t, width, y+t["footer_space"], font)
+    canvas = Canvas(data, t, width, y, font)
     direction = "시간 순서" if lang == "ko" else "Time order"
     x, cy = width-t["margin"], t["content_top"]-20
     canvas.text(x-28, cy, direction, size=t["detail_size"], fill=t["on_background"], anchor="end")
@@ -470,7 +473,7 @@ def event_storming(data, findings, theme, font):
                         fill=t["on_background"], limit=panel.width-32, where="context description")
         for card, layout, box in placements:
             draw_card(canvas, box, card, layout, center_empty="sub" not in card)
-    canvas.footer(y, legend)
+    canvas.footer(y, legend, sample=_event_legend_sample)
     return canvas
 
 

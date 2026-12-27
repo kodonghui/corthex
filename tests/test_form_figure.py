@@ -530,7 +530,7 @@ class ContextTest(unittest.TestCase):
                     found, _, count, complete = diagram_check.svg_check(source)
                     self.assertEqual((found, count, complete), ([], len(data["flows"]), True))
                 text = {e.text for e in roots[0].iter(SVG+"text")}
-                self.assertTrue({"사람", "AI", "자동", "시스템", "바깥", "비동기"} <= text)
+                self.assertTrue({"사람", "AI", "자동", "시스템", "외부", "비동기"} <= text)
                 heights = []
                 for flow, edge in zip(data["flows"], all_edges):
                     self.assertEqual(edge.get("id"), "wire-"+flow["id"])

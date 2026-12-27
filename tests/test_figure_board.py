@@ -139,6 +139,10 @@ class BoardFiguresTest(unittest.TestCase):
                 self.assertTrue({"액터", "액터 · 사람", "커맨드", "이벤트", "정책", "읽기 모델", "외부 시스템", "핫스팟"}
                                 <= set(labels))
                 self.assertEqual(labels.count("시간 순서"), 1)
+                source = next(el for el in root.iter(SVG+"text") if el.text == data["source"])
+                board_inset = THEMES[mode]["board_inset"] if mode == "board" else 0
+                self.assertAlmostEqual(float(source.get("data-diagram-box").split()[-1]),
+                                       float(root.get("height"))-board_inset-24, places=3)
                 rects = {el.get("data-diagram-id"): el for el in root.iter(SVG+"rect")}
                 positions = [(float(rects[card["id"]].get("y")), float(rects[card["id"]].get("x")))
                              for context in data["contexts"] for card in context["cards"]]

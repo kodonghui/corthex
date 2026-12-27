@@ -88,7 +88,7 @@ Mermaid may use a short HTML span as a role chip in a node label (see the exampl
 - A diagram that uses three or more kinds, any line other than pass, a mark or a tag has a legend. The legend shows only what the diagram uses.
 - In Mermaid, the legend is a `subgraph` titled "Legend" (in Korean "범례") that links to nothing outside it. Put the shapes in one row joined by invisible links (`~~~`), each line kind as a short sample between two empty `ghost` boxes, and each tag as a `ghost` box with its meaning.
 - When the legend inside the diagram makes the layout worse, put a legend table directly under the diagram and write `%% legend: below` in the source, so that the lint does not ask for one.
-- A form figure always puts its legend below the drawing, outside its boundaries.
+- A form figure puts its legend below the drawing, outside its boundaries. Its legend and source end 24 logical pixels above the bottom edge of the backdrop.
 
 ## 5. Tags (optional)
 
@@ -200,7 +200,7 @@ These come from the same retrospective and stay open until a real diagram answer
 - Fix a few tag axes in the grammar, or choose one per diagram (version 1 chooses per diagram).
 - Keep seven kinds and two marks, or merge some, such as the key step and the LLM.
 - Give delete and update lines of their own, apart from write.
-- In forms, outside services keep their box kind and use a dashed boundary labelled "outside" ("바깥"), without a new colour. Whether to use this convention in Mermaid diagrams is still open.
+- In forms, outside services keep their box kind and use a dashed boundary labelled "Outside" ("외부"). The renderer also accepts the earlier Korean label "바깥".
 - Show a path with a label beside the line or with a line style.
 
 ## 10. Forms
