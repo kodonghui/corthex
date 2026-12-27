@@ -3,7 +3,7 @@ from .blocks import draw_card, measure_card
 from .draw import Canvas
 from .legacy import gap
 from .route import Rect
-from .tree import canvas_width, legacy_card, legacy_header
+from .tree import ROLE_ICONS, badge_header_width, canvas_width, legacy_card, legacy_header
 from .widths import text_width
 
 
@@ -12,13 +12,24 @@ def _file_row(row, lang):
     # The matrix has its own legacy schema; layer-only fields are ignored.
     item = legacy_card({key: value for key, value in node.items() if key != "chips"}, lang)
     actors = []
-    for side in ("writers", "readers"):
+    for side, icon, en, ko in (("writers", "pen", "writer", "쓰기"),
+                               ("readers", "search", "reader", "읽기")):
         cards = []
+        uncertain = 0
         for i, actor in enumerate(row[side]):
             actor = {"label": actor} if isinstance(actor, str) else actor
+            role = actor.get("actor_role")
+            missing = actor.get("gap", False)
+            uncertain += missing
             cards.append(dict(id="{}:{}.{}".format(side, item["id"], i), label=actor["label"],
-                              role=actor.get("actor_role"), gap=actor.get("gap", False)))
+                              role=role, gap=missing, icon="info" if missing else ROLE_ICONS.get(role, icon)))
         actors.append(cards)
+        known = len(cards)-uncertain
+        if lang == "ko":
+            count = "{} {}곳{}".format(ko, known, " 확인" if uncertain else "")
+        else:
+            count = "{} {}{}{}".format(known, "known " if uncertain else "", en, "" if known == 1 else "s")
+        item["blocks"][0]["items"].append({"label": count, "tone": "info" if side == "readers" else "off"})
     return item, *actors
 
 
@@ -29,13 +40,14 @@ def _matrix_width(data, groups, theme, legend, lang):
         for j, (item, writers, readers) in enumerate(rows):
             where = "groups[{}].rows[{}]".format(i, j)
             center = max(center, measure_card(item, t, lang=lang, where=where+".item").min_width)
-            sides = max(sides, *(measure_card(actor, t, lang=lang, min_width=180,
-                                            where="{}.{}[{}]".format(where, side, k)).min_width
+            sides = max(sides, *(max(measure_card(actor, t, lang=lang, min_width=180,
+                                                where="{}.{}[{}]".format(where, side, k)).min_width,
+                                     badge_header_width(actor, t, lang))
                                  for side, cards in (("writers", writers), ("readers", readers))
                                  for k, actor in enumerate(cards)))
     m, pad, gap_width = t["margin"], 16, 64
     needed = 2*(m+pad+sides+gap_width) + center
-    width = canvas_width(data, t, needed, legend)
+    width = canvas_width(data, t, max(1200, needed), legend)
     remainder = width-needed
     sides += remainder*.25
     mid = center+remainder*.5
@@ -50,18 +62,17 @@ def _matrix_row(row, sizes, theme, top, where, lang):
     actors = [[measure_card(card, theme, sides, lang=lang, min_width=180,
                             where="{}.{}[{}]".format(where, side, i)) for i, card in enumerate(items)]
               for side, items in (("writers", writers), ("readers", readers))]
-    card_height = max(measure.height for group in actors for measure in group)
-    spacing = card_height+12
-    height = max(layout.height+2*layout.halo, spacing*max(len(writers), len(readers))-12)
+    stacks = [sum(measure.height+12 for measure in group)-12 for group in actors]
+    height = max(layout.height+2*layout.halo, *stacks)
     cy = top+height/2
     file = Rect(xs[1], cy-layout.height/2, xs[1]+center, cy+layout.height/2)
     peers = []
-    for x, side, measures, kind in zip((xs[0], xs[2]), (writers, readers), actors, ("write", "read")):
-        for i, (card, measure) in enumerate(zip(side, measures)):
-            offset = (i-(len(side)-1)/2)*spacing
-            y = cy+offset
-            box = Rect(x, y-card_height/2, x+sides, y+card_height/2)
+    for x, side, measures, stack, kind in zip((xs[0], xs[2]), (writers, readers), actors, stacks, ("write", "read")):
+        y = cy-stack/2
+        for card, measure in zip(side, measures):
+            box = Rect(x, y, x+sides, y+measure.height)
             peers.append((card, measure, box, kind))
+            y = box.bottom+12
     return (item, layout, file, peers), top+height
 
 
@@ -98,7 +109,7 @@ def matrix(data, findings, theme, font):
     sizes = _matrix_width(data, groups, theme, legend, lang)
     width, sides, center, xs = sizes
     m, t = theme["margin"], theme["content_top"]
-    y, panels = t+30, []
+    y, panels = t+50, []
     for i, rows in enumerate(groups):
         top, y = y, y+49
         painted = []
@@ -111,8 +122,10 @@ def matrix(data, findings, theme, font):
     height = y+len(examples)*24
     canvas = Canvas(data, theme, width, height+theme["footer_space"], font)
     headings = ("쓰는 쪽", "파일과 저장소", "읽는 쪽") if lang == "ko" else ("Writers", "Files and stores", "Readers")
+    canvas.rect(Rect(m, t, width-m, t+42), theme["strip"], theme["panel_border"],
+                radius=theme["panel_radius"]-2, layer="panels")
     for x, w, value in zip(xs, (sides, center, sides), headings):
-        canvas.text(x+w/2, t+10, value, size=theme["detail_size"], weight=600,
+        canvas.text(x+w/2, t+21, value, size=theme["detail_size"], weight=600,
                     fill=theme["on_background"], anchor="middle")
     wire_id = 0
     for i, ((panel, rows), group) in enumerate(zip(panels, data["groups"])):

@@ -16,4 +16,5 @@ the original matrix fields.
 
 Use up to twelve file rows and three highlighted file cards. Connections
 point from writers into each file and from the file to its readers. An
-unknown writer or reader has a dashed card and connector.
+unknown writer or reader has a dashed card and connector. The file card
+counts the named writers and readers from the row, leaving gaps out of the counts.

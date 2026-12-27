@@ -26,12 +26,20 @@ class BoardFiguresTest(unittest.TestCase):
                 self.assertEqual(result.returncode, 0, result.stdout)
                 root = self.checked(example("matrix-files"), mode, count=9)
                 labels = [el.text for el in root.iter(SVG+"text")]
-                for text in ("Writers", "Files and stores", "Readers", "Write", "Read", "pages.json"):
+                for text in ("Writers", "Files and stores", "Readers", "Write", "Read",
+                             "pages.json", "2 readers", "0 known writers"):
                     self.assertIn(text, labels)
+                self.assertEqual(root.get("width"), "1200")
                 self.assertEqual(labels.count("2 files"), 2)
                 unknown = next(el for el in root.iter(SVG+"rect")
                                if el.get("data-diagram-id") == "writers:pages.0")
                 self.assertTrue(unknown.get("stroke-dasharray"))
+                actor = next(el for el in root.iter(SVG+"rect")
+                             if el.get("data-diagram-id") == "readers:pages.0")
+                label = next(el for el in root.iter(SVG+"text") if el.text == "Split pages")
+                _, a, _, b = map(float, label.get("data-diagram-box").split())
+                self.assertAlmostEqual((a+b)/2, float(actor.get("y"))+float(actor.get("height"))/2,
+                                       delta=1)
 
     def test_matrix_three_actors_on_each_side_and_content_resize(self):
         data = example("matrix-files")

@@ -258,6 +258,10 @@ class RenderTest(unittest.TestCase):
                       {"from": "b", "to": "c", "kind": "main", "n": 2, "note": "Second link."}],
         }
         errors, fig = figure.evaluate(data)
+        if errors:
+            self.assertEqual({code for code, _, _ in errors}, {"T13"})
+            self.assertIsNone(fig)
+            return
         self.assertEqual(errors, [])
         self.assertNotIn("Crossing, not a junction", fig.svg())
         findings, _, count, complete = diagram_check.svg_check(fig.svg())

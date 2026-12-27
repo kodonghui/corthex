@@ -8,7 +8,7 @@ from .legacy import example_items, gap, schema, semantics
 from .route import Link, Port, Rect, route
 from .spec import (OBJECTS, LayoutError, WidthError, array, boolean, check_key_budget, choice,
                    error, failed, form_fields, identifier, record, string, unique)
-from .theme import WIDTHS
+from .theme import ROLES, WIDTHS
 from .widths import text_width
 
 
@@ -21,6 +21,7 @@ LEGACY_KIND = {
     "llm": ("bot", "pink", "LLM", "언어 모델"),
     "grade": ("check", "blue", "Grading", "채점"),
 }
+ROLE_ICONS = {"person": "user", "ai": "bot", "automatic": "gear", "system": "server"}
 _LEGACY_HEADER = {"summary": string, "tag": string, "badge": string,
                   "icon": choice(*ICONS), "source": string}
 
@@ -67,9 +68,23 @@ def legacy_card(node, lang):
     if node.get("outside"):
         chips.append({"label": "바깥 서비스" if lang == "ko" else "Outside service", "tone": "off"})
     blocks = [{"type": "chips", "items": chips}]
+    icon = ROLE_ICONS.get(node.get("actor_role"), icon)
     return dict(id=node["id"], label=label, sub=node["sub"], icon=icon, tone=tone,
                 key=node.get("key", False), gap=node.get("gap", False),
                 outside=node.get("outside", False), role=node.get("actor_role"), blocks=blocks)
+
+
+def badge_header_width(card, theme, lang):
+    """Reserve one line for a title and its right-aligned role or category."""
+    if card.get("badge"):
+        label = card["badge"]["label"]
+    elif card.get("role"):
+        label = ROLES[card["role"]][int(lang == "ko")]
+    else:
+        return 0
+    icon = theme["badge_size"]+10 if card.get("icon") else 0
+    return (2*theme["card_padding"] + icon + 8 + pill_width(theme, label, 11, 600, reserve=True)
+            + text_width(" ".join(card["label"].split()), theme["name_size"], 600))
 
 
 def canvas_width(data, theme, need, legend=()):
@@ -110,7 +125,7 @@ def _layer_styles(theme, links, lang):
 
 def _layer_layout(data, theme, cards, legend, lang):
     t = theme
-    margin, pad, col_gap, edge_track = t["margin"], 16, 36, 28
+    margin, pad, col_gap, edge_track = t["margin"], 16, 32, 28
     layers = data["layers"]
     members = defaultdict(list)
     for index, node in enumerate(data["nodes"]):
@@ -122,8 +137,8 @@ def _layer_layout(data, theme, cards, legend, lang):
     cols = [0] * max(map(len, members.values()))
     for group in members.values():
         for col, (i, key) in enumerate(group):
-            layout = measure_card(cards[key], t, lang=lang, where="nodes[{}]".format(i))
-            cols[col] = max(cols[col], layout.min_width)
+            layout = measure_card(cards[key], t, lang=lang, min_width=180, where="nodes[{}]".format(i))
+            cols[col] = max(cols[col], layout.min_width, badge_header_width(cards[key], t, lang))
     start = margin + pad + title_width + 24
     reserved = start + col_gap*(len(cols)-1) + pad + margin + edge_track
     width = canvas_width(data, t, reserved + sum(cols), legend)
@@ -141,7 +156,7 @@ def _layer_layout(data, theme, cards, legend, lang):
     for i, layer in enumerate(layers):
         group = members[layer["id"]]
         for col, (index, key) in enumerate(group):
-            layouts[key] = measure_card(cards[key], t, cols[col], lang=lang,
+            layouts[key] = measure_card(cards[key], t, cols[col], lang=lang, min_width=180,
                                         where="nodes[{}]".format(index))
         height = max([42, *(layouts[key].height for _, key in group)])
         bands.append(Rect(margin, y, width-margin, y+height+2*pad))
@@ -166,7 +181,7 @@ def _layer_routes(data, theme, width, bands, heads, boxes, depth, tracks):
         if depth[a] == depth[b]:
             start = end = "bottom"
         mark = str(link["n"]) if "n" in link else ""
-        note = (pill_width(t, mark, 11, 600, reserve=True), 20) if mark else None
+        note = (max(24, text_width(mark, 13, 600)+8), 24) if mark else None
         label = " · ".join(link[key] for key in ("gate", "label") if key in link)
         key = "links[{}]".format(i)
         labels[key] = label
@@ -176,7 +191,7 @@ def _layer_routes(data, theme, width, bands, heads, boxes, depth, tracks):
     result = route(boxes, links, bounds=Rect(m+3, bands[0].top-12, width-m-3, tracks[-1]+20),
                    obstacles=heads, tracks_x=(width-m-18,), tracks_y=tracks,
                    clearance=10, radius=t["wire_radius"], head=t["arrow_length"],
-                   port=t["port_radius"], note_offset=24)
+                   port=t["port_radius"], note_offset=30)
     return result, labels
 
 
@@ -215,14 +230,16 @@ def layers(data, findings, theme, font):
                     where="layers[{}].sub".format(i))
     for node in data["nodes"]:
         key = node["id"]
-        draw_card(canvas, rects[key], dict(cards[key], gap=gap(node)), layouts[key])
+        draw_card(canvas, rects[key], dict(cards[key], gap=gap(node)), layouts[key], center=True)
     for (key, wire), kind, link in zip(routes.items(), kinds, data["links"]):
         canvas.wire(key, wire.points, kind)
         if wire.label:
             canvas.wire_label(key, wire.label, labels[key], kind)
         if wire.start_note:
             x, y = wire.start_note.center
-            canvas.pill(x, y, str(link["n"]), "off", size=11, height=19, weight=600, anchor="middle")
+            fill, ink, _ = theme["pill"]["status" if theme["name"] == "board" else "tag"]
+            canvas.rect(wire.start_note, fill, radius=6)
+            canvas.text(x, y, str(link["n"]), size=13, weight=600, fill=ink, anchor="middle")
     if numbered:
         heading = "층을 오가는 연결" if lang == "ko" else "Boundary crossings"
         y = bottom+23
@@ -429,7 +446,7 @@ def _draw_screen(canvas, screen, rect, title, body):
     draw_blocks(canvas, Rect(left, y, right, y+title.height), title)
     y += title.height+7
     canvas.inner(Rect(left, y, right, y+24), radius=6)
-    canvas.text(left+8, y+12, screen["path"], size=t["detail_size"], fill=t["sub"],
+    canvas.text(left+8, y+12, screen["path"], size=t["detail_size"], fill=t["pill"]["off"][1],
                 limit=right-left-16, where="screen path")
     y += 32
     draw_blocks(canvas, Rect(left, y, right, y+body.height), body)
