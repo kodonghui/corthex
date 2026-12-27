@@ -4,7 +4,7 @@
 
 How CORTHEX is put together, and why. The file formats are defined once, in the entry skill's references, and this page links to them instead of repeating them.
 
-Status: core `corthex` 0.44.0; MEMORY 0.2.6 includes project approval context; its release decisions and known limits are tracked in the MEMORY WBS and QA report; NEXUS is 0.12.1. Memory includes session context, local recording and management controls; model curation and recall remain C2. NEXUS includes its local project hub and a server to deploy yourself. Remaining work is in the [Roadmap](#roadmap).
+Status: core `corthex` 0.45.0; MEMORY 0.2.6 includes project approval context; its release decisions and known limits are tracked in the MEMORY WBS and QA report; NEXUS is 0.12.1. Memory includes session context, local recording and management controls; model curation and recall remain C2. NEXUS includes its local project hub and a server to deploy yourself. Remaining work is in the [Roadmap](#roadmap).
 
 The rebuild v2 publication preview uses the repository’s committed source index and exact Git blobs. Its explicit publisher command uses a project-scoped credential and requires an owner-recorded digest for the first publication. The existing hub push and automatic Actions path retain their Access-based contract.
 
@@ -35,7 +35,7 @@ Out of scope: a custom updater or machine sync, editing the user's global instru
 │   │       │   └── scripts/             term-check.py, a read-only coined-word check; style-check.py, advisory Korean writing checks
 │   │       ├── corthex-diagram/         diagrams in one visual grammar, checked before they go out
 │   │       │   ├── references/          the grammar, choosing a diagram, Mermaid versions by target, concept, form and stepped figures
-│   │       │   ├── assets/              hnsw-search.json, three worked form specs and request-path.json
+│   │       │   ├── assets/              24 worked JSON specs
 │   │       │   └── scripts/             diagram-check.py, a read-only lint for Mermaid flowcharts; concept-figure.py, form-figure.py and stepped-figure.py, which draw and check SVG figures
 │   │       ├── corthex-screen/          wireframe and mockup
 │   │       │   ├── assets/              IBM Carbon's design tokens, unchanged, with their license and source.json; the CORTHEX layer over them
@@ -118,7 +118,7 @@ So the core plugin has no hooks, commands, agents, MCP servers or user settings.
 | `corthex-uxui` | web/app screens, UI motion and approved deck screen implementation and checks: in wireframe, mockup and presentation, or on its own |
 | `corthex-video` | video production, editing, composition and playback checks: at any stage or on its own |
 | `corthex-study` | study documents that teach one learning question in depth, at any stage or on its own |
-| `corthex-diagram` | diagrams that explain a flow, a structure, a comparison or a change, at any stage or on its own |
+| `corthex-diagram` | 24 checked SVG figures from JSON, with a document board and a presentation stage. Mermaid remains for repository source and tool input |
 
 `corthex-nexus` adds one more skill, `corthex-hub` (see [Project hub](#project-hub)).
 
@@ -317,7 +317,7 @@ The Windows/macOS unrun sentence above is historical 0.1 evidence. The 2026-11-0
 
 | Check | Command | Covers |
 | --- | --- | --- |
-| Repository checks | `python -m unittest discover -s tests -v` | manifests and marketplaces, skill format, stage contract, who answers a checkpoint, the worker rules, the verification runbook, the size of what a stage reads and the on-demand formal verification reference, the memory hook and its script, the hub script, its page and its push client, the `corthex-uxui` page and interaction checks (on made-up pages when a Chromium browser is installed), the `corthex-video` production/approval/composition contract and media check (on synthetic clips when FFmpeg is installed), the entry skill's term check, the `corthex-diagram` grammar and its source/rendered-geometry lint, its concept-figure script and the worked HNSW example checked against a run of the HNSW search, the form-figure script with context, route, layers and matrix examples, checks of schema, privacy and geometry, and fixed narration focus frames, the stepped-figure script with fixed positions, visible routes, change checks and SVG sheet output, safe SVG destinations across all three generators, the `corthex-study` rules for secrets, material, publishing, budget, records, standard terms and claim tags, links and translations of the docs, no secrets or private text |
+| Repository checks | `python -m unittest discover -s tests -v` | manifests and marketplaces, skill format, stage contract, who answers a checkpoint, the worker rules, the verification runbook, the size of what a stage reads and the on-demand formal verification reference, the memory hook and its script, the hub script, its page and its push client, the `corthex-uxui` page and interaction checks (on made-up pages when a Chromium browser is installed), the `corthex-video` production/approval/composition contract and media check (on synthetic clips when FFmpeg is installed), the entry skill's term check, the `corthex-diagram` grammar and its source/rendered-geometry lint, its concept-figure script and the worked HNSW example checked against a run of the HNSW search, the form-figure script with 22 checked card, planning, sequence, flow, tree and board examples, schema and privacy checks, and fixed narration focus frames, the stepped-figure script with fixed positions, visible routes, change checks and SVG sheet output, safe SVG destinations across all three generators, the `corthex-study` rules for secrets, material, publishing, budget, records, standard terms and claim tags, links and translations of the docs, no secrets or private text |
 | Claude Code validation | `claude plugin validate --strict .`, then `claude plugin validate --strict plugins/<plugin>` for each plugin | Claude Code's own schema for the marketplace and the plugins |
 
 CI runs the repository and hub checks on Linux, Windows and macOS, and Claude Code validation on Linux, for every pull request that is ready for review and every push to `main`. Each operating system and Python pair runs the repository checks as three jobs that take every third test, because the whole suite had reached the one-hour job limit on Windows with Python 3.8. It installs FFmpeg on Linux and Windows so the media check runs on made-up clips there; on macOS those tests are skipped. The page check's and the interaction check's browser tests run on every system in the Chrome its runner has, and fail there when the browser is missing or does not start. It also runs the memory hook in Claude Code and Codex on Linux and macOS, and on Windows with Git Bash, with PowerShell 7 only and with Windows PowerShell 5.1 only, against a local stand-in for the model API. A draft pull request runs only the Linux jobs, so that each push gets its results sooner. Its last job then reports as `linux-checks` instead of `all-checks`, the check that `main` requires, and marking the draft ready for review runs everything.

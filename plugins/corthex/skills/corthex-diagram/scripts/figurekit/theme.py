@@ -8,6 +8,14 @@ ROLES = {
     "automatic": ("Automatic", "자동", "auto"),
     "system": ("System", "시스템", "auto"),
 }
+ROLE_ICONS = {"person": "user", "ai": "bot", "automatic": "gear", "system": "server"}
+
+PILL_SIZE, PILL_HEIGHT = 12, 22
+SMALL_PILL_SIZE, SMALL_PILL_HEIGHT = 11, 19
+WIRE_PILL_HEIGHT, WIRE_PILL_PADDING = 24, 10
+BADGE_GAP, BADGE_NAME_GAP = 6, 8
+NUMBER_SIDE, NUMBER_TEXT, NUMBER_PADDING, NUMBER_GAP = 24, 13, 5, 8
+
 LINE_LABELS = {
     "pass": ("Pass", "전달"),
     "read": ("Read", "읽기"),
@@ -23,11 +31,11 @@ METRICS = {
     "card_padding": 12, "card_min_width": 210,
     "column_gap": 76, "row_gap": 62, "track_gap": 18, "outer_track": 28,
     "badge_size": 32, "card_header": 54, "row_height": 33,
-    "row_highlight_inset": 6, "pill_radius": 6, "pill_padding": 8, "pill_gap": 5,
+    "row_highlight_inset": 6, "pill_radius": 6, "pill_padding": 8, "pill_gap": 6,
     "name_size": 15, "body_size": 13.5, "detail_size": 12, "source_size": 11.5,
     "icon_stroke": 1.9, "line_label_size": 13, "line_space": 10,
-    "note_size": 12, "note_offset": 15, "note_rise": 11,
-    "legend_size": 12.5, "legend_sample": 26, "legend_spacing": 24,
+    "step_title_size": 13, "note_size": 12, "note_offset": 15, "note_rise": 11,
+    "legend_size": 12.5, "legend_sample": 26, "legend_label_gap": 8, "legend_spacing": 24, "legend_row_gap": 26,
     "white": "#ffffff", "gap_dash": "3 4", "outside_dash": "6 4",
     "lane_dash": "5 4", "bar_gap": 6,
 }

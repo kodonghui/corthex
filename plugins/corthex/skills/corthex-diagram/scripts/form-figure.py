@@ -8,7 +8,7 @@ if __name__ == "__main__":
     # Checking a spec should not create bytecode files in an installed skill.
     sys.dont_write_bytecode = True
 
-from figurekit import LEGACY_FORMS, legacy, renderer
+from figurekit import renderer
 from figurekit.route import RouteError
 from figurekit.spec import (DuplicateFieldError, LayoutError, OutputPathError, SpecReadError,
                             WidthError, checked_output, error, failed, font_style, privacy,
@@ -25,8 +25,6 @@ def evaluate(data, theme="board", font=""):
         return findings, None
     draw = renderer(form)
     if draw is None:
-        if form in LEGACY_FORMS:
-            return legacy.evaluate(data, findings)
         error(findings, "T1", "spec.form", "use a supported form")
         return findings, None
     if failed(findings):

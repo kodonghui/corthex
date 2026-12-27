@@ -88,8 +88,7 @@ class ScriptShapeTest(unittest.TestCase):
     def test_the_drawing_step_selects_a_generator_before_render_checks(self):
         text = read_text(SKILL / "SKILL.md")
         drawing = text.split("### 2. Draw by the grammar", 1)[1].split("### 3. Fit the target", 1)[0]
-        self.assertIn("For a simple diagram, start with Mermaid", drawing)
-        self.assertIn("When the chosen figure calls for fixed-position SVG, always generate it with the matching script", drawing)
+        self.assertIn("For replies, documents, records and presentations, write the content as JSON", drawing)
         self.assertIn("before writing the SVG by hand", drawing)
         cases = json.loads(read_text(Path(__file__).with_name("fixtures") / "diagram-generation-evals.json"))
         for case in cases:
@@ -134,13 +133,13 @@ class GrammarTest(unittest.TestCase):
         self.assertNotIn("G7", [rule for rule, _ in rules("flowchart TB\n" + "\n".join(block))])
 
     def test_the_version_matches(self):
-        self.assertEqual(diagram_check.GRAMMAR_VERSION, "5")
+        self.assertEqual(diagram_check.GRAMMAR_VERSION, "6")
         self.assertIn("Version %s." % diagram_check.GRAMMAR_VERSION, read_text(GRAMMAR))
 
     def test_caption_rules_identify_chosen_examples_and_alternatives(self):
         skill = read_text(SKILL / "SKILL.md")
         caption = skill.split("### 5. Caption", 1)[1].split("## Changing the grammar", 1)[0]
-        for text in (caption, read_text(GRAMMAR).split("## 11. Captions and examples", 1)[1]):
+        for text in (caption, read_text(GRAMMAR).split("## Look at the PNG", 1)[1].split("## Mermaid source", 1)[0]):
             self.assertIn("(예시)", text)
             self.assertIn("(example)", text)
         self.assertIn("Name the other way", caption)
@@ -445,6 +444,14 @@ class RenderedGeometryTest(unittest.TestCase):
                 self.assertIn("R2",self.codes('<path d="'+path+'" fill="none"/>'))
         self.assertIn("R2",self.codes('<polyline points="2,2 10,10 20,10"/>'))
         self.assertIn("R2",self.codes('<line x1="10" y1="10" x2="50" y2="51"/>'))
+
+    def test_plotted_graph_segments_can_be_diagonal_and_cross(self):
+        a = '<line data-diagram-geometry="true" x1="10" y1="10" x2="70" y2="70"/>'
+        b = '<line data-diagram-geometry="true" x1="10" y1="70" x2="70" y2="10"/>'
+        findings, _, count, complete = self.check_svg(a+b)
+        self.assertEqual((findings, count, complete), ([], 2, True))
+        connector = a.replace("<line ", '<line data-diagram-edge="true" ')
+        self.assertIn("R2", self.codes(connector+b))
 
     def test_tangent_quadratic_and_arc_turns_are_checked_as_square_spines(self):
         for path in ("M10 20 H62 Q70 20 70 28 V80", "M10 20 h52 q8 0 8 8 v52",

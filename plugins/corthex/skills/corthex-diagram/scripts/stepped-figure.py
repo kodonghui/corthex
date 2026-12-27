@@ -7,14 +7,13 @@ import sys
 from time import perf_counter
 
 from figurekit.blocks import draw_blocks, measure_blocks, measure_card, validate_blocks
-from figurekit.draw import (Canvas, ROLE_ICONS, StepColumn, _attrs, _fit_width, display_text, footer_bottom, label_space,
-                            narrative_canvas_size, narrative_legend_width, narrative_sheet, pill_width)
+from figurekit.draw import (Canvas, StepColumn, _attrs, _fit_width, display_text, footer_bottom, label_space,
+                            narrative_canvas_size, narrative_sheet, pill_width, wrap_legend)
 from figurekit.icons import ICONS
-from figurekit.legacy import QUIET_ROLES, ROLES  # Keep the original exports for context consumers.
 from figurekit.route import MIN_STEP, Link, Port, Rect, RouteError, corners, route
 from figurekit.spec import (DuplicateFieldError, LayoutError, OutputPathError, checked_output, error as finding,
                             failed, font_style, read_json, write_svg)
-from figurekit.theme import ROLES as ROLE_BADGES, THEMES
+from figurekit.theme import BADGE_NAME_GAP, PILL_HEIGHT, ROLE_ICONS, ROLES, SMALL_PILL_SIZE, THEMES
 from figurekit.widths import text_width
 
 KINDS = {
@@ -387,7 +386,6 @@ class Model:
         self.header = {k: data.get(k, "") for k in ("title", "caption", "summary", "source", "lang")}
         if self.header["title"]:
             self.header["icon"] = data.get("icon", "shapes")
-            theme = dict(theme, stage_title_icon=True)
         size = data.get("size", {})
         self.sw, self.sh, self.cw = (size.get("stage_width", 720), size.get("stage_height", 400),
                                      size.get("column_width", 290))
@@ -435,8 +433,8 @@ class Model:
                              for c in st.get("changes", [])])
             for i, st in enumerate(self.steps)]
         self.legend = self.legend_layout()
-        self.legend_top = max(self.sh, max(c.height for c in self.columns))+16
-        last_legend = max(((b[1]+b[3])/2 for _, b in self.legend), default=0)
+        self.legend_top = max(self.sh, max(c.height for c in self.columns))+28
+        last_legend = (len(self.legend)-1)*t["legend_row_gap"]
         self.height = math.ceil(self.top+self.legend_top+last_legend+footer_bottom(t))
         deadline = min(deadline, perf_counter()+2.4)
         self.routes = [self.plan_routes(i, deadline) for i in range(len(self.steps))]
@@ -485,8 +483,8 @@ class Model:
             sub = text_width(self.sub(nid), t["detail_size"])
             role = node.get("actor_role")
             if role and role != self.shared_role:
-                badge = ROLE_BADGES[role][int(self.ko)]
-                label += pill_width(t, badge, 11, 600, reserve=True)+10
+                badge = ROLES[role][int(self.ko)]
+                label += pill_width(t, badge, SMALL_PILL_SIZE, 600, reserve=True)+BADGE_NAME_GAP
             detail = node.get("detail", "")
             detail_width = text_width(detail, t["detail_size"]+.5, 500)
             values_width = max((text_width(row["label"], t["detail_size"]+.5) +
@@ -495,7 +493,7 @@ class Model:
             chips_width = max((pill_width(t, chip["label"], reserve=True) for chip in node.get("chips", [])
                                if chip_key(chip) not in self.shared_chips), default=0)
             states = dict.fromkeys(tuple(self.status(i, nid)) for i in range(len(self.steps)))
-            status_width = max((sum(pill_width(t, self.status_label(k), reserve=True)+6 for k in state)
+            status_width = max((sum(pill_width(t, self.status_label(k), reserve=True)+t["pill_gap"] for k in state)
                                 for state in states), default=0)
             width = math.ceil(max(t["card_min_width"], 2*pad+max(t["badge_size"]+10+max(label, sub),
                                                                detail_width, status_width, values_width, chips_width)))
@@ -538,9 +536,9 @@ class Model:
             entries.append((metric, math.ceil(label_width+value+46)))
         badges = list(self.shared_chips)
         if self.shared_role:
-            en, ko, tone = ROLE_BADGES[self.shared_role]
+            en, ko, tone = ROLES[self.shared_role]
             badges.insert(0, (ko if self.ko else en, tone))
-        entries += [(item, pill_width(t, item[0], 12, 600, reserve=True)) for item in dict.fromkeys(badges)]
+        entries += [(item, pill_width(t, item[0], weight=600, reserve=True)) for item in dict.fromkeys(badges)]
         header = layout_rows(entries, self.sw, PANEL_INSET, 36, pad=min(left.values()), end_pad=PANEL_INSET)
         chips = [(item, box) for item, box in header if isinstance(item, dict)]
         shared_badges = [(item, box) for item, box in header if isinstance(item, tuple)]
@@ -589,9 +587,7 @@ class Model:
         labels = [(k, self.words[k]) for k in (*KINDS, *LINES, "inactive", "dashed",
                                                "new", "gone", "changed", "key", "down", "dim", "zone")
                   if k in kinds | lines | marks]
-        width = narrative_legend_width(self.header, self.theme, self.width)
-        return layout_rows([(entry, 36+text_width(entry[1], self.theme["legend_size"], 500)) for entry in labels],
-                           width, 0, 24, pad=0)
+        return wrap_legend(self.header, self.theme, self.width, labels)
 
     def card_bounds(self, i, nid):
         halo = self.theme["key_radius"] if nid in self.states[i]["accent"] else 0
@@ -613,8 +609,9 @@ class Model:
         for nid, tag in self.steps[i].get("tags", {}).items():
             box = self.box[nid]
             cx, _ = mid(box)
-            w = math.ceil(text_width(tag, 12, 500)+2*self.theme["pill_padding"])
-            result[nid] = (cx-w/2, box[3]+6, cx+w/2, box[3]+26)
+            w = pill_width(self.theme, tag, reserve=True)
+            top = box[3]+self.theme["pill_gap"]
+            result[nid] = (cx-w/2, top, cx+w/2, top+PILL_HEIGHT)
         return result
 
     def moves(self, i):
@@ -747,9 +744,6 @@ def lint_model(model, out):
     for i, (_, chip) in enumerate(model.chips):
         if not inside(chip, model.sw, model.sh):
             finding(out, "S17", "metrics[{}]".format(i), "chip leaves the stage; shorten text or enlarge stage", "warn")
-    for _, box in model.legend:
-        if not inside(box, model.width-2*model.left+16, model.height):
-            finding(out, "S17", "legend", "legend entry leaves the stage; shorten text or enlarge stage", "warn")
     for i, (_, box) in enumerate(boxes):
         if not inside(box, model.sw, model.sh):
             finding(out, "S4", "nodes[{}]".format(i), "box outside stage; increase the stage size", "warn")
@@ -910,35 +904,28 @@ def draw_node(canvas, m, i, nid):
     canvas.add("</g>")
     if nid in m.tags[i]:
         tag = m.offset_rect(m.tags[i][nid])
-        canvas.pill(*tag.center, step["tags"][nid], "file", height=20, anchor="middle", layer="labels")
+        canvas.pill(*tag.center, step["tags"][nid], "file", anchor="middle", layer="labels")
 
 
-def draw_legend(canvas, m):
-    t = m.theme
-    canvas.add('<g data-legend="series">', "labels")
-    for (kind, label), (x, y, _, b) in m.legend:
-        x += m.left
-        cy = m.top + m.legend_top + (y+b)/2
-        sample = Rect(x, cy-7, x+22, cy+7)
-        if kind in KINDS:
-            icon, tone = KINDS[kind]
-            canvas.badge(icon, x, cy-11, tone, size=22, layer="labels")
-        elif kind in (*LINES, "inactive", "dashed"):
-            color, width, dash = t["wire"][kind]
-            canvas.add("<line" + _attrs(x1=x, y1=cy, x2=x+22, y2=cy, stroke=color, stroke_width=width,
-                                        stroke_dasharray=dash or None, data_diagram_decoration="true") + "/>", "labels")
-        elif kind in STATUS and STATUS[kind][0]:
-            canvas.pill(x+11, cy, STATUS[kind][0], STATUS[kind][1], size=12, height=18, pad=7,
-                        anchor="middle", layer="labels")
-        else:
-            if kind == "key" and t["key_radius"]:
-                canvas.rect(sample.expand(2), t["key_border"], radius=6, layer="labels")
-            canvas.rect(sample, t["inner"] if kind == "dim" else t["card"],
-                        t["pill"]["key"][1] if kind == "key" else t["card_border"],
-                        radius=4, dash=t["lane_dash"] if kind == "zone" else None, layer="labels")
-        canvas.text(x+29, cy, label, size=t["legend_size"], weight=500, fill=t["on_background"], layer="labels")
-    canvas.add("</g>", "labels")
-    canvas.footer(canvas.height-footer_bottom(t))
+def legend_sample(canvas, x, y, kind):
+    t = canvas.theme
+    right = x+t["legend_sample"]
+    sample = Rect(x, y-7, right, y+7)
+    if kind in KINDS:
+        icon, tone = KINDS[kind]
+        canvas.badge(icon, x, y-11, tone, size=22, layer="labels")
+    elif kind in (*LINES, "inactive", "dashed"):
+        return canvas.legend_wire(x, y, kind)
+    elif kind in STATUS and STATUS[kind][0]:
+        canvas.pill((x+right)/2, y, STATUS[kind][0], STATUS[kind][1],
+                    anchor="middle", layer="labels")
+    else:
+        if kind == "key" and t["key_radius"]:
+            canvas.rect(sample.expand(2), t["key_border"], radius=t["pill_radius"], layer="labels")
+        canvas.rect(sample, t["inner"] if kind == "dim" else t["card"],
+                    t["pill"]["key"][1] if kind == "key" else t["card_border"],
+                    radius=4, dash=t["lane_dash"] if kind == "zone" else None, layer="labels")
+    return right+t["legend_label_gap"]
 
 
 def frame(m, i, font="", *, wire_prefix=""):
@@ -986,9 +973,9 @@ def frame(m, i, font="", *, wire_prefix=""):
                     anchor="end", limit=box.right-label.right-28, where="metrics[{}] value".format(j))
     for (label, tone), bounds in m.shared_badges:
         box = m.offset_rect(bounds)
-        canvas.pill(box.left, box.center[1], label, tone, size=12, weight=600)
+        canvas.pill(box.left, box.center[1], label, tone, weight=600)
     m.columns[i].draw(canvas, m.width-m.left-m.column_width, m.top, m.words["steps"])
-    draw_legend(canvas, m)
+    canvas.footer(m.top+m.legend_top, rows=m.legend, sample=legend_sample, legend_id="series")
     return canvas
 
 

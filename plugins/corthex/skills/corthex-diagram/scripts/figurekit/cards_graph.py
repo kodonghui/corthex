@@ -187,7 +187,7 @@ def _draw_panels(canvas, panels, areas):
                            fill=t["on_background"], layer="panels")
         x = text.right+8
         for item in panel.get("chips", ()):
-            x += canvas.pill(x, cy, item["label"], item.get("tone", "info"), layer="panels")+6
+            x += canvas.pill(x, cy, item["label"], item.get("tone", "info"), layer="panels")+t["pill_gap"]
 
 
 def _link(item, theme, layouts=None, label_measure=label_space, *, movable_parts=False):

@@ -1,4 +1,5 @@
 """Content, deterministic rendering and geometry for the themed flow forms."""
+import json
 from pathlib import Path
 import re
 import tempfile
@@ -37,8 +38,8 @@ class FlowTest(unittest.TestCase):
         return validate_svg(self, canvas.svg(), count)
 
     def assert_example(self, name, count):
-        data = example(name)
         asset = SKILL / "assets" / (name + ".json")
+        data = json.loads(asset.read_text(encoding="utf-8"))
         with tempfile.TemporaryDirectory() as temporary:
             for theme in THEMES:
                 with self.subTest(theme=theme):

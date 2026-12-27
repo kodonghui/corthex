@@ -11,7 +11,7 @@ from .flow_layout import (Edge, accent_cards, align_level_links, channel_ports, 
                           object_record, primary_path, role_icon, snap_row_targets, validate_graph, word)
 from .route import Cell, Rect
 from .spec import LayoutError, array, boolean, choice, error, failed, identifier, string, unique
-from .theme import ROLES
+from .theme import BADGE_GAP, BADGE_NAME_GAP, SMALL_PILL_HEIGHT, SMALL_PILL_SIZE, ROLES
 from .widths import text_width
 
 
@@ -91,13 +91,13 @@ def _view(data, theme, node, i, selected, width=None):
         title = text_width(_label(data, node) if not process else node["label"], theme["name_size"], 600)
         role = node.get("role")
         if role:
-            title += pill_width(theme, word(data, *ROLES[role][:2]), 11, 600, reserve=True)+8
+            title += pill_width(theme, word(data, *ROLES[role][:2]), SMALL_PILL_SIZE, 600, reserve=True)+BADGE_NAME_GAP
         detail = node.get("sub", "")
         if process:
             detail = boundary_text(detail, node.get("gap"), node.get("outside"), data.get("lang"))
         sub = text_width(detail, theme["detail_size"])
         address = text_width(node.get("address", ""), theme["detail_size"])
-        device_space = sum(pill_width(theme, word(data, *DEVICES[device]), 11, 600, reserve=True)+6
+        device_space = sum(pill_width(theme, word(data, *DEVICES[device]), SMALL_PILL_SIZE, 600, reserve=True)+BADGE_GAP
                            for device in node.get("devices", ()))
         body = measure_blocks(blocks, theme, where=where + ".content").min_width
         buttons_min = max((text_width(button["label"], 13, 600)+24 for button in buttons), default=0)
@@ -140,12 +140,12 @@ def _paint(canvas, view, box, key):
         badges = frame.right-9
         for device in reversed(node.get("devices", ())):
             badges -= canvas.pill(badges, chrome_y, word(canvas.data, *DEVICES[device]), "info",
-                                   size=11, height=18, weight=600, anchor="end")+6
-        canvas.text(frame.left+31, chrome_y, node.get("sub", ""), size=11.5, fill=t["sub"],
+                                   size=SMALL_PILL_SIZE, height=SMALL_PILL_HEIGHT, weight=600, anchor="end")+BADGE_GAP
+        canvas.text(frame.left+31, chrome_y, node.get("sub", ""), size=t["source_size"], fill=t["sub"],
                     limit=badges-frame.left-31, where=view.where + ".sub")
         canvas.hairline(frame.left, frame.top+26, frame.right)
         name_y = frame.top+WINDOW_NAME_Y
-        role_space = canvas.role(frame.right-11, name_y, node["role"])+8 if node.get("role") else 0
+        role_space = canvas.role(frame.right-11, name_y, node["role"])+BADGE_NAME_GAP if node.get("role") else 0
         canvas.text(frame.left+11, name_y, _label(canvas.data, node), size=t["name_size"],
                     weight=600, limit=frame.width-22-role_space, where=view.where + ".label")
         if node.get("address"):

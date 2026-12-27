@@ -1,42 +1,43 @@
 {
   "form": "matrix",
-  "title": "Files written and read",
-  "caption": "Invented example: indexing writes the two indexes, while the source does not show who writes the page export.",
+  "lang": "ko",
+  "title": "검색 파일 읽기·쓰기 (예시)",
+  "caption": "색인 단계에서 두 색인을 씁니다. 페이지 내보내기 파일을 쓰는 쪽은 원문에서 확인할 수 없습니다.",
   "asof": "2026-12-06",
   "counts": [
     {
-      "label": "Pages and chunks",
+      "label": "페이지와 청크",
       "n": 2
     },
     {
-      "label": "Indexes",
+      "label": "색인",
       "n": 2
     }
   ],
   "groups": [
     {
-      "title": "Pages and chunks",
+      "title": "페이지와 청크",
       "rows": [
         {
           "writers": [
             {
-              "label": "Writer unknown",
+              "label": "쓰는 쪽 확인 불가",
               "gap": true
             }
           ],
           "item": {
             "id": "pages",
-            "label": "11 Notion pages",
+            "label": "Notion 페이지 11개",
             "sub": "pages.json",
             "kind": "doc"
           },
           "readers": [
             {
-              "label": "Split pages",
+              "label": "페이지 분할",
               "actor_role": "automatic"
             },
             {
-              "label": "Build graph",
+              "label": "그래프 구성",
               "actor_role": "automatic"
             }
           ]
@@ -44,19 +45,19 @@
         {
           "writers": [
             {
-              "label": "Split pages",
+              "label": "페이지 분할",
               "actor_role": "automatic"
             }
           ],
           "item": {
             "id": "chunks",
-            "label": "359 chunks",
+            "label": "청크 359개",
             "sub": "chunks.json",
             "kind": "doc"
           },
           "readers": [
             {
-              "label": "Embed",
+              "label": "임베딩",
               "actor_role": "ai"
             }
           ]
@@ -64,25 +65,25 @@
       ]
     },
     {
-      "title": "Indexes",
+      "title": "색인",
       "rows": [
         {
           "writers": [
             {
-              "label": "Embed",
+              "label": "임베딩",
               "actor_role": "ai"
             }
           ],
           "item": {
             "id": "vectors",
-            "label": "Vector index",
+            "label": "벡터 색인",
             "sub": "vectors.idx",
             "kind": "store",
             "key": true
           },
           "readers": [
             {
-              "label": "Cosine similarity",
+              "label": "코사인 유사도",
               "actor_role": "automatic"
             }
           ]
@@ -90,19 +91,19 @@
         {
           "writers": [
             {
-              "label": "Build graph",
+              "label": "그래프 구성",
               "actor_role": "automatic"
             }
           ],
           "item": {
             "id": "graph",
-            "label": "Page graph",
+            "label": "페이지 그래프",
             "sub": "pages.idx",
             "kind": "store"
           },
           "readers": [
             {
-              "label": "Expand graph",
+              "label": "그래프 확장",
               "actor_role": "automatic"
             }
           ]

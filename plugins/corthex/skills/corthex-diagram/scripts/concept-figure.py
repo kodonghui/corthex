@@ -13,10 +13,10 @@ import re
 import sys
 
 from figurekit.draw import (Canvas, StepColumn, _attrs, _fit_width, _n, footer_bottom, narrative_canvas_size,
-                            narrative_legend_width, narrative_sheet)
+                            narrative_sheet, wrap_legend)
 from figurekit.route import Rect
 from figurekit.spec import LayoutError, OutputPathError, checked_output, font_style, read_json, write_svg
-from figurekit.theme import THEMES
+from figurekit.theme import SMALL_PILL_HEIGHT, SMALL_PILL_SIZE, THEMES
 from figurekit.widths import text_width
 
 STATES = ("current", "candidates", "visited", "dropped", "result")
@@ -408,14 +408,11 @@ class Placer:
         self.canvas, self.bounds = canvas, bounds
         self.boxes, self.lines = [], []
 
-    height = 19
-
-    def label(self, value, candidates, tone="file", *, fit=None, kind=None, pad=None):
+    def label(self, value, candidates, tone="file", *, fit=None, kind=None):
         if not value:
             return
-        t = self.canvas.theme
-        size, height = t["detail_size"], self.height
-        width = self.canvas.pill_width(value, size=size, pad=pad)
+        height = SMALL_PILL_HEIGHT
+        width = self.canvas.pill_width(value, size=SMALL_PILL_SIZE)
         _fit_width(width, self.bounds.width, "plot label")
         boxes, adjusted = [], []
         for x, y, anchor in candidates:
@@ -441,7 +438,7 @@ class Placer:
         self.boxes.append(box.expand(2))
         if kind:
             self.canvas.add("<g"+_attrs(data_plot_label=kind)+">", "labels")
-        self.canvas.pill(box.left, box.center[1], value, tone, size=size, height=height, pad=pad, layer="labels")
+        self.canvas.pill(box.left, box.center[1], value, tone, size=SMALL_PILL_SIZE, height=height, layer="labels")
         if kind:
             self.canvas.add("</g>", "labels")
 
@@ -542,10 +539,9 @@ def plot(canvas, spec, lay, active, frame, bounds):
         # A short segment has fewer free positions. Reserve its label first.
         for a, b, nid in sorted(distances, key=lambda item: math.dist(*item[:2])):
             value = "{:.2f}".format(s.dist(nid))
-            pad = 4
-            width = canvas.pill_width(value, size=t["detail_size"], pad=pad)
-            placer.label(value, distance_locations(a, b, width, placer.height), "bad",
-                         fit=lambda box: lay.inset_label(level, box), kind="distance", pad=pad)
+            width = canvas.pill_width(value, size=SMALL_PILL_SIZE)
+            placer.label(value, distance_locations(a, b, width, SMALL_PILL_HEIGHT), "bad",
+                         fit=lambda box: lay.inset_label(level, box), kind="distance")
 
     for i, (x, y) in enumerate(questions):
         if (active is None and i == 0) or (active is not None and on[i]):
@@ -580,7 +576,7 @@ def plot(canvas, spec, lay, active, frame, bounds):
         placer.label(word, around(points[i][nid], radii[i]), "file" if on[i] else "off")
 
 
-def legend_rows(s, t, width, frame, lay):
+def legend_items(s, frame, lay):
     used = set(frame_states(frame).values())
     used.update(kind for key, kind in (("path", "path"), ("descend", "descend"), ("distances", "distance"))
                 if frame.get(key))
@@ -589,37 +585,17 @@ def legend_rows(s, t, width, frame, lay):
         used.add("query")
     if lay.stack and any(s.top(n) < len(s.layers)-1 for n in s.nodes):
         used.add("copy")
-    rows, x = [[]], 0
-    for kind in LEGEND:
-        if kind not in used:
-            continue
-        value = s.words[kind]
-        w = 32 + text_width(value, t["legend_size"], 500) + t["legend_spacing"]
-        _fit_width(w, width, "legend label")
-        if x+w > width:
-            rows.append([])
-            x = 0
-        rows[-1].append((x, kind, value))
-        x += w
-    return rows if rows[0] else []
+    return [(kind, s.words[kind]) for kind in LEGEND if kind in used]
 
 
-def draw_legend(canvas, s, rows, y, note):
+def legend_sample(canvas, x, y, kind):
     t = canvas.theme
-    if note:
-        canvas.text(t["margin"], y-22, s.words["made_up"], size=t["source_size"],
-                    fill=t["on_background"], limit=canvas.width-2*t["margin"], where="distance note", layer="labels")
-    for row in rows:
-        for offset, kind, value in row:
-            x = t["margin"]+offset
-            if kind in STATE_TONE:
-                marker(canvas, x+11, y, 8, kind, layer="labels")
-            else:
-                plot_line(canvas, (x, y), (x+24, y), kind, sample=True)
-            canvas.text(x+32, y, value, size=t["legend_size"], weight=500, fill=t["on_background"], layer="labels")
-        y += 26
-    if canvas.data.get("source"):
-        canvas.footer(canvas.height-footer_bottom(t))
+    right = x+t["legend_sample"]
+    if kind in STATE_TONE:
+        marker(canvas, (x+right)/2, y, 8, kind, layer="labels")
+    else:
+        plot_line(canvas, (x, y), (right, y), kind, sample=True)
+    return right+t["legend_label_gap"]
 
 
 def render(s, frame_no=None, theme="board", font=""):
@@ -646,10 +622,10 @@ def render(s, frame_no=None, theme="board", font=""):
         column_data = StepColumn(t, column, titles, frame_no-1, notes=s.frame_notes(frame),
                                  heading=s.words["list"] if listed else "", rows=listed)
     bottom = max(lay.planes_bottom+25, top+(column_data.height if column_data else 0))
-    rows = legend_rows(s, t, narrative_legend_width(data, t, width), frame, lay)
+    rows = wrap_legend(data, t, width, legend_items(s, frame, lay))
     note = bool(frame.get("list") or frame.get("distances"))
     legend_y = bottom+26+22*note
-    height = legend_y+26*max(0, len(rows)-1)+footer_bottom(t)
+    height = legend_y+t["legend_row_gap"]*(len(rows)-1)+footer_bottom(t)
     canvas = Canvas(data, t, width, height, font)
     if frame_no:
         canvas.title = " · ".join(part for part in (data["title"], titles[frame_no-1]) if part)
@@ -657,7 +633,10 @@ def render(s, frame_no=None, theme="board", font=""):
     plot(canvas, s, lay, active, frame, Rect(margin, top, margin+plot_width, bottom))
     if column_data:
         column_data.draw(canvas, width-margin-column, top, s.words["steps"])
-    draw_legend(canvas, s, rows, legend_y, note)
+    if note:
+        canvas.text(t["margin"], legend_y-22, s.words["made_up"], size=t["source_size"],
+                    fill=t["on_background"], limit=width-2*t["margin"], where="distance note", layer="labels")
+    canvas.footer(legend_y, rows=rows, sample=legend_sample)
     return canvas
 
 

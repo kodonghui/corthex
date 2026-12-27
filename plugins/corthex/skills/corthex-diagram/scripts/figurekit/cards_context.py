@@ -6,7 +6,7 @@ from .blocks import draw_blocks, draw_card, measure_blocks, measure_card
 from .cards_graph import card_text_theme
 from .draw import Canvas, footer_bottom, footer_width, header_width, label_space
 from .icons import ICONS
-from .legacy import EXAMPLE_FIELDS, MARKS, context_semantics, example_items, gap as evidence_gap
+from .form_spec import EXAMPLE_FIELDS, MARKS, context_semantics, example_items, gap as evidence_gap
 from .route import Link, Port, Rect, route
 from .spec import (COMMON_OPTIONAL, OBJECTS, WidthError, array, boolean, choice, error, failed,
                    identifier, integer, record, string)

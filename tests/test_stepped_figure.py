@@ -577,6 +577,7 @@ class SvgTest(unittest.TestCase):
                 labels = {el.text for el in legend.iter(SVG+"text")}
                 keys = ("pass", "write", "read", "inactive", "new", "changed", "key", "down", "dim")
                 self.assertEqual(labels, {model.words[k] for k in keys} | {"+", "~", "×"})
+                self.assertTrue({"미사용", "추가"} <= labels)
                 source = next(el for el in root.iter(SVG+"text") if el.text == model.header["source"])
                 inset = model.theme["board_inset"] if theme == "board" else 0
                 self.assertAlmostEqual(model.height-inset-text_box(source).bottom, 24, places=3)
@@ -988,7 +989,7 @@ class SourceTest(unittest.TestCase):
         for i in range(1, 21):
             self.assertIn("| S{} |".format(i), guide)
         self.assertIn("references/stepped.md", skill)
-        self.assertIn("python3 '<absolute skill directory>/scripts/stepped-figure.py' --check -- '<spec.json>'", skill)
+        self.assertIn("python3 '<absolute skill directory>/scripts/stepped-figure.py' --check -- '<spec.json>'", guide)
         self.assertIn("../assets/request-path.json", guide)
         for text in (guide, skill):
             self.assertIn("argument array", text)

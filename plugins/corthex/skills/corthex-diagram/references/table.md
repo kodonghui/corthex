@@ -1,12 +1,32 @@
 # Schedules and planning tables
 
-Use [form-figure.py](../scripts/form-figure.py) with `--check`, then render with `-o`. The default `--theme board` fits documents and `--theme stage` fits slides. Run [diagram-check.py](../scripts/diagram-check.py) with `--require-check` on the SVG and inspect the rendered picture. The [common form fields](forms.md) include `title`, `summary`, and `caption`. Add a `source` for the data and set `lang` to `ko` for Korean labels. Each identifier is made of ASCII letters, digits, underscores or hyphens.
+Use [form-figure.py](../scripts/form-figure.py) with `--check`, then render with `-o`. The default `--theme board` fits documents and `--theme stage` fits slides. Run [diagram-check.py](../scripts/diagram-check.py) with `--require-check` on the SVG and inspect the rendered picture. The [common form fields](cards.md#common-json-fields) include `title`, `summary`, and `caption`. Add a `source` for the data and set `lang` to `ko` for Korean labels. Each identifier is made of ASCII letters, digits, underscores or hyphens.
 
 The default title icons are `calendar` for Gantt, `branch` for swimlanes, `table` for WBS, and `flag` for journeys. Participant and lane heads without an explicit icon use the role icon. A numbered step without an explicit icon uses the number badge in that position.
 
 Use `key: true` for a highlighted item or `path: "key"` for items on one connected path. An illustration has room for at most three independent highlights. Every connector is orthogonal. If a link has no clear route, rearrange the logical rows or columns, or divide the illustration.
 
 ## Gantt
+
+**Minimal JSON**
+
+```json
+{
+  "form": "gantt",
+  "lang": "ko",
+  "title": "릴리스 점검 (예시)",
+  "summary": "하루 일정의 테스트 구간",
+  "caption": "테스트는 오전에 시작해 정오에 끝납니다.",
+  "axis": {"start": "09:00:00", "end": "18:00:00"},
+  "rows": [
+    {
+      "id": "test",
+      "label": "테스트",
+      "bars": [{"id": "run", "start": "10:00:00", "end": "12:00:00", "label": "전체 시험"}]
+    }
+  ]
+}
+```
 
 Use `"form": "gantt"` to show who does what and how a duration compares to the whole schedule. See [the PR 302 example](../assets/gantt-release.json).
 
@@ -25,6 +45,40 @@ Choose one time form for the whole axis and its entries. Use a date (`2026-12-23
 
 ## Swimlane
 
+**Minimal JSON**
+
+```json
+{
+  "form": "swimlane",
+  "lang": "ko",
+  "title": "검토 의뢰",
+  "summary": "작성자가 검토자에게 초안을 전달",
+  "caption": "작성한 초안을 검토자가 확인합니다.",
+  "lanes": [
+    {"id": "author", "label": "작성자", "role": "person"},
+    {"id": "reviewer", "label": "검토자", "role": "person"}
+  ],
+  "stages": [{"id": "prepare", "label": "작성"}, {"id": "review", "label": "검토"}],
+  "steps": [
+    {
+      "id": "draft",
+      "label": "초안 작성",
+      "lane": "author",
+      "stage": "prepare",
+      "sub": "문서 초안"
+    },
+    {
+      "id": "check",
+      "label": "내용 확인",
+      "lane": "reviewer",
+      "stage": "review",
+      "sub": "검토 결과"
+    }
+  ],
+  "links": [{"id": "handoff", "from": "draft", "to": "check"}]
+}
+```
+
 Use `"form": "swimlane"` for handoffs between owners. See [the merge procedure](../assets/swimlane-merge.json).
 
 | Field | Content |
@@ -40,6 +94,41 @@ Card columns share their width across the lanes. Every lane starts with a 16 px 
 
 ## WBS
 
+**Minimal JSON**
+
+```json
+{
+  "form": "wbs",
+  "lang": "ko",
+  "title": "문서 이관 작업 (예시)",
+  "summary": "이관 준비 작업과 진행 상태",
+  "caption": "내보내기가 끝나면 검증을 시작합니다.",
+  "groups": [
+    {
+      "id": "migration",
+      "label": "이관 준비",
+      "tasks": [
+        {
+          "id": "export",
+          "label": "문서 내보내기",
+          "role": "automatic",
+          "size": "1일",
+          "status": "done"
+        },
+        {
+          "id": "verify",
+          "label": "내용 검증",
+          "role": "person",
+          "size": "1일",
+          "status": "todo",
+          "depends": ["export"]
+        }
+      ]
+    }
+  ]
+}
+```
+
 Use `"form": "wbs"` for work packages, status and predecessors. See [selected work from memory C2](../assets/wbs-memory.json).
 
 | Field | Content |
@@ -53,6 +142,27 @@ Use `"form": "wbs"` for work packages, status and predecessors. See [selected wo
 The group header shows done tasks over total tasks. The progress bar uses the same fraction. The renderer shares width between the work name and predecessors to minimize wrapping across rows. The last panel in each column distributes extra height across its rows to align the bottom edges. With `lang: "ko"`, `done (#N)`, `in progress`, and `todo` render as `완료 (#N)`, `진행 중`, and `예정`.
 
 ## Journey
+
+**Minimal JSON**
+
+```json
+{
+  "form": "journey",
+  "lang": "ko",
+  "title": "문서 열람",
+  "summary": "목록에서 문서를 찾아 열기",
+  "caption": "이용자가 목록에서 문서를 찾아 본문을 엽니다.",
+  "stages": [{"id": "find", "label": "찾기"}, {"id": "read", "label": "읽기"}],
+  "rows": [
+    {
+      "id": "action",
+      "label": "사용자 행동",
+      "kind": "action",
+      "cells": [{"stage": "find", "label": "목록에서 선택"}, {"stage": "read", "label": "본문 열기"}]
+    }
+  ]
+}
+```
 
 Use `"form": "journey"` for a person's actions, questions, touchpoints and obstacles over ordered stages. See [the memory onboarding journey](../assets/journey-memory.json).
 

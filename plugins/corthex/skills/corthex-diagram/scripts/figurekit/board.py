@@ -4,11 +4,12 @@ import math
 from .blocks import draw_blocks, draw_card, measure_blocks, measure_card, validate_blocks
 from .draw import Canvas, label_space, pill_width
 from .icons import ICONS
-from .legacy import gap
+from .form_spec import gap
 from .route import Rect
 from .spec import OBJECTS, array, choice, error, failed, form_fields, identifier, record, string, unique
-from .theme import COMPARISON_COLORS, EVENT_STORMING_PILLS, ROLES, WIDTHS
-from .tree import ROLE_ICONS, badge_header_width, canvas_width, legacy_card, legacy_header
+from .theme import (BADGE_NAME_GAP, COMPARISON_COLORS, EVENT_STORMING_PILLS, ROLE_ICONS, ROLES,
+                    SMALL_PILL_HEIGHT, SMALL_PILL_SIZE, WIDTHS)
+from .tree import badge_header_width, canvas_width, legacy_card, legacy_header
 from .widths import text_width
 
 
@@ -109,7 +110,7 @@ def matrix(data, findings, theme, font):
     if any(gap(row["item"]) or any(isinstance(actor, dict) and actor.get("gap")
                                   for side in ("writers", "readers") for actor in row[side])
            for group in data["groups"] for row in group["rows"]):
-        legend.append(("grade", "근거 부족" if lang == "ko" else "Missing evidence"))
+        legend.append(("grade", "근거 없음" if lang == "ko" else "Missing evidence"))
     groups = [[_file_row(row, lang) for row in group["rows"]] for group in data["groups"]]
     sizes = _matrix_width(data, groups, theme, legend, lang)
     width, sides, center, xs = sizes
@@ -141,7 +142,7 @@ def matrix(data, findings, theme, font):
         limit = panel.width-48-canvas.pill_width(count, reserve=True)
         caption = canvas.text(left, cy, group["title"], size=theme["name_size"], weight=600,
                               fill=theme["on_background"], limit=limit, where="groups[{}].title".format(i))
-        canvas.pill(caption.right+12, cy, count, "off")
+        canvas.pill(caption.right+BADGE_NAME_GAP, cy, count, "off")
         for j, ((item, layout, file, actors), row) in enumerate(zip(rows, group["rows"])):
             envelope, _ = draw_card(canvas, file, dict(item, gap=gap(row["item"])), layout)
             for card, measure, box, kind in actors:
@@ -275,7 +276,7 @@ def before_after(data, findings, theme, font):
         title = [{"type": "heading", "label": row["label"]}]
         title_min = measure_blocks(title, title_theme, where=where+".label").min_width
         mark = labels.get(changes[i])
-        badge = pill_width(t, mark, 11, 600, reserve=True)+10 if mark else 0
+        badge = pill_width(t, mark, SMALL_PILL_SIZE, 600, reserve=True)+BADGE_NAME_GAP if mark else 0
         titles.append(title)
         badge_space.append(badge)
         content_min = max(content_min, icon_space+title_min+badge,
@@ -321,7 +322,7 @@ def before_after(data, findings, theme, font):
             tone = change if change and side == "after" else "gray"
             canvas.badge(row.get("icon", "file"), start, cy-t["badge_size"]/2, tone)
             if change and side == "after":
-                canvas.pill(stop, cy, labels[change], change, size=11, height=19, anchor="end", weight=600)
+                canvas.pill(stop, cy, labels[change], change, size=SMALL_PILL_SIZE, height=SMALL_PILL_HEIGHT, anchor="end", weight=600)
             title_left = start+icon_space
             title_top = cy-title.height/2
             draw_blocks(canvas, Rect(title_left, title_top, title_left+title.width, title_top+title.height), title)

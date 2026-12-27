@@ -9,7 +9,7 @@ from .draw import label_space
 from .flow_layout import (Edge, accent_cards, align_level_links, channel_ports, draw_flow, flow_header, grid_for,
                           io_blocks, limit_width, make_link, measured_cards, object_record, word)
 from .icons import ICONS
-from .legacy import COMMON, EVIDENCE_FIELDS, MARKS, example_items, gap as evidence_gap, semantics
+from .form_spec import COMMON, EVIDENCE_FIELDS, MARKS, example_items, gap as evidence_gap, semantics
 from .route import Grid, Rect, RouteError
 from .spec import LayoutError, array, boolean, choice, error, failed, form_fields, identifier, record, string
 from .theme import WIDTHS
@@ -81,7 +81,7 @@ def _station(data, item, n):
     if item.get("key"):
         badges.append({"label": word(data, "Key step", "핵심 단계"), "tone": "key"})
     if evidence_gap(item):
-        badges.append({"label": word(data, "Missing evidence", "확인 필요"), "tone": "off"})
+        badges.append({"label": word(data, "Missing evidence", "근거 없음"), "tone": "off"})
     if item.get("outside"):
         badges.append({"label": word(data, "Outside service", "외부 서비스"), "tone": "off"})
     blocks = []
@@ -186,7 +186,14 @@ def _render(data, theme, font, cards, positions, edges, legend, gap, deadline, *
                 label = replace(label, vertical_side=-1 if b[0] < a[0] else 1)
         links.append(make_link(edge, sides, theme, label=label))
     grid = grid_for(data, theme, cells, links, legend, column_gap=gap, row_gap=80,
-                    equal_height=folded, spread=0)
+                    equal_height=folded, spread=48 if folded else 0)
+    if folded:
+        # Give short station names the same columns as longer names and remeasure the card contents.
+        width = max(box.width for box in grid.boxes.values())
+        layouts, cells = measured_cards(data, theme, list(cards.values()), positions, "stations",
+                                       minimum=184, width=width)
+        grid = grid_for(data, theme, cells, links, legend, column_gap=gap, row_gap=80,
+                        equal_height=True, spread=0)
     boxes = {id: Rect(box.left, box.top, box.right, box.top+layouts[id].height)
              if cards[id]["blocks"] and box.height-layouts[id].height > 32 else box
              for id, box in grid.boxes.items()}

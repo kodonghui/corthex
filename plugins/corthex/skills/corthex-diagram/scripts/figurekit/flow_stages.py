@@ -6,6 +6,7 @@ from .flow_layout import (CARD_FIELDS, Edge, accent_cards, align_level_links, ch
 from .icons import ICONS
 from .route import Grid, Rect
 from .spec import LayoutError, array, boolean, choice, error, failed, form_fields, identifier, integer, record, string, unique
+from .theme import BADGE_NAME_GAP, SMALL_PILL_HEIGHT, SMALL_PILL_SIZE
 from .widths import text_width
 
 
@@ -99,8 +100,8 @@ def _panels(data, theme, grid, groups):
         panels.append(panel)
         en, ko, tone = CADENCE[group["cadence"]]
         badge = word(data, en, ko)
-        width = text_width(group["label"], theme["name_size"], 600)+12
-        width += pill_width(theme, badge, 11, 600, reserve=True)
+        width = text_width(group["label"], theme["name_size"], 600)+BADGE_NAME_GAP
+        width += pill_width(theme, badge, SMALL_PILL_SIZE, 600, reserve=True)
         start = panel.left+PANEL_INSET
         title = Rect(start, top+13, start+width, top+35)
         titles.append((title, group["label"], badge, tone))
@@ -159,9 +160,10 @@ def project_stages(data, findings, theme, font):
     def paint_panels(canvas):
         for where, (title, label, badge, tone) in enumerate(titles):
             x, y = title.left, title.center[1]
-            width = canvas.pill(x, y, badge, tone, size=11, height=19, weight=600)
-            canvas.text(x+width+12, y, label, size=theme["name_size"], weight=600,
-                        fill=theme["on_background"], limit=grid.width-theme["margin"]-x-width-36,
+            width = canvas.pill(x, y, badge, tone, size=SMALL_PILL_SIZE, height=SMALL_PILL_HEIGHT, weight=600)
+            label_x = x+width+BADGE_NAME_GAP
+            canvas.text(label_x, y, label, size=theme["name_size"], weight=600,
+                        fill=theme["on_background"], limit=grid.width-theme["margin"]-label_x-PANEL_INSET,
                         where="groups[{}].label".format(where))
 
     return draw_flow(data, theme, font, grid, links, edges, legend, keys, paint, panels=panels,

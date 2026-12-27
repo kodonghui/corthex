@@ -1,92 +1,93 @@
 {
   "form": "layers",
-  "title": "Search runtime",
-  "caption": "Invented example: the request crosses from the question handler into the search code and reads the stored indexes.",
+  "lang": "ko",
+  "title": "검색 실행 계층 (예시)",
+  "caption": "요청 처리기가 질문을 검색 코드에 넘기고, 검색 코드가 저장된 색인을 읽습니다.",
   "asof": "2026-12-06",
   "layers": [
     {
       "id": "client",
-      "label": "Entry",
-      "sub": "request handler"
+      "label": "요청 처리",
+      "sub": "요청 처리기"
     },
     {
       "id": "search",
-      "label": "Search",
-      "sub": "application runtime"
+      "label": "검색",
+      "sub": "애플리케이션 런타임"
     },
     {
       "id": "data",
-      "label": "Stored data",
-      "sub": "file system"
+      "label": "저장 데이터",
+      "sub": "파일 시스템"
     }
   ],
   "nodes": [
     {
       "id": "question",
-      "label": "Question",
+      "label": "질문",
       "sub": "query",
       "kind": "term",
       "layer": "client",
-      "role": "Accept request",
+      "role": "요청 접수",
       "actor_role": "system"
     },
     {
       "id": "answer",
-      "label": "Answer",
-      "sub": "model output",
+      "label": "답변",
+      "sub": "모델 출력",
       "kind": "term",
       "layer": "client",
-      "role": "Return response",
+      "role": "응답 반환",
       "actor_role": "system"
     },
     {
       "id": "similarity",
-      "label": "Cosine similarity",
+      "label": "코사인 유사도",
       "sub": "search()",
       "kind": "proc",
       "layer": "search",
-      "role": "Rank chunks",
+      "role": "청크 순위 계산",
       "chips": [
-        "Vector",
-        "Chunks"
+        "벡터",
+        "청크"
       ],
       "key": true,
       "actor_role": "automatic"
     },
     {
       "id": "expand",
-      "label": "Expand graph",
+      "label": "그래프 확장",
       "sub": "expand()",
       "kind": "proc",
       "layer": "search",
-      "role": "Find pages",
+      "role": "페이지 탐색",
       "actor_role": "automatic"
     },
     {
       "id": "merge",
-      "label": "Merge (assumed)",
+      "label": "병합 (추정)",
       "sub": "merge()",
       "kind": "proc",
       "verified": "assumed",
       "layer": "search",
-      "role": "Join results",
+      "role": "검색 결과 병합",
       "actor_role": "automatic"
     },
     {
       "id": "vectors",
-      "label": "Vector index",
+      "label": "벡터 색인",
       "sub": "vectors.idx",
       "kind": "store",
       "layer": "data",
-      "role": "Keep vectors"
+      "role": "벡터 저장"
     },
     {
       "id": "graph",
-      "label": "Page graph",
+      "label": "페이지 그래프",
       "sub": "pages.idx",
       "kind": "store",
       "layer": "data",
-      "role": "Keep relations"
+      "role": "페이지 관계 저장"
     }
   ],
   "links": [
@@ -95,28 +96,28 @@
       "to": "similarity",
       "kind": "main",
       "n": 1,
-      "note": "Send the question to search."
+      "note": "질문 전달"
     },
     {
       "from": "vectors",
       "to": "similarity",
       "kind": "read",
       "n": 2,
-      "note": "Read vector candidates."
+      "note": "벡터 후보 읽기"
     },
     {
       "from": "graph",
       "to": "expand",
       "kind": "read",
       "n": 3,
-      "note": "Read related pages."
+      "note": "관련 페이지 읽기"
     },
     {
       "from": "merge",
       "to": "answer",
       "kind": "main",
       "n": 4,
-      "note": "Return the result."
+      "note": "검색 결과 반환"
     }
   ]
 }

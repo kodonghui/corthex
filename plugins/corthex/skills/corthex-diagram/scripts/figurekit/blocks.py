@@ -3,12 +3,13 @@ from dataclasses import dataclass, field
 import math
 from typing import Callable, Dict, Tuple
 
-from .draw import ROLE_ICONS, ROW_GAP, ROW_PAD, boundary_text, number_width, pill_width, row_label_inset
+from .draw import ROW_GAP, ROW_PAD, boundary_text, number_width, pill_width, row_label_inset
 from .icons import ICONS
 from .route import Rect
 from .spec import (OBJECTS, LayoutError, WidthError, array, boolean, choice, error, identifier, integer,
                    record, string, unique)
-from .theme import ROLES, THEMES
+from .theme import (BADGE_GAP, BADGE_NAME_GAP, NUMBER_GAP, PILL_HEIGHT, PILL_SIZE, ROLE_ICONS, ROLES,
+                    SMALL_PILL_HEIGHT, SMALL_PILL_SIZE, THEMES)
 from .widths import text_width
 
 
@@ -340,7 +341,7 @@ def _list(block, t, where):
 
 def _chip_group(items, t, where, columns=None):
     pad = t["pill_padding"]
-    size, gap = 12, 6
+    size, gap = PILL_SIZE, t["pill_gap"]
     labels = [_Text(item["label"], size, 500, 2, "{}[{}].label".format(where, i))
               for i, item in enumerate(items)]
 
@@ -355,7 +356,7 @@ def _chip_group(items, t, where, columns=None):
             row.append((used, lines, item.get("tone", "off"), label.where))
             used += max(pill_width(t, line, size) for line in lines) + gap
         rows.append(row)
-        heights = [max(22+(len(lines)-1)*(size+4) for _, lines, _, _ in row) for row in rows]
+        heights = [max(PILL_HEIGHT+(len(lines)-1)*(size+4) for _, lines, _, _ in row) for row in rows]
 
         def paint(canvas, x, y):
             for row, height in zip(rows, heights):
@@ -459,7 +460,7 @@ def _table_row(item, t, where, *, plain=False, compact=False):
     keys, hot = item.get("keys", ()), item.get("key", False)
     label = _Text(item["label"], t["body_size"], 600 if keys or hot else 400, 2, where+".label")
     detail = _Text(item["detail"], t["detail_size"], 400, 2, where+".detail") if "detail" in item else None
-    values = [(_Text(v["label"], t["source_size"], 500, 2, "{}.values[{}].label".format(where, i)),
+    values = [(_Text(v["label"], SMALL_PILL_SIZE, 500, 2, "{}.values[{}].label".format(where, i)),
                v.get("tone", "off")) for i, v in enumerate(item.get("values", ()))]
     pill_pad = 2*t["pill_padding"]
     value_minima = [v.minimum for v, _ in values]
@@ -483,7 +484,7 @@ def _table_row(item, t, where, *, plain=False, compact=False):
         names = label.lines(lw)
         height = max(25 if compact else t["row_height"], label.line_height(names)+(7 if compact else 12),
                      detail.line_height(details)+12 if detail else 0,
-                     max(((23 if compact else 28)+(len(lines)-1)*(t["source_size"]+4) for lines, _ in pills),
+                     max(((23 if compact else 28)+(len(lines)-1)*(SMALL_PILL_SIZE+4) for lines, _ in pills),
                          default=0))
 
         def paint(canvas, x, y):
@@ -496,9 +497,9 @@ def _table_row(item, t, where, *, plain=False, compact=False):
 
 
 def _status_row(item, t, where, compact):
-    name, size = item["label"], t["detail_size"]
-    badge = pill_width(t, name, size, 600, reserve=True)
-    detail = _Text(item["detail"], size, 400, 2, where+".detail") if "detail" in item else None
+    name = item["label"]
+    badge = pill_width(t, name, PILL_SIZE, 600, reserve=True)
+    detail = _Text(item["detail"], t["detail_size"], 400, 2, where+".detail") if "detail" in item else None
     gap = ROW_GAP if detail else 0
 
     def arrange(width):
@@ -507,7 +508,7 @@ def _status_row(item, t, where, compact):
 
         def paint(canvas, x, y):
             cy = y+height/2
-            canvas.pill(x, cy, name, item["label_tone"], size=size, height=21, weight=600)
+            canvas.pill(x, cy, name, item["label_tone"], weight=600)
             if detail:
                 detail.write(canvas, x+badge+gap, cy, width-badge-gap, lines, fill=t["sub"])
 
@@ -595,7 +596,7 @@ def draw_blocks(canvas, rect, layout):
 def _subtitle_row(text, badges, t, where):
     """Use one subtitle line and reserve the trailing badges before shortening it."""
     size = t["detail_size"]
-    badge_space = sum(pill_width(t, badge["label"], 11, 600, reserve=True)+6 for badge in badges)
+    badge_space = sum(pill_width(t, badge["label"], SMALL_PILL_SIZE, 600, reserve=True)+BADGE_GAP for badge in badges)
     minimum = badge_space + (text_width("…", size) if text else 0)
 
     def arrange(width):
@@ -612,13 +613,13 @@ def _subtitle_row(text, badges, t, where):
             value = text[:lo].rstrip()+"…"
 
         def paint(canvas, x, y):
-            canvas.text(x, y+9.5, value, size=size, fill=t["sub"], limit=room, where=where)
+            canvas.text(x, y+SMALL_PILL_HEIGHT/2, value, size=size, fill=t["sub"], limit=room, where=where)
             right = x+width
             for badge in reversed(badges):
-                right -= canvas.pill(right, y+9.5, badge["label"], badge["tone"],
-                                     size=11, height=19, weight=600, anchor="end")+6
+                right -= canvas.pill(right, y+SMALL_PILL_HEIGHT/2, badge["label"], badge["tone"],
+                                     size=SMALL_PILL_SIZE, height=SMALL_PILL_HEIGHT, weight=600, anchor="end")+BADGE_GAP
 
-        return _Placed(19, paint)
+        return _Placed(SMALL_PILL_HEIGHT, paint)
 
     return _Piece(minimum, arrange)
 
@@ -642,13 +643,13 @@ def _card_header(card, t, lang, where, single_line):
     if role and (single_line or not badge):
         en, ko, tone = ROLES[role]
         badges.append((ko if lang == "ko" else en, tone))
-    badge_width = sum(pill_width(t, label, 11, 600, reserve=True)+6 for label, _ in badges)
+    badge_width = sum(pill_width(t, label, SMALL_PILL_SIZE, 600, reserve=True)+BADGE_GAP for label, _ in badges)
     if badges:
-        badge_width += 2
+        badge_width += BADGE_NAME_GAP-BADGE_GAP
 
     number = card.get("number")
     side = number_width(number) if number is not None else 0
-    number_space = side+8 if side else 0
+    number_space = side+NUMBER_GAP if side else 0
     icon = card.get("icon") or (ROLE_ICONS.get(role) if number is None else None)
     small_icon = icon if card.get("inline_icon") else None
     leading = number_space + (22 if small_icon else 0)
@@ -670,8 +671,8 @@ def _card_header(card, t, lang, where, single_line):
                 subtitle.paint(canvas, x+leading, y+title_height+2)
             right = x+width
             for label, tone in reversed(badges):
-                right -= canvas.pill(right, y+title_height/2, label, tone, size=11, height=19, weight=600,
-                                     anchor="end")+6
+                right -= canvas.pill(right, y+title_height/2, label, tone, size=SMALL_PILL_SIZE, height=SMALL_PILL_HEIGHT, weight=600,
+                                     anchor="end")+BADGE_GAP
 
         return _Placed(height, paint)
 

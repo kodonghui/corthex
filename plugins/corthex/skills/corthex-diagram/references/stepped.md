@@ -8,7 +8,7 @@ Use a stepped figure when a system grows or when explaining how one request cros
 
 When narration explains an existing system or flow, do not introduce boxes one at a time or re-layout the graph. Start from one full fixed SVG with horizontal/vertical connectors only. All boxes, arrows, labels and role chips are present in the same places at every beat.
 
-- Each narration beat has exactly one dark, single-headed arrow (4.5–5 px at a 1600 px canvas), its short centered label above the line, and the two participants it touches. Emphasize their cards and any one relevant internal step; the other tracks are quiet gray (about 2 px) with readable muted text. The active role chip uses the grammar's active palette, the others its quiet palette. Use stroke weight and role words as well as colour.
+- Each narration beat has exactly one dark, single-headed arrow (4.5–5 px at a 1600 px canvas), its short centered label above the line, and the two participants it touches. Emphasize their cards and any one relevant internal step; the other tracks are quiet gray (about 2 px) with readable muted text. Keep role badges legible. Use stroke weight and role words as well as colour.
 - For a two-way exchange, focus each of the parallel arrows separately. Use the narration order, not the row order; never create a curved transition or move any node or label.
 - The last beat is the complete map: all actors, capabilities, arrows and labels dark/readable, with a short content summary if it helps the story. No operation instructions or production notes on the picture.
 - For the context form this is built in: check [context-umbrella.json](../assets/context-umbrella.json), then `form-figure.py --steps -o '<out.svg>' -- '<spec.json>'`. Each numbered SVG is a narration beat and the last one is the complete map. Use the normal fixed SVG from that same spec for a static view.
@@ -61,6 +61,45 @@ With no step or sheet selector, `-o figure.svg` writes `figure-1.svg`, `figure-2
 Use `--theme board` (the default) for the light workboard or `--theme stage` for a navy presentation. Both themes retain the same input fields. The sheet uses the chosen theme and shares one title across its tiles. Pass `--font` with a local WOFF2 to embed it in the SVG, for example `~/.corthex/fonts/PretendardVariable.woff2` if available. Otherwise the SVG uses the Pretendard font stack.
 
 ### Spec
+
+**Minimal JSON**
+
+```json
+{
+  "lang": "ko",
+  "title": "서버 추가 (예시)",
+  "summary": "두 번째 단계에서 서버 추가",
+  "caption": "클라이언트만 있는 구조에 서버가 추가됩니다.",
+  "nodes": [
+    {
+      "id": "client",
+      "label": "클라이언트",
+      "kind": "term",
+      "x": 22,
+      "y": 45,
+      "actor_role": "system"
+    },
+    {
+      "id": "server",
+      "label": "서버",
+      "kind": "proc",
+      "x": 73,
+      "y": 45,
+      "actor_role": "system"
+    }
+  ],
+  "steps": [
+    {"title": "클라이언트", "kind": "setup", "note": "클라이언트가 요청을 보냅니다.", "show": ["client"]},
+    {
+      "title": "서버 추가",
+      "kind": "recap",
+      "note": "서버가 요청을 받습니다.",
+      "add": ["server"],
+      "changes": ["+ 서버"]
+    }
+  ]
+}
+```
 
 | Field | Meaning |
 | --- | --- |

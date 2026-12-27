@@ -11,7 +11,7 @@ from .icons import ICONS
 from .route import Cell, Grid, LineLabel, Link, Port, Rect, layout_grid, route
 from .spec import (WidthError, array, boolean, check_key_budget, choice, error, failed,
                    form_fields, identifier, integer, record, string, unique)
-from .theme import LINE_LABELS, ROLES, WIDTHS
+from .theme import ROLE_ICONS, LINE_LABELS, ROLES, WIDTHS, WIRE_PILL_HEIGHT, WIRE_PILL_PADDING
 from .widths import text_width
 
 
@@ -22,7 +22,6 @@ CARD_FIELDS = {
 }
 WIRES = tuple(kind for kind in LINE_LABELS if kind != "key")
 EDGE_FIELDS = {"kind": choice(*WIRES), "path": choice("key"), "label": string}
-ROLE_ICONS = {"person": "user", "ai": "bot", "automatic": "gear", "system": "server"}
 
 
 @dataclass(frozen=True)
@@ -280,10 +279,10 @@ def make_link(edge, sides, theme, *, offset=None, end_offset=None, label=None):
 
 
 def flow_label_space(theme, edge, *, vertical=False):
-    chip = pill_width(theme, edge.label, theme["line_label_size"], 600, 10, reserve=True)
+    chip = pill_width(theme, edge.label, theme["line_label_size"], 600, WIRE_PILL_PADDING, reserve=True)
     note = text_width(edge.detail, theme["detail_size"])
-    across = (chip/2, chip/2+(10+note if edge.detail else 0), 24) if vertical else None
-    return LineLabel(max(chip, note), 42 if edge.detail else 24,
+    across = (chip/2, chip/2+(10+note if edge.detail else 0), WIRE_PILL_HEIGHT) if vertical else None
+    return LineLabel(max(chip, note), WIRE_PILL_HEIGHT+(18 if edge.detail else 0),
                      rise=-9 if edge.detail else 0, visible=theme["line_space"]+4,
                      vertical=across, card_gap=16)
 
@@ -294,18 +293,19 @@ def draw_flow_label(canvas, edge, wire):
         return
     t = canvas.theme
     size = t["line_label_size"]
-    width = pill_width(t, edge.label, size, 600, 10, reserve=True)
+    width = pill_width(t, edge.label, size, 600, WIRE_PILL_PADDING, reserve=True)
     bounds = wire.label
     x = bounds.left+width/2 if wire.vertical_label else bounds.center[0]
-    y = bounds.top+12
-    box = Rect(x-width/2, y-12, x+width/2, y+12)
+    half_height = WIRE_PILL_HEIGHT/2
+    y = bounds.top+half_height
+    box = Rect(x-width/2, bounds.top, x+width/2, bounds.top+WIRE_PILL_HEIGHT)
     if t["label_on_line"]:
         fill, ink, border = t["wire_pill"][edge.kind]
     else:
         tone = {"key": "key", "read": "info", "block": "bad"}.get(edge.kind, "off")
         fill, ink, border = t["pill"][tone]
     canvas.add('<g data-diagram-label-for="wire-{}">'.format(edge.id), "labels")
-    canvas.rect(box, fill, border, radius=12, obstacle=True, layer="labels")
+    canvas.rect(box, fill, border, radius=half_height, obstacle=True, layer="labels")
     canvas.text(x, y, edge.label, size=size, weight=600, fill=ink, anchor="middle",
                 limit=width-16, where="link label", layer="labels")
     canvas.add("</g>", "labels")

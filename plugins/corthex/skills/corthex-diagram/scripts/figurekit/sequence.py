@@ -6,10 +6,10 @@ import math
 from figurekit import spec
 
 from .blocks import CardLayout, draw_card, measure_card, validate_blocks
-from .draw import Canvas, ROLE_ICONS, _attrs, _n, footer_width, header_width, label_space, line_legend, number_width
+from .draw import Canvas, _attrs, _n, footer_width, header_width, label_space, line_legend, number_width, pill_width
 from .icons import ICONS
 from .route import Rect
-from .theme import BOARD, LINE_LABELS, ROLES, WIDTHS
+from .theme import BADGE_NAME_GAP, ROLE_ICONS, SMALL_PILL_SIZE, BOARD, LINE_LABELS, ROLES, WIDTHS
 from .widths import text_width
 
 
@@ -176,8 +176,9 @@ def _resolve(data, findings):
 def _actor_width(data, theme, actor):
     name = text_width(actor["label"], theme["name_size"], 600)
     sub = text_width(actor.get("sub", ""), theme["detail_size"])
-    role = text_width(ROLES[actor["role"]][int(data.get("lang") == "ko")], 11, 600) + 16
-    return math.ceil(max(166, 28+theme["badge_size"]+11+max(name+role+10, sub)))
+    role = ROLES[actor["role"]][int(data.get("lang") == "ko")]
+    badge = pill_width(theme, role, SMALL_PILL_SIZE, 600, reserve=True)
+    return math.ceil(max(166, 28+theme["badge_size"]+11+max(name+badge+BADGE_NAME_GAP, sub)))
 
 
 def _message_gap(pair):
@@ -355,7 +356,7 @@ def _draw_actor(canvas, item, box, i):
     x += theme["badge_size"]+11
     right = box.right-12
     sticker = canvas.role(right, name_y, item["role"])
-    canvas.text(x, name_y, item["label"], size=theme["name_size"], weight=600, limit=right-x-sticker-8,
+    canvas.text(x, name_y, item["label"], size=theme["name_size"], weight=600, limit=right-x-sticker-BADGE_NAME_GAP,
                 where="actors[{}].label".format(i))
     canvas.text(x, sub_y, item.get("sub"), size=theme["detail_size"], fill=theme["sub"],
                 limit=right-x, where="actors[{}].sub".format(i))

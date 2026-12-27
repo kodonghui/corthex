@@ -2,6 +2,31 @@
 
 ## File-access matrix
 
+**Minimal JSON**
+
+```json
+{
+  "form": "matrix",
+  "lang": "ko",
+  "title": "문서 파일 (예시)",
+  "summary": "파일을 쓰는 쪽과 읽는 쪽",
+  "caption": "내보내기 작업이 문서 파일을 쓰고 목록 화면이 읽습니다.",
+  "asof": "2026-12-06",
+  "groups": [
+    {
+      "title": "문서",
+      "rows": [
+        {
+          "item": {"id": "docs", "label": "문서", "sub": "docs.json", "kind": "doc"},
+          "writers": [{"label": "내보내기", "actor_role": "automatic"}],
+          "readers": [{"label": "목록 화면", "actor_role": "system"}]
+        }
+      ]
+    }
+  ]
+}
+```
+
 Use `form: matrix` for files and stores with their writers on the left and
 their readers on the right. [Search files](../assets/matrix-files.json) uses
 the original matrix fields.
@@ -21,6 +46,27 @@ counts the named writers and readers from the row, leaving gaps out of the count
 
 ## Before and after
 
+**Minimal JSON**
+
+```json
+{
+  "form": "before-after",
+  "lang": "ko",
+  "title": "검토 범위 변경 (예시)",
+  "summary": "검토 대상을 세 운영체제로 확대",
+  "caption": "기존 Linux 검토에 Windows와 macOS를 추가합니다.",
+  "rows": [
+    {
+      "id": "os",
+      "label": "운영체제",
+      "before": {"value": "Linux"},
+      "after": {"value": "Linux · Windows · macOS"},
+      "note": "대상 확대"
+    }
+  ]
+}
+```
+
 Use `form: before-after` for corresponding rows that can be read across two
 panels. [CORTHEX PR 302](../assets/before-after-release.json) compares release rules.
 
@@ -36,6 +82,28 @@ Both panels keep the same row heights. Arrows and badges distinguish changed,
 added and removed rows. Equal rows stay muted.
 
 ## Event storming
+
+**Minimal JSON**
+
+```json
+{
+  "form": "event-storming",
+  "lang": "ko",
+  "title": "문서 확정",
+  "summary": "커맨드 다음에 확정 이벤트",
+  "caption": "확정 커맨드가 처리되면 문서 확정 이벤트가 발생합니다.",
+  "contexts": [
+    {
+      "id": "docs",
+      "label": "문서",
+      "cards": [
+        {"id": "confirm", "label": "문서 확정", "kind": "command", "sub": "검토 결과 승인"},
+        {"id": "confirmed", "label": "문서가 확정됨", "kind": "event", "sub": "버전 기록"}
+      ]
+    }
+  ]
+}
+```
 
 Use `form: event-storming` to read a domain timeline by context. The
 [CORTHEX-MEMORY example](../assets/event-storming-memory.json) follows three

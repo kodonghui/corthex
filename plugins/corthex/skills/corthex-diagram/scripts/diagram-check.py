@@ -23,7 +23,7 @@ import re
 import sys
 import xml.etree.ElementTree as ET
 
-GRAMMAR_VERSION = "5"
+GRAMMAR_VERSION = "6"
 ORTHOGONAL_CURVES = {"linear", "step", "stepBefore", "stepAfter"}
 
 KINDS = {  # box kind -> Mermaid shapes that draw it

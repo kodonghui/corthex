@@ -37,7 +37,7 @@ class VideoContractTest(unittest.TestCase):
 
     def test_descriptions_separate_deliverable_owners(self):
         names = ("corthex-present", "corthex-uxui", "corthex-video", "corthex-diagram")
-        for name in names:
+        for name in names[:-1]:
             with self.subTest(skill=name):
                 desc = split_frontmatter(read_text(SKILLS / name / "SKILL.md"))[0]["description"]
                 use, not_for = desc.split("Not for ", 1)
@@ -51,9 +51,13 @@ class VideoContractTest(unittest.TestCase):
         self.assertIn("Not for video or MP4 — use corthex-video", uxui)
         self.assertNotIn("build each scene in HTML", uxui)
         self.assertNotIn("loudness", uxui)
-        diagram = read_text(SKILLS / "corthex-diagram" / "references" / "choose.md")
+        diagram = SKILLS / "corthex-diagram"
+        description = split_frontmatter(read_text(diagram / "SKILL.md"))[0]["description"]
+        self.assertTrue(description.startswith("Use when "))
+        self.assertIn("Generate checked SVG from JSON", description)
+        guide = read_text(diagram / "references" / "choose.md")
         for name in names[:-1]:
-            self.assertIn(name, diagram)
+            self.assertIn(name, guide)
 
     def test_document_agreement_precedes_any_generation_or_render(self):
         skill = read_text(VIDEO / "SKILL.md")

@@ -20,6 +20,23 @@ Mark the main path on its connectors independently of the card accents.
 
 ## Flowchart
 
+**Minimal JSON**
+
+```json
+{
+  "form": "flowchart",
+  "lang": "ko",
+  "title": "검토 절차",
+  "summary": "초안에는 검토를 요청",
+  "caption": "작성한 초안을 검토에 보냅니다.",
+  "nodes": [
+    {"id": "start", "label": "초안 준비", "kind": "start"},
+    {"id": "share", "label": "검토 요청", "role": "person", "outputs": ["검토 요청서"]}
+  ],
+  "links": [{"id": "send", "from": "start", "to": "share"}]
+}
+```
+
 [When CORTHEX starts curation](../assets/flowchart-curate.json) shows the start
 conditions and the exceptions from SPEC-010 and FL-005.
 
@@ -41,6 +58,23 @@ column. Back links between cards in the main column use the outside channel.
 
 ## State transition diagram
 
+**Minimal JSON**
+
+```json
+{
+  "form": "state",
+  "lang": "ko",
+  "title": "검토 상태",
+  "summary": "제출하면 검토 대기로 전환",
+  "caption": "제출 이벤트로 초안이 검토 대기 상태가 됩니다.",
+  "states": [
+    {"id": "draft", "label": "초안", "value": "draft", "initial": true},
+    {"id": "review", "label": "검토 대기", "value": "pending"}
+  ],
+  "transitions": [{"id": "submit", "from": "draft", "to": "review", "event": "제출"}]
+}
+```
+
 [NEXUS change sets](../assets/state-change-set.json) trace transitions among the
 five values defined for `change_sets.state`.
 
@@ -56,6 +90,23 @@ with separate IDs and events for a move in each direction. Use `path: "key"`
 for one directed main path. The other connector kinds match flowchart links.
 
 ## User flow
+
+**Minimal JSON**
+
+```json
+{
+  "form": "user-flow",
+  "lang": "ko",
+  "title": "문서 열기",
+  "summary": "목록에서 본문으로 이동",
+  "caption": "이용자가 목록의 열기 버튼을 눌러 본문 화면으로 이동합니다.",
+  "screens": [
+    {"id": "list", "label": "문서 목록", "buttons": [{"id": "open", "label": "열기"}]},
+    {"id": "read", "label": "본문", "sees": ["문서 제목"]}
+  ],
+  "links": [{"id": "tap", "from": "list.open", "to": "read"}]
+}
+```
 
 [Confirm a NEXUS diagram](../assets/user-flow-confirm.json) follows the
 confirmation from the changes page through the record request.
@@ -79,6 +130,36 @@ a background process.
 
 ## Request route
 
+**Minimal JSON**
+
+```json
+{
+  "form": "route",
+  "lang": "ko",
+  "title": "검색 요청 (예시)",
+  "summary": "질문을 받아 답변을 반환",
+  "caption": "검색 요청은 질문에서 임베딩을 거쳐 답변으로 이어집니다.",
+  "stations": [
+    {"id": "ask", "label": "질문", "sub": "query", "kind": "term", "actor_role": "person"},
+    {
+      "id": "embed",
+      "label": "임베딩",
+      "sub": "embed()",
+      "kind": "proc",
+      "actor_role": "automatic"
+    },
+    {
+      "id": "answer",
+      "label": "답변",
+      "sub": "answer()",
+      "kind": "term",
+      "actor_role": "system"
+    }
+  ],
+  "lines": [{"id": "main", "kind": "main", "stations": ["ask", "embed", "answer"]}]
+}
+```
+
 [One search request](../assets/route-request.json) uses the original route
 schema. A route without `summary` uses the first and last main station names in
 its header. The `caption` remains the accessible description.
@@ -98,6 +179,29 @@ badges. Split interleaved branches whose endpoints alternate along the main
 route.
 
 ## Project stages
+
+**Minimal JSON**
+
+```json
+{
+  "form": "stages",
+  "lang": "ko",
+  "title": "정의 단계",
+  "summary": "요구사항과 사용자 흐름",
+  "caption": "요구사항을 정하고 사용자 흐름을 작성합니다.",
+  "groups": [
+    {
+      "id": "definition",
+      "label": "제품 정의",
+      "cadence": "once",
+      "stages": [
+        {"id": "req", "label": "요구사항", "number": 2, "creates": ["REQ"]},
+        {"id": "flow", "label": "사용자 흐름", "number": 3, "creates": ["FL"]}
+      ]
+    }
+  ]
+}
+```
 
 [CORTHEX project stages](../assets/stages-corthex.json) follows the stage
 contract from the opening conversation through presentation.

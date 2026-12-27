@@ -1,6 +1,26 @@
 # Sequence figures
 
-Use `"form": "sequence"` for exchanges ordered in time. Supply the [common form fields](forms.md) and set `lang` to `ko` for Korean labels. [The snapshot push example](../assets/sequence-snapshot.json) traces the worker, hub, NEXUS server and SQLite. Use [form-figure.py](../scripts/form-figure.py) to check the spec and render the SVG with `--theme board` or `--theme stage`. Check the SVG with [diagram-check.py](../scripts/diagram-check.py) using `--require-check`.
+**Minimal JSON**
+
+```json
+{
+  "form": "sequence",
+  "lang": "ko",
+  "title": "문서 조회",
+  "summary": "요청 뒤 본문 응답",
+  "caption": "서버가 문서 요청을 받고 본문을 반환합니다.",
+  "actors": [
+    {"id": "client", "label": "클라이언트", "role": "system"},
+    {"id": "server", "label": "서버", "role": "system"}
+  ],
+  "messages": [
+    {"id": "get", "from": "client", "to": "server", "label": "문서 요청"},
+    {"id": "result", "from": "server", "to": "client", "label": "본문", "kind": "back"}
+  ]
+}
+```
+
+Use `"form": "sequence"` for exchanges ordered in time. Supply the [common form fields](cards.md#common-json-fields) and set `lang` to `ko` for Korean labels. [The snapshot push example](../assets/sequence-snapshot.json) traces the worker, hub, NEXUS server and SQLite. Use [form-figure.py](../scripts/form-figure.py) to check the spec and render the SVG with `--theme board` or `--theme stage`. Check the SVG with [diagram-check.py](../scripts/diagram-check.py) using `--require-check`.
 
 | Field | Content |
 | --- | --- |

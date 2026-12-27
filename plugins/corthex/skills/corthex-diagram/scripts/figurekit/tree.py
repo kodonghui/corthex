@@ -2,13 +2,13 @@
 from collections import Counter, defaultdict
 
 from .blocks import draw_blocks, draw_card, measure_blocks, measure_card, validate_card
-from .draw import Canvas, footer_width, header_width, label_space, pill_width
+from .draw import Canvas, footer_width, header_width, label_space, number_width, pill_width
 from .icons import ICONS
-from .legacy import example_items, gap, schema, semantics
+from .form_spec import example_items, gap, schema, semantics
 from .route import Link, Port, Rect, route
 from .spec import (OBJECTS, LayoutError, WidthError, array, boolean, check_key_budget, choice,
                    error, failed, form_fields, identifier, record, string, unique)
-from .theme import MINDMAP_TONES, ROLES, WIDTHS
+from .theme import BADGE_NAME_GAP, NUMBER_GAP, NUMBER_SIDE, ROLE_ICONS, SMALL_PILL_SIZE, MINDMAP_TONES, ROLES, WIDTHS
 from .widths import text_width
 
 
@@ -21,7 +21,6 @@ LEGACY_KIND = {
     "llm": ("bot", "pink", "LLM", "언어 모델"),
     "grade": ("check", "blue", "Grading", "채점"),
 }
-ROLE_ICONS = {"person": "user", "ai": "bot", "automatic": "gear", "system": "server"}
 _LEGACY_HEADER = {"summary": string, "tag": string, "badge": string,
                   "icon": choice(*ICONS), "source": string}
 
@@ -64,9 +63,9 @@ def legacy_card(node, lang):
     if node.get("key"):
         chips.append({"label": "주요 단계" if lang == "ko" else "Key step", "tone": "key"})
     if gap(node):
-        chips.append({"label": "근거 부족" if lang == "ko" else "Missing evidence", "tone": "off"})
+        chips.append({"label": "근거 없음" if lang == "ko" else "Missing evidence", "tone": "off"})
     if node.get("outside"):
-        chips.append({"label": "바깥 서비스" if lang == "ko" else "Outside service", "tone": "off"})
+        chips.append({"label": "외부 서비스" if lang == "ko" else "Outside service", "tone": "off"})
     blocks = [{"type": "chips", "items": chips}]
     icon = ROLE_ICONS.get(node.get("actor_role"), icon)
     return dict(id=node["id"], label=label, sub=node["sub"], icon=icon, tone=tone,
@@ -83,7 +82,7 @@ def badge_header_width(card, theme, lang):
     else:
         return 0
     icon = theme["badge_size"]+10 if card.get("icon") else 0
-    return (2*theme["card_padding"] + icon + 8 + pill_width(theme, label, 11, 600, reserve=True)
+    return (2*theme["card_padding"] + icon + BADGE_NAME_GAP + pill_width(theme, label, SMALL_PILL_SIZE, 600, reserve=True)
             + text_width(" ".join(card["label"].split()), theme["name_size"], 600))
 
 
@@ -141,7 +140,7 @@ def _layer_layout(data, theme, cards, legend, lang):
             layout = measure_card(cards[key], t, lang=lang, min_width=180, where="nodes[{}]".format(i))
             cols[col] = max(cols[col], layout.min_width, badge_header_width(cards[key], t, lang))
             items = cards[key]["blocks"][-1]["items"]
-            chip_width = sum(pill_width(t, item["label"], reserve=True)+6 for item in items)-6
+            chip_width = sum(pill_width(t, item["label"], reserve=True)+t["pill_gap"] for item in items)-t["pill_gap"]
             full_chips[col] = max(full_chips[col], chip_width+2*t["card_padding"])
     dense = len(cols) >= 4
     if dense:
@@ -201,7 +200,7 @@ def _layer_routes(data, theme, width, bands, heads, boxes, depth, tracks):
         if depth[a] == depth[b]:
             start = end = "bottom"
         mark = str(link["n"]) if "n" in link else ""
-        note = (max(24, text_width(mark, 13, 600)+8), 24) if mark else None
+        note = (number_width(mark),)*2 if mark else None
         label = " · ".join(link[key] for key in ("gate", "label") if key in link)
         key = "links[{}]".format(i)
         labels[key] = label
@@ -213,13 +212,6 @@ def _layer_routes(data, theme, width, bands, heads, boxes, depth, tracks):
                    clearance=10, radius=t["wire_radius"], head=t["arrow_length"],
                    port=t["port_radius"], note_offset=30)
     return result, labels
-
-
-def _number_badge(canvas, box, number):
-    theme = canvas.theme
-    fill, ink, _ = theme["pill"]["status" if theme["name"] == "board" else "tag"]
-    canvas.rect(box, fill, radius=6)
-    canvas.text(*box.center, str(number), size=13, weight=600, fill=ink, anchor="middle")
 
 
 def layers(data, findings, theme, font):
@@ -243,9 +235,9 @@ def layers(data, findings, theme, font):
     bottom = max(bands[-1].bottom, *(point[1] for wire in routes.values() for point in wire.points), 0)
     m = theme["margin"]
     note_width = width-2*m-32
-    number_width = max([24]+[text_width(str(n), 13, 600)+8 for n, _ in numbered])
+    badge_space = max((number_width(n) for n, _ in numbered), default=NUMBER_SIDE)
     longest = max((text_width(note, theme["detail_size"]) for _, note in numbered), default=0)
-    cols = max(1, min(4, len(numbered), int((note_width+16)/(longest+number_width+28))))
+    cols = max(1, min(4, len(numbered), int((note_width+16)/(longest+badge_space+28))))
     rows = (len(numbered)+cols-1)//cols
     height = bottom + (40+30*rows if numbered else 0) + (20+21*len(examples) if examples else 0)
     canvas = Canvas(data, theme, width, height+theme["footer_space"], font)
@@ -262,7 +254,7 @@ def layers(data, findings, theme, font):
         if wire.label:
             canvas.wire_label(key, wire.label, labels[key], kind)
         if wire.start_note:
-            _number_badge(canvas, wire.start_note, link["n"])
+            canvas.number(wire.start_note.left, wire.start_note.top, link["n"])
     if numbered:
         heading = "층을 오가는 연결" if lang == "ko" else "Boundary crossings"
         y = bottom+23
@@ -270,10 +262,10 @@ def layers(data, findings, theme, font):
         cell_width = (note_width+16)/cols
         for i, (n, note) in enumerate(numbered):
             x, cy = m+16+i%cols*cell_width, y+28+i//cols*30
-            _number_badge(canvas, Rect(x, cy-12, x+number_width, cy+12), n)
-            canvas.text(x+number_width+8, cy, note,
+            canvas.number(x, cy-number_width(n)/2, n)
+            canvas.text(x+badge_space+NUMBER_GAP, cy, note,
                         size=theme["detail_size"], fill=theme["on_background"],
-                        limit=cell_width-number_width-24, where="boundary note")
+                        limit=cell_width-badge_space-24, where="boundary note")
     for i, note in enumerate(examples):
         canvas.text(m+16, height-13-(len(examples)-1-i)*21, note, size=theme["detail_size"],
                     fill=theme["on_background"], limit=note_width, where="example note")
@@ -523,7 +515,7 @@ def _shell_panels(shells, screens, rects, shared, theme):
         boxes = [rects[key] for key in members]
         panel_width = max(box.right for box in boxes)-min(box.left for box in boxes)+28
         chips = _screen_chips(shared[shell["id"]])
-        strip = sum(pill_width(theme, chip["label"], reserve=True)+6 for chip in chips)
+        strip = sum(pill_width(theme, chip["label"], reserve=True)+theme["pill_gap"] for chip in chips)
         if strip > panel_width-56:
             raise WidthError("shared shell pills exceed the panel width by {:.1f} px"
                              .format(strip-panel_width+56))
@@ -589,11 +581,11 @@ def sitemap(data, findings, theme, font):
         if shell.get("sub"):
             canvas.text(panel.left+42, panel.top+40, shell["sub"], size=t["detail_size"],
                         fill=t["on_background"], limit=panel.width-56, where="shell description")
-        painted = sum(canvas.pill_width(chip["label"])+6 for chip in chips)-6
+        painted = sum(canvas.pill_width(chip["label"])+theme["pill_gap"] for chip in chips)-theme["pill_gap"]
         x = panel.right-14-painted if same_line else panel.left+42
         cy = panel.top+(22 if same_line else 63 if shell.get("sub") else 47)
         for chip in chips:
-            x += canvas.pill(x, cy, chip["label"], chip["tone"])+6
+            x += canvas.pill(x, cy, chip["label"], chip["tone"])+theme["pill_gap"]
     rects = {key: Rect(box.left, box.top+offset, box.right, box.bottom+offset) for key, box in rects.items()}
     outer = {key: _draw_screen(canvas, screen, rects[key], *layouts[key]) for key, screen in screens.items()}
     for i, key in enumerate(screens):

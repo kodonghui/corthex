@@ -2,6 +2,43 @@
 
 ## Layer stack
 
+**Minimal JSON**
+
+```json
+{
+  "form": "layers",
+  "lang": "ko",
+  "title": "서비스 계층 (예시)",
+  "summary": "서버의 파일 쓰기",
+  "caption": "애플리케이션 계층의 서버가 저장 계층에 파일을 씁니다.",
+  "asof": "2026-12-06",
+  "layers": [
+    {"id": "app", "label": "애플리케이션", "sub": "요청 처리"},
+    {"id": "data", "label": "저장", "sub": "파일 시스템"}
+  ],
+  "nodes": [
+    {
+      "id": "server",
+      "label": "서버",
+      "sub": "server.py",
+      "kind": "proc",
+      "layer": "app",
+      "role": "파일 쓰기",
+      "actor_role": "system"
+    },
+    {
+      "id": "file",
+      "label": "기록 파일",
+      "sub": "log.json",
+      "kind": "store",
+      "layer": "data",
+      "role": "기록 보관"
+    }
+  ],
+  "links": [{"from": "server", "to": "file", "kind": "write", "n": 1, "note": "기록 저장"}]
+}
+```
+
 Use `form: layers` for a system arranged in dependency bands from top to
 bottom. Each crossing carries a number on the connector and an explanation
 below the bands. [Search runtime](../assets/layers-runtime.json) uses the
@@ -23,6 +60,37 @@ orthogonal connectors clear of cards, labels and each other.
 
 ## Sitemap
 
+**Minimal JSON**
+
+```json
+{
+  "form": "sitemap",
+  "lang": "ko",
+  "title": "문서 화면 탐색",
+  "summary": "목록에서 상세 화면으로 이동",
+  "caption": "문서 상세가 목록 아래에 연결됩니다.",
+  "screens": [
+    {
+      "id": "list",
+      "label": "문서 목록",
+      "path": "/documents",
+      "sections": ["목록"],
+      "status": "사용 중",
+      "access": "회원"
+    },
+    {
+      "id": "doc",
+      "label": "문서 상세",
+      "path": "/documents/:id",
+      "sections": ["본문"],
+      "status": "사용 중",
+      "access": "회원",
+      "parent": "list"
+    }
+  ]
+}
+```
+
 Use `form: sitemap` for the main navigation between screens. A screen joins
 its parent through a shared trunk. Screens using the same site chrome can
 sit in a shared panel. See the [NEXUS sitemap](../assets/sitemap-nexus.json).
@@ -42,6 +110,23 @@ A leaf with a vacant column beside it can span two columns and show paired
 screen sections.
 
 ## Mind map
+
+**Minimal JSON**
+
+```json
+{
+  "form": "mindmap",
+  "lang": "ko",
+  "title": "프로젝트 산출물",
+  "summary": "단계별 문서 묶음",
+  "caption": "제품 정의와 개발의 주요 산출물을 모았습니다.",
+  "topic": {"id": "project", "label": "프로젝트", "sub": "단계별 산출물"},
+  "branches": [
+    {"id": "define", "label": "제품 정의", "items": ["요구사항", "사용자 흐름"]},
+    {"id": "build", "label": "개발", "items": ["시험 결과"]}
+  ]
+}
+```
 
 Use `form: mindmap` to group related items around a topic. The
 [figure catalog](../assets/mindmap-forms.json) groups 24 figures into their

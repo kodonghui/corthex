@@ -6,12 +6,12 @@ from .cards_context import context
 from .cards_data_flow import data_flow
 from .cards_deployment import deployment
 from .cards_graph import render_graph, validate_graph
-from .draw import Canvas, boundary_text, footer_width, header_width, label_space, line_legend, row_width
+from .draw import Canvas, boundary_text, footer_width, header_width, label_space, line_legend, pill_width, row_width
 from .icons import ICONS
 from .route import Cell, Link, Port, Rect, RouteError, layout_grid, route
 from .spec import (OBJECTS, LayoutError, WidthError, array, boolean, check_key_budget, choice,
                    error, failed, form_fields, identifier, integer, record, string, unique)
-from .theme import LINE_LABELS, ROLES, THEMES, WIDTHS
+from .theme import BADGE_NAME_GAP, LINE_LABELS, ROLES, SMALL_PILL_SIZE, THEMES, WIDTHS
 from .widths import text_width
 
 
@@ -145,7 +145,7 @@ def _cell(table, i, theme, lang):
     extra = 0
     if role:
         en, ko, _ = ROLES[role]
-        extra = text_width(ko if lang == "ko" else en, 11, 600) + 2*t["pill_padding"] + 7
+        extra = pill_width(t, ko if lang == "ko" else en, SMALL_PILL_SIZE, 600, reserve=True)+BADGE_NAME_GAP
     sub = boundary_text(table["sub"], table.get("gap"), table.get("outside"), lang)
     needs = [(pad+extra+text_width(table["label"], t["name_size"], 600), where+".label"),
              (pad+text_width(sub, t["detail_size"]), where+".sub")]

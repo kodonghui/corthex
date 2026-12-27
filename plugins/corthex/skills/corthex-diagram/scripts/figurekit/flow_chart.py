@@ -1,16 +1,15 @@
 """Flowcharts with a straight main run and decision-row ports."""
 from dataclasses import dataclass
-from math import ceil
 
 from .blocks import draw_blocks, measure_blocks, validate_blocks
-from .draw import boundary_text, number_width
+from .draw import boundary_text, number_width, pill_width
 from .flow_layout import (align_branches, card_width, channel_ports, draw_flow, edges_from,
                           flow_header, flow_legend, graph_positions, grid_for, limit_width,
                           io_blocks, make_link, object_record, pack_columns, primary_path,
                           role_icon, snap_row_targets, validate_graph, word)
 from .route import Cell, Rect
 from .spec import array, choice, error, failed, identifier, integer, string
-from .theme import ROLES
+from .theme import BADGE_NAME_GAP, NUMBER_GAP, PILL_SIZE, ROLES, SMALL_PILL_SIZE
 from .widths import text_width
 
 
@@ -80,8 +79,8 @@ def _measure(data, theme, node, i, number, primary):
         label = _terminal_label(data, node)
         text = text_width(label, theme["body_size"], 600)
         if node.get("role"):
-            text += text_width(word(data, *ROLES[node["role"]][:2]), 11, 600)
-            text += 2*theme["pill_padding"] + 8
+            role_label = word(data, *ROLES[node["role"]][:2])
+            text += pill_width(theme, role_label, SMALL_PILL_SIZE, 600, reserve=True)+BADGE_NAME_GAP
         return Step(node, where, 0, icon, tone, limit_width(text + 54, 104, where + ".label"), 36)
 
     blocks = tuple(io_blocks(data, node.get("inputs", ()), node.get("outputs", ())) +
@@ -89,14 +88,14 @@ def _measure(data, theme, node, i, number, primary):
     branch_sizes = []
     branches = sorted(node.get("branches", ()), key=lambda row: row["id"] == primary)
     for row in branches:
-        width = 16 + ceil(text_width(row["label"], 12, 600)) + 24
+        width = pill_width(theme, row["label"], PILL_SIZE, 600, reserve=True)+24
         if "detail" in row:
             width += text_width(row["detail"], 12)
         branch_sizes.append(width)
     min_body = measure_blocks(blocks, theme, where=where + ".blocks").min_width
     body = max(min_body, max(branch_sizes, default=0)) + 2*pad
     sequence = node.get("number", number)
-    badge_space = number_width(sequence)+8
+    badge_space = number_width(sequence)+NUMBER_GAP
     width = card_width(data, theme, node, where, icon=icon, right=badge_space,
                        body=body, minimum=244)
     block_layout = measure_blocks(blocks, theme, width-2*pad, where=where + ".blocks")
@@ -125,7 +124,7 @@ def _paint_terminal(canvas, step, box):
     canvas.rect(box, fill, stroke if stroke != "none" else t["card_border"],
                 radius=box.height/2, obstacle=True, key=node["id"], dash=dash)
     canvas.icon(step.icon, box.left+14, box.top+10, 16, stroke=ink)
-    role_space = canvas.role(box.right-12, box.center[1], node["role"]) + 6 if node.get("role") else 0
+    role_space = canvas.role(box.right-12, box.center[1], node["role"]) + BADGE_NAME_GAP if node.get("role") else 0
     canvas.text(box.left+38, box.center[1], _terminal_label(canvas.data, node), size=t["body_size"],
                 weight=600, fill=ink, limit=box.width-50-role_space, where=step.where + ".label")
 
@@ -156,7 +155,7 @@ def _paint(canvas, step, box, key, primary):
         fill = t["key_row"] if selected else t["inner"]
         canvas.rect(Rect(left, cy-12, right, cy+12), fill, radius=6)
         occupied = canvas.pill(left+6, cy, row["label"], "key" if selected else "off",
-                               size=12, height=20, weight=600, where=step.where + ".branches")
+                               size=PILL_SIZE, weight=600, where=step.where + ".branches")
         if "detail" in row:
             canvas.text(left+occupied+14, cy, row["detail"], size=12, fill=t["sub"],
                         limit=right-left-occupied-24, where=step.where + ".branches")

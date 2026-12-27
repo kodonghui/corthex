@@ -4,7 +4,7 @@ A concept figure shows how something works inside: a search index, a data struct
 
 Use the flowchart grammar in [grammar.md](grammar.md) for pipelines and the flow of data, and a concept figure for the mechanism inside one box.
 
-Separate plotted geometry from schematic connectors. A measured point-to-point distance or a link drawn at its actual coordinates is geometric data; bending it to suggest a different distance would be false. For schematics of data structures, layers and stages (where positions are representational), use horizontal and vertical connectors, no curves, diagonals or crossings, role stickers for actors/actions, and above-line labels. Split a cluttered geometric plot into detail views rather than masking its points or text. For a narrated system map, choose the fixed context/focus form instead of a point-space plot.
+Separate plotted geometry from schematic connectors. A measured point-to-point distance or a link drawn at its actual coordinates is geometric data; bending it to suggest a different distance would be false. For schematics of data structures, layers and stages (where positions are representational), use horizontal and vertical connectors with small rounded corners, clear tracks, role badges for actors/actions, and above-line labels. Split a cluttered geometric plot into detail views rather than masking its points or text. For a narrated system map, choose the fixed context/focus form instead of a point-space plot.
 
 ## 1. Which figure
 
@@ -55,6 +55,22 @@ python3 '<skill>/scripts/concept-figure.py' --theme stage --font '<local.woff2>'
 
 ### The spec
 
+**Minimal JSON**
+
+```json
+{
+  "lang": "ko",
+  "title": "그래프 탐색 (예시)",
+  "summary": "두 노드 사이의 이동",
+  "caption": "탐색이 진입점에서 이웃으로 이동합니다.",
+  "nodes": [
+    {"id": "a", "label": "진입점", "x": 20, "y": 35},
+    {"id": "b", "label": "이웃", "x": 65, "y": 65}
+  ],
+  "links": {"L0": [["a", "b"]]}
+}
+```
+
 | Field | What it holds |
 | --- | --- |
 | `title`, `caption` | The SVG's title and description, for readers who cannot see the picture. Show the caption under the picture as well |
@@ -95,7 +111,7 @@ A frame holds:
 | Node being checked (`current`) | Rounded square in the theme's highlight |
 | Kept in the list (`candidates`) | Blue hexagon |
 | Checked (`visited`) | Grey double ring |
-| Dropped | Dotted circle with a cross |
+| Dropped (제외) | Dotted circle with a cross |
 | Result | Green diamond |
 | Move (`path`) | Highlighted arrow along a link |
 | Down one layer (`descend`) | Dashed highlighted arrow to the same node below |

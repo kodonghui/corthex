@@ -37,6 +37,6 @@ Write each slide's one-sentence message first, then pick the one diagram that sh
 - Instruct like this: "This slide's message is 'only the second of three steps has a person check it'. Three process chevrons, with the accent colour and a 'person checks' mark on the second only."
 
 
-Draw connector diagrams with `corthex-diagram`: no curves, diagonals or crossings; named role stickers, short labels above the arrows, and fixed SVG focus beats with a full recap. Check every render.
+Generate stage-theme diagrams with `corthex-diagram`. Give each narration beat a checked SVG frame and finish with the full map.
 
 For implementation and screen checks after the script is approved, use `corthex-uxui`. For timed video, hand off the approved scenes to `corthex-video`.

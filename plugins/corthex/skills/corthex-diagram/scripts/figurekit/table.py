@@ -10,10 +10,11 @@ from typing import Optional
 from figurekit import spec
 
 from .blocks import BlockLayout, draw_blocks, measure_blocks, validate_blocks
-from .draw import Canvas, ROLE_ICONS, _attrs, _n, footer_width, header_width, line_legend, number_width
+from .draw import Canvas, _attrs, _n, footer_width, header_width, line_legend, number_width, pill_width
 from .icons import ICONS
 from .route import SIDES, Link, Port, Rect, RouteError, route
-from .theme import BOARD, LINE_LABELS, ROLES, WIDTHS
+from .theme import (BADGE_GAP, BADGE_NAME_GAP, BOARD, LINE_LABELS, NUMBER_GAP, ROLE_ICONS, ROLES,
+                    SMALL_PILL_HEIGHT, SMALL_PILL_SIZE, WIDTHS)
 from .widths import text_advance, text_width
 
 
@@ -43,7 +44,7 @@ def _identity_width(item, data, theme, columns):
     role = 0
     if item.get("role") and columns.get("role"):
         name = ROLES[item["role"]][int(data.get("lang") == "ko")]
-        role = text_width(name, 11, 600) + 2 * theme["pill_padding"] + 15
+        role = pill_width(theme, name, SMALL_PILL_SIZE, 600, reserve=True)+BADGE_NAME_GAP+BADGE_GAP
     return math.ceil(28 + icon + role + max(label, detail))
 
 
@@ -59,7 +60,7 @@ def _identity(canvas, box, item, columns, where, *, fill=None):
             canvas.badge(icon, x, cy - theme["badge_size"] / 2, item.get("tone", "gray"))
         x += theme["badge_size"] + 12
     if item.get("role") and columns.get("role"):
-        name_right = right - canvas.role(right, name_y, item["role"]) - 12
+        name_right = right - canvas.role(right, name_y, item["role"]) - BADGE_NAME_GAP
     else:
         name_right = right
     canvas.text(x, name_y, item["label"], size=theme["name_size"], weight=600,
@@ -594,8 +595,8 @@ def _gantt_paint(data, theme, font, timeline, positions, links):
     if timeline.today is not None:
         value = _local(data, "Today", "오늘")
         x = min(right - 27, max(time_start + 27, time_x(timeline.today)))
-        right_anchor = min(right - 8, x + canvas.pill_width(value)/2)
-        canvas.pill(right_anchor, top+14, value, "info", anchor="end", height=19)
+        right_anchor = min(right - 8, x + canvas.pill_width(value, SMALL_PILL_SIZE)/2)
+        canvas.pill(right_anchor, top+14, value, "info", anchor="end", size=SMALL_PILL_SIZE, height=SMALL_PILL_HEIGHT)
     if links:
         plot = Rect(time_start + 1, top + head_height, right, bottom)
         obstacles = masks + [b for b in canvas.text_bounds if plot.touches(b)
@@ -773,16 +774,17 @@ def _wbs_columns(data, theme):
     headings = _local(data, ("Task ID", "Task", "Owner", "Size", "Status", "Predecessors"),
                       ("번호", "작업", "담당", "크기", "상태", "선행 작업"))
     font = theme["detail_size"]
-    role = max(text_width(ROLES[t["role"]][int(data.get("lang") == "ko")], 11, 600) + 18 for t in tasks)
+    roles = (ROLES[task["role"]][int(data.get("lang") == "ko")] for task in tasks)
+    role = max(pill_width(theme, name, SMALL_PILL_SIZE, 600, reserve=True) for name in roles)
     predecessors = [task.get("depends", ()) for task in tasks]
     pred_words = [_word_width(", ".join(ids), font) for ids in predecessors]
     pred_pairs = [text_width("{}, {},".format(a, b), font) for ids in predecessors for a, b in zip(ids, ids[1:])]
     measured = (
-        max(text_width(task["id"], 11, 600) + 17 for task in tasks),
+        max(pill_width(theme, task["id"], SMALL_PILL_SIZE, 600, reserve=True) for task in tasks),
         max(112, *(_word_width(task["label"], theme["body_size"], 500) for task in tasks)),
         role,
         max(text_width(task["size"], font, 500) for task in tasks),
-        max(text_width(_wbs_status(task, data), 11.5, 500) + 17 for task in tasks),
+        max(pill_width(theme, _wbs_status(task, data), SMALL_PILL_SIZE, reserve=True) for task in tasks),
         max(max(pred_words), min(152, max(pred_pairs, default=0))),
     )
     widths = [math.ceil(max(need, text_width(header, font, 600)) + WBS_COLUMN_GUTTER)
@@ -904,7 +906,7 @@ def _wbs_panel(canvas, group, box, headings, edges, widths, rows, index, row_ext
     count_width = canvas.pill(right, box.top+25, label, "ok" if done == count else "info",
                               weight=600, anchor="end")
     canvas.text(x, box.top+24, group["label"], size=theme["name_size"], weight=600,
-                limit=right-x-count_width-12, where=where+".label")
+                limit=right-x-count_width-BADGE_NAME_GAP, where=where+".label")
     if group.get("sub"):
         canvas.text(x, box.top+42, group["sub"], size=theme["detail_size"], fill=theme["sub"],
                     limit=right-x, where=where+".sub")
@@ -925,13 +927,13 @@ def _wbs_panel(canvas, group, box, headings, edges, widths, rows, index, row_ext
         height += row_extra
         cy = y+height/2
         x_id, x_label, x_role, x_size, x_status, x_depends = (text_left+offset for offset in edges[:-1])
-        canvas.pill(x_id, cy, task["id"], "off", size=11, height=18, weight=600)
+        canvas.pill(x_id, cy, task["id"], "off", size=SMALL_PILL_SIZE, height=SMALL_PILL_HEIGHT, weight=600)
         _paint_lines(canvas, x_label, cy-8*(len(lines)-1), lines, step=16, weight=500)
         canvas.role(x_role, cy, task["role"], anchor="start")
         canvas.text(x_size, cy, task["size"], size=theme["detail_size"], weight=500)
         tone = task.get("tone", "ok" if _completed(task) else
                         "warn" if task["status"].casefold() == "in progress" else "off")
-        canvas.pill(x_status, cy, _wbs_status(task, canvas.data), tone, size=11.5, height=19)
+        canvas.pill(x_status, cy, _wbs_status(task, canvas.data), tone, size=SMALL_PILL_SIZE, height=SMALL_PILL_HEIGHT)
         _paint_lines(canvas, x_depends, cy-8*max(0, len(deps)-1), deps or ["–"], step=16,
                      size=theme["detail_size"], fill=theme["sub"])
         y += height
@@ -1016,7 +1018,7 @@ def _journey_layout(data, theme):
     minimums = []
     for number, stage in enumerate(stages, 1):
         stage_id = stage["id"]
-        inset = number_width(number)+10+(24 if stage.get("icon") else 0)
+        inset = number_width(number)+NUMBER_GAP+(24 if stage.get("icon") else 0)
         words = inset + max(_word_width(stage.get("sub"), size),
                             _word_width(stage["label"], theme["name_size"], 600))
         for cell, kind, where in cells[stage_id]:
@@ -1038,7 +1040,7 @@ def _journey_layout(data, theme):
     sections, heading_lines, emotion_lines = [], [], []
     for i, (stage, slot) in enumerate(zip(stages, widths)):
         where = "stages[{}]".format(i)
-        inset = number_width(i+1)+10+(24 if stage.get("icon") else 0)
+        inset = number_width(i+1)+NUMBER_GAP+(24 if stage.get("icon") else 0)
         heading_lines.append((
             _wrap(stage["label"], slot-28-inset, theme["name_size"], 600, where+".label"),
             _wrap(stage.get("sub"), slot-28-inset, size, 400, where+".sub"),
@@ -1082,7 +1084,7 @@ def _journey_head(canvas, data, edges, lines, top, height):
     for i, (item, (name, sub)) in enumerate(zip(data["stages"], lines)):
         x = edges[i]+14
         y = top+height/2-8.5*(len(name)+len(sub)-1)
-        x += canvas.number(x, y-number_width(i+1)/2, i+1)+10
+        x += canvas.number(x, y-number_width(i+1)/2, i+1)+NUMBER_GAP
         if item.get("icon"):
             stroke = theme["tone"][item.get("tone", "gray")][1] if not stage else theme["on_background"]
             canvas.icon(item["icon"], x, y-8.5, 17, stroke=stroke)
@@ -1098,11 +1100,11 @@ def _journey_emotions(canvas, data, edges, chart, emotions, words):
     label = _local(data, "Emotion", "감정")
     canvas.text(chart.left+14, chart.top+25, label, size=theme["name_size"], weight=600)
     if any(not point.get("evidence") for point in emotions.values()):
-        canvas.pill(chart.left+14, chart.top+51, _local(data, "Example", "예시"), "warn", size=12)
+        canvas.pill(chart.left+14, chart.top+51, _local(data, "Example", "예시"), "warn")
     center = chart.top+EMOTION_CENTER
     axis_labels = _local(data, ("Good", "Neutral", "Poor"), ("좋음", "보통", "나쁨"))
     for label, step in zip(axis_labels, (2, 0, -2)):
-        canvas.text(edges[0]-12, center-step*EMOTION_STEP, label, size=11.5,
+        canvas.text(edges[0]-12, center-step*EMOTION_STEP, label, size=theme["source_size"],
                     fill=theme["sub"], anchor="end")
     for step in (-2, -1, 0, 1, 2):
         y = center - step*EMOTION_STEP

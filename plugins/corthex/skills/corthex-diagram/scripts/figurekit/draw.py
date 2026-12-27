@@ -6,14 +6,15 @@ from xml.sax.saxutils import escape, quoteattr
 from .icons import ICONS
 from .route import LineLabel, Rect, corners
 from .spec import LayoutError, WidthError
-from .theme import FONT_FAMILY, LINE_LABELS, ROLES, WIDTHS
+from .theme import (BADGE_GAP, BADGE_NAME_GAP, FONT_FAMILY, LINE_LABELS, NUMBER_GAP, NUMBER_PADDING,
+                    NUMBER_SIDE, NUMBER_TEXT, PILL_HEIGHT, PILL_SIZE, ROLES, SMALL_PILL_HEIGHT,
+                    SMALL_PILL_SIZE, WIDTHS, WIRE_PILL_HEIGHT, WIRE_PILL_PADDING)
 from .widths import FALLBACK_SCALE, text_advance, text_width, wrap
 
 
 _CARD_TITLE_ICONS = {"architecture": "server", "deployment": "box", "erd": "db",
                      "class": "code", "context": "globe", "data-flow": "branch", "gantt": "calendar",
                      "swimlane": "branch", "wbs": "table", "journey": "flag", "sequence": "send"}
-ROLE_ICONS = {"person": "user", "ai": "bot", "automatic": "gear", "system": "server"}
 FOOTER_MARGIN = 24
 _OUTSIDE_WORD = re.compile(r"\b바깥\b")
 
@@ -47,7 +48,7 @@ def _fit_width(width, limit, where):
         raise WidthError("{} exceeds its available width by {:.1f} px".format(where, width-limit))
 
 
-def pill_width(theme, value, size=12, weight=500, pad=None, *, reserve=False):
+def pill_width(theme, value, size=PILL_SIZE, weight=500, pad=None, *, reserve=False):
     """Return the painted pill width or its conservative fit width."""
     measure = text_width if reserve else text_advance
     pad = theme["pill_padding"] if pad is None else pad
@@ -55,14 +56,14 @@ def pill_width(theme, value, size=12, weight=500, pad=None, *, reserve=False):
 
 
 def number_width(number):
-    return max(24, math.ceil(text_width(str(number), 13, 600) + 10))
+    return max(NUMBER_SIDE, math.ceil(text_width(str(number), NUMBER_TEXT, 600) + 2*NUMBER_PADDING))
 
 
 def label_space(theme, value, *, side_gap=None):
     """Measure the clearance needed by a wire label in this theme."""
     size = theme["line_label_size"]
     if theme["label_on_line"]:
-        return LineLabel(pill_width(theme, value, size, 600, 10, reserve=True), 24,
+        return LineLabel(pill_width(theme, value, size, 600, WIRE_PILL_PADDING, reserve=True), WIRE_PILL_HEIGHT,
                          visible=theme["line_space"], side_gap=side_gap)
     return LineLabel(text_width(value, size, 600), size*1.1, theme["wire_label_rise"], 3, side_gap=side_gap)
 
@@ -74,12 +75,11 @@ ROW_GAP = 8
 def row_label_inset(theme, keys, *, reserve=False, plain=False):
     if not keys:
         return 0 if plain else 48
-    return ROW_PAD + sum(pill_width(theme, key, 11, 600, reserve=reserve) for key in keys) + 4*(len(keys)-1) + 6
+    return ROW_PAD + sum(pill_width(theme, key, SMALL_PILL_SIZE, 600, reserve=reserve)+BADGE_GAP for key in keys)
 
 
 def row_values_width(theme, values, *, reserve=False):
-    size = theme["source_size"]
-    return (sum(max(pill_width(theme, line, size, reserve=reserve)
+    return (sum(max(pill_width(theme, line, SMALL_PILL_SIZE, reserve=reserve)
                     for line in ((value,) if isinstance(value, str) else value))
                 for value, _ in values)
             + theme["pill_gap"]*max(0, len(values)-1))
@@ -132,11 +132,30 @@ def header_width(data, theme):
     return math.ceil(content + 2*theme["margin"])
 
 
+def _legend_item_width(theme, text):
+    return (theme["legend_sample"] + theme["legend_label_gap"] +
+            text_width(text, theme["legend_size"], 500) + theme["legend_spacing"])
+
+
 def footer_width(data, theme, items):
     """Minimum width for an ordered legend and source on the same line."""
-    legend = sum(theme["legend_sample"] + 8 + text_width(text, theme["legend_size"], 500) +
-                 theme["legend_spacing"] for _, text in items)
+    legend = sum(_legend_item_width(theme, text) for _, text in items)
     return math.ceil(legend + text_width(_source(data), theme["source_size"]) + 2*theme["margin"])
+
+
+def wrap_legend(data, theme, width, items):
+    """Pack entries into footer rows with room for the source on the right."""
+    available = width-footer_width(data, theme, ())
+    rows, used = [[]], 0
+    for kind, text in items:
+        need = _legend_item_width(theme, text)
+        _fit_width(need, available, "legend label")
+        if used+need > available:
+            rows.append([])
+            used = 0
+        rows[-1].append((kind, text))
+        used += need
+    return rows
 
 
 def line_legend(kinds, language="en", names=None):
@@ -260,10 +279,10 @@ class Canvas:
         self.rect(Rect(x, y, x+size, y+size), fill, t["icon_border"], radius=t["icon_radius"], layer=layer)
         self.icon(name, x+size*.2, y+size*.2, size*.6, stroke=ink, layer=layer)
 
-    def pill_width(self, value, size=12, weight=500, pad=None, *, reserve=False):
+    def pill_width(self, value, size=PILL_SIZE, weight=500, pad=None, *, reserve=False):
         return pill_width(self.theme, value, size, weight, pad, reserve=reserve)
 
-    def pill(self, x, cy, value, tone="off", *, size=12, height=22, weight=500,
+    def pill(self, x, cy, value, tone="off", *, size=PILL_SIZE, height=PILL_HEIGHT, weight=500,
              anchor="start", pad=None, radius=None, layer="cards", where="pill"):
         t = self.theme
         lines = (value,) if isinstance(value, str) else value
@@ -282,15 +301,15 @@ class Canvas:
     def role(self, x, cy, role, *, anchor="end", layer="cards"):
         en, ko, tone = ROLES[role]
         return self.pill(x, cy, ko if self.data.get("lang") == "ko" else en, tone,
-                         size=11, height=19, weight=600, anchor=anchor, layer=layer)
+                         size=SMALL_PILL_SIZE, height=SMALL_PILL_HEIGHT, weight=600, anchor=anchor, layer=layer)
 
     def number(self, x, y, number, *, tone=None, layer="cards"):
         """Draw a square sequence badge at its upper left."""
         t = self.theme
         side = number_width(number)
         fill, ink, stroke = t["pill"][tone or ("tag" if t["name"] == "stage" else "status")]
-        self.rect(Rect(x, y, x+side, y+side), fill, stroke, radius=6, layer=layer, data_diagram_number="true")
-        self.text(x+side/2, y+side/2, str(number), size=13, weight=600, fill=ink, anchor="middle", layer=layer)
+        self.rect(Rect(x, y, x+side, y+side), fill, stroke, radius=t["pill_radius"], layer=layer, data_diagram_number="true")
+        self.text(x+side/2, y+side/2, str(number), size=NUMBER_TEXT, weight=600, fill=ink, anchor="middle", layer=layer)
         return side
 
     def panel(self, rect, *, layer="panels"):
@@ -317,11 +336,11 @@ class Canvas:
         t = self.theme
         x, y = rect.left + t["card_padding"], rect.top
         if number is not None:
-            x += self.number(x, y+15, number, tone="key" if key else None, layer=layer)+8
+            x += self.number(x, y+15, number, tone="key" if key else None, layer=layer)+NUMBER_GAP
         if icon:
             self.badge(icon, x, y+11, tone, layer=layer)
             x += t["badge_size"] + 10
-        side = self.role(rect.right-t["card_padding"], y+19.5, role, layer=layer)+6 if role else 0
+        side = self.role(rect.right-t["card_padding"], y+19.5, role, layer=layer)+BADGE_NAME_GAP if role else 0
         right = rect.right-t["card_padding"]
         self.text(x, y+19.5, label, size=t["name_size"], weight=600, limit=right-x-side,
                   where=where+".label", layer=layer)
@@ -351,7 +370,8 @@ class Canvas:
                       t["key_row"], radius=6)
         x = rect.left + ROW_PAD
         for key in keys:
-            x += self.pill(x, cy, key, "key" if key == "PK" else "info", size=11, height=18, weight=600) + 4
+            x += self.pill(x, cy, key, "key" if key == "PK" else "info", size=SMALL_PILL_SIZE,
+                           height=SMALL_PILL_HEIGHT, weight=600) + BADGE_GAP
         if not keys and not plain:
             self.dot(rect.left+27, cy)
         label_x = rect.left + row_label_inset(t, keys, plain=plain)
@@ -368,7 +388,7 @@ class Canvas:
             value_x -= max(text_advance(line, size) for line in details) + gap
             detail_width = max(text_width(line, size) for line in details) + gap
         for value, tone in reversed(values):
-            value_x -= self.pill(value_x, cy, value, tone, size=t["source_size"], height=20,
+            value_x -= self.pill(value_x, cy, value, tone, size=SMALL_PILL_SIZE, height=SMALL_PILL_HEIGHT,
                                  anchor="end", where=where+".values") + t["pill_gap"]
         end = rect.right - right_pad - detail_width - row_values_width(t, values, reserve=True)
         labels = (label,) if isinstance(label, str) else label
@@ -451,22 +471,30 @@ class Canvas:
         else:
             self.wire(None, ((x, y), (right, y)), kind, start=t["name"] == "stage",
                       arrow=False, dash=dash, layer="labels")
-        return right+8
+        return right+t["legend_label_gap"]
 
-    def footer(self, y, items=(), *, sample=None):
-        """Keep legend and source 24 px above the backdrop's edge, with y as the minimum center."""
+    def footer(self, y, items=(), *, sample=None, rows=None, legend_id=None):
+        """Place the legend and source at the common bottom margin."""
         t = self.theme
-        _fit_width(footer_width(self.data, t, items), self.width, "legend and source")
+        rows = rows or (items,)
+        _fit_width(max(footer_width(self.data, t, row) for row in rows), self.width, "legend and source")
         offset = footer_bottom(t)
-        self.height = max(self.height, math.ceil(y+offset))
+        extra = (len(rows)-1)*t["legend_row_gap"]
+        self.height = max(self.height, math.ceil(y+extra+offset))
         bottom = self.height-offset + .55*max(t["legend_size"], t["source_size"])
-        y = bottom-.55*t["legend_size"]
+        y = bottom-.55*t["legend_size"]-extra
         draw_sample = sample or Canvas.legend_wire
-        x = t["margin"]
-        for kind, label in items:
-            x = draw_sample(self, x, y, kind)
-            x = self.text(x, y, label, size=t["legend_size"], weight=500, fill=t["on_background"],
-                          layer="labels").right + t["legend_spacing"]
+        if legend_id:
+            self.add("<g" + _attrs(data_legend=legend_id) + ">", "labels")
+        for row in rows:
+            x = t["margin"]
+            for kind, label in row:
+                x = draw_sample(self, x, y, kind)
+                x = self.text(x, y, label, size=t["legend_size"], weight=500, fill=t["on_background"],
+                              layer="labels").right + t["legend_spacing"]
+            y += t["legend_row_gap"]
+        if legend_id:
+            self.add("</g>", "labels")
         self.text(self.width-t["margin"], bottom-.55*t["source_size"], _source(self.data),
                   size=t["source_size"], fill=t["source"],
                   anchor="end", layer="labels", where="source")
@@ -573,22 +601,14 @@ def narrative_canvas_size(data, theme, minimum, *, custom_width=0):
     return next((w for w in WIDTHS if w >= need), limit), t
 
 
-def narrative_legend_width(data, theme, width):
-    source = _source(data)
-    reserved = text_width(source, theme["source_size"])+theme["legend_spacing"] if source else 0
-    return width-2*theme["margin"]-reserved
-
-
 class StepColumn:
     """Measure the shared rail with one open step and compact closed steps."""
 
     padding = 14
     gap = 8
     closed_height = 36
-    closed_size = 13
     closed_leading = 16
-    number_size = 24
-    title_inset = 34
+    title_inset = NUMBER_SIDE + BADGE_GAP + 4
 
     @classmethod
     def min_width(cls, theme, titles, kinds=()):
@@ -599,7 +619,7 @@ class StepColumn:
             kind = kinds[j] if kinds else ""
             badge = pill_width(theme, kind, reserve=True)+10 if kind else 0
             word = max(text_width(s, theme["name_size"], 600) for s in (title.split() or ["—"]))
-            closed = _Text(title.strip() or "—", cls.closed_size, 500, 2, "step title")
+            closed = _Text(title.strip() or "—", theme["step_title_size"], 500, 2, "step title")
             width = max(width, closed.minimum, word+badge)
         return math.ceil(2*cls.padding+cls.title_inset+width)
 
@@ -613,7 +633,7 @@ class StepColumn:
         badge = pill_width(theme, kind, reserve=True)+10 if kind else 0
         self.title_room = self.usable-self.title_inset-badge
         self.title = wrap(titles[active], title_size, self.title_room, 600) or ["—"]
-        self.closed_titles = [wrap(title, self.closed_size, self.usable-self.title_inset, 500) or ["—"]
+        self.closed_titles = [wrap(title, theme["step_title_size"], self.usable-self.title_inset, 500) or ["—"]
                               for title in titles]
         self.heights = [self.closed_height+(len(lines)-1)*self.closed_leading for lines in self.closed_titles]
         self.notes = [line for note in notes for line in wrap(note, body, self.usable)]
@@ -645,14 +665,14 @@ class StepColumn:
                                      data_step_number=j+1) + ">")
             canvas.card(card, soft=not current)
             cy = y+(22 if current else h/2)
-            canvas.number(x+pad, cy-self.number_size/2, j+1)
+            canvas.number(x+pad, cy-number_width(j+1)/2, j+1)
             if current:
                 self._open(canvas, card)
             else:
                 room = self.usable-self.title_inset
                 for i, line in enumerate(lines):
                     line_y = cy+(i-(len(lines)-1)/2)*self.closed_leading
-                    canvas.text(x+pad+self.title_inset, line_y, line, size=self.closed_size, weight=500,
+                    canvas.text(x+pad+self.title_inset, line_y, line, size=t["step_title_size"], weight=500,
                                 fill=t["sub"], limit=room, where="step {} title".format(j+1))
             canvas.add("</g>")
             y += h + self.gap

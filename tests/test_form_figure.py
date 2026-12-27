@@ -20,6 +20,7 @@ SCRIPT = SKILL / "scripts" / "form-figure.py"
 GUIDE = SKILL / "references" / "forms.md"
 SVG = "{http://www.w3.org/2000/svg}"
 EXAMPLES = ("route-request", "layers-runtime", "matrix-files")
+ENGLISH = Path(__file__).parent / "fixtures" / "diagram-english"
 
 
 def load():
@@ -31,10 +32,14 @@ def load():
 
 
 figure = load()
+from figurekit.draw import Canvas
+from figurekit.form_spec import example_items
+from figurekit.theme import ROLES, THEMES
 
 
 def example(name):
-    return json.loads(read_text(SKILL / "assets" / (name + ".json")))
+    directory = ENGLISH if name in EXAMPLES else SKILL / "assets"
+    return json.loads(read_text(directory / (name + ".json")))
 
 
 def findings(data):
@@ -67,21 +72,20 @@ class ScriptShapeTest(unittest.TestCase):
                         self.assertIn(node.module.split(".")[0],
                                       local if node.level == 1 else standard | {"figurekit"})
 
-    def test_guide_is_linked_and_names_every_check(self):
+    def test_guide_links_form_references_and_documents_options(self):
         guide = read_text(GUIDE)
         skill = read_text(SKILL / "SKILL.md")
         self.assertIn("references/forms.md", skill)
         self.assertIn("[forms.md](forms.md)", read_text(SKILL / "references" / "choose.md"))
-        for n in range(1, 13):
-            self.assertIn("| T{} |".format(n), guide)
-        for name in EXAMPLES:
-            self.assertIn("../assets/" + name + ".json", guide)
-        for text in (skill, guide):
-            self.assertIn("python3 '<absolute skill directory>/scripts/form-figure.py' --check -- '<spec.json>'", text)
-            self.assertIn("-o '<out.svg>' -- '<spec.json>'", text)
-            self.assertIn("argument array", text)
-            self.assertIn(r"`'\''`", text)
-            self.assertIn("`''`", text)
+        for option in ("--theme", "--font", "--check", "--steps"):
+            self.assertIn(option, guide)
+        for name in ("cards", "table", "sequence", "flow", "tree", "board", "concept", "stepped"):
+            self.assertIn("("+name+".md)", guide)
+        self.assertIn("python3 '<absolute skill directory>/scripts/form-figure.py' --check -- '<spec.json>'", skill)
+        self.assertIn("-o '<out.svg>' -- '<spec.json>'", skill)
+        self.assertIn("argument array", skill)
+        self.assertIn(r"`'\''`", skill)
+        self.assertIn("`''`", skill)
 
 
 class RenderTest(unittest.TestCase):
@@ -90,7 +94,7 @@ class RenderTest(unittest.TestCase):
             with self.subTest(name=name):
                 data = example(name)
                 _, original = figure.evaluate(data)
-                item = min(figure.legacy.nodes_of(data), key=lambda node: len(node["label"]))
+                item = min((node for _, node in example_items(data)), key=lambda node: len(node["label"]))
                 item.update(example=True, alternative="Run a background job.")
                 findings, fig = figure.evaluate(data)
                 self.assertEqual(findings, [])
@@ -101,13 +105,13 @@ class RenderTest(unittest.TestCase):
                 self.assertIn(item["label"]+" (Alternative): Run a background job.", " ".join(texts))
 
     def test_short_arrowhead_uses_the_last_distinct_points(self):
-        fig = figure.legacy.Figure({"form": "layers", "title": "Flow", "caption": "A short connection."}, 400)
-        fig.line([(10, 80), (18, 80), (18, 80)], "read", "link", arrow=True)
-        root = ET.fromstring(fig.svg())
-        shaft = root.find(SVG+"polyline")
-        self.assertEqual(shaft.get("points"), "10,80 14.0,80.0")
-        head = root.find(SVG+"polygon")
-        self.assertEqual(head.get("points"), "18,80 10.0,84.0 10.0,76.0")
+        canvas = Canvas({"title": "Flow", "summary": "", "caption": "A short connection."},
+                        THEMES["board"], 960, 300)
+        canvas.wire("short", [(10, 160), (18, 160), (18, 160)], start=False)
+        root = ET.fromstring(canvas.svg())
+        self.assertEqual(root.find(".//*[@id='wire-short']").get("d"), "M10 160 L18 160")
+        self.assertEqual(root.find(".//*[@data-diagram-arrow-for='wire-short']").get("d").split(" L")[1],
+                         "18 160")
 
     def test_examples_pass_and_render_accessible_svg(self):
         for name in EXAMPLES:
@@ -127,6 +131,23 @@ class RenderTest(unittest.TestCase):
                 found,_,_,complete=diagram_check.svg_check(fig.svg())
                 self.assertTrue(complete)
                 self.assertEqual(found,[])
+
+    def test_original_english_and_localized_examples_render_in_both_themes(self):
+        for name in EXAMPLES:
+            for directory in (ENGLISH, SKILL / "assets"):
+                data = json.loads(read_text(directory / (name + ".json")))
+                for theme in THEMES:
+                    with self.subTest(name=name, language=data.get("lang", "en"), theme=theme):
+                        findings, fig = figure.evaluate(data, theme)
+                        self.assertEqual(findings, [])
+                        found, _, _, complete = diagram_check.svg_check(fig.svg())
+                        self.assertTrue(complete)
+                        self.assertEqual(found, [])
+                        labels = [el.text for el in ET.fromstring(fig.svg()).iter(SVG+"text")]
+                        if directory == SKILL / "assets":
+                            self.assertEqual(data["lang"], "ko")
+                            self.assertIn(data["title"], labels)
+                            self.assertIn("근거 없음", labels)
 
     def test_legend_names_only_what_was_used(self):
         data = example("route-request")
@@ -321,22 +342,6 @@ class CheckTest(unittest.TestCase):
         matrix = example("matrix-files")
         matrix["title"] = "A long name " * 40
         self.assertIn("T8", codes(matrix))
-        # The original renderer can still report these errors when it
-        # encounters text outside the canvas, another label or a connector.
-        legacy_cases = [(matrix, "T9")]
-        for code in ("T10", "T11"):
-            matrix = example("matrix-files")
-            row = matrix["groups"][0]["rows"][0]
-            row["writers"] = ["A long name " * 10]
-            if code == "T10":
-                row["item"]["label"] = "Another long name " * 10
-            legacy_cases.append((matrix, code))
-        for matrix, code in legacy_cases:
-            lint, _ = figure.legacy.evaluate(matrix, [])
-            self.assertIn(code, {item[0] for item in lint})
-            if code == "T11":
-                self.assertTrue(any("line crosses" in message and "writers[0]" in message
-                                    for rule, _, message in lint if rule == code))
         matrix = example("matrix-files")
         del matrix["asof"]
         self.assertIn("T12", codes(matrix))
@@ -567,16 +572,11 @@ class ContextTest(unittest.TestCase):
                         heights.append(ay)
                 self.assertEqual(len(heights), 2)
                 self.assertGreaterEqual(heights[1]-heights[0], 24)
-        for role in figure.legacy.ROLES.values():
-            self.assertGreaterEqual(diagram_check.contrast(diagram_check.hex_rgb(role[2]),
-                                                            diagram_check.hex_rgb(role[3])), 4.5)
-        for fill, ink in figure.legacy.QUIET_ROLES.values():
-            self.assertGreaterEqual(diagram_check.contrast(diagram_check.hex_rgb(fill), diagram_check.hex_rgb(ink)), 4.5)
-
-    def test_role_palette_shared_with_structural_step_generator(self):
-        from test_stepped_figure import figure as stepped
-        self.assertEqual(figure.legacy.ROLES,stepped.ROLES)
-        self.assertEqual(figure.legacy.QUIET_ROLES,stepped.QUIET_ROLES)
+        for theme in THEMES.values():
+            for _, _, tone in ROLES.values():
+                fill, ink, _ = theme["pill"][tone]
+                self.assertGreaterEqual(diagram_check.contrast(diagram_check.hex_rgb(fill),
+                                                                diagram_check.hex_rgb(ink)), 4.5)
 
     def test_context_requires_roles_aligned_slots_and_direction(self):
         for mutate,want in (
