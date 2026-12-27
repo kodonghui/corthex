@@ -4,7 +4,7 @@
 
 A form borrows the arrangement of a familiar object. Position carries meaning: a stop on a route, a band in a stack, a row in a matrix. Pick one form for one question. For a series about a single system, keep the same names throughout.
 
-## 2. Rules every form keeps
+## 2. Rules for context, route, layers and matrix
 
 - Give each node two lines: its action or name in the reader's language above, and its actual file, command or component name in smaller monospace below. For context actors, the second line gives the actor's responsibility, not a technical identifier.
 - Number links crossing layers; put the explanation in a list below the drawing, not a sentence across a line.
@@ -17,7 +17,7 @@ A form borrows the arrangement of a familiar object. Position carries meaning: a
 - Every connector uses horizontal/vertical segments with square corners. Reroute or split if it crosses another connector, box or text; no background strokes or bridge gaps that hide a crossing.
 - Set `example: true` and a one-line `alternative` on a context system, capability, actor or exchange, a route station, a layer node, or a matrix item when it shows one of several viable ways. The generator marks its label with `(예시)` or `(example)` and names the other way in the caption below the drawing. A 1600×900 context figure has room for up to three example notes.
 
-## 3. The forms
+## 3. The original forms
 
 | Form | Question | What position means | Budget per picture | Leave out |
 | --- | --- | --- | --- | --- |
@@ -111,6 +111,22 @@ The width checks estimate glyph widths, with 5% tolerance, not a particular inst
 
 Before drawing, state the form, what it will include and what it will leave out in one line. After drawing, ask whether one node can go, two can become one, a line can go, or a label can go without losing the answer. Would the arrangement still tell the story without the words?
 
-Run `diagram-check.py --require-check` on each actual SVG. Render it as a PNG and look: no curve or diagonal connector; no line-line, line-box or line-text crossings; each label close to and above its arrow; readable role stickers and marks; correct group labels and no clipped contents. For a context series, confirm the fixed row positions, exactly one active arrow per focus frame and all arrows in the recap. Report render evidence, not just the JSON lint.
+Run `diagram-check.py --require-check` on each actual SVG with connectors. Render it as a PNG and check its horizontal and vertical routes, clear labels, readable role stickers and marks, correct group labels, and unclipped contents. For a context series, confirm the fixed row positions, exactly one active arrow per focus frame and all arrows in the recap. Report the rendered checks.
 
 Not yet included: wiring diagram, floor plan, before-and-after transition, decision ledger, reachability matrix, diagnostic matrix, verification scoreboard, process chart, genealogy, timetable, tournament bracket, floor directory and seating plan. Add a form when a real diagram needs it.
+
+## ERD
+
+[NEXUS comment and drawing tables](../assets/erd-nexus.json) show how a comment connects to a commit. Use `form: erd` with a single-line `title`, `summary` and accessible `caption`. Optional fields are `tag`, `badge`, `icon`, `source`, `lang`, `asof` and `public_names`.
+
+| Field | Meaning |
+| --- | --- |
+| `tables` | Each card has a unique `id`, reader-facing `label`, actual table name `sub`, zero-based `col` and `row`, and `columns`. Optional `span` holds the number of columns and rows occupied, for example `[2, 1]`. Use up to 15 tables. |
+| Card details | Optional icon and tone identify the card type. Use `key: true` for an independent highlight, `role` for a named actor, `gap` for missing evidence and `outside` for an external table. |
+| `columns` | Each row has a unique `id` within the table and either a `type` string or `values` pills with `label` and optional `tone`. Optional `keys` lists `PK` and/or `FK`, and `key: true` highlights this row. |
+| `links` | Each relation has a unique `id`, `from`, `to` and `kind`. Use `table.column` to connect to a row or `table` to place a port on an available side. The default cardinality is `["N", "1"]` in source-to-target order. Override it with `cardinality` or add a short `label`. Use up to 20 links. |
+| Link style and legend | `pass` and `block` distinguish the example's cascade and restrict relationships. The other line kinds are `read`, `write`, `back` and `grade`. Set `path: "key"` on the links in one connected highlight. Its cards count as one highlight toward the limit of three. Provide optional `legend` entries with `kind` and `label` to name and order the styles used. |
+
+Use `--theme board` for a document and `--theme stage` for a presentation. Board is the default. When `~/.corthex/fonts/PretendardVariable.woff2` exists, give its absolute path with `--font`. A font file is embedded only when passed explicitly. The current context, route, layers and matrix renderers use their original typography and layout.
+
+The renderer measures text with Pretendard widths and 8% fallback space, picks the smallest canvas that fits the content, and routes each link through clear horizontal and vertical tracks. Adjust `col` or `row`, or split the figure, when the router names a relationship that cannot fit. Read [the render checks](targets.md#check-the-render-not-just-the-config) for rounded turns and stage labels.

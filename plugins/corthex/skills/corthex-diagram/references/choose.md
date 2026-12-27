@@ -10,7 +10,8 @@ Write the one sentence the reader should see first, then pick the type that show
 | Who sends what to whom, and when? | Sequence diagram | `sequenceDiagram` |
 | Who sends what into one system, and who receives what from it? | System context map, one system with aligned input and output columns | Fixed SVG, `form: context` in [forms.md](forms.md) |
 | Which states does it pass through, and what moves it on? | State diagram | `stateDiagram-v2` |
-| What holds what, and how do the tables relate? | ERD or class diagram | `erDiagram`, `classDiagram` |
+| How do the tables and their columns relate? | ERD | Fixed SVG, `form: erd` in [forms.md](forms.md#erd). Use `erDiagram` for a Git document that renders the source or for a tool that reads it. |
+| How do the classes relate? | Class diagram | `classDiagram` |
 | What is built from what, layer by layer? | Layers or contexts as lanes; use a layer stack when boundary crossings are the point | `flowchart` with `subgraph` |
 | Where does one request go, in what order, and where does it branch? | Route map | Not Mermaid: SVG from `scripts/form-figure.py`, as [forms.md](forms.md) says |
 | What runs on what, and what crosses a boundary? | Layer stack | Not Mermaid: the same script, `form: layers` |

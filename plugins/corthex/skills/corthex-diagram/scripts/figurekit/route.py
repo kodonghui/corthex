@@ -1,0 +1,532 @@
+"""Deterministic orthogonal routing and a measured grid for card forms."""
+from bisect import bisect_right
+from collections import Counter, defaultdict
+from dataclasses import dataclass
+from heapq import heappop, heappush
+from itertools import count
+import math
+from time import perf_counter
+from typing import Optional, Tuple
+
+from .spec import LayoutError
+
+Point = Tuple[float, float]
+SIDES = ("right", "bottom", "left", "top")
+DIRECTIONS = ((1, 0), (0, 1), (-1, 0), (0, -1))
+
+
+@dataclass(frozen=True)
+class Rect:
+    left: float
+    top: float
+    right: float
+    bottom: float
+
+    @property
+    def width(self):
+        return self.right - self.left
+
+    @property
+    def height(self):
+        return self.bottom - self.top
+
+    @property
+    def center(self):
+        return ((self.left + self.right) / 2, (self.top + self.bottom) / 2)
+
+    def expand(self, pad):
+        return Rect(self.left - pad, self.top - pad, self.right + pad, self.bottom + pad)
+
+    def contains(self, other):
+        return (self.left <= other.left <= other.right <= self.right and
+                self.top <= other.top <= other.bottom <= self.bottom)
+
+    def touches(self, other):
+        return (max(self.left, other.left) <= min(self.right, other.right) and
+                max(self.top, other.top) <= min(self.bottom, other.bottom))
+
+
+@dataclass(frozen=True)
+class Cell:
+    id: str
+    col: int
+    row: int
+    width: float
+    height: float
+    span: Tuple[int, int] = (1, 1)
+
+
+@dataclass(frozen=True)
+class Grid:
+    boxes: dict
+    width: int
+    bottom: float
+    tracks_x: tuple
+    tracks_y: tuple
+
+
+@dataclass(frozen=True)
+class Port:
+    card: str
+    sides: Tuple[str, ...] = SIDES
+    offset: Optional[float] = None
+    note: Optional[Tuple[float, float]] = None
+
+
+@dataclass(frozen=True)
+class LineLabel:
+    width: float
+    height: float
+    rise: float = 0
+    visible: float = 10
+
+
+@dataclass(frozen=True)
+class Link:
+    id: str
+    start: Port
+    end: Port
+    label: Optional[LineLabel] = None
+
+
+@dataclass(frozen=True)
+class Routed:
+    points: Tuple[Point, ...]
+    label: Optional[Rect] = None
+    start_note: Optional[Rect] = None
+    end_note: Optional[Rect] = None
+
+
+class RouteError(LayoutError):
+    """The router exhausted its budget or could not clear an obstacle."""
+
+    def __init__(self, link_id, reason):
+        self.link_id = link_id
+        super().__init__("link {}: {}; change card col/row, widen a channel, or split the figure".format(
+            link_id, reason))
+
+
+def _grid_axis(cells, links, dimension, gap, track_gap):
+    start = (lambda c: c.col) if dimension == 0 else (lambda c: c.row)
+    size = (lambda c: c.width) if dimension == 0 else (lambda c: c.height)
+    slots = {c.id: tuple(range(start(c), start(c) + c.span[dimension])) for c in cells}
+    indexes = sorted({i for span in slots.values() for i in span})
+    positions = {i: j for j, i in enumerate(indexes)}
+    sizes = [0.0] * len(indexes)
+    traffic = [Counter() for _ in range(len(sizes) - 1)]
+    by_id = {cell.id: cell for cell in cells}
+    across = (lambda c: c.row) if dimension == 0 else (lambda c: c.col)
+    across_slots = sorted({across(cell) for cell in cells})
+    for link in links:
+        a, b = slots[link.start.card], slots[link.end.card]
+        if a[0] > b[0]:
+            a, b = b, a
+        first, last = sorted((across(by_id[link.start.card]), across(by_id[link.end.card])))
+        for i in range(positions[a[-1]], positions[b[0]]):
+            # Crossings at distant rows or columns can use the same lane
+            # width. Count concurrent demand in each part of the channel.
+            traffic[i].update(c for c in across_slots if first <= c <= last)
+    gaps = [max(gap, (max(demand.values(), default=0) + 1) * track_gap) for demand in traffic]
+    for cell in sorted(cells, key=lambda c: c.span[dimension]):
+        indices = [positions[i] for i in slots[cell.id]]
+        first, last = indices[0], indices[-1]
+        extra = max(0, size(cell) - sum(sizes[first:last+1]) - sum(gaps[first:last]))
+        for i in indices:
+            sizes[i] += math.ceil(extra / len(indices))
+    return slots, positions, sizes, gaps
+
+
+def _place_axis(sizes, gaps, start):
+    edges, tracks = [], []
+    for size, gap in zip(sizes, gaps + [0]):
+        end = start + size
+        edges.append((start, end))
+        if gap:
+            tracks.append(end + gap / 2)
+        start = end + gap
+    return edges, tuple(tracks)
+
+
+def layout_grid(cells, links, *, top, margin, widths, min_width=0,
+                column_gap=76, row_gap=62, track_gap=18, stretch=True):
+    """Fit logical cells into the smallest available width, with room for links."""
+    left_margin, right_margin = margin if isinstance(margin, tuple) else (margin, margin)
+    if not cells or not widths or any(cell.width <= 0 or cell.height <= 0 for cell in cells):
+        raise LayoutError("the layout needs supported canvas widths and positive card dimensions")
+    if len({cell.id for cell in cells}) != len(cells):
+        raise LayoutError("give every cell a distinct ID")
+    x_slots, x_pos, x_sizes, x_gaps = _grid_axis(cells, links, 0, column_gap, track_gap)
+    y_slots, y_pos, y_sizes, y_gaps = _grid_axis(cells, links, 1, row_gap, track_gap)
+    margin_width = left_margin + right_margin
+    need = max(min_width, sum(x_sizes) + sum(x_gaps) + margin_width)
+    width = next((w for w in widths if w >= need), None)
+    if width is None:
+        raise LayoutError("columns and their channels exceed the canvas by {:.0f} px; change card col/row or split the figure"
+                          .format(need - max(widths)))
+    if stretch:
+        extra = width - sum(x_sizes) - sum(x_gaps) - margin_width
+        x_sizes = [size + extra / len(x_sizes) for size in x_sizes]
+    xs, tracks_x = _place_axis(x_sizes, x_gaps, left_margin)
+    ys, tracks_y = _place_axis(y_sizes, y_gaps, top)
+    boxes = {}
+    for cell in cells:
+        x, y = x_slots[cell.id], y_slots[cell.id]
+        left, right = xs[x_pos[x[0]]][0], xs[x_pos[x[-1]]][1]
+        y0 = ys[y_pos[y[0]]][0]
+        box = Rect(left, y0, right if stretch else left + cell.width, y0 + cell.height)
+        if any(_interiors_overlap(box, placed) for placed in boxes.values()):
+            raise LayoutError("cards occupy overlapping grid cells; change card col/row or span")
+        boxes[cell.id] = box
+    return Grid(boxes, width, max(box.bottom for box in boxes.values()), tracks_x, tracks_y)
+
+
+def _interiors_overlap(a, b):
+    return (max(a.left, b.left) < min(a.right, b.right) and
+            max(a.top, b.top) < min(a.bottom, b.bottom))
+
+
+def _segment_box(a, b, pad=0):
+    return Rect(min(a[0], b[0])-pad, min(a[1], b[1])-pad,
+                max(a[0], b[0])+pad, max(a[1], b[1])+pad)
+
+
+def _label_box(x, y, width, height):
+    return Rect(x-width/2, y-height/2, x+width/2, y+height/2)
+
+
+def label_candidates(points, label, radius, head, port):
+    """Yield centered horizontal label bounds, longest available run first."""
+    legs = list(zip(points, points[1:]))
+    for i, (a, b) in sorted(enumerate(legs), key=lambda item: -_distance(*item[1])):
+        length = abs(a[0]-b[0])
+        if a[1] != b[1]:
+            continue
+        clear_a = radius if i else port
+        clear_b = radius if i+1 < len(legs) else head
+        if length < label.width + 2 * (max(clear_a, clear_b) + label.visible):
+            continue
+        yield i, _label_box((a[0]+b[0])/2, a[1]-label.rise, label.width, label.height)
+
+
+def _distance(a, b):
+    return abs(a[0]-b[0]) + abs(a[1]-b[1])
+
+
+def _direction(a, b):
+    if a[1] == b[1] and a[0] != b[0]:
+        return 0 if b[0] > a[0] else 2
+    if a[0] == b[0] and a[1] != b[1]:
+        return 1 if b[1] > a[1] else 3
+    return None
+
+
+def corners(points):
+    """Drop duplicate and collinear forward points, preserving genuine turns."""
+    result = []
+    for point in points:
+        if result and result[-1] == point:
+            continue
+        if len(result) >= 2:
+            direction = _direction(result[-2], result[-1])
+            if direction is not None and direction == _direction(result[-1], point):
+                result.pop()
+        result.append(point)
+    return tuple(result)
+
+
+@dataclass(frozen=True)
+class _Endpoint:
+    point: Point
+    escape: Point
+    direction: int
+    note: Optional[Rect]
+
+
+def _port_options(boxes, links, lead, bounds, note_offset, note_rise):
+    automatic = defaultdict(list)
+    for link in links:
+        for is_start, port in ((True, link.start), (False, link.end)):
+            if port.offset is None:
+                for side in port.sides:
+                    automatic[(port.card, side)].append((link.id, is_start))
+    offsets = {(card, side, key): (i + 1)/(len(keys) + 1)
+               for (card, side), keys in automatic.items() for i, key in enumerate(keys)}
+    options = {}
+    for link in links:
+        for is_start, port in ((True, link.start), (False, link.end)):
+            key = (link.id, is_start)
+            box = boxes[port.card]
+            options[key] = []
+            for side in port.sides:
+                direction = SIDES.index(side)
+                dx, dy = DIRECTIONS[direction]
+                extent = box.height if dx else box.width
+                shift = (offsets[(port.card, side, key)] * extent if port.offset is None else port.offset)
+                if not 5 <= shift <= extent - 5:
+                    continue
+                x = box.right if dx > 0 else box.left if dx < 0 else box.left + shift
+                y = box.bottom if dy > 0 else box.top if dy < 0 else box.top + shift
+                escape = (x + dx * lead, y + dy * lead)
+                note = None
+                if port.note:
+                    w, h = port.note
+                    note = _label_box(x + (dx * note_offset if dx else w/2 + 8),
+                                      y + (dy * note_offset if dy else -note_rise), w, h)
+                if bounds.contains(_segment_box((x, y), escape)) and (not note or bounds.contains(note)):
+                    options[key].append(_Endpoint((x, y), escape, direction, note))
+    return options
+
+
+class _Tracks:
+    """A lazy rectilinear graph with blocked intervals indexed by track."""
+
+    def __init__(self, bounds, padded, ends, preferred, spacing):
+        self.padded = padded
+        self.preferred = preferred
+        self.axes = tuple(self._axis(i, bounds, ends, spacing) for i in (0, 1))
+        self.indexes = tuple({v: i for i, v in enumerate(axis)} for axis in self.axes)
+        self.intervals = ({}, {})
+
+    def _axis(self, i, bounds, ends, spacing):
+        attr = ("left", "right") if i == 0 else ("top", "bottom")
+        lo, hi = (getattr(bounds, key) for key in attr)
+        coords = {lo, hi, *(end.escape[i] for end in ends),
+                  *self.preferred[i], *(getattr(r, key) for r in self.padded for key in attr)}
+        axis = sorted(v for v in coords if lo <= v <= hi)
+        # Add channels between obstacle edges, including a choice on each
+        # side of the center when there is room for several parallel lines.
+        for a, b in zip(axis, axis[1:]):
+            if b-a >= 2*spacing:
+                coords.update((a+(b-a)/4, a+3*(b-a)/4))
+            if b-a >= spacing:
+                coords.add((a+b)/2)
+        return sorted(v for v in coords if lo <= v <= hi)
+
+    def _blocked(self, i, value):
+        cache = self.intervals[i]
+        if value not in cache:
+            if i == 0:
+                spans = sorted((r.left, r.right) for r in self.padded if r.top < value < r.bottom)
+            else:
+                spans = sorted((r.top, r.bottom) for r in self.padded if r.left < value < r.right)
+            starts, ends = [], []
+            for lo, hi in spans:
+                if ends and lo < ends[-1]:
+                    ends[-1] = max(ends[-1], hi)
+                else:
+                    starts.append(lo)
+                    ends.append(hi)
+            cache[value] = (starts, ends)
+        return cache[value]
+
+    def open(self, a, b):
+        direction = _direction(a, b)
+        if direction is None:
+            return a == b
+        i = direction % 2
+        starts, ends = self._blocked(i, a[1-i])
+        low, high = sorted((a[i], b[i]))
+        j = bisect_right(ends, low)
+        return j == len(starts) or starts[j] >= high
+
+    def next_point(self, point, direction):
+        i = direction % 2
+        positions = self.axes[i]
+        j = self.indexes[i][point[i]] + (1 if direction < 2 else -1)
+        if 0 <= j < len(positions):
+            return (positions[j], point[1]) if i == 0 else (point[0], positions[j])
+        return None
+
+    def preference(self, point, direction):
+        # A tie between equal-length routes favors the center of a channel.
+        i = direction % 2
+        return min((abs(point[i] - v) for v in self.preferred[i]), default=0)
+
+
+def _templates(a, b, grid):
+    """Direct, L and Z/U routes, ordered later by turns and Manhattan length."""
+    x, y = a.escape
+    z, w = b.escape
+    if x == z or y == w:
+        yield (a.escape, b.escape), 0
+    yield (a.escape, (z, y), b.escape), 0
+    yield (a.escape, (x, w), b.escape), 0
+    # Include excursions around a card or back into the same side.
+    for t in grid.axes[0]:
+        yield (a.escape, (t, y), (t, w), b.escape), abs(t - (x+z)/2)
+    for t in grid.axes[1]:
+        yield (a.escape, (x, t), (z, t), b.escape), abs(t - (y+w)/2)
+
+
+def _graph_routes(starts, ends, grid, deadline):
+    """Search by turns first, then estimated total Manhattan distance."""
+    goals = defaultdict(list)
+    for end in ends:
+        goals[end.escape].append(end)
+    serial = count()
+    queue, costs, previous = [], {}, {}
+    estimates = {}
+
+    def push(point, direction, a, cost, parent):
+        state = (point, direction, a)
+        if cost >= costs.get(state, (math.inf, math.inf, math.inf)):
+            return
+        costs[state], previous[state] = cost, parent
+        if point not in estimates:
+            estimates[point] = min(_distance(point, goal) for goal in goals)
+        bends, length, tie = cost
+        heappush(queue, (bends, length + estimates[point], tie, next(serial), state, cost))
+
+    for a in starts:
+        push(a.escape, a.direction, a, (0, 0, 0), None)
+    expanded = 0
+    while queue:
+        _, _, _, _, state, cost = heappop(queue)
+        if costs[state] != cost:
+            continue
+        expanded += 1
+        if expanded > 24000 or (expanded % 128 == 0 and perf_counter() >= deadline):
+            return
+        point, direction, a = state
+        for end in goals.get(point, ()):
+            if direction == end.direction:
+                continue
+            path = [end.point, point]
+            parent = previous[state]
+            while parent is not None:
+                path.append(parent[0])
+                parent = previous[parent]
+            path.append(a.point)
+            yield a, end, corners(reversed(path))
+        for next_dir in (direction, (direction+1) % 4, (direction-1) % 4):
+            target = grid.next_point(point, next_dir)
+            if target is None or not grid.open(point, target):
+                continue
+            turn = next_dir != direction
+            tie = grid.preference(point, direction) if turn else 0
+            push(target, next_dir, a, (cost[0]+turn, cost[1]+_distance(point, target), cost[2]+tie), state)
+
+
+def _attached(a, b, points):
+    directions = [_direction(p, q) for p, q in zip(points, points[1:])]
+    if not directions or None in directions:
+        return False
+    return (directions[0] == a.direction and directions[-1] == (b.direction+2) % 4 and
+            all((u-v) % 4 != 2 for u, v in zip(directions, directions[1:])))
+
+
+def _fit(a, b, points, link, solid, wires, bounds, radius, head, port):
+    segments = [_segment_box(p, q) for p, q in zip(points, points[1:])]
+    if any(segment.touches(other) for i, segment in enumerate(segments) for other in segments[:max(0, i-1)]):
+        return None
+    notes = tuple(end.note for end in (a, b) if end.note)
+    for note in notes:
+        if any(note.expand(1.5).touches(obstacle) for obstacle in solid + wires + segments):
+            return None
+    if len(notes) == 2 and notes[0].touches(notes[1]):
+        return None
+    if link.label:
+        for i, label in label_candidates(points, link.label, radius, head, port):
+            if (bounds.contains(label) and
+                    not any(label.expand(1.5).touches(r) for r in solid + wires + list(notes)) and
+                    not any(label.expand(1.5).touches(r) for j, r in enumerate(segments) if i != j)):
+                return Routed(points, label, a.note, b.note)
+        return None
+    return Routed(points, None, a.note, b.note)
+
+
+def _find(link, options, boxes, obstacles, wires, bounds, preferred, clearance,
+          radius, head, port, deadline):
+    padded = [box.expand(clearance) for box in boxes.values()]
+    solid = list(boxes.values()) + obstacles
+    # Give labels and endpoint notes a small stroke-clearance buffer.
+    blockers = [r.expand(clearance) for r in obstacles] + wires
+
+    def clear_stub(endpoint, card):
+        stub = _segment_box(endpoint.point, endpoint.escape)
+        return not (any(stub.touches(r.expand(clearance)) for key, r in boxes.items() if key != card) or
+                    any(stub.touches(r) for r in blockers))
+
+    starts = [a for a in options[link.id, True] if clear_stub(a, link.start.card)]
+    ends = [b for b in options[link.id, False] if clear_stub(b, link.end.card)]
+    if not starts or not ends:
+        return None
+    grid = _Tracks(bounds, padded + blockers, starts + ends, preferred, 2*clearance)
+    candidates = []
+    for a in starts:
+        if perf_counter() >= deadline:
+            return None
+        for b in ends:
+            for inner, bias in _templates(a, b, grid):
+                points = corners((a.point, *inner, b.point))
+                if _attached(a, b, points) and all(grid.open(p, q) for p, q in zip(inner, inner[1:])):
+                    length = sum(_distance(p, q) for p, q in zip(points, points[1:]))
+                    candidates.append((len(points), length, bias, points, a, b))
+    for _, _, _, points, a, b in sorted(candidates, key=lambda option: option[:4]):
+        result = _fit(a, b, points, link, solid, wires, bounds, radius, head, port)
+        if result is not None:
+            return result
+    for a, b, points in _graph_routes(starts, ends, grid, deadline):
+        if not _attached(a, b, points):
+            continue
+        result = _fit(a, b, points, link, solid, wires, bounds, radius, head, port)
+        if result is not None:
+            return result
+    return None
+
+
+def route(boxes, links, *, bounds, obstacles=(), tracks_x=(), tracks_y=(),
+          clearance=7, radius=9, head=9, port=4, note_offset=15, note_rise=11, deadline=None):
+    """Return all routes or raise RouteError; reserve tracks and label bounds.
+
+    Boxes and bounds are in Canvas coordinates. Container outlines are
+    decorative; pass their headings or other opaque areas as obstacles.
+    An absolute perf_counter deadline can be shared across layout retries.
+    """
+    if not links:
+        return {}
+    if deadline is None:
+        deadline = perf_counter() + 2.5
+    by_id = {link.id: link for link in links}
+    if len(by_id) != len(links):
+        raise LayoutError("give every routed link a distinct ID")
+    if any(port.card not in boxes for link in links for port in (link.start, link.end)):
+        raise LayoutError("each routed port must name an existing box")
+    options = _port_options(boxes, links, max(radius, head) + clearance + 2,
+                            bounds, note_offset, note_rise)
+
+    def distance(link):
+        return _distance(boxes[link.start.card].center, boxes[link.end.card].center)
+
+    # Retry different orders without modifying the input or using randomness.
+    initial = tuple(link.id for link in links)
+    short = tuple(link.id for link in sorted(links, key=distance))
+    long = tuple(link.id for link in sorted(links, key=lambda link: -distance(link)))
+    orders = [initial, short, long, initial[::-1]]
+    attempted = set()
+    failure = initial[0]
+    for order in orders:
+        if order in attempted:
+            continue
+        attempted.add(order)
+        wires, placed = [], {}
+        for link_id in order:
+            if perf_counter() >= deadline:
+                raise RouteError(link_id, "routing time limit reached")
+            found = _find(by_id[link_id], options, boxes, list(obstacles), wires, bounds,
+                          (tracks_x, tracks_y), clearance, radius, head, port, deadline)
+            if perf_counter() >= deadline:
+                raise RouteError(link_id, "routing time limit reached")
+            if found is None:
+                failure = link_id
+                # Give a blocked relationship first choice of tracks next.
+                orders.append((link_id,) + tuple(other for other in initial if other != link_id))
+                break
+            placed[link_id] = found
+            wires.extend(_segment_box(a, b, clearance) for a, b in zip(found.points, found.points[1:]))
+            wires.extend(box.expand(2) for box in (found.label, found.start_note, found.end_note) if box)
+        else:
+            return {link_id: placed[link_id] for link_id in initial}
+        if len(attempted) >= 6:
+            break
+    raise RouteError(failure, "no clear orthogonal route with room for its labels")

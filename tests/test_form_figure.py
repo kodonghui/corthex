@@ -4,10 +4,12 @@ import importlib.util
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 import xml.etree.ElementTree as ET
 
 from _common import PLUGINS, read_text
@@ -22,7 +24,8 @@ EXAMPLES = ("route-request", "layers-runtime", "matrix-files")
 def load():
     spec = importlib.util.spec_from_file_location("corthex_form_figure", SCRIPT)
     module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
+    with mock.patch.object(sys, "path", [str(SCRIPT.parent), *sys.path]):
+        spec.loader.exec_module(module)
     return module
 
 
@@ -48,16 +51,20 @@ def run(*args, env=None):
 
 class ScriptShapeTest(unittest.TestCase):
     def test_parses_as_python_3_8_and_imports_only_the_standard_library(self):
-        tree = ast.parse(read_text(SCRIPT), feature_version=(3, 8))
-        allowed = {"argparse", "collections", "datetime", "ipaddress", "json", "math", "os", "pathlib", "re", "stat", "sys", "tempfile", "xml"}
-        for node in ast.walk(tree):
-            if isinstance(node, ast.Import):
-                names = [alias.name.split(".")[0] for alias in node.names]
-            elif isinstance(node, ast.ImportFrom):
-                names = [node.module.split(".")[0]]
-            else:
-                continue
-            self.assertTrue(set(names) <= allowed, names)
+        standard = {"argparse", "base64", "bisect", "collections", "dataclasses", "datetime",
+                    "heapq", "importlib", "ipaddress", "itertools", "json", "math", "os",
+                    "pathlib", "re", "stat", "sys", "tempfile", "time", "typing", "unicodedata", "xml"}
+        kit = SCRIPT.parent / "figurekit"
+        local = {path.stem for path in kit.glob("*.py")}
+        for path in [SCRIPT, *sorted(kit.glob("*.py"))]:
+            with self.subTest(file=path.name):
+                tree = ast.parse(read_text(path), feature_version=(3, 8))
+                for node in ast.walk(tree):
+                    if isinstance(node, ast.Import):
+                        self.assertTrue({alias.name.split(".")[0] for alias in node.names} <= standard)
+                    elif isinstance(node, ast.ImportFrom):
+                        self.assertIn(node.module.split(".")[0],
+                                      local if node.level == 1 else standard | {"figurekit"})
 
     def test_guide_is_linked_and_names_every_check(self):
         guide = read_text(GUIDE)
@@ -82,7 +89,7 @@ class RenderTest(unittest.TestCase):
             with self.subTest(name=name):
                 data = example(name)
                 _, original = figure.evaluate(data)
-                item = min(figure.nodes_of(data), key=lambda node: len(node["label"]))
+                item = min(figure.legacy.nodes_of(data), key=lambda node: len(node["label"]))
                 item.update(example=True, alternative="Run a background job.")
                 findings, fig = figure.evaluate(data)
                 self.assertEqual(findings, [])
@@ -93,7 +100,7 @@ class RenderTest(unittest.TestCase):
                 self.assertIn(item["label"]+" (Alternative): Run a background job.", texts)
 
     def test_short_arrowhead_uses_the_last_distinct_points(self):
-        fig = figure.Figure({"form": "layers", "title": "Flow", "caption": "A short connection."}, 400)
+        fig = figure.legacy.Figure({"form": "layers", "title": "Flow", "caption": "A short connection."}, 400)
         fig.line([(10, 80), (18, 80), (18, 80)], "read", "link", arrow=True)
         root = ET.fromstring(fig.svg())
         shaft = root.find(SVG+"polyline")
@@ -113,8 +120,8 @@ class RenderTest(unittest.TestCase):
                 self.assertEqual(svg.find(SVG + "desc").text, data["caption"])
                 self.assertEqual(svg.get("role"), "img")
                 self.assertTrue(svg.get("aria-labelledby"))
-                self.assertTrue(all(int(t.get("font-size")) in figure.RAMP for t in svg.iter(SVG + "text")))
-                self.assertEqual(figure.RAMP, (11, 12, 14, 20))
+                self.assertTrue(all(int(t.get("font-size")) in figure.legacy.RAMP for t in svg.iter(SVG + "text")))
+                self.assertEqual(figure.legacy.RAMP, (11, 12, 14, 20))
                 self.assertIn("Key step", fig.svg())
                 self.assertIn("Missing evidence", fig.svg())
                 found,_,_,complete=diagram_check.svg_check(fig.svg())
@@ -448,7 +455,7 @@ class ContextTest(unittest.TestCase):
         flow.update(example=True, alternative="현장에서 직접 신청할 수 있습니다.")
         findings, recap = figure.evaluate(data)
         self.assertEqual(findings, [])
-        for frame in (recap, figure.context(data, flow)):
+        for frame in (recap, figure.legacy.context(data, flow)):
             root = ET.fromstring(frame.svg())
             self.assertEqual((root.get("width"), root.get("height")), ("1600", "900"))
             texts = [el.text for el in root.iter(SVG+"text")]
@@ -466,7 +473,7 @@ class ContextTest(unittest.TestCase):
         data=example("context-umbrella")
         errors,full=figure.evaluate(data)
         self.assertEqual(errors,[])
-        sources=[full.svg()]+[figure.context(data,flow).svg() for flow in data["flows"]]
+        sources=[full.svg()]+[figure.legacy.context(data,flow).svg() for flow in data["flows"]]
         roots=[ET.fromstring(src) for src in sources]
 
         def edges(root):
@@ -498,7 +505,7 @@ class ContextTest(unittest.TestCase):
                 hot=flow["actor"]==actor["id"]
                 self.assertEqual(rectangles[x,y,300,140].get("stroke"),"#212529" if hot else "#777c82")
                 badge=rectangles[x+187,y+10,101,32]
-                self.assertEqual(badge.get("fill"),figure.ROLES[actor["role"]][2] if hot else figure.QUIET_ROLES[actor["role"]][0])
+                self.assertEqual(badge.get("fill"),figure.legacy.ROLES[actor["role"]][2] if hot else figure.legacy.QUIET_ROLES[actor["role"]][0])
             for j,step in enumerate(data["system"]["steps"]):
                 self.assertEqual(rectangles[625,330+j*100,350,72].get("stroke"),
                                  "#212529" if step["id"]==flow.get("step") else "#777c82")
@@ -523,16 +530,16 @@ class ContextTest(unittest.TestCase):
         paired=[(float(e.get("points").split()[0].split(",")[1]),e) for f,e in zip(data["flows"],all_edges)
                 if f["actor"]=="borrower"]
         self.assertEqual(abs(paired[0][0]-paired[1][0]),56)
-        for role in figure.ROLES.values():
+        for role in figure.legacy.ROLES.values():
             self.assertGreaterEqual(diagram_check.contrast(diagram_check.hex_rgb(role[2]),
                                                             diagram_check.hex_rgb(role[3])),4.5)
-        for fill,ink in figure.QUIET_ROLES.values():
+        for fill,ink in figure.legacy.QUIET_ROLES.values():
             self.assertGreaterEqual(diagram_check.contrast(diagram_check.hex_rgb(fill),diagram_check.hex_rgb(ink)),4.5)
 
     def test_role_palette_shared_with_structural_step_generator(self):
         from test_stepped_figure import figure as stepped
-        self.assertEqual(figure.ROLES,stepped.ROLES)
-        self.assertEqual(figure.QUIET_ROLES,stepped.QUIET_ROLES)
+        self.assertEqual(figure.legacy.ROLES,stepped.ROLES)
+        self.assertEqual(figure.legacy.QUIET_ROLES,stepped.QUIET_ROLES)
 
     def test_context_requires_roles_aligned_slots_and_direction(self):
         for mutate,want in (
@@ -605,6 +612,8 @@ class CliTest(unittest.TestCase):
             base = Path(tmp).resolve()
             script = base / "skill's script.py"
             script.write_bytes(SCRIPT.read_bytes())
+            kit = base / "figurekit"
+            shutil.copytree(SCRIPT.parent / "figurekit", kit, ignore=shutil.ignore_patterns("__pycache__"))
             spec, out = base / "reader's notes & data.json", base / "reader's picture & labels.svg"
             spec.write_text(json.dumps(example("layers-runtime")), encoding="utf-8")
             original = spec.read_bytes()
@@ -612,13 +621,14 @@ class CliTest(unittest.TestCase):
                                     shell=False, capture_output=True, timeout=30)
             self.assertEqual(result.returncode, 0, result.stdout)
             self.assertIn(b"0 findings", result.stdout)
-            self.assertEqual(set(base.iterdir()), {script, spec})
+            self.assertEqual(set(base.iterdir()), {script, spec, kit})
+            self.assertFalse((kit / "__pycache__").exists())
             result = subprocess.run([sys.executable, str(script), "-o", str(out), "--", str(spec)],
                                     shell=False, capture_output=True, timeout=30)
             self.assertEqual(result.returncode, 0, result.stdout)
             self.assertEqual(ET.parse(out).getroot().tag, SVG + "svg")
             self.assertEqual(spec.read_bytes(), original)
-            self.assertEqual(set(base.iterdir()), {script, spec, out})
+            self.assertEqual(set(base.iterdir()), {script, spec, out, kit})
 
     def test_duplicate_json_field_cannot_hide_a_value(self):
         with tempfile.TemporaryDirectory() as tmp:

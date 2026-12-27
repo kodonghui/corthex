@@ -34,6 +34,7 @@ When a reply or a document explains a flow, a structure, a comparison or a chang
 - Write the one sentence the reader should see in the diagram first. Pick the diagram type for it with [references/choose.md](references/choose.md).
 - When the reader asks how something works inside, such as a search index, use [scripts/concept-figure.py](scripts/concept-figure.py) to generate a fixed-position SVG from the [concept spec](references/concept.md).
 - When the reader asks who sends what to a system and who receives what, generate the fixed **system context** form with [scripts/form-figure.py](scripts/form-figure.py). Use the same generator for request routes, runtime layers and file writers/readers.
+- For relationships among tables and columns, use the **ERD** form of [scripts/form-figure.py](scripts/form-figure.py). Use the default board theme for documents and the stage theme for presentations. Keep an ERD in Mermaid where a Git document must render that source or another tool reads it.
 - For narration that focuses on existing system exchanges, generate fixed-position SVG with [scripts/form-figure.py](scripts/form-figure.py) and a context spec with `--steps` by default. That option is for the context form. Follow the [focus-frame rules](references/stepped.md#presentation-default-focus-one-existing-arrow) for other forms too.
 - When boxes appear, change or disappear as a system grows or a request travels, generate a stepped figure with [scripts/stepped-figure.py](scripts/stepped-figure.py). Keep every box in one position and explain one change in each step.
 - Before drawing, state in one line the form, what belongs in it and what is left out.
@@ -48,15 +49,16 @@ For a simple diagram, start with Mermaid as described in step 3. When the chosen
 | --- | --- | --- |
 | How does one turn or request travel as parts appear, change or disappear? | [stepped-figure.py](scripts/stepped-figure.py) | Fixed node positions, links and ordered steps with visibility changes and flows. See [stepped.md](references/stepped.md). |
 | Who exchanges what with a system? Where does a request go? What runs in each layer, or who writes and reads each item? | [form-figure.py](scripts/form-figure.py) | A `context`, `route`, `layers` or `matrix` spec with that form's actors and flows, stations and lines, layers and links, or writer/item/reader rows. See [forms.md](references/forms.md). |
+| How do tables and their columns relate? | [form-figure.py](scripts/form-figure.py) | An `erd` spec with tables, columns and links. See [forms.md](references/forms.md#erd). |
 | How does a mechanism work inside, such as an index or a search over points? | [concept-figure.py](scripts/concept-figure.py) | A flat or stacked point layout with nodes and links, an optional query point and optional walk frames. See [concept.md](references/concept.md). |
 
 Follow [references/grammar.md](references/grammar.md):
 
 - The **shape** says what a box is: start or end, document, store, process, decision, LLM or grading. A thick red border marks the key step, a grey dotted box marks what the source does not say.
 - The **line** says what happens to data: write into a store, read from a store, pass on without a store, or grade against the source.
-- **Route every connector horizontally or vertically.** No diagonal segment, curve, rounded turn, line hop, overlap or crossing of another line, box or text. Move nodes, change ports or split the figure; never hide a crossing with a painted gap. This concerns connectors, not geometric outlines, arrowheads or the plotted geometry of measured data.
+- **Route every connector horizontally or vertically.** Keep square turns in Mermaid and the original fixed forms. The board and stage themes round only the right-angle turn. Keep every route clear of other connectors, boxes and text. Move nodes, change ports or split the figure if the lint reports a crossing.
 - Every actor and action step carries a **role sticker** with both its role word and the fixed role colour: person (blue), AI (orange), automatic/system (gray). Roles distinguish who acts, not what data moves; preserve contrast in quiet and active states. Read the sizes, palette and rules in the grammar.
-- Put short data/message labels on the center of their own horizontal segment, just above the line; a Korean label is a natural Korean noun phrase, not a translated sentence. A two-way exchange is two separate parallel arrows, one above the other.
+- Center short data or message labels above their own horizontal segment. Stage-theme labels use an opaque pill on their own line, with 10 px of clear line on both sides. A Korean label is a natural Korean noun phrase. A two-way exchange uses two separate parallel arrows, one above the other.
 - **Lanes** separate when or by whom things happen, and a **legend** names every shape, line and tag the diagram uses.
 - A flowchart of a structure rather than a flow, such as a context map or a screen tree, uses no box kinds and says `%% grammar: structure` in its source.
 - Use the real names and numbers from the source, with where they came from. Mark what the source does not say instead of filling it in.
@@ -80,10 +82,11 @@ Follow [references/grammar.md](references/grammar.md):
 - After rendering **every** connector diagram (including every presentation frame), run `python3 '<absolute skill directory>/scripts/diagram-check.py' --require-check -- '<rendered.svg>'`. A source lint pass is not a render pass. The SVG lint checks exact connector coordinates against supported box bounds and estimated text bounds; see [references/targets.md](references/targets.md) for supported geometry and measuring actual text. "Not checked" is not a pass: for unsupported render geometry, inspect/measure it in the local browser or redraw as supported SVG.
 - For a concept figure, run [scripts/concept-figure.py](scripts/concept-figure.py) with `--check` on its spec the same way, then render every frame.
 - For a form figure, check its spec first: `python3 '<absolute skill directory>/scripts/form-figure.py' --check -- '<spec.json>'`, then draw with `-o '<out.svg>' -- '<spec.json>'`. For a narrated context diagram add `--steps` to make each focused SVG and the final map from the same spec.
+- For ERDs, pass `--theme stage` to check and draw the presentation layout. If `~/.corthex/fonts/PretendardVariable.woff2` exists, resolve it to an absolute path and pass it with `--font` to embed it locally.
 - For a stepped figure, run `python3 '<absolute skill directory>/scripts/stepped-figure.py' --check -- '<spec.json>'`, then render every step and the sheet. Check the changes, fixed positions, metric sources and line labels.
 - SVG output paths, including numbered names and their directory components, must not be symbolic links or reparse points. Use a verified, non-linked output directory; a generator writes a temporary sibling and replaces the destination.
 - Ask whether a node, a pair of nodes, a line or a label can be removed or combined without losing the answer.
-- Render the actual SVG as a PNG and inspect at viewing size. The required post-render checklist: **no curves or diagonal connectors; no crossings** (line-line, line-box or line-text, including hidden overlaps); labels centered above their own arrows; every role sticker readable in both states, with contrast and role words; no mid-word breaks or clipped text; group names and boundaries clear; fixed positions and one active arrow per narrated frame; complete recap. Fix and rerender until it passes. Say what was actually checked.
+- Render the actual SVG as a PNG and inspect at viewing size. Check horizontal and vertical routes, clear turns, labels clear of other geometry, readable role stickers, unclipped text, and clear group names and boundaries. In narration frames also check fixed positions, one active arrow per frame and the complete recap. Fix and rerender until it passes. Say what was actually checked.
 - The lint checks the grammar, not the truth. Compare every box and line with the source.
 
 ### 5. Caption
@@ -116,3 +119,4 @@ The grammar has a version. A new kind of box, line or rule comes from a real dia
 | [assets/matrix-files.json](assets/matrix-files.json) | A write-read matrix for its files and stores |
 | [assets/request-path.json](assets/request-path.json) | A six-step example of a request path growing into a cached service |
 | [assets/context-umbrella.json](assets/context-umbrella.json) | An umbrella rental system: aligned inputs and outputs, return arrows, role stickers and narration order |
+| [assets/erd-nexus.json](assets/erd-nexus.json) | NEXUS comment and drawing tables with the path from a comment to a commit |

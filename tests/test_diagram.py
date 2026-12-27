@@ -446,6 +446,64 @@ class RenderedGeometryTest(unittest.TestCase):
         self.assertIn("R2",self.codes('<polyline points="2,2 10,10 20,10"/>'))
         self.assertIn("R2",self.codes('<line x1="10" y1="10" x2="50" y2="51"/>'))
 
+    def test_tangent_quadratic_and_arc_turns_are_checked_as_square_spines(self):
+        for path in ("M10 20 H62 Q70 20 70 28 V80", "M10 20 h52 q8 0 8 8 v52",
+                     "M10 20 H62 A8 8 0 0 1 70 28 V80", "M70 80 v-52 a8 8 0 0 0 -8 -8 H10"):
+            with self.subTest(path=path):
+                arrow = '<path d="'+path+'" fill="none"/>'
+                findings, _, count, complete = self.check_svg(arrow)
+                self.assertEqual((findings, count, complete), ([], 1, True))
+                # This intersection is in the small area cut off by the
+                # fillet. The lint checks the original orthogonal spine.
+                self.assertIn("R4", self.codes(arrow+'<line x1="69" y1="10" x2="69" y2="21"/>'))
+
+    def test_invalid_rounded_turns_are_rejected(self):
+        for path in ("M10 20 H55 Q70 20 70 35 V80",
+                     "M10 20 H55 A15 15 0 0 1 70 35 V80",
+                     "M10 20 H62 Q69 21 70 28 V80",
+                     "M10 20 H62 Q70 20 70 27 V80",
+                     "M10 20 H62 A8 8 0 0 0 70 28 V80",
+                     "M10 20 H62 A8 8 0 1 1 70 28 V80",
+                     "M10 20 H62 Q70 20 70 28 V22",
+                     "M10 20 L62 21 Q70 21 70 29 V80"):
+            with self.subTest(path=path):
+                self.assertIn("R2", self.codes('<path d="'+path+'" fill="none"/>'))
+        self.assertIn("R2", self.codes('<path transform="scale(2)" '
+                                       'd="M10 20 H62 Q70 20 70 28 V80" fill="none"/>'))
+
+    def test_an_opaque_pill_with_visible_line_on_both_sides_passes(self):
+        body = ('<path id="send" d="M10 60 H152 Q160 60 160 68 V120" fill="none"/>'
+                '<circle cx="10" cy="60" r="3" data-diagram-port-for="send"/>'
+                '<g data-diagram-label-for="send"><rect x="45" y="48" width="70" height="24" rx="12" fill="#fff"/>'
+                '<text font-size="12" x="62" y="64">Message</text></g>')
+        findings, _, count, complete = self.check_svg(body)
+        self.assertEqual((findings, count, complete), ([], 1, True))
+        standalone = ('<line id="send" x1="20" y1="60" x2="120" y2="60"/>'
+                      '<rect data-diagram-label-for="send" x="30" y="48" width="80" height="24" fill="#fff"/>')
+        self.assertEqual(self.check_svg(standalone)[0], [])
+
+    def test_pill_exemption_cannot_hide_another_line_or_cover_the_whole_line(self):
+        edge = '<line id="send" x1="20" y1="60" x2="120" y2="60"/>'
+        pill = ('<rect data-diagram-label-for="send" x="45" y="48" width="55" height="24" rx="12" fill="#fff"/>')
+        for body in (
+            edge + '<line x1="70" y1="10" x2="70" y2="48"/>' + pill,
+            edge + '<line x1="70" y1="10" x2="70" y2="50"/>' + pill,
+            edge + pill.replace('x="45"', 'x="20"').replace('width="55"', 'width="100"'),
+            edge + pill.replace('width="55"', 'width="66"'),
+            edge + pill.replace('fill="#fff"', 'fill="none"'),
+            edge + '<g opacity=".9">'+pill+'</g>',
+            edge + '<rect x="100" y="35" width="30" height="13"/>' + pill,
+            edge + pill.replace('for="send"', 'for="missing"'),
+            edge + '<line id="send" x2="10"/>' + pill,
+            pill + edge,
+            edge + pill.replace('x="45"', 'x="32"') +
+            '<circle cx="20" cy="60" r="4" data-diagram-port-for="send"/>',
+            '<path id="send" d="M20 60 H152 Q160 60 160 68 V120" fill="none"/>' +
+            pill.replace('x="45"', 'x="98"'),
+        ):
+            with self.subTest(body=body):
+                self.assertIn("R6", self.codes(body))
+
     def test_line_box_and_text_intersections(self):
         line='<line x1="10" y1="100" x2="160" y2="100"/>'
         self.assertIn("R3",self.codes(line+'<rect x="70" y="90" width="20" height="20"/>'))

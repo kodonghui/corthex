@@ -1,0 +1,449 @@
+"""Shared SVG primitives for figures built from content and measured bounds."""
+import math
+from xml.sax.saxutils import escape, quoteattr
+
+from .icons import ICONS
+from .route import LineLabel, Rect, corners
+from .spec import LayoutError, WidthError
+from .theme import FONT_FAMILY, LINE_LABELS, ROLES
+from .widths import text_width
+
+
+def _n(number):
+    return format(number, ".4f").rstrip("0").rstrip(".") or "0"
+
+
+def _attrs(**values):
+    return "".join(" " + key.replace("_", "-") + "=" + quoteattr(str(value))
+                   for key, value in values.items() if value is not None)
+
+
+def _coords(rect):
+    return " ".join(_n(v) for v in (rect.left, rect.top, rect.right, rect.bottom))
+
+
+def _fit_width(width, limit, where):
+    if width > limit + .01:
+        raise WidthError("{} exceeds its available width by {:.1f} px".format(where, width-limit))
+
+
+def _pill_width(value, size, weight, pad):
+    return math.ceil(text_width(value, size, weight) + pad*2)
+
+
+def label_space(theme, value):
+    """Measure the clearance needed by a wire label in this theme."""
+    size = theme["line_label_size"]
+    if theme["label_on_line"]:
+        return LineLabel(_pill_width(value, size, 600, 10), 24, visible=theme["line_space"])
+    return LineLabel(text_width(value, size, 600), size*1.1, theme["wire_label_rise"], 3)
+
+
+def row_width(theme, label, *, keys=(), detail=None, values=(), hot=False):
+    t = theme
+    left = max(48, 14 + sum(_pill_width(key, 11, 600, t["pill_padding"]) + 4 for key in keys))
+    right = text_width(detail, t["detail_size"]) if detail else 0
+    right += sum(_pill_width(value, t["source_size"], 500, t["pill_padding"]) + t["pill_gap"] for value, _ in values)
+    return left + text_width(label, t["body_size"], 600 if keys or hot else 400) + 8 + right + 14
+
+
+def boundary_text(value, gap, outside, language):
+    ko = language == "ko"
+    if gap:
+        value += " (원문에 없음)" if ko else " (not in the source)"
+    if outside:
+        value += " · 바깥" if ko else " · Outside"
+    return value
+
+
+def _source(data):
+    value = data.get("source", "")
+    asof = data.get("asof")
+    if asof and asof not in value:
+        word = "기준" if data.get("lang") == "ko" else "As of"
+        value = (value + "  ·  " if value else "") + word + " " + asof
+    return value
+
+
+def header_width(data, theme):
+    """Minimum canvas width for the header typography in its chosen theme."""
+    summary = text_width(data["summary"], theme["summary_size"])
+    title = text_width(data["title"], theme["title_size"], theme["title_weight"])
+    badge = _pill_width(data["badge"], theme["badge_text_size"], 600, 14) if data.get("badge") else 0
+    icon = (34 if theme["name"] == "board" else 46) if data.get("icon") else 0
+    if theme["name"] == "board":
+        tag = _pill_width(data["tag"], theme["tag_size"], 500, 8) + 14 if data.get("tag") else 0
+        content = title + icon + tag + summary + 24 + (badge + 16 if badge else 0)
+    else:
+        tag = _pill_width(data["tag"], theme["tag_size"], 600, 17) if data.get("tag") else 0
+        content = max(title + icon, summary, tag + (badge + 12)*2 if badge else tag)
+    return math.ceil(content + 2*theme["margin"])
+
+
+def footer_width(data, theme, items):
+    """Minimum width for an ordered legend and source on the same line."""
+    legend = sum(theme["legend_sample"] + 8 + text_width(text, theme["legend_size"], 500) +
+                 theme["legend_spacing"] for _, text in items)
+    return math.ceil(legend + text_width(_source(data), theme["source_size"]) + 2*theme["margin"])
+
+
+def line_legend(kinds, language="en", names=None):
+    """Use supplied legend names and order for the kinds actually drawn."""
+    names = names or {}
+    return [(kind, names.get(kind, LINE_LABELS[kind][int(language == "ko")]))
+            for kind in dict.fromkeys([*names, *LINE_LABELS]) if kind in kinds and kind in LINE_LABELS]
+
+
+def _gradient(name, stops, x1=0, y1=0, x2=0, y2=1):
+    return ('<linearGradient' + _attrs(id=name, x1=x1, y1=y1, x2=x2, y2=y2) + '>' +
+            "".join("<stop" + _attrs(offset=o, stop_color=c, stop_opacity=a) + "/>" for o, c, a in stops) +
+            "</linearGradient>")
+
+
+def _shadow(name, settings):
+    dy, blur, color, opacity = settings
+    return ('<filter' + _attrs(id=name, x="-25%", y="-25%", width="150%", height="165%") +
+            '><feDropShadow' + _attrs(dx=0, dy=dy, stdDeviation=blur, flood_color=color, flood_opacity=opacity) +
+            '/></filter>')
+
+
+def _rounded_path(points, radius):
+    directions = []
+    for a, b in zip(points, points[1:]):
+        dx, dy = b[0]-a[0], b[1]-a[1]
+        if bool(dx) == bool(dy):
+            raise LayoutError("a connector must have nonempty horizontal or vertical segments")
+        directions.append((dx, dy))
+    if not directions:
+        raise LayoutError("a connector needs two distinct points")
+
+    def pair(point):
+        return " ".join(_n(v) for v in point)
+
+    data = ["M" + pair(points[0])]
+    for i, b in enumerate(points[1:-1]):
+        dx, dy = directions[i]
+        sx, sy = directions[i+1]
+        a_len, b_len = abs(dx)+abs(dy), abs(sx)+abs(sy)
+        if bool(dx) == bool(sx):
+            raise LayoutError("a connector must turn without retracing its own line")
+        # Leave a measurable straight shoulder even between two tight turns.
+        r = min(radius, a_len/2-.025, b_len/2-.025)
+        if r <= .025:
+            data.append("L" + pair(b))
+            continue
+        p = (b[0]-dx/a_len*r, b[1]-dy/a_len*r)
+        q = (b[0]+sx/b_len*r, b[1]+sy/b_len*r)
+        data.extend(("L" + pair(p), "Q" + pair(b) + " " + pair(q)))
+    data.append("L" + pair(points[-1]))
+    return " ".join(data)
+
+
+class Canvas:
+    """Layers and drawing methods. Coordinates are logical SVG pixels."""
+
+    def __init__(self, data, theme, width, height, font=""):
+        self.data, self.theme, self.font = data, theme, font
+        self.width, self.height = int(width), math.ceil(height)
+        self.layers = {layer: [] for layer in ("background", "panels", "under", "cards", "wires", "labels")}
+        self.text_bounds = []
+        self._header()
+
+    def add(self, svg, layer="cards"):
+        """Add trusted, generator-owned SVG geometry to an explicit layer."""
+        self.layers[layer].append(svg)
+
+    def rect(self, rect, fill="none", stroke="none", stroke_width=1, radius=0, *,
+             layer="cards", obstacle=False, key=None, dash=None, **attributes):
+        self.add("<rect" + _attrs(x=_n(rect.left), y=_n(rect.top), width=_n(rect.width), height=_n(rect.height),
+                                  fill=fill, stroke=stroke, stroke_width=stroke_width, rx=radius,
+                                  stroke_dasharray=dash, data_diagram_id=key,
+                                  data_diagram_decoration=None if obstacle else "true", **attributes) + "/>", layer)
+
+    def text(self, x, cy, value, *, size=None, weight=400, fill=None, anchor="start",
+             limit=None, where="text", layer="cards", tracking=0):
+        """Place single-line text by its vertical middle. Return the measured bounds."""
+        if not value:
+            return Rect(x, cy, x, cy)
+        t = self.theme
+        size = size if size is not None else t["body_size"]
+        if size < 11 or weight not in (400, 500, 600):
+            raise LayoutError("use text of at least 11 px at weight 400, 500 or 600")
+        width = text_width(value, size, weight) + max(0, len(value)-1) * tracking
+        if limit is not None:
+            _fit_width(width, limit, where)
+        left = x - width * {"start": 0, "middle": .5, "end": 1}[anchor]
+        box = Rect(left, cy-size*.55, left+width, cy+size*.55)
+        if not Rect(0, 0, self.width, self.height).contains(box):
+            raise LayoutError("{} extends beyond the canvas".format(where))
+        self.text_bounds.append(box)
+        self.add("<text" + _attrs(x=_n(x), y=_n(cy + size*.355), font_family=FONT_FAMILY,
+                                  font_size=size, font_weight=weight, fill=fill or t["ink"],
+                                  text_anchor=anchor, letter_spacing=tracking or None,
+                                  data_diagram_box=_coords(box), **{"xml:space": "preserve"}) +
+                 ">" + escape(value) + "</text>", layer)
+        return box
+
+    def icon(self, name, x, y, size, *, stroke=None, layer="cards"):
+        self.add("<g" + _attrs(transform="translate({} {}) scale({})".format(_n(x), _n(y), _n(size/24)),
+                               fill="none", stroke=stroke or self.theme["ink"],
+                               stroke_width=self.theme["icon_stroke"], stroke_linecap="round",
+                               stroke_linejoin="round", data_diagram_decoration="true",
+                               aria_hidden="true") + ">" + ICONS[name] + "</g>", layer)
+
+    def badge(self, name, x, y, tone="gray", *, size=None, layer="cards"):
+        t = self.theme
+        size = size or t["badge_size"]
+        fill, ink = t["tone"][tone]
+        self.rect(Rect(x, y, x+size, y+size), fill, t["icon_border"], radius=t["icon_radius"], layer=layer)
+        self.icon(name, x+size*.2, y+size*.2, size*.6, stroke=ink, layer=layer)
+
+    def pill_width(self, value, size=12, weight=500, pad=None):
+        return _pill_width(value, size, weight, self.theme["pill_padding"] if pad is None else pad)
+
+    def pill(self, x, cy, value, tone="off", *, size=12, height=22, weight=500,
+             anchor="start", pad=None, radius=None, layer="cards", where="pill"):
+        t = self.theme
+        width = self.pill_width(value, size, weight, pad)
+        left = x - width * {"start": 0, "middle": .5, "end": 1}[anchor]
+        box = Rect(left, cy-height/2, left+width, cy+height/2)
+        fill, ink, stroke = t["pill"][tone]
+        self.rect(box, fill, stroke, radius=t["pill_radius"] if radius is None else radius, layer=layer)
+        self.text(left+width/2, cy, value, size=size, weight=weight, fill=ink,
+                  anchor="middle", layer=layer, where=where)
+        return width
+
+    def role(self, x, cy, role, *, anchor="end", layer="cards"):
+        en, ko, tone = ROLES[role]
+        return self.pill(x, cy, ko if self.data.get("lang") == "ko" else en, tone,
+                         size=11, height=19, weight=600, anchor=anchor, layer=layer)
+
+    def panel(self, rect, *, layer="panels"):
+        """Draw a background scope that connectors can enter or leave."""
+        t = self.theme
+        self.rect(rect, t["panel"], t["panel_border"], 1.2, t["panel_radius"], layer=layer)
+
+    def card(self, rect, *, key=False, gap=False, outside=False, id=None, soft=False, layer="cards"):
+        """Draw a card and return the outside boundary for ports."""
+        t = self.theme
+        halo = t["key_radius"] if key else 0
+        outer = rect.expand(halo)
+        dash = t["gap_dash"] if gap else t["outside_dash"] if outside else None
+        if halo:
+            self.rect(outer, t["key_border"], radius=t["card_radius"]+halo, layer=layer)
+        stroke = (t["sub"] if dash else t["key_border"] if key and not halo else t["card_border"])
+        self.rect(rect, t["card"], stroke, 1.4 if key and not halo else 1, t["card_radius"],
+                  dash=dash, layer=layer, obstacle=True, key=id, data_diagram_box=_coords(outer),
+                  filter=None if soft else "url(#card-shadow)")
+        return outer
+
+    def card_header(self, rect, label, sub, *, icon=None, tone="gray", role=None,
+                    gap=False, outside=False, where="card", layer="cards"):
+        t = self.theme
+        x, y = rect.left + t["card_padding"], rect.top
+        if icon:
+            self.badge(icon, x, y+11, tone, layer=layer)
+            x += t["badge_size"] + 10
+        side = self.role(rect.right-t["card_padding"], y+19.5, role, layer=layer)+6 if role else 0
+        right = rect.right-t["card_padding"]
+        self.text(x, y+19.5, label, size=t["name_size"], weight=600, limit=right-x-side,
+                  where=where+".label", layer=layer)
+        sub = boundary_text(sub, gap, outside, self.data.get("lang"))
+        self.text(x, y+37.5, sub, size=t["detail_size"], fill=t["sub"], limit=right-x,
+                  where=where+".sub", layer=layer)
+
+    def inner(self, rect, *, layer="cards", radius=8):
+        t = self.theme
+        self.rect(rect, t["inner"], t["inner_border"], radius=radius, layer=layer)
+
+    def hairline(self, x1, y, x2, *, layer="cards"):
+        self.add("<line" + _attrs(x1=_n(x1), y1=_n(y), x2=_n(x2), y2=_n(y), stroke=self.theme["hairline"],
+                                  data_diagram_decoration="true") + "/>", layer)
+
+    def row(self, rect, label, *, keys=(), detail=None, values=(), hot=False, where="row"):
+        """Draw a tabular row with key badges and a right-aligned type or value pills."""
+        t = self.theme
+        cy = rect.center[1]
+        if hot:
+            inset = t["row_highlight_inset"]
+            self.rect(Rect(rect.left+inset, cy-14, rect.right-inset, cy+14), t["key_row"], radius=6)
+        x = rect.left + 14
+        for key in keys:
+            x += self.pill(x, cy, key, "key" if key == "PK" else "info", size=11, height=18, weight=600) + 4
+        if not keys:
+            self.add("<circle" + _attrs(cx=_n(rect.left+27), cy=_n(cy), r=2, fill=t["faint"],
+                                        data_diagram_decoration="true") + "/>")
+        label_x = max(rect.left+48, x)
+        value_x = rect.right-14
+        if detail:
+            box = self.text(value_x, cy, detail, size=t["detail_size"], fill=t["sub"], anchor="end",
+                            where=where+".type")
+            value_x = box.left
+        for value, tone in reversed(values):
+            value_x -= self.pill(value_x, cy, value, tone, size=t["source_size"], height=20,
+                                 anchor="end", where=where+".values") + t["pill_gap"]
+        self.text(label_x, cy, label, size=t["body_size"], weight=600 if keys or hot else 400,
+                  limit=value_x-label_x-8, where=where+".id")
+        return cy
+
+    def wire_label(self, id, bounds, value, kind="pass", *, layer="labels"):
+        t = self.theme
+        x, y = bounds.center
+        size = t["line_label_size"]
+        if t["label_on_line"]:
+            fill, ink, border = t["wire_pill"][kind]
+            self.add("<g" + _attrs(data_diagram_label_for="wire-"+id) + ">", layer)
+            self.rect(bounds, fill, border, radius=bounds.height/2, layer=layer, obstacle=True)
+            self.text(x, y, value, size=size, weight=600, fill=ink, anchor="middle",
+                      limit=bounds.width-16, layer=layer, where="wire label")
+            self.add("</g>", layer)
+        else:
+            self.text(x, y, value, size=size, weight=600 if kind in ("key", "write") else 500,
+                      fill=t["wire_ink"][kind], anchor="middle", limit=bounds.width,
+                      layer=layer, where="wire label")
+
+    def port(self, point, kind="pass", *, for_id=None, layer="wires"):
+        t = self.theme
+        x, y = point
+        color = t["wire"][kind][0]
+        ring = t.get("port_ring", {}).get(kind)
+        self.add("<circle" + _attrs(cx=_n(x), cy=_n(y), r=t["port_radius"],
+                                    fill=t["white"] if ring else color, stroke=ring,
+                                    stroke_width=1.6 if ring else None,
+                                    data_diagram_port_for="wire-"+for_id if for_id else None,
+                                    data_diagram_decoration=None if for_id else "true") + "/>", layer)
+
+    def wire(self, id, points, kind="pass", *, start=True, arrow=True, dash=None, layer="wires"):
+        """Draw rounded orthogonal segments, with the arrow tip at the last point."""
+        t = self.theme
+        points = corners(points)
+        path = _rounded_path(points, t["wire_radius"])
+        stroke, sw, default_dash = t["wire"][kind]
+        self.add("<path" + _attrs(id="wire-"+id, d=path, fill="none", stroke=stroke, stroke_width=sw,
+                                  stroke_dasharray=(default_dash if dash is None else dash) or None,
+                                  data_diagram_edge="true") + "/>", layer)
+        if start:
+            self.port(points[0], kind, for_id=id, layer=layer)
+        if arrow:
+            (a, b), (x, y) = points[-2:]
+            leg = abs(x-a)+abs(y-b)
+            length = min(t["arrow_length"], leg/2)
+            ux, uy = (x-a)/leg, (y-b)/leg
+            width = length * (.50 if t["arrow_filled"] else .62)
+            left = (x-ux*length-uy*width, y-uy*length+ux*width)
+            right = (x-ux*length+uy*width, y-uy*length-ux*width)
+            head = (left, (x,y), right)
+            box = Rect(min(p[0] for p in head), min(p[1] for p in head),
+                       max(p[0] for p in head), max(p[1] for p in head))
+            shape = "M" + " L".join(" ".join(_n(v) for v in p) for p in head)
+            if t["arrow_filled"]:
+                shape += " Z"
+            self.add("<path" + _attrs(d=shape, fill=stroke if t["arrow_filled"] else "none", stroke=stroke,
+                                      stroke_width=1 if t["arrow_filled"] else sw, stroke_linejoin="round",
+                                      stroke_linecap="round", data_diagram_arrow_for="wire-"+id,
+                                      data_diagram_box=_coords(box)) + "/>", layer)
+
+    def footer(self, y, items=()):
+        """Draw a legend of (wire kind, label) pairs and the optional source."""
+        t = self.theme
+        _fit_width(footer_width(self.data, t, items), self.width, "legend and source")
+        x = t["margin"]
+        for kind, label in items:
+            stroke, sw, dash = t["wire"][kind]
+            self.add("<line" + _attrs(x1=_n(x), y1=_n(y), x2=_n(x+t["legend_sample"]), y2=_n(y), stroke=stroke,
+                                      stroke_width=max(sw, 2), stroke_dasharray=dash or None,
+                                      data_diagram_decoration="true") + "/>", "labels")
+            if t["name"] == "stage":
+                self.add("<circle" + _attrs(cx=_n(x), cy=_n(y), r=3.2, fill=t["white"],
+                                            data_diagram_decoration="true") + "/>", "labels")
+            x += t["legend_sample"] + 8
+            x = self.text(x, y, label, size=t["legend_size"], weight=500, fill=t["on_background"],
+                          layer="labels").right + t["legend_spacing"]
+        self.text(self.width-t["margin"], y, _source(self.data), size=t["source_size"], fill=t["source"],
+                  anchor="end", layer="labels", where="source")
+
+    def _header(self):
+        t, d = self.theme, self.data
+        w, m = self.width, t["margin"]
+        _fit_width(header_width(d, t), w, "title, summary, tag and badge")
+        tag, status, icon = (d.get(key) for key in ("tag", "badge", "icon"))
+        if t["name"] == "board":
+            x, edge = m, w - m
+            if icon:
+                self.icon(icon, x, 52, 24, layer="labels")
+                x += 34
+            title = self.text(x, 64, d["title"], size=t["title_size"], weight=t["title_weight"], layer="labels")
+            if tag:
+                self.pill(title.right+14, 64, tag, "tag", size=t["tag_size"], height=28, radius=7, layer="labels")
+            if status:
+                edge -= self.pill(edge, 64, status, "status", size=t["badge_text_size"], weight=600,
+                                  height=36, anchor="end", pad=14, radius=9, layer="labels") + 16
+            self.text(edge, 64, d["summary"], size=t["summary_size"], anchor="end",
+                      fill=t["sub"], layer="labels")
+        else:
+            cy = 116 if tag else 101
+            if tag:
+                self.pill(w/2, 58, tag, "tag", size=t["tag_size"], weight=600, height=36,
+                          anchor="middle", pad=17, radius=18, layer="labels")
+            if status:
+                self.pill(w-m, 58, status, "status", size=t["badge_text_size"], weight=600,
+                          height=32, anchor="end", pad=14, radius=16, layer="labels")
+            tracking = -.6
+            title_x = w/2
+            if icon:
+                title_width = text_width(d["title"], t["title_size"], t["title_weight"])
+                self.icon(icon, (w-title_width-46)/2, cy-16, 32, stroke=t["on_background"], layer="labels")
+                title_x += 23
+            self.text(title_x, cy, d["title"], size=t["title_size"], weight=t["title_weight"],
+                      fill=t["white"], anchor="middle", tracking=tracking, layer="labels")
+            self.text(w/2, 168 if tag else 153, d["summary"], size=t["summary_size"], anchor="middle",
+                      fill=t["source"], layer="labels")
+
+    def _background(self):
+        t, w, h = self.theme, self.width, self.height
+        bg = ['<rect' + _attrs(width=w, height=h, fill=t["background"]) + '/>']
+        if t["name"] == "board":
+            positions = ((120, 60, 420, 150, -18), (w*.62, 10, 420, 110, 8),
+                         (w, h*.34, 210, 260, 20), (w*.98, h*.74, 260, 230, -20),
+                         (30, h*.62, 170, 210, 10), (70, h, 330, 170, 12),
+                         (w*.45, h+10, 330, 110, -6), (w*.72, h+10, 280, 90, 6))
+            bg.append('<g filter="url(#background-blur)">')
+            for (x, y, rx, ry, rot), color in zip(positions, t["wash"]):
+                bg.append("<ellipse" + _attrs(cx=_n(x), cy=_n(y), rx=rx, ry=ry, fill=color,
+                                              transform="rotate({} {} {})".format(rot, _n(x), _n(y))) + "/>")
+            bg.append("</g>")
+            m = t["board_inset"]
+            bg.append("<rect" + _attrs(x=m, y=m, width=w-2*m, height=h-2*m, rx=16,
+                                       fill="url(#plate)", stroke=t["plate_border"], filter="url(#plate-shadow)") + "/>")
+            bg.append("<rect" + _attrs(x=m, y=100, width=w-2*m, height=h-100-m, fill="url(#dots)") + "/>")
+        else:
+            bg.append('<g filter="url(#background-blur)" opacity=".55">')
+            for (x, y, rx, ry), color in zip(((w*.95, 40, 300, 170), (60, h, 420, 190)), t["wash"]):
+                bg.append("<ellipse" + _attrs(cx=_n(x), cy=y, rx=rx, ry=ry, fill=color) + "/>")
+            bg.append("</g>")
+        return '<g data-diagram-decoration="true">' + "".join(bg) + "</g>"
+
+    def _defs(self):
+        t = self.theme
+        hatch, fill = t["hatch"]
+        result = [self.font, _shadow("card-shadow", t["shadow"]),
+                  '<filter id="background-blur" x="-60%" y="-60%" width="220%" height="220%">'
+                  '<feGaussianBlur stdDeviation="{}"/></filter>'.format(t["background_blur"]),
+                  '<pattern id="hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">'
+                  '<rect width="7" height="7" fill="{}"/><path d="M0 0V7" stroke="{}" stroke-width="2"/></pattern>'
+                  .format(fill, hatch)]
+        if t["name"] == "board":
+            result.extend((_shadow("plate-shadow", t["plate_shadow"]), _gradient("plate", t["plate_stops"]),
+                           '<pattern id="dots" width="14" height="14" patternUnits="userSpaceOnUse">'
+                           '<circle cx="2" cy="2" r="1" fill="{}" opacity=".55"/></pattern>'.format(t["dots"])))
+        else:
+            result.append(_gradient("navy", t["navy_stops"], .1, 0, .75, 1))
+        return "<defs>" + "".join(result) + "</defs>"
+
+    def svg(self):
+        return ('<svg xmlns="http://www.w3.org/2000/svg"' +
+                _attrs(width=self.width, height=self.height, viewBox="0 0 {} {}".format(self.width, self.height),
+                       role="img", aria_labelledby="title desc") + '><title id="title">' +
+                escape(self.data["title"]) + '</title><desc id="desc">' + escape(self.data["caption"]) +
+                '</desc>' + self._defs() + self._background() +
+                "".join(el for layer in self.layers.values() for el in layer) + "</svg>\n")
