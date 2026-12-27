@@ -188,7 +188,7 @@ def _paint_wires(canvas, items, routed):
 
 def render_graph(data, theme, font, *, column_gap=None, row_gap=None, paint_wires=_paint_wires,
                  label_measure=label_space, legend=None, extra_margin=0, card_decorations=None,
-                 card_footer_size=None, align_parts=False):
+                 card_footer_size=None, align_parts=False, paint_footer=None):
     """Render a validated card graph. All positions are derived from its logical grid."""
     t, lang = theme, data.get("lang", "en")
     panels = {panel["id"]: panel for panel in data.get("panels", ())}
@@ -275,5 +275,5 @@ def render_graph(data, theme, font, *, column_gap=None, row_gap=None, paint_wire
     paint_wires(canvas, data["links"], routed)
     if card_decorations:
         card_decorations(canvas, cards, grid.boxes, routed)
-    canvas.footer(bottom+32, legend)
+    (paint_footer or Canvas.footer)(canvas, bottom+32, legend)
     return canvas

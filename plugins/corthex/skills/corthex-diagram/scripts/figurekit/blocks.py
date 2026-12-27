@@ -561,15 +561,19 @@ def _card_header(card, t, lang, where):
     sub = boundary_text(card.get("sub", ""), card.get("gap"), card.get("outside"), lang).strip()
     description = _Text(sub, t["detail_size"], 400, 3, where+".sub") if sub else None
     role = card.get("role")
-    if role:
+    badge = card.get("badge")
+    if badge:
+        role_label = badge["label"]
+    elif role:
         en, ko, _ = ROLES[role]
-        role_width = pill_width(t, ko if lang == "ko" else en, 11, 600, reserve=True)+8
+        role_label = ko if lang == "ko" else en
     else:
-        role_width = 0
+        role_label = None
+    role_width = pill_width(t, role_label, 11, 600, reserve=True)+8 if role_label else 0
 
     def arrange(width):
-        beside_title = bool(role and name.full+role_width <= width)
-        beside_sub = bool(role and not beside_title and description and
+        beside_title = bool(role_label and name.full+role_width <= width)
+        beside_sub = bool(role_label and not beside_title and description and
                           description.minimum+role_width <= width)
         name_slot = width-role_width if beside_title else width
         sub_slot = width-role_width if beside_sub else width
@@ -577,16 +581,20 @@ def _card_header(card, t, lang, where):
         title_height = max(name.line_height(names), 19 if beside_title else 0)
         subtitle = description.label(fill=t["sub"]).arrange(sub_slot) if description else None
         lower = max(subtitle.height if subtitle else 0, 19 if beside_sub else 0)
-        role_row = 21 if role and not (beside_title or beside_sub) else 0
+        role_row = 21 if role_label and not (beside_title or beside_sub) else 0
         height = title_height + (2+lower if lower else 0) + role_row
 
         def paint(canvas, x, y):
             name.write(canvas, x, y+title_height/2, name_slot, names)
             if subtitle:
                 subtitle.paint(canvas, x, y+title_height+2+(lower-subtitle.height)/2)
-            if role:
+            if role_label:
                 cy = title_height/2 if beside_title else title_height+2+lower/2 if beside_sub else height-9.5
-                canvas.role(x+width, y+cy, role)
+                if badge:
+                    canvas.pill(x+width, y+cy, role_label, badge["tone"],
+                                size=11, height=19, weight=600, anchor="end")
+                else:
+                    canvas.role(x+width, y+cy, role)
 
         return _Placed(height, paint)
 

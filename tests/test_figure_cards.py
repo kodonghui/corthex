@@ -92,3 +92,32 @@ class CardFormTest(unittest.TestCase):
                 findings, canvas = figure.evaluate(data, mode)
                 self.assertEqual(findings, [])
                 self.assertEqual(diagram_check.svg_check(canvas.svg())[0], [])
+
+    def test_class_example_and_relationship_end_types(self):
+        self.assert_renders("class-memory", 9, ("C2Store", "HookDiagnostics", "클래스", "속성", "메서드", "공개",
+                                                "비공개", "포함", "의존"))
+        data = example("class-memory")
+        data["links"][0]["to"] = "absent"
+        self.assert_rejected(data, "T2", "links[0].to")
+        data = example("class-memory")
+        first = data["links"][0]
+        first["to"], first["from"] = first["from"], first["to"]
+        self.assert_rejected(data, "T3", "links[0]")
+
+    def test_class_interfaces_and_implementations_use_dashed_triangles(self):
+        data = example("class-memory")
+        interface, implementation = deepcopy(data["cards"][0]), deepcopy(data["cards"][2])
+        interface.update(label="Store API", kind="interface")
+        implementation.update(label="저장소 구현 클래스", methods=implementation["methods"][:1])
+        data.update(cards=[interface, implementation],
+                    links=[{"id": "impl", "from": interface["id"], "to": implementation["id"], "kind": "implement"}])
+        for mode in ("board", "stage"):
+            findings, canvas = figure.evaluate(data, mode)
+            self.assertEqual(findings, [])
+            self.assertEqual(diagram_check.svg_check(canvas.svg())[0], [])
+            root = ET.fromstring(canvas.svg())
+            wire = root.find(".//*[@id='wire-impl']")
+            tip = root.find(".//*[@data-diagram-arrow-for='wire-impl']")
+            self.assertEqual(wire.get("stroke-dasharray"), "5 4")
+            self.assertTrue(tip.get("d").endswith(" Z"))
+            self.assertIn("인터페이스", texts(canvas.svg()))
