@@ -172,6 +172,7 @@ class Canvas:
         self.width, self.height = int(width), math.ceil(height)
         self.layers = {layer: [] for layer in ("background", "panels", "under", "cards", "wires", "labels")}
         self.text_bounds = []
+        self.has_connectors = False
         self._header()
 
     def add(self, svg, layer="cards"):
@@ -367,6 +368,7 @@ class Canvas:
         t = self.theme
         points = corners(points)
         path = _rounded_path(points, t["wire_radius"])
+        self.has_connectors = True
         stroke, sw, default_dash = t["wire"][kind]
         self.add("<path" + _attrs(id="wire-"+id, d=path, fill="none", stroke=stroke, stroke_width=sw,
                                   stroke_dasharray=(default_dash if dash is None else dash) or None,
@@ -483,7 +485,8 @@ class Canvas:
     def svg(self):
         return ('<svg xmlns="http://www.w3.org/2000/svg"' +
                 _attrs(width=self.width, height=self.height, viewBox="0 0 {} {}".format(self.width, self.height),
-                       role="img", aria_labelledby="title desc") + '><title id="title">' +
+                       role="img", aria_labelledby="title desc",
+                       data_diagram_static=None if self.has_connectors else "true") + '><title id="title">' +
                 escape(self.data["title"]) + '</title><desc id="desc">' + escape(self.data["caption"]) +
                 '</desc>' + self._defs() + self._background() +
                 "".join(el for layer in self.layers.values() for el in layer) + "</svg>\n")
