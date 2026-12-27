@@ -3,6 +3,7 @@ from time import perf_counter
 
 from .cards_class import class_diagram
 from .cards_context import context
+from .cards_data_flow import data_flow
 from .cards_deployment import deployment
 from .cards_graph import render_graph, validate_graph
 from .draw import Canvas, boundary_text, footer_width, header_width, label_space, line_legend, row_width
@@ -284,4 +285,4 @@ def architecture(data, findings, theme, font):
 
 
 FORMS = {"erd": erd, "architecture": architecture, "deployment": deployment,
-         "class": class_diagram, "context": context}
+         "class": class_diagram, "context": context, "data-flow": data_flow}
