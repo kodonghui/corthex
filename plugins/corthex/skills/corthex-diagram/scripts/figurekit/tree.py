@@ -1,12 +1,13 @@
 """Tree figures and layered dependency diagrams."""
 from collections import defaultdict
 
-from .blocks import draw_card, measure_card
+from .blocks import draw_blocks, draw_card, measure_blocks, measure_card
 from .draw import Canvas, footer_width, header_width, label_space, pill_width
 from .icons import ICONS
 from .legacy import example_items, gap, schema, semantics
 from .route import Link, Port, Rect, route
-from .spec import WidthError, choice, error, failed, record, string
+from .spec import (OBJECTS, LayoutError, WidthError, array, boolean, check_key_budget, choice,
+                   error, failed, form_fields, identifier, record, string, unique)
 from .theme import WIDTHS
 from .widths import text_width
 
@@ -238,4 +239,229 @@ def layers(data, findings, theme, font):
     return canvas
 
 
-FORMS = {"layers": layers}
+def _fan(canvas, name, box, targets, *, right=True, arrow=True):
+    """Paint every segment of a shared trunk exactly once."""
+    if not targets:
+        return
+    edge = box.right if right else box.left
+    tips = [(target.left if right else target.right, target.center[1]) for target in targets]
+    cy = box.center[1]
+    near = min(tips, key=lambda point: abs(point[1]-cy))[1]
+    if abs(near-cy) < 20 and box.top+16 <= near <= box.bottom-16:
+        cy = near
+    origin = edge, cy
+    if len(tips) == 1 and tips[0][1] == cy:
+        canvas.wire(name, (origin, tips[0]), arrow=arrow)
+        return
+    x = (edge+(min if right else max)(point[0] for point in tips))/2
+    joint = x, cy
+    if len(tips) == 1:
+        tip = tips[0]
+        canvas.wire(name, (origin, joint, (x, tip[1]), tip), arrow=arrow)
+        return
+    canvas.wire(name+"-feed", (origin, joint), arrow=False)
+    color = canvas.theme["wire"]["pass"][0]
+    canvas.dot(*joint, 1.8, fill=color, layer="wires")
+    for i, tip in enumerate(tips):
+        if tip[1] == cy:
+            canvas.wire(name+"-center-"+str(i), (joint, tip), start=False, arrow=arrow)
+    for token, sign in (("upper", -1), ("lower", 1)):
+        side = sorted((tip for tip in tips if (tip[1]-cy)*sign > 0),
+                      key=lambda point: abs(point[1]-cy))
+        previous = joint
+        for i, tip in enumerate(side):
+            next_joint = x, tip[1]
+            part = "{}-{}-{}".format(name, token, i)
+            if i+1 == len(side):
+                canvas.wire(part, (previous, next_joint, tip), start=False, arrow=arrow)
+            else:
+                canvas.wire(part+"-stem", (previous, next_joint), start=False, arrow=False)
+                canvas.wire(part, (next_joint, tip), start=False, arrow=arrow)
+                canvas.dot(*next_joint, 1.8, fill=color, layer="wires")
+            previous = next_joint
+
+
+def _sitemap_tree(data, findings):
+    form_fields(data, findings, {"screens": OBJECTS}, {"shells": OBJECTS})
+    if "icon" in data and not choice(*ICONS)(data["icon"]):
+        error(findings, "T1", "spec.icon", "use a listed line icon")
+    if failed(findings):
+        return None
+    for i, screen in enumerate(data["screens"]):
+        record(screen, "screens[{}]".format(i), findings,
+               {"id": identifier, "label": string, "path": lambda v: string(v) and v.startswith("/") and
+                not v.startswith("//"), "sections": array(string, 1), "status": string, "access": string},
+               {"parent": identifier, "shell": identifier, "key": boolean})
+    shells = data.get("shells", ())
+    for i, shell in enumerate(shells):
+        record(shell, "shells[{}]".format(i), findings, {"id": identifier, "label": string},
+               {"sub": string})
+    if failed(findings):
+        return None
+    unique([screen["id"] for screen in data["screens"]], findings, "screens")
+    unique([shell["id"] for shell in shells], findings, "shells")
+    check_key_budget(data["screens"], findings, "screens")
+    screens = {screen["id"]: screen for screen in data["screens"]}
+    shell_ids = {shell["id"] for shell in shells}
+    children = defaultdict(list)
+    for i, screen in enumerate(screens.values()):
+        parent = screen.get("parent")
+        if parent is not None and parent not in screens:
+            error(findings, "T2", "screens[{}].parent".format(i), "unknown parent screen ID")
+        if "shell" in screen and screen["shell"] not in shell_ids:
+            error(findings, "T2", "screens[{}].shell".format(i), "unknown shared shell ID")
+        children[parent].append(screen["id"])
+    for i, shell in enumerate(shells):
+        if not any(screen.get("shell") == shell["id"] for screen in screens.values()):
+            error(findings, "T2", "shells[{}]".format(i), "assign a screen to this shell")
+    if failed(findings):
+        return None
+    levels = [children[None]]
+    while levels[-1]:
+        levels.append([child for key in levels[-1] for child in children[key]])
+    levels.pop()
+    if sum(map(len, levels)) != len(screens):
+        error(findings, "T2", "screens.parent", "each screen must have a path to a root without a cycle")
+        return None
+    return screens, children, levels
+
+
+def _screen_content(screen):
+    status = "ok" if screen["status"] in ("active", "운영 중", "사용 중") else "off"
+    return [{"type": "chips", "items": [{"label": screen["access"], "tone": "info"},
+                                        {"label": screen["status"], "tone": status}]},
+            {"type": "rows", "items": [{"label": section} for section in screen["sections"]]}]
+
+
+def _screen_layouts(data, theme, screens, levels):
+    t = theme
+    pad, gap_width = t["card_padding"], 56
+    edge = t["margin"] + (14 if data.get("shells") else 0)
+    name_theme = dict(t, detail_size=t["name_size"]-.5, sub=t["ink"])
+    indexes = {screen["id"]: i for i, screen in enumerate(data["screens"])}
+    content = {key: _screen_content(screen) for key, screen in screens.items()}
+    names = {key: [{"type": "heading", "label": screen["label"]}] for key, screen in screens.items()}
+    widths, heights, layouts = [], {}, {}
+    for level in levels:
+        width = 216
+        for key in level:
+            screen = screens[key]
+            where = "screens[{}]".format(indexes[key])
+            path = text_width(screen["path"], t["detail_size"])
+            title = measure_blocks(names[key], name_theme, where=where).min_width
+            body = measure_blocks(content[key], t, where=where).min_width
+            width = max(width, max(path+16, title, body)+2*pad,
+                        text_width(key, t["source_size"], 500)+2*pad+40)
+        widths.append(width)
+    legend = [("pass", "화면 이동" if data.get("lang") == "ko" else "Navigation")] if len(levels) > 1 else []
+    needed = 2*edge+sum(widths)+gap_width*(len(widths)-1)
+    width = canvas_width(data, t, needed, legend)
+    extra = (width-needed)/len(widths)
+    widths = [w+min(extra, max(0, 320-w)) for w in widths]
+    x = (width-sum(widths)-gap_width*(len(widths)-1))/2
+    xpos = {}
+    for level, column in zip(levels, widths):
+        for key in level:
+            where = "screens[{}]".format(indexes[key])
+            title = measure_blocks(names[key], name_theme, column-2*pad, where=where+".label")
+            body = measure_blocks(content[key], t, column-2*pad, where=where+".sections")
+            layouts[key] = title, body
+            heights[key] = 89+title.height+body.height
+            xpos[key] = x, x+column
+        x += column+gap_width
+    return width, heights, layouts, xpos, legend
+
+
+def _tree_positions(roots, children, levels, heights, xpos, top, spacing):
+    spans, stacks = {}, {}
+    for level in reversed(levels):
+        for key in level:
+            stack = sum(spans[child]+spacing for child in children[key])-spacing
+            stacks[key] = max(0, stack)
+            spans[key] = max(heights[key], stack)
+    rects = {}
+
+    def place(key, y):
+        span, height = spans[key], heights[key]
+        bottom = y+span
+        start = y+(span-stacks[key])/2
+        centers = []
+        for child in children[key]:
+            centers.append(place(child, start))
+            start += spans[child]+spacing
+        cy = (centers[0]+centers[-1])/2 if centers else y+span/2
+        cy = max(y+height/2, min(cy, bottom-height/2))
+        left, right = xpos[key]
+        rects[key] = Rect(left, cy-height/2, right, cy+height/2)
+        return cy
+
+    for key in roots:
+        place(key, top)
+        top += spans[key]+spacing
+    return rects
+
+
+def _shell_panels(shells, screens, rects):
+    panels = []
+    for shell in shells:
+        members = {key for key, screen in screens.items() if screen.get("shell") == shell["id"]}
+        boxes = [rects[key] for key in members]
+        head = 54 if shell.get("sub") else 38
+        panel = Rect(min(box.left for box in boxes)-14, min(box.top for box in boxes)-head,
+                     max(box.right for box in boxes)+14, max(box.bottom for box in boxes)+14)
+        if any(panel.touches(rect) for key, rect in rects.items() if key not in members) or any(
+                panel.touches(other) for _, other in panels):
+            raise LayoutError("keep each shared shell together around its screen branches or split the map")
+        panels.append((shell, panel))
+    return panels
+
+
+def _draw_screen(canvas, screen, rect, title, body):
+    t = canvas.theme
+    pad = t["card_padding"]
+    left, y, right = rect.left+pad, rect.top, rect.right-pad
+    outer = canvas.card(rect, id=screen["id"], key=screen.get("key", False))
+    for i in range(3):
+        canvas.dot(left+3+i*8, y+16, 2.3, fill=t["sub"])
+    canvas.text(right, y+16, screen["id"], size=t["source_size"], fill=t["sub"], weight=500, anchor="end")
+    canvas.hairline(rect.left, y+29, rect.right)
+    y += 38
+    draw_blocks(canvas, Rect(left, y, right, y+title.height), title)
+    y += title.height+7
+    canvas.inner(Rect(left, y, right, y+24), radius=6)
+    canvas.text(left+8, y+12, screen["path"], size=t["detail_size"], fill=t["sub"],
+                limit=right-left-16, where="screen path")
+    y += 32
+    draw_blocks(canvas, Rect(left, y, right, y+body.height), body)
+    return outer
+
+
+def sitemap(data, findings, theme, font):
+    tree = _sitemap_tree(data, findings)
+    if tree is None:
+        return None
+    screens, children, levels = tree
+    t = dict(theme, source=theme["on_background"])
+    width, heights, layouts, xpos, legend = _screen_layouts(data, t, screens, levels)
+    shells = data.get("shells", ())
+    rects = _tree_positions(children[None], children, levels, heights, xpos,
+                            t["content_top"]+(54 if shells else 0), 70 if shells else 32)
+    panels = _shell_panels(shells, screens, rects)
+    bottom = max([box.bottom for box in rects.values()] + [box.bottom for _, box in panels])
+    canvas = Canvas(data, t, width, bottom+t["footer_space"], font)
+    for shell, panel in panels:
+        canvas.panel(panel)
+        canvas.icon("window", panel.left+14, panel.top+12, 20, stroke=t["on_background"])
+        canvas.text(panel.left+42, panel.top+22, shell["label"], size=t["name_size"], weight=600,
+                    fill=t["on_background"], limit=panel.width-56, where="shell label")
+        if shell.get("sub"):
+            canvas.text(panel.left+42, panel.top+40, shell["sub"], size=t["detail_size"],
+                        fill=t["on_background"], limit=panel.width-56, where="shell description")
+    outer = {key: _draw_screen(canvas, screen, rects[key], *layouts[key]) for key, screen in screens.items()}
+    for i, key in enumerate(screens):
+        _fan(canvas, "screen-{}".format(i), outer[key], [outer[child] for child in children[key]])
+    canvas.footer(bottom+26, legend)
+    return canvas
+
+
+FORMS = {"layers": layers, "sitemap": sitemap}

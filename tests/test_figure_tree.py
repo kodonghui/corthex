@@ -52,3 +52,41 @@ class TreeFiguresTest(unittest.TestCase):
         data = example("layers-runtime")
         data["links"][0]["to"] = "absent"
         self.assertIn("T2", {code for code, _, _ in figure.evaluate(data)[0]})
+
+    def test_sitemap_draws_the_registered_example_and_real_destinations(self):
+        data = example("sitemap-nexus")
+        for mode in ("board", "stage"):
+            with self.subTest(theme=mode):
+                result = run("--theme", mode, "--check", "--", SKILL/"assets/sitemap-nexus.json")
+                self.assertEqual(result.returncode, 0, result.stdout)
+                root = self.checked(data, mode)
+                labels = [el.text for el in root.iter(SVG+"text")]
+                self.assertIn("공용 화면 틀", labels)
+                self.assertIn("/p/{project}/{part}/{stage}/changes", labels)
+                self.assertEqual(sum(1 for el in root.iter() if el.get("data-diagram-arrow-for")), 4)
+
+    def test_sitemap_layout_handles_eight_siblings_and_four_depths(self):
+        data = example("sitemap-nexus")
+        del data["shells"]
+        for screen in data["screens"]:
+            del screen["shell"]
+        template = data["screens"][1]
+        data["screens"].extend(dict(template, id="more-"+str(i), path="/extra/"+str(i),
+                                    label="긴 화면 이름이 여러 단어로 늘어날 때")
+                               for i in range(6))
+        root = self.checked(data, "stage")
+        self.assertEqual(sum(1 for el in root.iter() if el.get("data-diagram-arrow-for")), 10)
+        data["screens"] = data["screens"][:2]
+        data["screens"][0].update(label="Home", access="Signed in", status="Active")
+        self.checked(data, "board")
+
+    def test_sitemap_validates_parent_shell_and_text(self):
+        for index, key, value, rule in (
+                (1, "parent", "unknown", "T2"), (0, "parent", "SCR-146", "T2"),
+                (0, "shell", "unknown", "T2"), (0, "label", "A very long screen name " * 75, "T8")):
+            with self.subTest(field=key, rule=rule):
+                data = example("sitemap-nexus")
+                data["screens"][index][key] = value
+                findings, drawing = figure.evaluate(data)
+                self.assertIsNone(drawing)
+                self.assertIn(rule, {code for code, _, _ in findings})

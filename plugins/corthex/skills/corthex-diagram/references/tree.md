@@ -20,3 +20,20 @@ original layer stack fields.
 Use up to five layers, five nodes per layer, seven numbered crossings and
 three highlighted nodes. The generator measures the content and keeps the
 orthogonal connectors clear of cards, labels and each other.
+
+## Sitemap
+
+Use `form: sitemap` for the main navigation between screens. A screen joins
+its parent through a shared trunk. Screens using the same site chrome can
+sit in a shared panel. See the [NEXUS sitemap](../assets/sitemap-nexus.json).
+
+| Field | Content |
+| --- | --- |
+| Figure | `title`, `summary` and accessible `caption` are required. `tag`, `badge`, `icon`, `source`, `lang`, `asof` and `public_names` are optional. |
+| `screens` | Each screen gives its unique `id`, display `label`, site-relative `path` beginning with `/`, `access`, `status` and a list of `sections` in screen order. |
+| Screen relationships | `parent` is the ID of its parent screen. Omit it for a root. Siblings appear in their input order. Use optional `shell` to refer to shared chrome and `key: true` to highlight up to three screens. |
+| `shells` | Optional list of shared chrome records with a unique `id`, a `label` and optional `sub` describing what is shared. Their screens must form groups whose panels fit without covering other screens. |
+
+Every parent chain must reach a root. Columns grow with the measured screen
+content. Sibling subtrees reserve their own rows so a deep branch does not
+push lines through another screen.
