@@ -168,3 +168,17 @@ MINDMAP_TONES = {
     "board": {**BOARD["tone"], "teal": ("#def3f3", "#216d72")},
     "stage": {**STAGE["tone"], "blue": STAGE["pill"]["info"][:2], "teal": ("#dff4f4", "#1e666b")},
 }
+
+# Each comparison color is the badge fill, ink, and connecting stroke.
+COMPARISON_COLORS = {
+    "board": {
+        "changed": ("#e4edf6", "#2f56b3", "#4168ca"),
+        "added": ("#e1f2e8", "#226040", "#27805b"),
+        "removed": ("#fae4ee", "#7b2854", "#ad3e6b"),
+    },
+    "stage": {
+        "changed": ("#e3e8fc", "#2f45b5", "#91b6ff"),
+        "added": ("#dff3ea", "#1c6b4d", "#80e2b2"),
+        "removed": ("#ffdfef", "#792650", "#ff9ec6"),
+    },
+}
