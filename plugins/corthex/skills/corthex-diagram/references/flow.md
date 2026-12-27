@@ -71,8 +71,11 @@ confirmation from the changes page through the record request.
 
 Cards accept the same position fields as flowchart steps. A process without
 both coordinates can fill a vacant position in the screen grid. Buttons
-named by outgoing links receive the filled style. Use the visible name of a
-screen or control and the actual API or job name for a background process.
+named by outgoing links receive the filled style. An action stays level with
+its button within a row and leaves through the facing edge when the next card
+is in another row. Shared ports follow the positions of the cards they connect.
+Use the visible name of a screen or control and the actual API or job name for
+a background process.
 
 ## Request route
 

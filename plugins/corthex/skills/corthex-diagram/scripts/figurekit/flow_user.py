@@ -1,6 +1,6 @@
 """Screen journeys with browser chrome, action ports and background work."""
-from collections import Counter
-from dataclasses import dataclass
+from collections import defaultdict
+from dataclasses import dataclass, replace
 from math import ceil
 from time import perf_counter
 
@@ -257,24 +257,19 @@ def _draw_journey(data, theme, font, first, edges, failure, selected, positions,
                        width=view.width if view.process else columns[positions[id][0]])
              for i, (id, view) in enumerate(first.items())}
     links, top_returns = [], False
-    button_inputs = Counter(edge.target for edge in edges if edge.row)
     for i, edge in enumerate(edges):
         sides = channel_ports(edge, positions)
         origin, target = positions[edge.source], positions[edge.target]
-        offset = end_offset = None
+        offset = None
         if edge.row:
-            if views[edge.target].process and origin[1] != target[1]:
-                # Enter the process from the row gap so its same-row handoffs remain straight.
-                sides = (("right", "left"), ("top",) if origin[1] < target[1] else ("bottom",))
-                if button_inputs[edge.target] == 1 and origin[0] != target[0]:
-                    fraction = .75 if origin[0] > target[0] else .25
-                    halo = theme["key_radius"] if edge.target in keys else 0
-                    end_offset = (views[edge.target].width+2*halo)*fraction
-            elif sides[0][0] in ("top", "bottom"):
-                sides = (("right",), ("right",))
-            offset = views[edge.source].header + views[edge.source].ports[edge.row]
-            if edge.source in keys:
-                offset += theme["key_radius"]
+            # The facing sides admit a straight run within a row and at most two
+            # turns across its gutter, before the router considers detours.
+            if origin[1] != target[1]:
+                sides = (("bottom",), ("top",)) if origin[1] < target[1] else (("top",), ("bottom",))
+            else:
+                offset = views[edge.source].header + views[edge.source].ports[edge.row]
+                if edge.source in keys:
+                    offset += theme["key_radius"]
         elif edge.id in failure and positions[edge.source][1] == positions[edge.target][1]:
             sides = (("top",), ("top",))
             top_returns = True
@@ -284,13 +279,15 @@ def _draw_journey(data, theme, font, first, edges, failure, selected, positions,
         label = flow_label_space(theme, edge, vertical=vertical) if edge.label else None
         if label:
             limit_width(label.width, 0, "links[{}].label".format(i))
-        links.append(make_link(edge, sides, theme, offset=offset, end_offset=end_offset, label=label))
+        links.append(make_link(edge, sides, theme, offset=offset, label=label))
     legend = flow_legend(data, edges, {"key": ("Main journey", "주 흐름"), "pass": ("Next", "이동"),
                                      "back": ("Return", "돌아감"), "grade": ("Failure", "실패")})
     cells = [Cell(id, *positions[id], view.width, view.height) for id, view in views.items()]
     top = theme["content_top"] + (56 if top_returns else 0)
     grid = grid_for(data, theme, cells, links, legend, top=top, row_gap=86, spread=0,
                     compact={id for id, v in views.items() if v.process}, center_compact=False)
+    grid = _face_action_ports(grid, links, positions, keys, theme)
+    links = _vertical_ports(grid, links, positions, keys, theme)
     links = align_level_links(grid, links, positions, keys, theme)
     links = snap_row_targets(grid, links, keys, theme)
 
@@ -299,3 +296,52 @@ def _draw_journey(data, theme, font, first, edges, failure, selected, positions,
 
     return draw_flow(data, theme, font, grid, links, edges, legend, keys, paint,
                      paint_label=draw_flow_label, card_parallel=24, deadline=deadline)
+
+
+def _face_action_ports(grid, links, positions, keys, theme):
+    """Keep a short destination in the same row and in reach of the button port."""
+    incoming = defaultdict(list)
+    outgoing = {link.start.card for link in links if link.start.offset is not None}
+    row_bottom = defaultdict(float)
+    for id, box in grid.boxes.items():
+        row = positions[id][1]
+        row_bottom[row] = max(row_bottom[row], box.bottom)
+    for link in links:
+        start, end = link.start, link.end
+        a, b = positions[start.card], positions[end.card]
+        if start.offset is not None and a[1] == b[1] and end.card not in outgoing:
+            halo = theme["key_radius"] if start.card in keys else 0
+            incoming[end.card].append(grid.boxes[start.card].top-halo+start.offset)
+    boxes = dict(grid.boxes)
+    for id, heights in incoming.items():
+        box = boxes[id]
+        low = max(box.top, max(heights)-box.height+10)
+        high = min(row_bottom[positions[id][1]]-box.height, min(heights)-10)
+        if box.top < low <= high:
+            center = (min(heights)+max(heights))/2
+            top = max(low, min(high, center-box.height/2))
+            boxes[id] = Rect(box.left, top, box.right, top+box.height)
+    return replace(grid, boxes=boxes)
+
+
+def _vertical_ports(grid, links, positions, keys, theme):
+    """Order shared vertical ports by peer position and leave aligned ends free."""
+    groups = defaultdict(list)
+    for link in links:
+        for end, port, peer in (("start", link.start, link.end), ("end", link.end, link.start)):
+            if port.sides[0] in ("top", "bottom"):
+                groups[port.card, port.sides[0]].append((grid.boxes[peer.card].center[0], link.id, end, port, peer))
+    changes = defaultdict(dict)
+    for (id, _), group in groups.items():
+        halo = theme["key_radius"] if id in keys else 0
+        width = grid.boxes[id].width+2*halo
+        for i, (_, wire, end, port, peer) in enumerate(sorted(group), 1):
+            if len(group) > 1:
+                fraction = i/(len(group)+1)
+            else:
+                a, b = positions[id], positions[peer.card]
+                if a[0] == b[0]:
+                    continue
+                fraction = .25 if b[0] < a[0] else .75
+            changes[wire][end] = replace(port, offset=width*fraction)
+    return [replace(link, **changes[link.id]) for link in links]

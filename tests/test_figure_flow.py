@@ -178,10 +178,10 @@ class FlowTest(unittest.TestCase):
                 for label in ("PC", "휴대폰", "확정하고 기록 요청", "실패 · 그림 버전이 바뀜", "시스템", "AI"):
                     self.assertIn(label, texts)
                 button = next(el for el in svg.iter(SVG + "text") if el.text == "확정하고 기록 요청")
-                bounds = text_bounds(button)
-                port = svg.find(".//*[@data-diagram-port-for='wire-write-confirm']")
-                self.assertLess(bounds[1], float(port.get("cy")))
-                self.assertGreater(bounds[3], float(port.get("cy")))
+                action = next(el for el in svg.iter(SVG + "text") if el.text == "이 그림 확정")
+                bounds = text_bounds(action)
+                port = svg.find(".//*[@data-diagram-port-for='wire-show-confirm']")
+                self.assertAlmostEqual((bounds[1]+bounds[3])/2, float(port.get("cy")), places=3)
                 shape = svg.find(".//*[@data-diagram-button='send']")
                 self.assertEqual(shape.get("fill"), figure.THEMES[theme]["pill"]["status"][0])
                 self.assertEqual(button.get("text-anchor"), "middle")
@@ -224,8 +224,40 @@ class FlowTest(unittest.TestCase):
                 for id in ("see-changes", "show-confirm"):
                     path = svg.find(".//*[@id='wire-{}']".format(id)).get("d")
                     self.assertRegex(path, r"^M[\d.]+ ([\d.]+) L[\d.]+ \1$")
+                main = svg.find(".//*[@id='wire-write-confirm']")
+                failure_wire = svg.find(".//*[@id='wire-changed']")
+                path, _ = diagram_check.path_geometry(main.get("d"), (1, 1, 0, 0))
+                failed_path, _ = diagram_check.path_geometry(failure_wire.get("d"), (1, 1, 0, 0))
+                self.assertEqual([diagram_check.axis(a, b) for a, b in path if a != b], [1, 0, 1])
+                store = rect_bounds(cards["store"])
+                cx = (store[0]+store[2])/2
+                self.assertAlmostEqual(path[0][0][1], text_bounds(cards["prompt"])[3], places=3)
+                self.assertAlmostEqual(path[-1][1][1], store[1], places=3)
+                self.assertAlmostEqual(failed_path[0][0][1], store[1], places=3)
+                self.assertLess(failed_path[0][0][0], cx)
+                self.assertGreater(path[-1][1][0], cx)
         data["screens"][0]["accent"] = data["screens"][1]["accent"] = True
         self.assert_error(data, "T4", "screens")
+
+    def test_user_flow_uses_facing_ports_for_three_destinations(self):
+        cases = ((2, 0, [0]), (1, 1, [1]), (0, 1, [1, 0, 1]))
+        for col, row, axes in cases:
+            data = {**BASE, "form": "user-flow", "screens": [
+                {"id": "form", "label": "Confirm", "buttons": [{"id": "send", "label": "Save"}],
+                 "col": 1, "row": 0},
+                {"id": "save", "label": "Save on server", "kind": "process", "role": "system",
+                 "col": col, "row": row},
+            ], "links": [{"id": "saved", "from": "form.send", "to": "save", "path": "key"}]}
+            for theme in THEMES:
+                with self.subTest(col=col, row=row, theme=theme):
+                    svg = self.render(data, theme, 1)
+                    wire = svg.find(".//*[@id='wire-saved']")
+                    path, _ = diagram_check.path_geometry(wire.get("d"), (1, 1, 0, 0))
+                    self.assertEqual([diagram_check.axis(a, b) for a, b in path if a != b], axes)
+                    source = rect_bounds(svg.find(".//*[@data-diagram-id='form']"))
+                    target = rect_bounds(svg.find(".//*[@data-diagram-id='save']"))
+                    self.assertAlmostEqual(path[0][0][1] if row else path[0][0][0], source[3 if row else 2], places=3)
+                    self.assertAlmostEqual(path[-1][1][1] if row else path[-1][1][0], target[1 if row else 0], places=3)
 
     def test_user_flow_scaled_content_and_bad_button_reference(self):
         for count in (2, 8):
