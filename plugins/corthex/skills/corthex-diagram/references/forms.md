@@ -8,10 +8,10 @@ A form borrows the arrangement of a familiar object. Position carries meaning: a
 
 - Give each node two lines: its action or name in the reader's language above, and its actual file, command or component name in smaller monospace below. For context actors, the second line gives the actor's responsibility, not a technical identifier.
 - Number links crossing layers; put the explanation in a list below the drawing, not a sentence across a line.
-- The legend is below all the boundary boxes and names only the shapes, marks and lines used.
+- The legend is below all the boundary boxes and names only the shapes, marks and lines used. The legend and source end 24 logical pixels above the bottom edge of the backdrop in both themes.
 - Derive counts from the spec, not from a label typed into the picture. Mark made-up examples in the caption.
 - At most three nodes are marked `key` in a figure. Keep an unknown part visible as a dotted `gap` box, labelled with the reason.
-- An outside service keeps its kind and has a dashed boundary with the explicit word "outside" (Korean "바깥"). A dotted gap is about evidence, not location.
+- An outside service keeps its kind and has a dashed boundary labelled "Outside" (Korean "외부"). Specs can still use the earlier Korean label "바깥". A dotted gap marks missing evidence.
 - A node or link verified by a document rather than a command says "from a document" ("문서 기준"); an assumption says "assumed" ("추정"). Both get a gap mark. On a line, an unverified solid link is dotted and an unverified dashed link uses a dash-dot pattern; the legend names each combination actually used.
 - For the original three document forms use type sizes 20, 14, 12 and 11 px. For the 1600×900 context form, labels are 19–34 px with a 40 px title and 17 px role stickers. Keep the grammar's palettes; no logos or icons. Put the named role sticker on each actor and action step.
 - Every connector uses horizontal/vertical segments with square corners. Reroute or split if it crosses another connector, box or text; no background strokes or bridge gaps that hide a crossing.

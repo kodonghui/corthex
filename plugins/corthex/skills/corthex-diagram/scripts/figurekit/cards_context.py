@@ -3,7 +3,7 @@ from collections import defaultdict
 import math
 
 from .blocks import draw_blocks, draw_card, measure_blocks, measure_card
-from .draw import Canvas, footer_width, header_width, label_space
+from .draw import Canvas, footer_bottom, footer_width, header_width, label_space
 from .icons import ICONS
 from .legacy import EXAMPLE_FIELDS, MARKS, context_semantics, example_items, gap as evidence_gap
 from .route import Link, Port, Rect, route
@@ -165,7 +165,8 @@ class ContextFigure:
         need_height = self.center.height+sum(content.height+18 for _, content in self.steps)+12
         self.bottom = max(y-24, base_y+need_height)
         self.central = Rect(cx, base_y, cx+central_w, self.bottom)
-        self.height = math.ceil(self.bottom+t["footer_space"]+len(alternatives)*21+26)
+        self.footer_y = self.bottom+52+len(alternatives)*21
+        self.height = math.ceil(self.footer_y+footer_bottom(t))
         room = self.width-2*margin
         for i, flow in enumerate(data["flows"]):
             if text_width(flow.get("note", ""), t["body_size"]) > room:
@@ -237,7 +238,7 @@ class ContextFigure:
                         where=where+".alternative", layer="labels")
         canvas.text(self.width/2, self.bottom+31+len(self.alternatives)*21, note,
                     anchor="middle", weight=600, fill=t["on_background"], layer="labels")
-        canvas.footer(self.height-40, self.legend)
+        canvas.footer(self.footer_y, self.legend)
         return canvas
 
     def svg(self):

@@ -1,6 +1,6 @@
 """Class diagrams with member rows and checked UML relationship ends."""
 from .cards_graph import render_graph, validate_graph
-from .draw import _attrs, _coords, _n, _source
+from .draw import _attrs, _coords, _n
 from .route import Rect
 from .spec import array, choice, error, failed, integer, record, string
 
@@ -41,38 +41,34 @@ def _head(canvas, id, tip, next_point, shape, color, width):
                               data_diagram_decoration=None if id else "true")+"/>", "wires" if id else "labels")
 
 
+def _paint_relation(canvas, id, points, relation):
+    style, dash, shape, _, _ = _RELATIONS[relation]
+    color, width, _ = canvas.theme["wire"][style]
+    layer = "wires" if id is not None else "labels"
+    canvas.wire(id, points, style, start=False, arrow=False, dash="" if dash == "solid" else dash, layer=layer)
+    a, b = points[:2] if shape in ("triangle", "diamond") else tuple(reversed(points[-2:]))
+    _head(canvas, id, a, b, shape, color, width)
+
+
 def _paint_wires(canvas, items, routed):
     for item in items:
         id, relation = item["id"], item["kind"]
-        style, dash, shape, _, _ = _RELATIONS[relation]
         wire = routed[id]
-        stroke, sw, _ = canvas.theme["wire"][style]
-        canvas.wire(id, wire.points, style, start=False, arrow=False, dash="" if dash == "solid" else dash)
-        a, b = wire.points[:2] if shape in ("triangle", "diamond") else tuple(reversed(wire.points[-2:]))
-        _head(canvas, id, a, b, shape, stroke, sw)
+        _paint_relation(canvas, id, wire.points, relation)
         if wire.label:
-            canvas.wire_label(id, wire.label, item["label"], style)
+            canvas.wire_label(id, wire.label, item["label"], _RELATIONS[relation][0])
+
+
+def _legend_sample(canvas, x, y, relation):
+    if relation == "sign":
+        return x
+    right = x+canvas.theme["legend_sample"]
+    _paint_relation(canvas, None, ((x, y), (right, y)), relation)
+    return right+8
 
 
 def _paint_footer(canvas, y, legend):
-    t = canvas.theme
-    x = t["margin"]
-    for relation, text in legend:
-        if relation == "sign":
-            canvas.text(x, y, text, size=t["legend_size"], weight=500, fill=t["on_background"], layer="labels")
-            continue
-        style, dash, shape, _, _ = _RELATIONS[relation]
-        color, sw, _ = t["wire"][style]
-        right = x+t["legend_sample"]
-        canvas.add("<line"+_attrs(x1=_n(x), y1=_n(y), x2=_n(right), y2=_n(y), stroke=color,
-                                  stroke_width=sw, stroke_dasharray=dash if dash != "solid" else None,
-                                  data_diagram_decoration="true")+"/>", "labels")
-        tip, back = ((right, y), (x, y)) if shape == "open" else ((x, y), (right, y))
-        _head(canvas, None, tip, back, shape, color, sw)
-        x = canvas.text(right+8, y, text, size=t["legend_size"], weight=500,
-                        fill=t["on_background"], layer="labels").right+t["legend_spacing"]
-    canvas.text(canvas.width-t["margin"], y, _source(canvas.data), size=t["source_size"],
-                fill=t["source"], anchor="end", layer="labels")
+    canvas.footer(y, legend, sample=_legend_sample)
 
 
 def class_diagram(data, findings, theme, font):

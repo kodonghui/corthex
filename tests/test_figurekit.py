@@ -88,13 +88,32 @@ class ErdTest(unittest.TestCase):
         key = next(e for e in root.iter(SVG+"rect") if e.get("fill") == t["pill"]["info"][0])
         self.assertAlmostEqual(float(texts["snapshot_id"].get("x"))-float(key.get("x")) -
                                float(key.get("width")), 6, places=3)
-        legend = [e for e in root.iter(SVG+"line") if e.get("y1") == "262"]
+        legend = [e for e in root.findall(SVG+"path") if e.get("data-diagram-decoration") == "true"]
         item = texts["요청 전달"]
         advance = text_advance(item.text, t["legend_size"], 500)
-        self.assertAlmostEqual(float(legend[1].get("x1"))-float(item.get("x"))-advance,
+        self.assertAlmostEqual(float(legend[1].get("d").split()[0][1:])-float(item.get("x"))-advance,
                                t["legend_spacing"], places=3)
         box = list(map(float, item.get("data-diagram-box").split()))
         self.assertAlmostEqual(box[2]-box[0], text_width(item.text, t["legend_size"], 500), places=3)
+
+    def test_footer_has_fixed_backdrop_margin_and_reuses_connector_style(self):
+        data = dict(TITLE, source="출처", lang="ko")
+        for mode, t in THEMES.items():
+            with self.subTest(theme=mode):
+                canvas = Canvas(data, t, 960, 320)
+                canvas.wire("external", ((120, 250), (260, 250)), "back")
+                canvas.footer(300, [("back", "바깥 시스템")])
+                root = ET.fromstring(canvas.svg())
+                labels = {node.text: node for node in root.iter(SVG+"text")}
+                edge = int(root.get("height")) - (t["board_inset"] if mode == "board" else 0)
+                for value in ("외부 시스템", "출처"):
+                    bottom = float(labels[value].get("data-diagram-box").split()[3])
+                    self.assertAlmostEqual(edge-bottom, 24, places=3)
+                connector = root.find(".//*[@id='wire-external']")
+                sample = next(node for node in root.findall(SVG+"path")
+                              if node.get("data-diagram-decoration") == "true")
+                for key in ("stroke", "stroke-width", "stroke-dasharray"):
+                    self.assertEqual(sample.get(key), connector.get(key))
 
     def test_optional_stage_label_uses_its_own_opaque_backing(self):
         data = example("erd-nexus")
