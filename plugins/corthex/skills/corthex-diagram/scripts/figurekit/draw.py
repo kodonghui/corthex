@@ -46,9 +46,9 @@ ROW_PAD = 14
 ROW_GAP = 8
 
 
-def row_label_inset(theme, keys, *, reserve=False):
+def row_label_inset(theme, keys, *, reserve=False, plain=False):
     if not keys:
-        return 48
+        return 0 if plain else 48
     return ROW_PAD + sum(pill_width(theme, key, 11, 600, reserve=reserve) for key in keys) + 4*(len(keys)-1) + 6
 
 
@@ -302,7 +302,7 @@ class Canvas:
         self.add("<circle" + _attrs(cx=_n(x), cy=_n(y), r=radius, fill=fill or self.theme["faint"],
                                     data_diagram_decoration="true") + "/>", layer)
 
-    def row(self, rect, label, *, keys=(), detail=None, values=(), hot=False, where="row"):
+    def row(self, rect, label, *, keys=(), detail=None, values=(), hot=False, plain=False, where="row"):
         """Draw a tabular row. Its text and values may use measured line tuples."""
         t = self.theme
         cy = rect.center[1]
@@ -313,10 +313,11 @@ class Canvas:
         x = rect.left + ROW_PAD
         for key in keys:
             x += self.pill(x, cy, key, "key" if key == "PK" else "info", size=11, height=18, weight=600) + 4
-        if not keys:
+        if not keys and not plain:
             self.dot(rect.left+27, cy)
-        label_x = rect.left + row_label_inset(t, keys)
-        value_x = rect.right-ROW_PAD
+        label_x = rect.left + row_label_inset(t, keys, plain=plain)
+        right_pad = 0 if plain else ROW_PAD
+        value_x = rect.right-right_pad
         detail_width = 0
         if detail:
             details = (detail,) if isinstance(detail, str) else detail
@@ -330,7 +331,7 @@ class Canvas:
         for value, tone in reversed(values):
             value_x -= self.pill(value_x, cy, value, tone, size=t["source_size"], height=20,
                                  anchor="end", where=where+".values") + t["pill_gap"]
-        end = rect.right - ROW_PAD - detail_width - row_values_width(t, values, reserve=True)
+        end = rect.right - right_pad - detail_width - row_values_width(t, values, reserve=True)
         labels = (label,) if isinstance(label, str) else label
         size = t["body_size"]
         for i, line in enumerate(labels):

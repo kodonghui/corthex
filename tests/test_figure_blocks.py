@@ -219,6 +219,24 @@ class BlockTest(unittest.TestCase):
         self.assertEqual(len(parts), 2)
         self.assertEqual(" ".join(parts), "사용자 확인을 기다리는 중")
 
+    def test_plain_rows_follow_the_content_inset_and_keyed_rows_keep_the_gutter(self):
+        theme = THEMES["board"]
+        for keyed in (True, False):
+            first = {"label": "First"}
+            if keyed:
+                first["keys"] = ["PK"]
+            layout = measure_blocks([{"type": "rows", "items": [first, {"label": "Second"}]}], theme, 200)
+            canvas = Canvas(SAMPLE, theme, 960, 300)
+            draw_blocks(canvas, Rect(56, 128, 256, 128+layout.height), layout)
+            root = ET.fromstring(canvas.svg())
+            label = next(e for e in root.iter(SVG+"text") if e.text == "Second")
+            rule = next(root.iter(SVG+"line"))
+            dots = [e for e in root.iter(SVG+"circle") if e.get("r") == "2"]
+            self.assertEqual(float(label.get("x")), 104 if keyed else 56)
+            self.assertEqual((float(rule.get("x1")), float(rule.get("x2"))),
+                             (70, 242) if keyed else (56, 256))
+            self.assertEqual(len(dots), int(keyed))
+
     def test_nested_ports_are_measured_against_the_drawn_halo(self):
         obj = card("work", "Work", "window", "gray", {"type": "parts", "items": [
             {"id": "input", "label": "Incoming requests", "description": "Check the request."},
