@@ -9,6 +9,7 @@ from .blocks import CardLayout, draw_card, measure_card, validate_blocks
 from .draw import Canvas, _attrs, _n, footer_width, header_width, label_space, line_legend, number_width, pill_width
 from .icons import ICONS
 from .route import Rect
+from .spec import localized as _local, wire_kind as _kind
 from .theme import BADGE_NAME_GAP, ROLE_ICONS, SMALL_PILL_SIZE, BOARD, LINE_LABELS, ROLES, WIDTHS
 from .widths import text_width
 
@@ -24,14 +25,6 @@ ACTIVITY_HALF = 6
 NOTE_INSET = 18
 DETAIL_GAP = 14
 NOTE_CLEARANCE = 12
-
-
-def _local(data, en, ko):
-    return ko if data.get("lang") == "ko" else en
-
-
-def _kind(item):
-    return "key" if item.get("key") or item.get("path") == "key" else item.get("kind", "pass")
 
 
 def _schema(data, findings):

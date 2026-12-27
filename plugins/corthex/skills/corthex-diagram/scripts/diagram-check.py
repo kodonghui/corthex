@@ -788,12 +788,12 @@ def label_span(rect, visible, spine, protected, pad):
         if abs(a[k]-(rect[k]+rect[k+2])/2) > EPS:
             continue
         low, high = interval(a,b,i)
-        for box, pad in protected:
-            if box[k]-pad-EPS <= a[k] <= box[k+2]+pad+EPS:
-                if box[i]-pad-EPS <= low <= box[i+2]+pad+EPS:
-                    low = max(low, box[i+2]+pad)
-                if box[i]-pad-EPS <= high <= box[i+2]+pad+EPS:
-                    high = min(high, box[i]-pad)
+        for box, endpoint_pad in protected:
+            if box[k]-endpoint_pad-EPS <= a[k] <= box[k+2]+endpoint_pad+EPS:
+                if box[i]-endpoint_pad-EPS <= low <= box[i+2]+endpoint_pad+EPS:
+                    low = max(low, box[i+2]+endpoint_pad)
+                if box[i]-endpoint_pad-EPS <= high <= box[i+2]+endpoint_pad+EPS:
+                    high = min(high, box[i]-endpoint_pad)
         if (rect[i]-low >= 10+pad-EPS and high-rect[i+2] >= 10+pad-EPS and
                 all((axis(p,q) == i and abs(p[k]-a[k]) <= EPS) or
                     not line_touches(p,q,rect,pad) for p,q in spine)):
@@ -829,12 +829,14 @@ def static_connector_tag(el):
                 for key in ("marker", "marker-start", "marker-mid", "marker-end")))
 
 
-def static_overlaps(bounds, viewport, finding):
-    """Check clipping and overlaps while allowing boxes and their contents to nest."""
+def layout_overlaps(bounds, viewport, finding, *, check_boxes):
+    """Check clipping and text overlap. Static figures also check box nesting."""
     active = []
     for rect, kind, no, _, _ in sorted(bounds, key=lambda item: item[0][1]):
-        if not contains_rect(viewport, rect):
+        if viewport is not None and not contains_rect(viewport, rect):
             finding("R3", "error", "{} {} extends outside the canvas".format(kind, no))
+        if kind == "box" and not check_boxes:
+            continue
         active = [(b, k, n) for b, k, n in active if b[3] - rect[1] > EPS]
         for other, other_kind, other_no in active:
             if min(rect[2], other[2]) - max(rect[0], other[0]) <= EPS:
@@ -849,6 +851,40 @@ def static_overlaps(bounds, viewport, finding):
         active.append((rect, kind, no))
 
 
+def arrow_attached(vertices, spine):
+    if not spine:
+        return False
+    for nearby, terminal in ((spine[0][1], spine[0][0]), spine[-1]):
+        direction = axis(nearby, terminal)
+        if direction is None:
+            continue
+        sign = 1 if terminal[direction] > nearby[direction] else -1
+        extension = max(sign*p[direction] for p in vertices)
+        if (abs(sign*terminal[direction]-extension) <= EPS
+                and any(math.dist(p, terminal) <= EPS for p in vertices)):
+            return True
+    return False
+
+
+def segment_enters_box(a, b, box, inset):
+    """Clip a segment against the interior left after the allowed intrusion."""
+    first, last = 0.0, 1.0
+    for i in (0, 1):
+        low, high = box[i]+inset, box[i+2]-inset
+        if low >= high:
+            return False
+        delta = b[i]-a[i]
+        if abs(delta) <= EPS:
+            if not low < a[i] < high:
+                return False
+            continue
+        entry, exit = sorted(((low-a[i])/delta, (high-a[i])/delta))
+        first, last = max(first, entry), min(last, exit)
+        if last <= first:
+            return False
+    return True
+
+
 def svg_check(source):
     """Return findings, obstacle count, connector count, fully checked.
 
@@ -858,7 +894,7 @@ def svg_check(source):
     """
     out, edges, bounds = [], [], []
     plotted = 0
-    labels, endpoints, used_markers = {}, [], set()
+    labels, endpoints, arrows, used_markers = {}, [], [], set()
     try:
         root = ET.fromstring(source)
     except (ET.ParseError, ValueError):
@@ -902,7 +938,7 @@ def svg_check(source):
         if (tag in ("defs", "marker", "clipPath", "mask", "symbol", "title", "desc", "style",
                     "metadata", "linearGradient", "radialGradient", "pattern", "filter")
                 or el.get("data-diagram-decoration") == "true"
-                or el.get("data-legend") or el.get("data-step-column") or el.get("data-zone-index") is not None):
+                or el.get("data-zone-index") is not None):
             return
         count += 1
         no = count
@@ -969,21 +1005,34 @@ def svg_check(source):
             anchor = prop("text-anchor", anchor)
             marked = el.get("data-diagram-box")
             if any(v is not None for v in marked_endpoint):
+                head = None
                 if marked_endpoint[0] is not None and tag == "circle" and marked_endpoint[1] is None:
                     x,y,r = n("cx"),n("cy"),n("r")
-                    endpoint_box = (x-r,y-r,x+r,y+r)
+                    endpoint_box = box_bounds((x-r,y-r,x+r,y+r), tr)
                     endpoint_owner = marked_endpoint[0]
-                elif marked_endpoint[1] is not None and tag in ("path", "polygon") and marked:
-                    endpoint_box, endpoint_owner = numbers(marked), marked_endpoint[1]
+                elif marked_endpoint[0] is None and marked_endpoint[1] is not None and tag in ("path", "polygon"):
+                    endpoint_owner = marked_endpoint[1]
+                    if tag == "path":
+                        head, visible = path_geometry(el.get("d", ""), tr)
+                        if not head or head != visible or any(b != c for (_, b), (c, _) in zip(head, head[1:])):
+                            raise ValueError
+                    else:
+                        coords = numbers(el.get("points", ""))
+                        if len(coords) < 6 or len(coords)%2:
+                            raise ValueError
+                        vertices = [point(p, tr) for p in zip(coords[::2], coords[1::2])]
+                        head = list(zip(vertices, vertices[1:]+vertices[:1]))
+                    vertices = [p for pair in head for p in pair]
+                    xs, ys = zip(*vertices)
+                    endpoint_box = (min(xs), min(ys), max(xs), max(ys))
                 else:
                     raise ValueError
-                if len(endpoint_box) != 4 or not endpoint_owner:
-                    raise ValueError
-                endpoint_box = box_bounds(endpoint_box, tr)
-                if endpoint_box is None:
+                if endpoint_box is None or not endpoint_owner:
                     raise ValueError
                 pad = n("stroke-width", "1") * max(abs(tr[0]),abs(tr[1]))/2 if prop("stroke","none") != "none" else 0
                 endpoints.append((endpoint_box, no, endpoint_owner, pad))
+                if head:
+                    arrows.append((head, vertices, no, endpoint_owner, pad))
                 return
             if tag == "rect" and label is not None:
                 x,y,w,h = n("x"),n("y"),n("width"),n("height")
@@ -1096,6 +1145,13 @@ def svg_check(source):
     for _, no, owner, _ in endpoints:
         if owner not in edge_ids or svg_ids.get(owner) != 1:
             finding("R6", "error", "endpoint {} must reference one connector id".format(no))
+    for segments, vertices, no, owner, pad in arrows:
+        if owner in edge_ids and not arrow_attached(vertices, edge_ids[owner][2]):
+            finding("R7", "error", "arrowhead {} must put its tip on a connector terminal".format(no))
+        if any(segment_enters_box(a, b, rect, 1+EPS-pad)
+               for rect, kind, _, group, _ in bounds if kind == "box" and group is None
+               for a, b in segments):
+            finding("R7", "error", "arrowhead {} enters a box by more than 1 px".format(no))
     exemptions = {}
     for no, entry in labels.items():
         owner = entry["owner"]
@@ -1151,24 +1207,25 @@ def svg_check(source):
         if marker.get("id") in used_markers and marker.get("markerUnits", "strokeWidth") == "strokeWidth":
             finding("R5", "warn", 'marker {} scales with stroke width; use markerUnits="userSpaceOnUse" '
                     'for fixed-size arrowheads'.format(number))
-    if root.get("data-diagram-static") == "true":
+    static = root.get("data-diagram-static") == "true"
+    if static:
         if edges or endpoints or used_markers or plotted or any(static_connector_tag(el) for el in root.iter()):
             complete = False
             finding("R1", "error", "static SVG contains connector geometry; remove its static declaration")
         elif not bounds:
             complete = False
             finding("R1", "warn", "no bounds were checked in the static SVG")
-        else:
-            try:
-                viewport = static_viewport(root)
-            except ValueError:
-                complete = False
-                finding("R1", "warn", "static SVG needs a measurable canvas or viewBox")
-            else:
-                static_overlaps(bounds, viewport, finding)
     elif not (edges or plotted) and not any(rule == "R2" for _, rule, _, _ in out):
         complete = False
         finding("R1","warn","no connectors were checked")
+    viewport = None
+    if static or root.get("viewBox") is not None or all(root.get(key) is not None for key in ("width", "height")):
+        try:
+            viewport = static_viewport(root)
+        except ValueError:
+            complete = False
+            finding("R1", "warn", "SVG needs a measurable canvas or viewBox")
+    layout_overlaps(bounds, viewport, finding, check_boxes=static)
     return out,len(bounds),len(edges)+plotted,complete
 
 

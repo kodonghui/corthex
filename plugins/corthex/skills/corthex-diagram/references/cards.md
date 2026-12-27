@@ -27,7 +27,7 @@ The card's ordered `blocks` contain entries with a `type`.
 
 A link has an `id`, `from`, `to` and a form-specific `kind`. Refer to `card` to use a free side or `card.part` for the center of a named part or row. Supply optional `from_side` and `to_side` to constrain the sides. Named content ports use `left` or `right`. An optional short `label` belongs to the link. A `legend` can name and order used styles using `kind` and `label`.
 
-A card's optional `align` names another card's content port, such as `backup.copy`, to set its vertical center. Use `below` to stack a card beneath one in an earlier row of the same column. A card's optional `scope` names a panel. Each panel has an `id` and `label`, and optional `parent`, `icon` and `chips`. Keep scoped cards in adjacent grid cells. Panels fit their members and can nest three levels deep. The layout supports up to 15 cards and 20 connectors.
+A card's optional `align` names another card's content port, such as `backup.copy`, to set its vertical center. Use `below` to stack a card beneath one in an earlier row of the same column. A card's optional `scope` names a panel. Each panel has an `id` and `label`, and optional `parent`, `icon` and `chips`. Keep scoped cards in adjacent grid cells. Panels fit their members and can nest three levels deep. Use up to 16 cards, 20 connectors, and eight panels.
 
 ## ERD
 
@@ -66,7 +66,7 @@ A card's optional `align` names another card's content port, such as `backup.cop
 
 | Field | Meaning |
 | --- | --- |
-| `tables` | Each card has a unique `id`, reader-facing `label`, actual table name `sub`, zero-based `col` and `row`, and `columns`. Optional `span` holds the number of columns and rows occupied, for example `[2, 1]`. Use up to 15 tables. |
+| `tables` | Each card has a unique `id`, reader-facing `label`, actual table name `sub`, zero-based `col` and `row`, and `columns`. Optional `span` holds the number of columns and rows occupied, for example `[2, 1]`. Use up to 16 tables. |
 | Card details | Optional icon and tone identify the card type. Use `key: true` for an independent highlight, `role` for a named actor, `gap` for missing evidence and `outside` for an external table. |
 | `columns` | Each row has a unique `id` within the table and either a `type` string or `values` pills with `label` and optional `tone`. Optional `keys` lists `PK` and/or `FK`, and `key: true` highlights this row. |
 | `links` | Each relation has a unique `id`, `from`, `to` and `kind`. Use `table.column` to connect to a row or `table` to place a port on an available side. The default cardinality is `["N", "1"]` in source-to-target order. Override it with `cardinality` or add a short `label`. Use up to 20 links. |

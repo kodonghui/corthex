@@ -5,7 +5,6 @@ from dataclasses import dataclass
 from heapq import heappop, heappush
 from itertools import count
 import math
-from time import perf_counter
 from typing import Optional, Tuple
 
 from .spec import LayoutError
@@ -16,6 +15,8 @@ DIRECTIONS = ((1, 0), (0, 1), (-1, 0), (0, -1))
 MIN_STEP = 20
 MIN_PORT_OVERLAP = 32
 _LABEL_STROKE_GAP = 1.5
+ROUTING_LIMIT = 400_000
+_GRAPH_LIMIT = 24_000
 
 
 @dataclass(frozen=True)
@@ -116,7 +117,27 @@ class RouteError(LayoutError):
             link_id, reason))
 
 
-def _grid_axis(cells, links, dimension, gap, track_gap):
+@dataclass
+class RouteBudget:
+    """Count routing candidates and expanded graph states across layout retries."""
+
+    limit: int = ROUTING_LIMIT
+    used: int = 0
+
+    def visit(self):
+        if self.used >= self.limit:
+            return False
+        self.used += 1
+        return True
+
+
+def label_channel_width(label, *, radius, head, port, clearance=16):
+    """Width of a horizontal channel including both sides of its widest label."""
+    side = max(clearance, label.card_gap, max(radius, head, port)+label.visible)
+    return math.ceil(label.width+2*(side+label.panel_clearance+2))
+
+
+def _grid_axis(cells, links, dimension, gap, track_gap, label_width=None, halos=None):
     start = (lambda c: c.col) if dimension == 0 else (lambda c: c.row)
     size = (lambda c: c.width) if dimension == 0 else (lambda c: c.height)
     slots = {c.id: tuple(range(start(c), start(c) + c.span[dimension])) for c in cells}
@@ -124,6 +145,7 @@ def _grid_axis(cells, links, dimension, gap, track_gap):
     positions = {i: j for j, i in enumerate(indexes)}
     sizes = [0.0] * len(indexes)
     traffic = [Counter() for _ in range(len(sizes) - 1)]
+    label_gaps = [0] * len(traffic)
     by_id = {cell.id: cell for cell in cells}
     across = (lambda c: c.row) if dimension == 0 else (lambda c: c.col)
     across_slots = sorted({across(cell) for cell in cells})
@@ -136,11 +158,14 @@ def _grid_axis(cells, links, dimension, gap, track_gap):
             # Crossings at distant rows or columns can use the same lane
             # width. Count concurrent demand in each part of the channel.
             traffic[i].update(c for c in across_slots if first <= c <= last)
+            if label_width and link.label:
+                padding = halos.get(link.start.card, 0)+halos.get(link.end.card, 0)
+                label_gaps[i] = max(label_gaps[i], label_width(link.label)+padding)
     minima = gap if isinstance(gap, tuple) else (gap,)*len(traffic)
     if len(minima) != len(traffic):
         raise LayoutError("give a gap for each occupied column or row channel")
-    gaps = [max(minimum, (max(demand.values(), default=0) + 1) * track_gap)
-            for minimum, demand in zip(minima, traffic)]
+    gaps = [max(minimum, label, (max(demand.values(), default=0) + 1) * track_gap)
+            for minimum, label, demand in zip(minima, label_gaps, traffic)]
     for cell in sorted(cells, key=lambda c: c.span[dimension]):
         indices = [positions[i] for i in slots[cell.id]]
         first, last = indices[0], indices[-1]
@@ -162,14 +187,15 @@ def _place_axis(sizes, gaps, start):
 
 
 def layout_grid(cells, links, *, top, margin, widths, min_width=0,
-                column_gap=76, row_gap=62, track_gap=18, stretch=True, halos=None):
+                column_gap=76, row_gap=62, track_gap=18, stretch=True, halos=None, label_width=None):
     """Fit logical cells into the smallest available width, with room for links."""
     left_margin, right_margin = margin if isinstance(margin, tuple) else (margin, margin)
     if not cells or not widths or any(cell.width <= 0 or cell.height <= 0 for cell in cells):
         raise LayoutError("the layout needs supported canvas widths and positive card dimensions")
     if len({cell.id for cell in cells}) != len(cells):
         raise LayoutError("give every cell a distinct ID")
-    x_slots, x_pos, x_sizes, x_gaps = _grid_axis(cells, links, 0, column_gap, track_gap)
+    halos = halos or {}
+    x_slots, x_pos, x_sizes, x_gaps = _grid_axis(cells, links, 0, column_gap, track_gap, label_width, halos)
     y_slots, y_pos, y_sizes, y_gaps = _grid_axis(cells, links, 1, row_gap, track_gap)
     margin_width = left_margin + right_margin
     need = max(min_width, sum(x_sizes) + sum(x_gaps) + margin_width)
@@ -191,7 +217,6 @@ def layout_grid(cells, links, *, top, margin, widths, min_width=0,
         if any(_interiors_overlap(box, placed) for placed in boxes.values()):
             raise LayoutError("cards occupy overlapping grid cells; change card col/row or span")
         boxes[cell.id] = box
-    halos = halos or {}
     outer = align_fixed_ports({key: box.expand(halos.get(key, 0)) for key, box in boxes.items()}, links)
     boxes = {key: box.expand(-halos.get(key, 0)) for key, box in outer.items()}
     return Grid(boxes, width, max(box.bottom for box in boxes.values()), tracks_x, tracks_y)
@@ -294,7 +319,11 @@ def label_candidates(points, label, radius, head, port, *, panels=()):
     legs = list(zip(points, points[1:]))
     for i, (a, b) in sorted(enumerate(legs), key=lambda item: -_distance(*item[1])):
         start_card, end_card = i == 0, i+1 == len(legs)
+        # The visible edge starts past the painted port and arrowhead, including their stroke.
         clear_a, clear_b = (port if start_card else radius, head if end_card else radius)
+        if not label.rise:
+            clear_a += 1.3 if start_card else .5
+            clear_b += 1 if end_card else .5
         if a[0] == b[0]:
             buffer = 2*(max(clear_a, clear_b) + label.visible)
             y = (a[1]+b[1])/2
@@ -559,7 +588,7 @@ def _templates(a, b, grid, centered):
         yield (a.escape, (x, t), (z, t), b.escape), abs(t - (y+w)/2)
 
 
-def _graph_routes(starts, ends, grid, deadline):
+def _graph_routes(starts, ends, grid, budget):
     """Search by turns first, then estimated total Manhattan distance."""
     goals = defaultdict(list)
     for end in ends:
@@ -586,7 +615,7 @@ def _graph_routes(starts, ends, grid, deadline):
         if costs[state] != cost:
             continue
         expanded += 1
-        if expanded > 24000 or (expanded % 128 == 0 and perf_counter() >= deadline):
+        if expanded > _GRAPH_LIMIT or not budget.visit():
             return
         point, direction, a = state
         for end in goals.get(point, ()):
@@ -645,7 +674,7 @@ def _fit(a, b, points, link, solid, wires, label_obstacles, bounds, radius, head
 
 
 def _find(link, options, aligned, boxes, obstacles, wires, bounds, preferred, borders, clearance,
-          label_clearance, radius, head, port, deadline, panels, *, straight_only=False):
+          label_clearance, radius, head, port, budget, panels, *, straight_only=False):
     padded = [box.expand(clearance) for box in boxes.values()]
     solid = list(boxes.values()) + obstacles
     if link.label:
@@ -656,6 +685,8 @@ def _find(link, options, aligned, boxes, obstacles, wires, bounds, preferred, bo
     blockers = [r.expand(clearance) for r in obstacles] + wires
     other_cards = [box.expand(clearance) for id, box in boxes.items() if id not in (link.start.card, link.end.card)]
     for a, b in aligned[link.id]:
+        if not budget.visit():
+            return None
         points = (a.point, b.point)
         if not _attached(a, b, points) or not _border_clear(*points, borders):
             continue
@@ -683,10 +714,10 @@ def _find(link, options, aligned, boxes, obstacles, wires, bounds, preferred, bo
                    preferred, 2*clearance, borders)
     candidates = []
     for a in starts:
-        if perf_counter() >= deadline:
-            return None
         for b in ends:
             for inner, bias in _templates(a, b, grid, link.label is None):
+                if not budget.visit():
+                    return None
                 points = corners((a.point, *inner, b.point))
                 if _attached(a, b, points) and all(grid.open(p, q) for p, q in zip(inner, inner[1:])):
                     length = sum(_distance(p, q) for p, q in zip(points, points[1:]))
@@ -703,7 +734,7 @@ def _find(link, options, aligned, boxes, obstacles, wires, bounds, preferred, bo
         result = _fit(a, b, points, link, solid, wires, label_obstacles, bounds, radius, head, port, panels)
         if result is not None:
             return result
-    for a, b, points in _graph_routes(starts, ends, grid, deadline):
+    for a, b, points in _graph_routes(starts, ends, grid, budget):
         if not _attached(a, b, points):
             continue
         result = _fit(a, b, points, link, solid, wires, label_obstacles, bounds, radius, head, port, panels)
@@ -713,7 +744,7 @@ def _find(link, options, aligned, boxes, obstacles, wires, bounds, preferred, bo
 
 
 def route(boxes, links, *, bounds, obstacles=(), tracks_x=(), tracks_y=(),
-          clearance=7, radius=9, head=9, port=4, note_offset=15, note_rise=11, deadline=None,
+          clearance=7, radius=9, head=9, port=4, note_offset=15, note_rise=11, budget=None,
           panels=(), panel_clearance=14, card_clearance=0, label_clearance=0, straight_first=False):
     """Return all routes or raise RouteError; reserve tracks and label bounds.
 
@@ -722,12 +753,12 @@ def route(boxes, links, *, bounds, obstacles=(), tracks_x=(), tracks_y=(),
     Card clearance applies only to parallel segments. Label clearance
     reserves space between label bounds and card silhouettes.
     With straight_first, reserve all clear paths between facing ports before bends.
-    An absolute perf_counter deadline can be shared across layout retries.
+    A RouteBudget can be shared across layout retries.
     """
     if not links:
         return {}
-    if deadline is None:
-        deadline = perf_counter() + 2.5
+    if budget is None:
+        budget = RouteBudget()
     by_id = {link.id: link for link in links}
     if len(by_id) != len(links):
         raise LayoutError("give every routed link a distinct ID")
@@ -747,14 +778,12 @@ def route(boxes, links, *, bounds, obstacles=(), tracks_x=(), tracks_y=(),
     obstacles = list(obstacles)
 
     def place(link_id, wires, placed, *, straight_only=False):
-        if perf_counter() >= deadline:
-            raise RouteError(link_id, "routing time limit reached")
         found = _find(by_id[link_id], options, aligned, boxes, obstacles, wires, bounds, (tracks_x, tracks_y),
-                      borders, clearance, label_clearance, radius, head, port, deadline, panels,
+                      borders, clearance, label_clearance, radius, head, port, budget, panels,
                       straight_only=straight_only)
-        if perf_counter() >= deadline:
-            raise RouteError(link_id, "routing time limit reached")
         if found is None:
+            if budget.used >= budget.limit:
+                raise RouteError(link_id, "searched {} routing candidates and states".format(budget.limit))
             return False
         placed[link_id] = found
         wires.extend(_segment_box(a, b, clearance) for a, b in zip(found.points, found.points[1:]))

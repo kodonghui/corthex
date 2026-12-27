@@ -7,7 +7,7 @@ from .icons import ICONS
 from .form_spec import example_items, gap, schema, semantics
 from .route import Link, Port, Rect, route
 from .spec import (OBJECTS, LayoutError, WidthError, array, boolean, check_key_budget, choice,
-                   error, failed, form_fields, identifier, record, string, unique)
+                   error, example_label, failed, form_fields, identifier, record, string, unique)
 from .theme import BADGE_NAME_GAP, NUMBER_GAP, NUMBER_SIDE, ROLE_ICONS, SMALL_PILL_SIZE, MINDMAP_TONES, ROLES, WIDTHS
 from .widths import text_width
 
@@ -39,10 +39,10 @@ def legacy_header(data, findings):
     notes = []
     for where, item in example_items(data):
         example = item.get("example")
-        alternative = item.get("alternative", "").strip()
+        alternative = item.get("alternative", "")
         if "example" in item and type(example) is not bool:
             error(findings, "T14", where, "use a boolean example flag", "warn")
-        elif example is True and len(alternative.splitlines()) != 1:
+        elif example is True and len(alternative.strip().splitlines()) != 1:
             error(findings, "T14", where, "give the example a one-line alternative", "warn")
         elif "alternative" in item and example is not True:
             error(findings, "T14", where, "set example to true to show the alternative", "warn")
@@ -54,14 +54,11 @@ def legacy_header(data, findings):
 def legacy_card(node, lang):
     """Translate a legacy node into a shared card without changing its evidence."""
     icon, tone, en, ko = LEGACY_KIND[node["kind"]]
-    suffix = " (예시)" if lang == "ko" else " (example)"
-    label = node["label"]
-    if node.get("example") is True and not label.rstrip().endswith(suffix):
-        label = label.rstrip() + suffix
+    label = example_label(node["label"], node.get("example"), lang)
     chips = [{"label": ko if lang == "ko" else en, "tone": "off"}]
     chips.extend({"label": chip, "tone": "info"} for chip in node.get("chips", ()))
     if node.get("key"):
-        chips.append({"label": "주요 단계" if lang == "ko" else "Key step", "tone": "key"})
+        chips.append({"label": "핵심 단계" if lang == "ko" else "Key step", "tone": "key"})
     if gap(node):
         chips.append({"label": "근거 없음" if lang == "ko" else "Missing evidence", "tone": "off"})
     if node.get("outside"):
@@ -83,7 +80,7 @@ def badge_header_width(card, theme, lang):
         return 0
     icon = theme["badge_size"]+10 if card.get("icon") else 0
     return (2*theme["card_padding"] + icon + BADGE_NAME_GAP + pill_width(theme, label, SMALL_PILL_SIZE, 600, reserve=True)
-            + text_width(" ".join(card["label"].split()), theme["name_size"], 600))
+            + text_width(card["label"], theme["name_size"], 600))
 
 
 def canvas_width(data, theme, need, legend=()):

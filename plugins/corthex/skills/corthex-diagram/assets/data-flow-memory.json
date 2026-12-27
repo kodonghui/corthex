@@ -5,7 +5,7 @@
   "tag": "corthex-memory",
   "summary": "기록한 대화에서 현재 기억을 만들고 필요한 항목만 세션에 돌려줍니다",
   "caption": "기기에서 프롬프트와 답변을 기록하기 전에 비밀값을 가립니다. 원문 턴을 정리해 현재 상태와 기억 항목을 만들고 참고 자료로 불러옵니다.",
-  "source": "출처: corthex f80bdba9, docs/01-domain/memory.ko.md · docs/04-functional-spec/memory.ko.md",
+  "source": "corthex f80bdba9 · docs/01-domain/memory.ko.md · docs/04-functional-spec/memory.ko.md",
   "panels": [
     {
       "id": "device",

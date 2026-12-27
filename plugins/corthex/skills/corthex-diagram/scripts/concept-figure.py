@@ -12,10 +12,14 @@ import math
 import re
 import sys
 
+if __name__ == "__main__":
+    sys.dont_write_bytecode = True
+
 from figurekit.draw import (Canvas, StepColumn, _attrs, _fit_width, _n, footer_bottom, narrative_canvas_size,
                             narrative_sheet, wrap_legend)
 from figurekit.route import Rect
-from figurekit.spec import LayoutError, OutputPathError, checked_output, font_style, read_json, write_svg
+from figurekit.spec import (LayoutError, OutputPathError, checked_output, example_label, font_style,
+                            read_json, write_svg, xml_text)
 from figurekit.theme import SMALL_PILL_HEIGHT, SMALL_PILL_SIZE, THEMES
 from figurekit.widths import text_width
 
@@ -40,8 +44,26 @@ WORDS = {
 
 
 def one_line(value):
-    return (isinstance(value, str) and len(value.strip().splitlines()) == 1
-            and not re.search(r"[\x00-\x08\x0B\x0C\x0E-\x1F\uD800-\uDFFF\uFFFE\uFFFF]", value))
+    return xml_text(value) and len(value.strip().splitlines()) == 1
+
+
+def invalid_text(value, where="spec"):
+    if isinstance(value, str):
+        return None if xml_text(value) else where
+    if isinstance(value, dict):
+        for i, (key, child) in enumerate(value.items()):
+            if not xml_text(key):
+                return "{}.field[{}]".format(where, i)
+            location = where+"."+key if key in TOP_KEYS or key in FRAME_KEYS else "{}[{}]".format(where, i)
+            invalid = invalid_text(child, location)
+            if invalid:
+                return invalid
+    if isinstance(value, list):
+        for i, child in enumerate(value):
+            invalid = invalid_text(child, "{}[{}]".format(where, i))
+            if invalid:
+                return invalid
+    return None
 
 
 # ---------- spec ----------
@@ -63,8 +85,8 @@ class Spec:
         self.nodes = {}
         for node in data.get("nodes") or []:
             self.nodes[node["id"]] = node
-        self.links = data.get("links") or {}
-        self.relations = data.get("relations") or {}
+        self.links = data.get("links", {})
+        self.relations = data.get("relations", {})
         self.query = data.get("query")
         self.frames = data.get("frames") or []
 
@@ -73,17 +95,14 @@ class Spec:
 
     def frame_title(self, frame):
         title = frame.get("title") or ""
-        suffix = " (예시)" if self.lang == "ko" else " (example)"
-        if title.strip() and frame.get("example") is True and not title.rstrip().endswith(suffix):
-            return title.rstrip() + suffix
-        return title
+        return example_label(title, frame.get("example") is True and bool(title.strip()), self.lang)
 
     def frame_notes(self, frame):
         notes = [frame["note"]] if frame.get("note") else []
         alternative = frame.get("alternative", "")
         if frame.get("example") is True and one_line(alternative):
             prefix = "다른 방식" if self.lang == "ko" else "Alternative"
-            notes.append("{}: {}".format(prefix, alternative.strip()))
+            notes.append("{}: {}".format(prefix, alternative))
         return notes
 
     def top(self, nid):
@@ -116,6 +135,10 @@ class Spec:
 def check(spec):
     """Check the spec; return the findings as (code, level, message)."""
     s = spec
+    location = invalid_text(s.data)
+    if location:
+        s.add("F1", "error", location+": remove characters not allowed in XML text")
+        return s.findings
     for key in s.data:
         if key not in TOP_KEYS:
             s.add("F1", "warn", "unknown key '{}' is ignored".format(key))
@@ -134,16 +157,31 @@ def check(spec):
     if any(f[1] == "error" for f in s.findings):
         return s.findings
     for kind, table in (("link", s.links), ("relation", s.relations)):
+        if not isinstance(table, dict):
+            s.add("F1", "error", "{}s: use an object of layer IDs".format(kind))
+            continue
         for lid, pairs in table.items():
             if lid not in s.layer_index:
                 s.add("F2", "error", "{}s name an unknown layer '{}'".format(kind, lid))
                 continue
-            for pair in pairs:
+            location = "{}s.{}".format(kind, lid)
+            if not isinstance(pairs, list):
+                s.add("F1", "error", location+": use a list of pairs")
+                continue
+            counts = (2, 3) if kind == "relation" else (2,)
+            for i, pair in enumerate(pairs):
+                if (not isinstance(pair, list) or len(pair) not in counts
+                        or not all(isinstance(value, str) for value in pair)):
+                    s.add("F1", "error", "{}[{}]: use two node IDs{}".format(
+                        location, i, " and an optional label" if kind == "relation" else ""))
+                    continue
                 for nid in pair[:2]:
                     if nid not in s.nodes:
                         s.add("F2", "error", "{} {}-{} on {} names an unknown node {}".format(kind, pair[0], pair[1], lid, nid))
                     elif not s.on_layer(nid, lid):
                         s.add("F4", "error", "{} {}-{} is on {}, but {} does not reach that layer".format(kind, pair[0], pair[1], lid, nid))
+    if any(level == "error" for _, level, _ in s.findings):
+        return s.findings
     # Nodes too close to read on one layer.
     for lid in s.layers:
         here = [n for n in s.nodes if s.on_layer(n, lid)]
@@ -654,8 +692,9 @@ def main(argv=None):
     parser.add_argument("-o", "--out", help="output SVG path; with frames, -1, -2 ... are added before .svg")
     parser.add_argument("--frame", type=int, help="draw only this frame (1 is the first)")
     parser.add_argument("--structure", action="store_true", help="draw only the structure, with no frame")
-    parser.add_argument("--sheet", help="draw these frames on one sheet, such as 4,6")
-    parser.add_argument("--check", action="store_true", help="only check the spec")
+    parser.add_argument("--sheet", nargs="?", const="all",
+                        help="draw all frames or a comma-separated selection on one sheet")
+    parser.add_argument("--check", action="store_true", help="measure the structure and all frames without writing")
     parser.add_argument("--theme", choices=THEMES, default="board", help="board (default) or stage")
     parser.add_argument("--font", help="embed a local WOFF2 font")
     args = parser.parse_args(argv)
@@ -672,9 +711,12 @@ def main(argv=None):
     try:
         spec = Spec(data)
         findings = check(spec)
+        if args.frame is not None and not 1 <= args.frame <= len(spec.frames):
+            print("F1 error: select existing frame numbers, starting at 1")
+            return 1
         if args.check and not any(level == "error" for _, level, _ in findings):
-            for no in range(1, len(spec.frames)+1) if spec.frames else (None,):
-                render(spec, no, args.theme)
+            for no in (None, *range(1, len(spec.frames)+1)):
+                render(spec, no, args.theme).check_layout()
     except LayoutError as exc:
         print("F1 error: {}".format(exc))
         return 1
@@ -690,17 +732,16 @@ def main(argv=None):
         return 1 if errors else 0
     options = args.theme, font
     try:
-        if args.sheet:
-            numbers = [int(n) for n in args.sheet.split(",") if n.strip()]
+        if args.sheet is not None:
+            numbers = list(range(1, len(spec.frames)+1)) if args.sheet == "all" else [
+                int(n) for n in args.sheet.split(",")]
             if not numbers or any(not 1 <= n <= len(spec.frames) for n in numbers):
                 raise ValueError
-        elif args.frame and not 1 <= args.frame <= len(spec.frames):
-            raise ValueError
     except ValueError:
         print("F1 error: select existing frame numbers, starting at 1")
         return 1
     try:
-        if args.sheet:
+        if args.sheet is not None:
             outputs = [(args.out, sheet(spec, numbers, *options))]
         elif args.frame or args.structure or not spec.frames:
             outputs = [(args.out, draw(spec, args.frame, *options))]

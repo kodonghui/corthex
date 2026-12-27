@@ -109,8 +109,7 @@ class ExampleTest(unittest.TestCase):
         self.assertIn("Start at the top (example)", texts)
         self.assertIn("Alternative: Start on the base layer.", texts)
         data["frames"][0]["alternative"] = "Bad\0text"
-        self.assertIn(("F13", "warn"), codes(data))
-        ET.fromstring(figure.draw(figure.Spec(data), 1))
+        self.assertIn(("F1", "error"), codes(data))
         data["frames"][0].pop("alternative")
         self.assertIn(("F13", "warn"), codes(data))
 
@@ -375,11 +374,11 @@ class CommandTest(unittest.TestCase):
 
     def test_selector_exit_codes_preserve_the_series_command(self):
         out = self.base / "hnsw.svg"
-        for selector in (("--frame", "7"), ("--sheet", "six")):
+        for selector in (("--frame", "0"), ("--frame", "7"), ("--sheet", "six")):
             result = run(*selector, "-o", out, "--", EXAMPLE)
             self.assertEqual(result.returncode, 1, result.stderr)
         self.assertEqual(list(self.base.iterdir()), [])
-        result = run("--frame", "0", "-o", out, "--", EXAMPLE)
+        result = run("-o", out, "--", EXAMPLE)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(sorted(p.name for p in self.base.iterdir()), ["hnsw-{}.svg".format(n) for n in range(1, 7)])
 

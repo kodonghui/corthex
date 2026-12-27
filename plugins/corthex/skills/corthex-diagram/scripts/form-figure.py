@@ -11,7 +11,7 @@ if __name__ == "__main__":
 from figurekit import renderer
 from figurekit.route import RouteError
 from figurekit.spec import (DuplicateFieldError, LayoutError, OutputPathError, SpecReadError,
-                            WidthError, checked_output, error, failed, font_style, privacy,
+                            TextBoundsError, WidthError, checked_output, error, failed, font_style, privacy,
                             read_json, write_svg)
 from figurekit.theme import THEMES
 
@@ -30,9 +30,14 @@ def evaluate(data, theme="board", font=""):
     if failed(findings):
         return findings, None
     try:
-        return findings, draw(data, findings, THEMES[theme], font)
+        fig = draw(data, findings, THEMES[theme], font)
+        if fig is not None:
+            fig.check_layout()
+        return findings, fig
     except RouteError as exc:
         error(findings, "T13", "layout", str(exc))
+    except TextBoundsError as exc:
+        error(findings, exc.code, "layout", str(exc))
     except WidthError as exc:
         error(findings, "T8", "layout", str(exc))
     except LayoutError as exc:

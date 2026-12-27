@@ -1,16 +1,17 @@
 """Measured card layouts with nested scopes and content ports."""
 from dataclasses import replace
 from math import ceil
-from time import perf_counter
 
 from .blocks import draw_card, measure_card, validate_blocks, validate_card
 from .draw import Canvas, footer_width, header_width, label_space, line_legend, pill_width
 from .icons import ICONS
-from .route import SIDES, Cell, Link, Port, Rect, RouteError, layout_grid, route
+from .route import SIDES, Cell, Link, Port, Rect, RouteBudget, RouteError, label_channel_width, layout_grid, route
 from .spec import (OBJECTS, LayoutError, WidthError, array, boolean, check_key_budget, choice, error, failed,
-                   form_fields, identifier, integer, record, string, unique)
+                   endpoint, form_fields, identifier, integer, record, span, string, unique)
 from .theme import LINE_LABELS, WIDTHS
 from .widths import text_width
+
+CARD_LIMIT = 16
 
 
 def card_text_theme(theme):
@@ -19,15 +20,6 @@ def card_text_theme(theme):
         ink = dict(theme["wire_ink"], write="#9b4018", key="#9b4018")
         return dict(theme, source="#535c69", wire_ink=ink)
     return dict(theme, source=theme["on_background"])
-
-
-def endpoint(value):
-    return isinstance(value, str) and 1 <= len(value.split(".")) <= 2 and all(
-        identifier(part) for part in value.split("."))
-
-
-def span(value):
-    return isinstance(value, list) and len(value) == 2 and all(integer(n) and 1 <= n <= 15 for n in value)
 
 
 def _port_ids(card):
@@ -78,8 +70,9 @@ def validate_graph(data, findings, *, kinds=tuple(LINE_LABELS), form_required=No
 
     cards, links = data["cards"], data["links"]
     panels = {item["id"]: item for item in data.get("panels", ())}
-    if len(cards) > 15 or len(links) > 20 or len(panels) > 8:
-        error(findings, "T3", "spec", "use at most 15 cards, 20 links and eight panels")
+    for field, items, limit in (("cards", cards, CARD_LIMIT), ("links", links, 20), ("panels", panels, 8)):
+        if len(items) > limit:
+            error(findings, "T3", field, "use at most {}; split the figure".format(limit))
     unique([item["id"] for item in cards], findings, "cards")
     unique([item["id"] for item in links], findings, "links")
     unique([item["id"] for item in data.get("panels", ())], findings, "panels")
@@ -174,6 +167,25 @@ def _panel_layout(panels, cards, boxes, theme, inset=16):
     return areas
 
 
+def _panel_row_gaps(panels, cards, gap):
+    """Leave room for stacked panels' headings and lower edges."""
+    rows = sorted({card["row"]+i for card in cards for i in range(card.get("span", (1, 1))[1])})
+    tops, bottoms = {}, {}
+    for id in panels:
+        members = [(card, parents.index(id)+1) for card in cards
+                   for parents in (ancestry(card.get("scope"), panels),) if id in parents]
+        if not members:
+            continue
+        first = min(card["row"] for card, _ in members)
+        last = max(card["row"]+card.get("span", (1, 1))[1]-1 for card, _ in members)
+        top = max(depth for card, depth in members if card["row"] == first)
+        bottom = max(depth for card, depth in members if card["row"]+card.get("span", (1, 1))[1]-1 == last)
+        tops[first] = max(tops.get(first, 0), top)
+        bottoms[last] = max(bottoms.get(last, 0), bottom)
+    return tuple(max(gap, 16*bottoms[a]+40*tops[b]+8) if a in bottoms and b in tops else gap
+                 for a, b in zip(rows, rows[1:]))
+
+
 def _draw_panels(canvas, panels, areas):
     t = canvas.theme
     for id in reversed(tuple(areas)):
@@ -223,7 +235,7 @@ def _paint_wires(canvas, items, routed):
 
 def render_graph(data, theme, font, *, column_gap=None, row_gap=None, paint_wires=_paint_wires,
                  label_measure=label_space, legend=None, extra_margin=0,
-                 align_parts=False, paint_footer=None, target_width=None,
+                 align_parts=False, paint_footer=None, min_canvas_width=0,
                  minimum_card_width=196):
     """Render a validated card graph. All positions are derived from its logical grid."""
     t, lang = card_text_theme(theme), data.get("lang", "en")
@@ -241,7 +253,7 @@ def render_graph(data, theme, font, *, column_gap=None, row_gap=None, paint_wire
                   for at_edge in (lambda c: c["col"] == left,
                                   lambda c: c["col"]+c.get("span", (1, 1))[0] == right)]
     margins = tuple(t["margin"]+n*16+extra_margin for n in edge_depth)
-    allowed = (target_width,) if target_width else WIDTHS
+    allowed = tuple(width for width in (*WIDTHS, 1920, 2240) if width >= min_canvas_width)
     widths = {card["id"]: measure_card(card, t, lang=lang, min_width=minimum_card_width,
                                       where="cards[{}]".format(i)).min_width for i, card in enumerate(cards)}
     for id, panel in panels.items():
@@ -261,18 +273,23 @@ def render_graph(data, theme, font, *, column_gap=None, row_gap=None, paint_wire
                      tuple(card.get("span", (1, 1))))
                 for card in cards]
 
-    deadline = perf_counter()+2.75
+    budget = RouteBudget()
     sketch = [_link(item, t, label_measure=label_measure) for item in data["links"]]
     halos = {card["id"]: t["key_radius"] for card in cards if card.get("key")}
     last_error = None
     reserve = 0 if not panels else 2*min(depth, 2)*8
+
+    def label_width(label):
+        return label_channel_width(label, radius=t["wire_radius"], head=t["arrow_length"], port=t["port_radius"])
+
     for extra in (0, 14, 28, 48):
         try:
             horizontal = (tuple(value+extra for value in column_gap) if isinstance(column_gap, tuple) else
                           (column_gap or t["column_gap"])+reserve+extra)
             config = dict(top=top, margin=margins, widths=allowed, min_width=width_needed,
                           column_gap=horizontal,
-                          row_gap=(row_gap or t["row_gap"])+extra, track_gap=t["track_gap"])
+                          row_gap=_panel_row_gaps(panels, cards, (row_gap or t["row_gap"])+extra),
+                          track_gap=t["track_gap"], label_width=label_width, halos=halos)
             draft = layout_grid(cells(), sketch, **config)
             layouts = {card["id"]: measure_card(card, t, draft.boxes[card["id"]].width, lang=lang,
                                                 min_width=minimum_card_width,
@@ -285,8 +302,9 @@ def render_graph(data, theme, font, *, column_gap=None, row_gap=None, paint_wire
                     adjacent = [heights.get(r, 0) for r in range(card["row"], card["row"]+rows)]
                     if rows > 1 and parts and all(adjacent):
                         id = card["id"]
-                        room = sum(adjacent)+(rows-1)*config["row_gap"]
-                        pitch = max(adjacent)+config["row_gap"]
+                        base_gap = (row_gap or t["row_gap"])+extra
+                        room = sum(adjacent)+(rows-1)*base_gap
+                        pitch = max(adjacent)+base_gap
                         width, where = draft.boxes[id].width, "cards[{}]".format(i)
                         layout = measure_card(card, t, width, lang=lang, min_width=minimum_card_width,
                                               part_pitch=pitch, where=where)
@@ -297,7 +315,7 @@ def render_graph(data, theme, font, *, column_gap=None, row_gap=None, paint_wire
                                                   part_pitch=pitch, where=where)
                         layouts[id] = layout
             links = [_link(item, t, layouts, label_measure, movable_parts=align_parts) for item in data["links"]]
-            grid = layout_grid(cells(layouts), links, halos=halos, **config)
+            grid = layout_grid(cells(layouts), links, **config)
 
             def position(id, y):
                 rect = grid.boxes[id]
@@ -325,14 +343,14 @@ def render_graph(data, theme, font, *, column_gap=None, row_gap=None, paint_wire
             routed = route(outside, links, bounds=Rect(inset, t["content_top"]-14, grid.width-inset, bottom+20),
                            obstacles=headings, tracks_x=grid.tracks_x, tracks_y=grid.tracks_y,
                            radius=t["wire_radius"], head=t["arrow_length"], port=t["port_radius"],
-                           deadline=deadline, panels=tuple(areas.values()),
+                           budget=budget, panels=tuple(areas.values()),
                            card_clearance=24, label_clearance=16)
             break
         except LayoutError as exc:
             if not isinstance(exc, RouteError) and last_error is None:
                 raise
             last_error = last_error or exc
-            if perf_counter() >= deadline:
+            if budget.used >= budget.limit:
                 raise last_error
     else:
         raise last_error

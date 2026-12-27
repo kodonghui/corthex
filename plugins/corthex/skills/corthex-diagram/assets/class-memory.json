@@ -6,7 +6,7 @@
   "caption": "MemoryStore를 직접 상속하는 세 클래스와 C2Store, 진단 계열의 관계를 위에서 아래로 보여 줍니다.",
   "tag": "corthex-memory",
   "icon": "code",
-  "source": "출처: corthex f80bdba9, corthex-memory의 memory_lib",
+  "source": "corthex f80bdba9 · plugins/corthex-memory/skills/corthex-memory/scripts/memory_lib",
   "cards": [
     {
       "id": "memory",

@@ -29,6 +29,14 @@ class WidthError(LayoutError):
     """Text that cannot fit without clipping or truncation."""
 
 
+class TextBoundsError(LayoutError):
+    """A measured text box goes outside the canvas or overlaps other text."""
+
+    def __init__(self, code, message):
+        super().__init__(message)
+        self.code = code
+
+
 class DuplicateFieldError(ValueError):
     """A duplicate JSON key can hide text from the spec checks."""
 
@@ -49,13 +57,39 @@ def error(findings, code, where, message, level="error"):
 # Schema checks do not echo user-supplied strings: even a field name or an
 # invalid identifier could contain private material.
 def string(value):
-    return (isinstance(value, str) and bool(value.strip()) and
-            all(32 <= ord(ch) <= 0xD7FF or 0xE000 <= ord(ch) <= 0xFFFD or
-                0x10000 <= ord(ch) <= 0x10FFFF for ch in value))
+    return xml_text(value) and bool(value.strip()) and not any(ch in "\t\r\n" for ch in value)
+
+
+def xml_text(value):
+    return isinstance(value, str) and all(
+        ch in "\t\r\n" or 32 <= ord(ch) <= 0xD7FF or 0xE000 <= ord(ch) <= 0xFFFD
+        or 0x10000 <= ord(ch) <= 0x10FFFF for ch in value)
 
 
 def identifier(value):
     return string(value) and re.fullmatch(r"[A-Za-z0-9_-]+", value) is not None
+
+
+def endpoint(value):
+    return isinstance(value, str) and 1 <= len(value.split(".")) <= 2 and all(
+        identifier(part) for part in value.split("."))
+
+
+def span(value):
+    return isinstance(value, list) and len(value) == 2 and all(type(n) is int and 1 <= n <= 15 for n in value)
+
+
+def localized(data, en, ko):
+    return ko if data.get("lang") == "ko" else en
+
+
+def wire_kind(item):
+    return "key" if item.get("key") or item.get("path") == "key" else item.get("kind", "pass")
+
+
+def example_label(value, marked, lang):
+    suffix = " (예시)" if lang == "ko" else " (example)"
+    return value+suffix if marked is True and not value.rstrip().endswith(suffix) else value
 
 
 def choice(*values):

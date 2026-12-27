@@ -7,8 +7,8 @@ from .cards_graph import card_text_theme
 from .draw import Canvas, footer_bottom, footer_width, header_width, label_space
 from .icons import ICONS
 from .form_spec import EXAMPLE_FIELDS, MARKS, context_semantics, example_items, gap as evidence_gap
-from .route import Link, Port, Rect, route
-from .spec import (COMMON_OPTIONAL, OBJECTS, WidthError, array, boolean, choice, error, failed,
+from .route import Link, Port, Rect, label_channel_width, route
+from .spec import (COMMON_OPTIONAL, OBJECTS, WidthError, array, boolean, choice, error, example_label, failed,
                    identifier, integer, record, string)
 from .theme import ROLES, WIDTHS
 from .widths import text_width
@@ -69,20 +69,18 @@ def _validate(data, findings):
 
 
 def _example_label(item, ko):
-    suffix = " (예시)" if ko else " (example)"
-    label = item["label"]
-    return label.rstrip()+suffix if item.get("example") is True and not label.rstrip().endswith(suffix) else label
+    return example_label(item["label"], item.get("example"), "ko" if ko else "en")
 
 
 def _alternatives(data, findings):
     ko = data.get("lang") == "ko"
     notes = []
     for where, item in example_items(data):
-        alternative = item.get("alternative", "").strip()
+        alternative = item.get("alternative", "")
         if "example" in item and type(item["example"]) is not bool:
             error(findings, "T14", where, "use a boolean example flag", "warn")
         elif item.get("example") is True:
-            if len(alternative.splitlines()) != 1:
+            if len(alternative.strip().splitlines()) != 1:
                 error(findings, "T14", where, "give the example a one-line alternative", "warn")
             else:
                 notes.append((where, "{} ({}): {}".format(item["label"], "다른 방식" if ko else "Alternative",
@@ -128,10 +126,11 @@ class ContextFigure:
         for i, flow in enumerate(data["flows"]):
             label = label_space(t, self.flow_labels[flow["id"]])
             index = int(self.actors[flow["actor"]]["side"] == "out")
-            need = label.width+2*max(16, max(t["arrow_length"], t["wire_radius"])+label.visible)+4
+            need = label_channel_width(label, radius=t["wire_radius"], head=t["arrow_length"], port=t["port_radius"])
             channels[index] = max(channels[index], need)
             if need > 350:
-                raise WidthError("flows[{}].label is too long for a context exchange".format(i))
+                raise WidthError("flows[{}].label must fit a 350 px context channel; shorten it by at least {} px"
+                                 .format(i, need-350))
         system = data["system"]
         system_id = "context-system"
         while system_id in self.actors:
@@ -235,7 +234,7 @@ class ContextFigure:
         t = self.theme
         data = self.data
         note = focus.get("note", "") if focus else ""
-        desc = " ".join([data["caption"], *(message for _, message in self.alternatives), note]).strip()
+        desc = " ".join(part for part in (data["caption"], *(message for _, message in self.alternatives), note) if part)
         canvas = Canvas(dict(data, caption=desc), t, self.width, self.height, self.font)
         for x, label in zip(self.heading_centers, ("입력", "출력") if self.ko else ("Inputs", "Outputs")):
             canvas.text(x, self.heading_y, label, weight=600, anchor="middle", fill=t["on_background"])
@@ -275,6 +274,10 @@ class ContextFigure:
 
     def svg(self):
         return self.frame(None).svg()
+
+    def check_layout(self):
+        for focus in (*self.data["flows"], None):
+            self.frame(focus).check_layout()
 
 
 def context(data, findings, theme, font):

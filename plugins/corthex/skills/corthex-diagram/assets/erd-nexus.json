@@ -7,7 +7,7 @@
   "badge": "SQLite",
   "icon": "db",
   "caption": "댓글의 외래 키에서 댓글 스레드, 그린 결과, 스냅숏으로 이어지는 경로와 관련 테이블의 주요 열.",
-  "source": "출처: corthex-nexus main 80a5cdd (2026-12-18), db/nexus.sql의 주요 열",
+  "source": "corthex-nexus 80a5cdd · db/nexus.sql",
   "tables": [
     {
       "id": "files",

@@ -1,10 +1,10 @@
 """Project stage panels with one continuous sequence across row wraps."""
 from .blocks import draw_card, measure_card
 from .draw import pill_width
-from .flow_layout import (CARD_FIELDS, Edge, accent_cards, align_level_links, channel_ports, draw_flow, flow_header,
+from .flow_layout import (CARD_FIELDS, Edge, accent_cards, channel_ports, draw_flow, flow_header,
                           flow_legend, grid_for, make_link, measured_cards, object_record, word)
 from .icons import ICONS
-from .route import Grid, Rect
+from .route import Grid, Rect, Routed, corners
 from .spec import LayoutError, array, boolean, choice, error, failed, form_fields, identifier, integer, record, string, unique
 from .theme import BADGE_NAME_GAP, SMALL_PILL_HEIGHT, SMALL_PILL_SIZE
 from .widths import text_width
@@ -20,14 +20,21 @@ STAGE_ICONS = {
     "api": "link", "integration": "merge", "wbs": "calendar", "mockup": "pen",
     "development": "code", "qa": "shield", "presentation": "play",
 }
-PANEL_HEADER = 54
+PANEL_HEADER = 58
 PANEL_INSET = 24
-GROUP_GAP = 22
+GROUP_GAP = 28
+ROW_GAP = 48
+MAX_GROUPS = 6
+MAX_STAGES = 48
 
 
 def _validate(data, findings):
     form_fields(data, findings, {"groups": array(object_record, 1)}, {"checkpoint": boolean})
     if failed(findings):
+        return
+    if len(data["groups"]) > MAX_GROUPS:
+        error(findings, "T3", "groups", word(data, "use at most {} groups; split the figure",
+                                            "그룹은 최대 {}개까지 넣고 그림을 나누세요").format(MAX_GROUPS))
         return
     stages = []
     for i, group in enumerate(data["groups"]):
@@ -45,6 +52,9 @@ def _validate(data, findings):
             stages.append(stage)
     if failed(findings):
         return
+    if len(stages) > MAX_STAGES:
+        error(findings, "T3", "groups[].stages", word(data, "use at most {} stages total; split the figure",
+                                                    "단계는 모두 {}개까지 넣고 그림을 나누세요").format(MAX_STAGES))
     unique([group["id"] for group in data["groups"]], findings, "groups")
     unique([stage["id"] for stage in stages], findings, "stages")
     if "icon" in data and data["icon"] not in ICONS:
@@ -90,7 +100,7 @@ def _panels(data, theme, grid, groups):
     left = theme["margin"]
     for i, group in enumerate(groups):
         ids = [stage["id"] for stage in group["stages"]]
-        offset = i*(PANEL_HEADER+PANEL_INSET+GROUP_GAP-48)
+        offset = i*(PANEL_HEADER+PANEL_INSET+GROUP_GAP-ROW_GAP)
         for id in ids:
             box = grid.boxes[id]
             boxes[id] = Rect(box.left, box.top+offset, box.right, box.bottom+offset)
@@ -106,6 +116,32 @@ def _panels(data, theme, grid, groups):
         title = Rect(start, top+13, start+width, top+35)
         titles.append((title, group["label"], badge, tone))
     return (Grid(boxes, grid.width, panels[-1].bottom, grid.tracks_x, grid.tracks_y), panels, titles)
+
+
+def _stage_routes(grid, panels, titles, groups, edges, positions, keys, theme):
+    group_index = {stage["id"]: i for i, group in enumerate(groups) for stage in group["stages"]}
+    # The inset beside the cards is clear on every row. Between panels use it
+    # to pass the next group's heading before turning down to its first card.
+    right_track = grid.width-theme["margin"]-PANEL_INSET/2
+    routes = {}
+    for edge in edges:
+        start, end = (grid.boxes[id].expand(theme["key_radius"] if id in keys else 0)
+                      for id in (edge.source, edge.target))
+        first, last = group_index[edge.source], group_index[edge.target]
+        if positions[edge.source][1] == positions[edge.target][1]:
+            a, b = (start.right, end.left) if start.left < end.left else (start.left, end.right)
+            points = ((a, start.center[1]), (b, end.center[1]))
+        elif first == last or (start.center[0] == end.center[0]
+                               and end.center[0] > titles[last][0].right+12):
+            points = ((start.center[0], start.bottom), (end.center[0], end.top))
+        else:
+            above_heading = (panels[first].bottom+panels[last].top)/2
+            below_heading = panels[last].top+PANEL_HEADER-14
+            points = ((start.center[0], start.bottom), (start.center[0], above_heading),
+                      (right_track, above_heading), (right_track, below_heading),
+                      (end.center[0], below_heading), (end.center[0], end.top))
+        routes[edge.id] = Routed(tuple(corners(points)))
+    return routes
 
 
 def project_stages(data, findings, theme, font):
@@ -128,7 +164,7 @@ def project_stages(data, findings, theme, font):
     edges = [Edge("next-{}".format(i+1), a, b, "key") for i, (a, b) in enumerate(zip(cards, list(cards)[1:]))]
     legend = flow_legend(data, edges, {"key": ("Stage order", "단계 순서")})
     options = {"margin": theme["margin"]+PANEL_INSET, "top": theme["content_top"]+PANEL_HEADER,
-               "row_gap": 48, "column_gap": 44, "equal_height": True}
+               "row_gap": ROW_GAP, "column_gap": 44, "equal_height": True}
     for columns in range(min(max(len(group["stages"]) for group in groups), 4), 0, -1):
         positions = _seats(groups, columns)
         _, cells = measured_cards(data, theme, list(cards.values()), positions, "stages",
@@ -145,7 +181,7 @@ def project_stages(data, findings, theme, font):
             if columns == 1:
                 raise
     grid, panels, titles = _panels(data, theme, grid, groups)
-    links = align_level_links(grid, links, positions, keys, theme)
+    routes = _stage_routes(grid, panels, titles, groups, edges, positions, keys, theme)
 
     def paint(canvas, id, box):
         card, layout = cards[id], layouts[id]
@@ -167,4 +203,4 @@ def project_stages(data, findings, theme, font):
                         where="groups[{}].label".format(where))
 
     return draw_flow(data, theme, font, grid, links, edges, legend, keys, paint, panels=panels,
-                     obstacles=[title for title, *_ in titles], paint_panels=paint_panels, card_clearance=24)
+                     paint_panels=paint_panels, routes=routes)

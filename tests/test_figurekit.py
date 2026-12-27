@@ -58,7 +58,7 @@ class ErdTest(unittest.TestCase):
                     self.assertEqual(head.get("fill"), theme["wire"]["pass"][0] if mode == "stage" else "none")
                     self.assertTrue(all(float(el.get("font-size")) >= 11 for el in root.iter(SVG+"text")))
 
-    def test_header_uses_nominal_board_gap_and_centered_stage_text(self):
+    def test_header_uses_measured_board_gap_and_centered_stage_text(self):
         data = example("erd-nexus")
         for mode, t in THEMES.items():
             root = ET.fromstring(Canvas(data, t, 1200, 400).svg())
@@ -69,7 +69,7 @@ class ErdTest(unittest.TestCase):
             if mode == "board":
                 tag = next(el for el in root.findall(SVG+"rect") if el.get("fill") == t["pill"]["tag"][0])
                 self.assertAlmostEqual(float(tag.get("x"))-float(title.get("x")) -
-                                       text_advance(data["title"], t["title_size"], t["title_weight"]), 14, places=3)
+                                       text_width(data["title"], t["title_size"], t["title_weight"]), 14, places=3)
                 self.assertEqual(len(header_icons), 1)
             else:
                 self.assertEqual(header_icons, [])
@@ -106,7 +106,7 @@ class ErdTest(unittest.TestCase):
                 root = ET.fromstring(canvas.svg())
                 labels = {node.text: node for node in root.iter(SVG+"text")}
                 edge = int(root.get("height")) - (t["board_inset"] if mode == "board" else 0)
-                for value in ("외부 시스템", "출처"):
+                for value in ("바깥 시스템", "출처"):
                     bottom = float(labels[value].get("data-diagram-box").split()[3])
                     self.assertAlmostEqual(edge-bottom, 24, places=3)
                 connector = root.find(".//*[@id='wire-external']")

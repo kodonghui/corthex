@@ -4,15 +4,17 @@ import argparse
 from collections import Counter, defaultdict
 import math
 import sys
-from time import perf_counter
+
+if __name__ == "__main__":
+    sys.dont_write_bytecode = True
 
 from figurekit.blocks import draw_blocks, measure_blocks, measure_card, validate_blocks
-from figurekit.draw import (Canvas, StepColumn, _attrs, _fit_width, display_text, footer_bottom, label_space,
+from figurekit.draw import (Canvas, StepColumn, _attrs, _fit_width, footer_bottom, label_space,
                             narrative_canvas_size, narrative_sheet, pill_width, wrap_legend)
 from figurekit.icons import ICONS
-from figurekit.route import MIN_STEP, Link, Port, Rect, RouteError, corners, route
+from figurekit.route import MIN_STEP, Link, Port, Rect, RouteBudget, RouteError, route
 from figurekit.spec import (DuplicateFieldError, LayoutError, OutputPathError, checked_output, error as finding,
-                            failed, font_style, read_json, write_svg)
+                            example_label, failed, font_style, read_json, write_svg, xml_text as string)
 from figurekit.theme import BADGE_NAME_GAP, PILL_HEIGHT, ROLE_ICONS, ROLES, SMALL_PILL_SIZE, THEMES
 from figurekit.widths import text_width
 
@@ -54,12 +56,6 @@ for _words in WORDS.values():
 
 class ShapeError(ValueError):
     """A spec is not shaped like the documented JSON model."""
-
-
-def string(value):
-    return isinstance(value, str) and all(
-        ch in "\n\r\t" or 32 <= ord(ch) <= 0xD7FF or 0xE000 <= ord(ch) <= 0xFFFD
-        or 0x10000 <= ord(ch) <= 0x10FFFF for ch in value)
 
 
 def name(value):
@@ -353,14 +349,6 @@ def pin(box, side, offset):
     return box.left+offset, getattr(box, side)
 
 
-def dogleg(a, b, horizontal):
-    if horizontal:
-        x = (a[0]+b[0])/2
-        return corners((a, (x, a[1]), (x, b[1]), b))
-    y = (a[1]+b[1])/2
-    return corners((a, (a[0], y), (b[0], y), b))
-
-
 def tracks_cross(a, b):
     # Bounding spans of axis-aligned segments: shared terminals are allowed.
     a_horizontal, b_horizontal = a[1] == a[3], b[1] == b[3]
@@ -375,7 +363,7 @@ def tracks_cross(a, b):
 
 
 class Model:
-    def __init__(self, data, resolved, theme, *, deadline, stage_extra=0):
+    def __init__(self, data, resolved, theme, *, stage_extra=0):
         self.data, self.states, self.steps = data, resolved, data["steps"]
         self.nodes = {n["id"]: n for n in data["nodes"]}
         self.ko = data.get("lang") == "ko"
@@ -436,27 +424,22 @@ class Model:
         self.legend_top = max(self.sh, max(c.height for c in self.columns))+28
         last_legend = (len(self.legend)-1)*t["legend_row_gap"]
         self.height = math.ceil(self.top+self.legend_top+last_legend+footer_bottom(t))
-        deadline = min(deadline, perf_counter()+2.4)
-        self.routes = [self.plan_routes(i, deadline) for i in range(len(self.steps))]
 
     def example_label(self, item, field):
-        label = item.get(field, "").rstrip()
-        suffix = " (예시)" if self.ko else " (example)"
-        if label and item.get("example") is True and not label.endswith(suffix):
-            return label + suffix
-        return item.get(field, "")
+        label = item.get(field, "")
+        return example_label(label, item.get("example") if label.strip() else False, self.data.get("lang"))
 
     def step_notes(self, i):
         step = self.steps[i]
         notes = [step["note"]] if step.get("note") else []
         prefix = "다른 방식" if self.ko else "Alternative"
         if step.get("example") is True and step.get("alternative", "").strip():
-            notes.append("{}: {}".format(prefix, step["alternative"].strip()))
+            notes.append("{}: {}".format(prefix, step["alternative"]))
         state = self.states[i]
         for nid, node in self.nodes.items():
             if (nid in state["vis"] | state["removed"] and node.get("example") is True
                     and node.get("alternative", "").strip()):
-                notes.append("{} ({}): {}".format(node["label"], prefix, node["alternative"].strip()))
+                notes.append("{} ({}): {}".format(node["label"], prefix, node["alternative"]))
         return notes
 
     def sub(self, nid):
@@ -634,10 +617,9 @@ class Model:
             for row in node.get("values", []):
                 known.update((row["label"], row["value"]))
             known.update(chip["label"] for chip in node.get("chips", []))
-        shown = {display_text(text).strip().casefold() for text in known}
-        return "" if display_text(label).strip().casefold() in shown else label
+        return "" if label in known else label
 
-    def plan_routes(self, i, deadline):
+    def plan_routes(self, i, budget):
         t, state = self.theme, self.states[i]
         moves = self.moves(i)
         ids = [str(j) for j in range(len(moves))]
@@ -668,7 +650,7 @@ class Model:
             spacing = min(17, (extent-26)/max(1, len(edges)-1))
             for k, (_, edge, j) in enumerate(sorted(edges)):
                 offsets[edge, j] = extent/2 + (k-(len(edges)-1)/2)*spacing
-        links, labels, paths = [], [], []
+        links, labels = [], []
         for edge, (a, b, _, label, number) in zip(ids, moves):
             start, end = sides[edge]
             sa, sb = offsets[edge, 0], offsets[edge, 1]
@@ -694,44 +676,34 @@ class Model:
                 first = Port(a, ("right" if u >= x else "left", "bottom" if v >= y else "top"))
                 last = Port(b, ("left" if u >= x else "right", "top" if v >= y else "bottom"))
             links.append(Link(edge, first, last, space))
-            paths.append(dogleg(p, q, horizontal))
         inset = PANEL_INSET
         options = dict(bounds=Rect(inset, inset, max(inset+1, self.sw-inset), max(inset+1, self.sh-inset)),
                        obstacles=[Rect(*b) for b in occupied], panels=panels, radius=t["wire_radius"],
-                       head=t["arrow_length"], port=t["port_radius"], deadline=deadline,
+                       head=t["arrow_length"], port=t["port_radius"], budget=budget,
                        card_clearance=CARD_PARALLEL_GAP, label_clearance=CARD_LABEL_GAP, straight_first=True)
-        routed = None
-        if links:
+        try:
+            routed = route(boxes, links, **options)
+        except RouteError:
+            flexible = [Link(l.id, Port(l.start.card), Port(l.end.card), l.label) for l in links]
             try:
-                routed = route(boxes, links, **options)
-            except RouteError:
-                flexible = [Link(l.id, Port(l.start.card), Port(l.end.card), l.label) for l in links]
-                try:
-                    routed = route(boxes, flexible, **options)
-                except RouteError:
-                    pass
-        failed_route = bool(links) and routed is None
+                routed = route(boxes, flexible, **options)
+            except RouteError as exc:
+                exc.step = i+1
+                raise
         routes, pills = [], []
         for j, ((a, b, kind, _, number), label) in enumerate(zip(moves, labels)):
-            wire = routed[ids[j]] if routed else None
-            points = wire.points if wire else paths[j]
+            wire = routed[ids[j]]
+            points = wire.points
             routes.append((a, b, points, kind, label, number))
             if not label:
                 continue
-            if wire:
-                on_line = t["label_on_line"] and any(wire.label.touches(Rect(*span(p, q)))
-                                                     for p, q in track_segments(points))
-                pills.append((j, wire.label, on_line))
-            else:
-                # Keep an advisory rendering for legacy layouts with geometry warnings.
-                p, q = max(track_segments(points), key=lambda leg: math.dist(*leg)) if len(points) > 1 else (points[0], points[0])
-                w = text_width(label, t["line_label_size"], 600)
-                x, y = (p[0]+q[0])/2, (p[1]+q[1])/2-t["wire_label_rise"]-8
-                pills.append((j, Rect(x-w/2, y-8, x+w/2, y+8), False))
-        return routes, pills, occupied, failed_route
+            on_line = t["label_on_line"] and any(wire.label.touches(Rect(*span(p, q)))
+                                                 for p, q in track_segments(points))
+            pills.append((j, wire.label, on_line))
+        return routes, pills, occupied
 
     def frame_geometry(self, i):
-        return self.routes[i][:3]
+        return self.routes[i]
 
     def offset_rect(self, box):
         x, y, r, b = box
@@ -786,14 +758,13 @@ def lint_model(model, out):
         if sig == previous:
             finding(out, "S18", where, "same picture as the previous step", "warn")
         previous = sig
-        lint_frame_geometry(model, i, where, out)
     if set(model.nodes)-set().union(*(s["vis"] for s in resolved)):
         finding(out, "S19", "nodes", "some boxes never appear", "warn")
 
 
 def lint_frame_geometry(model, i, where, out):
     state = model.states[i]
-    routes, pills, occupied, failed_route = model.routes[i]
+    routes, pills, occupied = model.routes[i]
     drawn = state["vis"] | state["removed"]
     tags = model.tags[i]
     segments = [(a, b, span(p, q)) for a, b, points, _, _, _ in routes for p, q in track_segments(points)]
@@ -820,8 +791,6 @@ def lint_frame_geometry(model, i, where, out):
                 or any(overlap(box, seg, 1) for _, _, seg in segments)):
             finding(out, "S17", where+".tags",
                     "tag for nodes[{}] leaves the stage or overlaps another drawing element".format(model.index[nid]), "warn")
-    if failed_route:
-        finding(out, "S17", where, "a connector or its label does not fit; move boxes, shorten a label or enlarge the stage", "warn")
     for j, (a, b, seg) in enumerate(segments):
         if any(overlap(seg, model.box[n], 1) for n in drawn-{a, b}):
             finding(out, "S17", where, "line {} crosses another box".format(j+1), "warn")
@@ -856,17 +825,29 @@ def evaluate(data, theme="board"):
     if failed(out):
         return out, None
     try:
-        deadline = perf_counter()+3.6
-        model = Model(data, resolved, THEMES[theme], deadline=deadline)
-        if model.sw < model.panel_width and any(route[-1] for route in model.routes):
-            # Let a tight input use blank space already inside its panel.
-            wider = Model(data, resolved, THEMES[theme], deadline=deadline, stage_extra=2*CARD_LABEL_GAP)
-            if not any(route[-1] for route in wider.routes):
-                model = wider
+        budget = RouteBudget()
+        expansions = (0, 2*CARD_LABEL_GAP) if "stage_width" in data.get("size", {}) else (0,)
+        for extra in expansions:
+            model = Model(data, resolved, THEMES[theme], stage_extra=extra)
+            try:
+                model.routes = [model.plan_routes(i, budget) for i in range(len(model.steps))]
+            except RouteError:
+                if extra == expansions[-1] or budget.used >= budget.limit:
+                    raise
+            else:
+                break
+    except RouteError as exc:
+        lint_model(model, out)
+        finding(out, "S17", "steps[{}]".format(exc.step-1),
+                "cannot route connection {}; shorten its label or increase size.stage_width or size.stage_height"
+                .format(int(exc.link_id)+1))
+        return out, None
     except LayoutError as exc:
         finding(out, "S17", "layout", str(exc))
         return out, None
     lint_model(model, out)
+    for i in range(len(model.steps)):
+        lint_frame_geometry(model, i, "step {}".format(i+1), out)
     return out, model
 
 
@@ -956,18 +937,18 @@ def frame(m, i, font="", *, wire_prefix=""):
     for j, rect, on_line in pills:
         _, _, _, kind, label, _ = routes[j]
         box = Rect(rect.left+m.offset, rect.top+m.top, rect.right+m.offset, rect.bottom+m.top)
-        if not m.routes[i][-1] or not t["label_on_line"]:
-            canvas.wire_label(str(j), box, label, kind, on_line=on_line)
-        else:
-            canvas.text(*box.center, label, size=t["line_label_size"], fill=t["wire_ink"][kind],
-                        anchor="middle", layer="labels", where="flow label")
+        canvas.wire_label(str(j), box, label, kind, on_line=on_line)
 
     for j, (metric, bounds) in enumerate(m.chips):
         box = m.offset_rect(bounds)
         mid = metric["id"]
         hot = i > 0 and mid in state["metric_changed"]
-        canvas.rect(box, t["card"], t["pill"]["key"][1] if hot else t["card_border"],
-                    stroke_width=1.4 if hot else 1, radius=t["card_radius"], data_metric_index=j)
+        halo = t["key_radius"] if hot else 0
+        if halo:
+            canvas.rect(box.expand(halo), t["key_border"], radius=t["card_radius"]+halo)
+        border = t["pill"]["key"][1] if hot and not halo else t["card_border"]
+        canvas.rect(box, t["card"], border, stroke_width=1.4 if hot and not halo else 1,
+                    radius=t["card_radius"], data_metric_index=j)
         label = canvas.text(box.left+12, box.center[1], metric["label"], size=t["detail_size"], weight=500, fill=t["sub"])
         canvas.text(box.right-12, box.center[1], state["metrics"].get(mid, "—"), size=t["name_size"], weight=600,
                     anchor="end", limit=box.right-label.right-28, where="metrics[{}] value".format(j))
@@ -1007,6 +988,12 @@ def main(argv=None):
         data = read_json(a.spec)
         font = font_style(a.font) if a.font else ""
         findings, model = evaluate(data, a.theme)
+        if a.check and not failed(findings):
+            for i in range(len(model.steps)):
+                frame(model, i, font).check_layout()
+    except LayoutError as exc:
+        print("S17 error: {}".format(exc))
+        return 1
     except DuplicateFieldError:
         print("S1 error: duplicate JSON field")
         return 2

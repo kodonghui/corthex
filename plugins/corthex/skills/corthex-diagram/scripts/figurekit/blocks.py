@@ -10,7 +10,7 @@ from .spec import (OBJECTS, LayoutError, WidthError, array, boolean, choice, err
                    record, string, unique)
 from .theme import (BADGE_GAP, BADGE_NAME_GAP, NUMBER_GAP, PILL_HEIGHT, PILL_SIZE, ROLE_ICONS, ROLES,
                     SMALL_PILL_HEIGHT, SMALL_PILL_SIZE, THEMES)
-from .widths import text_width
+from .widths import text_width, wrap
 
 
 _ICON = choice(*ICONS)
@@ -154,20 +154,9 @@ class _Text:
     where: str
 
     def _wrap(self, width):
-        space = text_width(" ", self.size, self.weight)
-        lines, current, used = [], [], 0
-        for word in self.value.split():
-            advance = text_width(word, self.size, self.weight)
-            if advance > width+1e-6:
-                return ()
-            if current and used+space+advance > width+1e-6:
-                lines.append(" ".join(current))
-                if len(lines) == self.count:
-                    return ()
-                current, used = [], 0
-            used += advance + (space if current else 0)
-            current.append(word)
-        return tuple(lines + [" ".join(current)])
+        lines = wrap(self.value, self.size, width+1e-6, self.weight)
+        return tuple(lines) if len(lines) <= self.count and all(
+            text_width(line, self.size, self.weight) <= width+1e-6 for line in lines) else ()
 
     def lines(self, width):
         lines = self._wrap(width)
@@ -181,11 +170,12 @@ class _Text:
 
     @property
     def full(self):
-        return text_width(" ".join(self.value.split()), self.size, self.weight)
+        return text_width(self.value, self.size, self.weight)
 
     @property
     def minimum(self):
-        low = math.ceil(max(text_width(word, self.size, self.weight) for word in self.value.split()) - 1e-6)
+        low = math.ceil(max((text_width(word, self.size, self.weight) for word in self.value.split()),
+                            default=0) - 1e-6)
         high = math.ceil(self.full)
         while low < high:
             middle = (low + high)//2
@@ -594,32 +584,28 @@ def draw_blocks(canvas, rect, layout):
 
 
 def _subtitle_row(text, badges, t, where):
-    """Use one subtitle line and reserve the trailing badges before shortening it."""
+    """Reserve trailing badges beside a subtitle that may wrap."""
     size = t["detail_size"]
     badge_space = sum(pill_width(t, badge["label"], SMALL_PILL_SIZE, 600, reserve=True)+BADGE_GAP for badge in badges)
-    minimum = badge_space + (text_width("…", size) if text else 0)
+    subtitle = _Text(text, size, 400, 3, where) if text else None
+    minimum = badge_space + (subtitle.minimum if subtitle else 0)
 
     def arrange(width):
         room = width-badge_space
-        value = text
-        if text_width(text, size) > room:
-            lo, hi = 0, len(text)
-            while lo < hi:
-                mid = (lo+hi+1)//2
-                if text_width(text[:mid]+"…", size) <= room:
-                    lo = mid
-                else:
-                    hi = mid-1
-            value = text[:lo].rstrip()+"…"
+        lines = subtitle.lines(room) if subtitle else ()
+        leading = size+4
+        height = SMALL_PILL_HEIGHT+max(0, len(lines)-1)*leading
 
         def paint(canvas, x, y):
-            canvas.text(x, y+SMALL_PILL_HEIGHT/2, value, size=size, fill=t["sub"], limit=room, where=where)
+            cy = y+SMALL_PILL_HEIGHT/2
+            for i, line in enumerate(lines):
+                canvas.text(x, cy+i*leading, line, size=size, fill=t["sub"], limit=room, where=where)
             right = x+width
             for badge in reversed(badges):
-                right -= canvas.pill(right, y+SMALL_PILL_HEIGHT/2, badge["label"], badge["tone"],
+                right -= canvas.pill(right, cy, badge["label"], badge["tone"],
                                      size=SMALL_PILL_SIZE, height=SMALL_PILL_HEIGHT, weight=600, anchor="end")+BADGE_GAP
 
-        return _Placed(SMALL_PILL_HEIGHT, paint)
+        return _Placed(height, paint)
 
     return _Piece(minimum, arrange)
 
@@ -628,9 +614,9 @@ def _card_header(card, t, lang, where, single_line):
     name = _Text(card["label"], t["name_size"], 600, 1 if single_line else 2, where+".label")
     outside_badge = card.get("outside") and card.get("outside_badge")
     subtitle_badges = card.get("subtitle_badges")
-    sub = card.get("sub", "").strip()
+    sub = card.get("sub", "")
     if subtitle_badges is None:
-        sub = boundary_text(sub, card.get("gap"), card.get("outside") and not outside_badge, lang).strip()
+        sub = boundary_text(sub, card.get("gap"), card.get("outside") and not outside_badge, lang)
     description = _Text(sub, t["detail_size"], 400, 3, where+".sub").label(fill=t["sub"]) if sub else None
     if subtitle_badges is not None:
         description = _subtitle_row(sub, subtitle_badges, t, where+".sub")
@@ -676,7 +662,7 @@ def _card_header(card, t, lang, where, single_line):
 
         return _Placed(height, paint)
 
-    name_width = name.full if badges else name.minimum
+    name_width = name.full if badges and subtitle_badges is None else name.minimum
     header = _Piece(leading+max(name_width+badge_width, description.minimum if description else 0), arrange)
     return _icon_text(header, None if small_icon else icon, t, size=t["badge_size"], gap=10,
                       tone=card.get("tone", "gray"), top_aligned=bool(description))

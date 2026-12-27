@@ -1,16 +1,14 @@
 """Card forms. ERD cards give each table field an optional link port."""
-from time import perf_counter
-
 from .cards_class import class_diagram
 from .cards_context import context
 from .cards_data_flow import data_flow
 from .cards_deployment import deployment
-from .cards_graph import render_graph, validate_graph
+from .cards_graph import CARD_LIMIT, render_graph, validate_graph
 from .draw import Canvas, boundary_text, footer_width, header_width, label_space, line_legend, pill_width, row_width
 from .icons import ICONS
-from .route import Cell, Link, Port, Rect, RouteError, layout_grid, route
+from .route import Cell, Link, Port, Rect, RouteBudget, RouteError, label_channel_width, layout_grid, route
 from .spec import (OBJECTS, LayoutError, WidthError, array, boolean, check_key_budget, choice,
-                   error, failed, form_fields, identifier, integer, record, string, unique)
+                   endpoint, error, failed, form_fields, identifier, integer, record, span, string, unique)
 from .theme import BADGE_NAME_GAP, LINE_LABELS, ROLES, SMALL_PILL_SIZE, THEMES, WIDTHS
 from .widths import text_width
 
@@ -21,15 +19,6 @@ VALUE_TONES = tuple(tone for tone in THEMES["board"]["pill"] if tone not in ("ta
 
 def _mapping(value):
     return isinstance(value, dict)
-
-
-def _endpoint(value):
-    return isinstance(value, str) and 1 <= len(value.split(".")) <= 2 and all(
-        identifier(part) for part in value.split("."))
-
-
-def _span(value):
-    return isinstance(value, list) and len(value) == 2 and all(integer(n) and 1 <= n <= 15 for n in value)
 
 
 def _cardinality(value):
@@ -46,7 +35,7 @@ def _schema(data, findings):
         where = "tables[{}]".format(i)
         record(table, where, findings, {"id": identifier, "label": string, "sub": string,
                                        "col": integer, "row": integer, "columns": OBJECTS},
-               {"span": _span, "icon": choice(*ICONS), "tone": choice(*THEMES["board"]["tone"]),
+               {"span": span, "icon": choice(*ICONS), "tone": choice(*THEMES["board"]["tone"]),
                 "role": choice(*ROLES), "key": boolean, "path": choice("key"),
                 "gap": boolean, "outside": boolean})
         if not OBJECTS(table.get("columns")):
@@ -63,7 +52,7 @@ def _schema(data, findings):
                        {"tone": choice(*VALUE_TONES)})
     for i, link in enumerate(data["links"]):
         record(link, "links[{}]".format(i), findings,
-               {"id": identifier, "from": _endpoint, "to": _endpoint, "kind": choice(*LINE_KINDS)},
+               {"id": identifier, "from": endpoint, "to": endpoint, "kind": choice(*LINE_KINDS)},
                {"path": choice("key"), "label": string, "cardinality": _cardinality})
     for i, item in enumerate(data.get("legend", ())):
         record(item, "legend[{}]".format(i), findings, {"kind": choice(*LINE_LABELS), "label": string})
@@ -76,8 +65,10 @@ def _parts(reference):
 
 def _semantics(data, findings):
     tables, links = data["tables"], data["links"]
-    if len(tables) > 15 or len(links) > 20:
-        error(findings, "T3", "spec", "use at most 15 cards and 20 links; split an overview and a detail figure")
+    if len(tables) > CARD_LIMIT:
+        error(findings, "T3", "tables", "use at most {} tables; split the figure".format(CARD_LIMIT))
+    if len(links) > 20:
+        error(findings, "T3", "links", "use at most 20 links; split the figure")
     unique([t["id"] for t in tables], findings, "tables")
     unique([link["id"] for link in links], findings, "links")
     unique([item["kind"] for item in data.get("legend", ())], findings, "legend")
@@ -193,7 +184,7 @@ def _kind(link):
 
 def _layout(data, theme, keys, legend):
     t = theme
-    deadline = perf_counter()+2.65
+    budget = RouteBudget()
     cells = [_cell(table, i, t, data.get("lang")) for i, table in enumerate(data["tables"])]
     links = _links(data, t, keys)
     header, footer = header_width(data, t), footer_width(data, t, legend)
@@ -209,12 +200,16 @@ def _layout(data, theme, keys, legend):
                                            for link in links) else 0
     margins = (t["margin"], t["margin"]+extra_margin)
     last_error = None
+
+    def label_width(label):
+        return label_channel_width(label, radius=t["wire_radius"], head=t["arrow_length"], port=t["port_radius"])
+
     for extra in (0, 18, 36):
         try:
             grid = layout_grid(cells, links, top=t["content_top"], margin=margins, widths=WIDTHS,
                                min_width=min_width, column_gap=t["column_gap"]+extra,
                                row_gap=t["row_gap"]+extra, track_gap=t["track_gap"],
-                               halos=dict.fromkeys(keys, t["key_radius"]))
+                               halos=dict.fromkeys(keys, t["key_radius"]), label_width=label_width)
         except LayoutError:
             if last_error is None:
                 raise
@@ -225,10 +220,10 @@ def _layout(data, theme, keys, legend):
         try:
             routed = route(boxes, links, bounds=bounds, tracks_x=grid.tracks_x, tracks_y=grid.tracks_y,
                            radius=t["wire_radius"], head=t["arrow_length"], port=t["port_radius"],
-                           note_offset=t["note_offset"], note_rise=t["note_rise"], deadline=deadline)
+                           note_offset=t["note_offset"], note_rise=t["note_rise"], budget=budget)
         except RouteError as exc:
             last_error = exc
-            if perf_counter() >= deadline:
+            if budget.used >= budget.limit:
                 break
         else:
             return grid, routed
@@ -279,11 +274,7 @@ def architecture(data, findings, theme, font):
                    card_required={"role": choice(*ROLES)})
     if failed(findings):
         return None
-    columns = {i for card in data["cards"] for i in range(card["col"], card["col"]+card.get("span", (1, 1))[0])}
-    # Leave space for the stage's opaque pills alongside the routing clearance.
-    stage = theme["label_on_line"]
-    gaps = (110, 88, 100, 140) if stage else (96, 74, 86, 126)
-    return render_graph(data, theme, font, column_gap=gaps if len(columns) == 5 else 63, row_gap=40, align_parts=True)
+    return render_graph(data, theme, font, column_gap=63, row_gap=40, align_parts=True)
 
 
 FORMS = {"erd": erd, "architecture": architecture, "deployment": deployment,

@@ -122,4 +122,4 @@ def class_diagram(data, findings, theme, font):
     legend.append(("sign", "+ 공개  ·  − 비공개" if ko else "+ Public  ·  − Private"))
     return render_graph(dict(data, cards=cards, links=links), theme, font, legend=legend,
                         paint_wires=_paint_wires, paint_footer=_paint_footer,
-                        row_gap=53, target_width=1440)
+                        row_gap=53, min_canvas_width=1440)

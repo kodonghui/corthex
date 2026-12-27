@@ -47,7 +47,8 @@ python3 '<skill>/scripts/concept-figure.py' --sheet 5,6 -o '<out.svg>' -- '<spec
 python3 '<skill>/scripts/concept-figure.py' --theme stage --font '<local.woff2>' --frame 1 -o '<out.svg>' -- '<spec.json>'
 ```
 
-- With frames, `-o figure.svg` writes `figure-1.svg`, `figure-2.svg` and so on, one per frame. `--frame N` writes one frame, `--structure` the picture with no frame, and `--sheet` several frames side by side, two to a row.
+- With frames, `-o figure.svg` writes `figure-1.svg`, `figure-2.svg` and so on, one per frame. Use `--frame N` for one frame starting at 1, `--structure` for the picture with no frame, or `--sheet` for all frames two to a row. Pass a comma-separated list to `--sheet` to select specific frames.
+- `--check` measures the structure and every frame without writing.
 - Use `--theme board` (the default) for a light workboard and `--theme stage` for a navy presentation. The sheet uses the same theme and shares one title across its tiles.
 - Pass `--font` to embed a local WOFF2, for example `~/.corthex/fonts/PretendardVariable.woff2` if available. With no file supplied, the SVG uses the Pretendard font stack.
 - Use `-` as the spec path for UTF-8 input on standard input. Exit codes are 0 for success or warnings, 1 for spec, frame selection or layout errors, and 2 for unreadable input, command-line syntax errors or write errors.

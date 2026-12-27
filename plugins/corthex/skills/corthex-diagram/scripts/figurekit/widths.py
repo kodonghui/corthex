@@ -1,4 +1,5 @@
 """Pretendard advances measured in Chromium at 100 px, in em units."""
+import re
 import unicodedata
 
 
@@ -84,15 +85,16 @@ def text_width(text, size, weight=400):
 
 
 def wrap(text, size, width, weight=400):
-    """Wrap paragraphs at spaces. Leave a long word intact for the fit check."""
-    lines, line = [], ""
-    for word in text.split():
-        trial = line + " " + word if line else word
-        if line and text_width(trial, size, weight) > width:
-            lines.append(line)
-            line = word
-        else:
-            line = trial
-    if line:
+    """Break at whitespace while retaining other spacing and all words."""
+    lines = []
+    for paragraph in text.splitlines():
+        line, *parts = re.split(r"(\s+)", paragraph)
+        for space, word in zip(parts[::2], parts[1::2]):
+            trial = line+space+word
+            if line.strip() and word and text_width(trial, size, weight) > width:
+                lines.append(line)
+                line = space[1:]+word
+            else:
+                line = trial
         lines.append(line)
     return lines

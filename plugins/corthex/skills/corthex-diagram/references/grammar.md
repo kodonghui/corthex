@@ -27,10 +27,12 @@ Version 6. Generated figures use one layout and two themes. Use [the generator c
 ## Routing
 
 - Draw a straight horizontal or vertical segment first. Align facing ports where their sides overlap and keep consecutive same-row links level. Use turns only when needed and give consecutive turns at least 20 px of space. A tangent Q or quarter-circle A may round a right angle by at most 14 px. The checker restores the orthogonal spine for intersection tests.
-- Keep the arrow tip on the receiving boundary. Reserve separate lanes for parallel exchanges. Keep routes clear of cards, text and other routes. For card layouts, aim for 24 px beside a parallel card edge and 14 px beside a panel edge. Cross a panel boundary where the link calls for it and leave at least 8 px from the boundary to its label.
+- Put the arrow tip on the connector terminal at the outside edge of the card. The SVG checker allows up to 1 px of intrusion into a card for explicitly marked arrowheads. Reserve separate lanes for parallel exchanges. Keep routes clear of cards, text and other routes. For card layouts, aim for 24 px beside a parallel card edge and 14 px beside a panel edge. Cross a panel boundary where the link calls for it and leave at least 8 px from the boundary to its label.
 - Name the data, event or message on its own segment. The board usually places the label beside the line. An on-line pill needs an opaque fill, the owning connector ID in `data-diagram-label-for`, and at least 10 px of visible straight line on both sides. Keep its text and endpoints clear and leave room between labels and cards.
 - Connect decision branches from their named rows. Let separate arrows show opposite directions. A sequence arrow can cross an intermediate lifeline and ends at its recipient's activation bar when one is present.
 - For a plot, reserve `data-diagram-geometry="true"` for measured segments such as distances and spatial graph edges. Label a distance beside its own segment. Keep the question label inside its plane.
+
+Run `diagram-check.py --require-check` on the output. The checker measures text overlap and canvas clipping in SVGs with or without connectors.
 
 ## Look at the PNG
 

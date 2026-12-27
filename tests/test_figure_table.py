@@ -177,7 +177,7 @@ class TableFormsTest(unittest.TestCase):
             self.assertTrue({"6", "병합 커밋", "merge commit", "@codex review", "실패",
                              "수정 후 다시 검사", "준비", "마지막 리뷰"}.issubset(labels(root)))
             self.assertTrue({"PR 작업자", "GitHub Actions", "Claude 리뷰", "Codex 리뷰"}.issubset(labels(root)))
-            self.assertTrue({"AI", "자동", "운영체제별 검사"}.isdisjoint(labels(root)))
+            self.assertTrue({"AI", "자동", "운영체제별 검사"}.issubset(labels(root)))
             card = box(root, "pr")
             card_bottom = float(card.get("y"))+float(card.get("height"))
             near, far = (spine(root, "swim-"+str(i)) for i in (0, 1))
@@ -205,14 +205,15 @@ class TableFormsTest(unittest.TestCase):
         data["links"][2]["from"] = "ci.missing"
         self.assert_invalid(data, "T2", "links[2].from")
 
-    def test_swimlane_displays_the_korean_external_term(self):
+    def test_swimlane_preserves_authored_korean_and_uses_the_standard_external_label(self):
         data = example("swimlane-merge")
         data["steps"][0].update(sub="바깥", outside=True)
+        data["steps"][1].update(outside=True)
         canvas = self.render(data)
         self.assert_checked(canvas, len(data["links"]))
         text = labels(shape(canvas))
-        self.assertIn("외부", text)
-        self.assertNotIn("바깥", text)
+        self.assertIn("Linux · Windows · macOS · 외부", text)
+        self.assertIn("바깥", text)
 
     def test_swimlane_sizes_cards_for_short_and_long_lane_lists(self):
         stages = [{"id": phase, "label": phase.title()} for phase in ("open", "check", "merge")]
@@ -261,7 +262,7 @@ class TableFormsTest(unittest.TestCase):
             for group in data["groups"]:
                 for task in group["tasks"]:
                     self.assertIn(task["label"], texts)
-                    self.assertNotIn(task["status"], texts)
+                    self.assertIn(task["status"], texts)
             self.assertTrue({"완료 (#123)", "예정", "진행 중"}.issubset(texts))
             bottoms = {}
             for group in data["groups"]:
@@ -296,7 +297,8 @@ class TableFormsTest(unittest.TestCase):
             canvas = self.render(data, theme)
             self.assertEqual(canvas.width, 1200)
             root = shape(canvas)
-            self.assertTrue({"좋음", "보통", "나쁨", "예시", "지금 폴더 지정", "동기화 꺼짐", "–"}.issubset(labels(root)))
+            self.assertTrue({"좋음", "보통", "나쁨", "예시", "동기화 꺼짐", "–"}.issubset(labels(root)))
+            self.assertIn("지금 폴더 지정", " ".join(el.text for el in root.iter(SVG+"text")))
             nodes = list(root)
             label = next(node for node in nodes if node.text == "현재 대화")
             pill, icon = nodes[nodes.index(label)-2:nodes.index(label)]
@@ -317,9 +319,9 @@ class TableFormsTest(unittest.TestCase):
     def test_long_unbroken_text_reports_an_error_in_each_form(self):
         cases = [
             ("gantt-release", lambda d: d["rows"][0].update(label="쓰"*200), "Gantt"),
-            ("swimlane-merge", lambda d: d["steps"][0].update(label="글"*200), "swimlane"),
+            ("swimlane-merge", lambda d: d["steps"][0].update(label="글"*200), "steps[].label"),
             ("wbs-memory", lambda d: d["groups"][0]["tasks"][0].update(label="일"*200), "WBS"),
-            ("journey-memory", lambda d: d["rows"][0]["cells"][0].update(label="길"*200), "journey"),
+            ("journey-memory", lambda d: d["rows"][0]["cells"][0].update(label="길"*200), "rows[].cells[].label"),
         ]
         for name, mutate, message in cases:
             with self.subTest(example=name):

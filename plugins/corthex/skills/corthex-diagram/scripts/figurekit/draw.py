@@ -1,12 +1,11 @@
 """Shared SVG primitives for figures built from content and measured bounds."""
 import math
-import re
 from xml.sax.saxutils import escape, quoteattr
 
 from .icons import ICONS
 from .route import LineLabel, Rect, corners
-from .spec import LayoutError, WidthError
-from .theme import (BADGE_GAP, BADGE_NAME_GAP, FONT_FAMILY, LINE_LABELS, NUMBER_GAP, NUMBER_PADDING,
+from .spec import LayoutError, TextBoundsError, WidthError
+from .theme import (BADGE_GAP, BADGE_NAME_GAP, BOARD, FONT_FAMILY, LINE_LABELS, NUMBER_GAP, NUMBER_PADDING,
                     NUMBER_SIDE, NUMBER_TEXT, PILL_HEIGHT, PILL_SIZE, ROLES, SMALL_PILL_HEIGHT,
                     SMALL_PILL_SIZE, WIDTHS, WIRE_PILL_HEIGHT, WIRE_PILL_PADDING)
 from .widths import FALLBACK_SCALE, text_advance, text_width, wrap
@@ -16,12 +15,6 @@ _CARD_TITLE_ICONS = {"architecture": "server", "deployment": "box", "erd": "db",
                      "class": "code", "context": "globe", "data-flow": "branch", "gantt": "calendar",
                      "swimlane": "branch", "wbs": "table", "journey": "flag", "sequence": "send"}
 FOOTER_MARGIN = 24
-_OUTSIDE_WORD = re.compile(r"\b바깥\b")
-
-
-def display_text(value):
-    """Render the standard Korean term for an outside boundary."""
-    return _OUTSIDE_WORD.sub("외부", value)
 
 
 def footer_bottom(theme):
@@ -98,7 +91,8 @@ def row_width(theme, label, *, keys=(), detail=None, values=(), hot=False):
 def boundary_text(value, gap, outside, language):
     ko = language == "ko"
     external = "외부" if ko else "Outside"
-    needs_external = outside and display_text(value).strip() != external
+    printed = (external, "바깥") if ko else (external,)
+    needs_external = outside and value.strip() not in printed
     if gap:
         value += " (원문에 없음)" if ko else " (not in the source)"
     if needs_external:
@@ -115,17 +109,23 @@ def _source(data):
     return value
 
 
-def header_width(data, theme):
-    """Minimum canvas width for the header typography in its chosen theme."""
-    summary = text_width(data["summary"].rstrip().rstrip("."), theme["summary_size"])
+def _board_header_widths(data, theme):
     title = text_width(data["title"], theme["title_size"], theme["title_weight"])
+    badge = pill_width(theme, data["badge"], theme["badge_text_size"], 600, 14,
+                       reserve=True)+16 if data.get("badge") else 0
+    icon = 34 if data.get("icon") or data.get("form") in _CARD_TITLE_ICONS else 0
+    tag = pill_width(theme, data["tag"], theme["tag_size"], reserve=True)+14 if data.get("tag") else 0
+    return title+icon+tag, badge
+
+
+def header_width(data, theme):
+    """Minimum canvas width, with room for a separate board summary row."""
+    summary = text_width(data["summary"], theme["summary_size"])
     if theme["name"] == "board":
-        badge = pill_width(theme, data["badge"], theme["badge_text_size"], 600, 14,
-                           reserve=True) if data.get("badge") else 0
-        icon = 34 if data.get("icon") or data.get("form") in _CARD_TITLE_ICONS else 0
-        tag = pill_width(theme, data["tag"], theme["tag_size"], reserve=True) + 14 if data.get("tag") else 0
-        content = title + icon + tag + summary + 24 + (badge + 16 if badge else 0)
+        left, right = _board_header_widths(data, theme)
+        content = max(left+right, summary)
     else:
+        title = text_width(data["title"], theme["title_size"], theme["title_weight"])
         tag = pill_width(theme, data["tag"], theme["tag_size"], 600, 17,
                          reserve=True) if data.get("tag") else 0
         content = max(title, summary, tag)
@@ -218,6 +218,7 @@ class Canvas:
         self.width, self.height = int(width), math.ceil(height)
         self.layers = {layer: [] for layer in ("background", "panels", "under", "cards", "wires", "labels")}
         self.text_bounds = []
+        self._text_fields = []
         self.has_connectors = False
         self.title, self.caption = data["title"], data["caption"]
         self._wire_prefix = "wire-" + wire_prefix
@@ -240,7 +241,6 @@ class Canvas:
         """Place single-line text by its vertical middle. Return its nominal bounds."""
         if not value:
             return Rect(x, cy, x, cy)
-        value = display_text(value)
         t = self.theme
         size = size if size is not None else t["body_size"]
         if size < 11 or weight not in (400, 500, 600):
@@ -254,8 +254,9 @@ class Canvas:
         left = x - width * alignment
         box = Rect(left, cy-size*.55, left+width, cy+size*.55)
         if not Rect(0, 0, self.width, self.height).contains(box):
-            raise LayoutError("{} extends beyond the canvas".format(where))
+            raise TextBoundsError("T9", "{} extends beyond the canvas; shorten the text".format(where))
         self.text_bounds.append(box)
+        self._text_fields.append(where)
         self.add("<text" + _attrs(x=_n(x), y=_n(cy + size*.355), font_family=FONT_FAMILY,
                                   font_size=size, font_weight=weight, fill=fill or t["ink"],
                                   text_anchor=anchor, text_rendering="geometricPrecision", letter_spacing=tracking or None,
@@ -272,10 +273,10 @@ class Canvas:
                                stroke_linejoin="round", data_diagram_decoration="true",
                                aria_hidden="true") + ">" + ICONS[name] + "</g>", layer)
 
-    def badge(self, name, x, y, tone="gray", *, size=None, layer="cards"):
+    def badge(self, name, x, y, tone="gray", *, size=None, layer="cards", on_panel=False):
         t = self.theme
         size = size or t["badge_size"]
-        fill, ink = t["tone"][tone]
+        fill, ink = (BOARD if on_panel else t)["tone"][tone]
         self.rect(Rect(x, y, x+size, y+size), fill, t["icon_border"], radius=t["icon_radius"], layer=layer)
         self.icon(name, x+size*.2, y+size*.2, size*.6, stroke=ink, layer=layer)
 
@@ -501,7 +502,7 @@ class Canvas:
 
     def _header(self):
         t, d = self.theme, self.data
-        d = dict(d, summary=d["summary"].rstrip().rstrip("."))
+        d = dict(d)
         if not d.get("icon") and d.get("form") in _CARD_TITLE_ICONS:
             d["icon"] = _CARD_TITLE_ICONS[d["form"]]
         w, m = self.width, t["margin"]
@@ -512,13 +513,18 @@ class Canvas:
             if icon:
                 self.icon(icon, x, 52, 24, layer="labels")
                 x += 34
-            title = self.text(x, 64, d["title"], size=t["title_size"], weight=t["title_weight"], layer="labels")
+            self.text(x, 64, d["title"], size=t["title_size"], weight=t["title_weight"], layer="labels")
+            left, right = _board_header_widths(d, t)
             if tag:
-                self.pill(title.right+14, 64, tag, "tag", size=t["tag_size"], height=28, radius=7, layer="labels")
+                title_width = text_width(d["title"], t["title_size"], t["title_weight"])
+                self.pill(x+title_width+14, 64, tag, "tag", size=t["tag_size"], height=28, radius=7, layer="labels")
             if status:
                 edge -= self.pill(edge, 64, status, "status", size=t["badge_text_size"], weight=600,
                                   height=36, anchor="end", pad=14, radius=9, layer="labels") + 16
-            self.text(edge, 64, d["summary"], size=t["summary_size"], anchor="end",
+            summary_width = text_width(d["summary"], t["summary_size"])
+            wrap_summary = left+right+24+summary_width > w-2*m
+            self.text(w-m if wrap_summary else edge, 99 if wrap_summary else 64,
+                      d["summary"], size=t["summary_size"], anchor="end",
                       fill=t["sub"], layer="labels")
         else:
             cy = 116 if tag else 101
@@ -575,12 +581,23 @@ class Canvas:
         return ("".join(el for name, layer in self.layers.items() if name != "labels" for el in layer) +
                 "".join(self.layers["labels"][0 if header else self._header_count:]))
 
+    def check_layout(self):
+        """Use the measured text bounds with or without connectors."""
+        active = []
+        for box, where in sorted(zip(self.text_bounds, self._text_fields), key=lambda entry: entry[0].top):
+            active = [(other, field) for other, field in active if other.bottom-box.top > .01]
+            for other, field in active:
+                if min(box.right, other.right)-max(box.left, other.left) > .01:
+                    raise TextBoundsError("T10", "{} overlaps {}; shorten the text or split the figure".format(where, field))
+            active.append((box, where))
+
     def svg(self):
+        self.check_layout()
         return ('<svg xmlns="http://www.w3.org/2000/svg"' +
                 _attrs(width=self.width, height=self.height, viewBox="0 0 {} {}".format(self.width, self.height),
                        role="img", aria_labelledby="title desc",
                        data_diagram_static=None if self.has_connectors else "true") + '><title id="title">' +
-                escape(display_text(self.title)) + '</title><desc id="desc">' + escape(display_text(self.caption)) +
+                escape(self.title) + '</title><desc id="desc">' + escape(self.caption) +
                 '</desc>' + self._defs() + self._background() + self._body() + "</svg>\n")
 
 
@@ -717,11 +734,12 @@ def narrative_sheet(canvases, cols):
     for row, h in zip(rows, heights):
         x = (sheet.width-width)/2 + margin
         for canvas in row:
+            canvas.check_layout()
             panel = Rect(x, y, x+cell_width, y+h)
             sheet.panel(panel)
             sheet.add("<svg" + _attrs(x=_n(x), y=y, width=cell_width, height=h,
                                       viewBox="{} {} {} {}".format(cut_x, cut_y, cell_width, h)) +
-                      "><title>" + escape(display_text(canvas.title)) + "</title><desc>" + escape(display_text(canvas.caption)) +
+                      "><title>" + escape(canvas.title) + "</title><desc>" + escape(canvas.caption) +
                       "</desc>" + canvas._body(header=False) + "</svg>", "cards")
             x += cell_width + gap
         y += h + gap

@@ -123,10 +123,6 @@ def deployment(data, findings, theme, font):
     names = {item["kind"]: item["label"] for item in data.get("legend", ())}
     used_kinds = {item["kind"] for item in links}
     legend = [(kind, names.get(kind, label)) for kind, label in labels.items() if kind in used_kinds]
-    columns = {i for card in cards for i in range(card["col"], card["col"]+card.get("span", (1, 1))[0])}
-    gap = (130, 144, 54) if len(columns) == 4 else 96
-    t = dict(theme, card_padding=9)
-    if t["label_on_line"]:
-        t["line_label_size"] = 12
-    return render_graph(dict(data, cards=cards, links=links), t, font, column_gap=gap, row_gap=38,
-                        target_width=1440, legend=legend, minimum_card_width=188, label_measure=_boundary_label)
+    return render_graph(dict(data, cards=cards, links=links), dict(theme, card_padding=9), font,
+                        column_gap=106, row_gap=60, min_canvas_width=1440, legend=legend,
+                        minimum_card_width=188, label_measure=_boundary_label)

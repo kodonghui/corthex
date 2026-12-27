@@ -140,9 +140,10 @@ def matrix(data, findings, theme, font):
         unit = "개" if lang == "ko" else " file" if len(rows) == 1 else " files"
         count = str(len(rows)) + unit
         limit = panel.width-48-canvas.pill_width(count, reserve=True)
-        caption = canvas.text(left, cy, group["title"], size=theme["name_size"], weight=600,
-                              fill=theme["on_background"], limit=limit, where="groups[{}].title".format(i))
-        canvas.pill(caption.right+BADGE_NAME_GAP, cy, count, "off")
+        canvas.text(left, cy, group["title"], size=theme["name_size"], weight=600,
+                    fill=theme["on_background"], limit=limit, where="groups[{}].title".format(i))
+        name_width = text_width(group["title"], theme["name_size"], 600)
+        canvas.pill(left+name_width+BADGE_NAME_GAP, cy, count, "off")
         for j, ((item, layout, file, actors), row) in enumerate(zip(rows, group["rows"])):
             envelope, _ = draw_card(canvas, file, dict(item, gap=gap(row["item"])), layout)
             for card, measure, box, kind in actors:

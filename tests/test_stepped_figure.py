@@ -250,7 +250,7 @@ class SpecTest(unittest.TestCase):
                             "kind": "recap", "flows": [{"via": ["a", "b"]}]}
         self.assertIn(("S18", "warn"), codes(data))
 
-    def test_geometry_warns_on_crossing_and_crowded_pills(self):
+    def test_impossible_route_gives_a_field_error_instead_of_drawing_a_fallback(self):
         data = small()
         data["nodes"][0].update(x=0, y=50)
         data["nodes"][1].update(x=100, y=50)
@@ -259,22 +259,21 @@ class SpecTest(unittest.TestCase):
         data["steps"][1] = {"title": "Continue", "kind": "recap", "note": "Same connection.",
                             "flows": [{"via": ["a", "b"], "label": "A very long label "*40},
                                       {"via": ["b", "a"], "label": "Another long label "*40}]}
-        messages = figure.check(data)
-        self.assertTrue(any(code == "S17" and "crosses another box" in msg
-                            for code, _, msg in messages))
-        self.assertTrue(any(code == "S17" and "does not fit" in msg
-                            for code, _, msg in messages))
-        self.assertTrue(any(code == "S17" and "labels overlap" in msg
-                            for code, _, msg in messages))
+        messages, model = figure.evaluate(data)
+        self.assertIsNone(model)
+        self.assertTrue(any(code == "S17" and level == "error" and "steps[1]" in msg
+                            and "shorten its label" in msg for code, level, msg in messages), messages)
 
-    def test_short_stage_warns_instead_of_placing_boxes_on_metric_chips(self):
+    def test_short_stage_names_the_stage_height_instead_of_painting_a_fallback(self):
         data = small()
         data["size"] = {"stage_height": 100}
         data["metrics"] = [{"id": "time", "label": "Time"}]
         data["steps"][0]["metrics"] = {"time": "20 ms"}
         findings, model = figure.evaluate(data)
         self.assertTrue(any(code == "S4" and level == "warn" for code, level, _ in findings))
-        self.assertFalse(any(figure.overlap(box, chip) for box in model.box.values() for _, chip in model.chips))
+        self.assertIsNone(model)
+        self.assertTrue(any(code == "S17" and level == "error" and "size.stage_height" in msg
+                            for code, level, msg in findings), findings)
 
     def test_annotation_bounds_warn_for_wide_metric_tag_and_nonmember_zone(self):
         data = small()
@@ -559,7 +558,7 @@ class SvgTest(unittest.TestCase):
         for item in ("시스템", "공개 범위", "요청 시작"):
             self.assertEqual(labels.count(item), 1)
         recap_labels = [el.text for el in recap.iter(SVG+"text")]
-        self.assertIn("외부", recap_labels)
+        self.assertIn("바깥", recap_labels)
         self.assertIn("1 · 저장소 읽기", recap_labels)
         self.assertEqual([el.get("data-node-index") for el in recap.findall(".//*[@data-accent='true']")], ["1"])
 

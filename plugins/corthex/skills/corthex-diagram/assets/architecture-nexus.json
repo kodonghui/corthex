@@ -7,7 +7,7 @@
   "badge": "Node 24",
   "icon": "server",
   "caption": "요청은 입장 확인을 거쳐 읽기와 쓰기로 나뉩니다. 쓰기 큐가 한 번에 하나씩 저장하고 백업은 별도 폴더에 둡니다.",
-  "source": "출처: corthex-nexus main 80a5cdd (2026-12-18), server/src와 deploy/seoul/compose.yaml",
+  "source": "corthex-nexus 80a5cdd · server/src · deploy/seoul/compose.yaml",
   "panels": [
     {
       "id": "nexus",

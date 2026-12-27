@@ -2,15 +2,14 @@
 from collections import Counter, defaultdict, deque
 from dataclasses import dataclass, replace
 from math import ceil
-from time import perf_counter
 
 from .blocks import measure_card
 from .draw import (Canvas, boundary_text, footer_width, header_width, label_space,
                    line_legend, pill_width)
 from .icons import ICONS
 from .route import Cell, Grid, LineLabel, Link, Port, Rect, layout_grid, route
-from .spec import (WidthError, array, boolean, check_key_budget, choice, error, failed,
-                   form_fields, identifier, integer, record, string, unique)
+from .spec import (WidthError, array, boolean, check_key_budget, choice, endpoint, error, failed,
+                   form_fields, identifier, integer, localized as word, record, string, unique)
 from .theme import ROLE_ICONS, LINE_LABELS, ROLES, WIDTHS, WIRE_PILL_HEIGHT, WIRE_PILL_PADDING
 from .widths import text_width
 
@@ -22,6 +21,7 @@ CARD_FIELDS = {
 }
 WIRES = tuple(kind for kind in LINE_LABELS if kind != "key")
 EDGE_FIELDS = {"kind": choice(*WIRES), "path": choice("key"), "label": string}
+MAX_CARD_WIDTH = 480
 
 
 @dataclass(frozen=True)
@@ -33,10 +33,6 @@ class Edge:
     row: str = ""
     label: str = ""
     detail: str = ""
-
-
-def word(data, english, korean):
-    return korean if data.get("lang") == "ko" else english
 
 
 def object_record(value):
@@ -55,8 +51,7 @@ def accent_cards(cards, findings, where):
 
 
 def flow_header(data, icon):
-    return {**data, "icon": data.get("icon", icon),
-            "summary": data["summary"].rstrip().rstrip(".")}
+    return {**data, "icon": data.get("icon", icon)}
 
 
 def io_blocks(data, inputs, outputs):
@@ -119,11 +114,6 @@ def validate_graph(data, findings, cards, edges, card_required, card_options, ed
     marked = [e for e in data[edges] if e.get("path") == "key"]
     if marked:
         check_path(marked, edges, findings)
-
-
-def endpoint(value):
-    return isinstance(value, str) and 1 <= len(value.split(".")) <= 2 and all(
-        identifier(part) for part in value.split("."))
 
 
 def check_path(marked, where, findings):
@@ -227,13 +217,14 @@ def card_width(data, theme, node, where, *, icon=None, right=0, body=0, minimum=
 
 
 def limit_width(width, minimum, where):
-    limit = 448
+    limit = MAX_CARD_WIDTH
     if width > limit:
         raise WidthError("{} exceeds its available card width by {:.1f} px".format(where, width - limit))
     return max(minimum, ceil(width))
 
 
-def measured_cards(data, theme, cards, positions, where, *, minimum=None, equal_width=False, width=None):
+def measured_cards(data, theme, cards, positions, where, *, minimum=None, equal_width=False, width=None,
+                   single_line=True):
     """Measure content once at the minimum and again at its column's width."""
     language = data.get("lang", "en")
     widths = defaultdict(int)
@@ -243,7 +234,7 @@ def measured_cards(data, theme, cards, positions, where, *, minimum=None, equal_
             id = card["id"]
             col, _ = positions[id]
             size = measure_card(card, theme, lang=language, min_width=minimum,
-                                where=paths[id], single_line=True)
+                                where=paths[id], single_line=single_line)
             widths[col] = max(widths[col], limit_width(size.min_width, 0, paths[id]))
         if equal_width:
             width = max(widths.values())
@@ -252,7 +243,7 @@ def measured_cards(data, theme, cards, positions, where, *, minimum=None, equal_
         id = card["id"]
         col, row = positions[id]
         size = measure_card(card, theme, width if width is not None else widths[col], lang=language, where=paths[id],
-                            min_width=minimum, single_line=True)
+                            min_width=minimum, single_line=single_line)
         layouts[id] = size
         cells.append(Cell(id, col, row, size.width, size.height))
     return layouts, cells
@@ -475,8 +466,8 @@ def align_level_links(grid, links, positions, keys, theme):
 
 
 def draw_flow(data, theme, font, grid, links, edges, legend, keys, paint,
-              *, panels=(), obstacles=(), paint_panels=None, paint_label=None, deadline=None,
-              card_clearance=0):
+              *, panels=(), obstacles=(), paint_panels=None, paint_label=None, budget=None,
+              card_clearance=0, routes=None):
     """Route against painted cards and then draw cards, connectors and the source."""
     footer_y = grid.bottom + 36
     source_ink = theme["sub"] if theme["name"] == "board" else theme["on_background"]
@@ -486,11 +477,11 @@ def draw_flow(data, theme, font, grid, links, edges, legend, keys, paint,
                   grid.width-theme["board_inset"]-5, footer_y-14)
     boxes = {card: box.expand(theme["key_radius"]) if card in keys else box
              for card, box in grid.boxes.items()}
-    routes = route(boxes, links, bounds=bounds, obstacles=obstacles, tracks_x=grid.tracks_x,
-                   tracks_y=grid.tracks_y, radius=theme["wire_radius"],
-                   head=theme["arrow_length"], port=theme["port_radius"],
-                   deadline=deadline if deadline is not None else perf_counter() + 2.5,
-                   panels=panels, card_clearance=card_clearance)
+    if routes is None:
+        routes = route(boxes, links, bounds=bounds, obstacles=obstacles, tracks_x=grid.tracks_x,
+                       tracks_y=grid.tracks_y, radius=theme["wire_radius"],
+                       head=theme["arrow_length"], port=theme["port_radius"], budget=budget,
+                       panels=panels, card_clearance=card_clearance)
     for panel in panels:
         canvas.panel(panel)
     if paint_panels:

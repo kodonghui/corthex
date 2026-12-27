@@ -2,14 +2,13 @@
 from collections import defaultdict
 from dataclasses import dataclass, replace
 from math import ceil
-from time import perf_counter
 
 from .blocks import draw_blocks, measure_blocks
 from .draw import boundary_text, pill_width
 from .flow_layout import (Edge, accent_cards, align_level_links, channel_ports, draw_flow, draw_flow_label, flow_label_space,
                           flow_header, flow_legend, graph_positions, grid_for, limit_width, make_link,
                           object_record, primary_path, role_icon, snap_row_targets, validate_graph, word)
-from .route import Cell, Rect
+from .route import Cell, Rect, RouteBudget
 from .spec import LayoutError, array, boolean, choice, error, failed, identifier, string, unique
 from .theme import BADGE_GAP, BADGE_NAME_GAP, SMALL_PILL_HEIGHT, SMALL_PILL_SIZE, ROLES
 from .widths import text_width
@@ -239,18 +238,17 @@ def user_flow(data, findings, theme, font):
     spine = primary_path(nodes, edges, nodes[0]["id"])
     first = {n["id"]: _view(data, theme, n, i, selected.get(n["id"], ())) for i, n in enumerate(nodes)}
     candidates = _journey_positions(nodes, edges, spine)
-    deadline = perf_counter()+2.5
+    budget = RouteBudget()
     for attempt, positions in enumerate(candidates):
         last = attempt+1 == len(candidates)
-        until = deadline if last else min(deadline, perf_counter()+.65)
         try:
-            return _draw_journey(data, theme, font, first, edges, failure, selected, positions, keys, until)
+            return _draw_journey(data, theme, font, first, edges, failure, selected, positions, keys, budget)
         except LayoutError:
-            if last or perf_counter() >= deadline:
+            if last or budget.used >= budget.limit:
                 raise
 
 
-def _draw_journey(data, theme, font, first, edges, failure, selected, positions, keys, deadline):
+def _draw_journey(data, theme, font, first, edges, failure, selected, positions, keys, budget):
     columns = {col: max(first[id].width for id, pos in positions.items() if pos[0] == col)
                for col, _ in set(positions.values())}
     views = {id: _view(data, theme, view.node, i, selected.get(id, ()),
@@ -295,7 +293,7 @@ def _draw_journey(data, theme, font, first, edges, failure, selected, positions,
         _paint(canvas, views[card], box, card in keys)
 
     return draw_flow(data, theme, font, grid, links, edges, legend, keys, paint,
-                     paint_label=draw_flow_label, card_clearance=24, deadline=deadline)
+                     paint_label=draw_flow_label, card_clearance=24, budget=budget)
 
 
 def _face_action_ports(grid, links, positions, keys, theme):

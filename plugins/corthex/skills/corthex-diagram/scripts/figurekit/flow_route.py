@@ -2,16 +2,15 @@
 from collections import defaultdict
 from dataclasses import replace
 from itertools import combinations, product
-from time import perf_counter
 
 from .blocks import draw_card, measure_card
 from .draw import label_space
-from .flow_layout import (Edge, accent_cards, align_level_links, channel_ports, draw_flow, flow_header, grid_for,
+from .flow_layout import (MAX_CARD_WIDTH, Edge, accent_cards, align_level_links, channel_ports, draw_flow, flow_header, grid_for,
                           io_blocks, limit_width, make_link, measured_cards, object_record, word)
 from .icons import ICONS
 from .form_spec import COMMON, EVIDENCE_FIELDS, MARKS, example_items, gap as evidence_gap, semantics
-from .route import Grid, Rect, RouteError
-from .spec import LayoutError, array, boolean, choice, error, failed, form_fields, identifier, record, string
+from .route import Grid, Rect, RouteBudget, RouteError
+from .spec import LayoutError, array, boolean, choice, error, example_label, failed, form_fields, identifier, record, string
 from .theme import WIDTHS
 
 
@@ -88,12 +87,11 @@ def _station(data, item, n):
     if item.get("duration"):
         blocks.append({"type": "chips", "items": [{"label": item["duration"], "tone": "off"}]})
     blocks += io_blocks(data, item.get("inputs", ()), item.get("outputs", ()))
-    title = item["label"]
+    title = example_label(item["label"], item.get("example"), data.get("lang"))
     if item.get("example") is True:
-        title += word(data, " (example)", " (예시)")
-        alternative = item.get("alternative", "").strip().splitlines()
-        if len(alternative) == 1:
-            text = item["label"] + word(data, " (Alternative): ", " (대안): ") + alternative[0]
+        alternative = item.get("alternative", "")
+        if len(alternative.strip().splitlines()) == 1:
+            text = item["label"] + word(data, " (Alternative): ", " (대안): ") + alternative
             blocks.append({"type": "note", "text": text, "icon": "info"})
     return {**item, "label": title, "gap": item.get("gap", False) or item.get("verified") == "assumed",
             "number": n, "tone": item.get("tone", STATION_TONES[item["kind"]]),
@@ -169,9 +167,9 @@ def _edges(main, branches):
     return result
 
 
-def _render(data, theme, font, cards, positions, edges, legend, gap, deadline, *, folded):
+def _render(data, theme, font, cards, positions, edges, legend, gap, budget, *, folded, single_line):
     layouts, cells = measured_cards(data, theme, list(cards.values()), positions, "stations",
-                                   minimum=184, equal_width=folded)
+                                   minimum=184, equal_width=folded, single_line=single_line)
     keys = {id for id, card in cards.items() if card.get("key")}
     links = []
     for edge in edges:
@@ -191,7 +189,7 @@ def _render(data, theme, font, cards, positions, edges, legend, gap, deadline, *
         # Give short station names the same columns as longer names and remeasure the card contents.
         width = max(box.width for box in grid.boxes.values())
         layouts, cells = measured_cards(data, theme, list(cards.values()), positions, "stations",
-                                       minimum=184, width=width)
+                                       minimum=184, width=width, single_line=single_line)
         grid = grid_for(data, theme, cells, links, legend, column_gap=gap, row_gap=80,
                         equal_height=True, spread=0)
     boxes = {id: Rect(box.left, box.top, box.right, box.top+layouts[id].height)
@@ -209,7 +207,7 @@ def _render(data, theme, font, cards, positions, edges, legend, gap, deadline, *
             canvas.rect(box, stroke=theme["sub"], radius=theme["card_radius"], dash=theme["gap_dash"])
 
     return draw_flow(data, theme, font, grid, links, edges, legend, keys, paint,
-                     deadline=deadline, card_clearance=24)
+                     budget=budget, card_clearance=24)
 
 
 def _fold_ports(grid, links, positions, keys, theme):
@@ -269,17 +267,24 @@ def request_route(data, findings, theme, font):
             width = label_space(theme, edge.label).width
             limit_width(width, 0, "line label")
             label_widths[edge.id] = width
-    widths = {id: measure_card(card, theme, min_width=184, lang=data.get("lang", "en"), single_line=True).min_width
-              for id, card in cards.items()}
+    def measure_names(single_line):
+        return {id: measure_card(card, theme, min_width=184, lang=data.get("lang", "en"),
+                                 single_line=single_line).min_width for id, card in cards.items()}
+
+    widths = measure_names(True)
+    single_line = max(widths.values()) <= MAX_CARD_WIDTH
+    if not single_line:
+        widths = measure_names(False)
     choices = _compact_positions(order, branches, edges, widths, label_widths, theme)
-    deadline = perf_counter()+2.5
+    budget = RouteBudget()
     candidates = [(positions, gap, True) for positions, gap in choices[:2]]
     vertical = _vertical_positions(order, branches)
     widening = max(theme["column_gap"], max(label_widths.values(), default=0)+70)
     candidates.insert(0 if nested else len(candidates), (vertical, widening, False))
     for i, (positions, gap, folded) in enumerate(candidates):
         try:
-            return _render(data, theme, font, cards, positions, edges, legend, gap, deadline, folded=folded)
+            return _render(data, theme, font, cards, positions, edges, legend, gap, budget,
+                           folded=folded, single_line=single_line)
         except LayoutError:
-            if i == len(candidates)-1 or perf_counter() >= deadline:
+            if i == len(candidates)-1 or budget.used >= budget.limit:
                 raise

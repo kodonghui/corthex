@@ -1,5 +1,4 @@
 """Input validation for the original route, layer, matrix and context specs."""
-from .draw import display_text
 from .spec import array, boolean, choice, error, identifier, integer, record, string, unique, valid_date
 from .theme import ROLES
 
@@ -119,7 +118,7 @@ def semantics(data, findings):
         error(findings, "T4", "nodes", "mark at most three key nodes")
     for i, node in enumerate(nodes):
         evidence(node, "nodes[{}]".format(i), findings)
-        if node.get("outside") and not any(word in display_text(node["label"]).lower() for word in ("outside", "외부")):
+        if node.get("outside") and not any(word in node["label"].lower() for word in ("outside", "외부", "바깥")):
             error(findings, "T1", "nodes[{}].label".format(i), "name the outside boundary in the label")
     if form == "route":
         lines = data["lines"]

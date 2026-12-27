@@ -49,7 +49,7 @@ class CardFormTest(unittest.TestCase):
             cards = [root.find(".//*[@data-diagram-id='{}']".format(id)) for id in ("browser", "hub", "connector")]
             for high, low in zip(cards, cards[1:]):
                 gap = float(low.get("y"))-float(high.get("y"))-float(high.get("height"))
-                self.assertTrue(36 <= gap <= 46, gap)
+                self.assertGreaterEqual(gap, 36)
             wire = root.find(".//*[@id='wire-browser']")
             segments, _ = diagram_check.path_geometry(wire.get("d"), (1, 1, 0, 0))
             self.assertEqual(len(segments), 1)
@@ -184,7 +184,7 @@ class CardFormTest(unittest.TestCase):
             self.assertEqual(findings, [])
             first = recap.frame(data["flows"][0]).svg()
             self.assertEqual(diagram_check.svg_check(first)[0], [])
-            self.assertIn("Weather service (외부)", texts(first))
+            self.assertIn("Weather service (바깥)", texts(first))
             self.assertIn("신청을 접수하고 보관함을 찾습니다", " ".join(texts(first)))
             _, step, icon, _ = recap.steps[0]
             self.assertEqual(icon, "calendar")

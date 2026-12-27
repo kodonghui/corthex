@@ -304,17 +304,19 @@ class FlowTest(unittest.TestCase):
                 self.assertRegex(svg.find(".//*[@id='wire-graph-2']").get("d"),
                                  r"^M[\d.]+ ([\d.]+) L[\d.]+ \1$")
 
-    def test_route_shortens_subtitle_before_its_badge(self):
+    def test_route_wraps_the_full_subtitle_before_its_badge(self):
         data = example("route-request")
-        data["stations"][4]["sub"] = "Evidence source with a long description " * 8
+        data["stations"][4]["sub"] = "Evidence source with a detailed description from the service log"
         for theme in THEMES:
             with self.subTest(theme=theme):
                 svg = self.render(data, theme, 8)
                 text = list(svg.iter(SVG+"text"))
                 badge = next(el for el in text if el.text == "Missing evidence")
-                subtitle = next(el for el in text if el.text.startswith("Evidence"))
-                self.assertTrue(subtitle.text.endswith("…"))
-                self.assertLess(text_bounds(subtitle)[2], text_bounds(badge)[0])
+                start = next(i for i, el in enumerate(text) if el.text.startswith("Evidence"))
+                end = next(i for i in range(start, len(text)) if text[i].text.endswith("log"))
+                subtitle = text[start:end+1]
+                self.assertEqual(" ".join(el.text for el in subtitle), data["stations"][4]["sub"])
+                self.assertTrue(all(text_bounds(el)[2] < text_bounds(badge)[0] for el in subtitle))
 
     def test_request_route_wraps_and_shows_optional_station_content(self):
         for size in (3, 12):
