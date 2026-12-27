@@ -1,0 +1,64 @@
+{
+  "form": "sequence",
+  "lang": "ko",
+  "title": "스냅숏 push 한 번",
+  "summary": "저장과 그리기를 트랜잭션 하나로 묶습니다",
+  "caption": "hub는 보유 커밋을 조회한 뒤 스냅숏을 보낸다. NEXUS는 문서와 그림을 한 트랜잭션으로 저장한다. 커밋, 리비전과 그림 수는 명세의 응답 예시다.",
+  "tag": "hub에서 NEXUS로",
+  "badge": "API 두 번",
+  "icon": "send",
+  "source": "corthex-nexus 80a5cdd · api/openapi.yaml · server/src/snapshots.js (응답 예시)",
+  "actors": [
+    {"id": "worker", "label": "작업자", "sub": "프로젝트 세션", "icon": "bot", "tone": "violet", "role": "ai"},
+    {"id": "hub", "label": "CORTHEX hub", "sub": "스냅숏 만들기", "icon": "send", "tone": "green", "role": "automatic"},
+    {"id": "nexus", "label": "NEXUS 서버", "sub": "받기와 그리기", "icon": "server", "tone": "orange", "role": "system"},
+    {"id": "store", "label": "SQLite 저장소", "sub": "스냅숏·문서·그림", "icon": "db", "tone": "blue", "role": "system"}
+  ],
+  "messages": [
+    {"id": "run", "from": "worker", "to": "hub", "label": "push 실행"},
+    {"id": "held", "from": "hub", "to": "nexus", "label": "보유 커밋 조회", "sub": "GET /api/snapshots/demo/held"},
+    {"id": "held-result", "from": "nexus", "to": "hub", "label": "보유 커밋 0a1b2c3", "kind": "back"},
+    {"id": "push", "from": "hub", "to": "nexus", "label": "스냅숏 전송", "sub": "POST /api/snapshots", "path": "key"},
+    {"id": "write", "from": "nexus", "to": "store", "label": "스냅숏과 문서 저장", "sub": "snapshots, document_blobs", "path": "key"},
+    {"id": "draw", "from": "nexus", "to": "store", "label": "그림과 항목 저장", "sub": "drawings, elements", "path": "key"},
+    {"id": "written", "from": "nexus", "to": "hub", "label": "리비전 4", "sub": "200 OK", "kind": "back"},
+    {"id": "deliver", "from": "hub", "to": "worker", "label": "결과 전달", "kind": "back"}
+  ],
+  "phases": [
+    {"label": "확인", "from": "run", "to": "held-result"},
+    {"label": "전송", "from": "push", "to": "push"},
+    {"label": "저장", "sub": "트랜잭션 하나", "from": "write", "to": "draw", "path": "key"},
+    {"label": "응답", "from": "written", "to": "deliver"}
+  ],
+  "activations": [
+    {"actor": "worker", "from": "run", "to": "deliver"},
+    {"actor": "hub", "from": "run", "to": "held-result"},
+    {"actor": "nexus", "from": "held", "to": "held-result"},
+    {"actor": "hub", "from": "push", "to": "deliver"},
+    {"actor": "nexus", "from": "push", "to": "written", "path": "key"},
+    {"actor": "store", "from": "write", "to": "write", "path": "key"},
+    {"actor": "store", "from": "draw", "to": "draw", "path": "key"}
+  ],
+  "notes": [
+    {
+      "id": "redact", "actor": "hub", "at": "held-result", "label": "보내기 전에 가리기", "icon": "eyeoff",
+      "blocks": [{"type": "chips", "items": [{"label": "비밀값", "tone": "bad"}, {"label": "이메일", "tone": "bad"}]}]
+    },
+    {
+      "id": "request-body", "actor": "hub", "at": "push", "label": "요청 본문", "icon": "layers", "tone": "green",
+      "blocks": [{"type": "chips", "items": [{"label": "repos"}, {"label": "replaces"}, {"label": "pictures"}, {"label": "items"}]}]
+    },
+    {
+      "id": "validate", "actor": "nexus", "at": "push", "place": "side", "label": "받기 전 검사", "icon": "shield", "tone": "blue",
+      "blocks": [{"type": "values", "items": [{"label": "자격 증명", "value": "통과"}, {"label": "본문 크기", "value": "8 MiB 이하"}, {"label": "쓰기 순서", "value": "앞선 쓰기 대기"}]}]
+    },
+    {
+      "id": "drawn", "actor": "nexus", "at": "write", "label": "그림 그리기", "icon": "shapes", "tone": "violet", "path": "key",
+      "blocks": [{"type": "chips", "items": [{"label": "새로 그림 2", "tone": "info"}, {"label": "그대로 11"}, {"label": "실패 0", "tone": "ok"}]}]
+    },
+    {
+      "id": "conflict", "actor": "nexus", "at": "written", "place": "side", "label": "이어지지 않는 커밋이면 거절", "sub": "저장된 문서와 그림을 유지합니다", "icon": "x", "tone": "pink",
+      "blocks": [{"type": "chips", "items": [{"label": "409", "tone": "bad"}, {"label": "commit_not_replaced"}]}]
+    }
+  ]
+}

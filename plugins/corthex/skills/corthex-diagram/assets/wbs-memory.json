@@ -1,0 +1,435 @@
+{
+  "form": "wbs",
+  "lang": "ko",
+  "title": "기억 C1 작업 분해",
+  "tag": "0.2.0",
+  "icon": "table",
+  "summary": "기억 라이브러리에서 시작해 훅, 기억 스킬, 출시로 이어집니다",
+  "caption": "기억 C1의 네 그룹의 작업과 문서에 기록된 상태를 표시한다.",
+  "source": "corthex 470c9034 · docs/10-wbs/memory.ko.md · C1",
+  "groups": [
+    {
+      "id": "library",
+      "label": "기억 라이브러리",
+      "icon": "folder",
+      "tone": "violet",
+      "tasks": [
+        {
+          "id": "TASK-001",
+          "label": "기억 라이브러리의 바탕",
+          "role": "ai",
+          "size": "S",
+          "status": "done (#30)"
+        },
+        {
+          "id": "TASK-002",
+          "label": "파일 쓰기와 복원",
+          "role": "ai",
+          "size": "M",
+          "status": "done (#30)",
+          "depends": [
+            "TASK-001"
+          ]
+        },
+        {
+          "id": "TASK-003",
+          "label": "잠금",
+          "role": "ai",
+          "size": "M",
+          "status": "done (#31)",
+          "depends": [
+            "TASK-001"
+          ]
+        },
+        {
+          "id": "TASK-004",
+          "label": "기억 폴더 정보와 설정",
+          "role": "ai",
+          "size": "M",
+          "status": "done (#32)",
+          "depends": [
+            "TASK-002",
+            "TASK-003"
+          ]
+        },
+        {
+          "id": "TASK-005",
+          "label": "실패 기록과 훅 소요 시간",
+          "role": "ai",
+          "size": "S",
+          "status": "done (#32)",
+          "depends": [
+            "TASK-002",
+            "TASK-003"
+          ]
+        },
+        {
+          "id": "TASK-006",
+          "label": "프로젝트와 제외 폴더 찾기",
+          "role": "ai",
+          "size": "M",
+          "status": "done (#33)",
+          "depends": [
+            "TASK-004"
+          ]
+        },
+        {
+          "id": "TASK-007",
+          "label": "기록에서 민감한 값 가리기",
+          "role": "ai",
+          "size": "M",
+          "status": "done (#33)",
+          "depends": [
+            "TASK-001"
+          ]
+        },
+        {
+          "id": "TASK-008",
+          "label": "원문 기록과 턴 표지",
+          "role": "ai",
+          "size": "M",
+          "status": "done (#34)",
+          "depends": [
+            "TASK-002",
+            "TASK-003",
+            "TASK-005"
+          ]
+        },
+        {
+          "id": "TASK-060",
+          "label": "기록 잠금 대기와 완료",
+          "role": "ai",
+          "size": "S",
+          "status": "done (#37)",
+          "depends": [
+            "TASK-008"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "hooks",
+      "label": "훅과 시작 요약",
+      "icon": "gear",
+      "tone": "blue",
+      "tasks": [
+        {
+          "id": "TASK-009",
+          "label": "훅 스크립트와 설정",
+          "role": "ai",
+          "size": "M",
+          "status": "done (#36)",
+          "depends": [
+            "TASK-004",
+            "TASK-005"
+          ]
+        },
+        {
+          "id": "TASK-010",
+          "label": "프롬프트 기록 훅",
+          "role": "ai",
+          "size": "S",
+          "status": "done (#37)",
+          "depends": [
+            "TASK-006",
+            "TASK-007",
+            "TASK-008",
+            "TASK-009"
+          ]
+        },
+        {
+          "id": "TASK-011",
+          "label": "턴 끝 기록 훅",
+          "role": "ai",
+          "size": "S",
+          "status": "done (#37)",
+          "depends": [
+            "TASK-010"
+          ]
+        },
+        {
+          "id": "TASK-012",
+          "label": "세션 끝 경계",
+          "role": "ai",
+          "size": "S",
+          "status": "done (#37)",
+          "depends": [
+            "TASK-010"
+          ]
+        },
+        {
+          "id": "TASK-013",
+          "label": "시작 요약의 기억 부분",
+          "role": "ai",
+          "size": "M",
+          "status": "done (#40)",
+          "depends": [
+            "TASK-001"
+          ]
+        },
+        {
+          "id": "TASK-014",
+          "label": "C1의 알림",
+          "role": "ai",
+          "size": "S",
+          "status": "done (#40)",
+          "depends": [
+            "TASK-004",
+            "TASK-013"
+          ]
+        },
+        {
+          "id": "TASK-017",
+          "label": "세션 시작 훅",
+          "role": "ai",
+          "size": "M",
+          "status": "done (#50)",
+          "depends": [
+            "TASK-011",
+            "TASK-012",
+            "TASK-013",
+            "TASK-014",
+            "TASK-069"
+          ]
+        },
+        {
+          "id": "TASK-061",
+          "label": "작업 프로세스의 공통 보호",
+          "role": "ai",
+          "size": "M",
+          "status": "done (#42)",
+          "depends": [
+            "TASK-004",
+            "TASK-005",
+            "TASK-008"
+          ]
+        },
+        {
+          "id": "TASK-066",
+          "label": "보호된 원문 다시 쓰기",
+          "role": "ai",
+          "size": "M",
+          "status": "done (#44)",
+          "depends": [
+            "TASK-008",
+            "TASK-061"
+          ]
+        },
+        {
+          "id": "TASK-067",
+          "label": "보관 정책",
+          "role": "ai",
+          "size": "M",
+          "status": "done (#45)",
+          "depends": [
+            "TASK-066"
+          ]
+        },
+        {
+          "id": "TASK-068",
+          "label": "분리 실행기",
+          "role": "ai",
+          "size": "M",
+          "status": "done (#48)",
+          "depends": [
+            "TASK-004",
+            "TASK-005",
+            "TASK-061"
+          ]
+        },
+        {
+          "id": "TASK-069",
+          "label": "기억 작업 프로세스",
+          "role": "ai",
+          "size": "M",
+          "status": "done (#49)",
+          "depends": [
+            "TASK-006",
+            "TASK-061",
+            "TASK-067",
+            "TASK-068"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "memory-skill",
+      "label": "기억 스킬",
+      "icon": "terminal",
+      "tone": "green",
+      "tasks": [
+        {
+          "id": "TASK-019",
+          "label": "기억 켜기",
+          "role": "ai",
+          "size": "M",
+          "status": "done (#54)",
+          "depends": [
+            "TASK-065"
+          ]
+        },
+        {
+          "id": "TASK-020",
+          "label": "기억 끄기",
+          "role": "ai",
+          "size": "S",
+          "status": "done (#54)",
+          "depends": [
+            "TASK-010",
+            "TASK-065"
+          ]
+        },
+        {
+          "id": "TASK-021",
+          "label": "기억 상태",
+          "role": "ai",
+          "size": "M",
+          "status": "done (#79)",
+          "depends": [
+            "TASK-008",
+            "TASK-065"
+          ]
+        },
+        {
+          "id": "TASK-022",
+          "label": "기록에서 빼기",
+          "role": "ai",
+          "size": "S",
+          "status": "done (#84)",
+          "depends": [
+            "TASK-011",
+            "TASK-012",
+            "TASK-065"
+          ]
+        },
+        {
+          "id": "TASK-023",
+          "label": "보관 기간 설정",
+          "role": "ai",
+          "size": "S",
+          "status": "done (#85)",
+          "depends": [
+            "TASK-065",
+            "TASK-067"
+          ]
+        },
+        {
+          "id": "TASK-024",
+          "label": "모든 기억 지우기",
+          "role": "ai",
+          "size": "M",
+          "status": "done (#86)",
+          "depends": [
+            "TASK-065"
+          ]
+        },
+        {
+          "id": "TASK-025",
+          "label": "기억 폴더 정보 고치기",
+          "role": "ai",
+          "size": "S",
+          "status": "done (#87)",
+          "depends": [
+            "TASK-065"
+          ]
+        },
+        {
+          "id": "TASK-026",
+          "label": "C1 명령 스킬",
+          "role": "ai",
+          "size": "S",
+          "status": "done (#88)",
+          "depends": [
+            "TASK-019",
+            "TASK-020",
+            "TASK-021",
+            "TASK-022",
+            "TASK-023",
+            "TASK-024",
+            "TASK-025"
+          ]
+        },
+        {
+          "id": "TASK-063",
+          "label": "결과 스키마 배포",
+          "role": "ai",
+          "size": "M",
+          "status": "done (#51)"
+        },
+        {
+          "id": "TASK-064",
+          "label": "결과 검증",
+          "role": "ai",
+          "size": "M",
+          "status": "done (#52)",
+          "depends": [
+            "TASK-005",
+            "TASK-063"
+          ]
+        },
+        {
+          "id": "TASK-065",
+          "label": "명령 실행기",
+          "role": "ai",
+          "size": "M",
+          "status": "done (#53)",
+          "depends": [
+            "TASK-004",
+            "TASK-006",
+            "TASK-064"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "release",
+      "label": "출시",
+      "icon": "flag",
+      "tone": "orange",
+      "tasks": [
+        {
+          "id": "TASK-027",
+          "label": "0.2.0 출시 파일",
+          "role": "ai",
+          "size": "S",
+          "status": "done (#88)",
+          "depends": [
+            "TASK-017",
+            "TASK-026"
+          ]
+        },
+        {
+          "id": "TASK-028",
+          "label": "CI의 기억 검사",
+          "role": "ai",
+          "size": "M",
+          "status": "done (#104)",
+          "depends": [
+            "TASK-027"
+          ]
+        },
+        {
+          "id": "TASK-030",
+          "label": "0.2.0 출시",
+          "role": "ai",
+          "size": "S",
+          "status": "done (#116)",
+          "depends": [
+            "TASK-028",
+            "TASK-057"
+          ]
+        },
+        {
+          "id": "TASK-057",
+          "label": "C1 흐름 검사",
+          "role": "ai",
+          "size": "M",
+          "status": "done (#114)",
+          "depends": [
+            "TASK-028"
+          ]
+        }
+      ]
+    }
+  ]
+}
