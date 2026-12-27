@@ -52,12 +52,13 @@ def pill_width(theme, value, size=12, weight=500, pad=None, *, reserve=False):
     return math.ceil(measure(value, size, weight) + pad*2 - 1e-6)
 
 
-def label_space(theme, value):
+def label_space(theme, value, *, side_gap=None):
     """Measure the clearance needed by a wire label in this theme."""
     size = theme["line_label_size"]
     if theme["label_on_line"]:
-        return LineLabel(pill_width(theme, value, size, 600, 10, reserve=True), 24, visible=theme["line_space"])
-    return LineLabel(text_width(value, size, 600), size*1.1, theme["wire_label_rise"], 3)
+        return LineLabel(pill_width(theme, value, size, 600, 10, reserve=True), 24,
+                         visible=theme["line_space"], side_gap=side_gap)
+    return LineLabel(text_width(value, size, 600), size*1.1, theme["wire_label_rise"], 3, side_gap)
 
 
 ROW_PAD = 14
@@ -367,13 +368,13 @@ class Canvas:
                       limit=end-label_x-ROW_GAP, where=where+".label")
         return cy
 
-    def wire_label(self, id, bounds, value, kind="pass", *, layer="labels"):
+    def wire_label(self, id, bounds, value, kind="pass", *, on_line=True, layer="labels"):
         t = self.theme
         x, y = bounds.center
         size = t["line_label_size"]
         if t["label_on_line"]:
             fill, ink, border = t["wire_pill"][kind]
-            self.add("<g" + _attrs(data_diagram_label_for=self._wire_prefix+id) + ">", layer)
+            self.add("<g" + _attrs(data_diagram_label_for=self._wire_prefix+id if on_line else None) + ">", layer)
             self.rect(bounds, fill, border, radius=bounds.height/2, layer=layer, obstacle=True)
             self.text(x, y, value, size=size, weight=600, fill=ink, anchor="middle",
                       limit=bounds.width-16, layer=layer, where="wire label")
@@ -567,34 +568,42 @@ def narrative_legend_width(data, theme, width):
 
 
 class StepColumn:
-    """Measure the shared rail with one open step and one-line closed steps."""
+    """Measure the shared rail with one open step and compact closed steps."""
 
     padding = 14
     gap = 8
     closed_height = 36
+    closed_size = 13
+    closed_leading = 16
     number_size = 24
     title_inset = 34
 
     @classmethod
     def min_width(cls, theme, titles, kinds=()):
+        from .blocks import _Text
+
         width = 0
         for j, title in enumerate(titles):
             kind = kinds[j] if kinds else ""
             badge = pill_width(theme, kind, reserve=True)+10 if kind else 0
             word = max(text_width(s, theme["name_size"], 600) for s in (title.split() or ["—"]))
-            width = max(width, text_width(title, 11, 500), word+badge)
+            closed = _Text(title.strip() or "—", cls.closed_size, 500, 2, "step title")
+            width = max(width, closed.minimum, word+badge)
         return math.ceil(2*cls.padding+cls.title_inset+width)
 
     def __init__(self, theme, width, titles, active, *, notes=(), kind="", heading="", rows=()):
         from .blocks import measure_blocks
 
-        self.theme, self.width, self.titles, self.active = theme, width, titles, active
+        self.theme, self.width, self.active = theme, width, active
         self.kind, self.heading = kind, heading
         self.usable = width - 2*self.padding
         title_size, body = theme["name_size"], theme["body_size"]
         badge = pill_width(theme, kind, reserve=True)+10 if kind else 0
         self.title_room = self.usable-self.title_inset-badge
         self.title = wrap(titles[active], title_size, self.title_room, 600) or ["—"]
+        self.closed_titles = [wrap(title, self.closed_size, self.usable-self.title_inset, 500) or ["—"]
+                              for title in titles]
+        self.heights = [self.closed_height+(len(lines)-1)*self.closed_leading for lines in self.closed_titles]
         self.notes = [line for note in notes for line in wrap(note, body, self.usable)]
         self.details = measure_blocks([{
             "type": "rows", "items": [{"label": label, "values": [{"label": value, "tone": tone}]}
@@ -608,7 +617,8 @@ class StepColumn:
         self.detail_y = self.rule_y+25
         self.open_height = math.ceil(self.detail_y+self.details.height+8 if self.details else
                                      self.rule_y+25 if self.heading else after_text+12)
-        self.height = 28 + (len(titles)-1)*self.closed_height + len(titles)*self.gap + self.open_height
+        self.heights[active] = self.open_height
+        self.height = 28 + sum(self.heights) + len(titles)*self.gap
 
     def draw(self, canvas, x, y, label):
         t, pad = self.theme, self.padding
@@ -616,22 +626,22 @@ class StepColumn:
         canvas.text(x+2, y+9, label, size=t["detail_size"], weight=600, fill=t["on_background"],
                     limit=self.width-2, where="steps label")
         y += 26
-        for j, title in enumerate(self.titles):
+        for j, (lines, h) in enumerate(zip(self.closed_titles, self.heights)):
             current = j == self.active
-            h = self.open_height if current else self.closed_height
             card = Rect(x, y, x+self.width, y+h)
             canvas.add("<g" + _attrs(aria_current="step" if current else None,
                                      data_step_number=j+1) + ">")
             canvas.card(card, soft=not current)
-            cy = y+(22 if current else 18)
+            cy = y+(22 if current else h/2)
             canvas.number(x+pad, cy-self.number_size/2, j+1)
             if current:
                 self._open(canvas, card)
             else:
                 room = self.usable-self.title_inset
-                size = min(13, max(11, 13*room/max(1, text_width(title, 13, 500))))
-                canvas.text(x+pad+self.title_inset, cy, title or "—", size=size, weight=500, fill=t["sub"],
-                            limit=room, where="step {} title".format(j+1))
+                for i, line in enumerate(lines):
+                    line_y = cy+(i-(len(lines)-1)/2)*self.closed_leading
+                    canvas.text(x+pad+self.title_inset, line_y, line, size=self.closed_size, weight=500,
+                                fill=t["sub"], limit=room, where="step {} title".format(j+1))
             canvas.add("</g>")
             y += h + self.gap
         canvas.add("</g>")
