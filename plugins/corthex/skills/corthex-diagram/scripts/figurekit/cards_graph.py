@@ -1,0 +1,279 @@
+"""Measured card layouts with nested scopes and content ports."""
+from time import perf_counter
+
+from .blocks import draw_card, measure_card, validate_blocks, validate_card
+from .draw import Canvas, footer_width, header_width, label_space, line_legend, pill_width
+from .icons import ICONS
+from .route import SIDES, Cell, Link, Port, Rect, RouteError, layout_grid, route
+from .spec import (OBJECTS, LayoutError, WidthError, array, check_key_budget, choice, error, failed,
+                   form_fields, identifier, integer, record, string, unique)
+from .theme import LINE_LABELS, WIDTHS
+from .widths import text_width
+
+
+def endpoint(value):
+    return isinstance(value, str) and 1 <= len(value.split(".")) <= 2 and all(
+        identifier(part) for part in value.split("."))
+
+
+def span(value):
+    return isinstance(value, list) and len(value) == 2 and all(integer(n) and 1 <= n <= 15 for n in value)
+
+
+def _port_ids(card):
+    return {item["id"] for block in card.get("blocks", ()) if block["type"] in ("parts", "rows")
+            for item in block["items"] if "id" in item}
+
+
+def ancestry(scope, panels):
+    parents, seen = [], set()
+    while scope:
+        if scope not in panels or scope in seen:
+            raise LayoutError("panels need existing parents and must form a tree")
+        parents.append(scope)
+        seen.add(scope)
+        scope = panels[scope].get("parent")
+    return parents
+
+
+def validate_graph(data, findings, *, kinds=tuple(LINE_LABELS), form_required=None, card_required=None,
+                   card_optional=None):
+    form_fields(data, findings, {"cards": OBJECTS, "links": array(lambda v: isinstance(v, dict)),
+                                 **(form_required or {})},
+                {"panels": array(lambda v: isinstance(v, dict)), "legend": array(lambda v: isinstance(v, dict))})
+    if "icon" in data and not choice(*ICONS)(data["icon"]):
+        error(findings, "T1", "spec.icon", "use a listed line icon")
+    if failed(findings):
+        return
+    for i, card in enumerate(data["cards"]):
+        validate_card(card, findings, "cards[{}]".format(i),
+                      required={"col": integer, "row": integer, **(card_required or {})},
+                      optional={"span": span, "scope": identifier, "path": choice("key"),
+                                **(card_optional or {})})
+    for i, item in enumerate(data["links"]):
+        record(item, "links[{}]".format(i), findings,
+               {"id": identifier, "from": endpoint, "to": endpoint, "kind": choice(*kinds)},
+               {"from_side": choice(*SIDES), "to_side": choice(*SIDES), "label": string, "path": choice("key")})
+    for i, panel in enumerate(data.get("panels", ())):
+        where = "panels[{}]".format(i)
+        record(panel, where, findings, {"id": identifier, "label": string},
+               {"parent": identifier, "icon": choice(*ICONS), "chips": OBJECTS})
+        if OBJECTS(panel.get("chips")):
+            validate_blocks([{"type": "chips", "items": panel["chips"]}], findings, where+".chips")
+    for i, item in enumerate(data.get("legend", ())):
+        record(item, "legend[{}]".format(i), findings, {"kind": choice(*kinds, "key"), "label": string})
+    if failed(findings):
+        return
+
+    cards, links = data["cards"], data["links"]
+    panels = {item["id"]: item for item in data.get("panels", ())}
+    if len(cards) > 15 or len(links) > 20 or len(panels) > 8:
+        error(findings, "T3", "spec", "use at most 15 cards, 20 links and eight panels")
+    unique([item["id"] for item in cards], findings, "cards")
+    unique([item["id"] for item in links], findings, "links")
+    unique([item["id"] for item in data.get("panels", ())], findings, "panels")
+    unique([item["kind"] for item in data.get("legend", ())], findings, "legend")
+    available, covered = {}, set()
+    try:
+        for id in panels:
+            ancestry(id, panels)
+        for i, card in enumerate(cards):
+            where = "cards[{}]".format(i)
+            c, r = card["col"], card["row"]
+            cols, rows = card.get("span", (1, 1))
+            slots = {(c+x, r+y) for x in range(cols) for y in range(rows)}
+            available[card["id"]] = _port_ids(card)
+            if slots & covered:
+                error(findings, "T3", where, "grid cells overlap; change card col/row or span")
+            covered.update(slots)
+            if len(ancestry(card.get("scope"), panels)) > 3:
+                error(findings, "T3", where+".scope", "nest at most three panels")
+    except LayoutError as exc:
+        error(findings, "T2", "panels", str(exc))
+    key_edges = []
+    for i, item in enumerate(links):
+        where = "links[{}]".format(i)
+        for end in ("from", "to"):
+            id, _, part = item[end].partition(".")
+            if id not in available or (part and part not in available[id]):
+                error(findings, "T2", where+"."+end, "unknown card or content port ID")
+            if part and item.get(end+"_side") in ("top", "bottom"):
+                error(findings, "T2", where+"."+end+"_side", "use a left or right side for a content port")
+        if item["from"] == item["to"]:
+            error(findings, "T2", where, "link must join distinct ports")
+        if item.get("path") == "key":
+            key_edges.append({item[end].split(".")[0] for end in ("from", "to")})
+    keys = set().union(*key_edges)
+    if key_edges:
+        seen = key_edges[0].copy()
+        for _ in key_edges:
+            seen.update(set().union(*(edge for edge in key_edges if edge & seen)))
+        if seen != keys:
+            error(findings, "T4", "links", "key links must make one connected path")
+    for i, card in enumerate(cards):
+        if card.get("path") == "key" and card["id"] not in keys:
+            error(findings, "T4", "cards[{}].path".format(i), "join the card to the key path with a key link")
+    check_key_budget([dict(card, path="key") if card["id"] in keys else card for card in cards], findings, "cards")
+
+
+def _heading_width(panel, theme):
+    badge = 30 if panel.get("icon") else 0
+    return (badge+text_width(panel["label"], theme["name_size"], 600) +
+            sum(8+pill_width(theme, item["label"], reserve=True) for item in panel.get("chips", ())))
+
+
+def _panel_layout(panels, cards, boxes, theme, inset=16):
+    areas = {}
+    for id, panel in sorted(panels.items(), key=lambda item: -len(ancestry(item[0], panels))):
+        members = ([boxes[card["id"]] for card in cards if card.get("scope") == id] +
+                   [areas[child] for child, item in panels.items() if item.get("parent") == id])
+        if not members:
+            raise LayoutError("every panel needs a card or a child panel")
+        need = _heading_width(panel, theme)
+        left = min(r.left for r in members)-inset
+        right = max(r.right for r in members)+inset
+        if need > right-left-2*inset+.01:
+            raise WidthError("a panel heading and its pills need {:.1f} px more room"
+                             .format(need-(right-left-2*inset)))
+        areas[id] = Rect(left, min(r.top for r in members)-40, right, max(r.bottom for r in members)+inset)
+    for id, box in areas.items():
+        for card in cards:
+            if id not in ancestry(card.get("scope"), panels) and box.touches(boxes[card["id"]]):
+                raise LayoutError("a panel overlaps an outside card; group its members in adjacent grid cells")
+        for other in areas:
+            if id not in ancestry(other, panels) and other not in ancestry(id, panels) and box.touches(areas[other]):
+                raise LayoutError("unrelated panels overlap; leave a grid channel between scopes")
+    return areas
+
+
+def _draw_panels(canvas, panels, areas):
+    t = canvas.theme
+    for id in reversed(tuple(areas)):
+        panel, rect = panels[id], areas[id]
+        canvas.panel(rect)
+        x, cy = rect.left+16, rect.top+20
+        if panel.get("icon"):
+            canvas.icon(panel["icon"], x, cy-10, 20, stroke=t["on_background"], layer="panels")
+            x += 30
+        text = canvas.text(x, cy, panel["label"], size=t["name_size"], weight=600,
+                           fill=t["on_background"], layer="panels")
+        x = text.right+8
+        for item in panel.get("chips", ()):
+            x += canvas.pill(x, cy, item["label"], item.get("tone", "info"), layer="panels")+6
+
+
+def _link(item, theme, layouts=None, label_measure=label_space):
+    def port(end):
+        card, _, part = item[end].partition(".")
+        side = item.get(end+"_side")
+        sides = (side,) if side else ("left", "right") if part else SIDES
+        return Port(card, sides, layouts[card].ports[part] if part and layouts else None)
+
+    label = label_measure(theme, item["label"]) if item.get("label") else None
+    return Link(item["id"], port("from"), port("to"), label)
+
+
+def wire_kind(item):
+    return "key" if item.get("path") == "key" and item["kind"] == "pass" else item["kind"]
+
+
+def _paint_wires(canvas, items, routed):
+    for item in items:
+        id = item["id"]
+        wire, kind = routed[id], wire_kind(item)
+        canvas.wire(id, wire.points, kind)
+        if wire.label:
+            canvas.wire_label(id, wire.label, item["label"], kind)
+
+
+def render_graph(data, theme, font, *, column_gap=None, row_gap=None, paint_wires=_paint_wires,
+                 label_measure=label_space, legend=None, extra_margin=0, card_decorations=None,
+                 card_footer_size=None, align_parts=False, paint_footer=None):
+    """Render a validated card graph. All positions are derived from its logical grid."""
+    t, lang = theme, data.get("lang", "en")
+    panels = {panel["id"]: panel for panel in data.get("panels", ())}
+    key_cards = {item[end].split(".")[0] for item in data["links"] if item.get("path") == "key"
+                 for end in ("from", "to")}
+    cards = [dict(card, key=True) if card["id"] in key_cards else card for card in data["cards"]]
+    depth = max(len(ancestry(card.get("scope"), panels)) for card in cards)
+    if legend is None:
+        legend = line_legend({wire_kind(link) for link in data["links"]}, lang,
+                             {item["kind"]: item["label"] for item in data.get("legend", ())})
+    width_needed = max(header_width(data, t), footer_width(data, t, legend))
+    top = t["content_top"]+depth*40
+    margin = t["margin"] + max(0, depth*16-26) + extra_margin
+    widths = {card["id"]: measure_card(card, t, lang=lang, min_width=196,
+                                      where="cards[{}]".format(i)).min_width for i, card in enumerate(cards)}
+    footers = {card["id"]: card_footer_size(card, t) if card_footer_size else (0, 0) for card in cards}
+    widths = {id: max(width, footers[id][0]) for id, width in widths.items()}
+    for id, panel in panels.items():
+        members = [card for card in cards if id in ancestry(card.get("scope"), panels)]
+        columns = {c for card in members for c in range(card["col"], card["col"]+card.get("span", (1, 1))[0])}
+        if len(columns) == 1:
+            first = members[0]["id"]
+            widths[first] = max(widths[first], _heading_width(panel, t))
+    for i, card in enumerate(cards):
+        cap = max(WIDTHS)-2*margin
+        if widths[card["id"]] > cap:
+            measure_card(card, t, cap, lang=lang, where="cards[{}]".format(i))
+
+    def cells(formats=None):
+        return [Cell(card["id"], card["col"], card["row"], widths[card["id"]],
+                     formats[card["id"]].height+footers[card["id"]][1] if formats else 1,
+                     tuple(card.get("span", (1, 1))))
+                for card in cards]
+
+    deadline = perf_counter()+2.75
+    sketch = [_link(item, t, label_measure=label_measure) for item in data["links"]]
+    halos = {card["id"]: t["key_radius"] for card in cards if card.get("key")}
+    last_error = None
+    reserve = 0 if not panels else 2*min(depth, 2)*8
+    for extra in (0, 14, 28, 48):
+        try:
+            config = dict(top=top, margin=margin, widths=WIDTHS, min_width=width_needed,
+                          column_gap=(column_gap or t["column_gap"])+reserve+extra,
+                          row_gap=(row_gap or t["row_gap"])+extra, track_gap=t["track_gap"])
+            draft = layout_grid(cells(), sketch, **config)
+            layouts = {card["id"]: measure_card(card, t, draft.boxes[card["id"]].width, lang=lang, min_width=196,
+                                                where="cards[{}]".format(i)) for i, card in enumerate(cards)}
+            if align_parts:
+                heights = {card["row"]: layouts[card["id"]].height for card in cards if card["col"] == 0}
+                for i, card in enumerate(cards):
+                    rows = card.get("span", (1, 1))[1]
+                    if rows > 1 and any(b["type"] == "parts" for b in card.get("blocks", ())):
+                        adjacent = [heights.get(r, 0) for r in range(card["row"], card["row"]+rows)]
+                        pitch = max(adjacent)+config["row_gap"] if all(adjacent) else 0
+                        id = card["id"]
+                        layouts[id] = measure_card(card, t, draft.boxes[id].width, lang=lang, min_width=196,
+                                                   part_pitch=pitch, where="cards[{}]".format(i))
+            links = [_link(item, t, layouts, label_measure) for item in data["links"]]
+            grid = layout_grid(cells(layouts), links, halos=halos, **config)
+            areas = _panel_layout(panels, cards, grid.boxes, t)
+            bottom = max((grid.bottom, *(r.bottom for r in areas.values())))
+            headings = [Rect(r.left+14, r.top+7, r.right-14, r.top+32) for r in areas.values()]
+            # Routes may cross panel boundaries. Headings occupy the top strip.
+            outside = {card["id"]: layouts[card["id"]].outer(grid.boxes[card["id"]]) for card in cards}
+            inset = t["board_inset"]+2
+            routed = route(outside, links, bounds=Rect(inset, t["content_top"]-14, grid.width-inset, bottom+20),
+                           obstacles=headings, tracks_x=grid.tracks_x, tracks_y=grid.tracks_y,
+                           radius=t["wire_radius"], head=t["arrow_length"], port=t["port_radius"],
+                           deadline=deadline)
+            break
+        except LayoutError as exc:
+            if not isinstance(exc, RouteError) and last_error is None:
+                raise
+            last_error = last_error or exc
+            if perf_counter() >= deadline:
+                raise last_error
+    else:
+        raise last_error
+    canvas = Canvas(data, t, grid.width, bottom+t["footer_space"], font)
+    _draw_panels(canvas, panels, areas)
+    for card in cards:
+        id = card["id"]
+        draw_card(canvas, grid.boxes[id], card, layouts[id])
+    paint_wires(canvas, data["links"], routed)
+    if card_decorations:
+        card_decorations(canvas, cards, grid.boxes, routed)
+    (paint_footer or Canvas.footer)(canvas, bottom+32, legend)
+    return canvas

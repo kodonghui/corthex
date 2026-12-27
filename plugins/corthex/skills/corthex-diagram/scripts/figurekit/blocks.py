@@ -384,7 +384,7 @@ def _choice(block, t, where):
     return _Piece((max(label.minimum for label in labels)+12)*len(labels)+4, arrange)
 
 
-def _parts(block, t, where):
+def _parts(block, t, where, pitch=0):
     pieces = []
     for item, loc in _item_paths(block, where):
         label = _Text(item["label"], t["body_size"], 600, 2, loc+".label").label()
@@ -396,7 +396,23 @@ def _parts(block, t, where):
         if "chips" in item:
             content.append(_chip_group(item["chips"], t, loc+".chips"))
         pieces.append(_inset(_column(content, 6), 12, 11, inner=True, port=item["id"]))
-    return _column(pieces, 8)
+    if not pitch:
+        return _column(pieces, 8)
+
+    def arrange(width):
+        items = [piece.arrange(width) for piece in pieces]
+        row = max(min(80, pitch-8), *(item.height for item in items))
+        step = max(pitch, row+8)
+        tops = [i*step+(row-item.height)/2 for i, item in enumerate(items)]
+        ports = {key: top+cy for item, top in zip(items, tops) for key, cy in item.ports.items()}
+
+        def paint(canvas, x, y):
+            for item, top in zip(items, tops):
+                item.paint(canvas, x, y+top)
+
+        return _Placed(row+step*(len(items)-1), paint, ports)
+
+    return _Piece(max(piece.minimum for piece in pieces), arrange)
 
 
 def _tiles(block, t, where):
@@ -503,9 +519,13 @@ _BUILD = {"list": _list, "values": _values, "chips": _chips, "choice": _choice, 
           "tiles": _tiles, "note": _note, "rows": _rows, "progress": _progress, "heading": _heading}
 
 
-def _blocks(blocks, t, where):
-    return _column([_BUILD[block["type"]](block, t, "{}[{}]".format(where, i))
-                    for i, block in enumerate(blocks)], 10)
+def _blocks(blocks, t, where, part_pitch=0):
+    pieces = []
+    for i, block in enumerate(blocks):
+        pos = "{}[{}]".format(where, i)
+        kind = block["type"]
+        pieces.append(_parts(block, t, pos, part_pitch) if kind == "parts" else _BUILD[kind](block, t, pos))
+    return _column(pieces, 10)
 
 
 def _measure(piece, width, where):
@@ -541,36 +561,52 @@ def _card_header(card, t, lang, where):
     sub = boundary_text(card.get("sub", ""), card.get("gap"), card.get("outside"), lang).strip()
     description = _Text(sub, t["detail_size"], 400, 3, where+".sub") if sub else None
     role = card.get("role")
-    if role:
+    badge = card.get("badge")
+    if badge:
+        role_label = badge["label"]
+    elif role:
         en, ko, _ = ROLES[role]
-        role_width = pill_width(t, ko if lang == "ko" else en, 11, 600, reserve=True)+8
+        role_label = ko if lang == "ko" else en
     else:
-        role_width = 0
+        role_label = None
+    role_width = pill_width(t, role_label, 11, 600, reserve=True)+8 if role_label else 0
 
     def arrange(width):
-        names = name.lines(width-role_width)
-        title_height = max(name.line_height(names), 19 if role else 0)
-        subtitle = description.label(fill=t["sub"]).arrange(width) if description else None
-        height = title_height + (2+subtitle.height if subtitle else 0)
+        beside_title = bool(role_label and name.full+role_width <= width)
+        beside_sub = bool(role_label and not beside_title and description and
+                          description.minimum+role_width <= width)
+        name_slot = width-role_width if beside_title else width
+        sub_slot = width-role_width if beside_sub else width
+        names = name.lines(name_slot)
+        title_height = max(name.line_height(names), 19 if beside_title else 0)
+        subtitle = description.label(fill=t["sub"]).arrange(sub_slot) if description else None
+        lower = max(subtitle.height if subtitle else 0, 19 if beside_sub else 0)
+        role_row = 21 if role_label and not (beside_title or beside_sub) else 0
+        height = title_height + (2+lower if lower else 0) + role_row
 
         def paint(canvas, x, y):
-            name.write(canvas, x, y+title_height/2, width-role_width, names)
-            if role:
-                canvas.role(x+width, y+title_height/2, role)
+            name.write(canvas, x, y+title_height/2, name_slot, names)
             if subtitle:
-                subtitle.paint(canvas, x, y+title_height+2)
+                subtitle.paint(canvas, x, y+title_height+2+(lower-subtitle.height)/2)
+            if role_label:
+                cy = title_height/2 if beside_title else title_height+2+lower/2 if beside_sub else height-9.5
+                if badge:
+                    canvas.pill(x+width, y+cy, role_label, badge["tone"],
+                                size=11, height=19, weight=600, anchor="end")
+                else:
+                    canvas.role(x+width, y+cy, role)
 
         return _Placed(height, paint)
 
-    header = _Piece(max(name.minimum+role_width, description.minimum if description else 0), arrange)
+    header = _Piece(max(name.minimum, role_width, description.minimum if description else 0), arrange)
     return _icon_text(header, card.get("icon"), t, size=t["badge_size"], gap=10, tone=card.get("tone", "gray"))
 
 
-def measure_card(card, theme, width=None, *, lang="en", min_width=None, where="card"):
+def measure_card(card, theme, width=None, *, lang="en", min_width=None, part_pitch=0, where="card"):
     """Measure a validated card, including its header, padding and content ports."""
     header = _card_header(card, theme, lang, where)
     blocks = card.get("blocks", ())
-    body = _column([header, _blocks(blocks, theme, where+".blocks")] if blocks else [header], 12)
+    body = _column([header, _blocks(blocks, theme, where+".blocks", part_pitch)] if blocks else [header], 12)
     card_piece = _inset(body, theme["card_padding"], theme["card_padding"])
     floor = theme["card_min_width"] if min_width is None else min_width
     card_piece = _Piece(max(floor, card_piece.minimum), card_piece.arrange)
