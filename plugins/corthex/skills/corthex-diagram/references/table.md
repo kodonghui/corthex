@@ -15,7 +15,7 @@ Use `"form": "gantt"` to show who does what and how a duration compares to the w
 | `axis` | Required `start` and `end`. An optional `today` draws a vertical marker and `label` names the time scale or zone. |
 | `rows[]` | Required `id` and `label`. Optional `icon`, `tone`, `sub` and `role` describe the owner or task. Set `group: true` for a group row. |
 | `rows[].checks` | Array of IDs of the checked columns. |
-| `rows[].bars[]` | A unique global `id` with either `start` and `end` or a milestone `at`. A milestone pill shows its `label` and time, and grows to the right by default. Set `side: "left"` to prefer the left. Either preference can flip at the axis edge. A span can use `kind: "wait"` for hatching and `planned` with its own `start` and `end` for a comparison outline. |
+| `rows[].bars[]` | A unique global `id` with either `start` and `end` or a milestone `at`. An outlined milestone pill shows its `label` and time, with a vertical mark at the exact time. It extends to the right by default. Set `side: "left"` to prefer the left. Either preference can flip at the axis edge. A span can use `kind: "wait"` for hatching and `planned` with its own `start` and `end` for a comparison outline. |
 | `columns` | Optional `icon`, `sub`, `role` and `duration` switches. The first three are inferred from the content when omitted, including role icons. The duration column defaults to visible and measures the span between a row's first and last actual events. |
 | `columns.checks[]` | Ordered `id` and `label` for each check column. |
 | `links[]` | `id`, bar IDs `from` and `to`, and optional connector `kind`. Optional `from_side` and `to_side` restrict attachment to a named edge (`left`, `right`, `top` or `bottom`). |
@@ -32,10 +32,11 @@ Use `"form": "swimlane"` for handoffs between owners. See [the merge procedure](
 | `lanes[]` | Ordered lane heads. Give each an `id`, `label` and `role`. Add `icon`, `tone` and `sub` as needed. |
 | `stages[]` | Ordered phase headings with `id`, `label` and optional `sub`. |
 | `steps[]` | Give each card an `id`, `label`, `lane` ID and `stage` ID. A card gets its number from its position in this list. `sub` holds the result or actual name. `col` places it in a logical column within its stage when a phase needs more than one column. Unused column indices collapse. |
+| `steps[].accent` | Optional border accent for up to one third of the cards. The older `key: true` field also requests a border. Use `path: "key"` on links to show the main route. |
 | `steps[].blocks` | The shared card blocks. A `rows` or `parts` block with item IDs gives the card named ports. In a `rows` item, use `label_tone` such as `ok` or `bad` for a leading status pill with optional `detail`. A `values` block with `single_line: true` keeps each label and value together. |
 | `links[]` | Give each handoff an `id`, `from`, and `to`. Use a card ID or `card-id.row-id` for a specific branch row. Use `kind: "back"` for a return or rework handoff. |
 
-Card columns share their width across the lanes. When a phase has few cards, its columns reserve room for that content and the handoff tracks.
+Card columns share their width across the lanes. Every lane starts with a 16 px gap to the next one and adds horizontal routing room as needed. When several branches leave one side of a card, the outer ports serve the more distant lanes. A lane head with more than 32 px of spare height shows its icon and name directly on the lane.
 
 ## WBS
 
@@ -49,7 +50,7 @@ Use `"form": "wbs"` for work packages, status and predecessors. See [selected wo
 | `external_tasks` | Optional list of predecessor IDs outside the displayed groups. Use it for a scoped view that keeps the original IDs. |
 | `tasks[].done`, `tasks[].tone` | Optional completion flag and status pill tone. `done` and `done (#N)` count as complete by default. Set `done` explicitly for other completion wording. |
 
-The group header shows done tasks over total tasks. The progress bar uses the same fraction. Task headings and statuses stay in consistent columns, and long task descriptions or predecessor lists wrap at spaces.
+The group header shows done tasks over total tasks. The progress bar uses the same fraction. The renderer shares width between the work name and predecessors to minimize wrapping across rows. The last panel in each column distributes extra height across its rows to align the bottom edges. With `lang: "ko"`, `done (#N)`, `in progress`, and `todo` render as `완료 (#N)`, `진행 중`, and `예정`.
 
 ## Journey
 

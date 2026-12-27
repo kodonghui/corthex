@@ -6,6 +6,7 @@ import xml.etree.ElementTree as ET
 
 from test_diagram import diagram_check
 from test_form_figure import SKILL, SVG, example, figure, run
+from figurekit.widths import text_advance
 
 
 BASE = {"title": "Schedule", "summary": "Work in order.", "caption": "Stages and their evidence."}
@@ -66,7 +67,12 @@ class TableFormsTest(unittest.TestCase):
                         repeated = self.render(data, theme)
                         self.assertEqual(output.read_bytes(), repeated.svg().encode())
                         self.assert_checked(repeated)
-                        self.assertTrue(all(float(t.get("font-size")) >= 11 for t in shape(repeated).iter(SVG+"text")))
+                        texts = list(shape(repeated).iter(SVG+"text"))
+                        self.assertTrue(all(float(t.get("font-size")) >= 11 for t in texts))
+                        source = next(t for t in texts if t.text == data["source"])
+                        bounds = diagram_check.numbers(source.get("data-diagram-box"))
+                        inset = repeated.theme["board_inset"] if theme == "board" else 0
+                        self.assertAlmostEqual(repeated.height-inset-bounds[3], 24, places=3)
 
     def test_gantt_uses_actual_ratios_and_labels_short_tasks(self):
         for theme in THEMES:
@@ -133,6 +139,14 @@ class TableFormsTest(unittest.TestCase):
             self.assertEqual(len(spine(root, "gantt-2")), 1)
             self.assertEqual(root.find(".//*[@id='wire-gantt-1']").get("stroke"), canvas.theme["wire"]["key"][0])
             self.assertEqual(root.find(".//*[@id='wire-gantt-2']").get("stroke"), canvas.theme["wire"]["key"][0])
+            for id in ("initial", "head", "gate"):
+                mark = box(root, id)
+                self.assertEqual(mark.get("fill"), canvas.theme["card"])
+                self.assertEqual(mark.get("stroke"), canvas.theme["inner_border"])
+            merged = box(root, "merged")
+            self.assertEqual(merged.get("fill"), canvas.theme["card"])
+            self.assertEqual(merged.get("stroke"), canvas.theme["bar_key"][2])
+            self.assertNotEqual(box(root, "macos").get("fill"), canvas.theme["card"])
         data["rows"] = [data["rows"][i] for i in (0, 2)]
         data["links"] = data["links"][:1]
         del data["total"]
@@ -160,7 +174,26 @@ class TableFormsTest(unittest.TestCase):
             root = shape(canvas)
             ports = [root.find(".//*[@data-diagram-port-for='wire-swim-{}']".format(i)) for i in (2, 3)]
             self.assertGreater(float(ports[1].get("cy")), float(ports[0].get("cy")))
-            self.assertTrue({"6", "병합 커밋", "merge commit", "@codex review", "실패"}.issubset(labels(root)))
+            self.assertTrue({"6", "병합 커밋", "merge commit", "@codex review", "실패",
+                             "수정 후 다시 검사", "준비", "마지막 리뷰"}.issubset(labels(root)))
+            self.assertTrue({"PR 작업자", "GitHub Actions", "Claude 리뷰", "Codex 리뷰"}.issubset(labels(root)))
+            self.assertTrue({"AI", "자동", "운영체제별 검사"}.isdisjoint(labels(root)))
+            card = box(root, "pr")
+            card_bottom = float(card.get("y"))+float(card.get("height"))
+            near, far = (spine(root, "swim-"+str(i)) for i in (0, 1))
+            self.assertLess(far[0][0][0], near[0][0][0])
+            self.assertLess(near[0][1][1], far[0][1][1])
+            for branch in (near, far):
+                self.assertEqual(len(branch), 2)
+                start, pivot = branch[0]
+                self.assertAlmostEqual(start[1], card_bottom, places=3)
+                self.assertEqual(start[0], pivot[0])
+                self.assertGreater(branch[1][1][0], pivot[0])
+            lanes = [n for n in root.iter(SVG+"rect") if n.get("fill") == canvas.theme["panel"]]
+            for a, b in zip(lanes, lanes[1:]):
+                self.assertAlmostEqual(float(b.get("y"))-float(a.get("y"))-float(a.get("height")), 16, places=3)
+            self.assertEqual(box(root, "pr").get("y"), box(root, "address").get("y"))
+            self.assertEqual(box(root, "pr").get("height"), box(root, "address").get("height"))
             strip_bottom = max(float(n.get("y"))+float(n.get("height")) for n in root.iter(SVG+"rect")
                                if n.get("fill") == canvas.theme["strip"])
             first_lane_top = min(float(n.get("y")) for n in root.iter(SVG+"rect")
@@ -171,6 +204,15 @@ class TableFormsTest(unittest.TestCase):
                     self.assertGreaterEqual(first_lane_top-a[1], 16)
         data["links"][2]["from"] = "ci.missing"
         self.assert_invalid(data, "T2", "links[2].from")
+
+    def test_swimlane_displays_the_korean_external_term(self):
+        data = example("swimlane-merge")
+        data["steps"][0].update(sub="바깥", outside=True)
+        canvas = self.render(data)
+        self.assert_checked(canvas, len(data["links"]))
+        text = labels(shape(canvas))
+        self.assertIn("외부", text)
+        self.assertNotIn("바깥", text)
 
     def test_swimlane_sizes_cards_for_short_and_long_lane_lists(self):
         stages = [{"id": phase, "label": phase.title()} for phase in ("open", "check", "merge")]
@@ -211,6 +253,24 @@ class TableFormsTest(unittest.TestCase):
         data["external_tasks"].append("TASK-0")
         self.assert_invalid(data, "T3", "external_tasks")
 
+    def test_wbs_example_uses_one_line_work_names_and_balanced_columns(self):
+        data = example("wbs-memory")
+        for theme in THEMES:
+            root = shape(self.render(data, theme))
+            texts = labels(root)
+            for group in data["groups"]:
+                for task in group["tasks"]:
+                    self.assertIn(task["label"], texts)
+                    self.assertNotIn(task["status"], texts)
+            self.assertTrue({"완료 (#123)", "예정", "진행 중"}.issubset(texts))
+            bottoms = {}
+            for group in data["groups"]:
+                panel = box(root, "wbs-"+group["id"])
+                x = float(panel.get("x"))
+                bottoms[x] = max(bottoms.get(x, 0), float(panel.get("y"))+float(panel.get("height")))
+            self.assertEqual(len(bottoms), 2)
+            self.assertAlmostEqual(max(bottoms.values()), min(bottoms.values()), places=3)
+
     def test_journey_evidence_and_step_geometry(self):
         for count in (3, 8):
             stages = [{"id": "s{}".format(i), "label": "Step {}".format(i)} for i in range(count)]
@@ -235,8 +295,16 @@ class TableFormsTest(unittest.TestCase):
         for theme in THEMES:
             canvas = self.render(data, theme)
             self.assertEqual(canvas.width, 1200)
-            self.assertTrue({"좋음", "보통", "나쁨", "예시", "지금 폴더 지정", "동기화 꺼짐", "–"}
-                            .issubset(labels(shape(canvas))))
+            root = shape(canvas)
+            self.assertTrue({"좋음", "보통", "나쁨", "예시", "지금 폴더 지정", "동기화 꺼짐", "–"}.issubset(labels(root)))
+            nodes = list(root)
+            label = next(node for node in nodes if node.text == "현재 대화")
+            pill, icon = nodes[nodes.index(label)-2:nodes.index(label)]
+            self.assertEqual((pill.tag, icon.tag), (SVG+"rect", SVG+"g"))
+            left = float(pill.get("x"))
+            icon_x = diagram_check.transform(icon.get("transform"))[2]
+            text_right = float(label.get("x"))+text_advance(label.text, float(label.get("font-size")), 600)
+            self.assertAlmostEqual(icon_x-left, left+float(pill.get("width"))-text_right, places=3)
         data["rows"][0]["cells"][3]["chips"] = [{"label": "Paused", "tone": "unknown"}]
         self.assert_invalid(data, "T1", "tone")
 

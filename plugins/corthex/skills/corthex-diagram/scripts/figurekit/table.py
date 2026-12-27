@@ -14,7 +14,7 @@ from .draw import Canvas, ROLE_ICONS, _attrs, _n, footer_width, header_width, li
 from .icons import ICONS
 from .route import SIDES, Link, Port, Rect, RouteError, route
 from .theme import BOARD, LINE_LABELS, ROLES, WIDTHS
-from .widths import text_width
+from .widths import text_advance, text_width
 
 
 OBJECT = lambda value: isinstance(value, dict)
@@ -47,7 +47,7 @@ def _identity_width(item, data, theme, columns):
     return math.ceil(28 + icon + role + max(label, detail))
 
 
-def _identity(canvas, box, item, columns, where):
+def _identity(canvas, box, item, columns, where, *, fill=None):
     theme = canvas.theme
     cy = box.center[1]
     x, right = box.left + 14, box.right - 14
@@ -63,7 +63,7 @@ def _identity(canvas, box, item, columns, where):
     else:
         name_right = right
     canvas.text(x, name_y, item["label"], size=theme["name_size"], weight=600,
-                limit=name_right - x, where=where + ".label")
+                limit=name_right - x, fill=fill, where=where + ".label")
     canvas.text(x, cy + 11, detail, size=theme["detail_size"], fill=theme["sub"],
                 limit=right - x, where=where + ".sub")
 
@@ -422,6 +422,9 @@ def _gantt_bar(canvas, item, center, time_x, *, total=False, longest=False):
     if total and not waiting and not bar.instant:
         main, alternate, light = theme["total"]
         fill, ink, border = (main, light, "none") if longest else (alternate, theme["ink"], "none")
+    if bar.instant:
+        fill = theme["card"]
+        border = theme["bar_key"][2] if hot else theme["inner_border"]
     height = 30 if bar.instant else 22 if total else 25
     plot = Rect(item.left, center - height / 2, item.right, center + height / 2)
     if bar.planned:
@@ -608,8 +611,11 @@ def _gantt_paint(data, theme, font, timeline, positions, links):
     return canvas
 
 
-def _route(links, boxes, bounds, obstacles, theme, ports=None, *, tracks_x=(), tracks_y=(), panels=()):
+def _route(links, boxes, bounds, obstacles, theme, ports=None, *,
+           overrides=None, tracks_x=(), tracks_y=(), panels=(), card_clearance=0):
     def port(link, end):
+        if overrides and (link["id"], end) in overrides:
+            return overrides[link["id"], end]
         reference = link[end]
         if ports and reference in ports:
             return ports[reference]
@@ -620,7 +626,8 @@ def _route(links, boxes, bounds, obstacles, theme, ports=None, *, tracks_x=(), t
     try:
         result = route(boxes, safe_links, bounds=bounds, obstacles=obstacles, tracks_x=tracks_x,
                        tracks_y=tracks_y, radius=theme["wire_radius"],
-                       head=theme["arrow_length"], port=theme["port_radius"], panels=panels, panel_clearance=17)
+                       head=theme["arrow_length"], port=theme["port_radius"], panels=panels, panel_clearance=17,
+                       card_clearance=card_clearance)
     except RouteError as exc:
         raise spec.LayoutError("links[{}]: no clear orthogonal route; widen the time axis, reorder rows or split the figure"
                                .format(exc.link_id)) from exc
@@ -689,6 +696,7 @@ def _paint_lines(canvas, x, first_y, lines, *, step=18, **text_options):
 TASK_FIELDS = {**ID_LABEL, "role": ROLE, "size": spec.string, "status": spec.string}
 WBS_INSET = 10
 WBS_HEADINGS_HEIGHT = 37
+WBS_COLUMN_GUTTER = 13
 
 
 def _wbs_schema(data, findings):
@@ -746,6 +754,20 @@ def _completed(task):
     return task.get("done", status == "done" or status.startswith("done ("))
 
 
+def _wbs_status(task, data):
+    value = task["status"]
+    if data.get("lang") == "ko":
+        status = value.casefold()
+        if status == "done" or status.startswith("done ("):
+            return "완료"+value[4:]
+        return {"in progress": "진행 중", "todo": "예정"}.get(status, value)
+    return value
+
+
+def _wbs_predecessors(task):
+    return ", ".join(task.get("depends", ()))
+
+
 def _wbs_columns(data, theme):
     tasks = [task for group in data["groups"] for task in group["tasks"]]
     headings = _local(data, ("Task ID", "Task", "Owner", "Size", "Status", "Predecessors"),
@@ -760,22 +782,60 @@ def _wbs_columns(data, theme):
         max(112, *(_word_width(task["label"], theme["body_size"], 500) for task in tasks)),
         role,
         max(text_width(task["size"], font, 500) for task in tasks),
-        max(text_width(task["status"], 11.5, 500) + 17 for task in tasks),
+        max(text_width(_wbs_status(task, data), 11.5, 500) + 17 for task in tasks),
         max(max(pred_words), min(152, max(pred_pairs, default=0))),
     )
-    widths = [math.ceil(max(need, text_width(header, font, 600)) + 13)
+    widths = [math.ceil(max(need, text_width(header, font, 600)) + WBS_COLUMN_GUTTER)
               for need, header in zip(measured, headings)]
     return headings, widths
 
 
-def _wbs_flow(groups, heights, columns):
+def _line_count(words, limit, space):
+    if not words:
+        return 0
+    lines, used = 1, words[0]
+    for width in words[1:]:
+        next_width = used+space+width
+        if next_width > limit+1e-7:
+            lines += 1
+            used = width
+        else:
+            used = next_width
+    return lines
+
+
+def _wbs_fit_columns(groups, theme, minimums, available):
+    widths = minimums[:]
+    label_min, pred_min = minimums[1], minimums[5]
+    total = available-sum(minimums)+label_min+pred_min
+    tasks = [task for group in groups for task in group["tasks"]]
+    body, detail = theme["body_size"], theme["detail_size"]
+    names = [[text_width(word, body, 500) for word in _words(task["label"])] for task in tasks]
+    predecessors = [[text_width(word, detail) for word in _words(_wbs_predecessors(task))] for task in tasks]
+    name_space, pred_space = text_width(" ", body, 500), text_width(" ", detail)
+    full_name = max(text_width(task["label"], body, 500) for task in tasks)
+    last = max(label_min, min(total-pred_min, math.ceil(full_name)+WBS_COLUMN_GUTTER))
+
+    def score(left):
+        a = [_line_count(words, left-WBS_COLUMN_GUTTER, name_space) for words in names]
+        b = [_line_count(words, total-left-WBS_COLUMN_GUTTER, pred_space) for words in predecessors]
+        invalid = max(a) > 4 or max(b) > 8
+        return invalid, sum(a)+sum(b), sum(a), left
+
+    candidates = [*range(label_min, math.floor(last)+1), last]
+    widths[1] = min(candidates, key=score)
+    widths[5] = total-widths[1]
+    return widths
+
+
+def _wbs_flow(heights, columns, gap):
     bins = [[] for _ in range(columns)]
     totals = [0] * columns
-    for i, _ in enumerate(groups):
+    for i, height in enumerate(heights):
         col = min(range(columns), key=lambda col: (totals[col], col))
         bins[col].append(i)
-        totals[col] += heights[i] + 14
-    return bins, max(totals)-14
+        totals[col] += height+gap
+    return bins, [total-gap for total in totals]
 
 
 def _wbs_progress_y(group):
@@ -792,30 +852,28 @@ def _wbs_paint(data, theme, font):
         72+text_width(group["label"], theme["name_size"], 600) +
         text_width("{0}/{0}".format(len(group["tasks"])), theme["name_size"], 600)
         for group in groups))
-    # The predecessor column may wrap, but the labels keep their full text.
     preferred = min(3 if len(groups) >= 6 else 2, len(groups))
     columns = next((n for n in range(preferred, 0, -1)
                     if n*group_width+(n-1)*gap+2*side <= WIDTHS[-1]), 1)
     width = _width(data, theme, columns*group_width+(columns-1)*gap, (), "WBS columns")
     panel_width = (width-2*side-(columns-1)*gap)/columns
-    extra = panel_width-sum(minimums)-padding
-    widths = minimums[:]
-    widths[5] += extra
+    widths = _wbs_fit_columns(groups, theme, minimums, panel_width-padding)
     edges = _columns(widths)
     all_rows, heights = [], []
     for i, group in enumerate(groups):
         rows, height = [], _wbs_progress_y(group)+WBS_HEADINGS_HEIGHT
         for j, task in enumerate(group["tasks"]):
             where = "groups[{}].tasks[{}]".format(i, j)
-            label = _wrap(task["label"], widths[1]-13, theme["body_size"], 500, where+".label")
-            deps = _wrap(", ".join(task.get("depends", ())), widths[5]-13, theme["detail_size"], 400,
+            label = _wrap(task["label"], widths[1]-WBS_COLUMN_GUTTER, theme["body_size"], 500, where+".label")
+            deps = _wrap(_wbs_predecessors(task), widths[5]-WBS_COLUMN_GUTTER, theme["detail_size"], 400,
                          where+".depends", maximum=8)
             row_height = max(32, 13 + 16*max(len(label), len(deps)))
             rows.append((task, label, deps, row_height))
             height += row_height
         heights.append(height+8)
         all_rows.append(rows)
-    bins, tallest = _wbs_flow(groups, heights, columns)
+    bins, totals = _wbs_flow(heights, columns, gap)
+    tallest = max(totals)
     top = theme["content_top"]
     bottom = top + tallest
     canvas = _canvas(data, theme, width, bottom + theme["footer_space"], font)
@@ -823,14 +881,15 @@ def _wbs_paint(data, theme, font):
         x, y = side + col*(panel_width+gap), top
         for i in indexes:
             group = groups[i]
-            box = Rect(x, y, x+panel_width, y+heights[i])
-            _wbs_panel(canvas, group, box, headings, edges, widths, all_rows[i], i)
+            adjustment = tallest-totals[col] if i == indexes[-1] else 0
+            box = Rect(x, y, x+panel_width, y+heights[i]+adjustment)
+            _wbs_panel(canvas, group, box, headings, edges, widths, all_rows[i], i, adjustment/len(all_rows[i]))
             y = box.bottom + gap
     canvas.footer(bottom+29)
     return canvas
 
 
-def _wbs_panel(canvas, group, box, headings, edges, widths, rows, index):
+def _wbs_panel(canvas, group, box, headings, edges, widths, rows, index, row_extra):
     theme = canvas.theme
     where = "groups[{}]".format(index)
     canvas.card(box, id="wbs-" + group["id"])
@@ -863,6 +922,7 @@ def _wbs_panel(canvas, group, box, headings, edges, widths, rows, index):
     for i, (task, lines, deps, height) in enumerate(rows):
         if i:
             canvas.hairline(left, y, right)
+        height += row_extra
         cy = y+height/2
         x_id, x_label, x_role, x_size, x_status, x_depends = (text_left+offset for offset in edges[:-1])
         canvas.pill(x_id, cy, task["id"], "off", size=11, height=18, weight=600)
@@ -871,7 +931,7 @@ def _wbs_panel(canvas, group, box, headings, edges, widths, rows, index):
         canvas.text(x_size, cy, task["size"], size=theme["detail_size"], weight=500)
         tone = task.get("tone", "ok" if _completed(task) else
                         "warn" if task["status"].casefold() == "in progress" else "off")
-        canvas.pill(x_status, cy, task["status"], tone, size=11.5, height=19)
+        canvas.pill(x_status, cy, _wbs_status(task, canvas.data), tone, size=11.5, height=19)
         _paint_lines(canvas, x_depends, cy-8*max(0, len(deps)-1), deps or ["–"], step=16,
                      size=theme["detail_size"], fill=theme["sub"])
         y += height
@@ -897,6 +957,10 @@ JOURNEY_KINDS = {
 JOURNEY_ICONS = {"action": "check", "touchpoint": "window", "thought": "comment",
                  "pain": "alert", "opportunity": "idea", "text": "list"}
 CELL_ICONS = {kind: JOURNEY_ICONS[kind] for kind in ("touchpoint", "pain", "opportunity")}
+TOOL_INSET = 8
+TOOL_ICON = 14
+TOOL_LABEL_X = TOOL_INSET+TOOL_ICON+5
+TOOL_PADDING = TOOL_LABEL_X+TOOL_INSET
 
 
 @dataclass(frozen=True)
@@ -957,7 +1021,7 @@ def _journey_layout(data, theme):
                             _word_width(stage["label"], theme["name_size"], 600))
         for cell, kind, where in cells[stage_id]:
             tool = kind == "touchpoint"
-            shift = 34 if tool else 24 if cell.get("icon") or kind in CELL_ICONS else 0
+            shift = TOOL_PADDING if tool else 24 if cell.get("icon") or kind in CELL_ICONS else 0
             label_width = _word_width(cell["label"], size if tool else body, 600 if tool else 500)
             blocks = _journey_chips(cell)
             chips = measure_blocks(blocks, theme, where=where).min_width if blocks else 0
@@ -993,7 +1057,7 @@ def _journey_layout(data, theme):
             kind = row.get("kind", "text")
             tool = kind == "touchpoint"
             icon = cell.get("icon") or (CELL_ICONS.get(kind) if cell else None)
-            shift = 34 if tool else 24 if icon else 0
+            shift = TOOL_PADDING if tool else 24 if icon else 0
             label = _wrap(cell.get("label"), slot-28-shift, size if tool else body,
                           600 if tool else 500, where+".label")
             detail = _wrap(cell.get("sub"), slot-28-shift, size, 400, where+".sub")
@@ -1088,11 +1152,11 @@ def _draw_journey_cell(canvas, cell, row_kind, x, cy):
     left = x
     if row_kind == "touchpoint":
         height = 23+17*(len(cell.label)-1)
-        width = max(text_width(line, theme["detail_size"], 600) for line in cell.label)+34
+        width = max(text_advance(line, theme["detail_size"], 600) for line in cell.label)+TOOL_PADDING
         fill, ink, stroke = theme["pill"]["info"]
         canvas.rect(Rect(x, y, x+width, y+height), fill, stroke, radius=7)
-        canvas.icon(cell.icon, x+7, y+height/2-7, 14, stroke=ink)
-        _paint_lines(canvas, x+24, y+11.5, cell.label, step=17, size=theme["detail_size"], weight=600, fill=ink)
+        canvas.icon(cell.icon, x+TOOL_INSET, y+(height-TOOL_ICON)/2, TOOL_ICON, stroke=ink)
+        _paint_lines(canvas, x+TOOL_LABEL_X, y+11.5, cell.label, step=17, size=theme["detail_size"], weight=600, fill=ink)
         y += height
     else:
         if cell.icon:
@@ -1183,7 +1247,7 @@ def _swim_schema(data, findings):
     for i, item in enumerate(data["steps"]):
         validate_card(item, findings, "steps[{}]".format(i),
                       required={"lane": spec.identifier, "stage": spec.identifier},
-                      optional={"col": spec.integer, "path": spec.choice("key")})
+                      optional={"col": spec.integer, "path": spec.choice("key"), "accent": spec.boolean})
     for i, link in enumerate(data.get("links", ())):
         spec.record(link, "links[{}]".format(i), findings,
                     {"id": spec.identifier, "from": _port_reference, "to": _port_reference}, {**WIRE, **HIGHLIGHT})
@@ -1213,11 +1277,116 @@ def _swim_cards(data, theme):
 
     specs, minimums = {}, {}
     for i, task in enumerate(data["steps"]):
-        item = dict(task, key=_wire_kind(task) == "key", number=i+1)
+        item = dict(task, key=task.get("accent", task.get("key", False)), number=i+1)
         where = "steps[{}]".format(i)
         minimums[item["id"]] = measure_card(item, theme, lang=data.get("lang"), min_width=146, where=where)
         specs[item["id"]] = item, where
     return specs, minimums
+
+
+SWIM_LANE_GAP = 16
+SWIM_STAGE_GAP = 48
+SWIM_CARD_INSET = 18
+SWIM_TOP_GAP = 40
+
+
+def _swim_fan_ports(links, boxes, card_lanes):
+    groups = defaultdict(list)
+    for link in links:
+        start, end = link["from"], link["to"]
+        if start not in boxes or end not in boxes:
+            continue
+        travel = card_lanes[end]-card_lanes[start]
+        if not travel:
+            continue
+        if boxes[end].left >= boxes[start].right:
+            side = "left"
+        elif boxes[end].right <= boxes[start].left:
+            side = "right"
+        else:
+            continue
+        groups[start, "bottom" if travel > 0 else "top"].append((link, side, abs(travel)))
+
+    ports = {}
+    for (start, edge), branches in groups.items():
+        if len(branches) == 1:
+            continue
+        # The farther branch stays outside the nearer branch's turn.
+        ordered = sorted(branches, key=lambda branch: (
+            (0, branch[2]) if branch[1] == "right" else (1, -branch[2]), branch[0]["id"]))
+        for i, (link, side, _) in enumerate(ordered, 1):
+            x = boxes[start].width*i/(len(ordered)+1)
+            ports[link["id"], "from"] = Port(start, (edge,), x)
+            ports[link["id"], "to"] = Port(link["to"], (side,))
+    return ports
+
+
+def _swim_place(data, cards, layouts, slots, xs, row_heights, stage_boxes, width, theme):
+    lanes, links = data["lanes"], data.get("links", ())
+    margin = theme["margin"]
+    head_bottom = stage_boxes[0].bottom
+    track_x = [(a[1]+b[0])/2 for a, b in zip(list(xs.values()), list(xs.values())[1:])]
+    lane_indexes = {lane["id"]: i for i, lane in enumerate(lanes)}
+    card_lanes = {id: lane_indexes[card["lane"]] for id, (card, _) in cards.items()}
+
+    def arrange(gaps, fan):
+        y = head_bottom+SWIM_TOP_GAP
+        lane_boxes = {}
+        for lane, gap in zip(lanes, (*gaps, 0)):
+            id = lane["id"]
+            lane_boxes[id] = Rect(margin, y, width-margin, y+row_heights[id])
+            y = lane_boxes[id].bottom+gap
+        cards_inside, boxes, ports = {}, {}, {}
+        for id, (card, _) in cards.items():
+            left, right = xs[slots[id]]
+            top = lane_boxes[card["lane"]].top+SWIM_CARD_INSET
+            layout = layouts[id]
+            inside = Rect(left+4, top, right-4, top+layout.height)
+            cards_inside[id] = inside
+            boxes[id] = layout.outer(inside)
+            ports.update({id+"."+name: Port(id, ("right", "left"), offset) for name, offset in layout.ports.items()})
+        ordered_lanes = list(lane_boxes.values())
+        track_y = [head_bottom+SWIM_TOP_GAP/2]
+        track_y += [(a.bottom+b.top)/2 for a, b in zip(ordered_lanes, ordered_lanes[1:])
+                    if b.top-a.bottom >= 34]
+        first_slot = next(iter(xs.values()))
+        bounds = Rect(first_slot[0]-7, head_bottom+17, width-margin, y+22)
+        preferred = _swim_fan_ports(links, boxes, card_lanes) if fan else None
+        wires = _route(links, boxes, bounds, (), theme, ports, overrides=preferred,
+                       tracks_x=track_x, tracks_y=track_y, panels=stage_boxes+ordered_lanes, card_clearance=24)
+        return lane_boxes, cards_inside, wires, y
+
+    def compact(gaps, fan, placed):
+        while True:
+            lane_boxes, _, wires, _ = placed
+            horizontal = {a[1] for wire in wires.values() for a, b in zip(wire.points, wire.points[1:])
+                          if a[1] == b[1]}
+            ordered = list(lane_boxes.values())
+            for i, (a, b) in enumerate(zip(ordered, ordered[1:])):
+                if gaps[i] == SWIM_LANE_GAP or any(a.bottom < y < b.top for y in horizontal):
+                    continue
+                trial = gaps[:]
+                trial[i] = SWIM_LANE_GAP
+                try:
+                    placed = arrange(trial, fan)
+                except spec.LayoutError:
+                    continue
+                gaps = trial
+                break
+            else:
+                return placed
+
+    error = None
+    for fan in (True, False):
+        for gap in (SWIM_LANE_GAP, 38, 54):
+            gaps = [gap]*(len(lanes)-1)
+            try:
+                placed = arrange(gaps, fan)
+            except spec.LayoutError as exc:
+                error = exc
+            else:
+                return compact(gaps, fan, placed) if gap > SWIM_LANE_GAP else placed
+    raise error
 
 
 def _swim_paint(data, theme, font, slots):
@@ -1234,7 +1403,7 @@ def _swim_paint(data, theme, font, slots):
     used = defaultdict(list)
     for id, slot in slots.items():
         used[slot].append(id)
-    gap = 39
+    gap = SWIM_STAGE_GAP
     widths = {}
     stage_slots = {}
     for stage in stages:
@@ -1268,60 +1437,37 @@ def _swim_paint(data, theme, font, slots):
     head_height = max(40, max(17*(len(lines)+len(sub))+18 for _, _, (lines, sub) in stage_text.values()))
     layouts = {}
     row_heights = defaultdict(lambda: 66)
-    card_inset = 18
     for id, (card, where) in cards.items():
         left, right = xs[slots[id]]
         layout = measure_card(card, theme, right-left-8, lang=data.get("lang"), min_width=146, where=where)
-        row_heights[card["lane"]] = max(row_heights[card["lane"]], layout.height+2*card_inset)
+        row_heights[card["lane"]] = max(row_heights[card["lane"]], layout.height+2*SWIM_CARD_INSET)
         layouts[id] = layout
-    row_gap, head_gap = 38, 40
-    y = top+head_height+head_gap
-    lane_boxes = {}
-    for lane in lanes:
-        height = row_heights[lane["id"]]
-        lane_boxes[lane["id"]] = Rect(margin, y, width-margin, y+height)
-        y += height + row_gap
-    bottom = y - row_gap
+    stage_boxes = [Rect(left, top, right, top+head_height) for left, right, _ in stage_text.values()]
+    lane_boxes, card_boxes, wires, bottom = _swim_place(
+        data, cards, layouts, slots, xs, row_heights, stage_boxes, width, theme)
     canvas = _canvas(data, theme, width, bottom+theme["footer_space"], font)
-    stage_boxes = []
-    for left, right, (lines, sub) in stage_text.values():
-        box = Rect(left, top, right, top+head_height)
-        stage_boxes.append(box)
+    for box, (_, _, (lines, sub)) in zip(stage_boxes, stage_text.values()):
         canvas.rect(box, theme["strip"], radius=8, layer="panels")
         y = box.center[1]-8.5*(len(lines)+len(sub)-1)
-        _paint_lines(canvas, left+12, y, lines, step=17, size=theme["name_size"], weight=600,
+        _paint_lines(canvas, box.left+12, y, lines, step=17, size=theme["name_size"], weight=600,
                      fill=theme["on_background"])
-        _paint_lines(canvas, left+12, y+len(lines)*17, sub, step=17, size=theme["detail_size"],
+        _paint_lines(canvas, box.left+12, y+len(lines)*17, sub, step=17, size=theme["detail_size"],
                      fill=canvas.theme["source"] if theme["name"] == "stage" else theme["sub"])
     for lane in lanes:
         box = lane_boxes[lane["id"]]
         canvas.panel(box)
         name_box = Rect(box.left+8, box.top+8, box.left+head+4, box.bottom-8)
-        canvas.rect(name_box, theme["card"], radius=theme["card_radius"], layer="panels")
-        _identity(canvas, name_box, lane, identity, "lane")
-    boxes, ports = {}, {}
+        identity_height = max(theme["badge_size"], 20+(theme["name_size"]+theme["detail_size"])*.55
+                              if lane.get("sub") else theme["name_size"]*1.1)
+        if name_box.height-identity_height <= 32:
+            canvas.rect(name_box, theme["card"], radius=theme["card_radius"], layer="panels")
+            _identity(canvas, name_box, lane, identity, "lane")
+        else:
+            _identity(canvas, name_box, lane, {"icon": True}, "lane", fill=theme["on_background"])
     for id, (card, _) in cards.items():
-        left, right = xs[slots[id]]
-        lane = lane_boxes[card["lane"]]
-        layout = layouts[id]
-        top_card = lane.top+card_inset
-        bottom_card = lane.bottom-card_inset
-        if card.get("blocks"):
-            bottom_card = min(bottom_card, top_card+layout.height+32)
-        box = Rect(left+4, top_card, right-4, bottom_card)
-        outer, positions = draw_card(canvas, box, card, layout)
-        boxes[id] = outer
-        ports.update({id+"."+name: Port(id, ("right", "left"), y-outer.top) for name, y in positions.items()})
-    if links:
-        lanes_in_order = list(lane_boxes.values())
-        tracks_x = [(previous[1]+current[0])/2 for previous, current in zip(list(xs.values()), list(xs.values())[1:])]
-        tracks_y = [top+head_height+head_gap/2] + [
-            (a.bottom+b.top)/2 for a, b in zip(lanes_in_order, lanes_in_order[1:])]
-        bounds = Rect(margin+head+7, top+head_height+17, width-margin, bottom+22)
-        wires = _route(links, boxes, bounds, (), theme, ports, tracks_x=tracks_x, tracks_y=tracks_y,
-                       panels=stage_boxes+lanes_in_order)
-        for i, link in enumerate(links):
-            canvas.wire("swim-{}".format(i), wires[link["id"]].points, _wire_kind(link))
+        draw_card(canvas, card_boxes[id], card, layouts[id])
+    for i, link in enumerate(links):
+        canvas.wire("swim-{}".format(i), wires[link["id"]].points, _wire_kind(link))
     canvas.footer(bottom+29, legend)
     return canvas
 
@@ -1344,6 +1490,8 @@ def swimlane(data, findings, theme, font):
     for field in ("from", "to"):
         _references(links, endpoints, field, findings, "links")
     spec.check_key_budget(data["steps"] + list(links), findings, "steps and links")
+    if 3*sum(bool(card.get("accent", card.get("key"))) for card in steps.values()) > len(steps):
+        spec.error(findings, "T4", "steps.accent", "accent up to one third of the cards")
     _key_path(data["steps"], links, findings, "steps and links")
     if spec.failed(findings):
         return None

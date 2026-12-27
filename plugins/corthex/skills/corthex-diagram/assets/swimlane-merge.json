@@ -13,10 +13,10 @@
     {"id": "codex", "label": "Codex 리뷰", "sub": "병합 직전 검토", "icon": "bot", "tone": "orange", "role": "ai"}
   ],
   "stages": [
-    {"id": "open", "label": "PR 열기"},
+    {"id": "open", "label": "준비"},
     {"id": "check", "label": "검사와 리뷰"},
-    {"id": "resolve", "label": "지적 사항 처리"},
-    {"id": "final", "label": "병합 직전 리뷰"},
+    {"id": "resolve", "label": "수정"},
+    {"id": "final", "label": "마지막 리뷰"},
     {"id": "merge", "label": "병합"}
   ],
   "steps": [
@@ -28,7 +28,7 @@
       "id": "ci", "lane": "actions", "stage": "check", "label": "전체 검사 실행", "sub": "Linux · Windows · macOS",
       "blocks": [{"type": "rows", "items": [
         {"id": "passed", "label": "통과", "label_tone": "ok", "detail": "all-checks"},
-        {"id": "failed", "label": "실패", "label_tone": "bad"}
+        {"id": "failed", "label": "실패", "label_tone": "bad", "detail": "수정 후 다시 검사"}
       ]}]
     },
     {
@@ -46,7 +46,7 @@
       "blocks": [{"type": "values", "single_line": true, "items": [{"label": "한 번", "value": "@codex review"}]}]
     },
     {
-      "id": "merge", "lane": "author", "stage": "merge", "label": "병합 커밋", "path": "key",
+      "id": "merge", "lane": "author", "stage": "merge", "label": "병합 커밋", "path": "key", "accent": true,
       "blocks": [{"type": "values", "single_line": true, "items": [
         {"label": "방식", "value": "merge commit"}, {"label": "all-checks", "value": "통과"}
       ]}]
