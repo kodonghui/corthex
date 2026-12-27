@@ -1,5 +1,6 @@
 """Shared SVG primitives for figures built from content and measured bounds."""
 import math
+import re
 from xml.sax.saxutils import escape, quoteattr
 
 from .icons import ICONS
@@ -13,6 +14,19 @@ _CARD_TITLE_ICONS = {"architecture": "server", "deployment": "box", "erd": "db",
                      "class": "code", "context": "globe", "data-flow": "branch", "gantt": "calendar",
                      "swimlane": "branch", "wbs": "table", "journey": "flag", "sequence": "send"}
 ROLE_ICONS = {"person": "user", "ai": "bot", "automatic": "gear", "system": "server"}
+FOOTER_MARGIN = 24
+_OUTSIDE_WORD = re.compile(r"\b바깥\b")
+
+
+def display_text(value):
+    """Render the standard Korean term for an outside boundary."""
+    return _OUTSIDE_WORD.sub("외부", value)
+
+
+def footer_bottom(theme):
+    """Distance from the footer's text center to the bottom of the canvas."""
+    inset = theme["board_inset"] if theme["name"] == "board" else 0
+    return inset + FOOTER_MARGIN + .55*max(theme["legend_size"], theme["source_size"])
 
 
 def _n(number):
@@ -85,7 +99,7 @@ def boundary_text(value, gap, outside, language):
     if gap:
         value += " (원문에 없음)" if ko else " (not in the source)"
     if outside:
-        value += " · 바깥" if ko else " · Outside"
+        value += " · 외부" if ko else " · Outside"
     return value
 
 
@@ -201,6 +215,7 @@ class Canvas:
         """Place single-line text by its vertical middle. Return its nominal bounds."""
         if not value:
             return Rect(x, cy, x, cy)
+        value = display_text(value)
         t = self.theme
         size = size if size is not None else t["body_size"]
         if size < 11 or weight not in (400, 500, 600):
@@ -384,15 +399,17 @@ class Canvas:
                                     data_diagram_decoration=None if for_id else "true") + "/>", layer)
 
     def wire(self, id, points, kind="pass", *, start=True, arrow=True, dash=None, layer="wires"):
-        """Draw rounded orthogonal segments, with the arrow tip at the last point."""
+        """Draw a rounded connector, or a decorative sample if its ID is None."""
         t = self.theme
         points = corners(points)
         path = _rounded_path(points, t["wire_radius"])
-        self.has_connectors = True
+        edge = id is not None
+        self.has_connectors |= edge
         stroke, sw, default_dash = t["wire"][kind]
-        self.add("<path" + _attrs(id="wire-"+id, d=path, fill="none", stroke=stroke, stroke_width=sw,
+        self.add("<path" + _attrs(id="wire-"+id if edge else None, d=path, fill="none", stroke=stroke, stroke_width=sw,
                                   stroke_dasharray=(default_dash if dash is None else dash) or None,
-                                  data_diagram_edge="true") + "/>", layer)
+                                  data_diagram_edge="true" if edge else None,
+                                  data_diagram_decoration=None if edge else "true") + "/>", layer)
         if start:
             self.port(points[0], kind, for_id=id, layer=layer)
         if arrow:
@@ -411,29 +428,37 @@ class Canvas:
                 shape += " Z"
             self.add("<path" + _attrs(d=shape, fill=stroke if t["arrow_filled"] else "none", stroke=stroke,
                                       stroke_width=1 if t["arrow_filled"] else sw, stroke_linejoin="round",
-                                      stroke_linecap="round", data_diagram_arrow_for="wire-"+id,
-                                      data_diagram_box=_coords(box)) + "/>", layer)
+                                      stroke_linecap="round", data_diagram_arrow_for="wire-"+id if edge else None,
+                                      data_diagram_box=_coords(box) if edge else None,
+                                      data_diagram_decoration=None if edge else "true") + "/>", layer)
 
-    def footer(self, y, items=()):
-        """Draw wire and hatch swatches followed by the optional source."""
+    def legend_wire(self, x, y, kind, *, dash=None):
+        """Draw a connector or hatch sample and return the legend label's x."""
+        t = self.theme
+        right = x+t["legend_sample"]
+        if kind == "hatch":
+            self.rect(Rect(x, y-6, right, y+6), "url(#hatch)", t["bar_key"][2], radius=3, layer="labels")
+        else:
+            self.wire(None, ((x, y), (right, y)), kind, start=t["name"] == "stage",
+                      arrow=False, dash=dash, layer="labels")
+        return right+8
+
+    def footer(self, y, items=(), *, sample=None):
+        """Keep legend and source 24 px above the backdrop's edge, with y as the minimum center."""
         t = self.theme
         _fit_width(footer_width(self.data, t, items), self.width, "legend and source")
+        offset = footer_bottom(t)
+        self.height = max(self.height, math.ceil(y+offset))
+        bottom = self.height-offset + .55*max(t["legend_size"], t["source_size"])
+        y = bottom-.55*t["legend_size"]
+        draw_sample = sample or Canvas.legend_wire
         x = t["margin"]
         for kind, label in items:
-            if kind == "hatch":
-                self.rect(Rect(x, y-6, x+t["legend_sample"], y+6), "url(#hatch)", t["bar_key"][2],
-                          radius=3, layer="labels")
-            else:
-                stroke, sw, dash = t["wire"][kind]
-                self.add("<line" + _attrs(x1=_n(x), y1=_n(y), x2=_n(x+t["legend_sample"]), y2=_n(y), stroke=stroke,
-                                          stroke_width=max(sw, 2), stroke_dasharray=dash or None,
-                                          data_diagram_decoration="true") + "/>", "labels")
-                if t["name"] == "stage":
-                    self.dot(x, y, 3.2, fill=t["white"], layer="labels")
-            x += t["legend_sample"] + 8
+            x = draw_sample(self, x, y, kind)
             x = self.text(x, y, label, size=t["legend_size"], weight=500, fill=t["on_background"],
                           layer="labels").right + t["legend_spacing"]
-        self.text(self.width-t["margin"], y, _source(self.data), size=t["source_size"], fill=t["source"],
+        self.text(self.width-t["margin"], bottom-.55*t["source_size"], _source(self.data),
+                  size=t["source_size"], fill=t["source"],
                   anchor="end", layer="labels", where="source")
 
     def _header(self):
@@ -513,6 +538,7 @@ class Canvas:
                 _attrs(width=self.width, height=self.height, viewBox="0 0 {} {}".format(self.width, self.height),
                        role="img", aria_labelledby="title desc",
                        data_diagram_static=None if self.has_connectors else "true") + '><title id="title">' +
-                escape(self.data["title"]) + '</title><desc id="desc">' + escape(self.data["caption"]) +
+                escape(display_text(self.data["title"])) + '</title><desc id="desc">' +
+                escape(display_text(self.data["caption"])) +
                 '</desc>' + self._defs() + self._background() +
                 "".join(el for layer in self.layers.values() for el in layer) + "</svg>\n")

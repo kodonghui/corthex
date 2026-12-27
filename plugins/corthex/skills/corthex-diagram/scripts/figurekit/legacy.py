@@ -4,6 +4,7 @@ import math
 import re
 from xml.sax.saxutils import escape
 
+from .draw import FOOTER_MARGIN, display_text
 from .spec import (LayoutError, array, boolean, choice, error, identifier, integer,
                    record, string, unique, valid_date)
 
@@ -199,7 +200,7 @@ def semantics(data, findings):
         error(findings, "T4", "nodes", "mark at most three key nodes")
     for i, node in enumerate(nodes):
         evidence(node, "nodes[{}]".format(i), findings)
-        if node.get("outside") and not any(word in node["label"].lower() for word in ("outside", "바깥")):
+        if node.get("outside") and not any(word in display_text(node["label"]).lower() for word in ("outside", "외부")):
             error(findings, "T1", "nodes[{}].label".format(i), "name the outside boundary in the label")
     if form == "route":
         lines = data["lines"]
@@ -328,6 +329,7 @@ class Figure:
              weight=400, limit=None, backing=False, fill=INK):
         if not value:
             return
+        value = display_text(value)
         width = text_width(value, size)
         if mono:
             width = max(width, len(value) * size * 0.6)
@@ -514,13 +516,17 @@ class Figure:
         self.text(x, y, value, 12, where, "middle", weight=700, backing=True)
 
     def legend(self, y):
+        self.height = y
+        self.add_example_notes()
+        y = self.height + (8 if self.example_notes else 0)
         entries = []
         words = {"term": "Start or end", "doc": "Document", "store": "Store", "proc": "Process",
                  "decide": "Decision", "llm": "LLM", "grade": "Grading"}
         entries.extend(("kind", k, words[k]) for k in KINDS if k in self.used_kinds)
         entries.extend(("mark", k, label) for k, label in (
             ("key", "Key step"), ("gap", "Missing evidence"),
-            ("outside", "Outside service")) if k in self.used_marks)
+            ("outside", "외부 서비스" if self.data.get("lang") == "ko" else "Outside service"))
+            if k in self.used_marks)
         entries.extend(("line", (k, missing), label + (" (unverified)" if missing else "")) for k, label in (
             ("main", "Main / pass"), ("branch", "Branch"), ("fallback", "Fallback"),
             ("aux", "Auxiliary"), ("write", "Write"), ("read", "Read"))
@@ -541,7 +547,8 @@ class Figure:
                 self.shape(x, cy-10, 32, 20, key if kind == "kind" else "proc",
                            kind == "mark" and key == "key", kind == "mark" and key == "gap")
             self.text(x+43, cy+4, label, 12, "legend {}".format(i), limit=139)
-        self.height = y+24+math.ceil(len(entries)/columns)*32+16
+        rows = math.ceil(len(entries)/columns)
+        self.height = y + (24+(rows-1)*32+12 if rows else 3) + FOOTER_MARGIN
 
     def svg(self):
         defs = "".join('<marker id="arrow-{}" viewBox="0 0 10 10" refX="5" refY="5" '
@@ -552,8 +559,8 @@ class Figure:
                 'role="img" aria-labelledby="title desc"><title id="title">{title}</title>'
                 '<desc id="desc">{caption}</desc><defs>{defs}</defs>'
                 '<rect width="{w}" height="{h}" fill="{background}" data-diagram-decoration="true"/>{body}</svg>\n').format(
-                    w=self.width, h=self.height, title=escape(self.data["title"]),
-                    caption=escape(" ".join([self.data["caption"], *(note for _, note in self.example_notes)])),
+                    w=self.width, h=self.height, title=escape(display_text(self.data["title"])),
+                    caption=escape(display_text(" ".join([self.data["caption"], *(note for _, note in self.example_notes)]))),
                     defs=defs,
                     background=self.background,
                     body="".join(self.behind+self.lines+self.boxes+self.labels))
@@ -803,7 +810,6 @@ def route(data):
     for points, line, where in paths:
         fig.annotation(points, line.get("label", ""), where+".label")
     fig.legend(148+len(branches)*214+110)
-    fig.add_example_notes()
     return fig
 
 
@@ -884,7 +890,6 @@ def layers(data):
             fig.text(28, y, "{}  {}".format(link["n"], link["note"]), 12, "notes[{}]".format(i), limit=width-56)
             y += 23
     fig.legend(y+22)
-    fig.add_example_notes()
     return fig
 
 
@@ -949,7 +954,6 @@ def matrix(data):
             y += h+12
         y += 10
     fig.legend(y+20)
-    fig.add_example_notes()
     return fig
 
 
