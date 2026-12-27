@@ -9,6 +9,10 @@ from .theme import FONT_FAMILY, LINE_LABELS, ROLES
 from .widths import FALLBACK_SCALE, text_advance, text_width
 
 
+_CARD_TITLE_ICONS = {"architecture": "server", "deployment": "box", "erd": "db",
+                     "class": "code", "context": "globe", "data-flow": "branch"}
+
+
 def _n(number):
     return format(number, ".4f").rstrip("0").rstrip(".") or "0"
 
@@ -90,12 +94,12 @@ def _source(data):
 
 def header_width(data, theme):
     """Minimum canvas width for the header typography in its chosen theme."""
-    summary = text_width(data["summary"], theme["summary_size"])
+    summary = text_width(data["summary"].rstrip().rstrip("."), theme["summary_size"])
     title = text_width(data["title"], theme["title_size"], theme["title_weight"])
     if theme["name"] == "board":
         badge = pill_width(theme, data["badge"], theme["badge_text_size"], 600, 14,
                            reserve=True) if data.get("badge") else 0
-        icon = 34 if data.get("icon") else 0
+        icon = 34 if data.get("icon") or data.get("form") in _CARD_TITLE_ICONS else 0
         tag = pill_width(theme, data["tag"], theme["tag_size"], reserve=True) + 14 if data.get("tag") else 0
         content = title + icon + tag + summary + 24 + (badge + 16 if badge else 0)
     else:
@@ -252,6 +256,13 @@ class Canvas:
         en, ko, tone = ROLES[role]
         return self.pill(x, cy, ko if self.data.get("lang") == "ko" else en, tone,
                          size=11, height=19, weight=600, anchor=anchor, layer=layer)
+
+    def number(self, x, y, number, *, layer="cards"):
+        """Draw a square sequence badge at its upper left."""
+        t = self.theme
+        fill, ink, _ = t["pill"]["tag"] if t["name"] == "stage" else t["pill"]["status"]
+        self.rect(Rect(x, y, x+24, y+24), fill, radius=6, layer=layer)
+        self.text(x+12, y+12, str(number), size=13, weight=600, fill=ink, anchor="middle", layer=layer)
 
     def panel(self, rect, *, layer="panels"):
         """Draw a background scope that connectors can enter or leave."""
@@ -416,6 +427,9 @@ class Canvas:
 
     def _header(self):
         t, d = self.theme, self.data
+        d = dict(d, summary=d["summary"].rstrip().rstrip("."))
+        if not d.get("icon") and d.get("form") in _CARD_TITLE_ICONS:
+            d["icon"] = _CARD_TITLE_ICONS[d["form"]]
         w, m = self.width, t["margin"]
         _fit_width(header_width(d, t), w, "title, summary, tag and badge")
         tag, status, icon = (d.get(key) for key in ("tag", "badge", "icon"))

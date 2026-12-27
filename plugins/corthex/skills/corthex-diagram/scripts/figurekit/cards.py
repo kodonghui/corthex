@@ -274,10 +274,12 @@ def erd(data, findings, theme, font):
 
 def architecture(data, findings, theme, font):
     validate_graph(data, findings, kinds=("write", "read", "pass", "block", "back"),
-                   card_required={"icon": choice(*ICONS), "role": choice(*ROLES)})
+                   card_required={"role": choice(*ROLES)})
     if failed(findings):
         return None
-    return render_graph(data, theme, font, column_gap=63, row_gap=24, align_parts=True)
+    columns = {i for card in data["cards"] for i in range(card["col"], card["col"]+card.get("span", (1, 1))[0])}
+    gap = (96, 74, 86, 126) if len(columns) == 5 else 63
+    return render_graph(data, theme, font, column_gap=gap, row_gap=24, align_parts=True)
 
 
 FORMS = {"erd": erd, "architecture": architecture, "deployment": deployment, "class": class_diagram}
