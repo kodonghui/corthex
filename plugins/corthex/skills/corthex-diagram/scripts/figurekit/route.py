@@ -645,6 +645,21 @@ def _find(link, options, aligned, boxes, obstacles, wires, bounds, preferred, bo
                 not any(stub.touches(r.expand(clearance)) for key, r in boxes.items() if key != card) and
                 not any(stub.touches(r) for r in blockers))
 
+    # Facing ports can share a short straight run without room for two turn stubs.
+    for a, b in aligned[link.id]:
+        if _direction(a.escape, b.escape) in (None, a.direction):
+            continue
+        points = (a.point, b.point)
+        segment = _segment_box(*points)
+        if (_attached(a, b, points) and _distance(*points) >= head+port+4
+                and _border_clear(*points, borders)
+                and not any(segment.touches(r) for r in blockers)
+                and not any(segment.touches(r.expand(clearance)) for key, r in boxes.items()
+                            if key not in (link.start.card, link.end.card))):
+            found = _fit(a, b, points, link, solid, wires, bounds, radius, head, port)
+            if found:
+                return found
+
     pairs = [(a, b) for a, b in aligned[link.id]
              if clear_stub(a, link.start.card) and clear_stub(b, link.end.card)]
     starts = [a for a in options[link.id, True] if clear_stub(a, link.start.card)]
@@ -686,7 +701,7 @@ def _find(link, options, aligned, boxes, obstacles, wires, bounds, preferred, bo
 
 def route(boxes, links, *, bounds, obstacles=(), tracks_x=(), tracks_y=(),
           clearance=7, radius=9, head=9, port=4, note_offset=15, note_rise=11, deadline=None,
-          panels=(), card_clearance=0, label_clearance=0):
+          panels=(), panel_clearance=14, card_clearance=0, label_clearance=0):
     """Return all routes or raise RouteError; reserve tracks and label bounds.
 
     Boxes and bounds are in Canvas coordinates. Container outlines are
@@ -708,7 +723,7 @@ def route(boxes, links, *, bounds, obstacles=(), tracks_x=(), tracks_y=(),
     options, aligned = _port_options(boxes, links, lead,
                                      bounds, note_offset, note_rise)
     panels = tuple(panels)
-    borders = [(box, 14) for box in panels]
+    borders = [(box, panel_clearance) for box in panels]
     if card_clearance:
         borders.extend((box, card_clearance) for box in boxes.values())
 

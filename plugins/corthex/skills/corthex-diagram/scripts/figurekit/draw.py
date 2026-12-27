@@ -11,7 +11,9 @@ from .widths import FALLBACK_SCALE, text_advance, text_width
 
 
 _CARD_TITLE_ICONS = {"architecture": "server", "deployment": "box", "erd": "db",
-                     "class": "code", "context": "globe", "data-flow": "branch"}
+                     "class": "code", "context": "globe", "data-flow": "branch", "gantt": "calendar",
+                     "swimlane": "branch", "wbs": "table", "journey": "flag", "sequence": "send"}
+ROLE_ICONS = {"person": "user", "ai": "bot", "automatic": "gear", "system": "server"}
 FOOTER_MARGIN = 24
 _OUTSIDE_WORD = re.compile(r"\b바깥\b")
 
@@ -52,6 +54,10 @@ def pill_width(theme, value, size=12, weight=500, pad=None, *, reserve=False):
     return math.ceil(measure(value, size, weight) + pad*2 - 1e-6)
 
 
+def number_width(number):
+    return max(24, math.ceil(text_width(str(number), 13, 600) + 10))
+
+
 def label_space(theme, value):
     """Measure the clearance needed by a wire label in this theme."""
     size = theme["line_label_size"]
@@ -90,10 +96,12 @@ def row_width(theme, label, *, keys=(), detail=None, values=(), hot=False):
 
 def boundary_text(value, gap, outside, language):
     ko = language == "ko"
+    external = "외부" if ko else "Outside"
+    needs_external = outside and display_text(value).strip() != external
     if gap:
         value += " (원문에 없음)" if ko else " (not in the source)"
-    if outside:
-        value += " · 외부" if ko else " · Outside"
+    if needs_external:
+        value = value+" · "+external if value else external
     return value
 
 
@@ -272,12 +280,14 @@ class Canvas:
         return self.pill(x, cy, ko if self.data.get("lang") == "ko" else en, tone,
                          size=11, height=19, weight=600, anchor=anchor, layer=layer)
 
-    def number(self, x, y, number, *, layer="cards"):
+    def number(self, x, y, number, *, tone=None, layer="cards"):
         """Draw a square sequence badge at its upper left."""
         t = self.theme
-        fill, ink, _ = t["pill"]["tag"] if t["name"] == "stage" else t["pill"]["status"]
-        self.rect(Rect(x, y, x+24, y+24), fill, radius=6, layer=layer)
-        self.text(x+12, y+12, str(number), size=13, weight=600, fill=ink, anchor="middle", layer=layer)
+        side = number_width(number)
+        fill, ink, stroke = t["pill"][tone or ("tag" if t["name"] == "stage" else "status")]
+        self.rect(Rect(x, y, x+side, y+side), fill, stroke, radius=6, layer=layer)
+        self.text(x+side/2, y+side/2, str(number), size=13, weight=600, fill=ink, anchor="middle", layer=layer)
+        return side
 
     def panel(self, rect, *, layer="panels"):
         """Draw a background scope that connectors can enter or leave."""
@@ -425,10 +435,14 @@ class Canvas:
                                       data_diagram_decoration=None if edge else "true") + "/>", layer)
 
     def legend_wire(self, x, y, kind, *, dash=None):
-        """Draw a connector sample and return the legend label's x."""
+        """Draw a connector or hatch sample and return the legend label's x."""
         t = self.theme
         right = x+t["legend_sample"]
-        self.wire(None, ((x, y), (right, y)), kind, start=t["name"] == "stage", arrow=False, dash=dash, layer="labels")
+        if kind == "hatch":
+            self.rect(Rect(x, y-6, right, y+6), "url(#hatch)", t["bar_key"][2], radius=3, layer="labels")
+        else:
+            self.wire(None, ((x, y), (right, y)), kind, start=t["name"] == "stage",
+                      arrow=False, dash=dash, layer="labels")
         return right+8
 
     def footer(self, y, items=(), *, sample=None):

@@ -3,7 +3,7 @@ from dataclasses import dataclass, field
 import math
 from typing import Callable, Dict, Tuple
 
-from .draw import ROW_GAP, ROW_PAD, boundary_text, pill_width, row_label_inset
+from .draw import ROLE_ICONS, ROW_GAP, ROW_PAD, boundary_text, number_width, pill_width, row_label_inset
 from .icons import ICONS
 from .route import Rect
 from .spec import (OBJECTS, LayoutError, WidthError, array, boolean, choice, error, identifier, integer,
@@ -26,7 +26,7 @@ _ITEMS = {
               {**_VISUAL, "description": string, "sub": string, "chips": OBJECTS}),
     "tiles": ({"icon": _ICON, "label": string}, {"tone": _TONE}),
     "rows": ({"label": string}, {"id": identifier, "keys": _KEYS, "detail": string,
-                                "values": OBJECTS, "key": boolean}),
+                                "values": OBJECTS, "key": boolean, "label_tone": _PILL}),
 }
 _BLOCKS = {
     **{kind: ({"items": OBJECTS}, {}) for kind in _ITEMS},
@@ -42,7 +42,6 @@ _BLOCKS = {
 _CARD_REQUIRED = {"id": identifier, "label": string}
 _CARD_OPTIONAL = {**_VISUAL, "sub": string, "role": choice(*ROLES), "key": boolean,
                   "gap": boolean, "outside": boolean, "blocks": lambda value: isinstance(value, list)}
-_ROLE_ICONS = {"person": "user", "ai": "bot", "automatic": "gear", "system": "server"}
 
 
 def validate_blocks(blocks, findings, where="blocks"):
@@ -73,6 +72,8 @@ def validate_blocks(blocks, findings, where="blocks"):
                     unique(item["keys"], findings, pos+".keys")
                 if "detail" in item and "values" in item:
                     error(findings, "T1", pos, "give the row detail text or value pills")
+                if "label_tone" in item and ("keys" in item or "values" in item):
+                    error(findings, "T1", pos, "a status row uses a leading pill and optional detail")
             chip_field = {"parts": "chips", "rows": "values"}.get(kind)
             if chip_field and OBJECTS(item.get(chip_field)):
                 for k, chip in enumerate(item[chip_field]):
@@ -450,6 +451,8 @@ def _heading(block, t, where):
 
 
 def _table_row(item, t, where, *, plain=False, compact=False):
+    if "label_tone" in item:
+        return _status_row(item, t, where, compact)
     keys, hot = item.get("keys", ()), item.get("key", False)
     label = _Text(item["label"], t["body_size"], 600 if keys or hot else 400, 2, where+".label")
     detail = _Text(item["detail"], t["detail_size"], 400, 2, where+".detail") if "detail" in item else None
@@ -487,6 +490,27 @@ def _table_row(item, t, where, *, plain=False, compact=False):
         return _Placed(height, paint, {item["id"]: (height/2, height/2)} if "id" in item else {})
 
     return _Piece(minimum, arrange)
+
+
+def _status_row(item, t, where, compact):
+    name, size = item["label"], t["detail_size"]
+    badge = pill_width(t, name, size, 600, reserve=True)
+    detail = _Text(item["detail"], size, 400, 2, where+".detail") if "detail" in item else None
+    gap = ROW_GAP if detail else 0
+
+    def arrange(width):
+        lines = detail.lines(width-badge-gap) if detail else ()
+        height = max(26 if compact else t["row_height"], detail.line_height(lines)+12 if detail else 0)
+
+        def paint(canvas, x, y):
+            cy = y+height/2
+            canvas.pill(x, cy, name, item["label_tone"], size=size, height=21, weight=600)
+            if detail:
+                detail.write(canvas, x+badge+gap, cy, width-badge-gap, lines, fill=t["sub"])
+
+        return _Placed(height, paint, {item["id"]: (height/2, height/2)} if "id" in item else {})
+
+    return _Piece(badge+gap+(detail.minimum if detail else 0), arrange)
 
 
 def _rows(block, t, where, compact=False):
@@ -580,18 +604,19 @@ def _card_header(card, t, lang, where):
         badges.append((ko if lang == "ko" else en, tone))
     badge_width = sum(pill_width(t, label, 11, 600, reserve=True)+8 for label, _ in badges)
     number = card.get("number")
-    number_space = 32 if number is not None else 0
+    side = number_width(number) if number is not None else 0
+    number_space = side+8 if side else 0
 
     def arrange(width):
         name_slot = width-badge_width-number_space
         names = name.lines(name_slot)
-        title_height = max(name.line_height(names), 24)
+        title_height = max(name.line_height(names), side, 24)
         subtitle = description.label(fill=t["sub"]).arrange(width-number_space) if description else None
         height = title_height+(2+subtitle.height if subtitle else 0)
 
         def paint(canvas, x, y):
             if number_space:
-                canvas.number(x, y+title_height/2-12, number)
+                canvas.number(x, y+(title_height-side)/2, number, tone="key" if card.get("key") else None)
             name.write(canvas, x+number_space, y+title_height/2, name_slot, names)
             if subtitle:
                 subtitle.paint(canvas, x+number_space, y+title_height+2)
@@ -604,7 +629,7 @@ def _card_header(card, t, lang, where):
 
     name_width = name.full if badges else name.minimum
     header = _Piece(number_space+max(name_width+badge_width, description.minimum if description else 0), arrange)
-    icon = card.get("icon") or (_ROLE_ICONS.get(role) if number is None else None)
+    icon = card.get("icon") or (ROLE_ICONS.get(role) if number is None else None)
     return _icon_text(header, icon, t, size=t["badge_size"], gap=10,
                       tone=card.get("tone", "gray"), top_aligned=True)
 
