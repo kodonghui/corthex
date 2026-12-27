@@ -9,6 +9,10 @@ from .theme import FONT_FAMILY, LINE_LABELS, ROLES
 from .widths import FALLBACK_SCALE, text_advance, text_width
 
 
+_CARD_TITLE_ICONS = {"architecture": "server", "deployment": "box", "erd": "db",
+                     "class": "code", "context": "globe", "data-flow": "branch"}
+
+
 def _n(number):
     return format(number, ".4f").rstrip("0").rstrip(".") or "0"
 
@@ -35,7 +39,6 @@ def pill_width(theme, value, size=12, weight=500, pad=None, *, reserve=False):
 
 
 def number_badge_width(theme, value):
-    """Sequence badges have a square one-digit footprint."""
     return max(24, pill_width(theme, str(value), 13, 600, 8, reserve=True))
 
 
@@ -95,12 +98,12 @@ def _source(data):
 
 def header_width(data, theme):
     """Minimum canvas width for the header typography in its chosen theme."""
-    summary = text_width(data["summary"], theme["summary_size"])
+    summary = text_width(data["summary"].rstrip().rstrip("."), theme["summary_size"])
     title = text_width(data["title"], theme["title_size"], theme["title_weight"])
     if theme["name"] == "board":
         badge = pill_width(theme, data["badge"], theme["badge_text_size"], 600, 14,
                            reserve=True) if data.get("badge") else 0
-        icon = 34 if data.get("icon") else 0
+        icon = 34 if data.get("icon") or data.get("form") in _CARD_TITLE_ICONS else 0
         tag = pill_width(theme, data["tag"], theme["tag_size"], reserve=True) + 14 if data.get("tag") else 0
         content = title + icon + tag + summary + 24 + (badge + 16 if badge else 0)
     else:
@@ -258,15 +261,15 @@ class Canvas:
         return self.pill(x, cy, ko if self.data.get("lang") == "ko" else en, tone,
                          size=11, height=19, weight=600, anchor=anchor, layer=layer)
 
-    def number_badge(self, x, cy, value, *, key=False, layer="cards"):
+    def number(self, x, y, number, *, key=False, layer="cards"):
+        """Draw a sequence badge at its upper left, widening for longer numbers."""
         t = self.theme
-        tone = "key" if key else "status" if t["name"] == "board" else "tag"
+        tone = "key" if key else "tag" if t["name"] == "stage" else "status"
         fill, ink, stroke = t["pill"][tone]
-        width = number_badge_width(t, value)
-        self.rect(Rect(x, cy-12, x+width, cy+12), fill, stroke, radius=6, layer=layer,
+        width = number_badge_width(t, number)
+        self.rect(Rect(x, y, x+width, y+24), fill, stroke, radius=6, layer=layer,
                   data_diagram_number="true")
-        self.text(x+width/2, cy, str(value), size=13, weight=600, fill=ink,
-                  anchor="middle", layer=layer)
+        self.text(x+width/2, y+12, str(number), size=13, weight=600, fill=ink, anchor="middle", layer=layer)
         return width
 
     def panel(self, rect, *, layer="panels"):
@@ -293,7 +296,7 @@ class Canvas:
         t = self.theme
         x, y = rect.left + t["card_padding"], rect.top
         if number is not None:
-            x += self.number_badge(x, y+27, number, key=key, layer=layer) + 8
+            x += self.number(x, y+15, number, key=key, layer=layer)+8
         if icon:
             self.badge(icon, x, y+11, tone, layer=layer)
             x += t["badge_size"] + 10
@@ -436,6 +439,9 @@ class Canvas:
 
     def _header(self):
         t, d = self.theme, self.data
+        d = dict(d, summary=d["summary"].rstrip().rstrip("."))
+        if not d.get("icon") and d.get("form") in _CARD_TITLE_ICONS:
+            d["icon"] = _CARD_TITLE_ICONS[d["form"]]
         w, m = self.width, t["margin"]
         _fit_width(header_width(d, t), w, "title, summary, tag and badge")
         tag, status, icon = (d.get(key) for key in ("tag", "badge", "icon"))

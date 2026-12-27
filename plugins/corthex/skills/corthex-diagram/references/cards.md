@@ -23,7 +23,7 @@ The card's ordered `blocks` contain entries with a `type`.
 
 A link has an `id`, `from`, `to` and a form-specific `kind`. Refer to `card` to use a free side or `card.part` for the center of a named part or row. Supply optional `from_side` and `to_side` to constrain the sides. Named content ports use `left` or `right`. An optional short `label` belongs to the link. A `legend` can name and order used styles using `kind` and `label`.
 
-A card's optional `scope` names a panel. Each panel has an `id` and `label`, and optional `parent`, `icon` and `chips`. Keep scoped cards in adjacent grid cells. Panels fit their members and can nest three levels deep. The layout supports up to 15 cards and 20 connectors.
+A card's optional `align` names another card's content port, such as `backup.copy`, to set its vertical center. A card's optional `scope` names a panel. Each panel has an `id` and `label`, and optional `parent`, `icon` and `chips`. Keep scoped cards in adjacent grid cells. Panels fit their members and can nest three levels deep. The layout supports up to 15 cards and 20 connectors.
 
 ## System architecture
 
@@ -33,15 +33,15 @@ Set `form` to `architecture`. Include an icon and a role for each card. Use `pas
 
 ## Deployment
 
-Set `form` to `deployment`. Nest the device, runtime and service scopes with panel `parent` IDs. Each service card requires `image`, `user`, `memory` and `cpu` strings. An optional `health` describes the service check. Use uppercase variable names in `environment`, `ports` and `volumes`. Ports sit on the entrance edge and volume bindings sit on the other edge. Keep configuration and credential values in the environment or secret store.
+Set `form` to `deployment`. Use panels for the device and Docker boundary. A card's `kind` is `external`, `service` or `folder`. A service requires `image`, `user`, `memory` and `cpu` strings. Its optional `health` describes the service check. Use uppercase variable names in `environment`. Put the port name on the incoming network link. Keep configuration and credential values in the environment or secret store.
 
-`depends_on` contains objects with a service `id` and an optional `condition` label. Each entry produces a dotted startup-order arrow from the prerequisite service to its dependent. The startup dependencies must be acyclic. Regular links use `pass`, `read` or `write`.
+Each `mounts` entry has an `id`, a container path in `label`, the ID of a `folder` card, and optional `read_only`. The volume row connects to that folder and uses the corresponding read or write style. `depends_on` contains objects with a service `id` and an optional `condition` label. The generator numbers services in startup order and draws a dotted arrow from each prerequisite to its dependent. Startup dependencies must be acyclic. Add network requests as `pass` links.
 
 [Deployment example](../assets/deployment-nexus.json)
 
 ## Classes
 
-Set `form` to `class`. Use `sub` for the defining file and `kind` for `class`, `interface` or `data`. Each `attributes` and `methods` entry has a `label`, `visibility` of `public` or `private`, and a display `type`. Set `more` to count omitted members. List inherited members with their origin when it helps readers.
+Set `form` to `class`. Use `sub` for the defining file and `kind` for `class`, `interface` or `data`. Each `attributes` and `methods` entry has a `label`, `visibility` of `public` or `private`, and a display `type`. The diagram prefixes names with `+` or `−` and puts types on the right. Set `more` to count omitted members. List inherited members with their origin when it helps readers.
 
 Use these relationship kinds.
 
@@ -53,3 +53,11 @@ Use these relationship kinds.
 | `depend` | Put the dependency's user in `from`. A dotted line has an open arrow at the dependency. |
 
 [Class example](../assets/class-memory.json)
+
+## System context
+
+Set `form` to `context` and use the existing `system`, `actors` and `flows` fields described in [forms.md](forms.md#4-system-context-form). The same actor side, row, primary exchange and evidence rules apply. Each linked exchange has a row on its actor. The central system has numbered capabilities. An actor may supply an optional `icon` and explicit `outside` flag. The generator uses a role icon when none is supplied and defaults system and AI actors on the sides to outside services.
+
+Use either theme with `--steps` or `--step N`. The figure keeps the same outline, rows and connector geometry through the narration. Each frame highlights one exchange, its actor and its named capability. The notes and example alternatives remain available as accessible descriptions. The last frame is the complete map.
+
+[Context example](../assets/context-umbrella.json)

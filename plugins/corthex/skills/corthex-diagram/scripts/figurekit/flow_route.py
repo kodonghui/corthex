@@ -194,7 +194,7 @@ def _render(data, theme, font, cards, positions, edges, legend, gap, deadline, *
 
     def paint(canvas, card, box):
         item = cards[card]
-        draw_card(canvas, box, item, layouts[card], center_content=not item["blocks"])
+        draw_card(canvas, box, item, layouts[card])
         if item.get("verified") == "document":
             canvas.rect(box, stroke=theme["sub"], radius=theme["card_radius"], dash=theme["gap_dash"])
 

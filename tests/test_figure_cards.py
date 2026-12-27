@@ -20,7 +20,8 @@ class CardFormTest(unittest.TestCase):
             with self.subTest(asset=name, theme=mode), tempfile.TemporaryDirectory() as temp:
                 spec = SKILL / "assets" / (name+".json")
                 file = Path(temp).resolve() / "figure.svg"
-                self.assertEqual(run("--theme", mode, "--check", "--", spec).returncode, 0)
+                check = run("--theme", mode, "--check", "--", spec)
+                self.assertEqual(check.returncode, 0, check.stdout)
                 result = run("--theme", mode, "-o", file, "--", spec)
                 self.assertEqual(result.returncode, 0, result.stdout)
                 source = file.read_text(encoding="utf-8")
@@ -71,31 +72,31 @@ class CardFormTest(unittest.TestCase):
         self.assert_rejected(data, "T2", "panels")
 
     def test_deployment_example_and_binding_names(self):
-        self.assert_renders("deployment-nexus", 1, ("서울 서버", "Docker", "Compose 서비스",
-                                                      "NEXUS_BIND_PORT", "NEXUS_DATA_PATH", "건강 검사 통과"))
+        self.assert_renders("deployment-nexus", 6, ("서울 서버", "Docker", "compose.yaml",
+                                                      "NEXUS_PORT", "NEXUS_DATA_PATH", "건강 검사 통과"))
         data = example("deployment-nexus")
-        data["cards"][0]["depends_on"][0]["id"] = "missing"
+        data["cards"][1]["depends_on"][0]["id"] = "missing"
         self.assert_rejected(data, "T2", ".depends_on[0].id")
         data = example("deployment-nexus")
-        data["cards"][1]["ports"] = ["NEXUS_PORT=1234"]
-        self.assert_rejected(data, "T1", "cards[1].ports")
+        data["cards"][2]["environment"] = ["NEXUS_PORT=1234"]
+        self.assert_rejected(data, "T1", "cards[2].environment")
         data = example("deployment-nexus")
-        data["cards"][1]["depends_on"] = [{"id": "tunnel"}]
+        data["cards"][2]["depends_on"] = [{"id": "tunnel"}]
         self.assert_rejected(data, "T2", "cards.depends_on")
 
     def test_deployment_from_short_and_expanded_service_content(self):
         data = example("deployment-nexus")
         for names in (["APP_MODE"], ["APP_MODE", "APP_ZONE", "APP_PATH", "APP_REGION", "APP_OWNER", "APP_NAME",
                                      "APP_CACHE", "APP_RETRY"]):
-            data["cards"][1].update(environment=names, label="애플리케이션 실행 컨테이너")
+            data["cards"][2].update(environment=names, label="애플리케이션 서버")
             for mode in ("board", "stage"):
                 findings, canvas = figure.evaluate(data, mode)
                 self.assertEqual(findings, [])
                 self.assertEqual(diagram_check.svg_check(canvas.svg())[0], [])
 
     def test_class_example_and_relationship_end_types(self):
-        self.assert_renders("class-memory", 9, ("C2Store", "HookDiagnostics", "클래스", "속성", "메서드", "공개",
-                                                "비공개", "포함", "의존"))
+        self.assert_renders("class-memory", 7, ("C2Store", "CommandStore", "_DiagnosticStore", "클래스", "속성",
+                                                "메서드", "+ 공개  ·  − 비공개", "포함", "의존"))
         data = example("class-memory")
         data["links"][0]["to"] = "absent"
         self.assert_rejected(data, "T2", "links[0].to")
@@ -121,3 +122,19 @@ class CardFormTest(unittest.TestCase):
             self.assertEqual(wire.get("stroke-dasharray"), "5 4")
             self.assertTrue(tip.get("d").endswith(" Z"))
             self.assertIn("인터페이스", texts(canvas.svg()))
+
+    def test_context_reuses_the_same_layout_with_changed_actors(self):
+        data = example("context-umbrella")
+        data["actors"] = data["actors"][:2] + data["actors"][3:4]
+        ids = {actor["id"] for actor in data["actors"]}
+        data["flows"] = [item for item in data["flows"] if item["actor"] in ids]
+        data["actors"][0]["label"] = "우산을 대여하고 반납하는 이용자"
+        data["actors"][1]["label"] = "Weather service"
+        data["actors"][1]["outside"] = True
+        for mode in ("board", "stage"):
+            findings, recap = figure.evaluate(data, mode)
+            self.assertEqual(findings, [])
+            first = recap.frame(data["flows"][0]).svg()
+            self.assertEqual(diagram_check.svg_check(first)[0], [])
+            self.assertIn("Weather service", texts(first))
+            self.assertEqual(recap.width, int(ET.fromstring(first).get("width")))

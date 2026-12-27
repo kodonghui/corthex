@@ -125,7 +125,7 @@ def project_stages(data, findings, theme, font):
     links = align_level_links(grid, links, positions, keys, theme)
 
     def paint(canvas, id, box):
-        draw_card(canvas, box, cards[id], layouts[id], center_content=not cards[id]["blocks"])
+        draw_card(canvas, box, cards[id], layouts[id])
 
     def paint_panels(canvas):
         for where, (title, label, badge, tone) in enumerate(titles):

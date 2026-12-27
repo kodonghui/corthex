@@ -93,13 +93,13 @@ def _measure(data, theme, node, i, number, primary):
         if "detail" in row:
             width += text_width(row["detail"], 12)
         branch_sizes.append(width)
-    min_body = measure_blocks(blocks, theme, where=where + ".blocks", single_line=True).min_width
+    min_body = measure_blocks(blocks, theme, where=where + ".blocks").min_width
     body = max(min_body, max(branch_sizes, default=0)) + 2*pad
     sequence = node.get("number", number)
     number_width = number_badge_width(theme, sequence)+8
     width = card_width(data, theme, node, where, icon=icon, right=number_width,
                        body=body, minimum=244)
-    block_layout = measure_blocks(blocks, theme, width-2*pad, where=where + ".blocks", single_line=True)
+    block_layout = measure_blocks(blocks, theme, width-2*pad, where=where + ".blocks")
     branch_top = theme["card_header"] + (pad+block_layout.height if blocks else 0)
     branch_ink = 24 + BRANCH_HEIGHT*(len(branches)-1) if branches else 0
     height = branch_top + (pad+branch_ink if branches else 0) + (pad if branches or blocks else 0)
@@ -148,7 +148,7 @@ def _paint(canvas, step, box, key, primary):
         canvas.hairline(box.left, box.top+t["card_header"], box.right)
     if step.body:
         y = box.top + t["card_header"] + pad
-        blocks = measure_blocks(step.body, t, right-left, where=step.where + ".blocks", single_line=True)
+        blocks = measure_blocks(step.body, t, right-left, where=step.where + ".blocks")
         draw_blocks(canvas, Rect(left, y, right, y+blocks.height), blocks)
     for row, offset in step.branches:
         cy = box.top+offset

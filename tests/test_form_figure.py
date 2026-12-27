@@ -468,9 +468,9 @@ class ContextTest(unittest.TestCase):
         flow.update(example=True, alternative="현장에서 직접 신청할 수 있습니다.")
         findings, recap = figure.evaluate(data)
         self.assertEqual(findings, [])
-        for frame in (recap, figure.legacy.context(data, flow)):
+        for frame in (recap, recap.frame(flow)):
             root = ET.fromstring(frame.svg())
-            self.assertEqual((root.get("width"), root.get("height")), ("1600", "900"))
+            self.assertEqual((root.get("width"), root.get("height")), (str(recap.width), str(recap.height)))
             texts = [el.text for el in root.iter(SVG+"text")]
             self.assertIn(flow["label"]+" (예시)", texts)
             self.assertIn("{} (다른 방식): {}".format(flow["label"], flow["alternative"]), texts)
@@ -483,71 +483,65 @@ class ContextTest(unittest.TestCase):
 
     def test_context_geometry_fixed_roles_and_narration_frames(self):
         from test_diagram import diagram_check
-        data=example("context-umbrella")
-        errors,full=figure.evaluate(data)
-        self.assertEqual(errors,[])
-        sources=[full.svg()]+[figure.legacy.context(data,flow).svg() for flow in data["flows"]]
-        roots=[ET.fromstring(src) for src in sources]
+        from figurekit.theme import THEMES
+        data = example("context-umbrella")
+        for mode, theme in THEMES.items():
+            with self.subTest(theme=mode):
+                errors, full = figure.evaluate(data, mode)
+                self.assertEqual(errors, [])
+                sources = [full.svg(), *(full.frame(f).svg() for f in data["flows"])]
+                roots = [ET.fromstring(src) for src in sources]
 
-        def edges(root):
-            return [e for e in root.iter(SVG+"polyline") if e.get("data-diagram-edge")=="true"]
+                def edges(root):
+                    return [e for e in root.iter(SVG+"path") if e.get("data-diagram-edge") == "true"]
 
-        def boxes(root):
-            return [tuple(e.get(k) for k in ("x","y","width","height")) for e in root.iter(SVG+"rect")]
+                def boxes(root):
+                    return {e.get("data-diagram-id"): e.get("data-diagram-box") for e in root.iter(SVG+"rect")
+                            if e.get("data-diagram-id")}
 
-        all_edges=edges(roots[0])
-        self.assertEqual(len(all_edges),len(data["flows"]))
-        self.assertTrue(all(e.get("stroke")=="#212529" for e in all_edges))
-        for root in roots:
-            markers = list(root.iter(SVG + "marker"))
-            self.assertTrue(markers)
-            for marker in markers:
-                self.assertEqual(marker.get("markerUnits"), "userSpaceOnUse")
-                self.assertEqual(tuple(marker.get(key) for key in ("markerWidth", "markerHeight", "refX", "refY")),
-                                 ("10", "10", "5", "5"))
-        for i,root in enumerate(roots[1:]):
-            self.assertEqual(boxes(root),boxes(roots[0]))
-            self.assertEqual([e.get("points") for e in edges(root)],[e.get("points") for e in all_edges])
-            self.assertEqual([j for j,e in enumerate(edges(root)) if e.get("stroke")=="#212529"],[i])
-            rectangles={(float(e.get("x","0")),float(e.get("y","0")),float(e.get("width")),
-                         float(e.get("height"))):e for e in root.iter(SVG+"rect")}
-            flow=data["flows"][i]
-            for actor in data["actors"]:
-                x=80 if actor["side"]=="in" else 1220
-                y=300+(actor["row"]-1)*180-70
-                hot=flow["actor"]==actor["id"]
-                self.assertEqual(rectangles[x,y,300,140].get("stroke"),"#212529" if hot else "#777c82")
-                badge=rectangles[x+187,y+10,101,32]
-                self.assertEqual(badge.get("fill"),figure.legacy.ROLES[actor["role"]][2] if hot else figure.legacy.QUIET_ROLES[actor["role"]][0])
-            for j,step in enumerate(data["system"]["steps"]):
-                self.assertEqual(rectangles[625,330+j*100,350,72].get("stroke"),
-                                 "#212529" if step["id"]==flow.get("step") else "#777c82")
-        for src in sources:
-            found,_,_,complete=diagram_check.svg_check(src)
-            self.assertTrue(complete)
-            self.assertEqual(found,[])
-        text={e.text:e for e in roots[0].iter(SVG+"text")}
-        for role in ("사람","AI","자동","시스템"):
-            self.assertIn(role,text)
-        for flow,e,track in zip(data["flows"],all_edges,full.segments):
-            a,b=[tuple(map(float,p.split(","))) for p in e.get("points").split()]
-            start, tip, _, _ = track
-            self.assertEqual(a[1],b[1])
-            self.assertEqual(a,start)
-            self.assertEqual(b,(tip[0] - (5 if a[0] < tip[0] else -5),tip[1]))
-            label=text[flow["label"]]
-            self.assertEqual(float(label.get("x")),(a[0]+tip[0])/2)
-            self.assertLess(float(label.get("y")),a[1])
-            actor=next(a for a in data["actors"] if a["id"]==flow["actor"])
-            self.assertEqual(b[0]>a[0],actor["side"]==flow["direction"])
-        paired=[(float(e.get("points").split()[0].split(",")[1]),e) for f,e in zip(data["flows"],all_edges)
-                if f["actor"]=="borrower"]
-        self.assertEqual(abs(paired[0][0]-paired[1][0]),56)
+                all_edges = edges(roots[0])
+                self.assertEqual(len(all_edges), len(data["flows"]))
+                self.assertEqual(len(boxes(roots[0])), len(data["actors"])+1)
+                for i, root in enumerate(roots[1:]):
+                    self.assertEqual(boxes(root), boxes(roots[0]))
+                    self.assertEqual([e.get("d") for e in edges(root)], [e.get("d") for e in all_edges])
+                    self.assertEqual([j for j, e in enumerate(edges(root)) if
+                                      e.get("stroke") == theme["wire"]["key"][0]], [i])
+                    if data["flows"][i].get("note"):
+                        self.assertIn(data["flows"][i]["note"], root.find(SVG+"desc").text)
+                    actor = data["flows"][i]["actor"]
+                    box = root.find(".//*[@data-diagram-id='{}']".format(actor))
+                    bounds = tuple(box.get(k) for k in ("x", "y", "width", "height"))
+                    highlights = [e for e in root.iter(SVG+"rect") if e.get("stroke") == theme["wire"]["key"][0]]
+                    self.assertTrue(any(tuple(e.get(k) for k in ("x", "y", "width", "height")) == bounds
+                                        for e in highlights))
+                    self.assertEqual(len(highlights), 2 if data["flows"][i].get("step") else 1)
+                for source in sources:
+                    found, _, count, complete = diagram_check.svg_check(source)
+                    self.assertEqual((found, count, complete), ([], len(data["flows"]), True))
+                text = {e.text for e in roots[0].iter(SVG+"text")}
+                self.assertTrue({"사람", "AI", "자동", "시스템", "바깥", "비동기"} <= text)
+                heights = []
+                for flow, edge in zip(data["flows"], all_edges):
+                    self.assertEqual(edge.get("id"), "wire-"+flow["id"])
+                    segments, _ = diagram_check.path_geometry(edge.get("d"), (1, 1, 0, 0))
+                    self.assertEqual(len(segments), 1)
+                    (ax, ay), (bx, by) = segments[0]
+                    self.assertEqual(ay, by)
+                    arrow = roots[0].find(".//*[@data-diagram-arrow-for='wire-{}']".format(flow["id"]))
+                    tip_x, tip_y = map(float, arrow.get("d").split(" L")[1].split())
+                    self.assertEqual((tip_x, tip_y), (bx, by))
+                    actor = next(a for a in data["actors"] if a["id"] == flow["actor"])
+                    self.assertEqual(bx > ax, actor["side"] == flow["direction"])
+                    if actor["id"] == "borrower":
+                        heights.append(ay)
+                self.assertEqual(len(heights), 2)
+                self.assertGreaterEqual(round(heights[1]-heights[0], 4), theme["row_height"])
         for role in figure.legacy.ROLES.values():
             self.assertGreaterEqual(diagram_check.contrast(diagram_check.hex_rgb(role[2]),
-                                                            diagram_check.hex_rgb(role[3])),4.5)
-        for fill,ink in figure.legacy.QUIET_ROLES.values():
-            self.assertGreaterEqual(diagram_check.contrast(diagram_check.hex_rgb(fill),diagram_check.hex_rgb(ink)),4.5)
+                                                            diagram_check.hex_rgb(role[3])), 4.5)
+        for fill, ink in figure.legacy.QUIET_ROLES.values():
+            self.assertGreaterEqual(diagram_check.contrast(diagram_check.hex_rgb(fill), diagram_check.hex_rgb(ink)), 4.5)
 
     def test_role_palette_shared_with_structural_step_generator(self):
         from test_stepped_figure import figure as stepped

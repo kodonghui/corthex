@@ -467,7 +467,7 @@ def draw_flow(data, theme, font, grid, links, edges, legend, keys, paint,
     routes = route(boxes, links, bounds=bounds, obstacles=obstacles, tracks_x=grid.tracks_x,
                    tracks_y=grid.tracks_y, radius=theme["wire_radius"],
                    head=theme["arrow_length"], port=theme["port_radius"],
-                   deadline=deadline if deadline is not None else perf_counter() + 2.5)
+                   deadline=deadline if deadline is not None else perf_counter() + 2.5, panels=panels)
     for panel in panels:
         canvas.panel(panel)
     if paint_panels:
