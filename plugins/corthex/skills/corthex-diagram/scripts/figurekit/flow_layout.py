@@ -4,9 +4,11 @@ from dataclasses import dataclass, replace
 from math import ceil
 from time import perf_counter
 
-from .draw import Canvas, boundary_text, footer_width, header_width, label_space, line_legend
+from .blocks import measure_card
+from .draw import (Canvas, boundary_text, footer_width, header_width, label_space,
+                   line_legend, pill_width)
 from .icons import ICONS
-from .route import Cell, Grid, Link, Port, Rect, layout_grid, route
+from .route import Cell, Grid, LineLabel, Link, Port, Rect, layout_grid, route
 from .spec import (WidthError, array, boolean, check_key_budget, choice, error, failed,
                    form_fields, identifier, integer, record, string, unique)
 from .theme import LINE_LABELS, ROLES, WIDTHS
@@ -30,6 +32,7 @@ class Edge:
     kind: str = "pass"
     row: str = ""
     label: str = ""
+    detail: str = ""
 
 
 def word(data, english, korean):
@@ -50,7 +53,7 @@ def io_blocks(data, inputs, outputs):
 
 
 def validate_graph(data, findings, cards, edges, card_required, card_options, edge_options,
-                   *, row_fields=(), allow_labels=True):
+                   *, row_fields=(), allow_labels=True, edge_required=None):
     """Validate graph records and references before any geometry is computed."""
     form_fields(data, findings, {cards: array(object_record, 1), edges: array(object_record)})
     for i, node in enumerate(data.get(cards, ()) if isinstance(data.get(cards), list) else ()):
@@ -68,7 +71,7 @@ def validate_graph(data, findings, cards, edges, card_required, card_options, ed
         options.pop("label")
     for i, edge in enumerate(data.get(edges, ()) if isinstance(data.get(edges), list) else ()):
         record(edge, "{}[{}]".format(edges, i), findings, {
-            "id": identifier, "from": endpoint, "to": identifier,
+            "id": identifier, "from": endpoint, "to": identifier, **(edge_required or {}),
         }, options)
     if failed(findings):
         return
@@ -214,6 +217,27 @@ def limit_width(width, minimum, where):
     return max(minimum, ceil(width))
 
 
+def measured_cards(data, theme, cards, positions, where, *, minimum=None):
+    """Measure content once at the minimum and again at its column's width."""
+    language = data.get("lang", "en")
+    widths = defaultdict(int)
+    paths = {card["id"]: "{}[{}]".format(where, i) for i, card in enumerate(cards)}
+    for card in cards:
+        id = card["id"]
+        col, _ = positions[id]
+        size = measure_card(card, theme, lang=language, min_width=minimum, where=paths[id])
+        widths[col] = max(widths[col], limit_width(size.min_width, 0, paths[id]))
+    layouts, cells = {}, []
+    for card in cards:
+        id = card["id"]
+        col, row = positions[id]
+        size = measure_card(card, theme, widths[col], lang=language, where=paths[id],
+                            min_width=minimum)
+        layouts[id] = size
+        cells.append(Cell(id, col, row, size.width, size.height))
+    return layouts, cells
+
+
 def channel_ports(edge, positions, *, return_side=None):
     """Choose facing edges for forward flow and outward edges for returns."""
     a, b = positions[edge.source], positions[edge.target]
@@ -232,6 +256,38 @@ def make_link(edge, sides, theme, *, offset=None, end_offset=None, label=None):
         label = label_space(theme, edge.label)
     return Link(edge.id, Port(edge.source, source, offset), Port(edge.target, target, end_offset),
                 label)
+
+
+def flow_label_space(theme, edge):
+    chip = pill_width(theme, edge.label, theme["line_label_size"], 600, 10, reserve=True)
+    note = text_width(edge.detail, theme["detail_size"])
+    return LineLabel(max(chip, note), 42 if edge.detail else 24,
+                     rise=-9 if edge.detail else 0, visible=theme["line_space"]+4)
+
+
+def draw_flow_label(canvas, edge, bounds):
+    """Keep the event pill on its wire and a guard immediately below it."""
+    if not edge.label:
+        return
+    t = canvas.theme
+    size = t["line_label_size"]
+    x, y = bounds.center[0], bounds.top+12
+    width = pill_width(t, edge.label, size, 600, 10, reserve=True)
+    box = Rect(x-width/2, y-12, x+width/2, y+12)
+    if t["label_on_line"]:
+        fill, ink, border = t["wire_pill"][edge.kind]
+    else:
+        tone = {"key": "key", "read": "info", "block": "bad"}.get(edge.kind, "off")
+        fill, ink, border = t["pill"][tone]
+    canvas.add('<g data-diagram-label-for="wire-{}">'.format(edge.id), "labels")
+    canvas.rect(box, fill, border, radius=12, obstacle=True, layer="labels")
+    canvas.text(x, y, edge.label, size=size, weight=600, fill=ink, anchor="middle",
+                limit=width-16, where="link label", layer="labels")
+    canvas.add("</g>", "labels")
+    if edge.detail:
+        ink = t["sub"] if t["name"] == "board" else t["on_background"]
+        canvas.text(x, bounds.bottom-8, edge.detail, size=t["detail_size"], fill=ink,
+                    anchor="middle", limit=bounds.width, where="link condition", layer="labels")
 
 
 def flow_legend(data, edges, names):
@@ -317,6 +373,53 @@ def snap_row_targets(grid, links, keys, theme):
                 link = replace(link, end=replace(end, offset=offset))
         aligned.append(link)
     return aligned
+
+
+def align_level_links(grid, links, positions, keys, theme):
+    """Give facing ports in the same row a common y, including paired arrows."""
+    pairs, automatic = defaultdict(list), defaultdict(list)
+    horizontal = ("left", "right")
+    boxes = {id: box.expand(theme["key_radius"]) if id in keys else box
+             for id, box in grid.boxes.items()}
+    for link in links:
+        a, b = link.start, link.end
+        if (a.card != b.card and positions[a.card][1] == positions[b.card][1] and
+                len(a.sides) == len(b.sides) == 1 and a.sides[0] in horizontal and
+                b.sides[0] in horizontal and a.offset is None and b.offset is None):
+            pairs[tuple(sorted((a.card, b.card)))].append(link)
+        else:
+            for port in (a, b):
+                for side in port.sides:
+                    if side in horizontal:
+                        automatic[port.card, side].append(port.offset)
+    tracks = defaultdict(list)
+    for key, ports in automatic.items():
+        box = boxes[key[0]]
+        tracks[key] = [box.top+(offset if offset is not None else box.height*(i+1)/(len(ports)+1))
+                       for i, offset in enumerate(ports)]
+    aligned = {}
+    for (a, b), group in pairs.items():
+        left, right = boxes[a], boxes[b]
+        low, high = max(left.top, right.top)+12, min(left.bottom, right.bottom)-12
+        for i, link in enumerate(group):
+            a_side = (link.start.card, link.start.sides[0])
+            b_side = (link.end.card, link.end.sides[0])
+            avoid = tracks[a_side]+tracks[b_side]
+            center = low+(high-low)*(i+1)/(len(group)+1)
+            label = link.label
+            above = max(20, label.height/2+label.rise+9) if label else 20
+            below = max(20, label.height/2-label.rise+9) if label else 20
+            choices = [center, low, high, *(y+delta for y in avoid for delta in (-below, above))]
+            possible = [y for y in choices if low <= y <= high and
+                        all(y-p >= above or p-y >= below for p in avoid)]
+            if possible:
+                y = min(possible, key=lambda p: (abs(center-p), p))
+                tracks[a_side].append(y)
+                tracks[b_side].append(y)
+                start = replace(link.start, offset=y-boxes[link.start.card].top)
+                end = replace(link.end, offset=y-boxes[link.end.card].top)
+                aligned[link.id] = replace(link, start=start, end=end)
+    return [aligned.get(link.id, link) for link in links]
 
 
 def draw_flow(data, theme, font, grid, links, edges, legend, keys, paint,

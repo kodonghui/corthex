@@ -99,3 +99,44 @@ class FlowTest(unittest.TestCase):
         data = example("flowchart-curate")
         data["nodes"][1]["label"] = "너무 긴 질문 " * 90
         self.assert_error(data, "T8", "nodes[1]")
+
+    def test_state_example(self):
+        self.assert_example("state-change-set", 5)
+
+    def test_state_opposite_arrows_and_self_loop(self):
+        data = {**BASE, "form": "state", "states": [
+            {"id": "queued", "label": "초안을 검토한 뒤 승인을 기다리는 상태", "value": "queued",
+             "initial": True, "invariants": ["Draft exists"], "actions": ["Submit"]},
+            {"id": "active", "label": "Active", "value": "active", "final": True,
+             "actions": ["Pause", "Refresh"]},
+        ], "transitions": [
+            {"id": "submit", "from": "queued", "to": "active", "event": "Submit", "condition": "When ready"},
+            {"id": "pause", "from": "active", "to": "queued", "event": "Pause"},
+            {"id": "refresh", "from": "active", "to": "active", "event": "Refresh"},
+        ]}
+        for theme in THEMES:
+            with self.subTest(theme=theme):
+                svg = self.render(data, theme, 3)
+                texts = [node.text for node in svg.iter(SVG + "text")]
+                for label in ("Start", "End", "queued", "active", "When ready"):
+                    self.assertIn(label, texts)
+                for id in ("submit", "pause", "refresh"):
+                    self.assertIsNotNone(svg.find(".//*[@data-diagram-label-for='wire-{}']".format(id)))
+                submit = svg.find(".//*[@data-diagram-port-for='wire-submit']").attrib
+                pause = svg.find(".//*[@data-diagram-arrow-for='wire-pause']").attrib
+                self.assertNotEqual(float(submit["cy"]), float(pause["data-diagram-box"].split()[1]))
+
+    def test_state_handles_a_longer_chain_and_names_bad_transitions(self):
+        nodes = [{"id": "state-{}".format(i), "label": "State {}".format(i), "value": "value-{}".format(i),
+                  "invariants": ["Stored"]} for i in range(10)]
+        data = {**BASE, "form": "state", "states": nodes, "transitions": [
+            {"id": "move-{}".format(i), "from": nodes[i]["id"], "to": nodes[i+1]["id"], "event": "Move"}
+            for i in range(len(nodes)-1)
+        ]}
+        for theme in THEMES:
+            with self.subTest(theme=theme):
+                self.render(data, theme, 9)
+        data["transitions"][0]["event"] = "A very long event label " * 100
+        self.assert_error(data, "T8", "transitions[0]")
+        data["transitions"][0]["to"] = "lost"
+        self.assert_error(data, "T2", "transitions[0].to")

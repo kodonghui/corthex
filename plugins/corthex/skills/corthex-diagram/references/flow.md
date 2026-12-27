@@ -34,3 +34,19 @@ links with `path: "key"`, or list the main successor before other forward
 links. Branches occupy nearby side cells. The primary decision row is placed
 last so it can leave the bottom of the card when the next step is in the same
 column. Back links between cards in the main column use the outside channel.
+
+## State transition diagram
+
+[NEXUS change sets](../assets/state-change-set.json) trace transitions among the
+five values defined for `change_sets.state`.
+
+| Field | Meaning |
+| --- | --- |
+| `form` | `state` |
+| `states` | Each card has an `id`, reader-facing `label` and actual `value`. Optional `sub` follows the value. `invariants` describes what holds and `actions` lists what can happen in this state. Both are arrays of strings. |
+| Starting and ending states | Set `initial: true` where an object can be created. Set `final: true` where the lifecycle ends. Both add a named badge. Cards support the same position and appearance fields as a flowchart step. |
+| `transitions` | Each entry has `id`, `from`, `to` and `event`. The event appears in a pill and the optional `condition` appears underneath. An optional `source` records its evidence in the JSON. |
+
+Use the same ID for `from` and `to` to draw a self-loop. Use two transitions
+with separate IDs and events for a move in each direction. Use `path: "key"`
+for one directed main path. The other connector kinds match flowchart links.
