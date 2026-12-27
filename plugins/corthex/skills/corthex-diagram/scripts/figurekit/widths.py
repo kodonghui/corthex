@@ -81,3 +81,18 @@ def text_advance(text, size, weight=400):
 def text_width(text, size, weight=400):
     """Estimate a single line's width, including 8% for font fallback."""
     return text_advance(text, size, weight) * FALLBACK_SCALE
+
+
+def wrap(text, size, width, weight=400):
+    """Wrap paragraphs at spaces. Leave a long word intact for the fit check."""
+    lines, line = [], ""
+    for word in text.split():
+        trial = line + " " + word if line else word
+        if line and text_width(trial, size, weight) > width:
+            lines.append(line)
+            line = word
+        else:
+            line = trial
+    if line:
+        lines.append(line)
+    return lines

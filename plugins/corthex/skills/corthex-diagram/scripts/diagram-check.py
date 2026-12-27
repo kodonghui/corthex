@@ -857,6 +857,7 @@ def svg_check(source):
     by its SVG id. The exemption applies only to a verified opaque label.
     """
     out, edges, bounds = [], [], []
+    plotted = 0
     labels, endpoints, used_markers = {}, [], set()
     try:
         root = ET.fromstring(source)
@@ -896,7 +897,7 @@ def svg_check(source):
         return box
 
     def walk(el, tr, font, anchor, in_node=False, top=False, label=None, paint=("black", "1", True)):
-        nonlocal complete, count
+        nonlocal complete, count, plotted
         tag = el.tag.split("}")[-1]
         if (tag in ("defs", "marker", "clipPath", "mask", "symbol", "title", "desc", "style",
                     "metadata", "linearGradient", "radialGradient", "pattern", "filter")
@@ -1001,6 +1002,18 @@ def svg_check(source):
                 add_box(box, tr, "text" if tag == "text" else "box", no, label)
             explicit_edge = (el.get("data-diagram-edge") == "true" or el.get("data-edge") == "true" or
                              "flowchart-link" in classes or bool(el.get("marker-end")))
+            if el.get("data-diagram-geometry") == "true" and not explicit_edge:
+                # A plotted segment preserves the coordinates of its points.
+                # Its projection and intersections carry data, not routing.
+                if tag != "line" or marker_attrs or not all(prop(k) is not None for k in ("x1", "y1", "x2", "y2")):
+                    raise ValueError
+                a = point((n("x1"), n("y1")), tr)
+                b = point((n("x2"), n("y2")), tr)
+                if not all(math.isfinite(v) for v in (*a, *b)):
+                    raise ValueError
+                if a != b:
+                    plotted += 1
+                return
             open_path = (tag == "path" and not in_node and not marked and
                          not re.search(r"[Zz]", el.get("d", "")))
             connector = explicit_edge or (not in_node and not marked and (tag in ("line", "polyline") or open_path))
@@ -1139,7 +1152,7 @@ def svg_check(source):
             finding("R5", "warn", 'marker {} scales with stroke width; use markerUnits="userSpaceOnUse" '
                     'for fixed-size arrowheads'.format(number))
     if root.get("data-diagram-static") == "true":
-        if edges or endpoints or used_markers or any(static_connector_tag(el) for el in root.iter()):
+        if edges or endpoints or used_markers or plotted or any(static_connector_tag(el) for el in root.iter()):
             complete = False
             finding("R1", "error", "static SVG contains connector geometry; remove its static declaration")
         elif not bounds:
@@ -1153,10 +1166,10 @@ def svg_check(source):
                 finding("R1", "warn", "static SVG needs a measurable canvas or viewBox")
             else:
                 static_overlaps(bounds, viewport, finding)
-    elif not edges and not any(rule == "R2" for _, rule, _, _ in out):
+    elif not (edges or plotted) and not any(rule == "R2" for _, rule, _, _ in out):
         complete = False
         finding("R1","warn","no connectors were checked")
-    return out,len(bounds),len(edges),complete
+    return out,len(bounds),len(edges)+plotted,complete
 
 
 def kind_name(src):
@@ -1199,8 +1212,9 @@ def main(argv=None):
             continue
         if path.lower().endswith(".svg"):
             findings, boxes, lines, complete = svg_check(text)
-            print("{}: {} obstacle bounds, {} connectors, {} findings (SVG geometry; unmeasured text bounds are estimates)".format(
-                path, boxes, lines, len(findings)))
+            kind = "connectors or plotted segments" if 'data-diagram-geometry="true"' in text else "connectors"
+            print("{}: {} obstacle bounds, {} {}, {} findings (SVG geometry; unmeasured text bounds are estimates)".format(
+                path, boxes, lines, kind, len(findings)))
             for no, rule, severity, message in findings:
                 print("{}:{}: {} {}: {}".format(path, no, rule, severity, message))
                 if severity == "error" and status == 0:
