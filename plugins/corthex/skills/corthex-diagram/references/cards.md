@@ -30,3 +30,11 @@ A card's optional `scope` names a panel. Each panel has an `id` and `label`, and
 Set `form` to `architecture`. Include an icon and a role for each card. Use `pass`, `read` and `write` to distinguish forwarding, reading and writing. `block` and `back` are available for restrictions and responses. Place actual module or service names in `sub`. Use the same row span for matching parts across columns and link to a specific part using its ID.
 
 [Architecture example](../assets/architecture-nexus.json)
+
+## Deployment
+
+Set `form` to `deployment`. Nest the device, runtime and service scopes with panel `parent` IDs. Each service card requires `image`, `user`, `memory` and `cpu` strings. An optional `health` describes the service check. Use uppercase variable names in `environment`, `ports` and `volumes`. Ports sit on the entrance edge and volume bindings sit on the other edge. Keep configuration and credential values in the environment or secret store.
+
+`depends_on` contains objects with a service `id` and an optional `condition` label. Each entry produces a dotted startup-order arrow from the prerequisite service to its dependent. The startup dependencies must be acyclic. Regular links use `pass`, `read` or `write`.
+
+[Deployment example](../assets/deployment-nexus.json)
