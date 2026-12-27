@@ -1,0 +1,587 @@
+{
+  "form": "architecture",
+  "lang": "ko",
+  "title": "NEXUS v3 서버 구조",
+  "summary": "모든 요청은 입장 확인을 거치고, 쓰기는 한 번에 하나씩 저장됩니다",
+  "tag": "서울 서버",
+  "badge": "Node 24",
+  "icon": "server",
+  "caption": "요청은 입장 확인을 거쳐 읽기와 쓰기로 나뉩니다. 쓰기 큐가 한 번에 하나씩 저장하고 백업은 별도 폴더에 둡니다.",
+  "source": "출처: corthex-nexus main 80a5cdd (2026-12-18), server/src와 deploy/seoul/compose.yaml",
+  "panels": [
+    {
+      "id": "nexus",
+      "label": "NEXUS 컨테이너",
+      "icon": "box",
+      "chips": [
+        {
+          "label": "메모리 512 MB",
+          "tone": "info"
+        },
+        {
+          "label": "CPU 1개",
+          "tone": "info"
+        }
+      ]
+    }
+  ],
+  "cards": [
+    {
+      "id": "browser",
+      "label": "소유자 브라우저",
+      "icon": "user",
+      "tone": "orange",
+      "role": "person",
+      "col": 0,
+      "row": 0,
+      "blocks": [
+        {
+          "type": "list",
+          "items": [
+            "그림 보기",
+            "댓글과 확인"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "hub",
+      "label": "CORTHEX hub",
+      "icon": "send",
+      "tone": "green",
+      "role": "automatic",
+      "col": 0,
+      "row": 1,
+      "blocks": [
+        {
+          "type": "list",
+          "items": [
+            "스냅숏 push",
+            "8 MiB까지"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "connector",
+      "label": "Claude 커넥터",
+      "icon": "link",
+      "tone": "violet",
+      "role": "ai",
+      "col": 0,
+      "row": 2,
+      "blocks": [
+        {
+          "type": "list",
+          "items": [
+            "지금 보는 그림",
+            "핀 남기기"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "edge",
+      "label": "Cloudflare",
+      "icon": "cloud",
+      "tone": "orange",
+      "role": "system",
+      "col": 1,
+      "row": 0,
+      "sub": "Access · Tunnel",
+      "span": [
+        1,
+        3
+      ],
+      "blocks": [
+        {
+          "type": "parts",
+          "items": [
+            {
+              "id": "access",
+              "label": "소유자 로그인",
+              "icon": "user",
+              "chips": [
+                {
+                  "label": "Access",
+                  "tone": "key"
+                }
+              ]
+            },
+            {
+              "id": "tunnel",
+              "label": "에이전트 API",
+              "icon": "send",
+              "chips": [
+                {
+                  "label": "Tunnel",
+                  "tone": "file"
+                }
+              ]
+            },
+            {
+              "id": "mcp",
+              "label": "커넥터 주소",
+              "icon": "link",
+              "chips": [
+                {
+                  "label": "Tunnel",
+                  "tone": "file"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "admission",
+      "label": "입장 확인",
+      "icon": "shield",
+      "tone": "blue",
+      "role": "system",
+      "col": 2,
+      "row": 0,
+      "sub": "admission.js",
+      "span": [
+        1,
+        3
+      ],
+      "scope": "nexus",
+      "blocks": [
+        {
+          "type": "parts",
+          "items": [
+            {
+              "id": "gate",
+              "label": "소유자",
+              "description": "로그인 토큰 서명",
+              "sub": "gate.js"
+            },
+            {
+              "id": "agent",
+              "label": "에이전트",
+              "description": "자격 증명 한 쌍",
+              "sub": "credentials.js"
+            },
+            {
+              "id": "connector",
+              "label": "커넥터",
+              "description": "Bearer 토큰",
+              "sub": "connector-credentials.js"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "reads",
+      "label": "읽기",
+      "icon": "search",
+      "tone": "blue",
+      "role": "system",
+      "col": 3,
+      "row": 0,
+      "sub": "project.js, todo.js",
+      "scope": "nexus",
+      "blocks": [
+        {
+          "type": "chips",
+          "items": [
+            {
+              "label": "프로젝트",
+              "tone": "off"
+            },
+            {
+              "label": "그림",
+              "tone": "off"
+            },
+            {
+              "label": "할 일",
+              "tone": "off"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "writes",
+      "label": "쓰기 큐",
+      "icon": "queue",
+      "tone": "orange",
+      "role": "automatic",
+      "col": 3,
+      "row": 1,
+      "sub": "writes.js",
+      "span": [
+        1,
+        2
+      ],
+      "scope": "nexus",
+      "key": true,
+      "blocks": [
+        {
+          "type": "choice",
+          "active": "run",
+          "items": [
+            {
+              "id": "wait",
+              "label": "대기"
+            },
+            {
+              "id": "run",
+              "label": "실행 중"
+            },
+            {
+              "id": "commit",
+              "label": "커밋"
+            }
+          ]
+        },
+        {
+          "type": "values",
+          "items": [
+            {
+              "label": "동시에 실행",
+              "value": "1개"
+            },
+            {
+              "label": "저장 단위",
+              "value": "트랜잭션"
+            }
+          ]
+        },
+        {
+          "type": "note",
+          "icon": "clock",
+          "text": "앞선 쓰기가 끝나면 다음 쓰기를 실행"
+        }
+      ]
+    },
+    {
+      "id": "engine",
+      "label": "그림 엔진",
+      "icon": "shapes",
+      "tone": "violet",
+      "role": "automatic",
+      "col": 2,
+      "row": 3,
+      "sub": "drawing.js",
+      "scope": "nexus",
+      "blocks": [
+        {
+          "type": "chips",
+          "items": [
+            {
+              "label": "DDD",
+              "tone": "info"
+            },
+            {
+              "label": "ERD",
+              "tone": "info"
+            },
+            {
+              "label": "유저 플로우",
+              "tone": "info"
+            },
+            {
+              "label": "사이트맵",
+              "tone": "info"
+            },
+            {
+              "label": "목업",
+              "tone": "info"
+            },
+            {
+              "label": "화면 상태",
+              "tone": "info"
+            },
+            {
+              "label": "항목 표",
+              "tone": "info"
+            },
+            {
+              "label": "통합 문서",
+              "tone": "info"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "backup",
+      "label": "매일 백업",
+      "icon": "clock",
+      "tone": "green",
+      "role": "automatic",
+      "col": 3,
+      "row": 3,
+      "sub": "backups.js",
+      "scope": "nexus",
+      "blocks": [
+        {
+          "type": "values",
+          "items": [
+            {
+              "label": "기본 시각",
+              "value": "03:00 UTC"
+            },
+            {
+              "label": "다시 시도",
+              "value": "15분 뒤 한 번"
+            },
+            {
+              "label": "완성 표시",
+              "value": "다 쓴 뒤 이름 변경"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "store",
+      "label": "SQLite 저장소",
+      "icon": "db",
+      "tone": "blue",
+      "role": "system",
+      "col": 4,
+      "row": 0,
+      "sub": "/data",
+      "span": [
+        1,
+        3
+      ],
+      "blocks": [
+        {
+          "type": "values",
+          "items": [
+            {
+              "label": "테이블",
+              "value": "29개"
+            },
+            {
+              "label": "연결",
+              "value": "1개"
+            },
+            {
+              "label": "파일 권한",
+              "value": "서버 계정만"
+            }
+          ]
+        },
+        {
+          "type": "heading",
+          "label": "여기에 남는 것"
+        },
+        {
+          "type": "tiles",
+          "items": [
+            {
+              "icon": "shapes",
+              "label": "그림"
+            },
+            {
+              "icon": "comment",
+              "label": "댓글"
+            },
+            {
+              "icon": "check",
+              "label": "확인"
+            },
+            {
+              "icon": "queue",
+              "label": "할 일"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "folder",
+      "label": "백업 폴더",
+      "icon": "folder",
+      "tone": "gray",
+      "role": "system",
+      "col": 4,
+      "row": 3,
+      "sub": "/backups",
+      "blocks": [
+        {
+          "type": "values",
+          "items": [
+            {
+              "label": "보관",
+              "value": "30일"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "rules",
+      "label": "요청 처리 기준",
+      "icon": "list",
+      "tone": "gray",
+      "role": "system",
+      "col": 0,
+      "row": 3,
+      "span": [
+        2,
+        1
+      ],
+      "blocks": [
+        {
+          "type": "values",
+          "items": [
+            {
+              "label": "읽기",
+              "value": "기다리지 않고 바로 답합니다"
+            },
+            {
+              "label": "쓰기",
+              "value": "앞선 쓰기가 끝난 뒤 저장합니다"
+            },
+            {
+              "label": "거절",
+              "value": "실패하거나 거절되면 바뀌는 것이 없습니다"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "links": [
+    {
+      "id": "browser",
+      "from": "browser",
+      "to": "edge.access",
+      "kind": "pass",
+      "from_side": "right",
+      "to_side": "left",
+      "label": "화면"
+    },
+    {
+      "id": "check-access",
+      "from": "edge.access",
+      "to": "admission.gate",
+      "kind": "pass",
+      "from_side": "right",
+      "to_side": "left"
+    },
+    {
+      "id": "hub",
+      "from": "hub",
+      "to": "edge.tunnel",
+      "kind": "pass",
+      "from_side": "right",
+      "to_side": "left",
+      "label": "push"
+    },
+    {
+      "id": "check-tunnel",
+      "from": "edge.tunnel",
+      "to": "admission.agent",
+      "kind": "pass",
+      "from_side": "right",
+      "to_side": "left"
+    },
+    {
+      "id": "connector",
+      "from": "connector",
+      "to": "edge.mcp",
+      "kind": "pass",
+      "from_side": "right",
+      "to_side": "left",
+      "label": "/mcp"
+    },
+    {
+      "id": "check-mcp",
+      "from": "edge.mcp",
+      "to": "admission.connector",
+      "kind": "pass",
+      "from_side": "right",
+      "to_side": "left"
+    },
+    {
+      "id": "admit-read",
+      "from": "admission",
+      "to": "reads",
+      "kind": "read",
+      "from_side": "right",
+      "to_side": "left"
+    },
+    {
+      "id": "admit-write",
+      "from": "admission.agent",
+      "to": "writes",
+      "kind": "write",
+      "from_side": "right",
+      "to_side": "left"
+    },
+    {
+      "id": "select",
+      "from": "store",
+      "to": "reads",
+      "kind": "read",
+      "from_side": "left",
+      "to_side": "right",
+      "label": "읽기"
+    },
+    {
+      "id": "save",
+      "from": "writes",
+      "to": "store",
+      "kind": "write",
+      "from_side": "right",
+      "to_side": "left",
+      "label": "저장"
+    },
+    {
+      "id": "paint",
+      "from": "writes",
+      "to": "engine",
+      "kind": "write",
+      "from_side": "bottom",
+      "to_side": "top"
+    },
+    {
+      "id": "commit",
+      "from": "writes",
+      "to": "backup",
+      "kind": "pass",
+      "from_side": "bottom",
+      "to_side": "top"
+    },
+    {
+      "id": "snapshot",
+      "from": "store",
+      "to": "backup",
+      "kind": "read",
+      "from_side": "bottom",
+      "to_side": "right"
+    },
+    {
+      "id": "copy",
+      "from": "backup",
+      "to": "folder",
+      "kind": "write",
+      "from_side": "right",
+      "to_side": "left",
+      "label": "복사"
+    }
+  ],
+  "legend": [
+    {
+      "kind": "write",
+      "label": "쓰기"
+    },
+    {
+      "kind": "read",
+      "label": "읽기"
+    },
+    {
+      "kind": "pass",
+      "label": "요청 전달"
+    }
+  ]
+}
