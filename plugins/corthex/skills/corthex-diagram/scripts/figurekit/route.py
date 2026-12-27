@@ -83,6 +83,9 @@ class LineLabel:
     rise: float = 0
     visible: float = 10
     panel_clearance: float = 0
+    vertical_side: int = 0
+    vertical: Optional[Tuple[float, float, float]] = None
+    card_gap: float = 0
 
 
 @dataclass(frozen=True)
@@ -99,6 +102,7 @@ class Routed:
     label: Optional[Rect] = None
     start_note: Optional[Rect] = None
     end_note: Optional[Rect] = None
+    vertical_label: bool = False
 
 
 class RouteError(LayoutError):
@@ -284,14 +288,26 @@ def _label_spans(low, high, y, left_card, right_card, panels):
 
 
 def label_candidates(points, label, radius, head, port, *, panels=()):
-    """Yield centered horizontal label bounds, longest available run first."""
+    """Yield label bounds along the longest available run first."""
     legs = list(zip(points, points[1:]))
     for i, (a, b) in sorted(enumerate(legs), key=lambda item: -_distance(*item[1])):
+        start_card, end_card = i == 0, i+1 == len(legs)
+        clear_a, clear_b = (port if start_card else radius, head if end_card else radius)
+        if a[0] == b[0]:
+            buffer = 2*(max(clear_a, clear_b) + label.visible)
+            y = (a[1]+b[1])/2
+            if label.vertical:
+                left, right, height = label.vertical
+                if abs(a[1]-b[1]) >= height + buffer:
+                    yield i, Rect(a[0]-left, y-height/2, a[0]+right, y+height/2)
+            elif label.vertical_side and abs(a[1]-b[1]) >= label.height + buffer:
+                x = a[0] + label.vertical_side*(label.width/2+10)
+                yield i, _label_box(x, y, label.width, label.height)
+            continue
         if a[1] != b[1]:
             continue
-        start_card, end_card = i == 0, i+1 == len(legs)
         low, high = sorted((a[0], b[0]))
-        clear_left, clear_right = (port if start_card else radius, head if end_card else radius)
+        clear_left, clear_right = clear_a, clear_b
         left_card, right_card = start_card, end_card
         if a[0] > b[0]:
             clear_left, clear_right = clear_right, clear_left
@@ -615,7 +631,8 @@ def _fit(a, b, points, link, solid, wires, label_obstacles, bounds, radius, head
             if (bounds.contains(label) and
                     not any(label.expand(1.5).touches(r) for r in label_obstacles + wires + list(notes)) and
                     not any(label.expand(1.5).touches(r) for j, r in enumerate(segments) if i != j)):
-                return Routed(points, label, a.note, b.note)
+                vertical = bool(link.label.vertical and points[i][0] == points[i+1][0])
+                return Routed(points, label, a.note, b.note, vertical)
         return None
     return Routed(points, None, a.note, b.note)
 
@@ -624,6 +641,8 @@ def _find(link, options, aligned, boxes, obstacles, wires, bounds, preferred, bo
           label_clearance, radius, head, port, deadline, panels):
     padded = [box.expand(clearance) for box in boxes.values()]
     solid = list(boxes.values()) + obstacles
+    if link.label:
+        label_clearance = max(label_clearance, link.label.card_gap)
     label_obstacles = ([box.expand(label_clearance) for box in boxes.values()] + obstacles
                        if label_clearance else solid)
     # Give labels and endpoint notes a small stroke-clearance buffer.

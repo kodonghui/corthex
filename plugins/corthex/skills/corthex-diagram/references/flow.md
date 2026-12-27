@@ -1,0 +1,116 @@
+# Flow figures
+
+Generate these figures with [form-figure.py](../scripts/form-figure.py). Use a single
+line each for `title`, `summary` and the accessible `caption`. Optional fields
+are `tag`, `badge`, `icon`, `source`, `lang` (`en` or `ko`), `asof` and
+`public_names`. Use the default `--theme board` for a document or `--theme stage`
+for a presentation. Pass `--font` and an absolute path to a local WOFF2 file to
+embed the font.
+
+Use unique IDs made of letters, digits, hyphens and underscores. Use `--check`
+before rendering, then run [diagram-check.py](../scripts/diagram-check.py) with
+`--require-check` on the SVG. The layouts measure the text and route orthogonal
+connectors. Shorten a field or split the figure when it exceeds its measured
+space. Use zero-based `col` and `row` to move a card when a connector needs a
+clearer channel.
+
+State diagrams, user flows, request routes and stage panels use `accent: true`
+to outline selected cards. Up to one third of the cards can carry an accent.
+Mark the main path on its connectors independently of the card accents.
+
+## Flowchart
+
+[When CORTHEX starts curation](../assets/flowchart-curate.json) shows the start
+conditions and the exceptions from SPEC-010 and FL-005.
+
+| Field | Meaning |
+| --- | --- |
+| `form` | `flowchart` |
+| `nodes` | Cards with `id`, `label` and optional `kind` (`step` by default, `decision`, `start` or `end`). A decision label is its question. Start and end use compact caps. |
+| Step or decision content | Optional actual name `sub`, explicit `number` (otherwise assigned in input order), and `inputs` and `outputs` with one string per row. Optional `blocks` add fields, lists or other card content below these rows. |
+| Decision `branches` | Each row has `id`, a short condition `label` such as `Yes`, and an optional `detail`. Each row supplies one outgoing port. |
+| Card appearance | Optional `icon`, `tone`, `role` (`person`, `ai`, `automatic` or `system`), `key`, `gap` or `outside`. |
+| `links` | An array of `id`, `from` and `to` records. Start a decision link at `card.row`, for example `check.yes`. Use card IDs for other origins and for all destinations. |
+| Link meaning | The default `kind` is `pass`. Use `back` for a return, or use `read`, `write`, `block` or `grade` where appropriate. `path: "key"` marks one connected, directed main path. |
+
+With no coordinates, the first start card anchors the main column. Mark its
+links with `path: "key"`, or list the main successor before other forward
+links. Branches occupy nearby side cells. The primary decision row is placed
+last so it can leave the bottom of the card when the next step is in the same
+column. Back links between cards in the main column use the outside channel.
+
+## State transition diagram
+
+[NEXUS change sets](../assets/state-change-set.json) trace transitions among the
+five values defined for `change_sets.state`.
+
+| Field | Meaning |
+| --- | --- |
+| `form` | `state` |
+| `states` | Each card has an `id`, reader-facing `label` and actual `value`. Optional `sub` follows the value. `invariants` describes what holds and `actions` lists what can happen in this state. Both are arrays of strings. |
+| Starting and ending states | Set `initial: true` where an object can be created. Set `final: true` where the lifecycle ends. Both add a named badge. Cards support the same position and appearance fields as a flowchart step. |
+| `transitions` | Each entry has `id`, `from`, `to` and `event`. The optional `condition` appears below the pill on a horizontal line and to its right on a vertical line. An optional `source` records its evidence in the JSON. |
+
+Use the same ID for `from` and `to` to draw a self-loop. Use two transitions
+with separate IDs and events for a move in each direction. Use `path: "key"`
+for one directed main path. The other connector kinds match flowchart links.
+
+## User flow
+
+[Confirm a NEXUS diagram](../assets/user-flow-confirm.json) follows the
+confirmation from the changes page through the record request.
+
+| Field | Meaning |
+| --- | --- |
+| `form` | `user-flow` |
+| `screens` | Each record has `id` and the displayed `label`. The default `kind` is `screen`. Use `dialog` for a confirmation or other window. Optional `sub` is a short screen identifier, `address` is the route pattern and `devices` lists `pc` or `phone`. |
+| Screen rows | `sees` lists visible content. Each `buttons` entry has `id` and `label`. Set `disabled: true` when a control cannot be used. |
+| Background work | Set `kind: "process"` and give it a `role`. Use optional `sub` for the API or job name and `notes` for the work performed. |
+| `links` | Each link has `id`, `from` and `to`. Use `screen.button` to link from an enabled button. Use a plain card ID when linking from a process and for every destination. |
+| Link meaning | Use `path: "key"` for one main journey. The other link kinds are `pass` (default), `back` and `failure`. Failure adds a named pill and uses a dashed neutral connector. Supply an optional `label` to explain the outcome. |
+
+Cards accept the same position fields as flowchart steps. A process without
+both coordinates can fill a vacant position in the screen grid. Buttons
+named by outgoing links receive the filled style. An action stays level with
+its button within a row and leaves through the facing edge when the next card
+is in another row. Shared ports follow the positions of the cards they connect.
+Use the visible name of a screen or control and the actual API or job name for
+a background process.
+
+## Request route
+
+[One search request](../assets/route-request.json) uses the original route
+schema. A route without `summary` uses the first and last main station names in
+its header. The `caption` remains the accessible description.
+
+| Field | Meaning |
+| --- | --- |
+| `form` | `route` |
+| `stations` | Each station has `id`, `label`, `sub` (the actual component or operation), and `kind` (`term`, `doc`, `store`, `proc`, `decide`, `llm` or `grade`). Station numbers follow the main route and then its branches. |
+| Station content | Optional `actor_role` (`person`, `ai`, `automatic` or `system`), `duration` with its unit, and arrays of `inputs` and `outputs`. Existing `key`, `verified`, `gap`, `outside`, `example` and `alternative` marks keep their meaning. |
+| `lines` | Each route has `id`, `kind`, and an ordered `stations` list. Give exactly one line `kind: "main"` with at least two stations. A `branch` or `fallback` also names its departure and rejoin stations with `from` and `to`. |
+| Line evidence | Optional `label`, `verified` (`document` or `assumed`) and `gap`. A fallback is dashed, with a distinct dash pattern when its behavior has no code evidence. |
+
+The renderer fits main and branch stations into equal columns and switches
+direction at row wraps. The key step and missing evidence badges sit on the
+subtitle row. Long subtitles end with an ellipsis in the space left by the
+badges. Split interleaved branches whose endpoints alternate along the main
+route.
+
+## Project stages
+
+[CORTHEX project stages](../assets/stages-corthex.json) follows the stage
+contract from the opening conversation through presentation.
+
+| Field | Meaning |
+| --- | --- |
+| `form` | `stages` |
+| `groups` | Each panel has `id`, `label`, `cadence` (`once` per project or `repeat` per feature), and a nonempty `stages` array. Panel and card order follow their array order. |
+| `stages` | Each card has `id`, `label`, and a nonnegative display `number`. Use `stage_key` for the actual stage key when one exists. Known stage keys select a small icon beside the number. Set `icon` to choose another shape. |
+| Outputs | Optional arrays `documents` for output paths or names and `creates` for trace ID prefixes. |
+| Checkpoint policy | Set `checkpoint: true` on the figure to show the human review badge in the title. Give a stage its own `checkpoint` value when it differs from the figure policy. |
+| Status | Optionally use `done`, `current` or `remaining` for the status badge. |
+
+The stage cards wrap into equal columns, with a shared height within each row.
+A single connector joins the last card of each row or panel to the next card in
+order.

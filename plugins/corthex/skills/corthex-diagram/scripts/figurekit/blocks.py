@@ -236,10 +236,10 @@ def _column(pieces, gap, *, rule_inset=None):
     return _Piece(max((piece.minimum for piece in pieces), default=0), arrange)
 
 
-def _inset(piece, horizontal, vertical, *, inner=False, port=None, min_height=0):
+def _inset(piece, horizontal, vertical, *, inner=False, port=None, min_height=0, extra_height=0):
     def arrange(width):
         inside = piece.arrange(width-2*horizontal)
-        height = max(min_height, inside.height + 2*vertical)
+        height = max(min_height, inside.height + 2*vertical) + extra_height
         top = (height-inside.height)/2
 
         def paint(canvas, x, y):
@@ -332,7 +332,10 @@ def _list(block, t, where):
             return _Placed(item.height, paint)
 
         pieces.append(_Piece(label.minimum+14, arrange))
-    return _column(pieces, 5)
+    items = _column(pieces, 5)
+    if "inset_extra" in block:
+        return _inset(items, 8, 6, inner=True, extra_height=block["inset_extra"])
+    return items
 
 
 def _chip_group(items, t, where, columns=None):
@@ -589,37 +592,82 @@ def draw_blocks(canvas, rect, layout):
     return {name: rect.top+y for name, y in layout.ports.items()}
 
 
-def _card_header(card, t, lang, where):
-    name = _Text(card["label"], t["name_size"], 600, 2, where+".label")
+def _subtitle_row(text, badges, t, where):
+    """Use one subtitle line and reserve the trailing badges before shortening it."""
+    size = t["detail_size"]
+    badge_space = sum(pill_width(t, badge["label"], 11, 600, reserve=True)+6 for badge in badges)
+    minimum = badge_space + (text_width("…", size) if text else 0)
+
+    def arrange(width):
+        room = width-badge_space
+        value = text
+        if text_width(text, size) > room:
+            lo, hi = 0, len(text)
+            while lo < hi:
+                mid = (lo+hi+1)//2
+                if text_width(text[:mid]+"…", size) <= room:
+                    lo = mid
+                else:
+                    hi = mid-1
+            value = text[:lo].rstrip()+"…"
+
+        def paint(canvas, x, y):
+            canvas.text(x, y+9.5, value, size=size, fill=t["sub"], limit=room, where=where)
+            right = x+width
+            for badge in reversed(badges):
+                right -= canvas.pill(right, y+9.5, badge["label"], badge["tone"],
+                                     size=11, height=19, weight=600, anchor="end")+6
+
+        return _Placed(19, paint)
+
+    return _Piece(minimum, arrange)
+
+
+def _card_header(card, t, lang, where, single_line):
+    name = _Text(card["label"], t["name_size"], 600, 1 if single_line else 2, where+".label")
     outside_badge = card.get("outside") and card.get("outside_badge")
-    sub = boundary_text(card.get("sub", ""), card.get("gap"), card.get("outside") and not outside_badge, lang).strip()
-    description = _Text(sub, t["detail_size"], 400, 3, where+".sub") if sub else None
+    subtitle_badges = card.get("subtitle_badges")
+    sub = card.get("sub", "").strip()
+    if subtitle_badges is None:
+        sub = boundary_text(sub, card.get("gap"), card.get("outside") and not outside_badge, lang).strip()
+    description = _Text(sub, t["detail_size"], 400, 3, where+".sub").label(fill=t["sub"]) if sub else None
+    if subtitle_badges is not None:
+        description = _subtitle_row(sub, subtitle_badges, t, where+".sub")
+
     role = card.get("role")
     badge = card.get("badge")
     badges = [("외부" if lang == "ko" else "Outside", "off")] if outside_badge else []
     if badge:
         badges.append((badge["label"], badge["tone"]))
-    elif role:
+    if role and (single_line or not badge):
         en, ko, tone = ROLES[role]
         badges.append((ko if lang == "ko" else en, tone))
-    badge_width = sum(pill_width(t, label, 11, 600, reserve=True)+8 for label, _ in badges)
+    badge_width = sum(pill_width(t, label, 11, 600, reserve=True)+6 for label, _ in badges)
+    if badges:
+        badge_width += 2
+
     number = card.get("number")
     side = number_width(number) if number is not None else 0
     number_space = side+8 if side else 0
+    icon = card.get("icon") or (ROLE_ICONS.get(role) if number is None else None)
+    small_icon = icon if card.get("inline_icon") else None
+    leading = number_space + (22 if small_icon else 0)
 
     def arrange(width):
-        name_slot = width-badge_width-number_space
+        name_slot = width-badge_width-leading
         names = name.lines(name_slot)
         title_height = max(name.line_height(names), side, 24)
-        subtitle = description.label(fill=t["sub"]).arrange(width-number_space) if description else None
+        subtitle = description.arrange(width-leading) if description else None
         height = title_height+(2+subtitle.height if subtitle else 0)
 
         def paint(canvas, x, y):
             if number_space:
                 canvas.number(x, y+(title_height-side)/2, number, tone="key" if card.get("key") else None)
-            name.write(canvas, x+number_space, y+title_height/2, name_slot, names)
+            if small_icon:
+                canvas.icon(small_icon, x+number_space, y+title_height/2-8, 16, stroke=t["sub"])
+            name.write(canvas, x+leading, y+title_height/2, name_slot, names)
             if subtitle:
-                subtitle.paint(canvas, x+number_space, y+title_height+2)
+                subtitle.paint(canvas, x+leading, y+title_height+2)
             right = x+width
             for label, tone in reversed(badges):
                 right -= canvas.pill(right, y+title_height/2, label, tone, size=11, height=19, weight=600,
@@ -628,15 +676,15 @@ def _card_header(card, t, lang, where):
         return _Placed(height, paint)
 
     name_width = name.full if badges else name.minimum
-    header = _Piece(number_space+max(name_width+badge_width, description.minimum if description else 0), arrange)
-    icon = card.get("icon") or (ROLE_ICONS.get(role) if number is None else None)
-    return _icon_text(header, icon, t, size=t["badge_size"], gap=10,
+    header = _Piece(leading+max(name_width+badge_width, description.minimum if description else 0), arrange)
+    return _icon_text(header, None if small_icon else icon, t, size=t["badge_size"], gap=10,
                       tone=card.get("tone", "gray"), top_aligned=True)
 
 
-def measure_card(card, theme, width=None, *, lang="en", min_width=None, part_pitch=0, where="card"):
+def measure_card(card, theme, width=None, *, lang="en", min_width=None, part_pitch=0, where="card",
+                 single_line=False):
     """Measure a validated card, including its header, padding and content ports."""
-    header = _card_header(card, theme, lang, where)
+    header = _card_header(card, theme, lang, where, single_line)
     blocks = card.get("blocks", ())
     body = _column([header, _blocks(blocks, theme, where+".blocks", part_pitch, card.get("compact", False))]
                    if blocks else [header], 12)

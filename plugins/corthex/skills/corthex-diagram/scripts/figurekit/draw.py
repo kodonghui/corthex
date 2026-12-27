@@ -127,7 +127,8 @@ def header_width(data, theme):
     else:
         tag = pill_width(theme, data["tag"], theme["tag_size"], 600, 17,
                          reserve=True) if data.get("tag") else 0
-        content = max(title, summary, tag)
+        icon = 36 if data.get("stage_title_icon") and data.get("icon") else 0
+        content = max(title+icon, summary, tag)
     return math.ceil(content + 2*theme["margin"])
 
 
@@ -285,7 +286,7 @@ class Canvas:
         t = self.theme
         side = number_width(number)
         fill, ink, stroke = t["pill"][tone or ("tag" if t["name"] == "stage" else "status")]
-        self.rect(Rect(x, y, x+side, y+side), fill, stroke, radius=6, layer=layer)
+        self.rect(Rect(x, y, x+side, y+side), fill, stroke, radius=6, layer=layer, data_diagram_number="true")
         self.text(x+side/2, y+side/2, str(number), size=13, weight=600, fill=ink, anchor="middle", layer=layer)
         return side
 
@@ -309,9 +310,11 @@ class Canvas:
         return outer
 
     def card_header(self, rect, label, sub, *, icon=None, tone="gray", role=None,
-                    gap=False, outside=False, where="card", layer="cards"):
+                    gap=False, outside=False, where="card", layer="cards", number=None, key=False):
         t = self.theme
         x, y = rect.left + t["card_padding"], rect.top
+        if number is not None:
+            x += self.number(x, y+15, number, tone="key" if key else None, layer=layer)+8
         if icon:
             self.badge(icon, x, y+11, tone, layer=layer)
             x += t["badge_size"] + 10
@@ -373,17 +376,19 @@ class Canvas:
                       limit=end-label_x-ROW_GAP, where=where+".label")
         return cy
 
-    def wire_label(self, id, bounds, value, kind="pass", *, layer="labels"):
+    def wire_label(self, id, bounds, value, kind="pass", *, layer="labels", on_line=True):
         t = self.theme
         x, y = bounds.center
         size = t["line_label_size"]
         if t["label_on_line"]:
             fill, ink, border = t["wire_pill"][kind]
-            self.add("<g" + _attrs(data_diagram_label_for="wire-"+id) + ">", layer)
+            if on_line:
+                self.add("<g" + _attrs(data_diagram_label_for="wire-"+id) + ">", layer)
             self.rect(bounds, fill, border, radius=bounds.height/2, layer=layer, obstacle=True)
             self.text(x, y, value, size=size, weight=600, fill=ink, anchor="middle",
                       limit=bounds.width-16, layer=layer, where="wire label")
-            self.add("</g>", layer)
+            if on_line:
+                self.add("</g>", layer)
         else:
             self.text(x, y, value, size=size, weight=600 if kind in ("key", "write") else 500,
                       fill=t["wire_ink"][kind], anchor="middle", limit=bounds.width,
@@ -489,7 +494,13 @@ class Canvas:
             if tag:
                 self.pill(w/2, 58, tag, "tag", size=t["tag_size"], weight=600, height=36,
                           anchor="middle", pad=17, radius=18, layer="labels")
-            self.text(w/2, cy, d["title"], size=t["title_size"], weight=t["title_weight"],
+            center = w/2
+            if d.get("stage_title_icon") and icon:
+                center += 18
+                advance = text_advance(d["title"], t["title_size"], t["title_weight"])
+                advance -= .6*max(0, len(d["title"])-1)
+                self.icon(icon, center-advance/2-36, cy-12, 24, stroke=t["white"], layer="labels")
+            self.text(center, cy, d["title"], size=t["title_size"], weight=t["title_weight"],
                       fill=t["white"], anchor="middle", tracking=-.6, layer="labels")
             self.text(w/2, 168 if tag else 153, d["summary"], size=t["summary_size"], anchor="middle",
                       fill=t["source"], layer="labels")
