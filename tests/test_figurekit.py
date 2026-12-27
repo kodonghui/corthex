@@ -228,6 +228,23 @@ def architecture_case():
 
 
 class RoutingTest(unittest.TestCase):
+    def test_optional_card_clearance_applies_to_parallel_runs_and_labels(self):
+        boxes = {"a": Rect(80, 170, 220, 320), "b": Rect(460, 170, 570, 320)}
+        link = Link("transfer", Port("a", ("right",), 50), Port("b", ("left",), 92),
+                    label_space(THEMES["stage"], "Update"))
+        wire = route(boxes, [link], bounds=Rect(30, 130, 620, 360), tracks_x=(238, 442),
+                     card_clearance=24, label_clearance=16)["transfer"]
+        risers = [x for (x, _), (z, _) in zip(wire.points, wire.points[1:]) if x == z]
+        self.assertTrue(risers)
+        for x in risers:
+            self.assertGreaterEqual(min(x-220, 460-x), 24)
+        self.assertIsNotNone(wire.label)
+        self.assertGreaterEqual(min(wire.label.left-220, 460-wire.label.right), 16)
+        adjacent = {"a": boxes["a"], "b": Rect(255, 170, 365, 320)}
+        short = Link("short", Port("a", ("right",), 50), Port("b", ("left",), 50))
+        self.assertEqual(route(adjacent, [short], bounds=Rect(30, 130, 620, 360),
+                               card_clearance=24)["short"].points, ((220, 220), (255, 220)))
+
     def test_panel_borders_allow_crossing_but_reserve_parallel_clearance(self):
         boxes = {"a": Rect(80, 175, 160, 235), "b": Rect(340, 260, 410, 320)}
         panel = Rect(50, 150, 250, 360)
