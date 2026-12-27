@@ -10,7 +10,9 @@ from .widths import FALLBACK_SCALE, text_advance, text_width
 
 
 _CARD_TITLE_ICONS = {"architecture": "server", "deployment": "box", "erd": "db",
-                     "class": "code", "context": "globe", "data-flow": "branch"}
+                     "class": "code", "context": "globe", "data-flow": "branch", "gantt": "calendar",
+                     "swimlane": "branch", "wbs": "table", "journey": "flag", "sequence": "send"}
+ROLE_ICONS = {"person": "user", "ai": "bot", "automatic": "gear", "system": "server"}
 
 
 def _n(number):
@@ -36,6 +38,10 @@ def pill_width(theme, value, size=12, weight=500, pad=None, *, reserve=False):
     measure = text_width if reserve else text_advance
     pad = theme["pill_padding"] if pad is None else pad
     return math.ceil(measure(value, size, weight) + pad*2 - 1e-6)
+
+
+def number_width(number):
+    return max(24, math.ceil(text_width(str(number), 13, 600) + 10))
 
 
 def label_space(theme, value):
@@ -257,12 +263,14 @@ class Canvas:
         return self.pill(x, cy, ko if self.data.get("lang") == "ko" else en, tone,
                          size=11, height=19, weight=600, anchor=anchor, layer=layer)
 
-    def number(self, x, y, number, *, layer="cards"):
+    def number(self, x, y, number, *, tone=None, layer="cards"):
         """Draw a square sequence badge at its upper left."""
         t = self.theme
-        fill, ink, _ = t["pill"]["tag"] if t["name"] == "stage" else t["pill"]["status"]
-        self.rect(Rect(x, y, x+24, y+24), fill, radius=6, layer=layer)
-        self.text(x+12, y+12, str(number), size=13, weight=600, fill=ink, anchor="middle", layer=layer)
+        side = number_width(number)
+        fill, ink, stroke = t["pill"][tone or ("tag" if t["name"] == "stage" else "status")]
+        self.rect(Rect(x, y, x+side, y+side), fill, stroke, radius=6, layer=layer)
+        self.text(x+side/2, y+side/2, str(number), size=13, weight=600, fill=ink, anchor="middle", layer=layer)
+        return side
 
     def panel(self, rect, *, layer="panels"):
         """Draw a background scope that connectors can enter or leave."""
@@ -407,18 +415,21 @@ class Canvas:
                                       data_diagram_box=_coords(box)) + "/>", layer)
 
     def footer(self, y, items=()):
-        """Draw a legend of (wire kind, label) pairs and the optional source."""
+        """Draw wire and hatch swatches followed by the optional source."""
         t = self.theme
         _fit_width(footer_width(self.data, t, items), self.width, "legend and source")
         x = t["margin"]
         for kind, label in items:
-            stroke, sw, dash = t["wire"][kind]
-            self.add("<line" + _attrs(x1=_n(x), y1=_n(y), x2=_n(x+t["legend_sample"]), y2=_n(y), stroke=stroke,
-                                      stroke_width=max(sw, 2), stroke_dasharray=dash or None,
-                                      data_diagram_decoration="true") + "/>", "labels")
-            if t["name"] == "stage":
-                self.add("<circle" + _attrs(cx=_n(x), cy=_n(y), r=3.2, fill=t["white"],
-                                            data_diagram_decoration="true") + "/>", "labels")
+            if kind == "hatch":
+                self.rect(Rect(x, y-6, x+t["legend_sample"], y+6), "url(#hatch)", t["bar_key"][2],
+                          radius=3, layer="labels")
+            else:
+                stroke, sw, dash = t["wire"][kind]
+                self.add("<line" + _attrs(x1=_n(x), y1=_n(y), x2=_n(x+t["legend_sample"]), y2=_n(y), stroke=stroke,
+                                          stroke_width=max(sw, 2), stroke_dasharray=dash or None,
+                                          data_diagram_decoration="true") + "/>", "labels")
+                if t["name"] == "stage":
+                    self.dot(x, y, 3.2, fill=t["white"], layer="labels")
             x += t["legend_sample"] + 8
             x = self.text(x, y, label, size=t["legend_size"], weight=500, fill=t["on_background"],
                           layer="labels").right + t["legend_spacing"]
