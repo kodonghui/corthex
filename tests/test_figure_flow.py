@@ -140,3 +140,41 @@ class FlowTest(unittest.TestCase):
         self.assert_error(data, "T8", "transitions[0]")
         data["transitions"][0]["to"] = "lost"
         self.assert_error(data, "T2", "transitions[0].to")
+
+    def test_user_flow_example(self):
+        self.assert_example("user-flow-confirm", 4)
+        for theme in THEMES:
+            with self.subTest(theme=theme):
+                svg = self.render(example("user-flow-confirm"), theme, 4)
+                texts = [el.text for el in svg.iter(SVG + "text")]
+                for label in ("PC", "휴대폰", "확정하고 기록 요청", "실패 · 그림 버전이 바뀜", "시스템", "AI"):
+                    self.assertIn(label, texts)
+                button = next(el for el in svg.iter(SVG + "text") if el.text == "확정하고 기록 요청")
+                bounds = [float(value) for value in button.get("data-diagram-box").split()]
+                port = svg.find(".//*[@data-diagram-port-for='wire-write-confirm']")
+                self.assertLess(bounds[1], float(port.get("cy")))
+                self.assertGreater(bounds[3], float(port.get("cy")))
+                failure = svg.find(".//*[@id='wire-changed']")
+                self.assertTrue(failure.get("stroke-dasharray"))
+                screen = svg.find(".//*[@data-diagram-id='changes']")
+                process = svg.find(".//*[@data-diagram-id='store']")
+                self.assertNotEqual(screen.get("rx"), process.get("rx"))
+
+    def test_user_flow_scaled_content_and_bad_button_reference(self):
+        for count in (2, 8):
+            data = {**BASE, "form": "user-flow", "screens": [
+                {"id": "screen-{}".format(i), "label": "Screen {}".format(i), "address": "/page",
+                 "buttons": [{"id": "next", "label": "Continue"}],
+                 "sees": ["주문에 담긴 항목과 현재 배송 상태를 확인"]} for i in range(count)
+            ], "links": [
+                {"id": "show-{}".format(i), "from": "screen-{}.next".format(i),
+                 "to": "screen-{}".format(i+1)} for i in range(count-1)
+            ]}
+            for theme in THEMES:
+                with self.subTest(count=count, theme=theme):
+                    self.render(data, theme, count-1)
+        data["screens"][0]["buttons"][0]["disabled"] = True
+        self.assert_error(data, "T2", "enabled button")
+        data["screens"][0]["buttons"][0]["disabled"] = False
+        data["screens"][0]["label"] = "화면에 들어가지 않는 이름 " * 100
+        self.assert_error(data, "T8", "screens[0]")

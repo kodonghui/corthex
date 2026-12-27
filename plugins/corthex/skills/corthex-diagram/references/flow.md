@@ -50,3 +50,21 @@ five values defined for `change_sets.state`.
 Use the same ID for `from` and `to` to draw a self-loop. Use two transitions
 with separate IDs and events for a move in each direction. Use `path: "key"`
 for one directed main path. The other connector kinds match flowchart links.
+
+## User flow
+
+[Confirm a NEXUS diagram](../assets/user-flow-confirm.json) follows the
+confirmation from the changes page through the record request.
+
+| Field | Meaning |
+| --- | --- |
+| `form` | `user-flow` |
+| `screens` | Each record has `id` and the displayed `label`. The default `kind` is `screen`. Optional `sub` is a short screen identifier, `address` is the route pattern and `devices` lists `pc` or `phone`. |
+| Screen rows | `sees` lists visible content. Each `buttons` entry has `id` and `label`. Set `disabled: true` when a control cannot be used. |
+| Background work | Set `kind: "process"` and give it a `role`. Use optional `sub` for the API or job name and `notes` for the work performed. |
+| `links` | Each link has `id`, `from` and `to`. Use `screen.button` to link from an enabled button. Use a plain card ID when linking from a process and for every destination. |
+| Link meaning | Use `path: "key"` for one main journey. The other link kinds are `pass` (default), `back` and `failure`. Failure adds a named pill and uses a dashed neutral connector. Supply an optional `label` to explain the outcome. |
+
+Cards accept the same positioning and appearance fields as flowchart steps.
+Use the visible name of a screen or control and reserve the actual API or job
+name for a background process.
