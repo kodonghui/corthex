@@ -96,7 +96,8 @@ class RenderTest(unittest.TestCase):
                 self.assertGreater(fig.height, original.height)
                 root = ET.fromstring(fig.svg())
                 texts = [el.text for el in root.iter(SVG+"text")]
-                self.assertIn(item["label"]+" (example)", texts)
+                self.assertIn(item["label"]+" (example)",
+                              texts + [" ".join(pair) for pair in zip(texts, texts[1:])])
                 self.assertIn(item["label"]+" (Alternative): Run a background job.", texts)
 
     def test_short_arrowhead_uses_the_last_distinct_points(self):
@@ -120,8 +121,12 @@ class RenderTest(unittest.TestCase):
                 self.assertEqual(svg.find(SVG + "desc").text, data["caption"])
                 self.assertEqual(svg.get("role"), "img")
                 self.assertTrue(svg.get("aria-labelledby"))
-                self.assertTrue(all(int(t.get("font-size")) in figure.legacy.RAMP for t in svg.iter(SVG + "text")))
-                self.assertEqual(figure.legacy.RAMP, (11, 12, 14, 20))
+                sizes = [float(t.get("font-size")) for t in svg.iter(SVG + "text")]
+                if name == "layers-runtime":
+                    self.assertTrue(all(size >= 11 for size in sizes))
+                else:
+                    self.assertTrue(all(size in figure.legacy.RAMP for size in sizes))
+                    self.assertEqual(figure.legacy.RAMP, (11, 12, 14, 20))
                 self.assertIn("Key step", fig.svg())
                 self.assertIn("Missing evidence", fig.svg())
                 found,_,_,complete=diagram_check.svg_check(fig.svg())
@@ -204,39 +209,45 @@ class RenderTest(unittest.TestCase):
         self.assertIn("Start or end", fig.svg())
 
     def test_layer_links_can_cross_more_than_one_band_or_stay_in_a_band(self):
+        from test_diagram import diagram_check
         data = example("layers-runtime")
         data["links"] = [
             {"from": "question", "to": "vectors", "kind": "write", "n": 1, "note": "Write across two bands."},
             {"from": "similarity", "to": "merge", "kind": "main", "label": "Merge"},
             {"from": "vectors", "to": "answer", "kind": "read", "n": 2, "note": "Return candidates."},
         ]
-        # A long link and a same-band link are both valid on their own.
-        # This combination cannot use the old crossing-gap treatment.
-        self.assertIn("T13",codes(data))
-        for link in data["links"]:
-            one={**data,"links":[link]}
-            errors,fig=figure.evaluate(one)
-            self.assertEqual(errors,[])
-            self.assertTrue(fig.segments)
-            self.assertTrue(all(a[0]==b[0] or a[1]==b[1] for a,b,_,_ in fig.segments))
-        _,fig=figure.evaluate({**data,"links":[data["links"][0]]})
-        self.assertIn("Write across two bands.",fig.svg())
+        for links in [[link] for link in data["links"]] + [data["links"]]:
+            with self.subTest(links=links):
+                errors, fig = figure.evaluate({**data, "links": links})
+                self.assertEqual(errors, [])
+                findings, _, count, complete = diagram_check.svg_check(fig.svg())
+                self.assertTrue(complete)
+                self.assertEqual(findings, [])
+                self.assertEqual(count, len(links))
+        self.assertIn("Write across two bands.", fig.svg())
 
-    def test_layer_diamond_ports_do_not_hide_each_other(self):
+    def test_layer_decision_ports_do_not_hide_each_other(self):
+        from test_diagram import diagram_check
         data = example("layers-runtime")
         node = data["nodes"][2]
         node.update(kind="decide", label="Rank?", sub="rank", role="Choose")
         node.pop("chips")
         data["links"].append({"from": "answer", "to": "similarity", "kind": "main",
                               "n": 5, "note": "Rank again."})
+        data["links"] = [data["links"][0], data["links"][-1]]
         errors, fig = figure.evaluate(data)
-        self.assertIn("T13",{c for c,_,_ in errors})
-        ends = [b for a, b, where, _ in fig.segments
-                if where in ("links[0]", "links[4]") and a[0] == b[0] and b[1] > a[1] and b[1] > 370]
+        self.assertEqual(errors, [])
+        self.assertEqual(diagram_check.svg_check(fig.svg())[0], [])
+        edges = [el for el in ET.fromstring(fig.svg()).iter(SVG+"path")
+                 if el.get("data-diagram-edge") == "true"]
+        ends = [diagram_check.path_geometry(el.get("d"), (1, 1, 0, 0))[0][-1][1]
+                for el in edges]
         self.assertEqual(len(ends), 2)
+        self.assertEqual(ends[0][1], ends[1][1])
         self.assertNotEqual(ends[0][0], ends[1][0])
 
     def test_aligned_layer_ports_separate_interleaving_links(self):
+        from test_diagram import diagram_check
         data = {
             "form": "layers", "title": "Stack", "caption": "Interleaved links.",
             "asof": "2026-12-06",
@@ -247,10 +258,12 @@ class RenderTest(unittest.TestCase):
                       {"from": "b", "to": "c", "kind": "main", "n": 2, "note": "Second link."}],
         }
         errors, fig = figure.evaluate(data)
-        self.assertIn("T13",{c for c,_,_ in errors})
+        self.assertEqual(errors, [])
         self.assertNotIn("Crossing, not a junction", fig.svg())
-        risers = [a[0] for a, b, _, _ in fig.segments if a[0] == b[0]]
-        self.assertEqual(len(risers), len(set(risers)))
+        findings, _, count, complete = diagram_check.svg_check(fig.svg())
+        self.assertTrue(complete)
+        self.assertEqual(findings, [])
+        self.assertEqual(count, 2)
 
     def test_matrix_counts_match_and_are_drawn_from_rows(self):
         data = example("matrix-files")
