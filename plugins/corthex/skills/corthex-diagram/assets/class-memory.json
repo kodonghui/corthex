@@ -1,0 +1,355 @@
+{
+  "form": "class",
+  "lang": "ko",
+  "title": "기억 저장소와 진단 클래스",
+  "summary": "저장소는 읽기 범위를, 진단 클래스는 기록 방식을 확장합니다",
+  "caption": "저장소 상속 계열과 그 안에서 쓰는 진단 클래스를 보여 줍니다. 호출 인자는 생략했습니다.",
+  "tag": "corthex-memory",
+  "icon": "code",
+  "source": "출처: corthex f80bdba9, corthex-memory의 memory_lib",
+  "cards": [
+    {
+      "id": "memory",
+      "label": "MemoryStore",
+      "col": 0,
+      "row": 0,
+      "kind": "class",
+      "icon": "code",
+      "tone": "blue",
+      "sub": "store.py",
+      "attributes": [
+        {
+          "label": "folder",
+          "visibility": "public",
+          "type": "Path"
+        }
+      ],
+      "methods": [
+        {
+          "label": "record()",
+          "visibility": "public",
+          "type": "dict"
+        },
+        {
+          "label": "configuration()",
+          "visibility": "public",
+          "type": "Configuration"
+        },
+        {
+          "label": "_lock()",
+          "visibility": "private",
+          "type": "Lock"
+        },
+        {
+          "label": "_guard()",
+          "visibility": "private",
+          "type": "Callable"
+        }
+      ],
+      "more": 5
+    },
+    {
+      "id": "diagnostics",
+      "label": "Diagnostics",
+      "col": 1,
+      "row": 0,
+      "kind": "class",
+      "icon": "info",
+      "tone": "violet",
+      "sub": "diagnostics.py",
+      "attributes": [
+        {
+          "label": "store",
+          "visibility": "public",
+          "type": "MemoryStore"
+        },
+        {
+          "label": "_ready",
+          "visibility": "private",
+          "type": "tuple"
+        }
+      ],
+      "methods": [
+        {
+          "label": "failure()",
+          "visibility": "public",
+          "type": "bool"
+        },
+        {
+          "label": "timing()",
+          "visibility": "public",
+          "type": "bool"
+        },
+        {
+          "label": "read_gate()",
+          "visibility": "public",
+          "type": "dict"
+        }
+      ],
+      "more": 7
+    },
+    {
+      "id": "worker",
+      "label": "WorkerStore",
+      "col": 0,
+      "row": 1,
+      "kind": "class",
+      "icon": "code",
+      "tone": "blue",
+      "sub": "worker_support.py",
+      "attributes": [
+        {
+          "label": "fence",
+          "visibility": "public",
+          "type": "PathFence"
+        },
+        {
+          "label": "logger",
+          "visibility": "public",
+          "type": "BoundDiagnostics"
+        }
+      ],
+      "methods": [
+        {
+          "label": "check()",
+          "visibility": "public",
+          "type": "None"
+        },
+        {
+          "label": "lease()",
+          "visibility": "public",
+          "type": "ContextManager"
+        },
+        {
+          "label": "flush()",
+          "visibility": "public",
+          "type": "None"
+        }
+      ],
+      "more": 15
+    },
+    {
+      "id": "bound",
+      "label": "BoundDiagnostics",
+      "col": 1,
+      "row": 1,
+      "kind": "class",
+      "icon": "info",
+      "tone": "violet",
+      "sub": "worker_support.py",
+      "attributes": [],
+      "methods": [
+        {
+          "label": "_path_check()",
+          "visibility": "private",
+          "type": "None"
+        },
+        {
+          "label": "_reader()",
+          "visibility": "private",
+          "type": "bytes"
+        },
+        {
+          "label": "_append()",
+          "visibility": "private",
+          "type": "bool"
+        }
+      ],
+      "more": 2
+    },
+    {
+      "id": "format2",
+      "label": "C2Store",
+      "col": 0,
+      "row": 2,
+      "kind": "class",
+      "icon": "code",
+      "tone": "blue",
+      "sub": "c2_store.py",
+      "attributes": [
+        {
+          "label": "LATE",
+          "visibility": "public",
+          "type": "bool"
+        }
+      ],
+      "methods": [
+        {
+          "label": "_pinned()",
+          "visibility": "private",
+          "type": "None"
+        },
+        {
+          "label": "record()",
+          "visibility": "public",
+          "type": "dict"
+        }
+      ]
+    },
+    {
+      "id": "command",
+      "label": "CommandStore",
+      "col": 0,
+      "row": 3,
+      "kind": "class",
+      "icon": "code",
+      "tone": "blue",
+      "sub": "c2_store.py",
+      "attributes": [
+        {
+          "label": "logger",
+          "visibility": "public",
+          "type": "BoundDiagnostics"
+        },
+        {
+          "label": "config",
+          "visibility": "public",
+          "type": "Configuration | None"
+        },
+        {
+          "label": "fence",
+          "visibility": "public",
+          "type": "PathFence"
+        }
+      ],
+      "methods": [
+        {
+          "label": "bind()",
+          "visibility": "public",
+          "type": "None"
+        }
+      ],
+      "more": 7
+    },
+    {
+      "id": "hook",
+      "label": "HookStore",
+      "col": 0,
+      "row": 4,
+      "kind": "class",
+      "icon": "code",
+      "tone": "blue",
+      "sub": "c2_store.py",
+      "attributes": [
+        {
+          "label": "LATE",
+          "visibility": "public",
+          "type": "bool"
+        },
+        {
+          "label": "FENCED_RAW",
+          "visibility": "public",
+          "type": "bool"
+        },
+        {
+          "label": "logger",
+          "visibility": "public",
+          "type": "HookDiagnostics"
+        }
+      ],
+      "methods": [
+        {
+          "label": "_read_record()",
+          "visibility": "private",
+          "type": "Any"
+        },
+        {
+          "label": "_guard()",
+          "visibility": "private",
+          "type": "Callable"
+        }
+      ],
+      "more": 1
+    },
+    {
+      "id": "hook-report",
+      "label": "HookDiagnostics",
+      "col": 1,
+      "row": 4,
+      "kind": "class",
+      "icon": "info",
+      "tone": "violet",
+      "sub": "c2_store.py",
+      "attributes": [],
+      "methods": [
+        {
+          "label": "_reader()",
+          "visibility": "private",
+          "type": "bytes"
+        },
+        {
+          "label": "failure() (상속)",
+          "visibility": "public",
+          "type": "bool"
+        },
+        {
+          "label": "timing() (상속)",
+          "visibility": "public",
+          "type": "bool"
+        }
+      ]
+    }
+  ],
+  "links": [
+    {
+      "id": "memory-worker",
+      "from": "memory",
+      "to": "worker",
+      "kind": "inherit"
+    },
+    {
+      "id": "worker-format2",
+      "from": "worker",
+      "to": "format2",
+      "kind": "inherit"
+    },
+    {
+      "id": "format2-command",
+      "from": "format2",
+      "to": "command",
+      "kind": "inherit"
+    },
+    {
+      "id": "command-hook",
+      "from": "command",
+      "to": "hook",
+      "kind": "inherit"
+    },
+    {
+      "id": "diagnostics-bound",
+      "from": "diagnostics",
+      "to": "bound",
+      "kind": "inherit"
+    },
+    {
+      "id": "bound-hook-report",
+      "from": "bound",
+      "to": "hook-report",
+      "kind": "inherit"
+    },
+    {
+      "id": "worker-logger",
+      "from": "worker",
+      "to": "bound",
+      "kind": "contain",
+      "from_side": "right",
+      "to_side": "left"
+    },
+    {
+      "id": "hook-logger",
+      "from": "hook",
+      "to": "hook-report",
+      "kind": "contain",
+      "from_side": "right",
+      "to_side": "left"
+    },
+    {
+      "id": "diagnostic-store",
+      "from": "diagnostics",
+      "to": "memory",
+      "kind": "depend",
+      "from_side": "left",
+      "to_side": "right"
+    }
+  ]
+}

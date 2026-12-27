@@ -1,6 +1,7 @@
 """Card forms. ERD cards give each table field an optional link port."""
 from time import perf_counter
 
+from .cards_class import class_diagram
 from .cards_deployment import deployment
 from .cards_graph import render_graph, validate_graph
 from .draw import Canvas, boundary_text, footer_width, header_width, label_space, line_legend, row_width
@@ -279,4 +280,4 @@ def architecture(data, findings, theme, font):
     return render_graph(data, theme, font, column_gap=63, row_gap=24, align_parts=True)
 
 
-FORMS = {"erd": erd, "architecture": architecture, "deployment": deployment}
+FORMS = {"erd": erd, "architecture": architecture, "deployment": deployment, "class": class_diagram}
