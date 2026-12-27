@@ -122,3 +122,19 @@ class CardFormTest(unittest.TestCase):
             self.assertEqual(wire.get("stroke-dasharray"), "5 4")
             self.assertTrue(tip.get("d").endswith(" Z"))
             self.assertIn("인터페이스", texts(canvas.svg()))
+
+    def test_context_reuses_the_same_layout_with_changed_actors(self):
+        data = example("context-umbrella")
+        data["actors"] = data["actors"][:2] + data["actors"][3:4]
+        ids = {actor["id"] for actor in data["actors"]}
+        data["flows"] = [item for item in data["flows"] if item["actor"] in ids]
+        data["actors"][0]["label"] = "우산을 대여하고 반납하는 이용자"
+        data["actors"][1]["label"] = "Weather service"
+        data["actors"][1]["outside"] = True
+        for mode in ("board", "stage"):
+            findings, recap = figure.evaluate(data, mode)
+            self.assertEqual(findings, [])
+            first = recap.frame(data["flows"][0]).svg()
+            self.assertEqual(diagram_check.svg_check(first)[0], [])
+            self.assertIn("Weather service", texts(first))
+            self.assertEqual(recap.width, int(ET.fromstring(first).get("width")))

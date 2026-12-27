@@ -53,3 +53,11 @@ Use these relationship kinds.
 | `depend` | Put the dependency's user in `from`. A dotted line has an open arrow at the dependency. |
 
 [Class example](../assets/class-memory.json)
+
+## System context
+
+Set `form` to `context` and use the existing `system`, `actors` and `flows` fields described in [forms.md](forms.md#4-system-context-form). The same actor side, row, primary exchange and evidence rules apply. Each linked exchange has a row on its actor. The central system has numbered capabilities. An actor may supply an optional `icon` and explicit `outside` flag. The generator uses a role icon when none is supplied and defaults system and AI actors on the sides to outside services.
+
+Use either theme with `--steps` or `--step N`. The figure keeps the same outline, rows and connector geometry through the narration. Each frame highlights one exchange, its actor and its named capability. The notes and example alternatives remain available as accessible descriptions. The last frame is the complete map.
+
+[Context example](../assets/context-umbrella.json)
