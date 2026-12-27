@@ -110,7 +110,13 @@ def class_diagram(data, findings, theme, font):
         en, kr, tone = _CATEGORIES[card["kind"]]
         cards.append(dict(card, blocks=blocks+card.get("blocks", []), compact=True,
                           badge={"label": kr if ko else en, "tone": tone}))
-    for item in data["links"]:
+    def order(item):
+        if item["kind"] in ("inherit", "implement"):
+            child = by_id[item["to"]]
+            return (0, item["from"], child["col"], child["row"])
+        return (1, item["id"], 0, 0)
+
+    for item in sorted(data["links"], key=order):
         links.append(dict(item, from_side="bottom", to_side="top")
                      if item["kind"] in ("inherit", "implement") else item)
     names = {item["kind"]: item["label"] for item in data.get("legend", ())}

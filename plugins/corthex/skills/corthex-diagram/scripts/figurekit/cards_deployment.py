@@ -19,6 +19,7 @@ def deployment(data, findings, theme, font):
 
     ko = data.get("lang") == "ko"
     names = {card["id"]: card["kind"] for card in data["cards"]}
+    positions = {card["id"]: (card["col"], card["row"]) for card in data["cards"]}
     captions = ("이미지", "실행 사용자", "메모리", "CPU") if ko else ("Image", "Run as", "Memory", "CPU")
     cards, links, depends = [], list(data["links"]), {}
     used = {item["id"] for item in links}
@@ -76,6 +77,14 @@ def deployment(data, findings, theme, font):
                 continue
             prerequisites.append(parent)
             edge = {"from": parent, "to": card["id"], "kind": "grade"}
+            col, row = positions[parent]
+            if row == card["row"] and col != card["col"]:
+                forward, back = ("right", "left") if col < card["col"] else ("left", "right")
+                edge.update(from_side=forward, to_side=back, _lane=.68)
+                for i_link, other in enumerate(links):
+                    if (other["kind"] == "pass" and {other["from"], other["to"]} == {parent, card["id"]} and
+                            other.get("from_side") in ("left", "right") and other.get("to_side") in ("left", "right")):
+                        links[i_link] = dict(other, _lane=.35)
             if item.get("condition"):
                 edge["label"] = item["condition"]
             add_link("dependency-{}-{}".format(i, j), **edge)

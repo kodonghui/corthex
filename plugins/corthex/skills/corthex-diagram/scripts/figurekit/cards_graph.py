@@ -169,11 +169,17 @@ def _draw_panels(canvas, panels, areas):
 
 
 def _link(item, theme, layouts=None, label_measure=label_space):
+    fixed = None
+    if layouts and item.get("_lane"):
+        left, right = (layouts[item[end].split(".")[0]] for end in ("from", "to"))
+        fixed = min(left.height, right.height)*item["_lane"]
+
     def port(end):
         card, _, part = item[end].partition(".")
         side = item.get(end+"_side")
         sides = (side,) if side else ("left", "right") if part else SIDES
-        return Port(card, sides, layouts[card].ports[part] if part and layouts else None)
+        offset = layouts[card].ports[part] if part and layouts else fixed
+        return Port(card, sides, offset)
 
     label = label_measure(theme, item["label"]) if item.get("label") else None
     return Link(item["id"], port("from"), port("to"), label)
