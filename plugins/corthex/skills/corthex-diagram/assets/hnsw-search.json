@@ -1,6 +1,8 @@
 {
- "title": "HNSW search: long jumps on the upper layers, a wide search on layer 0",
+ "title": "HNSW search across three layers",
+ "summary": "Long jumps above, a wider search on layer 0",
  "caption": "Fourteen nodes and one question. Every node keeps its place on every layer, and every distance is measured from the question.",
+ "source": "corthex 8d72b736 · hnsw-search.json",
  "lang": "en",
  "labels": {
   "link": "Link kept for search (no meaning)"

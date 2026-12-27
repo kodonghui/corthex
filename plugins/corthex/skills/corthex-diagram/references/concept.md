@@ -44,9 +44,13 @@ python3 '<skill>/scripts/concept-figure.py' --check -- '<spec.json>'
 python3 '<skill>/scripts/concept-figure.py' -o '<out.svg>' -- '<spec.json>'
 python3 '<skill>/scripts/concept-figure.py' --structure -o '<out.svg>' -- '<spec.json>'
 python3 '<skill>/scripts/concept-figure.py' --sheet 5,6 -o '<out.svg>' -- '<spec.json>'
+python3 '<skill>/scripts/concept-figure.py' --theme stage --font '<local.woff2>' --frame 1 -o '<out.svg>' -- '<spec.json>'
 ```
 
 - With frames, `-o figure.svg` writes `figure-1.svg`, `figure-2.svg` and so on, one per frame. `--frame N` writes one frame, `--structure` the picture with no frame, and `--sheet` several frames side by side, two to a row.
+- Use `--theme board` (the default) for a light workboard and `--theme stage` for a navy presentation. The sheet uses the same theme and shares one title across its tiles.
+- Pass `--font` to embed a local WOFF2, for example `~/.corthex/fonts/PretendardVariable.woff2` if available. With no file supplied, the SVG uses the Pretendard font stack.
+- Use `-` as the spec path for UTF-8 input on standard input. Exit codes are 0 for success or warnings, 1 for spec, frame selection or layout errors, and 2 for unreadable input, command-line syntax errors or write errors.
 - [assets/hnsw-search.json](../assets/hnsw-search.json) is a worked example: an HNSW search over three layers, with a comparison of `ef=3` and `ef=1`. Its frames were copied from a run of the HNSW search algorithm on the same points.
 
 ### The spec
@@ -54,6 +58,7 @@ python3 '<skill>/scripts/concept-figure.py' --sheet 5,6 -o '<out.svg>' -- '<spec
 | Field | What it holds |
 | --- | --- |
 | `title`, `caption` | The SVG's title and description, for readers who cannot see the picture. Show the caption under the picture as well |
+| `summary`, `source` | Optional takeaway in the header and source in the footer |
 | `lang` | `en` or `ko`: the language of the words the script writes itself, such as the legend |
 | `labels` | Your words for legend items, such as `{"link": "Link kept for search (no meaning)"}` |
 | `view` | `stack` for layers (the default when there are two or more), `flat` for one plane |
@@ -86,20 +91,20 @@ A frame holds:
 
 | Item | Drawn as |
 | --- | --- |
-| Question | Red star, in the same place on every layer |
-| Node being checked (`current`) | Solid blue circle |
-| Kept in the list (`candidates`) | Light blue circle with a thick blue border |
-| Checked (`visited`) | Grey circle |
+| Question | Star, in the same place on every layer |
+| Node being checked (`current`) | Rounded square in the theme's highlight |
+| Kept in the list (`candidates`) | Blue hexagon |
+| Checked (`visited`) | Grey double ring |
 | Dropped | Dotted circle with a cross |
-| Result | Solid green circle |
-| Move (`path`) | Thick blue arrow along a link |
-| Down one layer (`descend`) | Dashed blue arrow to the same node below |
+| Result | Green diamond |
+| Move (`path`) | Highlighted arrow along a link |
+| Down one layer (`descend`) | Dashed highlighted arrow to the same node below |
 | Link kept for search | Thin grey line |
 | Relation | Purple line, with its label |
 | Same node on another layer | Dotted grey line |
 | Distance from the question | Dashed red line with the value |
 
-The legend shows only what the picture uses. The picture is a white card with fixed colours, so it reads the same on a dark page.
+The focused plane sits above the panel background. The surrounding planes are shallower and their marks are quieter. In the step column, the current card expands for the reason and the ranked list with distances. Past and future cards show their title on one line. The legend contains the marks and lines used in that frame.
 
 ### What it checks
 
@@ -126,15 +131,15 @@ It does not check that the algorithm is right, that a label stays clear of every
 - **Notion:** attach a PNG rendered at twice the size (scale 2), and keep the spec and the SVG next to the document in the repository or the project's files. Notion does not draw the SVG source.
 - **GitHub and Markdown:** commit the SVG next to the document and show it as an image, with the caption as its alternative text.
 - **A page you publish, such as an artifact:** put the SVG in the page.
-- **Rendering a PNG:** use a browser or a tool the user installed. Open the SVG in a browser and take a screenshot at twice the size, or run `rsvg-convert -z 2 -o figure.png figure.svg`. The SVG asks for IBM Plex Sans KR, Noto Sans KR, Apple SD Gothic Neo or Malgun Gothic, so Korean text needs one of them installed where it is rendered.
+- **Rendering a PNG:** open the SVG in a local browser and take a screenshot at twice the size. Embed Pretendard with `--font` when the figure must carry its font with it.
 
 ## 5. Check
 
 1. Run the script with `--check`. Fix every error, and fix each warning or say why it stays.
-2. Render every frame and look at it at the size it will be shown: no connector curves, diagonal routes or crossings in a schematic, no line over text, no crowded corner or node hidden under the star. Run the rendered SVG check for schematic connectors; for plots with real geometric lines explicitly check the measured geometry and labels without claiming an orthogonal-route pass. Move schematic nodes in the spec to fix it, and keep the new positions in every frame.
+2. Run `diagram-check.py --require-check` on the rendered SVG, then look at every frame at its intended size. The generator marks straight segments that encode plot coordinates with `data-diagram-geometry="true"`. The checker recognizes those segments as plotted geometry. Inspect their intersections, nearby labels and point marks in the PNG. Schematic connectors still follow the orthogonal route checks.
 3. Compare each frame's states with the run of the algorithm.
 4. Say what you looked at and what you did not.
 
 ## 6. Other concept figures
 
-For a structure the script does not draw, such as an array, table rows with pointers or a tree of pages, follow the exception in [the drawing step](../SKILL.md#2-draw-by-the-grammar). First tell the user which layout the generator cannot draw and why the figure needs it. If drawing by hand, keep fixed positions, one example through the series, a white card with fixed colours, text of at least 12 px, a legend for every colour and a step column for a walk. Then render and inspect it as in section 5.
+For a structure the script does not draw, such as an array, table rows with pointers or a tree of pages, follow the exception in [the drawing step](../SKILL.md#2-draw-by-the-grammar). First tell the user which layout the generator cannot draw and why the figure needs it. If drawing by hand, keep fixed positions, one example through the series, the board or stage palette, text of at least 11 px, a legend and a step column for a walk. Then render and inspect it as in section 5.

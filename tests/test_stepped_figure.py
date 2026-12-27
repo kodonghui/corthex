@@ -5,6 +5,7 @@ import json
 import math
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -18,6 +19,7 @@ SCRIPT = SKILL / "scripts" / "stepped-figure.py"
 EXAMPLE = SKILL / "assets" / "request-path.json"
 GUIDE = SKILL / "references" / "stepped.md"
 SVG = "{http://www.w3.org/2000/svg}"
+sys.path.insert(0, str(SCRIPT.parent))
 
 
 def load():
@@ -58,7 +60,7 @@ def codes(data):
 
 
 def parse(model, index):
-    return ET.fromstring(figure.serialize(figure.frame(model, index)))
+    return ET.fromstring(figure.frame(model, index).svg())
 
 
 def node_positions(root):
@@ -210,7 +212,7 @@ class SpecTest(unittest.TestCase):
         findings, model = figure.evaluate(data)
         self.assertEqual(sum(code == "S1" and level == "warn" for code, level, _ in findings), 4)
         self.assertNotIn("ignored-field", str(findings))
-        self.assertNotIn("not rendered", figure.serialize(figure.frame(model, 0)))
+        self.assertNotIn("not rendered", figure.frame(model, 0).svg())
 
     def test_all_advisory_rules_are_named(self):
         data = small()
@@ -298,8 +300,8 @@ class SpecTest(unittest.TestCase):
 
     def test_zone_warns_for_nonmember_tag_even_when_box_is_outside(self):
         data = small()
-        data["nodes"][0].update(x=50, y=50)
-        data["nodes"][1].update(x=50, y=15)
+        data["nodes"][0].update(x=50, y=70)
+        data["nodes"][1].update(x=50, y=10)
         data["zones"] = [{"label": "Zone", "nodes": ["a"]}]
         data["steps"][0]["tags"] = {"b": "B note"}
         findings, model = figure.evaluate(data)
@@ -309,18 +311,17 @@ class SpecTest(unittest.TestCase):
         self.assertTrue(any(code == "S17" and "step 1.zones[0]" in msg
                             and "encloses a nonmember" in msg for code, _, msg in findings))
 
-    def test_group_label_warns_if_it_overlaps_a_badge_inside_the_outline(self):
+    def test_status_chips_stay_inside_the_card_below_the_zone_heading(self):
         data = small()
-        data["zones"] = [{"label": "A"*14, "nodes": ["c"]}]
+        data["zones"] = [{"label": "Store", "nodes": ["c"]}]
         findings, model = figure.evaluate(data)
-        zone = data["zones"][0]
-        label = model.zone_label_box(zone, 1)
-        self.assertLessEqual(label[2], model.zone_box(zone, 1)[2]-4)
-        self.assertTrue(any(figure.overlap(label, badge) for badge in model.badge_boxes(1)))
-        self.assertTrue(any(code == "S17" and "group label does not fit" in msg
-                            for code, _, msg in findings))
+        self.assertEqual(findings, [])
+        label = model.zone_label_box(data["zones"][0], 1)
+        self.assertLess(label[3], model.box["c"][1])
+        card = parse(model, 1).find(".//*[@data-node-index='2']")
+        self.assertIn("+ New", [el.text for el in card.iter(SVG+"text")])
 
-    def test_tag_near_added_box_badge_reports_node_position(self):
+    def test_tag_near_added_box_reports_node_position(self):
         data = small()
         data["nodes"][0].update(x=50, y=20)
         data["nodes"][1].update(x=100, y=0)
@@ -329,8 +330,7 @@ class SpecTest(unittest.TestCase):
         data["steps"][1]["tags"] = {"a": "A tag extends across the box"}
         findings, model = figure.evaluate(data)
         tag = model.tag_boxes(1)["a"]
-        self.assertFalse(figure.overlap(tag, model.box["c"], 2))
-        self.assertTrue(any(figure.overlap(tag, badge) for badge in model.badge_boxes(1)))
+        self.assertTrue(figure.overlap(tag, model.box["c"], 2))
         self.assertTrue(any(code == "S17" and "step 2.tags: tag for nodes[0]" in msg for code, _, msg in findings))
 
     def test_first_specific_label_takes_precedence_with_a_warning(self):
@@ -342,25 +342,41 @@ class SpecTest(unittest.TestCase):
         data["steps"][0]["flows"][0]["labels"] = [""]
         self.assertEqual(figure.evaluate(data)[1].states[0]["moves"][0][-1], "general")
 
-    def test_orthogonal_arrow_ends_near_actual_diamond_and_stadium_outline(self):
-        a, b = (0, 0, 90, 50), (200, 100, 320, 160)
-        for kind in ("decide", "term"):
-            points=figure.connection(a,b,b_kind=kind)
-            self.assertTrue(all(p[0]==q[0] or p[1]==q[1] for p,q in zip(points,points[1:])))
-            p,q=points[-2:]
-            length=math.hypot(q[0]-p[0],q[1]-p[1])
-            dx,dy=(q[0]-p[0])/length,(q[1]-p[1])/length
-            self.assertFalse(figure.contains_outline(b, kind, q[0]+dx*3, q[1]+dy*3))
-            self.assertTrue(figure.contains_outline(b, kind, q[0]+dx*5, q[1]+dy*5))
-
     def test_worked_example_all_svg_frames_pass_route_lint(self):
         from test_diagram import diagram_check
-        findings,model=figure.evaluate(example())
-        self.assertEqual(findings,[])
-        for i in range(len(model.steps)):
-            found,_,_,complete=diagram_check.svg_check(figure.serialize(figure.frame(model,i)))
+
+        for theme in figure.THEMES:
+            findings, model = figure.evaluate(example(), theme)
+            self.assertEqual(findings, [])
+            for i in range(len(model.steps)):
+                with self.subTest(theme=theme, step=i+1):
+                    canvas = figure.frame(model, i)
+                    source = canvas.svg()
+                    self.assertEqual(source, figure.frame(model, i).svg())
+                    found, _, count, complete = diagram_check.svg_check(source)
+                    self.assertTrue(complete)
+                    self.assertGreater(count, 0)
+                    self.assertEqual(found, [])
+                    root = ET.fromstring(source)
+                    self.assertTrue(all(float(el.get("font-size")) >= 11 for el in root.iter(SVG+"text")))
+                    for j, (_, target, points, _, _, number) in enumerate(model.frame_geometry(i)[0]):
+                        self.assertTrue(all(math.dist(a, b) >= figure.MIN_STEP-.001
+                                            for a, b in zip(points[1:-2], points[2:-1])))
+                        if not number:
+                            continue
+                        x, y = points[-1]
+                        b = model.card_bounds(i, target)
+                        self.assertTrue(b.left <= x <= b.right and b.top <= y <= b.bottom)
+                        self.assertTrue(x in (b.left, b.right) or y in (b.top, b.bottom))
+                        self.assertIsNotNone(root.find(".//*[@data-diagram-arrow-for='wire-{}']".format(j)))
+                        self.assertIsNotNone(root.find(".//*[@data-diagram-port-for='wire-{}']".format(j)))
+                    if theme == "stage":
+                        self.assertIsNotNone(root.find(".//*[@data-diagram-label-for]"))
+            source = figure.sheet(model, [0, 2, 0], 2)
+            found, _, count, complete = diagram_check.svg_check(source)
+            self.assertEqual(found, [])
             self.assertTrue(complete)
-            self.assertEqual(found,[])
+            self.assertGreater(count, 0)
 
     def test_small_row_offsets_use_straight_connectors_in_recap(self):
         from test_diagram import diagram_check
@@ -375,13 +391,15 @@ class SpecTest(unittest.TestCase):
         for _, _, points, _, _, _ in routes:
             self.assertEqual(len(points), 2)
             self.assertEqual(points[0][1], points[1][1])
-        svg = figure.serialize(figure.frame(model, 1))
+        svg = figure.frame(model, 1).svg()
         found, _, edges, complete = diagram_check.svg_check(svg)
         self.assertEqual(found, [])
         self.assertEqual(edges, 2)
         self.assertTrue(complete)
 
-    def test_keeps_bend_when_straightening_would_hit_another_box(self):
+    def test_routes_around_a_box_added_to_the_same_row(self):
+        from test_diagram import diagram_check
+
         data = small()
         data["size"] = {"stage_width": 1000}
         data["nodes"][1].update(x=100, y=34, sub="Process")
@@ -392,18 +410,60 @@ class SpecTest(unittest.TestCase):
         findings, model = figure.evaluate(data)
         self.assertEqual(findings, [])
         first, last = (model.frame_geometry(i)[0][0][2] for i in range(2))
-        self.assertEqual(len(first), 4)
-        self.assertEqual(first, last)
+        self.assertEqual(len(first), 2)
+        self.assertGreater(len(last), 2)
+        self.assertIn("Q", parse(model, 1).find(".//*[@id='wire-0']").get("d"))
+        self.assertEqual(diagram_check.svg_check(figure.frame(model, 1).svg())[0], [])
+        positions = [node_positions(parse(model, i)) for i in (0, 1)]
+        self.assertEqual(positions[0], {key: positions[1][key] for key in positions[0]})
 
-    def test_aligned_port_ends_at_the_diamond_outline(self):
-        a, b = (0, 121.5, 90, 163.5), (180, 107.7, 324, 179.7)
-        start, end = figure.connection(a, b, a_kind="term", b_kind="decide", align=True)
-        self.assertEqual(start[1], end[1])
-        self.assertFalse(figure.contains_outline(b, "decide", end[0]+3, end[1]))
-        self.assertTrue(figure.contains_outline(b, "decide", end[0]+5, end[1]))
+    def test_invalid_icon_tone_and_excessively_wide_name_are_errors(self):
+        for field in ("icon", "tone"):
+            data = small()
+            data["nodes"][0][field] = "unsupported"
+            self.assertIn(("S2", "error"), codes(data))
+        data = small()
+        data["nodes"][0]["label"] = "긴 이름 " * 200
+        self.assertIn(("S17", "error"), codes(data))
 
 
 class SvgTest(unittest.TestCase):
+    def test_korean_card_content_fits_three_and_six_nodes_in_both_themes(self):
+        from test_diagram import diagram_check
+
+        for count in (3, 6):
+            nodes = [{"id": "n{}".format(i), "label": "사용자 요청을 처리하는 서버 {}".format(i+1),
+                      "sub": "service_{}".format(i+1), "kind": "proc", "actor_role": "system",
+                      "x": i%3*50, "y": i//3*80} for i in range(count)]
+            nodes[0].update(icon="shield", tone="violet")
+            top = [node["id"] for node in nodes[:3]]
+            bottom = [node["id"] for node in nodes[3:]]
+            links = [{"id": "a"+a, "from": a, "to": b}
+                     for row in (top, bottom) for a, b in zip(row, row[1:])]
+            steps = [
+                {"title": "첫 줄의 서버로 요청 전달", "note": "세 서버가 차례로 요청을 받습니다.", "kind": "setup",
+                 "show": top, "flows": [{"via": top, "label": "사용자 요청"}]},
+                {"title": "요청을 나누어 처리", "note": "두 번째 서버가 처리 상태를 바꿉니다.", "kind": "recap",
+                 "changed": ["n1"], "flows": [{"via": top}], "changes": ["~ 두 번째 서버 상태"]},
+            ]
+            if bottom:
+                steps[1]["add"] = bottom
+                steps[1]["flows"].append({"via": bottom})
+                steps[1]["changes"].append("+ 다른 요청을 받는 서버")
+            data = {"title": "서버 사이의 요청 경로", "lang": "ko", "nodes": nodes, "links": links, "steps": steps,
+                    "size": {"stage_width": 1040, "stage_height": 420}}
+            for theme in figure.THEMES:
+                with self.subTest(count=count, theme=theme):
+                    findings, model = figure.evaluate(data, theme)
+                    self.assertEqual(findings, [])
+                    svg = figure.frame(model, 1).svg()
+                    self.assertEqual(diagram_check.svg_check(svg)[0], [])
+                    root = ET.fromstring(svg)
+                    self.assertIn(nodes[-1]["label"], [el.text for el in root.iter(SVG+"text")])
+                    card = root.find(".//*[@data-node-index='0']")
+                    badge = card.find(SVG+"g")
+                    self.assertEqual(badge.get("stroke"), model.theme["tone"]["violet"][1])
+
     def test_example_step_and_node_name_their_alternatives_in_the_step_column(self):
         data = small()
         data["lang"] = "ko"
@@ -447,7 +507,7 @@ class SvgTest(unittest.TestCase):
             words = " ".join(e.text or "" for e in column.iter(SVG+"text"))
             self.assertIn(model.words[step["kind"]], words)
             self.assertIn(step["title"], words)
-            self.assertIn("What changed", words)
+            self.assertEqual("What changed" in words, bool(step.get("changes")))
         root = parse(model, 0)
         self.assertNotIn(str(model.index["cache"]), node_positions(root))
 
@@ -478,6 +538,7 @@ class SvgTest(unittest.TestCase):
         data["lang"] = "ko"
         data["title"] = "단계 & <그림>"
         data["nodes"][0]["label"] = "요청 <예시>"
+        data["steps"][0]["changes"] = ["~ 요청 이름"]
         data["labels"] = {"changes": "변경 목록"}
         errors, model = figure.evaluate(data)
         self.assertFalse(any(level == "error" for _, level, _ in errors))
@@ -500,12 +561,12 @@ class SvgTest(unittest.TestCase):
         roots = [parse(model, i) for i in range(2)]
         zone = [next(r for r in root.iter(SVG+"rect") if r.get("data-zone-index") == "0") for root in roots]
         self.assertGreater(float(zone[1].get("height")), float(zone[0].get("height")))
-        self.assertLess(float(zone[0].get("y"))+float(zone[0].get("height")), model.box["c"][1])
+        self.assertLess(float(zone[0].get("y"))+float(zone[0].get("height")), model.top+model.box["c"][1])
         legend = next(g for g in roots[0].iter(SVG+"g") if g.get("data-legend") == "series")
         labels = [t.text for t in legend.iter(SVG+"text")]
         self.assertTrue({"Dashed connection", "Group", "Decision", "LLM"} <= set(labels))
         self.assertIn("Idle", [t.text for t in roots[1].iter(SVG+"text")])
-        self.assertTrue(any(line.get("stroke-dasharray") == "5 4" for line in roots[1].iter(SVG+"line")))
+        self.assertTrue(any(line.get("stroke-dasharray") == "5 4" for line in roots[1].iter(SVG+"path")))
 
     def test_zone_lasts_through_removed_outline_then_disappears(self):
         data = small()
@@ -535,7 +596,9 @@ class SvgTest(unittest.TestCase):
         root = parse(model, 0)
         self.assertIn(value, root.find(SVG+"title").text)
         self.assertIn(value, root.find(SVG+"desc").text)
-        self.assertGreaterEqual([t.text for t in root.iter(SVG+"text")].count(value), 9)
+        texts = [t.text for t in root.iter(SVG+"text")]
+        self.assertGreaterEqual(texts.count(value), 8)
+        self.assertIn("1 · "+value, texts)
 
     def test_unknown_step_kind_does_not_reuse_legend_word(self):
         data = small()
@@ -549,7 +612,7 @@ class SvgTest(unittest.TestCase):
     def test_sheet_keeps_requested_order_and_valid_xml(self):
         from test_diagram import diagram_check
         _, model = figure.evaluate(example())
-        source = figure.serialize(figure.sheet(model, [0, 2, 4], 2))
+        source = figure.sheet(model, [0, 2, 4], 2)
         findings, _, edges, complete = diagram_check.svg_check(source)
         self.assertEqual(findings, [])
         self.assertGreater(edges, 0)
@@ -565,6 +628,25 @@ class SvgTest(unittest.TestCase):
 
 
 class CliTest(unittest.TestCase):
+    def test_stage_font_embeds_once_and_keeps_output_deterministic(self):
+        from test_diagram import diagram_check
+
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp).resolve()
+            font, dest = base/"local.woff2", base/"sheet.svg"
+            font.write_bytes(b"wOF2" + b"\0"*4 + (48).to_bytes(4, "big") + b"\0"*36)
+            self.assertEqual(run("--check", "--theme", "stage", "--font", font, "--", EXAMPLE).returncode, 0)
+            args = ("--sheet", "6,5,6", "--cols", 2, "--theme", "stage", "--font", font, "-o", dest, "--", EXAMPLE)
+            result = run(*args)
+            self.assertEqual(result.returncode, 0, result.stdout+result.stderr)
+            source = dest.read_bytes()
+            self.assertEqual(source.count(b"data:font/woff2;base64,"), 1)
+            self.assertEqual(diagram_check.svg_check(source.decode("utf-8"))[0], [])
+            self.assertEqual(run(*args).returncode, 0)
+            self.assertEqual(dest.read_bytes(), source)
+            font.write_bytes(b"wrong format")
+            self.assertEqual(run("--check", "--font", font, "--", EXAMPLE).returncode, 2)
+
     def test_output_paths_and_read_only_check(self):
         with tempfile.TemporaryDirectory() as tmp:
             base = Path(tmp).resolve()
@@ -594,6 +676,8 @@ class CliTest(unittest.TestCase):
             base = Path(tmp).resolve()
             script = base / "skill's script.py"
             script.write_bytes(SCRIPT.read_bytes())
+            kit = base / "figurekit"
+            shutil.copytree(SCRIPT.parent/"figurekit", kit, ignore=shutil.ignore_patterns("__pycache__"))
             spec, out = base / "reader's notes & data.json", base / "reader's picture & labels.svg"
             spec.write_text(json.dumps(example()), encoding="utf-8")
             original = spec.read_bytes()
@@ -601,13 +685,13 @@ class CliTest(unittest.TestCase):
                                     shell=False, capture_output=True, timeout=30)
             self.assertEqual(result.returncode, 0, result.stdout)
             self.assertIn(b"0 findings", result.stdout)
-            self.assertEqual(set(base.iterdir()), {script, spec})
+            self.assertEqual(set(base.iterdir()), {script, kit, spec})
             result = subprocess.run([sys.executable, str(script), "--step", "2", "-o", str(out), "--", str(spec)],
                                     shell=False, capture_output=True, timeout=30)
             self.assertEqual(result.returncode, 0, result.stdout)
             self.assertEqual(ET.parse(out).getroot().tag, SVG + "svg")
             self.assertEqual(spec.read_bytes(), original)
-            self.assertEqual(set(base.iterdir()), {script, spec, out})
+            self.assertEqual(set(base.iterdir()), {script, kit, spec, out})
 
     def test_errors_do_not_write_and_unreadable_or_malformed_is_two(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -669,14 +753,14 @@ class CliTest(unittest.TestCase):
 class SourceTest(unittest.TestCase):
     def test_python_38_standard_library_only_and_guide(self):
         tree = ast.parse(read_text(SCRIPT), feature_version=(3, 8))
-        allowed = {"argparse", "collections", "json", "math", "os", "pathlib", "re", "stat", "sys", "tempfile", "xml"}
+        allowed = {"argparse", "collections", "figurekit", "math", "sys", "time"}
         for item in ast.walk(tree):
             if isinstance(item, ast.Import):
                 self.assertTrue(all(a.name.split(".")[0] in allowed for a in item.names))
             elif isinstance(item, ast.ImportFrom):
                 self.assertIn(item.module.split(".")[0], allowed)
         guide, skill = read_text(GUIDE), read_text(SKILL/"SKILL.md")
-        for i in range(1, 20):
+        for i in range(1, 21):
             self.assertIn("| S{} |".format(i), guide)
         self.assertIn("references/stepped.md", skill)
         self.assertIn("python3 '<absolute skill directory>/scripts/stepped-figure.py' --check -- '<spec.json>'", skill)

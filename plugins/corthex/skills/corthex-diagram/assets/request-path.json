@@ -1,6 +1,8 @@
 {
   "title": "A request grows into a cached service",
+  "summary": "One server, then a cache, then a stable entry point",
   "caption": "An invented service and illustrative read times: 20 ms for a database read and 1 ms for a cache hit. The numbers are assumptions, not a benchmark.",
+  "source": "corthex 8d72b736 · request-path.json",
   "lang": "en",
   "size": {
     "stage_width": 1000,
@@ -13,6 +15,7 @@
       "label": "Client",
       "sub": "one request",
       "kind": "term",
+      "icon": "user",
       "x": 0,
       "y": 50,
       "actor_role": "person"
@@ -21,6 +24,8 @@
       "id": "balancer",
       "label": "Load balancer",
       "kind": "proc",
+      "icon": "queue",
+      "tone": "violet",
       "x": 26,
       "y": 50,
       "actor_role": "automatic"
@@ -38,6 +43,8 @@
       "label": "Cache",
       "sub": "memory",
       "kind": "store",
+      "icon": "box",
+      "tone": "green",
       "x": 100,
       "y": 0,
       "actor_role": "system"
@@ -86,7 +93,7 @@
   "metrics": [
     {
       "id": "read-time",
-      "label": "Read time"
+      "label": "Read time (example)"
     }
   ],
   "steps": [

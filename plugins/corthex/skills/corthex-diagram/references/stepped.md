@@ -28,13 +28,13 @@ This is guidance, not a universal learning threshold. The segmenting effect (A M
 
 Keep positions and box sizes fixed throughout; blank space is intentional. A box that has not appeared is not drawn. A removed box appears as an outline with a minus mark for one step only, at its original position. A plus marks an added box, a tilde a changed box. The first step establishes the baseline, without plus marks. Name the changes in the step column too, including added or removed links.
 
-Give boxes on one row the same `y` coordinate, even if their heights differ. The generator also aligns nearby horizontal ports when the straight track clears other boxes, annotations and connectors in every frame that draws the connection.
+Give boxes on one row the same `y` coordinate. A clear track can align nearby horizontal ports. Adding or removing a box can change the route, while each card keeps its reserved position and size.
 
-Use the kinds and existing palette of the visual grammar; put a named role sticker on every actor/action step. Read and write use the grammar's blue and orange: a move into a store writes, a move out reads, and a pass touches no store. A flow uses one line kind for all its moves, so split it where the kind changes. A stopped store may have inactive structural connections, but do not draw an active arrow for data that did not move. The stepped-figure emphasis is a dark grey 2.2 px pass line for an active flow and a light grey 1.5 px connection when inactive; the numbers also identify the flow. All connectors use horizontal/vertical segments and square turns; no overlaps or crossings. A red cross badge marks a stopped part, distinct by its glyph from the red key border. Neither invents a colour.
+The kind supplies a default icon and badge tone. Give each actor and action a named role sticker. Read and write use the active theme's line colours. A move into a store writes, a move out reads, and a pass touches no store. A flow uses one line kind for all its moves, so split it where the kind changes. Inactive structural lines stay quiet. Active moves have numbered labels, source ports and arrows that end at the receiving card. Routes use horizontal and vertical segments with rounded right-angle turns. Keep crossings and overlaps clear. Status pills and borders distinguish added, changed, removed and stopped parts.
 
 ## 4. The step column
 
-Use a short title, one or two sentences of reason and a list of changes. Choose one step kind: `setup`, `problem`, `solution`, `technique`, `tradeoff`, `insight`, `recap`. Number moves across all flows in a step in reading order; labels say what moves. Keep the same legend in every frame, with only the kinds, line styles and marks used somewhere in the series.
+Use a short title, one or two sentences of reason and a list of changes. Choose one step kind from `setup`, `problem`, `solution`, `technique`, `tradeoff`, `insight` and `recap`. The current card expands for the reason and the change list. Past and future cards use a single title line. Moves are numbered across all flows in a step in reading order. The legend stays the same throughout the series and lists the kinds, line styles and marks used in it.
 
 ## 5. Numbers
 
@@ -53,18 +53,23 @@ python3 '<absolute skill directory>/scripts/stepped-figure.py' --check -- '<spec
 python3 '<absolute skill directory>/scripts/stepped-figure.py' -o '<out.svg>' -- '<spec.json>'
 python3 '<absolute skill directory>/scripts/stepped-figure.py' --step 3 -o '<out.svg>' -- '<spec.json>'
 python3 '<absolute skill directory>/scripts/stepped-figure.py' --sheet 1,3,5 --cols 2 -o '<out.svg>' -- '<spec.json>'
+python3 '<absolute skill directory>/scripts/stepped-figure.py' --theme stage --font '<local.woff2>' --step 3 -o '<out.svg>' -- '<spec.json>'
 ```
 
 With no step or sheet selector, `-o figure.svg` writes `figure-1.svg`, `figure-2.svg`, and so on. `--sheet all` (or just `--sheet` before the `--` separator) combines every step. Select one-based step numbers; `--cols` sets the number of sheet columns, default 1. Neither this script nor its lint fetches anything. Keep [assets/request-path.json](../assets/request-path.json) as a worked example.
+
+Use `--theme board` (the default) for the light workboard or `--theme stage` for a navy presentation. Both themes retain the same input fields. The sheet uses the chosen theme and shares one title across its tiles. Pass `--font` with a local WOFF2 to embed it in the SVG, for example `~/.corthex/fonts/PretendardVariable.woff2` if available. Otherwise the SVG uses the Pretendard font stack.
 
 ### Spec
 
 | Field | Meaning |
 | --- | --- |
 | `title`, `caption` | Title and description, also in SVG metadata. Put the caption beside the figure. |
+| `summary`, `source` | Optional takeaway in the header and source in the footer. |
 | `lang`, `labels` | `en` or `ko`; optional overrides of words in the legend and step column |
 | `size` | `stage_width`, `stage_height`, `column_width` in pixels |
-| `nodes` | Objects with unique `id`, `label`, optional `sub`, `kind` (`term`, `doc`, `store`, `proc`, `decide`, `llm`), `x` and `y` in 0–100. Left to right, top to bottom. Set `actor_role` (`person`, `ai`, `automatic`, `system`) for every actor and action; optional for data nodes and when reading old specs. |
+| `nodes` | Objects with unique `id`, `label`, optional actual name `sub`, `kind` (`term`, `doc`, `store`, `proc`, `decide`, `llm`), `x` and `y` in 0–100. Left to right, top to bottom. Set `actor_role` (`person`, `ai`, `automatic`, `system`) for each actor and action. Data nodes and older specs may omit it. |
+| Node `icon`, `tone` | Optional overrides. `icon` uses a symbol from the [icon catalog](../scripts/figurekit/icons.py). `tone` accepts `green`, `pink`, `orange`, `blue`, `violet` or `gray`. Omit either field to use the node kind's default. |
 | `links` | Objects with unique `id`, `from`, `to`, optional `label`, `dash` boolean, and `steps` inclusive range [first,last] of visibility. Structural links are undirected; flows supply the direction. |
 | `zones` | Optional objects with `label`, `nodes` list, optional `steps` inclusive range. Dotted rectangles around a group. |
 | `metrics` | Optional ordered objects with unique `id` and `label`. |
@@ -84,12 +89,12 @@ With no step or sheet selector, `-o figure.svg` writes `figure-1.svg`, `figure-2
 
 | Part | Appearance |
 | --- | --- |
-| Nodes | Six grammar box kinds, position and size constant |
+| Nodes | Shared cards with icon, name, actual name and named role when specified. Position and size stay fixed. |
 | Connections | Inactive light grey lines; active numbered flows in pass, write or read style |
-| Marks | Added (+), removed (−), changed (~), key border, stopped (✕), faded |
+| Marks | Named pills and borders for added (+), removed (−), changed (~) and stopped (×), plus key and faded states |
 | Zones | Dotted group boundary with label, enclosing only members drawn in this step and their tags |
 | Metrics | Value chips above the stage, reserved widths throughout |
-| Column | Current step number, kind, title, reason, list of changes |
+| Column | A card for each step. The current card shows the kind, reason and list of changes. |
 | Legend | Same used items along the series, below the stage |
 
 ### What it checks
@@ -97,7 +102,7 @@ With no step or sheet selector, `-o figure.svg` writes `figure-1.svg`, `figure-2
 | Rule | Level | Check |
 | --- | --- | --- |
 | S1 | error / warn | Readability and expected shape; unknown fields are warnings and ignored |
-| S2 | error | Existing references, unique ids, known node and flow line kinds, valid visibility ranges |
+| S2 | error | Existing references, unique ids, known node and flow line kinds, valid icon and tone names, valid visibility ranges |
 | S3 | error | Node coordinates within 0–100 |
 | S4 | warn | Overlapping boxes or boxes outside the stage |
 | S5 | error | A flow only follows an existing visible connection between visible nodes; active moves touching stores use read or write in the correct direction |
@@ -112,7 +117,7 @@ With no step or sheet selector, `-o figure.svg` writes `figure-1.svg`, `figure-2
 | S14 | warn | Known step kind |
 | S15 | error | Add only absent nodes, remove only present nodes; no conflicting visibility operations |
 | S16 | error | Only declared metrics |
-| S17 | warn | Move label/number fit, line crossing another box, text or line, overlapping pills or tags, group outline and label fit, and metrics/legend outside the stage |
+| S17 | error / warn | Text too wide for the canvas or a turn shorter than 20 px at render time is an error. Warnings cover route and label clearance, overlapping pills or tags, group fit, and metrics or legend outside the stage. |
 | S18 | warn | A step should not repeat the same picture |
 | S19 | warn | Each declared node appears at least once |
 | S20 | warn | The example flag is a boolean, and a marked step or node and its one-line alternative go together |
@@ -125,4 +130,4 @@ For Notion, render a sheet PNG at scale 2. For GitHub, use the individual SVG fr
 
 ## 8. Check before showing
 
-Run the spec lint, resolve errors, and fix warnings or explain why they remain. Run `diagram-check.py --require-check` on each rendered SVG, and inspect each PNG (including the sheet if used): no curves or diagonal connectors, no line-line / line-box / line-text crossings even under a dimmed element, labels centered above their own horizontal run, readable role stickers, fixed positions, clear changes and legend. For focus frames verify one emphasized directed exchange at a time and the complete final map. Compare metric values with their source. Say which views were rendered and which were not checked.
+Run the spec lint and resolve its findings. Run `diagram-check.py --require-check` on each rendered SVG and inspect each PNG, including the sheet. Check rounded right angles, clear tracks, readable role stickers, fixed card positions and visible changes. On the board, labels sit above their own horizontal run. On stage, an opaque pill sits on its line with room on either side. For focus frames verify one emphasized directed exchange at a time and the complete final map. Compare metric values with their source.
