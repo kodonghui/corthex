@@ -80,6 +80,7 @@ class LineLabel:
     height: float
     rise: float = 0
     visible: float = 10
+    vertical_side: int = 0
 
 
 @dataclass(frozen=True)
@@ -259,17 +260,17 @@ def _label_box(x, y, width, height):
 
 
 def label_candidates(points, label, radius, head, port):
-    """Yield centered horizontal label bounds, longest available run first."""
+    """Yield label bounds along the longest available run first."""
     legs = list(zip(points, points[1:]))
     for i, (a, b) in sorted(enumerate(legs), key=lambda item: -_distance(*item[1])):
-        length = abs(a[0]-b[0])
-        if a[1] != b[1]:
-            continue
         clear_a = radius if i else port
         clear_b = radius if i+1 < len(legs) else head
-        if length < label.width + 2 * (max(clear_a, clear_b) + label.visible):
-            continue
-        yield i, _label_box((a[0]+b[0])/2, a[1]-label.rise, label.width, label.height)
+        buffer = 2 * (max(clear_a, clear_b) + label.visible)
+        if a[1] == b[1] and abs(a[0]-b[0]) >= label.width + buffer:
+            yield i, _label_box((a[0]+b[0])/2, a[1]-label.rise, label.width, label.height)
+        elif label.vertical_side and a[0] == b[0] and abs(a[1]-b[1]) >= label.height + buffer:
+            x = a[0] + label.vertical_side*(label.width/2+10)
+            yield i, _label_box(x, (a[1]+b[1])/2, label.width, label.height)
 
 
 def _distance(a, b):

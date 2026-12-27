@@ -3,7 +3,7 @@ from dataclasses import dataclass, field
 import math
 from typing import Callable, Dict
 
-from .draw import ROW_GAP, ROW_PAD, boundary_text, pill_width, row_label_inset
+from .draw import ROW_GAP, ROW_PAD, boundary_text, number_badge_width, pill_width, row_label_inset
 from .icons import ICONS
 from .route import Rect
 from .spec import (OBJECTS, LayoutError, WidthError, array, boolean, choice, error, identifier,
@@ -298,9 +298,9 @@ def _item_paths(block, where):
     return [(item, "{}.items[{}]".format(where, i)) for i, item in enumerate(block["items"])]
 
 
-def _values(block, t, where):
+def _values(block, t, where, single_line=False):
     size = t["detail_size"] + .5
-    items = [_pair(_Text(item["label"], size, 400, 2, loc+".label"),
+    items = [_pair(_Text(item["label"], size, 400, 1 if single_line else 2, loc+".label"),
                    _Text(item["value"], size, 600, 2, loc+".value"), left_fill=t["sub"], min_height=22)
              for item, loc in _item_paths(block, where)]
     return _inset(_column(items, 0), 12, 6, inner=True)
@@ -519,12 +519,17 @@ _BUILD = {"list": _list, "values": _values, "chips": _chips, "choice": _choice, 
           "tiles": _tiles, "note": _note, "rows": _rows, "progress": _progress, "heading": _heading}
 
 
-def _blocks(blocks, t, where, part_pitch=0):
+def _blocks(blocks, t, where, part_pitch=0, single_line=False):
     pieces = []
     for i, block in enumerate(blocks):
         pos = "{}[{}]".format(where, i)
         kind = block["type"]
-        pieces.append(_parts(block, t, pos, part_pitch) if kind == "parts" else _BUILD[kind](block, t, pos))
+        if kind == "parts":
+            pieces.append(_parts(block, t, pos, part_pitch))
+        elif kind == "values":
+            pieces.append(_values(block, t, pos, single_line))
+        else:
+            pieces.append(_BUILD[kind](block, t, pos))
     return _column(pieces, 10)
 
 
@@ -539,9 +544,9 @@ def _measure(piece, width, where):
     return minimum, width, placed
 
 
-def measure_blocks(blocks, theme, width=None, *, where="blocks"):
+def measure_blocks(blocks, theme, width=None, *, where="blocks", single_line=False):
     """Measure validated blocks at width (or their smallest fitting whole-pixel width)."""
-    return BlockLayout(*_measure(_blocks(blocks, theme, where), width, where))
+    return BlockLayout(*_measure(_blocks(blocks, theme, where, single_line=single_line), width, where))
 
 
 def _check_rect(rect, layout):
@@ -556,8 +561,8 @@ def draw_blocks(canvas, rect, layout):
     return {name: rect.top+y for name, y in layout.ports.items()}
 
 
-def _card_header(card, t, lang, where):
-    name = _Text(card["label"], t["name_size"], 600, 2, where+".label")
+def _card_header(card, t, lang, where, single_line):
+    name = _Text(card["label"], t["name_size"], 600, 1 if single_line else 2, where+".label")
     sub = boundary_text(card.get("sub", ""), card.get("gap"), card.get("outside"), lang).strip()
     description = _Text(sub, t["detail_size"], 400, 3, where+".sub") if sub else None
     role = card.get("role")
@@ -570,6 +575,10 @@ def _card_header(card, t, lang, where):
     else:
         role_label = None
     role_width = pill_width(t, role_label, 11, 600, reserve=True)+8 if role_label else 0
+    show_both = single_line and role and badge
+    if show_both:
+        en, ko, _ = ROLES[role]
+        role_width += pill_width(t, ko if lang == "ko" else en, 11, 600, reserve=True)+6
 
     def arrange(width):
         beside_title = bool(role_label and name.full+role_width <= width)
@@ -590,23 +599,45 @@ def _card_header(card, t, lang, where):
                 subtitle.paint(canvas, x, y+title_height+2+(lower-subtitle.height)/2)
             if role_label:
                 cy = title_height/2 if beside_title else title_height+2+lower/2 if beside_sub else height-9.5
+                right = x+width
+                if show_both:
+                    right -= canvas.role(right, y+cy, role)+6
                 if badge:
-                    canvas.pill(x+width, y+cy, role_label, badge["tone"],
+                    canvas.pill(right, y+cy, role_label, badge["tone"],
                                 size=11, height=19, weight=600, anchor="end")
                 else:
                     canvas.role(x+width, y+cy, role)
 
         return _Placed(height, paint)
 
-    header = _Piece(max(name.minimum, role_width, description.minimum if description else 0), arrange)
-    return _icon_text(header, card.get("icon"), t, size=t["badge_size"], gap=10, tone=card.get("tone", "gray"))
+    title_minimum = name.minimum+role_width if single_line else max(name.minimum, role_width)
+    header = _Piece(max(title_minimum, description.minimum if description else 0), arrange)
+    header = _icon_text(header, card.get("icon"), t, size=t["badge_size"], gap=10,
+                        tone=card.get("tone", "gray"))
+    number = card.get("number")
+    if number is None:
+        return header
+    inset = number_badge_width(t, number)+8
+
+    def numbered(width):
+        placed = header.arrange(width-inset)
+
+        def paint(canvas, x, y):
+            canvas.number_badge(x, y+max(24, placed.height)/2, number, key=card.get("key", False))
+            placed.paint(canvas, x+inset, y+max(0, 24-placed.height)/2)
+
+        return _Placed(max(24, placed.height), paint)
+
+    return _Piece(header.minimum+inset, numbered)
 
 
-def measure_card(card, theme, width=None, *, lang="en", min_width=None, part_pitch=0, where="card"):
+def measure_card(card, theme, width=None, *, lang="en", min_width=None, part_pitch=0, where="card",
+                 single_line=False):
     """Measure a validated card, including its header, padding and content ports."""
-    header = _card_header(card, theme, lang, where)
+    header = _card_header(card, theme, lang, where, single_line)
     blocks = card.get("blocks", ())
-    body = _column([header, _blocks(blocks, theme, where+".blocks", part_pitch)] if blocks else [header], 12)
+    body = _column([header, _blocks(blocks, theme, where+".blocks", part_pitch, single_line)]
+                   if blocks else [header], 12)
     card_piece = _inset(body, theme["card_padding"], theme["card_padding"])
     floor = theme["card_min_width"] if min_width is None else min_width
     card_piece = _Piece(max(floor, card_piece.minimum), card_piece.arrange)
@@ -614,10 +645,11 @@ def measure_card(card, theme, width=None, *, lang="en", min_width=None, part_pit
     return CardLayout(*_measure(card_piece, width, where), halo)
 
 
-def draw_card(canvas, rect, card, layout, *, soft=False):
+def draw_card(canvas, rect, card, layout, *, soft=False, center_content=False):
     """Paint a measured card. Return its routing rectangle and absolute port y positions."""
     _check_rect(rect, layout)
     outer = canvas.card(rect, id=card["id"], key=card.get("key", False), gap=card.get("gap", False),
                         outside=card.get("outside", False), soft=soft)
-    layout._placed.paint(canvas, rect.left, rect.top)
-    return outer, {name: outer.top+offset for name, offset in layout.ports.items()}
+    inset = (rect.height-layout.height)/2 if center_content else 0
+    layout._placed.paint(canvas, rect.left, rect.top+inset)
+    return outer, {name: outer.top+inset+offset for name, offset in layout.ports.items()}

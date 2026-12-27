@@ -34,6 +34,11 @@ def pill_width(theme, value, size=12, weight=500, pad=None, *, reserve=False):
     return math.ceil(measure(value, size, weight) + pad*2 - 1e-6)
 
 
+def number_badge_width(theme, value):
+    """Sequence badges have a square one-digit footprint."""
+    return max(24, pill_width(theme, str(value), 13, 600, 8, reserve=True))
+
+
 def label_space(theme, value):
     """Measure the clearance needed by a wire label in this theme."""
     size = theme["line_label_size"]
@@ -253,6 +258,17 @@ class Canvas:
         return self.pill(x, cy, ko if self.data.get("lang") == "ko" else en, tone,
                          size=11, height=19, weight=600, anchor=anchor, layer=layer)
 
+    def number_badge(self, x, cy, value, *, key=False, layer="cards"):
+        t = self.theme
+        tone = "key" if key else "status" if t["name"] == "board" else "tag"
+        fill, ink, stroke = t["pill"][tone]
+        width = number_badge_width(t, value)
+        self.rect(Rect(x, cy-12, x+width, cy+12), fill, stroke, radius=6, layer=layer,
+                  data_diagram_number="true")
+        self.text(x+width/2, cy, str(value), size=13, weight=600, fill=ink,
+                  anchor="middle", layer=layer)
+        return width
+
     def panel(self, rect, *, layer="panels"):
         """Draw a background scope that connectors can enter or leave."""
         t = self.theme
@@ -273,9 +289,11 @@ class Canvas:
         return outer
 
     def card_header(self, rect, label, sub, *, icon=None, tone="gray", role=None,
-                    gap=False, outside=False, where="card", layer="cards"):
+                    gap=False, outside=False, where="card", layer="cards", number=None, key=False):
         t = self.theme
         x, y = rect.left + t["card_padding"], rect.top
+        if number is not None:
+            x += self.number_badge(x, y+27, number, key=key, layer=layer) + 8
         if icon:
             self.badge(icon, x, y+11, tone, layer=layer)
             x += t["badge_size"] + 10
@@ -336,17 +354,19 @@ class Canvas:
                       limit=end-label_x-ROW_GAP, where=where+".label")
         return cy
 
-    def wire_label(self, id, bounds, value, kind="pass", *, layer="labels"):
+    def wire_label(self, id, bounds, value, kind="pass", *, layer="labels", on_line=True):
         t = self.theme
         x, y = bounds.center
         size = t["line_label_size"]
         if t["label_on_line"]:
             fill, ink, border = t["wire_pill"][kind]
-            self.add("<g" + _attrs(data_diagram_label_for="wire-"+id) + ">", layer)
+            if on_line:
+                self.add("<g" + _attrs(data_diagram_label_for="wire-"+id) + ">", layer)
             self.rect(bounds, fill, border, radius=bounds.height/2, layer=layer, obstacle=True)
             self.text(x, y, value, size=size, weight=600, fill=ink, anchor="middle",
                       limit=bounds.width-16, layer=layer, where="wire label")
-            self.add("</g>", layer)
+            if on_line:
+                self.add("</g>", layer)
         else:
             self.text(x, y, value, size=size, weight=600 if kind in ("key", "write") else 500,
                       fill=t["wire_ink"][kind], anchor="middle", limit=bounds.width,
