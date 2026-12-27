@@ -69,6 +69,8 @@ def _styles(data, theme, lines):
         for field in ("wire_ink", "wire_pill", "port_ring"):
             if base in palette[field]:
                 palette[field][style] = palette[field][base]
+        if base == "key" and theme["name"] == "board":
+            palette["wire_ink"][style] = theme["bar_key"][1]
         title = word(data, *ROUTE_NAMES[kind])
         legend[style] = title + (word(data, " (unverified)", " (확인 필요)") if missing else "")
     return palette, list(legend.items())

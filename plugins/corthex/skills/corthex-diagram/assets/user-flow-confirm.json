@@ -33,7 +33,7 @@
      "col": 1, "row": 1},
     {"id": "record", "label": "병합된 기록 알림", "sub": "SPEC-031 · REQ-039", "kind": "process",
      "role": "ai", "icon": "bot", "tone": "violet",
-     "notes": ["기록 PR과 병합 커밋을 알림", "모든 그림·표가 기록되면 단계 통과"],
+     "notes": ["기록 PR과 병합 커밋을 알림", "기록이 모이면 단계 통과"],
      "col": 2, "row": 2}
   ],
   "links": [

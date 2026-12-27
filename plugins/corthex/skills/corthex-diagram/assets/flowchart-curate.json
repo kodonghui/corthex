@@ -27,7 +27,7 @@
     {
       "id": "check", "label": "새 정리를 시작할 수 있나?", "sub": "curation_triggers.decide() · FL-005",
       "kind": "decision", "role": "automatic",
-      "inputs": ["진행 기록, 실행 상태, 고장 멈춤, 동의, 기억 전용 키"],
+      "inputs": ["진행 기록, 실행 상태, 고장 멈춤, 동의와 키"],
       "branches": [
         {"id": "record", "label": "진행 기록 없음·손상", "detail": "원문 기록으로 복구"},
         {"id": "running", "label": "실행 중", "detail": "앞서 시작한 정리가 처리"},

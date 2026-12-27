@@ -49,7 +49,8 @@ def role_icon(card, fallback):
 
 
 def flow_header(data, icon):
-    return {**data, "icon": data.get("icon", icon), "summary": data["summary"].rstrip().rstrip(".")}
+    return {**data, "icon": data.get("icon", icon), "stage_title_icon": True,
+            "summary": data["summary"].rstrip().rstrip(".")}
 
 
 def io_blocks(data, inputs, outputs):
