@@ -10,7 +10,7 @@ from test_diagram import diagram_check
 from test_form_figure import SKILL, SVG, example, figure, run
 
 from figurekit.draw import Canvas, label_space
-from figurekit.route import Cell, Link, Port, Rect, RouteError, align_fixed_ports, layout_grid, route
+from figurekit.route import Cell, LineLabel, Link, Port, Rect, RouteError, align_fixed_ports, layout_grid, route
 from figurekit.theme import THEMES, WIDTHS
 from figurekit.widths import text_advance, text_width
 
@@ -263,6 +263,28 @@ class RoutingTest(unittest.TestCase):
         for offset, y in ((13, 213), (None, 225)):
             link = Link("wire", Port("left", ("right",)), Port("right", ("left",), offset))
             self.assertEqual(route(boxes, [link], bounds=bounds)["wire"].points, ((210, y), (350, y)))
+
+    def test_part_ports_try_a_straight_run_at_thirty_two_pixels_of_overlap(self):
+        boxes = {"card": Rect(80, 170, 160, 250), "parts": Rect(320, 190, 480, 320)}
+        bounds = Rect(24, 130, 520, 380)
+        start = Port("card", ("right",))
+        overlap = Link("part", start, Port("parts", ("left",), 70, span=(28, 112)))
+        self.assertEqual(route(boxes, [overlap], bounds=bounds)["part"].points, ((160, 234), (320, 234)))
+        narrow = Link("part", start, Port("parts", ("left",), 70, span=(29, 111)))
+        self.assertGreater(len(route(boxes, [narrow], bounds=bounds)["part"].points), 2)
+
+    def test_panel_crossing_label_centers_before_the_outermost_border(self):
+        boxes = {"entry": Rect(40, 80, 160, 160), "service": Rect(320, 90, 440, 200)}
+        bounds = Rect(24, 40, 520, 240)
+        panels = (Rect(270, 52, 490, 225), Rect(291, 69, 467, 211))
+        entry, service = Port("entry", ("right",)), Port("service", ("left",))
+        label = LineLabel(48, 24, panel_clearance=8)
+        for start, end in ((entry, service), (service, entry)):
+            line = Link("ingress", start, end, label)
+            wire = route(boxes, [line], bounds=bounds, panels=panels, label_clearance=16)["ingress"]
+            self.assertEqual(len(wire.points), 2)
+            self.assertEqual(wire.label.center, (215, 125))
+            self.assertGreaterEqual(min(wire.label.left-160, 270-wire.label.right), 8)
 
     def test_fixed_ports_align_or_get_two_full_turns(self):
         boxes = {"left": Rect(50, 160, 210, 250), "right": Rect(350, 160, 510, 250)}

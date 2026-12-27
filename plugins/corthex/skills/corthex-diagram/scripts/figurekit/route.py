@@ -14,6 +14,7 @@ Point = Tuple[float, float]
 SIDES = ("right", "bottom", "left", "top")
 DIRECTIONS = ((1, 0), (0, 1), (-1, 0), (0, -1))
 MIN_STEP = 20
+MIN_PORT_OVERLAP = 32
 
 
 @dataclass(frozen=True)
@@ -72,6 +73,7 @@ class Port:
     sides: Tuple[str, ...] = SIDES
     offset: Optional[float] = None
     note: Optional[Tuple[float, float]] = None
+    span: Optional[Tuple[float, float]] = None
 
 
 @dataclass(frozen=True)
@@ -80,6 +82,7 @@ class LineLabel:
     height: float
     rise: float = 0
     visible: float = 10
+    panel_clearance: float = 0
 
 
 @dataclass(frozen=True)
@@ -262,18 +265,45 @@ def _label_box(x, y, width, height):
     return Rect(x-width/2, y-height/2, x+width/2, y+height/2)
 
 
-def label_candidates(points, label, radius, head, port):
+def _label_spans(low, high, y, left_card, right_card, panels):
+    """Return the stretches from a card to its nearest crossed panel edge."""
+    entries = {box.left for box in panels if box.top < y < box.bottom and low < box.left < high}
+    exits = {box.right for box in panels if box.top < y < box.bottom and low < box.right < high}
+    borders = entries | exits
+    if not borders:
+        return [(low, high)]
+    spans = []
+    if left_card:
+        edge = min(borders)
+        spans.append((low, edge, edge in entries))
+    if right_card:
+        edge = max(borders)
+        spans.append((edge, high, edge in exits))
+    outside = any(item[2] for item in spans)
+    return [(lo, hi) for lo, hi, external in spans if external or not outside]
+
+
+def label_candidates(points, label, radius, head, port, *, panels=()):
     """Yield centered horizontal label bounds, longest available run first."""
     legs = list(zip(points, points[1:]))
     for i, (a, b) in sorted(enumerate(legs), key=lambda item: -_distance(*item[1])):
-        length = abs(a[0]-b[0])
         if a[1] != b[1]:
             continue
-        clear_a = radius if i else port
-        clear_b = radius if i+1 < len(legs) else head
-        if length < label.width + 2 * (max(clear_a, clear_b) + label.visible):
-            continue
-        yield i, _label_box((a[0]+b[0])/2, a[1]-label.rise, label.width, label.height)
+        start_card, end_card = i == 0, i+1 == len(legs)
+        low, high = sorted((a[0], b[0]))
+        clear_left, clear_right = (port if start_card else radius, head if end_card else radius)
+        left_card, right_card = start_card, end_card
+        if a[0] > b[0]:
+            clear_left, clear_right = clear_right, clear_left
+            left_card, right_card = right_card, left_card
+        spans = (_label_spans(low, high, a[1], left_card, right_card, panels)
+                 if label.panel_clearance else [(low, high)])
+        for lo, hi in spans:
+            box = _label_box((lo+hi)/2, a[1]-label.rise, label.width, label.height)
+            edge_clearance = label.panel_clearance if (lo, hi) != (low, high) else 0
+            if (box.left-low >= clear_left+label.visible and high-box.right >= clear_right+label.visible
+                    and box.left-lo >= edge_clearance and hi-box.right >= edge_clearance):
+                yield i, box
 
 
 def _distance(a, b):
@@ -308,6 +338,34 @@ class _Endpoint:
     escape: Point
     direction: int
     note: Optional[Rect]
+
+
+def _shared_port_lines(a, b, alo, ahi, blo, bhi):
+    lines = []
+    if a.offset is not None:
+        line = alo+a.offset
+        if b.offset is None or abs(line-(blo+b.offset)) <= 1e-6:
+            lines.append(line)
+    elif b.offset is not None:
+        lines.append(blo+b.offset)
+    else:
+        lines.append((max(alo, blo)+min(ahi, bhi))/2)
+
+    if a.span or b.span:
+        def limits(port, low, high):
+            if port.span:
+                return low+port.span[0], low+port.span[1]
+            if port.offset is not None:
+                return low+port.offset, low+port.offset
+            return low, high
+
+        alo, ahi = limits(a, alo, ahi)
+        blo, bhi = limits(b, blo, bhi)
+        low, high = max(alo, blo), min(ahi, bhi)
+        lines = [line for line in lines if low <= line <= high]
+        if high-low >= MIN_PORT_OVERLAP and (low+high)/2 not in lines:
+            lines.append((low+high)/2)
+    return lines
 
 
 def _port_options(boxes, links, lead, bounds, note_offset, note_rise):
@@ -361,18 +419,11 @@ def _port_options(boxes, links, lead, bounds, note_offset, note_rise):
                 continue
             alo, ahi = _interval(first, forward)
             blo, bhi = _interval(second, back)
-            if a.offset is not None:
-                line = alo+a.offset
-                if b.offset is not None and abs(line-(blo+b.offset)) > 1e-6:
-                    continue
-            elif b.offset is not None:
-                line = blo+b.offset
-            else:
-                line = (max(alo, blo) + min(ahi, bhi))/2
-            start = at(first, a, forward, line-alo)
-            end = at(second, b, back, line-blo)
-            if start and end:
-                aligned[link.id].append((start, end))
+            for line in _shared_port_lines(a, b, alo, ahi, blo, bhi):
+                start = at(first, a, forward, line-alo)
+                end = at(second, b, back, line-blo)
+                if start and end:
+                    aligned[link.id].append((start, end))
     return options, aligned
 
 
@@ -543,7 +594,7 @@ def _attached(a, b, points):
             all((u-v) % 4 != 2 for u, v in zip(directions, directions[1:])))
 
 
-def _fit(a, b, points, link, solid, wires, label_obstacles, bounds, radius, head, port):
+def _fit(a, b, points, link, solid, wires, label_obstacles, bounds, radius, head, port, panels):
     if any(_distance(p, q) < MIN_STEP-.001 for p, q in zip(points[1:-2], points[2:-1])):
         return None
     segments = [_segment_box(p, q) for p, q in zip(points, points[1:])]
@@ -556,7 +607,11 @@ def _fit(a, b, points, link, solid, wires, label_obstacles, bounds, radius, head
     if len(notes) == 2 and notes[0].touches(notes[1]):
         return None
     if link.label:
-        for i, label in label_candidates(points, link.label, radius, head, port):
+        for i, label in label_candidates(points, link.label, radius, head, port, panels=panels):
+            if link.label.panel_clearance:
+                padded = label.expand(link.label.panel_clearance)
+                if any(_interiors_overlap(padded, box) and not box.contains(padded) for box in panels):
+                    continue
             if (bounds.contains(label) and
                     not any(label.expand(1.5).touches(r) for r in label_obstacles + wires + list(notes)) and
                     not any(label.expand(1.5).touches(r) for j, r in enumerate(segments) if i != j)):
@@ -566,7 +621,7 @@ def _fit(a, b, points, link, solid, wires, label_obstacles, bounds, radius, head
 
 
 def _find(link, options, aligned, boxes, obstacles, wires, bounds, preferred, borders, clearance,
-          label_clearance, radius, head, port, deadline):
+          label_clearance, radius, head, port, deadline, panels):
     padded = [box.expand(clearance) for box in boxes.values()]
     solid = list(boxes.values()) + obstacles
     label_obstacles = ([box.expand(label_clearance) for box in boxes.values()] + obstacles
@@ -580,7 +635,7 @@ def _find(link, options, aligned, boxes, obstacles, wires, bounds, preferred, bo
             continue
         segment = _segment_box(*points)
         if not any(segment.touches(box) for box in other_cards+blockers):
-            found = _fit(a, b, points, link, solid, wires, label_obstacles, bounds, radius, head, port)
+            found = _fit(a, b, points, link, solid, wires, label_obstacles, bounds, radius, head, port, panels)
             if found:
                 return found
 
@@ -617,13 +672,13 @@ def _find(link, options, aligned, boxes, obstacles, wires, bounds, preferred, bo
                         bias = abs(points[1][axis]-center)
                     candidates.append((len(points), length, bias, points, a, b))
     for _, _, _, points, a, b in sorted(candidates, key=lambda option: option[:4]):
-        result = _fit(a, b, points, link, solid, wires, label_obstacles, bounds, radius, head, port)
+        result = _fit(a, b, points, link, solid, wires, label_obstacles, bounds, radius, head, port, panels)
         if result is not None:
             return result
     for a, b, points in _graph_routes(starts, ends, grid, deadline):
         if not _attached(a, b, points):
             continue
-        result = _fit(a, b, points, link, solid, wires, label_obstacles, bounds, radius, head, port)
+        result = _fit(a, b, points, link, solid, wires, label_obstacles, bounds, radius, head, port, panels)
         if result is not None:
             return result
     return None
@@ -652,6 +707,7 @@ def route(boxes, links, *, bounds, obstacles=(), tracks_x=(), tracks_y=(),
     lead = max(max(radius, head) + clearance + 2, card_clearance)
     options, aligned = _port_options(boxes, links, lead,
                                      bounds, note_offset, note_rise)
+    panels = tuple(panels)
     borders = [(box, 14) for box in panels]
     if card_clearance:
         borders.extend((box, card_clearance) for box in boxes.values())
@@ -675,7 +731,7 @@ def route(boxes, links, *, bounds, obstacles=(), tracks_x=(), tracks_y=(),
             if perf_counter() >= deadline:
                 raise RouteError(link_id, "routing time limit reached")
             found = _find(by_id[link_id], options, aligned, boxes, list(obstacles), wires, bounds,
-                          (tracks_x, tracks_y), borders, clearance, label_clearance, radius, head, port, deadline)
+                          (tracks_x, tracks_y), borders, clearance, label_clearance, radius, head, port, deadline, panels)
             if perf_counter() >= deadline:
                 raise RouteError(link_id, "routing time limit reached")
             if found is None:
