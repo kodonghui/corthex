@@ -3,7 +3,7 @@
   "lang": "ko",
   "title": "CORTHEX-MEMORY의 기억 흐름",
   "summary": "턴을 기기에 적고 현재 상태와 기억 항목으로 정리해 필요한 때에 불러옵니다",
-  "caption": "기록, 정리, 불러오기 세 맥락에서 행위자, 명령, 사건, 정책, 읽는 화면, 바깥 시스템과 열린 질문을 시간 순서로 보여 줍니다.",
+  "caption": "기록, 정리, 불러오기 세 맥락에서 액터, 커맨드, 이벤트, 정책, 읽기 모델, 외부 시스템과 핫스팟을 시간 순서로 보여 줍니다.",
   "source": "corthex c235a7a1 · docs/01-domain/memory.ko.md · CTX-001~003",
   "contexts": [
     {
@@ -27,7 +27,7 @@
         {"id": "organizer", "kind": "actor", "role": "automatic", "label": "정리 프로세스", "sub": "프로젝트마다 한 번에 하나씩 정리"},
         {"id": "organize-due", "kind": "event", "label": "정리할 때가 됨", "sub": "정리 전 턴 수나 경과 시간이 조건에 닿음"},
         {"id": "organize", "kind": "command", "label": "프로젝트 정리", "sub": "아직 정리하지 않은 원문 턴을 읽음"},
-        {"id": "anthropic", "kind": "external", "label": "Anthropic API", "sub": "원문을 바탕으로 기억 항목 후보를 만듦"},
+        {"id": "anthropic", "kind": "external", "label": "정리 API", "sub": "Anthropic API가 기억 항목 후보를 만듦"},
         {"id": "verify-quotes", "kind": "policy", "label": "인용 확인", "sub": "원문에 글자 그대로 있는 인용만 저장"},
         {"id": "state-changed", "kind": "event", "label": "현재 상태 고쳐짐", "sub": "근거와 함께 바뀐 줄을 저장"}
       ]

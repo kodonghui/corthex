@@ -27,13 +27,13 @@ panels. [CORTHEX PR 302](../assets/before-after-release.json) compares release r
 | Field | Content |
 | --- | --- |
 | Figure | Required `title`, `summary` and accessible `caption`. Optional `before_label` and `after_label` override the panel headings. The common fields `tag`, `badge`, `icon`, `source`, `lang`, `asof` and `public_names` are also available. |
-| `rows` | An ordered list with a unique `id` and a shared `label` for every aligned row. |
+| `rows` | An ordered list with a unique `id`, a shared `label` and an optional line `icon` for every aligned row. |
 | Row `before` and `after` | Each has any combination of a prominent `value` (number or text), content `blocks` and an ordered `flow`. Give at least one side. Omitting one side marks a removal or an addition automatically. Different content on both sides marks a change. |
-| Row `note` | Optional short explanation on a changed row. These explanations appear between the two panels. |
+| Row `note` | Optional short explanation on a changed row. It appears on the arrow between the panels. |
 | `flow` | Two or more small steps, each with a `label` and optional `sub`. Steps run across if they fit and down if they need a narrower column. |
 
-Both panels keep the same row heights. Equal before and after content stays
-muted and has no change badge.
+Both panels keep the same row heights. Arrows and badges distinguish changed,
+added and removed rows. Equal rows stay muted.
 
 ## Event storming
 
@@ -46,8 +46,9 @@ contexts from recording to recall.
 | Figure | Required `title`, `summary` and accessible `caption`. Optional `tag`, `badge`, `icon`, `source`, `lang`, `asof` and `public_names`. |
 | `contexts` | One or more panels with unique `id`, `label`, optional `sub` and ordered `cards`. |
 | Card | Globally unique `id`, `label` and `kind`. Give a description in `sub`, content `blocks` or both. Optional `icon` overrides the icon for the kind or `role`. |
-| `kind` | `actor`, `command`, `event`, `policy`, `read-model`, `external` or `question`. The card has a text badge and color strip for the kind. |
+| `kind` | `actor`, `command`, `event`, `policy`, `read-model`, `external` or `question`. The card uses a labeled badge and tinted icon tile for the kind. |
 | `role` | Optional `person`, `ai`, `automatic` or `system`. The role adds a label to the badge and supplies the default icon. |
 
 Include cards in time order within each context. Cards run from left to right
-and continue on the next row when needed.
+and continue on the next row when needed. The default grid follows the most
+populated row. A row with one fewer card divides its width evenly.

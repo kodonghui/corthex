@@ -4,7 +4,7 @@ import xml.etree.ElementTree as ET
 
 from test_diagram import diagram_check
 from test_form_figure import SKILL, SVG, example, figure, run
-from figurekit.theme import EVENT_STORMING_PILLS, THEMES
+from figurekit.theme import COMPARISON_COLORS, EVENT_STORMING_PILLS, THEMES
 
 
 class BoardFiguresTest(unittest.TestCase):
@@ -75,12 +75,26 @@ class BoardFiguresTest(unittest.TestCase):
             with self.subTest(theme=mode):
                 result = run("--theme", mode, "--check", "--", SKILL/"assets/before-after-release.json")
                 self.assertEqual(result.returncode, 0, result.stdout)
-                root = self.checked(data, mode, count=3)
+                root = self.checked(data, mode, count=10)
                 rects = {el.get("data-diagram-id"): el for el in root.iter(SVG+"rect")}
+                connectors = {el.get("id"): el for el in root.iter(SVG+"path")}
+                arrow_labels = {el.get("data-diagram-label-for"): el for el in root.iter(SVG+"g")}
                 for row in data["rows"]:
                     before, after = (rects[side+"-"+row["id"]] for side in ("before", "after"))
                     for field in ("y", "height"):
                         self.assertEqual(before.get(field), after.get(field))
+                    key = "wire-change-"+row["id"]
+                    if row.get("before") == row.get("after"):
+                        self.assertNotIn(key, connectors)
+                    else:
+                        kind = "changed" if "before" in row else "added"
+                        self.assertEqual(connectors[key].get("stroke"), COMPARISON_COLORS[mode][kind][2])
+                        if row.get("note"):
+                            label = next(arrow_labels[key].iter(SVG+"rect"))
+                            left = float(label.get("x"))
+                            right = left+float(label.get("width"))
+                            self.assertGreaterEqual(left-float(before.get("x"))-float(before.get("width")), 16)
+                            self.assertGreaterEqual(float(after.get("x"))-right, 16)
                 texts = list(root.iter(SVG+"text"))
                 self.assertIn("더함", [el.text for el in texts])
                 self.assertTrue(all(float(el.get("font-size")) >= 24
@@ -95,13 +109,16 @@ class BoardFiguresTest(unittest.TestCase):
             {"id": "added", "label": "Queue", "after": {"value": 2}},
             {"id": "same", "label": "No change", "before": {"value": 1}, "after": {"value": 1}}
         ]
-        root = self.checked(data, "board", count=0)
+        root = self.checked(data, "board", count=3)
         labels = [el.text for el in root.iter(SVG+"text")]
         self.assertTrue({"Added", "Removed", "Changed"} <= set(labels))
-        self.assertEqual(labels.count("Changed"), 1)
+        removed = next(el for el in root.iter(SVG+"path") if el.get("id") == "wire-change-removed")
+        self.assertEqual(removed.get("stroke"), COMPARISON_COLORS["board"]["removed"][2])
         data["rows"].extend({"id": "row-"+str(i), "label": "한국어 비교 항목의 긴 이름",
                              "after": {"value": i}} for i in range(12))
-        self.checked(data, "stage", count=0)
+        self.checked(data, "stage", count=15)
+        data["rows"] = [data["rows"][3]]
+        self.checked(data, "board", count=0)
 
     def test_comparison_needs_unique_ids_and_reports_wide_text(self):
         data = example("before-after-release")
@@ -118,21 +135,26 @@ class BoardFiguresTest(unittest.TestCase):
                 result = run("--theme", mode, "--check", "--", SKILL/"assets/event-storming-memory.json")
                 self.assertEqual(result.returncode, 0, result.stdout)
                 root = self.checked(data, mode, count=0)
-                labels = {el.text for el in root.iter(SVG+"text")}
-                self.assertTrue({"행위자 · 사람", "명령", "사건", "정책", "읽는 화면", "바깥 시스템", "열린 질문"}
-                                <= labels)
+                labels = [el.text for el in root.iter(SVG+"text")]
+                self.assertTrue({"액터", "액터 · 사람", "커맨드", "이벤트", "정책", "읽기 모델", "외부 시스템", "핫스팟"}
+                                <= set(labels))
+                self.assertEqual(labels.count("시간 순서"), 1)
                 rects = {el.get("data-diagram-id"): el for el in root.iter(SVG+"rect")}
                 positions = [(float(rects[card["id"]].get("y")), float(rects[card["id"]].get("x")))
                              for context in data["contexts"] for card in context["cards"]]
                 self.assertEqual(positions, sorted(positions))
-                tiles = [el for el in root.iter(SVG+"rect") if el.get("fill") == THEMES[mode]["tone"]["gray"][0]
-                         and el.get("width") == "32"]
+                palette = EVENT_STORMING_PILLS[mode]
+                fills = {style[0] for style in palette.values()}
+                tiles = [el for el in root.iter(SVG+"rect") if el.get("fill") in fills and el.get("width") == "32"]
                 self.assertEqual([(float(el.get("y")), float(el.get("x"))) for el in tiles],
                                  [(y+12, x+12) for y, x in positions])
-                fills = {el.get("fill") for el in root.iter(SVG+"rect")}
-                for fill, ink, _ in EVENT_STORMING_PILLS[mode].values():
-                    self.assertIn(fill, fills)
-                    self.assertIn(ink, fills)
+                card_rows = [[rects[card["id"]] for card in context["cards"]] for context in data["contexts"]]
+                for row in card_rows:
+                    self.assertEqual(len({el.get("y") for el in row}), 1)
+                    self.assertEqual(len({el.get("width") for el in row}), 1)
+                self.assertEqual([el.get("x") for el in card_rows[0]], [el.get("x") for el in card_rows[1]])
+                self.assertGreater(float(card_rows[2][0].get("width")), float(card_rows[0][0].get("width")))
+                for fill, ink, _ in palette.values():
                     for background in (fill, THEMES[mode]["card"]):
                         self.assertGreaterEqual(diagram_check.contrast(diagram_check.hex_rgb(ink),
                                                                        diagram_check.hex_rgb(background)), 4.5)

@@ -2,12 +2,12 @@
 import math
 
 from .blocks import draw_blocks, draw_card, measure_blocks, measure_card, validate_blocks
-from .draw import Canvas, pill_width
+from .draw import Canvas, label_space, pill_width
 from .icons import ICONS
 from .legacy import gap
 from .route import Rect
 from .spec import OBJECTS, array, choice, error, failed, form_fields, identifier, record, string, unique
-from .theme import EVENT_STORMING_PILLS, ROLES, WIDTHS
+from .theme import COMPARISON_COLORS, EVENT_STORMING_PILLS, ROLES, WIDTHS
 from .tree import ROLE_ICONS, badge_header_width, canvas_width, legacy_card, legacy_header
 from .widths import text_width
 
@@ -169,7 +169,7 @@ def _comparison_schema(data, findings):
     for i, row in enumerate(data["rows"]):
         where = "rows[{}]".format(i)
         record(row, where, findings, {"id": identifier, "label": string},
-               {"before": obj, "after": obj, "note": string})
+               {"before": obj, "after": obj, "note": string, "icon": choice(*ICONS)})
         if "before" not in row and "after" not in row:
             error(findings, "T1", where, "provide at least one side of the comparison")
         for side in ("before", "after"):
@@ -189,20 +189,21 @@ def _comparison_schema(data, findings):
         unique([row["id"] for row in data["rows"]], findings, "rows")
 
 
-def _comparison_change(row, lang):
-    labels = (("더함", "ok"), ("뺌", "bad"), ("바뀜", "info")) if lang == "ko" else (
-        ("Added", "ok"), ("Removed", "bad"), ("Changed", "info"))
+_COMPARISON_LABELS = {"changed": ("Changed", "바뀜"), "added": ("Added", "더함"), "removed": ("Removed", "뺌")}
+
+
+def _comparison_change(row):
     if "before" not in row:
-        return (*labels[0], "after")
+        return "added"
     if "after" not in row:
-        return (*labels[1], "before")
-    return (*labels[2], "after") if row["before"] != row["after"] else ("", "off", None)
+        return "removed"
+    return "changed" if row["before"] != row["after"] else None
 
 
 def _comparison_flow(state, theme, width, where, key):
     # Step headers use the same card machinery at the size of an inset item.
     theme = dict(theme, name_size=13, card_padding=9)
-    cards = [dict(step, id=key+"-step-"+str(i)) for i, step in enumerate(state.get("flow", ()))]
+    cards = [dict(step, id=key+".step-"+str(i)) for i, step in enumerate(state.get("flow", ()))]
     names = ["{}.flow[{}]".format(where, i) for i in range(len(cards))]
     minimums = [measure_card(card, theme, min_width=74, where=loc).min_width for card, loc in zip(cards, names)]
     needed = sum(minimums)+22*max(0, len(cards)-1)
@@ -243,7 +244,7 @@ def _draw_comparison_flow(canvas, flow, x, y, key):
     for i, (a, b) in enumerate(zip(boxes, boxes[1:])):
         points = ((a.right, a.center[1]), (b.left, b.center[1])) if horizontal else (
             (a.center[0], a.bottom), (b.center[0], b.top))
-        canvas.wire(key+"-step-"+str(i), points, start=False)
+        canvas.wire(key+".step-"+str(i), points, start=False)
 
 
 def before_after(data, findings, theme, font):
@@ -251,31 +252,35 @@ def before_after(data, findings, theme, font):
     if failed(findings):
         return None
     data = {"icon": "merge", **data}
-    t = dict(theme, source=theme["on_background"])
+    colors = COMPARISON_COLORS[theme["name"]]
+    pills = {kind: (fill, ink, "none") for kind, (fill, ink, _) in colors.items()}
+    t = dict(theme, source=theme["on_background"], label_on_line=True,
+             wire={**theme["wire"], **{kind: (stroke, 1.8, "") for kind, (_, _, stroke) in colors.items()}},
+             wire_pill=pills, pill={**theme["pill"], **pills},
+             tone={**theme["tone"], **{kind: style[:2] for kind, style in pills.items()}})
     lang, rows = data.get("lang", "en"), data["rows"]
     sides = ("before", "after")
-    changes = [_comparison_change(row, lang) for row in rows]
+    changes = [_comparison_change(row) for row in rows]
+    labels = {kind: names[int(lang == "ko")] for kind, names in _COMPARISON_LABELS.items()}
+    legend = [(kind, label) for kind, label in labels.items() if kind in changes]
     title_theme = dict(t, detail_size=t["name_size"]-.5, sub=t["ink"])
-    note_theme = dict(t, sub=t["on_background"])
-    pad, m = 16, t["margin"]
-    notes = [measure_blocks([{"type": "heading", "label": row["note"]}], note_theme,
-                            where="rows[{}].note".format(i)) if row.get("note") and changes[i][2] else None
-             for i, row in enumerate(rows)]
+    pad, m, icon_space = 16, t["margin"], t["badge_size"]+10
+    notes = [label_space(t, row["note"]) if row.get("note") and change else None
+             for row, change in zip(rows, changes)]
     with_notes = any(notes)
-    note_width = max([154, *(n.min_width+4 for n in notes if n)]) if with_notes else 0
-    gutter = note_width + (40 if with_notes else 24)
+    gutter = max([108 if legend else 32, *(note.width+52 for note in notes if note)])
     titles, badge_space, content_min = [], [], 260
     for i, row in enumerate(rows):
         where = "rows[{}]".format(i)
         title = [{"type": "heading", "label": row["label"]}]
         title_min = measure_blocks(title, title_theme, where=where+".label").min_width
-        mark = changes[i][0]
+        mark = labels.get(changes[i])
         badge = pill_width(t, mark, 11, 600, reserve=True)+10 if mark else 0
         titles.append(title)
         badge_space.append(badge)
-        content_min = max(content_min, title_min+badge,
+        content_min = max(content_min, icon_space+title_min+badge,
                           *(_comparison_state(row.get(side), t, None, where+"."+side, "") for side in sides))
-    width = canvas_width(data, t, max(1200 if with_notes else 960, 2*(m+pad*2+content_min)+gutter))
+    width = canvas_width(data, t, max(1200 if with_notes else 960, 2*(m+pad*2+content_min)+gutter), legend)
     panel_width = (width-2*m-gutter)/2
     content_width = panel_width-pad*3
     x = (m, width-m-panel_width)
@@ -283,13 +288,13 @@ def before_after(data, findings, theme, font):
     y = top+50
     for i, row in enumerate(rows):
         where = "rows[{}]".format(i)
-        title = measure_blocks(titles[i], title_theme, content_width-badge_space[i], where=where+".label")
+        title = measure_blocks(titles[i], title_theme, content_width-badge_space[i]-icon_space,
+                               where=where+".label")
         states = [_comparison_state(row.get(side), t, content_width, where+"."+side, side+"-"+row["id"])
                   for side in sides]
-        note = measure_blocks([{"type": "heading", "label": row["note"]}], note_theme, note_width,
-                              where=where+".note") if notes[i] else None
-        height = max(28+title.height+max(state[3] for state in states), note.height+24 if note else 0)
-        layouts.append((y, height, title, states, note))
+        head_height = max(t["badge_size"], title.height)
+        height = 25+head_height+max(state[3] for state in states)
+        layouts.append((y, height, title, head_height, states))
         y += height+8
     bottom = y+6
     canvas = Canvas(data, t, width, bottom+t["footer_space"], font)
@@ -301,50 +306,56 @@ def before_after(data, findings, theme, font):
     if with_notes:
         canvas.text(width/2, top+26, "달라진 점" if lang == "ko" else "Changes",
                     size=t["name_size"], weight=600, fill=t["on_background"], anchor="middle")
-    for row, change, (y, height, title, states, note) in zip(rows, changes, layouts):
-        label, tone, marked = change
+    for row, change, note, (y, height, title, head_height, states) in zip(rows, changes, notes, layouts):
+        rects = []
         for left, side, (blocks, number, flow, _) in zip(x, sides, states):
             outer = Rect(left+8, y, left+panel_width-8, y+height)
+            rects.append(outer)
             missing = side not in row
-            ink = t["pill"][tone][1]
-            surface = t["inner"] if missing or not marked else t["card"]
+            surface = t["inner"] if missing or not change else t["card"]
             key = side+"-"+row["id"]
             canvas.rect(outer, surface, t["inner_border"], radius=t["card_radius"], obstacle=not flow,
                         key=key, dash=t["gap_dash"] if missing else None)
             start, stop = outer.left+pad, outer.right-pad
-            if marked and not missing:
-                canvas.rect(Rect(outer.left+5, y+12, outer.left+8, y+height-12), ink, radius=1.5)
-            if side == marked:
-                canvas.pill(stop, y+21, label, tone, size=11, height=19, anchor="end", weight=600)
-            draw_blocks(canvas, Rect(start, y+12, start+title.width, y+12+title.height), title)
-            line = y+19+title.height
+            cy = y+10+head_height/2
+            tone = change if change and side == "after" else "gray"
+            canvas.badge(row.get("icon", "file"), start, cy-t["badge_size"]/2, tone)
+            if change and side == "after":
+                canvas.pill(stop, cy, labels[change], change, size=11, height=19, anchor="end", weight=600)
+            title_left = start+icon_space
+            title_top = cy-title.height/2
+            draw_blocks(canvas, Rect(title_left, title_top, title_left+title.width, title_top+title.height), title)
+            line = y+16+head_height
             if missing:
                 canvas.text(start, line+8, "—", size=t["detail_size"], fill=t["sub"])
             if number:
                 canvas.text(start, line+17, number, size=29, weight=600,
-                            fill=t["ink"] if marked else t["sub"], limit=content_width, where="comparison value")
+                            fill=t["ink"] if change else t["sub"], limit=content_width, where="comparison value")
                 line += 41
             if blocks.height:
                 draw_blocks(canvas, Rect(start, line, start+blocks.width, line+blocks.height), blocks)
                 line += blocks.height+6
             if flow:
                 _draw_comparison_flow(canvas, flow, start, line, key)
-        if note:
-            a = (width-note_width)/2
-            b = y+(height-note.height)/2
-            draw_blocks(canvas, Rect(a, b, a+note.width, b+note.height), note)
-    canvas.footer(bottom+24)
+        if change:
+            cy = y+height/2
+            key = "change-"+row["id"]
+            canvas.wire(key, ((rects[0].right, cy), (rects[1].left, cy)), change)
+            if note:
+                a, b = (width-note.width)/2, cy-note.height/2
+                canvas.wire_label(key, Rect(a, b, a+note.width, b+note.height), row["note"], change)
+    canvas.footer(bottom+24, legend)
     return canvas
 
 
 _EVENT_KINDS = {
-    "actor": ("Actor", "행위자", "user"),
-    "command": ("Command", "명령", "terminal"),
-    "event": ("Event", "사건", "flag"),
+    "actor": ("Actor", "액터", "user"),
+    "command": ("Command", "커맨드", "terminal"),
+    "event": ("Event", "이벤트", "flag"),
     "policy": ("Policy", "정책", "shield"),
-    "read-model": ("Read model", "읽는 화면", "window"),
-    "external": ("External system", "바깥 시스템", "cloud"),
-    "question": ("Open question", "열린 질문", "info"),
+    "read-model": ("Read model", "읽기 모델", "window"),
+    "external": ("External system", "외부 시스템", "cloud"),
+    "question": ("Hotspot", "핫스팟", "info"),
 }
 
 
@@ -380,38 +391,30 @@ def _event_card(card, lang):
     role = card.get("role")
     if role:
         label += " · " + ROLES[role][int(lang == "ko")]
-    return dict(card, icon=card.get("icon", ROLE_ICONS.get(role, default_icon)),
+    return dict(card, icon=card.get("icon", ROLE_ICONS.get(role, default_icon)), tone=card["kind"],
                 badge={"label": label, "tone": card["kind"]})
 
 
-def _event_rows(cards, width, gap):
-    """Fill rows in reading order and keep the final card with its neighbor if it fits."""
-    rows, row, used = [], [], 0
-    for card in cards:
-        minimum = card[1]
-        if row and used+gap+minimum > width:
-            rows.append(row)
-            row, used = [], 0
-        used += minimum + (gap if row else 0)
-        row.append(card)
-    if rows and len(row) == 1 and len(rows[-1]) > 2 and rows[-1][-1][1]+gap+row[0][1] <= width:
-        row.insert(0, rows[-1].pop())
-    return rows + [row]
+def _event_rows(cards, columns):
+    rows = [cards[i:i+columns] for i in range(0, len(cards), columns)]
+    if len(rows) > 1 and len(rows[-1]) == 1 and columns > 2:
+        rows[-1].insert(0, rows[-2].pop())
+    return rows
 
 
-def _event_panel(context, entries, theme, width, top, lang):
-    m, pad, gap = theme["margin"], 16, 14
+def _event_panel(context, entries, theme, width, top, lang, columns, gap):
+    m, pad = theme["margin"], 16
     available = width-2*(m+pad)
     y = top+(68 if context.get("sub") else 48)
     placements = []
-    for row in _event_rows(entries, available, gap):
-        slack = (available-sum(minimum for _, minimum, _ in row)-gap*(len(row)-1))/len(row)
-        widths = [minimum+min(slack, max(0, 320-minimum)) for _, minimum, _ in row]
+    for row in _event_rows(entries, columns):
+        count = len(row) if len(row) == columns-1 else columns
+        span = (available-gap*(count-1))/count
         layouts = [measure_card(card, theme, span, lang=lang, min_width=176, where=where)
-                   for span, (card, _, where) in zip(widths, row)]
+                   for card, _, where in row]
         height = max(layout.height for layout in layouts)
         x = m+pad
-        for span, layout, (card, _, _) in zip(widths, layouts, row):
+        for layout, (card, _, _) in zip(layouts, row):
             h = height if height-layout.height <= 32 else layout.height
             placements.append((card, layout, Rect(x, y, x+span, y+h)))
             x += span+gap
@@ -426,7 +429,12 @@ def event_storming(data, findings, theme, font):
         return None
     lang = data.get("lang", "en")
     palette = EVENT_STORMING_PILLS[theme["name"]]
-    t = dict(theme, pill={**theme["pill"], **palette}, source=theme["on_background"])
+    stage = theme["name"] == "stage"
+    t = dict(theme, pill={**theme["pill"], **palette}, source=theme["on_background"],
+             tone={**theme["tone"], **{kind: style[:2] for kind, style in palette.items()}},
+             wire={**theme["wire"], **{kind: (fill if stage else ink, 3, "")
+                                      for kind, (fill, ink, _) in palette.items()}})
+    legend = [(kind, labels[int(lang == "ko")]) for kind, labels in _EVENT_KINDS.items()]
     contexts = data["contexts"]
     rows = []
     for i, context in enumerate(contexts):
@@ -438,33 +446,31 @@ def event_storming(data, findings, theme, font):
                           badge_header_width(card, t, lang))
             entries.append((card, minimum, where))
         rows.append(entries)
-    frame = 2*(t["margin"]+16)
+    frame, gap = 2*(t["margin"]+16), 14
     max_card = max(minimum for row in rows for _, minimum, _ in row)
-    preferred = max((sum(minimum for _, minimum, _ in row)+14*(len(row)-1)
-                     for row in rows if len(row) <= 6), default=0)
-    width = canvas_width(data, t, max(1200, frame+max_card, min(max(WIDTHS), frame+preferred)))
+    capacity = int((max(WIDTHS)-frame+gap)//(max_card+gap))
+    columns = max(1, min(capacity, max(map(len, rows))))
+    width = canvas_width(data, t, max(1200, frame+(max_card+gap)*columns-gap), legend)
     y, panels = t["content_top"], []
     for context, entries in zip(contexts, rows):
-        panel, placements = _event_panel(context, entries, t, width, y, lang)
+        panel, placements = _event_panel(context, entries, t, width, y, lang, columns, gap)
         panels.append((context, panel, placements))
         y = panel.bottom+22
     canvas = Canvas(data, t, width, y+t["footer_space"], font)
     direction = "시간 순서" if lang == "ko" else "Time order"
+    x, cy = width-t["margin"], t["content_top"]-20
+    canvas.text(x-28, cy, direction, size=t["detail_size"], fill=t["on_background"], anchor="end")
+    canvas.icon("arrow-right", x-20, cy-10, 20, stroke=t["on_background"])
     for context, panel, placements in panels:
         canvas.panel(panel)
         canvas.text(panel.left+16, panel.top+24, context["label"], size=t["name_size"], weight=600,
-                    fill=t["on_background"], limit=panel.width-160, where="context title")
+                    fill=t["on_background"], limit=panel.width-32, where="context title")
         if context.get("sub"):
             canvas.text(panel.left+16, panel.top+47, context["sub"], size=t["detail_size"],
                         fill=t["on_background"], limit=panel.width-32, where="context description")
-        canvas.text(panel.right-42, panel.top+24, direction, size=t["detail_size"],
-                    fill=t["on_background"], anchor="end")
-        canvas.icon("arrow-right", panel.right-36, panel.top+14, 20, stroke=t["on_background"])
         for card, layout, box in placements:
             draw_card(canvas, box, card, layout, center_empty="sub" not in card)
-            canvas.rect(Rect(box.left+5, box.top+12, box.left+8, box.bottom-12),
-                        palette[card["kind"]][1], radius=1.5)
-    canvas.footer(y)
+    canvas.footer(y, legend)
     return canvas
 
 
