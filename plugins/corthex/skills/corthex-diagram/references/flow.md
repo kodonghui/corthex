@@ -59,7 +59,7 @@ confirmation from the changes page through the record request.
 | Field | Meaning |
 | --- | --- |
 | `form` | `user-flow` |
-| `screens` | Each record has `id` and the displayed `label`. The default `kind` is `screen`. Optional `sub` is a short screen identifier, `address` is the route pattern and `devices` lists `pc` or `phone`. |
+| `screens` | Each record has `id` and the displayed `label`. The default `kind` is `screen`. Use `dialog` for a confirmation or other window. Optional `sub` is a short screen identifier, `address` is the route pattern and `devices` lists `pc` or `phone`. |
 | Screen rows | `sees` lists visible content. Each `buttons` entry has `id` and `label`. Set `disabled: true` when a control cannot be used. |
 | Background work | Set `kind: "process"` and give it a `role`. Use optional `sub` for the API or job name and `notes` for the work performed. |
 | `links` | Each link has `id`, `from` and `to`. Use `screen.button` to link from an enabled button. Use a plain card ID when linking from a process and for every destination. |
@@ -68,3 +68,21 @@ confirmation from the changes page through the record request.
 Cards accept the same positioning and appearance fields as flowchart steps.
 Use the visible name of a screen or control and reserve the actual API or job
 name for a background process.
+
+## Request route
+
+[One search request](../assets/route-request.json) uses the original route
+schema. A route without `summary` uses the first and last main station names in
+its header. The `caption` remains the accessible description.
+
+| Field | Meaning |
+| --- | --- |
+| `form` | `route` |
+| `stations` | Each station has `id`, `label`, `sub` (the actual component or operation), and `kind` (`term`, `doc`, `store`, `proc`, `decide`, `llm` or `grade`). Station numbers follow the main route and then its branches. |
+| Station content | Optional `actor_role` (`person`, `ai`, `automatic` or `system`), `duration` with its unit, and arrays of `inputs` and `outputs`. Existing `key`, `verified`, `gap`, `outside`, `example` and `alternative` marks keep their meaning. |
+| `lines` | Each route has `id`, `kind`, and an ordered `stations` list. Give exactly one line `kind: "main"` with at least two stations. A `branch` or `fallback` also names its departure and rejoin stations with `from` and `to`. |
+| Line evidence | Optional `label`, `verified` (`document` or `assumed`) and `gap`. A fallback is dashed, with a distinct dash pattern when its behavior has no code evidence. |
+
+The renderer fits main and branch stations into a compact grid and switches
+direction at row wraps. Split interleaved branches whose endpoints alternate
+along the main route.

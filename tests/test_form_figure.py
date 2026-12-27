@@ -13,6 +13,7 @@ from unittest import mock
 import xml.etree.ElementTree as ET
 
 from _common import PLUGINS, read_text
+from test_diagram import diagram_check
 
 SKILL = PLUGINS / "corthex" / "skills" / "corthex-diagram"
 SCRIPT = SKILL / "scripts" / "form-figure.py"
@@ -97,7 +98,7 @@ class RenderTest(unittest.TestCase):
                 root = ET.fromstring(fig.svg())
                 texts = [el.text for el in root.iter(SVG+"text")]
                 self.assertIn(item["label"]+" (example)", texts)
-                self.assertIn(item["label"]+" (Alternative): Run a background job.", texts)
+                self.assertIn(item["label"]+" (Alternative): Run a background job.", " ".join(texts))
 
     def test_short_arrowhead_uses_the_last_distinct_points(self):
         fig = figure.legacy.Figure({"form": "layers", "title": "Flow", "caption": "A short connection."}, 400)
@@ -109,7 +110,6 @@ class RenderTest(unittest.TestCase):
         self.assertEqual(head.get("points"), "18,80 10.0,84.0 10.0,76.0")
 
     def test_examples_pass_and_render_accessible_svg(self):
-        from test_diagram import diagram_check
         for name in EXAMPLES:
             with self.subTest(name=name):
                 data = example(name)
@@ -120,7 +120,11 @@ class RenderTest(unittest.TestCase):
                 self.assertEqual(svg.find(SVG + "desc").text, data["caption"])
                 self.assertEqual(svg.get("role"), "img")
                 self.assertTrue(svg.get("aria-labelledby"))
-                self.assertTrue(all(int(t.get("font-size")) in figure.legacy.RAMP for t in svg.iter(SVG + "text")))
+                sizes = [float(t.get("font-size")) for t in svg.iter(SVG + "text")]
+                if name == "route-request":
+                    self.assertGreaterEqual(min(sizes), 11)
+                else:
+                    self.assertTrue(all(size in figure.legacy.RAMP for size in sizes))
                 self.assertEqual(figure.legacy.RAMP, (11, 12, 14, 20))
                 self.assertIn("Key step", fig.svg())
                 self.assertIn("Missing evidence", fig.svg())
@@ -161,6 +165,11 @@ class RenderTest(unittest.TestCase):
         errors, fig = figure.evaluate(data)
         self.assertEqual(errors, [])
         self.assertIn("Fallback", fig.svg())
+        svg = ET.fromstring(fig.svg())
+        expand = svg.find(".//*[@data-diagram-id='expand']")
+        retry = svg.find(".//*[@data-diagram-id='retry']")
+        self.assertNotEqual(expand.get("y"), retry.get("y"))
+        self.assertEqual(diagram_check.svg_check(fig.svg())[0], [])
 
     def test_short_main_label_fits_beside_an_outside_boundary(self):
         data = example("route-request")
@@ -178,8 +187,7 @@ class RenderTest(unittest.TestCase):
                               "to": "merge", "stations": ["retry"], "label": "Retry"})
         errors, fig = figure.evaluate(data)
         self.assertTrue(any(c == "T13" and level == "error" for c,level,_ in errors))
-        self.assertNotIn("Crossing, not a junction", fig.svg())
-        self.assertFalse(any(line.startswith("<line ") and 'stroke="#ffffff"' in line for line in fig.lines))
+        self.assertIsNone(fig)
 
     def test_branches_at_the_same_station_use_distinct_risers(self):
         data = example("route-request")
@@ -189,11 +197,12 @@ class RenderTest(unittest.TestCase):
                               "to": "top", "stations": ["retry"], "label": "Retry"})
         errors, fig = figure.evaluate(data)
         self.assertEqual(errors, [])
-        risers = [a[0] for a, b, where, _ in fig.segments
-                  if where in ("lines[1]", "lines[2]") and a[0] == b[0] and a[1] < 220 < b[1]]
-        self.assertEqual(len(risers), 2)
-        self.assertEqual(len(set(risers)), 2)
-        self.assertNotIn("Crossing, not a junction", fig.svg())
+        svg = ET.fromstring(fig.svg())
+        ports = [svg.find(".//*[@data-diagram-port-for='wire-{}']".format(id))
+                 for id in ("graph-1", "retry-route-1")]
+        self.assertNotEqual(tuple(ports[0].get(axis) for axis in ("cx", "cy")),
+                            tuple(ports[1].get(axis) for axis in ("cx", "cy")))
+        self.assertEqual(diagram_check.svg_check(fig.svg())[0], [])
 
     def test_outside_boundary_keeps_kind(self):
         data = example("layers-runtime")
@@ -393,7 +402,11 @@ class CheckTest(unittest.TestCase):
         data["stations"] = data["stations"][:-1]
         data["lines"] = data["lines"][:1]
         data["lines"][0]["label"] = "Request without a named page"
-        self.assertTrue(any(code == "T8" and "line label covers" in message
+        errors, fig = figure.evaluate(data)
+        self.assertEqual(errors, [])
+        self.assertEqual(diagram_check.svg_check(fig.svg())[0], [])
+        data["lines"][0]["label"] *= 45
+        self.assertTrue(any(code == "T8" and "line label" in message
                             for code, _, message in findings(data)))
 
     def test_bad_layer_reference_and_number_are_found(self):

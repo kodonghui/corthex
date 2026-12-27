@@ -187,3 +187,38 @@ class FlowTest(unittest.TestCase):
         data["screens"][0]["buttons"][0]["disabled"] = False
         data["screens"][0]["label"] = "화면에 들어가지 않는 이름 " * 100
         self.assert_error(data, "T8", "screens[0]")
+
+    def test_request_route_example(self):
+        self.assert_example("route-request", 8)
+        rows = [("question", "embed", "similarity", "hint"), ("answer", "top", "merge", "expand")]
+        for theme in THEMES:
+            with self.subTest(theme=theme):
+                svg = self.render(example("route-request"), theme, 8)
+                for row in rows:
+                    cells = [svg.find(".//*[@data-diagram-id='{}']".format(id)) for id in row]
+                    self.assertEqual(len({cell.get("y") for cell in cells}), 1)
+                    lefts = [float(cell.get("x")) for cell in cells]
+                    self.assertEqual(lefts, sorted(lefts))
+                self.assertRegex(svg.find(".//*[@id='wire-graph-1']").get("d"),
+                                 r"^M([\d.]+) [\d.]+ L\1 [\d.]+$")
+                self.assertRegex(svg.find(".//*[@id='wire-graph-2']").get("d"),
+                                 r"^M[\d.]+ ([\d.]+) L[\d.]+ \1$")
+
+    def test_request_route_wraps_and_shows_optional_station_content(self):
+        for size in (3, 12):
+            stations = [{"id": "station-{}".format(i), "kind": "proc", "actor_role": "automatic",
+                         "label": "문서 기본 경로를 조회하는 처리" if i == 1 else "Station {}".format(i),
+                         "sub": "lookup()", "duration": "35 ms", "inputs": ["Search term"],
+                         "outputs": ["Related pages"]} for i in range(size)]
+            data = {**BASE, "form": "route", "stations": stations, "lines": [
+                {"id": "main", "kind": "main", "stations": [item["id"] for item in stations]}
+            ]}
+            for theme in THEMES:
+                with self.subTest(size=size, theme=theme):
+                    svg = self.render(data, theme, size-1)
+                    texts = [el.text for el in svg.iter(SVG + "text")]
+                    for label in ("Automatic", "35 ms", "Search term", "Related pages"):
+                        self.assertIn(label, texts)
+                    self.assertEqual(len(svg.findall(".//*[@data-diagram-number='true']")), size)
+        data["lines"][0]["stations"][1] = "missing"
+        self.assert_error(data, "T2", "lines[0]")
