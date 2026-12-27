@@ -12,6 +12,7 @@ from test_form_figure import SKILL, SVG, example, figure, run
 from figurekit.draw import Canvas, label_space
 from figurekit.route import Cell, Link, Port, Rect, RouteError, layout_grid, route
 from figurekit.theme import THEMES, WIDTHS
+from figurekit.widths import text_advance, text_width
 
 
 ERD = SKILL / "assets" / "erd-nexus.json"
@@ -47,12 +48,53 @@ class ErdTest(unittest.TestCase):
                     self.assertEqual(texts.count("1"), 9)
                     self.assertIn("commit_sha", texts)
                     self.assertIn("user_flow", texts)
-                    self.assertIn("SQLite", texts)
+                    if mode == "board":
+                        self.assertIn("SQLite", texts)
+                    else:
+                        self.assertNotIn("SQLite", texts)
                     self.assertEqual(sum("data-diagram-id" in el.attrib for el in root.iter(SVG+"rect")), 8)
                     self.assertEqual(sum("data-diagram-port-for" in el.attrib for el in root.iter()), 9)
                     head = root.find(".//*[@data-diagram-arrow-for='wire-file-snapshot']")
                     self.assertEqual(head.get("fill"), theme["wire"]["pass"][0] if mode == "stage" else "none")
                     self.assertTrue(all(float(el.get("font-size")) >= 11 for el in root.iter(SVG+"text")))
+
+    def test_header_uses_nominal_board_gap_and_centered_stage_text(self):
+        data = example("erd-nexus")
+        for mode, t in THEMES.items():
+            root = ET.fromstring(Canvas(data, t, 1200, 400).svg())
+            text = {el.text: el for el in root.iter(SVG+"text")}
+            title = text[data["title"]]
+            self.assertEqual(title.get("text-rendering"), "geometricPrecision")
+            header_icons = [el for el in root.findall(SVG+"g") if el.get("aria-hidden") == "true"]
+            if mode == "board":
+                tag = next(el for el in root.findall(SVG+"rect") if el.get("fill") == t["pill"]["tag"][0])
+                self.assertAlmostEqual(float(tag.get("x"))-float(title.get("x")) -
+                                       text_advance(data["title"], t["title_size"], t["title_weight"]), 14, places=3)
+                self.assertEqual(len(header_icons), 1)
+            else:
+                self.assertEqual(header_icons, [])
+                self.assertNotIn(data["badge"], text)
+                for key in ("title", "summary", "tag"):
+                    self.assertEqual((text[data[key]].get("x"), text[data[key]].get("text-anchor")),
+                                     ("600", "middle"))
+
+    def test_rows_and_legend_place_neighbors_by_nominal_width(self):
+        t = THEMES["board"]
+        canvas = Canvas(TITLE, t, 960, 300)
+        canvas.row(Rect(56, 122, 400, 155), "snapshot_id", keys=["PK", "FK"], detail="integer")
+        canvas.footer(262, [("pass", "요청 전달"), ("read", "읽기")])
+        root = ET.fromstring(canvas.svg())
+        texts = {e.text: e for e in root.iter(SVG+"text")}
+        key = next(e for e in root.iter(SVG+"rect") if e.get("fill") == t["pill"]["info"][0])
+        self.assertAlmostEqual(float(texts["snapshot_id"].get("x"))-float(key.get("x")) -
+                               float(key.get("width")), 6, places=3)
+        legend = [e for e in root.iter(SVG+"line") if e.get("y1") == "262"]
+        item = texts["요청 전달"]
+        advance = text_advance(item.text, t["legend_size"], 500)
+        self.assertAlmostEqual(float(legend[1].get("x1"))-float(item.get("x"))-advance,
+                               t["legend_spacing"], places=3)
+        box = list(map(float, item.get("data-diagram-box").split()))
+        self.assertAlmostEqual(box[2]-box[0], text_width(item.text, t["legend_size"], 500), places=3)
 
     def test_optional_stage_label_uses_its_own_opaque_backing(self):
         data = example("erd-nexus")

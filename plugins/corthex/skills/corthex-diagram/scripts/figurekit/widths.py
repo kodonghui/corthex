@@ -2,6 +2,9 @@
 import unicodedata
 
 
+FALLBACK_SCALE = 1.08
+
+
 # In ASCII order, from space (32) through tilde (126).
 ASCII_WIDTHS = {
     400: (
@@ -55,8 +58,8 @@ MEASURED = {
 }
 
 
-def text_width(text, size, weight=400):
-    """Estimate a single line's width, including 8% for font fallback."""
+def text_advance(text, size, weight=400):
+    """Estimate the Pretendard advance for positioning adjacent elements."""
     regular = ASCII_WIDTHS[weight]
     measured = MEASURED[weight]
     width = 0.0
@@ -69,7 +72,12 @@ def text_width(text, size, weight=400):
         elif unicodedata.combining(char) or char in ("\u200d", "\ufe0f"):
             continue
         elif unicodedata.east_asian_width(char) in ("W", "F"):
-            width += 0.90 if 0xac00 <= code <= 0xd7a3 else 1.0
+            width += 0.86 if 0xac00 <= code <= 0xd7a3 else 1.0
         else:
             width += 0.65
-    return width * size * 1.08
+    return width * size
+
+
+def text_width(text, size, weight=400):
+    """Estimate a single line's width, including 8% for font fallback."""
+    return text_advance(text, size, weight) * FALLBACK_SCALE

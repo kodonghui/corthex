@@ -6,7 +6,7 @@ from .icons import ICONS
 from .route import LineLabel, Rect, corners
 from .spec import LayoutError, WidthError
 from .theme import FONT_FAMILY, LINE_LABELS, ROLES
-from .widths import text_width
+from .widths import FALLBACK_SCALE, text_advance, text_width
 
 
 def _n(number):
@@ -27,24 +27,47 @@ def _fit_width(width, limit, where):
         raise WidthError("{} exceeds its available width by {:.1f} px".format(where, width-limit))
 
 
-def _pill_width(value, size, weight, pad):
-    return math.ceil(text_width(value, size, weight) + pad*2)
+def pill_width(theme, value, size=12, weight=500, pad=None, *, reserve=False):
+    """Return the painted pill width or its conservative fit width."""
+    measure = text_width if reserve else text_advance
+    pad = theme["pill_padding"] if pad is None else pad
+    return math.ceil(measure(value, size, weight) + pad*2 - 1e-6)
 
 
 def label_space(theme, value):
     """Measure the clearance needed by a wire label in this theme."""
     size = theme["line_label_size"]
     if theme["label_on_line"]:
-        return LineLabel(_pill_width(value, size, 600, 10), 24, visible=theme["line_space"])
+        return LineLabel(pill_width(theme, value, size, 600, 10, reserve=True), 24, visible=theme["line_space"])
     return LineLabel(text_width(value, size, 600), size*1.1, theme["wire_label_rise"], 3)
+
+
+ROW_PAD = 14
+ROW_GAP = 8
+
+
+def row_label_inset(theme, keys, *, reserve=False):
+    if not keys:
+        return 48
+    return ROW_PAD + sum(pill_width(theme, key, 11, 600, reserve=reserve) for key in keys) + 4*(len(keys)-1) + 6
+
+
+def row_values_width(theme, values, *, reserve=False):
+    size = theme["source_size"]
+    return (sum(max(pill_width(theme, line, size, reserve=reserve)
+                    for line in ((value,) if isinstance(value, str) else value))
+                for value, _ in values)
+            + theme["pill_gap"]*max(0, len(values)-1))
 
 
 def row_width(theme, label, *, keys=(), detail=None, values=(), hot=False):
     t = theme
-    left = max(48, 14 + sum(_pill_width(key, 11, 600, t["pill_padding"]) + 4 for key in keys))
     right = text_width(detail, t["detail_size"]) if detail else 0
-    right += sum(_pill_width(value, t["source_size"], 500, t["pill_padding"]) + t["pill_gap"] for value, _ in values)
-    return left + text_width(label, t["body_size"], 600 if keys or hot else 400) + 8 + right + 14
+    right += row_values_width(t, values, reserve=True)
+    if detail and values:
+        right += t["pill_gap"]
+    return (row_label_inset(t, keys, reserve=True) + text_width(label, t["body_size"], 600 if keys or hot else 400)
+            + ROW_GAP + right + ROW_PAD)
 
 
 def boundary_text(value, gap, outside, language):
@@ -69,14 +92,16 @@ def header_width(data, theme):
     """Minimum canvas width for the header typography in its chosen theme."""
     summary = text_width(data["summary"], theme["summary_size"])
     title = text_width(data["title"], theme["title_size"], theme["title_weight"])
-    badge = _pill_width(data["badge"], theme["badge_text_size"], 600, 14) if data.get("badge") else 0
-    icon = (34 if theme["name"] == "board" else 46) if data.get("icon") else 0
     if theme["name"] == "board":
-        tag = _pill_width(data["tag"], theme["tag_size"], 500, 8) + 14 if data.get("tag") else 0
+        badge = pill_width(theme, data["badge"], theme["badge_text_size"], 600, 14,
+                           reserve=True) if data.get("badge") else 0
+        icon = 34 if data.get("icon") else 0
+        tag = pill_width(theme, data["tag"], theme["tag_size"], reserve=True) + 14 if data.get("tag") else 0
         content = title + icon + tag + summary + 24 + (badge + 16 if badge else 0)
     else:
-        tag = _pill_width(data["tag"], theme["tag_size"], 600, 17) if data.get("tag") else 0
-        content = max(title + icon, summary, tag + (badge + 12)*2 if badge else tag)
+        tag = pill_width(theme, data["tag"], theme["tag_size"], 600, 17,
+                         reserve=True) if data.get("tag") else 0
+        content = max(title, summary, tag)
     return math.ceil(content + 2*theme["margin"])
 
 
@@ -162,27 +187,32 @@ class Canvas:
 
     def text(self, x, cy, value, *, size=None, weight=400, fill=None, anchor="start",
              limit=None, where="text", layer="cards", tracking=0):
-        """Place single-line text by its vertical middle. Return the measured bounds."""
+        """Place single-line text by its vertical middle. Return its nominal bounds."""
         if not value:
             return Rect(x, cy, x, cy)
         t = self.theme
         size = size if size is not None else t["body_size"]
         if size < 11 or weight not in (400, 500, 600):
             raise LayoutError("use text of at least 11 px at weight 400, 500 or 600")
-        width = text_width(value, size, weight) + max(0, len(value)-1) * tracking
+        spacing = max(0, len(value)-1) * tracking
+        advance = text_advance(value, size, weight)
+        width = advance * FALLBACK_SCALE + spacing
         if limit is not None:
             _fit_width(width, limit, where)
-        left = x - width * {"start": 0, "middle": .5, "end": 1}[anchor]
+        alignment = {"start": 0, "middle": .5, "end": 1}[anchor]
+        left = x - width * alignment
         box = Rect(left, cy-size*.55, left+width, cy+size*.55)
         if not Rect(0, 0, self.width, self.height).contains(box):
             raise LayoutError("{} extends beyond the canvas".format(where))
         self.text_bounds.append(box)
         self.add("<text" + _attrs(x=_n(x), y=_n(cy + size*.355), font_family=FONT_FAMILY,
                                   font_size=size, font_weight=weight, fill=fill or t["ink"],
-                                  text_anchor=anchor, letter_spacing=tracking or None,
+                                  text_anchor=anchor, text_rendering="geometricPrecision", letter_spacing=tracking or None,
                                   data_diagram_box=_coords(box), **{"xml:space": "preserve"}) +
                  ">" + escape(value) + "</text>", layer)
-        return box
+        advance += spacing
+        left = x - advance * alignment
+        return Rect(left, box.top, left+advance, box.bottom)
 
     def icon(self, name, x, y, size, *, stroke=None, layer="cards"):
         self.add("<g" + _attrs(transform="translate({} {}) scale({})".format(_n(x), _n(y), _n(size/24)),
@@ -198,19 +228,23 @@ class Canvas:
         self.rect(Rect(x, y, x+size, y+size), fill, t["icon_border"], radius=t["icon_radius"], layer=layer)
         self.icon(name, x+size*.2, y+size*.2, size*.6, stroke=ink, layer=layer)
 
-    def pill_width(self, value, size=12, weight=500, pad=None):
-        return _pill_width(value, size, weight, self.theme["pill_padding"] if pad is None else pad)
+    def pill_width(self, value, size=12, weight=500, pad=None, *, reserve=False):
+        return pill_width(self.theme, value, size, weight, pad, reserve=reserve)
 
     def pill(self, x, cy, value, tone="off", *, size=12, height=22, weight=500,
              anchor="start", pad=None, radius=None, layer="cards", where="pill"):
         t = self.theme
-        width = self.pill_width(value, size, weight, pad)
+        lines = (value,) if isinstance(value, str) else value
+        width = max(self.pill_width(line, size, weight, pad) for line in lines)
+        leading = size + 4
+        height += (len(lines)-1)*leading
         left = x - width * {"start": 0, "middle": .5, "end": 1}[anchor]
         box = Rect(left, cy-height/2, left+width, cy+height/2)
         fill, ink, stroke = t["pill"][tone]
         self.rect(box, fill, stroke, radius=t["pill_radius"] if radius is None else radius, layer=layer)
-        self.text(left+width/2, cy, value, size=size, weight=weight, fill=ink,
-                  anchor="middle", layer=layer, where=where)
+        for i, line in enumerate(lines):
+            self.text(left+width/2, cy+(i-(len(lines)-1)/2)*leading, line, size=size, weight=weight,
+                      fill=ink, anchor="middle", layer=layer, where=where)
         return width
 
     def role(self, x, cy, role, *, anchor="end", layer="cards"):
@@ -260,30 +294,45 @@ class Canvas:
         self.add("<line" + _attrs(x1=_n(x1), y1=_n(y), x2=_n(x2), y2=_n(y), stroke=self.theme["hairline"],
                                   data_diagram_decoration="true") + "/>", layer)
 
+    def dot(self, x, y, radius=2, *, fill=None, layer="cards"):
+        self.add("<circle" + _attrs(cx=_n(x), cy=_n(y), r=radius, fill=fill or self.theme["faint"],
+                                    data_diagram_decoration="true") + "/>", layer)
+
     def row(self, rect, label, *, keys=(), detail=None, values=(), hot=False, where="row"):
-        """Draw a tabular row with key badges and a right-aligned type or value pills."""
+        """Draw a tabular row. Its text and values may use measured line tuples."""
         t = self.theme
         cy = rect.center[1]
         if hot:
             inset = t["row_highlight_inset"]
-            self.rect(Rect(rect.left+inset, cy-14, rect.right-inset, cy+14), t["key_row"], radius=6)
-        x = rect.left + 14
+            self.rect(Rect(rect.left+inset, rect.top+2.5, rect.right-inset, rect.bottom-2.5),
+                      t["key_row"], radius=6)
+        x = rect.left + ROW_PAD
         for key in keys:
             x += self.pill(x, cy, key, "key" if key == "PK" else "info", size=11, height=18, weight=600) + 4
         if not keys:
-            self.add("<circle" + _attrs(cx=_n(rect.left+27), cy=_n(cy), r=2, fill=t["faint"],
-                                        data_diagram_decoration="true") + "/>")
-        label_x = max(rect.left+48, x)
-        value_x = rect.right-14
+            self.dot(rect.left+27, cy)
+        label_x = rect.left + row_label_inset(t, keys)
+        value_x = rect.right-ROW_PAD
+        detail_width = 0
         if detail:
-            box = self.text(value_x, cy, detail, size=t["detail_size"], fill=t["sub"], anchor="end",
-                            where=where+".type")
-            value_x = box.left
+            details = (detail,) if isinstance(detail, str) else detail
+            size = t["detail_size"]
+            for i, line in enumerate(details):
+                self.text(value_x, cy+(i-(len(details)-1)/2)*(size+4), line, size=size, fill=t["sub"],
+                          anchor="end", where=where+".detail")
+            gap = t["pill_gap"] if values else 0
+            value_x -= max(text_advance(line, size) for line in details) + gap
+            detail_width = max(text_width(line, size) for line in details) + gap
         for value, tone in reversed(values):
             value_x -= self.pill(value_x, cy, value, tone, size=t["source_size"], height=20,
                                  anchor="end", where=where+".values") + t["pill_gap"]
-        self.text(label_x, cy, label, size=t["body_size"], weight=600 if keys or hot else 400,
-                  limit=value_x-label_x-8, where=where+".id")
+        end = rect.right - ROW_PAD - detail_width - row_values_width(t, values, reserve=True)
+        labels = (label,) if isinstance(label, str) else label
+        size = t["body_size"]
+        for i, line in enumerate(labels):
+            self.text(label_x, cy+(i-(len(labels)-1)/2)*(size+4), line,
+                      size=size, weight=600 if keys or hot else 400,
+                      limit=end-label_x-ROW_GAP, where=where+".label")
         return cy
 
     def wire_label(self, id, bounds, value, kind="pass", *, layer="labels"):
@@ -385,17 +434,8 @@ class Canvas:
             if tag:
                 self.pill(w/2, 58, tag, "tag", size=t["tag_size"], weight=600, height=36,
                           anchor="middle", pad=17, radius=18, layer="labels")
-            if status:
-                self.pill(w-m, 58, status, "status", size=t["badge_text_size"], weight=600,
-                          height=32, anchor="end", pad=14, radius=16, layer="labels")
-            tracking = -.6
-            title_x = w/2
-            if icon:
-                title_width = text_width(d["title"], t["title_size"], t["title_weight"])
-                self.icon(icon, (w-title_width-46)/2, cy-16, 32, stroke=t["on_background"], layer="labels")
-                title_x += 23
-            self.text(title_x, cy, d["title"], size=t["title_size"], weight=t["title_weight"],
-                      fill=t["white"], anchor="middle", tracking=tracking, layer="labels")
+            self.text(w/2, cy, d["title"], size=t["title_size"], weight=t["title_weight"],
+                      fill=t["white"], anchor="middle", tracking=-.6, layer="labels")
             self.text(w/2, 168 if tag else 153, d["summary"], size=t["summary_size"], anchor="middle",
                       fill=t["source"], layer="labels")
 
