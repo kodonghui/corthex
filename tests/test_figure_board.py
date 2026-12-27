@@ -4,6 +4,7 @@ import xml.etree.ElementTree as ET
 
 from test_diagram import diagram_check
 from test_form_figure import SKILL, SVG, example, figure, run
+from figurekit.theme import EVENT_STORMING_PILLS, THEMES
 
 
 class BoardFiguresTest(unittest.TestCase):
@@ -109,3 +110,58 @@ class BoardFiguresTest(unittest.TestCase):
         data = example("before-after-release")
         del data["rows"][0]["id"]
         self.assertIn("T1", {code for code, _, _ in figure.evaluate(data)[0]})
+
+    def test_event_storming_renders_timeline_and_accessible_kinds(self):
+        data = example("event-storming-memory")
+        for mode in ("board", "stage"):
+            with self.subTest(theme=mode):
+                result = run("--theme", mode, "--check", "--", SKILL/"assets/event-storming-memory.json")
+                self.assertEqual(result.returncode, 0, result.stdout)
+                root = self.checked(data, mode, count=0)
+                labels = {el.text for el in root.iter(SVG+"text")}
+                self.assertTrue({"행위자 · 사람", "명령", "사건", "정책", "읽는 화면", "바깥 시스템", "열린 질문"}
+                                <= labels)
+                rects = {el.get("data-diagram-id"): el for el in root.iter(SVG+"rect")}
+                positions = [(float(rects[card["id"]].get("y")), float(rects[card["id"]].get("x")))
+                             for context in data["contexts"] for card in context["cards"]]
+                self.assertEqual(positions, sorted(positions))
+                tiles = [el for el in root.iter(SVG+"rect") if el.get("fill") == THEMES[mode]["tone"]["gray"][0]
+                         and el.get("width") == "32"]
+                self.assertEqual([(float(el.get("y")), float(el.get("x"))) for el in tiles],
+                                 [(y+12, x+12) for y, x in positions])
+                fills = {el.get("fill") for el in root.iter(SVG+"rect")}
+                for fill, ink, _ in EVENT_STORMING_PILLS[mode].values():
+                    self.assertIn(fill, fills)
+                    self.assertIn(ink, fills)
+                    for background in (fill, THEMES[mode]["card"]):
+                        self.assertGreaterEqual(diagram_check.contrast(diagram_check.hex_rgb(ink),
+                                                                       diagram_check.hex_rgb(background)), 4.5)
+
+    def test_event_storming_wraps_long_cards_and_dense_contexts_in_order(self):
+        data = example("event-storming-memory")
+        data["lang"] = "en"
+        source = data["contexts"][0]
+        data["contexts"] = [dict(source, cards=source["cards"][:3])]
+        self.checked(data, "board", count=0)
+        copies = [{**card, "id": "copy-"+card["id"], "sub": "설명이 길어질 때 같은 카드 안에서 읽기 쉽게 줄을 나눕니다"}
+                  for card in source["cards"]]
+        data["contexts"][0]["cards"] = source["cards"] + copies
+        root = self.checked(data, "stage", count=0)
+        rects = {el.get("data-diagram-id"): el for el in root.iter(SVG+"rect")}
+        positions = [(float(rects[card["id"]].get("y")), float(rects[card["id"]].get("x")))
+                     for card in data["contexts"][0]["cards"]]
+        self.assertGreater(len({y for y, _ in positions}), 1)
+        self.assertEqual(positions, sorted(positions))
+
+    def test_event_storming_reports_missing_fields_duplicates_and_wide_text(self):
+        data = example("event-storming-memory")
+        source = data["contexts"][0]["cards"]
+        del source[0]["id"]
+        source[1]["kind"] = "milestone"
+        self.assertIn("T1", {code for code, _, _ in figure.evaluate(data)[0]})
+        source[1]["kind"] = "event"
+        source[0]["id"] = source[1]["id"]
+        self.assertIn("T2", {code for code, _, _ in figure.evaluate(data)[0]})
+        source[0]["id"] = "user"
+        source[0]["label"] = "An unreasonable name " * 80
+        self.assertIn("T8", {code for code, _, _ in figure.evaluate(data)[0]})

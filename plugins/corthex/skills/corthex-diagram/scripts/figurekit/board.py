@@ -7,6 +7,7 @@ from .icons import ICONS
 from .legacy import gap
 from .route import Rect
 from .spec import OBJECTS, array, choice, error, failed, form_fields, identifier, record, string, unique
+from .theme import EVENT_STORMING_PILLS, ROLES, WIDTHS
 from .tree import ROLE_ICONS, badge_header_width, canvas_width, legacy_card, legacy_header
 from .widths import text_width
 
@@ -336,4 +337,135 @@ def before_after(data, findings, theme, font):
     return canvas
 
 
-FORMS = {"matrix": matrix, "before-after": before_after}
+_EVENT_KINDS = {
+    "actor": ("Actor", "행위자", "user"),
+    "command": ("Command", "명령", "terminal"),
+    "event": ("Event", "사건", "flag"),
+    "policy": ("Policy", "정책", "shield"),
+    "read-model": ("Read model", "읽는 화면", "window"),
+    "external": ("External system", "바깥 시스템", "cloud"),
+    "question": ("Open question", "열린 질문", "info"),
+}
+
+
+def _event_schema(data, findings):
+    form_fields(data, findings, {"contexts": OBJECTS}, {"icon": choice(*ICONS)})
+    if failed(findings):
+        return
+    contexts, cards = [], []
+    for i, context in enumerate(data["contexts"]):
+        where = "contexts[{}]".format(i)
+        record(context, where, findings, {"id": identifier, "label": string, "cards": OBJECTS}, {"sub": string})
+        if identifier(context.get("id")):
+            contexts.append(context["id"])
+        if not OBJECTS(context.get("cards")):
+            continue
+        for j, card in enumerate(context["cards"]):
+            path = "{}.cards[{}]".format(where, j)
+            record(card, path, findings, {"id": identifier, "label": string, "kind": choice(*_EVENT_KINDS)},
+                   {"sub": string, "icon": choice(*ICONS), "role": choice(*ROLES), "blocks": OBJECTS})
+            if identifier(card.get("id")):
+                cards.append(card["id"])
+            if "blocks" in card:
+                validate_blocks(card["blocks"], findings, path+".blocks")
+            if "sub" not in card and "blocks" not in card:
+                error(findings, "T1", path, "give the card a description or content blocks")
+    unique(contexts, findings, "contexts")
+    unique(cards, findings, "context cards")
+
+
+def _event_card(card, lang):
+    en, ko, default_icon = _EVENT_KINDS[card["kind"]]
+    label = ko if lang == "ko" else en
+    role = card.get("role")
+    if role:
+        label += " · " + ROLES[role][int(lang == "ko")]
+    return dict(card, icon=card.get("icon", ROLE_ICONS.get(role, default_icon)),
+                badge={"label": label, "tone": card["kind"]})
+
+
+def _event_rows(cards, width, gap):
+    """Fill rows in reading order and keep the final card with its neighbor if it fits."""
+    rows, row, used = [], [], 0
+    for card in cards:
+        minimum = card[1]
+        if row and used+gap+minimum > width:
+            rows.append(row)
+            row, used = [], 0
+        used += minimum + (gap if row else 0)
+        row.append(card)
+    if rows and len(row) == 1 and len(rows[-1]) > 2 and rows[-1][-1][1]+gap+row[0][1] <= width:
+        row.insert(0, rows[-1].pop())
+    return rows + [row]
+
+
+def _event_panel(context, entries, theme, width, top, lang):
+    m, pad, gap = theme["margin"], 16, 14
+    available = width-2*(m+pad)
+    y = top+(68 if context.get("sub") else 48)
+    placements = []
+    for row in _event_rows(entries, available, gap):
+        slack = (available-sum(minimum for _, minimum, _ in row)-gap*(len(row)-1))/len(row)
+        widths = [minimum+min(slack, max(0, 320-minimum)) for _, minimum, _ in row]
+        layouts = [measure_card(card, theme, span, lang=lang, min_width=176, where=where, align_header=True)
+                   for span, (card, _, where) in zip(widths, row)]
+        height = max(layout.height for layout in layouts)
+        x = m+pad
+        for span, layout, (card, _, _) in zip(widths, layouts, row):
+            h = height if height-layout.height <= 32 else layout.height
+            placements.append((card, layout, Rect(x, y, x+span, y+h)))
+            x += span+gap
+        y += height+gap
+    return Rect(m, top, width-m, y-gap+pad), placements
+
+
+def event_storming(data, findings, theme, font):
+    data = {"icon": "queue", **data}
+    _event_schema(data, findings)
+    if failed(findings):
+        return None
+    lang = data.get("lang", "en")
+    palette = EVENT_STORMING_PILLS[theme["name"]]
+    t = dict(theme, pill={**theme["pill"], **palette}, source=theme["on_background"])
+    contexts = data["contexts"]
+    rows = []
+    for i, context in enumerate(contexts):
+        entries = []
+        for j, source in enumerate(context["cards"]):
+            card = _event_card(source, lang)
+            where = "contexts[{}].cards[{}]".format(i, j)
+            minimum = max(measure_card(card, t, lang=lang, min_width=176, where=where).min_width,
+                          badge_header_width(card, t, lang))
+            entries.append((card, minimum, where))
+        rows.append(entries)
+    frame = 2*(t["margin"]+16)
+    max_card = max(minimum for row in rows for _, minimum, _ in row)
+    preferred = max((sum(minimum for _, minimum, _ in row)+14*(len(row)-1)
+                     for row in rows if len(row) <= 6), default=0)
+    width = canvas_width(data, t, max(1200, frame+max_card, min(max(WIDTHS), frame+preferred)))
+    y, panels = t["content_top"], []
+    for context, entries in zip(contexts, rows):
+        panel, placements = _event_panel(context, entries, t, width, y, lang)
+        panels.append((context, panel, placements))
+        y = panel.bottom+22
+    canvas = Canvas(data, t, width, y+t["footer_space"], font)
+    direction = "시간 순서" if lang == "ko" else "Time order"
+    for context, panel, placements in panels:
+        canvas.panel(panel)
+        canvas.text(panel.left+16, panel.top+24, context["label"], size=t["name_size"], weight=600,
+                    fill=t["on_background"], limit=panel.width-160, where="context title")
+        if context.get("sub"):
+            canvas.text(panel.left+16, panel.top+47, context["sub"], size=t["detail_size"],
+                        fill=t["on_background"], limit=panel.width-32, where="context description")
+        canvas.text(panel.right-42, panel.top+24, direction, size=t["detail_size"],
+                    fill=t["on_background"], anchor="end")
+        canvas.icon("arrow-right", panel.right-36, panel.top+14, 20, stroke=t["on_background"])
+        for card, layout, box in placements:
+            draw_card(canvas, box, card, layout)
+            canvas.rect(Rect(box.left+5, box.top+12, box.left+8, box.bottom-12),
+                        palette[card["kind"]][1], radius=1.5)
+    canvas.footer(y)
+    return canvas
+
+
+FORMS = {"matrix": matrix, "before-after": before_after, "event-storming": event_storming}

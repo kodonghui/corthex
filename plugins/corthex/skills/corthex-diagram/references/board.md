@@ -34,3 +34,20 @@ panels. [CORTHEX PR 302](../assets/before-after-release.json) compares release r
 
 Both panels keep the same row heights. Equal before and after content stays
 muted and has no change badge.
+
+## Event storming
+
+Use `form: event-storming` to read a domain timeline by context. The
+[CORTHEX-MEMORY example](../assets/event-storming-memory.json) follows three
+contexts from recording to recall.
+
+| Field | Content |
+| --- | --- |
+| Figure | Required `title`, `summary` and accessible `caption`. Optional `tag`, `badge`, `icon`, `source`, `lang`, `asof` and `public_names`. |
+| `contexts` | One or more panels with unique `id`, `label`, optional `sub` and ordered `cards`. |
+| Card | Globally unique `id`, `label` and `kind`. Give a description in `sub`, content `blocks` or both. Optional `icon` overrides the icon for the kind or `role`. |
+| `kind` | `actor`, `command`, `event`, `policy`, `read-model`, `external` or `question`. The card has a text badge and color strip for the kind. |
+| `role` | Optional `person`, `ai`, `automatic` or `system`. The role adds a label to the badge and supplies the default icon. |
+
+Include cards in time order within each context. Cards run from left to right
+and continue on the next row when needed.
