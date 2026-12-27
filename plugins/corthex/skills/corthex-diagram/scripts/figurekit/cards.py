@@ -311,6 +311,7 @@ def erd(data, findings, theme, font):
         for note, value in zip((drawn.start_note, drawn.end_note), link.get("cardinality", ("N", "1"))):
             canvas.text(*note.center, value, size=t["note_size"], weight=600,
                         fill=t["wire_ink"][kind], anchor="middle", layer="labels")
+    canvas.frame_routes(routed.values())
     canvas.footer(grid.bottom+t["footer_space"]-42, legend)
     return canvas
 

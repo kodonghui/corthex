@@ -15,6 +15,7 @@ _CARD_TITLE_ICONS = {"architecture": "server", "deployment": "box", "erd": "db",
                      "class": "code", "context": "globe", "data-flow": "branch", "gantt": "calendar",
                      "swimlane": "branch", "wbs": "table", "journey": "flag", "sequence": "send"}
 FOOTER_MARGIN = 24
+ROUTE_MARGIN = 16
 
 
 def footer_bottom(theme):
@@ -217,6 +218,8 @@ class Canvas:
         self.data, self.theme, self.font = data, theme, font
         self.width, self.height = int(width), math.ceil(height)
         self.layers = {layer: [] for layer in ("background", "panels", "under", "cards", "wires", "labels")}
+        self.extra_left = self.extra_right = 0
+        self._routes_bottom = -math.inf
         self.text_bounds = []
         self._text_fields = []
         self.has_connectors = False
@@ -476,12 +479,32 @@ class Canvas:
                       arrow=False, dash=dash, layer="labels")
         return right+t["legend_label_gap"]
 
+    def frame_routes(self, routes):
+        """Move the frame and footer away from finished routes, keeping every drawn coordinate.
+
+        Call this before the footer. The title and footer stay aligned with the
+        content when a side grows.
+        """
+        t = self.theme
+        stroke = max(style[1] for style in t["wire"].values())/2
+        boxes = []
+        for route in routes:
+            boxes.extend(Rect(x, y, x, y).expand(stroke) for x, y in route.points)
+            boxes.extend(box for box in (route.label, route.start_note, route.end_note) if box)
+        if not boxes:
+            return
+        inset = (t["board_inset"] if t["name"] == "board" else 0) + ROUTE_MARGIN
+        self.extra_left = max(0, math.ceil(inset-min(box.left for box in boxes)))
+        self.extra_right = max(0, math.ceil(max(box.right for box in boxes)+inset-self.width))
+        self._routes_bottom = max(box.bottom for box in boxes)
+
     def footer(self, y, items=(), *, sample=None, rows=None, legend_id=None):
         """Place the legend and source at the common bottom margin."""
         t = self.theme
         rows = rows or (items,)
         _fit_width(max(footer_width(self.data, t, row) for row in rows), self.width, "legend and source")
         offset = footer_bottom(t)
+        y = max(y, self._routes_bottom+ROUTE_MARGIN+.55*max(t["legend_size"], t["source_size"]))
         extra = (len(rows)-1)*t["legend_row_gap"]
         self.height = max(self.height, math.ceil(y+extra+offset))
         bottom = self.height-offset + .55*max(t["legend_size"], t["source_size"])
@@ -539,8 +562,9 @@ class Canvas:
                       fill=t["source"], layer="labels")
 
     def _background(self):
-        t, w, h = self.theme, self.width, self.height
-        bg = ['<rect' + _attrs(width=w, height=h, fill=t["background"]) + '/>']
+        t, h = self.theme, self.height
+        left, w = -self.extra_left, self.extra_left+self.width+self.extra_right
+        bg = ['<rect' + _attrs(x=left or None, width=w, height=h, fill=t["background"]) + '/>']
         if t["name"] == "board":
             positions = ((120, 60, 420, 150, -18), (w*.62, 10, 420, 110, 8),
                          (w, h*.34, 210, 260, 20), (w*.98, h*.74, 260, 230, -20),
@@ -548,17 +572,18 @@ class Canvas:
                          (w*.45, h+10, 330, 110, -6), (w*.72, h+10, 280, 90, 6))
             bg.append('<g filter="url(#background-blur)">')
             for (x, y, rx, ry, rot), color in zip(positions, t["wash"]):
+                x += left
                 bg.append("<ellipse" + _attrs(cx=_n(x), cy=_n(y), rx=rx, ry=ry, fill=color,
                                               transform="rotate({} {} {})".format(rot, _n(x), _n(y))) + "/>")
             bg.append("</g>")
             m = t["board_inset"]
-            bg.append("<rect" + _attrs(x=m, y=m, width=w-2*m, height=h-2*m, rx=16,
+            bg.append("<rect" + _attrs(x=left+m, y=m, width=w-2*m, height=h-2*m, rx=16,
                                        fill="url(#plate)", stroke=t["plate_border"], filter="url(#plate-shadow)") + "/>")
-            bg.append("<rect" + _attrs(x=m, y=100, width=w-2*m, height=h-100-m, fill="url(#dots)") + "/>")
+            bg.append("<rect" + _attrs(x=left+m, y=100, width=w-2*m, height=h-100-m, fill="url(#dots)") + "/>")
         else:
             bg.append('<g filter="url(#background-blur)" opacity=".55">')
             for (x, y, rx, ry), color in zip(((w*.95, 40, 300, 170), (60, h, 420, 190)), t["wash"]):
-                bg.append("<ellipse" + _attrs(cx=_n(x), cy=y, rx=rx, ry=ry, fill=color) + "/>")
+                bg.append("<ellipse" + _attrs(cx=_n(left+x), cy=y, rx=rx, ry=ry, fill=color) + "/>")
             bg.append("</g>")
         return '<g data-diagram-decoration="true">' + "".join(bg) + "</g>"
 
@@ -595,8 +620,10 @@ class Canvas:
 
     def svg(self):
         self.check_layout()
+        width = self.extra_left+self.width+self.extra_right
         return ('<svg xmlns="http://www.w3.org/2000/svg"' +
-                _attrs(width=self.width, height=self.height, viewBox="0 0 {} {}".format(self.width, self.height),
+                _attrs(width=width, height=self.height,
+                       viewBox="{} 0 {} {}".format(-self.extra_left, width, self.height),
                        role="img", aria_labelledby="title desc",
                        data_diagram_static=None if self.has_connectors else "true") + '><title id="title">' +
                 escape(self.title) + '</title><desc id="desc">' + escape(self.caption) +

@@ -368,5 +368,6 @@ def render_graph(data, theme, font, *, column_gap=None, row_gap=None, paint_wire
         id = card["id"]
         draw_card(canvas, grid.boxes[id], card, layouts[id])
     paint_wires(canvas, data["links"], routed)
+    canvas.frame_routes(routed.values())
     (paint_footer or Canvas.footer)(canvas, bottom+32, legend)
     return canvas

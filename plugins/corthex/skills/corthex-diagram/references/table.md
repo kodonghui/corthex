@@ -90,7 +90,7 @@ Use `"form": "swimlane"` for handoffs between owners. See [the merge procedure](
 | `steps[].blocks` | The shared card blocks. A `rows` or `parts` block with item IDs gives the card named ports. In a `rows` item, use `label_tone` such as `ok` or `bad` for a leading status pill with optional `detail`. A `values` block with `value_lines: 1` keeps each label and value together. |
 | `links[]` | Give each handoff an `id`, `from`, and `to`. Use a card ID or `card-id.row-id` for a specific branch row. Use `kind: "back"` for a return or rework handoff. |
 
-Card columns share their width across the lanes. Every lane starts with a 16 px gap to the next one and can add routing room. Skips can use a channel beside the lanes. Parallel lines stay at least 16 px apart. When several branches leave one side of a card, the outer ports serve the more distant lanes. Lane heads use the same panel styling even when a lane has no steps. The checked examples include six lanes by seven stages with every cell filled.
+Card columns share their width across the lanes. Every lane starts with a 16 px gap to the next one and can add routing room. Skips can use a channel beside the lanes, where the frame grows to keep 16 px clear. Parallel lines stay at least 16 px apart. When several branches leave one side of a card, the outer ports serve the more distant lanes. Lane heads use the same panel styling even when a lane has no steps. The checked examples include six lanes by seven stages with every cell filled.
 
 ## WBS
 

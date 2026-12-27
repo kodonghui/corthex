@@ -1470,6 +1470,7 @@ def _swim_paint(data, theme, font, slots):
         draw_card(canvas, card_boxes[id], card, layouts[id])
     for i, link in enumerate(links):
         canvas.wire("swim-{}".format(i), wires[link["id"]].points, _wire_kind(link))
+    canvas.frame_routes(wires.values())
     canvas.footer(bottom+29, legend)
     return canvas
 

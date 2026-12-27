@@ -180,8 +180,7 @@ def seeded_graph(seed):
     return positions, links
 
 
-def spines(svg):
-    root = ET.fromstring(svg)
+def spines(root):
     for edge in root.iter(SVG+"path"):
         if edge.get("data-diagram-edge") == "true":
             spine, _ = diagram_check.path_geometry(edge.get("d"), (1, 1, 0, 0))
@@ -213,14 +212,47 @@ def review_layers(pairs):
 
 
 class FigureTopologiesTest(unittest.TestCase):
+    def assert_frame_clearance(self, root, routes):
+        plate = root.find('.//{}rect[@fill="url(#plate)"]'.format(SVG))
+        if plate is None:
+            frame = Rect(*diagram_check.static_viewport(root))
+        else:
+            x, y, width, height = (float(plate.get(field)) for field in ("x", "y", "width", "height"))
+            frame = Rect(x, y, x+width, y+height)
+        text = [Rect(*map(float, node.get("data-diagram-box").split())) for node in root.iter(SVG+"text")]
+        footer_bottom = max(box.bottom for box in text)
+        footer = [box for box in text if abs(box.bottom-footer_bottom) < .01]
+        distance_to_frame, distance_to_footer = float("inf"), float("inf")
+        for edge in root.findall('.//*[@data-diagram-edge="true"]'):
+            stroke = float(edge.get("stroke-width"))/2
+            for a, b in routes[edge.get("id")]:
+                for x, y in (a, b):
+                    distance_to_frame = min(distance_to_frame, x-frame.left-stroke, frame.right-x-stroke,
+                                            y-frame.top-stroke, frame.bottom-y-stroke)
+                for box in footer:
+                    # Include the area to the left of the label occupied by a legend sample.
+                    if min(a[0], b[0]) < box.right and max(a[0], b[0]) > box.left-34:
+                        distance_to_footer = min(distance_to_footer, box.top-max(a[1], b[1])-stroke)
+        for box in text:
+            # This includes connector labels and cardinality notes.
+            distance_to_frame = min(distance_to_frame, box.left-frame.left, frame.right-box.right,
+                                    box.top-frame.top, frame.bottom-box.bottom)
+        with self.subTest(clearance="plate edge"):
+            self.assertGreaterEqual(distance_to_frame+.001, 16)
+        with self.subTest(clearance="legend and source"):
+            self.assertGreaterEqual(distance_to_footer+.001, 16)
+
     def checked(self, data, theme):
         findings, canvas = figure.evaluate(data, theme)
         self.assertEqual(findings, [])
         svg = canvas.svg()
         findings, _, _, complete = diagram_check.svg_check(svg)
         self.assertEqual((findings, complete), ([], True))
-        routes = dict(spines(svg))
+        root = ET.fromstring(svg)
+        routes = dict(spines(root))
         self.assertTrue(routes)
+        if data["form"] in (*CARD_FORMS, "erd", "swimlane"):
+            self.assert_frame_clearance(root, routes)
         for id, legs in routes.items():
             self.assertLessEqual(len(legs)-1, 4, id)
         for (left, first), (right, second) in combinations(routes.items(), 2):
@@ -254,6 +286,34 @@ class FigureTopologiesTest(unittest.TestCase):
                 theme = "stage" if seed % 2 else "board"
                 with self.subTest(form=form, seed=seed, theme=theme):
                     self.checked(example(form, *seeded_graph(seed)), theme)
+
+    def test_routes_outside_the_cards_widen_only_the_frame(self):
+        column_first = ((0, 0), (0, 1), (1, 0), (1, 1))
+        data = dict(example("architecture", column_first, TOPOLOGIES["mesh"][1]), source="Order process notes")
+        for theme in THEMES:
+            with self.subTest(theme=theme):
+                self.checked(data, theme)
+        _, canvas = figure.evaluate(data, "board")
+        root = ET.fromstring(canvas.svg())
+        self.assertGreater(canvas.extra_left, 0)
+        self.assertEqual(canvas.extra_right, 0)
+        self.assertEqual(root.get("viewBox"), "{} 0 {} {}".format(
+            -canvas.extra_left, canvas.extra_left+canvas.width, canvas.height))
+        text = {node.text: Rect(*map(float, node.get("data-diagram-box").split())) for node in root.iter(SVG+"text")}
+        cards = [Rect(*map(float, node.get("data-diagram-box").split()))
+                 for node in root.iter(SVG+"rect") if node.get("data-diagram-id")]
+        right = max(card.right for card in cards)
+        self.assertEqual(min(card.left for card in cards), canvas.theme["margin"])
+        self.assertAlmostEqual(text[data["summary"]].right, right)
+        self.assertAlmostEqual(text[data["source"]].right, right)
+
+    def test_routes_between_cards_leave_the_frame_unchanged(self):
+        for form in (*CARD_FORMS, "erd", "swimlane"):
+            for theme in THEMES:
+                with self.subTest(form=form, theme=theme):
+                    _, canvas = figure.evaluate(example(form, *TOPOLOGIES["chain"]), theme)
+                    self.assertEqual((canvas.extra_left, canvas.extra_right), (0, 0))
+                    self.assertIn('viewBox="0 0 {} {}"'.format(canvas.width, canvas.height), canvas.svg())
 
     def test_review_topologies_in_both_themes(self):
         cases = (
