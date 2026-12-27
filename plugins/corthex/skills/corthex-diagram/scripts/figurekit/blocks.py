@@ -678,7 +678,7 @@ def _card_header(card, t, lang, where, single_line):
     name_width = name.full if badges else name.minimum
     header = _Piece(leading+max(name_width+badge_width, description.minimum if description else 0), arrange)
     return _icon_text(header, None if small_icon else icon, t, size=t["badge_size"], gap=10,
-                      tone=card.get("tone", "gray"), top_aligned=True)
+                      tone=card.get("tone", "gray"), top_aligned=bool(description))
 
 
 def measure_card(card, theme, width=None, *, lang="en", min_width=None, part_pitch=0, where="card",

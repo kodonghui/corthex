@@ -1,0 +1,87 @@
+{
+  "form": "sitemap",
+  "lang": "ko",
+  "title": "NEXUS 화면 지도",
+  "summary": "첫 화면에서 프로젝트를 골라 단계 작업대와 확정 뒤 변경 내역으로 이동합니다",
+  "caption": "첫 화면은 프로젝트 목록과 프로젝트 상세로 갈라집니다. 프로젝트 상세에서 단계 작업대와 확정 뒤 바뀐 곳으로 이어집니다. 다섯 화면이 프로젝트 메뉴와 현재 위치를 공유합니다.",
+  "tag": "화면 5개",
+  "icon": "window",
+  "source": "corthex-nexus 80a5cdd · docs/07-sitemap/nexus.yaml · docs/08-screens/",
+  "shells": [
+    {"id": "nexus", "label": "공용 화면 틀", "sub": "할 일과 프로젝트 메뉴 · 현재 위치"}
+  ],
+  "screens": [
+    {
+      "id": "SCR-142",
+      "label": "프로젝트와 할 일",
+      "path": "/",
+      "access": "로그인한 소유자",
+      "status": "운영 중",
+      "shell": "nexus",
+      "sections": [
+        {"label": "아침 보고", "icon": "clock"},
+        {"label": "전체 할 일", "icon": "list"},
+        {"label": "단계 진행", "icon": "chart"},
+        {"label": "백업 실패 알림", "icon": "alert"}
+      ]
+    },
+    {
+      "id": "SCR-143",
+      "label": "프로젝트 목록",
+      "path": "/p",
+      "parent": "SCR-142",
+      "access": "로그인한 소유자",
+      "status": "운영 중",
+      "shell": "nexus",
+      "sections": [
+        {"label": "프로젝트별 진행", "icon": "chart"},
+        {"label": "에이전트 자격 관리", "icon": "key"}
+      ]
+    },
+    {
+      "id": "SCR-144",
+      "label": "프로젝트",
+      "path": "/p/{project}",
+      "parent": "SCR-142",
+      "access": "로그인한 소유자",
+      "status": "운영 중",
+      "shell": "nexus",
+      "sections": [
+        {"label": "파트별 단계 상태", "icon": "layers"},
+        {"label": "단계 패널", "icon": "window"},
+        {"label": "Notion·Jira 연결", "icon": "link"},
+        {"label": "프로젝트 데이터", "icon": "db"}
+      ]
+    },
+    {
+      "id": "SCR-145",
+      "label": "단계 작업대",
+      "path": "/p/{project}/{part}/{stage}",
+      "parent": "SCR-144",
+      "access": "로그인한 소유자",
+      "status": "운영 중",
+      "shell": "nexus",
+      "sections": [
+        {"label": "단계 탭", "icon": "layers"},
+        {"label": "그림과 항목 표", "icon": "table"},
+        {"label": "댓글·AI 제안", "icon": "comment"},
+        {"label": "그림 확정", "icon": "check"}
+      ]
+    },
+    {
+      "id": "SCR-146",
+      "label": "확정 뒤 바뀐 곳",
+      "path": "/p/{project}/{part}/{stage}/changes",
+      "parent": "SCR-145",
+      "access": "로그인한 소유자",
+      "status": "운영 중",
+      "shell": "nexus",
+      "sections": [
+        {"label": "지난 확정 버전", "icon": "clock"},
+        {"label": "추가·삭제·변경 요소", "icon": "merge"},
+        {"label": "반영 대기 편집", "icon": "pen"},
+        {"label": "확정", "icon": "check"}
+      ]
+    }
+  ]
+}

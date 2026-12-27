@@ -142,3 +142,43 @@ BOARD["pill"]["status"] = (BOARD["ink"], BOARD["white"], "none")
 BOARD["pill"]["tag"] = BOARD["pill"]["off"]
 
 THEMES = {"board": BOARD, "stage": STAGE}
+
+EVENT_STORMING_PILLS = {
+    "board": {
+        "event": ("#f9dfd2", "#8a3c19", "none"),
+        "command": ("#e1edfd", "#234786", "none"),
+        "policy": ("#f0e6fa", "#53317c", "none"),
+        "actor": ("#fff0c7", "#694b04", "none"),
+        "external": ("#fce4ee", "#7b2854", "none"),
+        "read-model": ("#e0f1e6", "#225c3b", "none"),
+        "question": ("#fbe4e4", "#8a2529", "none"),
+    },
+    "stage": {
+        "event": ("#ffdecb", "#85380e", "none"),
+        "command": ("#dce8ff", "#273f86", "none"),
+        "policy": ("#ece0fd", "#522d80", "none"),
+        "actor": ("#fff1b9", "#654700", "none"),
+        "external": ("#ffdfef", "#792650", "none"),
+        "read-model": ("#d9f1e4", "#1c5737", "none"),
+        "question": ("#ffdade", "#84232a", "none"),
+    },
+}
+
+MINDMAP_TONES = {
+    "board": {**BOARD["tone"], "teal": ("#def3f3", "#216d72")},
+    "stage": {**STAGE["tone"], "blue": STAGE["pill"]["info"][:2], "teal": ("#dff4f4", "#1e666b")},
+}
+
+# Each comparison color is the badge fill, ink, and connecting stroke.
+COMPARISON_COLORS = {
+    "board": {
+        "changed": ("#e4edf6", "#2f56b3", "#4168ca"),
+        "added": ("#e1f2e8", "#226040", "#27805b"),
+        "removed": ("#fae4ee", "#7b2854", "#ad3e6b"),
+    },
+    "stage": {
+        "changed": ("#e3e8fc", "#2f45b5", "#91b6ff"),
+        "added": ("#dff3ea", "#1c6b4d", "#80e2b2"),
+        "removed": ("#ffdfef", "#792650", "#ff9ec6"),
+    },
+}

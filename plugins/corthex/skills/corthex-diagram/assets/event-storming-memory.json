@@ -1,0 +1,48 @@
+{
+  "form": "event-storming",
+  "lang": "ko",
+  "title": "CORTHEX-MEMORY의 기억 흐름",
+  "summary": "턴을 기기에 적고 현재 상태와 기억 항목으로 정리해 필요한 때에 불러옵니다",
+  "caption": "기록, 정리, 불러오기 세 맥락에서 액터, 커맨드, 이벤트, 정책, 읽기 모델, 외부 시스템과 핫스팟을 시간 순서로 보여 줍니다.",
+  "source": "corthex c235a7a1 · docs/01-domain/memory.ko.md · CTX-001~003",
+  "contexts": [
+    {
+      "id": "CTX-001",
+      "label": "기록",
+      "sub": "기억을 켠 프로젝트의 턴을 기기의 원문 기록에 적습니다",
+      "cards": [
+        {"id": "user", "kind": "actor", "role": "person", "label": "사용자", "sub": "에이전트에게 프롬프트를 보냄"},
+        {"id": "turn-ended", "kind": "event", "label": "턴 끝남", "sub": "에이전트의 최종 답변이 나옴"},
+        {"id": "record-policy", "kind": "policy", "label": "기록 범위", "sub": "켠 프로젝트인지 확인하고 비밀값과 비공개 구간을 지움"},
+        {"id": "record-turn", "kind": "command", "label": "턴 기록하기", "sub": "프롬프트와 최종 답변을 적음"},
+        {"id": "turn-recorded", "kind": "event", "label": "턴 기록됨", "sub": "기기의 원문 기록에 턴이 쌓임"},
+        {"id": "record-question", "kind": "question", "label": "압축 요약", "sub": "도구가 문맥 압축으로 만든 요약도 적을까요?"}
+      ]
+    },
+    {
+      "id": "CTX-002",
+      "label": "정리",
+      "sub": "새 원문 턴을 현재 상태와 기억 항목으로 바꾸고 출처를 붙입니다",
+      "cards": [
+        {"id": "organizer", "kind": "actor", "role": "automatic", "label": "정리 프로세스", "sub": "프로젝트마다 한 번에 하나씩 정리"},
+        {"id": "organize-due", "kind": "event", "label": "정리할 때가 됨", "sub": "정리 전 턴 수나 경과 시간이 조건에 닿음"},
+        {"id": "organize", "kind": "command", "label": "프로젝트 정리", "sub": "아직 정리하지 않은 원문 턴을 읽음"},
+        {"id": "anthropic", "kind": "external", "label": "정리 API", "sub": "Anthropic API가 기억 항목 후보를 만듦"},
+        {"id": "verify-quotes", "kind": "policy", "label": "인용 확인", "sub": "원문에 글자 그대로 있는 인용만 저장"},
+        {"id": "state-changed", "kind": "event", "label": "현재 상태 고쳐짐", "sub": "근거와 함께 바뀐 줄을 저장"}
+      ]
+    },
+    {
+      "id": "CTX-003",
+      "label": "불러오기",
+      "sub": "세션을 시작할 때 프로젝트의 필요한 기억을 문맥에 넣습니다",
+      "cards": [
+        {"id": "host", "kind": "actor", "role": "system", "label": "도구", "sub": "세션이 시작되면 훅을 실행"},
+        {"id": "write-summary", "kind": "command", "label": "시작 요약 만들기", "sub": "프로젝트의 현재 상태와 고정 항목을 고름"},
+        {"id": "recall-policy", "kind": "policy", "label": "불러오기 범위", "sub": "같은 프로젝트의 현재 항목만 넣음"},
+        {"id": "summary-injected", "kind": "event", "label": "시작 요약 넣음", "sub": "참고 자료로 표시해 문맥에 더함"},
+        {"id": "summary-view", "kind": "read-model", "label": "시작 요약", "sub": "에이전트가 원칙과 현재 상태, 고정 항목을 읽음"}
+      ]
+    }
+  ]
+}
