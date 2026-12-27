@@ -560,6 +560,12 @@ def narrative_canvas_size(data, theme, minimum, *, custom_width=0):
     return next((w for w in WIDTHS if w >= need), limit), t
 
 
+def narrative_legend_width(data, theme, width):
+    source = _source(data)
+    reserved = text_width(source, theme["source_size"])+theme["legend_spacing"] if source else 0
+    return width-2*theme["margin"]-reserved
+
+
 class StepColumn:
     """Measure the shared rail with one open step and one-line closed steps."""
 
@@ -616,7 +622,7 @@ class StepColumn:
             card = Rect(x, y, x+self.width, y+h)
             canvas.add("<g" + _attrs(aria_current="step" if current else None,
                                      data_step_number=j+1) + ">")
-            canvas.card(card, key=current, soft=not current)
+            canvas.card(card, soft=not current)
             cy = y+(22 if current else 18)
             canvas.number(x+pad, cy-self.number_size/2, j+1)
             if current:
@@ -659,7 +665,7 @@ def narrative_sheet(canvases, cols):
     cut_x, cut_y = margin-12, t["content_top"]-12
     cell_width = first.width - 2*cut_x
     rows = [canvases[i:i+cols] for i in range(0, len(canvases), cols)]
-    bottom = 22
+    bottom = t["board_inset"] if t["name"] == "board" else 0
     heights = [max(c.height-cut_y-bottom for c in row) for row in rows]
     width = 2*margin + cols*cell_width + (cols-1)*gap
     height = t["content_top"] + sum(heights) + (len(rows)-1)*gap + margin
