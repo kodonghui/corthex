@@ -1,109 +1,116 @@
-"""Deployment cards with variable-name port and volume stickers."""
+"""Deployment cards with network ingress, startup order and storage bindings."""
 import re
 
 from .cards_graph import render_graph, validate_graph
-from .draw import pill_width
-from .spec import OBJECTS, array, error, failed, identifier, record, string, unique
+from .spec import OBJECTS, array, boolean, choice, error, failed, identifier, record, string, unique
 
 
 def _variable(value):
     return isinstance(value, str) and re.fullmatch(r"[A-Z_][A-Z0-9_]*", value) is not None
 
 
-def _names(card):
-    return card.get("ports", []), card.get("volumes", [])
-
-
-def _footer_size(card, theme):
-    ports, volumes = _names(card)
-    count = max(len(ports), len(volumes))
-    width = sum(max((pill_width(theme, name, 11, reserve=True) for name in names), default=0)
-                for names in (ports, volumes))
-    return (width+24, 28+23*count) if count else (0, 0)
-
-
-def _paint_bindings(canvas, cards, boxes, _):
-    ko = canvas.data.get("lang") == "ko"
-    for card in cards:
-        groups = _names(card)
-        count = max(map(len, groups))
-        rect = boxes[card["id"]]
-        cy = rect.bottom-14-(count-1)*23
-        for names, label, tone, x, anchor in zip(
-                groups, ("포트", "볼륨") if ko else ("Ports", "Volumes"), ("info", "file"),
-                (rect.left+2, rect.right-2), ("start", "end")):
-            if names:
-                canvas.text(x+(9 if anchor == "start" else -9), cy-20, label, size=11.5, weight=500,
-                            fill=canvas.theme["sub"], anchor=anchor)
-            for i, value in enumerate(names):
-                canvas.pill(x, cy+23*i, value, tone, size=11, height=19, anchor=anchor)
-
-
 def deployment(data, findings, theme, font):
     validate_graph(data, findings, kinds=("pass", "read", "write", "grade"),
-                   card_required={key: string for key in ("image", "user", "memory", "cpu")},
-                   card_optional={"environment": array(_variable), "ports": array(_variable),
-                                  "volumes": array(_variable), "health": string,
-                                  "depends_on": OBJECTS})
+                   card_required={"kind": choice("service", "folder", "external")},
+                   card_optional={**dict.fromkeys(("image", "user", "memory", "cpu", "health"), string),
+                                  "environment": array(_variable), "mounts": OBJECTS, "depends_on": OBJECTS})
     if failed(findings):
         return None
-    names = {card["id"] for card in data["cards"]}
-    links = list(data["links"])
-    used = {item["id"] for item in links}
-    depends = {}
-    for i, card in enumerate(data["cards"]):
-        where = "cards[{}].depends_on".format(i)
-        dependents = []
-        for j, item in enumerate(card.get("depends_on", ())):
-            pos = "{}[{}]".format(where, j)
-            record(item, pos, findings, {"id": identifier}, {"condition": string})
-            if not identifier(item.get("id")):
-                continue
-            parent = item["id"]
-            if parent not in names or parent == card["id"]:
-                error(findings, "T2", pos+".id", "name a different existing service")
-                continue
-            dependents.append(parent)
-            id = "dependency-{}-{}".format(i, j)
-            while id in used:
-                id += "-order"
-            used.add(id)
-            link = {"id": id, "from": parent, "to": card["id"], "kind": "grade"}
-            if "condition" in item:
-                link["label"] = item["condition"]
-            links.append(link)
-        depends[card["id"]] = set(dependents)
-        unique(dependents, findings, where)
-    if len(links) > 20:
-        error(findings, "T3", "links", "fit all links and startup dependencies within 20 connectors")
-    if failed(findings):
-        return None
-    ready = set()
-    while True:
-        available = {name for name, prereqs in depends.items() if prereqs <= ready}
-        if available == ready:
-            break
-        ready = available
-    if ready != names:
-        error(findings, "T2", "cards.depends_on", "service dependencies must have a startup order")
-        return None
+
     ko = data.get("lang") == "ko"
-    captions = ("이미지", "실행 사용자", "메모리 상한", "CPU 상한") if ko else (
-        "Image", "Run as", "Memory limit", "CPU limit")
-    cards = []
-    for card in data["cards"]:
-        values = [{"label": label, "value": card[key]}
-                  for key, label in zip(("image", "user", "memory", "cpu"), captions)]
+    names = {card["id"]: card["kind"] for card in data["cards"]}
+    positions = {card["id"]: (card["col"], card["row"]) for card in data["cards"]}
+    captions = ("이미지", "실행 사용자", "메모리", "CPU") if ko else ("Image", "Run as", "Memory", "CPU")
+    cards, links, depends = [], list(data["links"]), {}
+    used = {item["id"] for item in links}
+
+    def add_link(id, **fields):
+        while id in used:
+            id += "-binding"
+        used.add(id)
+        links.append(dict(fields, id=id))
+
+    for i, card in enumerate(data["cards"]):
+        where = "cards[{}]".format(i)
+        units = ("image", "user", "memory", "cpu")
+        if card["kind"] != "service":
+            cards.append(card)
+            continue
+        record({key: card[key] for key in units if key in card}, where, findings, dict.fromkeys(units, string))
+        values = [{"label": label, "value": card[key]} for key, label in zip(units, captions) if key in card]
         if "health" in card:
             values.append({"label": "건강 검사" if ko else "Health check", "value": card["health"]})
         blocks = [{"type": "values", "items": values}]
+        mounts = []
+        for j, mount in enumerate(card.get("mounts", ())):
+            pos = "{}.mounts[{}]".format(where, j)
+            record(mount, pos, findings, {"id": identifier, "label": string, "folder": identifier},
+                   {"read_only": boolean})
+            if not all(identifier(mount.get(k)) for k in ("id", "folder")) or not string(mount.get("label")):
+                continue
+            if names.get(mount["folder"]) != "folder":
+                error(findings, "T2", pos+".folder", "name an existing folder card")
+            locked = mount.get("read_only", False)
+            access = ("읽기 전용" if locked else "쓰기") if ko else ("Read only" if locked else "Write")
+            mounts.append({"id": mount["id"], "label": mount["label"],
+                           "values": [{"label": access, "tone": "info" if locked else "key"}]})
+            add_link("mount-{}-{}".format(i, j), **{
+                "from": card["id"]+"."+mount["id"], "to": mount["folder"], "kind": "read" if locked else "write",
+                "from_side": "right", "to_side": "left",
+            })
+        if mounts:
+            unique([m["id"] for m in mounts], findings, where+".mounts")
+            blocks.extend(({"type": "heading", "label": "볼륨 연결" if ko else "Volume bindings"},
+                           {"type": "rows", "items": mounts}))
         if card.get("environment"):
             blocks.extend(({"type": "heading", "label": "환경 변수" if ko else "Environment"},
                            {"type": "chips", "items": [{"label": name} for name in card["environment"]]}))
+        prerequisites = []
+        for j, item in enumerate(card.get("depends_on", ())):
+            pos = "{}.depends_on[{}]".format(where, j)
+            record(item, pos, findings, {"id": identifier}, {"condition": string})
+            parent = item.get("id")
+            if not identifier(parent):
+                continue
+            if names.get(parent) != "service" or parent == card["id"]:
+                error(findings, "T2", pos+".id", "name a different existing service")
+                continue
+            prerequisites.append(parent)
+            edge = {"from": parent, "to": card["id"], "kind": "grade"}
+            col, row = positions[parent]
+            if row == card["row"] and col != card["col"]:
+                forward, back = ("right", "left") if col < card["col"] else ("left", "right")
+                edge.update(from_side=forward, to_side=back, _lane=.68)
+                for i_link, other in enumerate(links):
+                    if (other["kind"] == "pass" and {other["from"], other["to"]} == {parent, card["id"]} and
+                            other.get("from_side") in ("left", "right") and other.get("to_side") in ("left", "right")):
+                        links[i_link] = dict(other, _lane=.35)
+            if item.get("condition"):
+                edge["label"] = item["condition"]
+            add_link("dependency-{}-{}".format(i, j), **edge)
+        depends[card["id"]] = set(prerequisites)
+        unique(prerequisites, findings, where+".depends_on")
         cards.append(dict(card, blocks=blocks+card.get("blocks", [])))
-    legend = list(data.get("legend", ()))
-    if any(item["kind"] == "grade" for item in links) and not any(item["kind"] == "grade" for item in legend):
-        legend.append({"kind": "grade", "label": "시작 순서" if ko else "Startup order"})
-    graph = dict(data, cards=cards, links=links, legend=legend)
-    return render_graph(graph, theme, font, column_gap=105, row_gap=44,
-                        card_footer_size=_footer_size, card_decorations=_paint_bindings)
+    if len(links) > 20:
+        error(findings, "T3", "links", "fit links, mounts and startup dependencies within 20 connectors")
+    if failed(findings):
+        return None
+    ready, order = set(), {}
+    while len(ready) < len(depends):
+        available = [id for id, prereqs in depends.items() if id not in ready and prereqs <= ready]
+        if not available:
+            error(findings, "T2", "cards.depends_on", "service dependencies must have a startup order")
+            return None
+        for id in available:
+            order[id] = len(order)+1
+        ready.update(available)
+    cards = [dict(card, number=order[card["id"]]) if card["id"] in order else card for card in cards]
+    labels = {"pass": "요청 전달", "read": "읽기 전용", "write": "쓰기", "grade": "시작 순서"} if ko else {
+        "pass": "Request", "read": "Read only", "write": "Write", "grade": "Startup order"}
+    names = {item["kind"]: item["label"] for item in data.get("legend", ())}
+    used_kinds = {item["kind"] for item in links}
+    legend = [(kind, names.get(kind, label)) for kind, label in labels.items() if kind in used_kinds]
+    columns = {i for card in cards for i in range(card["col"], card["col"]+card.get("span", (1, 1))[0])}
+    gap = (96, 152, 78) if len(columns) == 4 else 96
+    return render_graph(dict(data, cards=cards, links=links), theme, font, column_gap=gap, row_gap=46,
+                        target_width=1440, legend=legend)

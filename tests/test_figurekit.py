@@ -209,6 +209,18 @@ def architecture_case():
 
 
 class RoutingTest(unittest.TestCase):
+    def test_panel_borders_allow_crossing_but_reserve_parallel_clearance(self):
+        boxes = {"a": Rect(80, 175, 160, 235), "b": Rect(340, 260, 410, 320)}
+        panel = Rect(50, 150, 250, 360)
+        link = Link("panel", Port("a", ("right",), 30), Port("b", ("left",), 30))
+        points = route(boxes, [link], bounds=Rect(25, 130, 440, 380), tracks_x=(250,), panels=(panel,))["panel"].points
+        self.assertNotEqual(len(points), 2)
+        for (x, y), (z, w) in zip(points, points[1:]):
+            if x == z and max(y, w) > panel.top and min(y, w) < panel.bottom:
+                self.assertGreaterEqual(abs(x-panel.right), 14)
+        self.assertLess(points[0][0], panel.right)
+        self.assertGreater(points[-1][0], panel.right)
+
     def test_free_port_matches_fixed_height_or_center_of_overlap(self):
         boxes = {"left": Rect(50, 160, 210, 250), "right": Rect(350, 200, 510, 355)}
         bounds = Rect(24, 130, 540, 390)
