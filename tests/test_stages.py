@@ -632,6 +632,18 @@ class ContractFirstTest(unittest.TestCase):
         self.assertRegex(template, r"\bAPI-[0-9]{3}#[0-9]{3}\b")
         self.assertRegex(template, r"\bSCR-[0-9]{3}#[a-z]+\b")
 
+    def test_development_requires_an_input_sweep(self):
+        steps = section(self.reference("development"), "## Steps")
+        test_step = steps.partition("\n7. ")[2].partition("\n8. ")[0]
+        self.assertIn(
+            "\n   When the change touches a pure calculation or a state-transition rule, also write at least one test "
+            "that sweeps many input combinations from a fixed rule, such as every rounding remainder with every "
+            "rate, every boundary value with every option, or every reachable state with every event. Compare "
+            "each result with an expectation worked out separately from the implementation, or check rules that "
+            "every result must satisfy. If inputs are random, fix the seed.\n",
+            test_step,
+        )
+
     def test_development_reports_provided_and_accepted_apart(self):
         checks = section(self.reference("development"), "## Checks")
         self.assertIn("contract tests pass", checks)
