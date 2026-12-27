@@ -58,6 +58,9 @@ def _paint_footer(canvas, y, legend):
     t = canvas.theme
     x = t["margin"]
     for relation, text in legend:
+        if relation == "sign":
+            canvas.text(x, y, text, size=t["legend_size"], weight=500, fill=t["on_background"], layer="labels")
+            continue
         style, dash, shape, _, _ = _RELATIONS[relation]
         color, sw, _ = t["wire"][style]
         right = x+t["legend_sample"]
@@ -98,17 +101,15 @@ def class_diagram(data, findings, theme, font):
         blocks = []
         for section, title in (("attributes", "속성" if ko else "Attributes"), ("methods", "메서드" if ko else "Methods")):
             if card[section]:
-                items = [{"label": item["label"], "values": [
-                    {"label": ("공개" if item["visibility"] == "public" else "비공개") if ko else item["visibility"],
-                     "tone": "off"},
-                    {"label": item["type"], "tone": "info"},
-                ]} for item in card[section]]
+                items = [{"label": ("+ " if item["visibility"] == "public" else "− ")+item["label"],
+                          "values": [{"label": item["type"], "tone": "info"}]} for item in card[section]]
                 blocks.extend(({"type": "heading", "label": title}, {"type": "rows", "items": items}))
         if card.get("more"):
             blocks.append({"type": "heading", "label": "외 {}개".format(card["more"]) if ko else
                            "{} more members".format(card["more"])})
         en, kr, tone = _CATEGORIES[card["kind"]]
-        cards.append(dict(card, blocks=blocks+card.get("blocks", []), badge={"label": kr if ko else en, "tone": tone}))
+        cards.append(dict(card, blocks=blocks+card.get("blocks", []), compact=True,
+                          badge={"label": kr if ko else en, "tone": tone}))
     for item in data["links"]:
         links.append(dict(item, from_side="bottom", to_side="top")
                      if item["kind"] in ("inherit", "implement") else item)
@@ -116,5 +117,7 @@ def class_diagram(data, findings, theme, font):
     kinds = dict.fromkeys([*names, *(item["kind"] for item in links)])
     legend = [(kind, names.get(kind, _RELATIONS[kind][4 if ko else 3]))
               for kind in kinds if any(item["kind"] == kind for item in links)]
+    legend.append(("sign", "+ 공개  ·  − 비공개" if ko else "+ Public  ·  − Private"))
     return render_graph(dict(data, cards=cards, links=links), theme, font, legend=legend,
-                        paint_wires=_paint_wires, paint_footer=_paint_footer, row_gap=53)
+                        paint_wires=_paint_wires, paint_footer=_paint_footer,
+                        row_gap=53, target_width=1440)

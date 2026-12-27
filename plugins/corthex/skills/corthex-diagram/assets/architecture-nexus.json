@@ -320,19 +320,22 @@
       "scope": "nexus",
       "blocks": [
         {
-          "type": "values",
+          "type": "rows",
           "items": [
             {
+              "id": "schedule",
               "label": "기본 시각",
-              "value": "03:00 UTC"
+              "detail": "03:00 UTC"
             },
             {
+              "id": "retry",
               "label": "다시 시도",
-              "value": "15분 뒤 한 번"
+              "detail": "15분 뒤 한 번"
             },
             {
-              "label": "완성 표시",
-              "value": "다 쓴 뒤 이름 변경"
+              "id": "copy",
+              "label": "완료 표시",
+              "detail": "이름 변경"
             }
           ]
         }
@@ -415,7 +418,8 @@
             }
           ]
         }
-      ]
+      ],
+      "align": "backup.copy"
     },
     {
       "id": "rules",
@@ -555,14 +559,14 @@
     {
       "id": "snapshot",
       "from": "store",
-      "to": "backup",
+      "to": "backup.schedule",
       "kind": "read",
       "from_side": "bottom",
       "to_side": "right"
     },
     {
       "id": "copy",
-      "from": "backup",
+      "from": "backup.copy",
       "to": "folder",
       "kind": "write",
       "from_side": "right",
