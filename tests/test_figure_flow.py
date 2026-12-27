@@ -21,6 +21,15 @@ def validate_svg(test, svg, count):
     return root
 
 
+def rect_bounds(el):
+    x, y, width, height = (float(el.get(key)) for key in ("x", "y", "width", "height"))
+    return x, y, x+width, y+height
+
+
+def text_bounds(el):
+    return tuple(float(value) for value in el.get("data-diagram-box").split())
+
+
 class FlowTest(unittest.TestCase):
     def render(self, data, theme, count):
         findings, canvas = figure.evaluate(data, theme)
@@ -107,6 +116,20 @@ class FlowTest(unittest.TestCase):
 
     def test_state_example(self):
         self.assert_example("state-change-set", 5)
+        for theme in THEMES:
+            with self.subTest(theme=theme):
+                svg = self.render(example("state-change-set"), theme, 5)
+                path = svg.find(".//*[@id='wire-cancel-edit']").get("d")
+                straight = re.fullmatch(r"M([\d.]+) ([\d.]+) L\1 ([\d.]+)", path)
+                self.assertIsNotNone(straight, path)
+                x, start, end = map(float, straight.groups())
+                pill = rect_bounds(svg.find(".//*[@data-diagram-label-for='wire-cancel-edit']/"+SVG+"rect"))
+                self.assertAlmostEqual(x, (pill[0]+pill[2])/2, places=3)
+                self.assertGreaterEqual(min(pill[1]-start, end-pill[3]), 16)
+                condition = next(el for el in svg.iter(SVG+"text") if el.text == "직접 편집 · 반영 전")
+                guard = text_bounds(condition)
+                self.assertGreater(guard[0], pill[2])
+                self.assertAlmostEqual((pill[1]+pill[3])/2, (guard[1]+guard[3])/2, places=3)
 
     def test_state_opposite_arrows_and_self_loop(self):
         data = {**BASE, "form": "state", "states": [
@@ -155,11 +178,15 @@ class FlowTest(unittest.TestCase):
                 for label in ("PC", "휴대폰", "확정하고 기록 요청", "실패 · 그림 버전이 바뀜", "시스템", "AI"):
                     self.assertIn(label, texts)
                 button = next(el for el in svg.iter(SVG + "text") if el.text == "확정하고 기록 요청")
-                bounds = [float(value) for value in button.get("data-diagram-box").split()]
+                bounds = text_bounds(button)
                 port = svg.find(".//*[@data-diagram-port-for='wire-write-confirm']")
                 self.assertLess(bounds[1], float(port.get("cy")))
                 self.assertGreater(bounds[3], float(port.get("cy")))
-                self.assertNotEqual(svg.find(".//*[@data-diagram-button='send']").get("fill"), "none")
+                shape = svg.find(".//*[@data-diagram-button='send']")
+                self.assertEqual(shape.get("fill"), figure.THEMES[theme]["pill"]["status"][0])
+                self.assertEqual(button.get("text-anchor"), "middle")
+                left, _, right, _ = rect_bounds(shape)
+                self.assertAlmostEqual(float(button.get("x")), (left+right)/2, places=3)
                 self.assertEqual(svg.find(".//*[@data-diagram-button='exit']").get("fill"), "none")
                 self.assertIn("그림 확정 이후 변경 내역 보기", texts)
                 self.assertIn("확정 취소하고 다음 단계 멈추기", texts)
@@ -168,6 +195,37 @@ class FlowTest(unittest.TestCase):
                 screen = svg.find(".//*[@data-diagram-id='changes']")
                 process = svg.find(".//*[@data-diagram-id='store']")
                 self.assertNotEqual(screen.get("rx"), process.get("rx"))
+
+    def test_user_flow_windows_and_background_processes_fit_two_rows(self):
+        data = example("user-flow-confirm")
+        for theme in THEMES:
+            with self.subTest(theme=theme):
+                svg = self.render(data, theme, 6)
+                cards = {el.get("data-diagram-id"): el for el in svg.findall(".//*[@data-diagram-id]")}
+                self.assertEqual(len({card.get("y") for card in cards.values()}), 2)
+                self.assertEqual({cards[id].get("y") for id in ("confirmed", "store", "record")},
+                                 {cards["confirmed"].get("y")})
+                for id, card in cards.items():
+                    box = rect_bounds(card)
+                    accent = (card.get("stroke") == figure.THEMES[theme]["key_border"]
+                              if theme == "board" else text_bounds(card)[0] < box[0])
+                    self.assertEqual(accent, id == "prompt")
+                windows = svg.findall(".//*[@data-diagram-window-for]")
+                self.assertEqual(len(windows), 4)
+                for frame in windows:
+                    id = frame.get("data-diagram-window-for")
+                    field = svg.find(".//*[@data-diagram-address-for='{}']/{}text".format(id, SVG))
+                    content = text_bounds(field)
+                    self.assertTrue(diagram_check.contains_rect(rect_bounds(frame), content))
+                    self.assertGreaterEqual(rect_bounds(frame)[3]-content[3], 8)
+                failure = rect_bounds(svg.find(".//*[@data-diagram-label-for='wire-changed']/"+SVG+"rect"))
+                for card in cards.values():
+                    self.assertFalse(diagram_check.touches_rect(failure, text_bounds(card), 15.999))
+                for id in ("see-changes", "show-confirm"):
+                    path = svg.find(".//*[@id='wire-{}']".format(id)).get("d")
+                    self.assertRegex(path, r"^M[\d.]+ ([\d.]+) L[\d.]+ \1$")
+        data["screens"][0]["accent"] = data["screens"][1]["accent"] = True
+        self.assert_error(data, "T4", "screens")
 
     def test_user_flow_scaled_content_and_bad_button_reference(self):
         for count in (2, 8):
@@ -194,15 +252,36 @@ class FlowTest(unittest.TestCase):
         for theme in THEMES:
             with self.subTest(theme=theme):
                 svg = self.render(example("route-request"), theme, 8)
+                cards = []
                 for row in rows:
                     cells = [svg.find(".//*[@data-diagram-id='{}']".format(id)) for id in row]
+                    cards.extend(cells)
                     self.assertEqual(len({cell.get("y") for cell in cells}), 1)
                     lefts = [float(cell.get("x")) for cell in cells]
                     self.assertEqual(lefts, sorted(lefts))
+                self.assertEqual(len({card.get("width") for card in cards}), 1)
+                self.assertEqual(len({card.get("height") for card in cards}), 1)
+                text = {el.text: el for el in svg.iter(SVG+"text")}
+                for subtitle, badge in (("top-k", "Key step"), ("merge()", "Missing evidence")):
+                    sub_box, badge_box = text_bounds(text[subtitle]), text_bounds(text[badge])
+                    self.assertAlmostEqual(sub_box[1]+sub_box[3], badge_box[1]+badge_box[3], places=3)
+                    self.assertLess(sub_box[2], badge_box[0])
                 self.assertRegex(svg.find(".//*[@id='wire-graph-1']").get("d"),
                                  r"^M([\d.]+) [\d.]+ L\1 [\d.]+$")
                 self.assertRegex(svg.find(".//*[@id='wire-graph-2']").get("d"),
                                  r"^M[\d.]+ ([\d.]+) L[\d.]+ \1$")
+
+    def test_route_shortens_subtitle_before_its_badge(self):
+        data = example("route-request")
+        data["stations"][4]["sub"] = "Evidence source with a long description " * 8
+        for theme in THEMES:
+            with self.subTest(theme=theme):
+                svg = self.render(data, theme, 8)
+                text = list(svg.iter(SVG+"text"))
+                badge = next(el for el in text if el.text == "Missing evidence")
+                subtitle = next(el for el in text if el.text.startswith("Evidence"))
+                self.assertTrue(subtitle.text.endswith("…"))
+                self.assertLess(text_bounds(subtitle)[2], text_bounds(badge)[0])
 
     def test_request_route_wraps_and_shows_optional_station_content(self):
         for size in (3, 12):
@@ -232,7 +311,22 @@ class FlowTest(unittest.TestCase):
                 self.assertIn("프로젝트마다 한 번", text)
                 self.assertIn("기능마다 되풀이", text)
                 self.assertIn("docs/00-conversation/summary.md", text)
-                self.assertEqual(text.count("사람 확인"), 15)
+                self.assertEqual(text.count("단계마다 사람 확인"), 1)
+                self.assertEqual(text.count("확인 없음"), 1)
+                self.assertNotIn("사람 확인", text)
+                for label in ("서비스 기획서", "도메인 설계", "서비스 흐름도", "와이어프레임", "ERD", "통합 명세", "WBS", "QA"):
+                    self.assertIn(label, text)
+                cards = svg.findall(".//*[@data-diagram-id]")
+                self.assertEqual(len({c.get("width") for c in cards}), 1)
+                for top in {c.get("y") for c in cards}:
+                    self.assertEqual(len({c.get("height") for c in cards if c.get("y") == top}), 1)
+                row_left = min(float(c.get("x")) for c in cards)
+                row_right = max(rect_bounds(c)[2] for c in cards)
+                panels = [e for e in svg.iter(SVG+"rect") if e.get("fill") == figure.THEMES[theme]["panel"]]
+                self.assertEqual(len(panels), 2)
+                for panel in panels:
+                    self.assertLessEqual(row_left-rect_bounds(panel)[0], 26)
+                    self.assertLessEqual(rect_bounds(panel)[2]-row_right, 26)
                 self.assertEqual(len(svg.findall(".//*[@data-diagram-number='true']")), 16)
                 for wrap in (4, 8, 12):
                     edge = svg.find(".//*[@id='wire-next-{}']".format(wrap))

@@ -48,6 +48,13 @@ def role_icon(card, fallback):
     return card.get("icon", ROLE_ICONS.get(card.get("role"), fallback))
 
 
+def accent_cards(cards, findings, where):
+    ids = {card["id"] for card in cards if card.get("accent")}
+    if 3*len(ids) > len(cards):
+        error(findings, "T4", where, "use accent borders on at most one third of the cards")
+    return ids
+
+
 def flow_header(data, icon):
     return {**data, "icon": data.get("icon", icon), "stage_title_icon": True,
             "summary": data["summary"].rstrip().rstrip(".")}
@@ -227,22 +234,25 @@ def limit_width(width, minimum, where):
     return max(minimum, ceil(width))
 
 
-def measured_cards(data, theme, cards, positions, where, *, minimum=None):
+def measured_cards(data, theme, cards, positions, where, *, minimum=None, equal_width=False, width=None):
     """Measure content once at the minimum and again at its column's width."""
     language = data.get("lang", "en")
     widths = defaultdict(int)
     paths = {card["id"]: "{}[{}]".format(where, i) for i, card in enumerate(cards)}
-    for card in cards:
-        id = card["id"]
-        col, _ = positions[id]
-        size = measure_card(card, theme, lang=language, min_width=minimum,
-                            where=paths[id], single_line=True)
-        widths[col] = max(widths[col], limit_width(size.min_width, 0, paths[id]))
+    if width is None:
+        for card in cards:
+            id = card["id"]
+            col, _ = positions[id]
+            size = measure_card(card, theme, lang=language, min_width=minimum,
+                                where=paths[id], single_line=True)
+            widths[col] = max(widths[col], limit_width(size.min_width, 0, paths[id]))
+        if equal_width:
+            width = max(widths.values())
     layouts, cells = {}, []
     for card in cards:
         id = card["id"]
         col, row = positions[id]
-        size = measure_card(card, theme, widths[col], lang=language, where=paths[id],
+        size = measure_card(card, theme, width if width is not None else widths[col], lang=language, where=paths[id],
                             min_width=minimum, single_line=True)
         layouts[id] = size
         cells.append(Cell(id, col, row, size.width, size.height))
@@ -269,21 +279,25 @@ def make_link(edge, sides, theme, *, offset=None, end_offset=None, label=None):
                 label)
 
 
-def flow_label_space(theme, edge):
+def flow_label_space(theme, edge, *, vertical=False):
     chip = pill_width(theme, edge.label, theme["line_label_size"], 600, 10, reserve=True)
     note = text_width(edge.detail, theme["detail_size"])
+    across = (chip/2, chip/2+(10+note if edge.detail else 0), 24) if vertical else None
     return LineLabel(max(chip, note), 42 if edge.detail else 24,
-                     rise=-9 if edge.detail else 0, visible=theme["line_space"]+4)
+                     rise=-9 if edge.detail else 0, visible=theme["line_space"]+4,
+                     vertical=across, card_gap=16)
 
 
-def draw_flow_label(canvas, edge, bounds):
-    """Keep the event pill on its wire and a guard immediately below it."""
+def draw_flow_label(canvas, edge, wire):
+    """Keep the event pill on its wire and its guard in the reserved space."""
     if not edge.label:
         return
     t = canvas.theme
     size = t["line_label_size"]
-    x, y = bounds.center[0], bounds.top+12
     width = pill_width(t, edge.label, size, 600, 10, reserve=True)
+    bounds = wire.label
+    x = bounds.left+width/2 if wire.vertical_label else bounds.center[0]
+    y = bounds.top+12
     box = Rect(x-width/2, y-12, x+width/2, y+12)
     if t["label_on_line"]:
         fill, ink, border = t["wire_pill"][edge.kind]
@@ -297,8 +311,12 @@ def draw_flow_label(canvas, edge, bounds):
     canvas.add("</g>", "labels")
     if edge.detail:
         ink = t["sub"] if t["name"] == "board" else t["on_background"]
-        canvas.text(x, bounds.bottom-8, edge.detail, size=t["detail_size"], fill=ink,
-                    anchor="middle", limit=bounds.width, where="link condition", layer="labels")
+        if wire.vertical_label:
+            canvas.text(box.right+10, y, edge.detail, size=t["detail_size"], fill=ink,
+                        limit=bounds.right-box.right-10, where="link condition", layer="labels")
+        else:
+            canvas.text(x, bounds.bottom-8, edge.detail, size=t["detail_size"], fill=ink,
+                        anchor="middle", limit=bounds.width, where="link condition", layer="labels")
 
 
 def flow_legend(data, edges, names):
@@ -308,7 +326,8 @@ def flow_legend(data, edges, names):
 
 
 def grid_for(data, theme, cells, links, legend, *, compact=(), top=None, margin=None,
-             column_gap=None, row_gap=None, row_center=False, equal_height=False, spread=80):
+             column_gap=None, row_gap=None, row_center=False, equal_height=False, spread=80,
+             center_compact=True):
     """Give column peers matching widths and center short end caps in their cells."""
     margin = theme["margin"] if margin is None else margin
     top = theme["content_top"] if top is None else top
@@ -323,7 +342,8 @@ def grid_for(data, theme, cells, links, legend, *, compact=(), top=None, margin=
     grid = layout_grid(regular, links, top=top, margin=margin, widths=WIDTHS,
                        min_width=min_width, stretch=False, **gaps)
     available = grid.width - margin - max(box.right for box in grid.boxes.values())
-    grow = min(spread, max(0, available // len(columns)))
+    available_per_column = max(0, int(available / len(columns)))
+    grow = available_per_column if spread is None else min(spread, available_per_column)
     if grow:
         regular = [Cell(c.id, c.col, c.row, c.width+grow, c.height) for c in regular]
         grid = layout_grid(regular, links, top=top, margin=margin, widths=(grid.width,),
@@ -335,7 +355,7 @@ def grid_for(data, theme, cells, links, legend, *, compact=(), top=None, margin=
         width = cell.width if cell.id in compact else columns[cell.col] + grow
         x = box.center[0] + shift
         y = box.top + ((rows[cell.row] - cell.height) / 2
-                       if row_center or cell.id in compact else 0)
+                       if row_center or (center_compact and cell.id in compact) else 0)
         height = rows[cell.row] if equal_height else cell.height
         boxes[cell.id] = Rect(x-width/2, y, x+width/2, y+height)
     return Grid(boxes, grid.width, grid.bottom, tuple(x+shift for x in grid.tracks_x), grid.tracks_y)
@@ -455,7 +475,8 @@ def align_level_links(grid, links, positions, keys, theme):
 
 
 def draw_flow(data, theme, font, grid, links, edges, legend, keys, paint,
-              *, panels=(), obstacles=(), paint_panels=None, paint_label=None, deadline=None):
+              *, panels=(), obstacles=(), paint_panels=None, paint_label=None, deadline=None,
+              card_parallel=0):
     """Route against painted cards and then draw cards, connectors and the source."""
     footer_y = grid.bottom + 36
     source_ink = theme["sub"] if theme["name"] == "board" else theme["on_background"]
@@ -468,7 +489,8 @@ def draw_flow(data, theme, font, grid, links, edges, legend, keys, paint,
     routes = route(boxes, links, bounds=bounds, obstacles=obstacles, tracks_x=grid.tracks_x,
                    tracks_y=grid.tracks_y, radius=theme["wire_radius"],
                    head=theme["arrow_length"], port=theme["port_radius"],
-                   deadline=deadline if deadline is not None else perf_counter() + 2.5, panels=panels)
+                   deadline=deadline if deadline is not None else perf_counter() + 2.5,
+                   panels=panels, card_parallel=card_parallel)
     for panel in panels:
         canvas.panel(panel)
     if paint_panels:
@@ -479,7 +501,7 @@ def draw_flow(data, theme, font, grid, links, edges, legend, keys, paint,
         wire = routes[edge.id]
         canvas.wire(edge.id, wire.points, edge.kind)
         if paint_label:
-            paint_label(canvas, edge, wire.label)
+            paint_label(canvas, edge, wire)
         elif edge.label:
             x, y = wire.label.center
             on_line = any(abs(a[1]-y) < .01 and abs(b[1]-y) < .01 and min(a[0], b[0]) <= x <= max(a[0], b[0])

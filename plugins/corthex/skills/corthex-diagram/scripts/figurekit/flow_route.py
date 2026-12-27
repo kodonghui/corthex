@@ -6,12 +6,12 @@ from time import perf_counter
 
 from .blocks import draw_card, measure_card
 from .draw import label_space
-from .flow_layout import (Edge, align_level_links, channel_ports, draw_flow, flow_header, grid_for,
+from .flow_layout import (Edge, accent_cards, align_level_links, channel_ports, draw_flow, flow_header, grid_for,
                           io_blocks, limit_width, make_link, measured_cards, object_record, word)
 from .icons import ICONS
 from .legacy import COMMON, EVIDENCE_FIELDS, MARKS, example_items, gap as evidence_gap, semantics
 from .route import Grid, Rect, RouteError
-from .spec import LayoutError, array, choice, error, failed, form_fields, identifier, record, string
+from .spec import LayoutError, array, boolean, choice, error, failed, form_fields, identifier, record, string
 from .theme import WIDTHS
 
 
@@ -28,7 +28,7 @@ def _validate(data, findings):
         return
     for i, station in enumerate(data["stations"]):
         record(station, "stations[{}]".format(i), findings, COMMON, {
-            **MARKS, "duration": string, "inputs": array(string, 1), "outputs": array(string, 1),
+            **MARKS, "accent": boolean, "duration": string, "inputs": array(string, 1), "outputs": array(string, 1),
             "icon": choice(*ICONS), "tone": choice("green", "pink", "orange", "blue", "violet", "gray"),
         })
     for i, line in enumerate(data["lines"]):
@@ -77,17 +77,16 @@ def _styles(data, theme, lines):
 
 
 def _station(data, item, n):
-    chips = []
-    badge = None
+    badges = []
     if item.get("key"):
-        chips.append({"label": word(data, "Key step", "핵심 단계"), "tone": "key"})
+        badges.append({"label": word(data, "Key step", "핵심 단계"), "tone": "key"})
     if evidence_gap(item):
-        badge = {"label": word(data, "Missing evidence", "확인 필요"), "tone": "off"}
+        badges.append({"label": word(data, "Missing evidence", "확인 필요"), "tone": "off"})
     if item.get("outside"):
-        chips.append({"label": word(data, "Outside service", "바깥 서비스"), "tone": "off"})
+        badges.append({"label": word(data, "Outside service", "외부 서비스"), "tone": "off"})
+    blocks = []
     if item.get("duration"):
-        chips.append({"label": item["duration"], "tone": "off"})
-    blocks = [{"type": "chips", "items": chips}] if chips else []
+        blocks.append({"type": "chips", "items": [{"label": item["duration"], "tone": "off"}]})
     blocks += io_blocks(data, item.get("inputs", ()), item.get("outputs", ()))
     title = item["label"]
     if item.get("example") is True:
@@ -98,7 +97,8 @@ def _station(data, item, n):
             blocks.append({"type": "note", "text": text, "icon": "info"})
     return {**item, "label": title, "gap": item.get("gap", False) or item.get("verified") == "assumed",
             "number": n, "tone": item.get("tone", STATION_TONES[item["kind"]]),
-            "role": item.get("actor_role"), "blocks": blocks, "badge": badge}
+            "role": item.get("actor_role"), "blocks": blocks, "subtitle_badges": badges,
+            "key": item.get("accent", False)}
 
 
 def _compact_positions(order, branches, edges, widths, labels, theme):
@@ -118,7 +118,7 @@ def _compact_positions(order, branches, edges, widths, labels, theme):
                 positions[id] = (col, row)
                 sizes[col] = max(sizes[col], widths[id])
             gap = _column_gap(positions, edges, labels, theme)
-            if sum(sizes)+gap*(cols-1)+2*theme["margin"] > WIDTHS[-1]:
+            if max(sizes)*cols+gap*(cols-1)+2*theme["margin"] > WIDTHS[-1]:
                 continue
             bends = 0
             for edge in edges:
@@ -170,7 +170,8 @@ def _edges(main, branches):
 
 
 def _render(data, theme, font, cards, positions, edges, legend, gap, deadline, *, folded):
-    layouts, cells = measured_cards(data, theme, list(cards.values()), positions, "stations", minimum=184)
+    layouts, cells = measured_cards(data, theme, list(cards.values()), positions, "stations",
+                                   minimum=184, equal_width=folded)
     keys = {id for id, card in cards.items() if card.get("key")}
     links = []
     for edge in edges:
@@ -180,9 +181,9 @@ def _render(data, theme, font, cards, positions, edges, legend, gap, deadline, *
             sides = (("bottom",), ("top",)) if a[1] < b[1] else (("top",), ("bottom",))
         label = None
         if edge.label:
-            label = label_space(theme, edge.label)
+            label = replace(label_space(theme, edge.label), card_gap=16)
             if a[0] == b[0] or (not folded and a[1] != b[1]):
-                label = replace(label, vertical_side=1)
+                label = replace(label, vertical_side=-1 if b[0] < a[0] else 1)
         links.append(make_link(edge, sides, theme, label=label))
     grid = grid_for(data, theme, cells, links, legend, column_gap=gap, row_gap=80,
                     equal_height=folded, spread=0)
@@ -196,11 +197,12 @@ def _render(data, theme, font, cards, positions, edges, legend, gap, deadline, *
 
     def paint(canvas, card, box):
         item = cards[card]
-        draw_card(canvas, box, item, layouts[card])
+        draw_card(canvas, box, item, layouts[card], center_empty=False)
         if item.get("verified") == "document":
             canvas.rect(box, stroke=theme["sub"], radius=theme["card_radius"], dash=theme["gap_dash"])
 
-    return draw_flow(data, theme, font, grid, links, edges, legend, keys, paint, deadline=deadline)
+    return draw_flow(data, theme, font, grid, links, edges, legend, keys, paint,
+                     deadline=deadline, card_parallel=24)
 
 
 def _fold_ports(grid, links, positions, keys, theme):
@@ -230,6 +232,9 @@ def request_route(data, findings, theme, font):
     has_summary = "summary" in data
     data = {"summary": data.get("caption", ""), **data}
     _validate(data, findings)
+    if failed(findings):
+        return None
+    accent_cards(data["stations"], findings, "stations")
     if failed(findings):
         return None
     main = next(line for line in data["lines"] if line["kind"] == "main")
@@ -263,7 +268,7 @@ def request_route(data, findings, theme, font):
     deadline = perf_counter()+2.5
     candidates = [(positions, gap, True) for positions, gap in choices[:2]]
     vertical = _vertical_positions(order, branches)
-    widening = max(theme["column_gap"], max(label_widths.values(), default=0)+46)
+    widening = max(theme["column_gap"], max(label_widths.values(), default=0)+70)
     candidates.insert(0 if nested else len(candidates), (vertical, widening, False))
     for i, (positions, gap, folded) in enumerate(candidates):
         try:

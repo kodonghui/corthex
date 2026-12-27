@@ -1,7 +1,7 @@
 """Project stage panels with one continuous sequence across row wraps."""
-from .blocks import draw_card
+from .blocks import draw_card, measure_card
 from .draw import pill_width
-from .flow_layout import (CARD_FIELDS, Edge, align_level_links, channel_ports, draw_flow, flow_header,
+from .flow_layout import (CARD_FIELDS, Edge, accent_cards, align_level_links, channel_ports, draw_flow, flow_header,
                           flow_legend, grid_for, make_link, measured_cards, object_record, word)
 from .icons import ICONS
 from .route import Grid, Rect
@@ -13,13 +13,19 @@ CADENCE = {"once": ("Once per project", "프로젝트마다 한 번", "info"),
            "repeat": ("Per feature", "기능마다 되풀이", "ok")}
 STATUS = {"done": ("Done", "끝남", "ok"), "current": ("Current", "지금", "key"),
           "remaining": ("Remaining", "남음", "off")}
+STAGE_ICONS = {
+    "brief": "file", "domain": "shapes", "requirements": "list", "user-flow": "user",
+    "service-flow": "branch", "wireframe": "window", "functional-spec": "book", "erd": "db",
+    "api": "link", "integration": "merge", "wbs": "calendar", "mockup": "pen",
+    "development": "code", "qa": "shield", "presentation": "play",
+}
 PANEL_HEADER = 54
 PANEL_INSET = 24
 GROUP_GAP = 22
 
 
 def _validate(data, findings):
-    form_fields(data, findings, {"groups": array(object_record, 1)})
+    form_fields(data, findings, {"groups": array(object_record, 1)}, {"checkpoint": boolean})
     if failed(findings):
         return
     stages = []
@@ -32,7 +38,7 @@ def _validate(data, findings):
                    {"id": identifier, "label": string, "number": integer},
                    {**{field: CARD_FIELDS[field] for field in ("icon", "tone", "role")},
                     "stage_key": identifier, "documents": array(string, 1), "creates": array(identifier, 1),
-                    "status": choice(*STATUS), "checkpoint": boolean})
+                    "status": choice(*STATUS), "checkpoint": boolean, "accent": boolean})
             if "creates" in stage and array(identifier)(stage["creates"]):
                 unique(stage["creates"], findings, "{}.stages[{}].creates".format(where, j))
             stages.append(stage)
@@ -44,20 +50,26 @@ def _validate(data, findings):
         error(findings, "T1", "spec.icon", "use an available icon")
 
 
-def _card(data, stage):
+def _card(data, stage, checkpoint, keys):
     blocks = []
     if "documents" in stage:
         blocks.extend([{"type": "heading", "label": word(data, "Outputs", "산출물")},
-                       {"type": "list", "items": stage["documents"]}])
+                       {"type": "list", "items": stage["documents"], "inset_extra": 0}])
     chips = [{"label": value, "tone": "info"} for value in stage.get("creates", ())]
     if "status" in stage:
         en, ko, tone = STATUS[stage["status"]]
         chips.append({"label": word(data, en, ko), "tone": tone})
     if chips:
         blocks.append({"type": "chips", "items": chips})
-    badge = {"label": word(data, "Human review", "사람 확인"), "tone": "off"} if stage.get("checkpoint") else None
+    review = stage.get("checkpoint", checkpoint)
+    badge = None
+    if review != checkpoint:
+        label = word(data, "Human review", "사람 확인") if review else word(data, "No checkpoint", "확인 없음")
+        badge = {"label": label, "tone": "off"}
+    stage_key = stage.get("stage_key", "")
     return {**stage, "sub": stage.get("stage_key", ""), "blocks": blocks, "badge": badge,
-            "key": stage.get("status") == "current"}
+            "icon": stage.get("icon", STAGE_ICONS.get(stage_key, "box" if stage_key else None)),
+            "inline_icon": True, "key": stage["id"] in keys}
 
 
 def _seats(groups, columns):
@@ -72,7 +84,7 @@ def _seats(groups, columns):
     return positions
 
 
-def _panels(data, theme, grid, groups, layouts, cards):
+def _panels(data, theme, grid, groups):
     boxes, panels, titles = {}, [], []
     left = theme["margin"]
     for i, group in enumerate(groups):
@@ -80,10 +92,7 @@ def _panels(data, theme, grid, groups, layouts, cards):
         offset = i*(PANEL_HEADER+PANEL_INSET+GROUP_GAP-48)
         for id in ids:
             box = grid.boxes[id]
-            height = box.height
-            if cards[id]["blocks"] and height-layouts[id].height > 32:
-                height = layouts[id].height
-            boxes[id] = Rect(box.left, box.top+offset, box.right, box.top+offset+height)
+            boxes[id] = Rect(box.left, box.top+offset, box.right, box.bottom+offset)
         top = min(boxes[id].top for id in ids)-PANEL_HEADER
         bottom = max(boxes[id].bottom for id in ids)+PANEL_INSET
         panel = Rect(left, top, grid.width-left, bottom)
@@ -104,28 +113,48 @@ def project_stages(data, findings, theme, font):
         return None
     data = flow_header(data, "calendar")
     groups = data["groups"]
-    cards = {stage["id"]: _card(data, stage) for group in groups for stage in group["stages"]}
+    stages = [stage for group in groups for stage in group["stages"]]
+    keys = accent_cards(stages, findings, "stages")
+    if failed(findings):
+        return None
+    checkpoint = data.get("checkpoint", all(stage.get("checkpoint") for stage in stages))
+    if checkpoint:
+        label = word(data, "Human review at each stage", "단계마다 사람 확인")
+        if data.get("tag") and data["tag"] != label:
+            label = data["tag"]+" · "+label
+        data = {**data, "tag": label}
+    cards = {stage["id"]: _card(data, stage, checkpoint, keys) for stage in stages}
     edges = [Edge("next-{}".format(i+1), a, b, "key") for i, (a, b) in enumerate(zip(cards, list(cards)[1:]))]
-    keys = {id for id, card in cards.items() if card["key"]}
     legend = flow_legend(data, edges, {"key": ("Stage order", "단계 순서")})
+    options = {"margin": theme["margin"]+PANEL_INSET, "top": theme["content_top"]+PANEL_HEADER,
+               "row_gap": 48, "column_gap": 44, "equal_height": True}
     for columns in range(min(max(len(group["stages"]) for group in groups), 4), 0, -1):
         positions = _seats(groups, columns)
-        layouts, cells = measured_cards(data, theme, list(cards.values()), positions, "stages", minimum=200)
+        _, cells = measured_cards(data, theme, list(cards.values()), positions, "stages",
+                                  minimum=200, equal_width=True)
         links = [make_link(e, channel_ports(e, positions) if positions[e.source][1] == positions[e.target][1]
                            else (("bottom",), ("top",)), theme) for e in edges]
         try:
-            grid = grid_for(data, theme, cells, links, legend, margin=theme["margin"]+PANEL_INSET,
-                            top=theme["content_top"]+PANEL_HEADER, row_gap=48, column_gap=44,
-                            equal_height=True, spread=0)
+            initial = grid_for(data, theme, cells, links, legend, spread=None, **options)
+            width = next(iter(initial.boxes.values())).width
+            layouts, cells = measured_cards(data, theme, list(cards.values()), positions, "stages", width=width)
+            grid = grid_for(data, theme, cells, links, legend, spread=0, **options)
             break
         except LayoutError:
             if columns == 1:
                 raise
-    grid, panels, titles = _panels(data, theme, grid, groups, layouts, cards)
+    grid, panels, titles = _panels(data, theme, grid, groups)
     links = align_level_links(grid, links, positions, keys, theme)
 
     def paint(canvas, id, box):
-        draw_card(canvas, box, cards[id], layouts[id])
+        card, layout = cards[id], layouts[id]
+        extra = box.height-layout.height
+        if "documents" in card and extra > .01:
+            blocks = list(card["blocks"])
+            blocks[1] = {**blocks[1], "inset_extra": extra}
+            card = {**card, "blocks": blocks}
+            layout = measure_card(card, theme, box.width, lang=data.get("lang", "en"), single_line=True)
+        draw_card(canvas, box, card, layout, center_empty=False)
 
     def paint_panels(canvas):
         for where, (title, label, badge, tone) in enumerate(titles):
@@ -136,4 +165,4 @@ def project_stages(data, findings, theme, font):
                         where="groups[{}].label".format(where))
 
     return draw_flow(data, theme, font, grid, links, edges, legend, keys, paint, panels=panels,
-                     obstacles=[title for title, *_ in titles], paint_panels=paint_panels)
+                     obstacles=[title for title, *_ in titles], paint_panels=paint_panels, card_parallel=24)

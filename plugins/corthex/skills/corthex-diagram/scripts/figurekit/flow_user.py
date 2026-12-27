@@ -1,13 +1,16 @@
 """Screen journeys with browser chrome, action ports and background work."""
+from collections import Counter
 from dataclasses import dataclass
+from math import ceil
+from time import perf_counter
 
 from .blocks import draw_blocks, measure_blocks
 from .draw import boundary_text, pill_width
-from .flow_layout import (Edge, channel_ports, draw_flow, draw_flow_label, flow_label_space,
+from .flow_layout import (Edge, accent_cards, align_level_links, channel_ports, draw_flow, draw_flow_label, flow_label_space,
                           flow_header, flow_legend, graph_positions, grid_for, limit_width, make_link,
                           object_record, primary_path, role_icon, snap_row_targets, validate_graph, word)
-from .route import Cell, Grid, Rect
-from .spec import array, boolean, choice, error, failed, identifier, string, unique
+from .route import Cell, Rect
+from .spec import LayoutError, array, boolean, choice, error, failed, identifier, string, unique
 from .theme import ROLES
 from .widths import text_width
 
@@ -16,8 +19,10 @@ DEVICES = {"pc": ("PC", "PC"), "phone": ("Phone", "휴대폰")}
 BUTTONS = ("buttons", {"id": identifier, "label": string}, {"disabled": boolean})
 FIELDS = {"kind": choice("screen", "dialog", "process"), "address": string, "sees": array(string),
           "devices": array(choice(*DEVICES), 1), "buttons": array(object_record),
-          "notes": array(string)}
-SCREEN_HEADER = 88
+          "notes": array(string), "accent": boolean}
+WINDOW_NAME_Y = 41
+WINDOW_ADDRESS_Y = 57
+WINDOW_TEXT_PAD = 8
 PROCESS_HEADER = 54
 BUTTON_HEIGHT = 30
 BUTTON_GAP = 6
@@ -30,6 +35,7 @@ class View:
     process: bool
     width: int
     height: float
+    header: float
     blocks: tuple
     ports: dict
     selected: frozenset
@@ -69,8 +75,10 @@ def _label(data, node):
 def _view(data, theme, node, i, selected, width=None):
     where = "screens[{}]".format(i)
     process = node.get("kind") == "process"
-    header = PROCESS_HEADER if process else SCREEN_HEADER
     pad = theme["card_padding"]
+    last_y, last_size = ((WINDOW_ADDRESS_Y, theme["detail_size"]) if node.get("address")
+                         else (WINDOW_NAME_Y, theme["name_size"]))
+    header = PROCESS_HEADER if process else 2*pad+last_y+ceil(last_size*.55)+WINDOW_TEXT_PAD
     if not process and "sub" not in node:
         chrome = word(data, "Dialog", "대화 창") if node.get("kind") == "dialog" else word(data, "Screen", "화면")
         node = {**node, "sub": chrome}
@@ -102,7 +110,7 @@ def _view(data, theme, node, i, selected, width=None):
              for j, button in enumerate(buttons)}
     last = max(ports.values(), default=0) + BUTTON_HEIGHT/2 if buttons else body.height
     height = header + (last+pad if blocks or buttons else 0)
-    return View(node, where, process, width, height, tuple(blocks), ports, frozenset(selected))
+    return View(node, where, process, width, height, header, tuple(blocks), ports, frozenset(selected))
 
 
 def _paint(canvas, view, box, key):
@@ -122,12 +130,11 @@ def _paint(canvas, view, box, key):
         canvas.card_header(box, node["label"], node.get("sub", ""), icon=role_icon(node, "server"),
                            tone=node.get("tone", "gray"), role=role, gap=node.get("gap", False),
                            outside=node.get("outside", False), where=view.where)
-        y = box.top + PROCESS_HEADER
     else:
         canvas.card(box, id=node["id"], key=key, gap=node.get("gap", False),
                     outside=node.get("outside", False))
-        frame = Rect(left, box.top+pad, right, box.top+SCREEN_HEADER-pad)
-        canvas.inner(frame)
+        frame = Rect(left, box.top+pad, right, box.top+view.header-pad)
+        canvas.rect(frame, t["inner"], t["inner_border"], radius=8, data_diagram_window_for=node["id"])
         chrome_y = frame.top+13
         canvas.icon(role_icon(node, "window"), frame.left+9, chrome_y-8, 16, stroke=t["sub"])
         badges = frame.right-9
@@ -137,13 +144,16 @@ def _paint(canvas, view, box, key):
         canvas.text(frame.left+31, chrome_y, node.get("sub", ""), size=11.5, fill=t["sub"],
                     limit=badges-frame.left-31, where=view.where + ".sub")
         canvas.hairline(frame.left, frame.top+26, frame.right)
-        name_y = frame.top+41
+        name_y = frame.top+WINDOW_NAME_Y
         role_space = canvas.role(frame.right-11, name_y, node["role"])+8 if node.get("role") else 0
         canvas.text(frame.left+11, name_y, _label(canvas.data, node), size=t["name_size"],
                     weight=600, limit=frame.width-22-role_space, where=view.where + ".label")
-        canvas.text(frame.left+11, frame.top+57, node.get("address", ""), size=t["detail_size"],
-                    fill=t["sub"], limit=frame.width-22, where=view.where + ".address")
-        y = box.top + SCREEN_HEADER
+        if node.get("address"):
+            canvas.add('<g data-diagram-address-for="{}">'.format(node["id"]))
+            canvas.text(frame.left+11, frame.top+WINDOW_ADDRESS_Y, node["address"], size=t["detail_size"],
+                        fill=t["sub"], limit=frame.width-22, where=view.where + ".address")
+            canvas.add("</g>")
+    y = box.top + view.header
     if view.blocks:
         body = measure_blocks(view.blocks, t, right-left, where=view.where + ".content")
         draw_blocks(canvas, Rect(left, y, right, y+body.height), body)
@@ -152,29 +162,55 @@ def _paint(canvas, view, box, key):
         disabled = button.get("disabled", False)
         cy = y + view.ports[button["id"]]
         rect = Rect(left, cy-BUTTON_HEIGHT/2, right, cy+BUTTON_HEIGHT/2)
-        active, active_ink, _ = t["pill"]["key"]
-        canvas.rect(rect, active if hot else t["inner"] if disabled else "none",
-                    t["key_border"] if hot and t["name"] == "board" else t["inner_border"],
-                    radius=6, data_diagram_button=button["id"])
-        canvas.text(left+12, cy, button["label"], size=13, weight=600,
+        active, active_ink, active_border = t["pill"]["status"]
+        canvas.rect(rect, active if hot else "none", active_border if hot else t["sub"],
+                    radius=6, stroke_opacity=None if hot else .55, data_diagram_button=button["id"])
+        canvas.text(rect.center[0], cy, button["label"], size=13, weight=600, anchor="middle",
                     fill=active_ink if hot else t["sub"] if disabled else t["ink"],
                     limit=rect.width-24, where=view.where + ".buttons")
 
 
-def _pack_background_work(grid, positions, views):
-    """Close the gap between successive compact cards in an otherwise empty row."""
-    boxes = dict(grid.boxes)
-    for card in sorted(boxes, key=lambda id: positions[id][1]):
-        col, row = positions[card]
-        if not views[card].process or sum(r == row for _, r in positions.values()) != 1:
-            continue
-        previous = [boxes[id] for id, pos in positions.items() if pos == (col, row-1)
-                    and views[id].process]
-        if previous:
-            box = boxes[card]
-            top = min(box.top, previous[0].bottom+52)
-            boxes[card] = Rect(box.left, top, box.right, top+box.height)
-    return Grid(boxes, grid.width, max(box.bottom for box in boxes.values()), grid.tracks_x, grid.tracks_y)
+def _journey_positions(nodes, edges, spine):
+    """Give unpinned processes unused seats before opening another row."""
+    base = graph_positions(nodes, edges, spine, horizontal=len(spine) <= 3)
+    movable = [n for n in nodes if n.get("kind") == "process" and not {"col", "row"} <= n.keys()]
+    movable_ids = {n["id"] for n in movable}
+    pinned = {id: slot for id, slot in base.items() if id not in movable_ids}
+    if not movable or not pinned:
+        return [base]
+    columns = sorted({col for col, _ in pinned.values()})
+    bottom = max(row for _, row in pinned.values())
+    rows = {row for _, row in base.values() if row <= bottom}
+
+    def score(positions):
+        occupied = set(positions.values())
+        cols, used_rows = (len({p[i] for p in occupied}) for i in (0, 1))
+        length = 0
+        for edge in edges:
+            if edge.source not in positions or edge.target not in positions:
+                continue
+            a, b = positions[edge.source], positions[edge.target]
+            length += abs(a[0]-b[0])+abs(a[1]-b[1])
+            if a[1] == b[1]:
+                length += 2*sum(min(a[0], b[0]) < col < max(a[0], b[0]) and row == a[1]
+                                for col, row in occupied)
+        return max(row for _, row in occupied)-bottom, cols*used_rows-len(occupied), length
+
+    candidates = [pinned]
+    for node in movable:
+        choices = []
+        for positions in candidates:
+            occupied = set(positions.values())
+            occupied_rows = {row for _, row in occupied}
+            available_rows = sorted(rows | occupied_rows | {max(occupied_rows)+1})
+            for row in (node["row"],) if "row" in node else available_rows:
+                for col in (node["col"],) if "col" in node else columns:
+                    if (col, row) not in occupied:
+                        choices.append({**positions, node["id"]: (col, row)})
+        if not choices:
+            return [base]
+        candidates = sorted(choices, key=score)[:6]
+    return candidates if base in candidates else [*candidates, base]
 
 
 def user_flow(data, findings, theme, font):
@@ -183,6 +219,9 @@ def user_flow(data, findings, theme, font):
         return None
     data = flow_header(data, "window")
     nodes = data["screens"]
+    keys = accent_cards(nodes, findings, "screens")
+    if failed(findings):
+        return None
     edges, failure, selected = [], set(), {}
     for item in data["links"]:
         source, _, slot = item["from"].partition(".")
@@ -198,23 +237,42 @@ def user_flow(data, findings, theme, font):
             kind = "key"
         edges.append(Edge(item["id"], source, item["to"], kind, slot, label))
     spine = primary_path(nodes, edges, nodes[0]["id"])
-    positions = graph_positions(nodes, edges, spine, horizontal=len(spine) <= 3)
-    keys = {n["id"] for n in nodes if n.get("key")}
-    keys.update(card for edge in edges if edge.kind == "key" for card in (edge.source, edge.target))
     first = {n["id"]: _view(data, theme, n, i, selected.get(n["id"], ())) for i, n in enumerate(nodes)}
+    candidates = _journey_positions(nodes, edges, spine)
+    deadline = perf_counter()+2.5
+    for attempt, positions in enumerate(candidates):
+        last = attempt+1 == len(candidates)
+        until = deadline if last else min(deadline, perf_counter()+.65)
+        try:
+            return _draw_journey(data, theme, font, first, edges, failure, selected, positions, keys, until)
+        except LayoutError:
+            if last or perf_counter() >= deadline:
+                raise
+
+
+def _draw_journey(data, theme, font, first, edges, failure, selected, positions, keys, deadline):
     columns = {col: max(first[id].width for id, pos in positions.items() if pos[0] == col)
                for col, _ in set(positions.values())}
     views = {id: _view(data, theme, view.node, i, selected.get(id, ()),
                        width=view.width if view.process else columns[positions[id][0]])
              for i, (id, view) in enumerate(first.items())}
     links, top_returns = [], False
+    button_inputs = Counter(edge.target for edge in edges if edge.row)
     for i, edge in enumerate(edges):
         sides = channel_ports(edge, positions)
-        offset = None
+        origin, target = positions[edge.source], positions[edge.target]
+        offset = end_offset = None
         if edge.row:
-            if sides[0][0] in ("top", "bottom"):
+            if views[edge.target].process and origin[1] != target[1]:
+                # Enter the process from the row gap so its same-row handoffs remain straight.
+                sides = (("right", "left"), ("top",) if origin[1] < target[1] else ("bottom",))
+                if button_inputs[edge.target] == 1 and origin[0] != target[0]:
+                    fraction = .75 if origin[0] > target[0] else .25
+                    halo = theme["key_radius"] if edge.target in keys else 0
+                    end_offset = (views[edge.target].width+2*halo)*fraction
+            elif sides[0][0] in ("top", "bottom"):
                 sides = (("right",), ("right",))
-            offset = SCREEN_HEADER + views[edge.source].ports[edge.row]
+            offset = views[edge.source].header + views[edge.source].ports[edge.row]
             if edge.source in keys:
                 offset += theme["key_radius"]
         elif edge.id in failure and positions[edge.source][1] == positions[edge.target][1]:
@@ -222,21 +280,22 @@ def user_flow(data, findings, theme, font):
             top_returns = True
         elif edge.id in failure and positions[edge.source][1] > positions[edge.target][1]:
             sides = (("top",), ("bottom",))
-        label = flow_label_space(theme, edge) if edge.label else None
+        vertical = origin[0] == target[0]
+        label = flow_label_space(theme, edge, vertical=vertical) if edge.label else None
         if label:
             limit_width(label.width, 0, "links[{}].label".format(i))
-        links.append(make_link(edge, sides, theme, offset=offset, label=label))
+        links.append(make_link(edge, sides, theme, offset=offset, end_offset=end_offset, label=label))
     legend = flow_legend(data, edges, {"key": ("Main journey", "주 흐름"), "pass": ("Next", "이동"),
                                      "back": ("Return", "돌아감"), "grade": ("Failure", "실패")})
     cells = [Cell(id, *positions[id], view.width, view.height) for id, view in views.items()]
-    top = theme["content_top"] + (46 if top_returns else 0)
+    top = theme["content_top"] + (56 if top_returns else 0)
     grid = grid_for(data, theme, cells, links, legend, top=top, row_gap=86, spread=0,
-                    compact={id for id, v in views.items() if v.process})
-    grid = _pack_background_work(grid, positions, views)
+                    compact={id for id, v in views.items() if v.process}, center_compact=False)
+    links = align_level_links(grid, links, positions, keys, theme)
     links = snap_row_targets(grid, links, keys, theme)
 
     def paint(canvas, card, box):
         _paint(canvas, views[card], box, card in keys)
 
     return draw_flow(data, theme, font, grid, links, edges, legend, keys, paint,
-                     paint_label=draw_flow_label)
+                     paint_label=draw_flow_label, card_parallel=24, deadline=deadline)

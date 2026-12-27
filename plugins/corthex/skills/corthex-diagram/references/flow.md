@@ -14,6 +14,10 @@ connectors. Shorten a field or split the figure when it exceeds its measured
 space. Use zero-based `col` and `row` to move a card when a connector needs a
 clearer channel.
 
+State diagrams, user flows, request routes and stage panels use `accent: true`
+to outline selected cards. Up to one third of the cards can carry an accent.
+Mark the main path on its connectors independently of the card accents.
+
 ## Flowchart
 
 [When CORTHEX starts curation](../assets/flowchart-curate.json) shows the start
@@ -45,7 +49,7 @@ five values defined for `change_sets.state`.
 | `form` | `state` |
 | `states` | Each card has an `id`, reader-facing `label` and actual `value`. Optional `sub` follows the value. `invariants` describes what holds and `actions` lists what can happen in this state. Both are arrays of strings. |
 | Starting and ending states | Set `initial: true` where an object can be created. Set `final: true` where the lifecycle ends. Both add a named badge. Cards support the same position and appearance fields as a flowchart step. |
-| `transitions` | Each entry has `id`, `from`, `to` and `event`. The event appears in a pill and the optional `condition` appears underneath. An optional `source` records its evidence in the JSON. |
+| `transitions` | Each entry has `id`, `from`, `to` and `event`. The optional `condition` appears below the pill on a horizontal line and to its right on a vertical line. An optional `source` records its evidence in the JSON. |
 
 Use the same ID for `from` and `to` to draw a self-loop. Use two transitions
 with separate IDs and events for a move in each direction. Use `path: "key"`
@@ -65,9 +69,10 @@ confirmation from the changes page through the record request.
 | `links` | Each link has `id`, `from` and `to`. Use `screen.button` to link from an enabled button. Use a plain card ID when linking from a process and for every destination. |
 | Link meaning | Use `path: "key"` for one main journey. The other link kinds are `pass` (default), `back` and `failure`. Failure adds a named pill and uses a dashed neutral connector. Supply an optional `label` to explain the outcome. |
 
-Cards accept the same positioning and appearance fields as flowchart steps.
-Use the visible name of a screen or control and reserve the actual API or job
-name for a background process.
+Cards accept the same position fields as flowchart steps. A process without
+both coordinates can fill a vacant position in the screen grid. Buttons
+named by outgoing links receive the filled style. Use the visible name of a
+screen or control and the actual API or job name for a background process.
 
 ## Request route
 
@@ -83,9 +88,11 @@ its header. The `caption` remains the accessible description.
 | `lines` | Each route has `id`, `kind`, and an ordered `stations` list. Give exactly one line `kind: "main"` with at least two stations. A `branch` or `fallback` also names its departure and rejoin stations with `from` and `to`. |
 | Line evidence | Optional `label`, `verified` (`document` or `assumed`) and `gap`. A fallback is dashed, with a distinct dash pattern when its behavior has no code evidence. |
 
-The renderer fits main and branch stations into a compact grid and switches
-direction at row wraps. Split interleaved branches whose endpoints alternate
-along the main route.
+The renderer fits main and branch stations into equal columns and switches
+direction at row wraps. The key step and missing evidence badges sit on the
+subtitle row. Long subtitles end with an ellipsis in the space left by the
+badges. Split interleaved branches whose endpoints alternate along the main
+route.
 
 ## Project stages
 
@@ -96,9 +103,11 @@ contract from the opening conversation through presentation.
 | --- | --- |
 | `form` | `stages` |
 | `groups` | Each panel has `id`, `label`, `cadence` (`once` per project or `repeat` per feature), and a nonempty `stages` array. Panel and card order follow their array order. |
-| `stages` | Each card has `id`, `label`, and a nonnegative display `number`. Use `stage_key` for the actual stage key when one exists. |
-| Outputs | Optional arrays `documents` for output paths or names and `creates` for trace ID prefixes. Set `checkpoint: true` to show the human review badge. |
-| Status | Optionally use `done`, `current` or `remaining`. The current card receives an accent outline and a status badge. |
+| `stages` | Each card has `id`, `label`, and a nonnegative display `number`. Use `stage_key` for the actual stage key when one exists. Known stage keys select a small icon beside the number. Set `icon` to choose another shape. |
+| Outputs | Optional arrays `documents` for output paths or names and `creates` for trace ID prefixes. |
+| Checkpoint policy | Set `checkpoint: true` on the figure to show the human review badge in the title. Give a stage its own `checkpoint` value when it differs from the figure policy. |
+| Status | Optionally use `done`, `current` or `remaining` for the status badge. |
 
-The stage cards wrap automatically. A single connector joins the last card of
-each row or panel to the next card in order.
+The stage cards wrap into equal columns, with a shared height within each row.
+A single connector joins the last card of each row or panel to the next card in
+order.
