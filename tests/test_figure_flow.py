@@ -222,3 +222,42 @@ class FlowTest(unittest.TestCase):
                     self.assertEqual(len(svg.findall(".//*[@data-diagram-number='true']")), size)
         data["lines"][0]["stations"][1] = "missing"
         self.assert_error(data, "T2", "lines[0]")
+
+    def test_project_stages_example(self):
+        self.assert_example("stages-corthex", 15)
+        for theme in THEMES:
+            with self.subTest(theme=theme):
+                svg = self.render(example("stages-corthex"), theme, 15)
+                text = [el.text for el in svg.iter(SVG + "text")]
+                self.assertIn("프로젝트마다 한 번", text)
+                self.assertIn("기능마다 되풀이", text)
+                self.assertIn("docs/00-conversation/summary.md", text)
+                self.assertEqual(text.count("사람 확인"), 15)
+                self.assertEqual(len(svg.findall(".//*[@data-diagram-number='true']")), 16)
+                for wrap in (4, 8, 12):
+                    edge = svg.find(".//*[@id='wire-next-{}']".format(wrap))
+                    self.assertRegex(edge.get("d"), r"^M([\d.]+) [\d.]+ L\1 [\d.]+$")
+
+    def test_project_stages_accept_statuses_and_wrap_different_lengths(self):
+        for size in (8, 32):
+            stages = [{"id": "stage-{}".format(i), "number": i, "stage_key": "step-{}".format(i),
+                       "label": "기능 구현 전 문서와 시험 계획 확인" if i == 2 else "Step {}".format(i),
+                       "documents": ["Notes"], "creates": ["DOC"],
+                       "status": "done" if i < 2 else "current" if i == 2 else "remaining"}
+                      for i in range(size)]
+            data = {**BASE, "form": "stages", "groups": [
+                {"id": "basis", "label": "Foundation", "cadence": "once", "stages": stages[:3]},
+                {"id": "feature", "label": "Delivery", "cadence": "repeat", "stages": stages[3:]},
+            ]}
+            for theme in THEMES:
+                with self.subTest(size=size, theme=theme):
+                    svg = self.render(data, theme, size-1)
+                    text = [el.text for el in svg.iter(SVG + "text")]
+                    self.assertEqual(text.count("Current"), 1)
+                    self.assertEqual(text.count("Done"), 2)
+                    self.assertEqual(text.count("Remaining"), size-3)
+        data["groups"][0]["stages"][0].pop("id")
+        self.assert_error(data, "T1", "groups[0].stages[0].id")
+        data["groups"][0]["stages"][0]["id"] = "first"
+        data["groups"][0]["stages"][0]["label"] = "A very long stage name " * 100
+        self.assert_error(data, "T8", "stages[0]")

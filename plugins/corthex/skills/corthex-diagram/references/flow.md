@@ -86,3 +86,19 @@ its header. The `caption` remains the accessible description.
 The renderer fits main and branch stations into a compact grid and switches
 direction at row wraps. Split interleaved branches whose endpoints alternate
 along the main route.
+
+## Project stages
+
+[CORTHEX project stages](../assets/stages-corthex.json) follows the stage
+contract from the opening conversation through presentation.
+
+| Field | Meaning |
+| --- | --- |
+| `form` | `stages` |
+| `groups` | Each panel has `id`, `label`, `cadence` (`once` per project or `repeat` per feature), and a nonempty `stages` array. Panel and card order follow their array order. |
+| `stages` | Each card has `id`, `label`, and a nonnegative display `number`. Use `stage_key` for the actual stage key when one exists. |
+| Outputs | Optional arrays `documents` for output paths or names and `creates` for trace ID prefixes. Set `checkpoint: true` to show the human review badge. |
+| Status | Optionally use `done`, `current` or `remaining`. The current card receives an accent outline and a status badge. |
+
+The stage cards wrap automatically. A single connector joins the last card of
+each row or panel to the next card in order.
