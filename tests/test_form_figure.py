@@ -122,7 +122,7 @@ class RenderTest(unittest.TestCase):
                 self.assertEqual(svg.get("role"), "img")
                 self.assertTrue(svg.get("aria-labelledby"))
                 sizes = [float(t.get("font-size")) for t in svg.iter(SVG + "text")]
-                if name == "layers-runtime":
+                if name in ("layers-runtime", "matrix-files"):
                     self.assertTrue(all(size >= 11 for size in sizes))
                 else:
                     self.assertTrue(all(size in figure.legacy.RAMP for size in sizes))
@@ -312,21 +312,27 @@ class CheckTest(unittest.TestCase):
         route["stations"][0]["sub"] = "10.21.32.43"
         self.assertIn("T7", codes(route))
         matrix = example("matrix-files")
-        matrix["groups"][0]["rows"][0]["item"]["label"] = "A long name " * 10
+        matrix["groups"][0]["rows"][0]["item"]["label"] = "A long name " * 50
         self.assertIn("T8", codes(matrix))
+        matrix = example("matrix-files")
         matrix["title"] = "A long name " * 40
-        self.assertIn("T9", codes(matrix))
-        matrix = example("matrix-files")
-        row = matrix["groups"][0]["rows"][0]
-        row["writers"] = ["A long name " * 10]
-        row["item"]["label"] = "Another long name " * 10
-        self.assertIn("T10", codes(matrix))
-        matrix = example("matrix-files")
-        matrix["groups"][0]["rows"][0]["writers"] = ["A long name " * 10]
-        lint = findings(matrix)
-        self.assertIn("T11", {code for code, _, _ in lint})
-        self.assertTrue(any("line crosses" in message and "writers[0]" in message
-                            for code, _, message in lint if code == "T11"))
+        self.assertIn("T8", codes(matrix))
+        # The original renderer can still report these errors when it
+        # encounters text outside the canvas, another label or a connector.
+        legacy_cases = [(matrix, "T9")]
+        for code in ("T10", "T11"):
+            matrix = example("matrix-files")
+            row = matrix["groups"][0]["rows"][0]
+            row["writers"] = ["A long name " * 10]
+            if code == "T10":
+                row["item"]["label"] = "Another long name " * 10
+            legacy_cases.append((matrix, code))
+        for matrix, code in legacy_cases:
+            lint, _ = figure.legacy.evaluate(matrix, [])
+            self.assertIn(code, {item[0] for item in lint})
+            if code == "T11":
+                self.assertTrue(any("line crosses" in message and "writers[0]" in message
+                                    for rule, _, message in lint if rule == code))
         matrix = example("matrix-files")
         del matrix["asof"]
         self.assertIn("T12", codes(matrix))
