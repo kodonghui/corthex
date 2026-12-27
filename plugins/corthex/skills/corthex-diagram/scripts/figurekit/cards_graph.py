@@ -188,7 +188,7 @@ def _paint_wires(canvas, items, routed):
 
 def render_graph(data, theme, font, *, column_gap=None, row_gap=None, paint_wires=_paint_wires,
                  label_measure=label_space, legend=None, extra_margin=0, card_decorations=None,
-                 align_parts=False):
+                 card_footer_size=None, align_parts=False, paint_footer=None):
     """Render a validated card graph. All positions are derived from its logical grid."""
     t, lang = theme, data.get("lang", "en")
     panels = {panel["id"]: panel for panel in data.get("panels", ())}
@@ -204,6 +204,8 @@ def render_graph(data, theme, font, *, column_gap=None, row_gap=None, paint_wire
     margin = t["margin"] + max(0, depth*16-26) + extra_margin
     widths = {card["id"]: measure_card(card, t, lang=lang, min_width=196,
                                       where="cards[{}]".format(i)).min_width for i, card in enumerate(cards)}
+    footers = {card["id"]: card_footer_size(card, t) if card_footer_size else (0, 0) for card in cards}
+    widths = {id: max(width, footers[id][0]) for id, width in widths.items()}
     for id, panel in panels.items():
         members = [card for card in cards if id in ancestry(card.get("scope"), panels)]
         columns = {c for card in members for c in range(card["col"], card["col"]+card.get("span", (1, 1))[0])}
@@ -217,7 +219,8 @@ def render_graph(data, theme, font, *, column_gap=None, row_gap=None, paint_wire
 
     def cells(formats=None):
         return [Cell(card["id"], card["col"], card["row"], widths[card["id"]],
-                     formats[card["id"]].height if formats else 1, tuple(card.get("span", (1, 1))))
+                     formats[card["id"]].height+footers[card["id"]][1] if formats else 1,
+                     tuple(card.get("span", (1, 1))))
                 for card in cards]
 
     deadline = perf_counter()+2.75
@@ -272,5 +275,5 @@ def render_graph(data, theme, font, *, column_gap=None, row_gap=None, paint_wire
     paint_wires(canvas, data["links"], routed)
     if card_decorations:
         card_decorations(canvas, cards, grid.boxes, routed)
-    canvas.footer(bottom+32, legend)
+    (paint_footer or Canvas.footer)(canvas, bottom+32, legend)
     return canvas

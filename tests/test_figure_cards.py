@@ -69,3 +69,55 @@ class CardFormTest(unittest.TestCase):
                 self.assertEqual(diagram_check.svg_check(canvas.svg())[0], [])
         data["panels"][0]["parent"] = data["panels"][0]["id"]
         self.assert_rejected(data, "T2", "panels")
+
+    def test_deployment_example_and_binding_names(self):
+        self.assert_renders("deployment-nexus", 1, ("서울 서버", "Docker", "Compose 서비스",
+                                                      "NEXUS_BIND_PORT", "NEXUS_DATA_PATH", "건강 검사 통과"))
+        data = example("deployment-nexus")
+        data["cards"][0]["depends_on"][0]["id"] = "missing"
+        self.assert_rejected(data, "T2", ".depends_on[0].id")
+        data = example("deployment-nexus")
+        data["cards"][1]["ports"] = ["NEXUS_PORT=1234"]
+        self.assert_rejected(data, "T1", "cards[1].ports")
+        data = example("deployment-nexus")
+        data["cards"][1]["depends_on"] = [{"id": "tunnel"}]
+        self.assert_rejected(data, "T2", "cards.depends_on")
+
+    def test_deployment_from_short_and_expanded_service_content(self):
+        data = example("deployment-nexus")
+        for names in (["APP_MODE"], ["APP_MODE", "APP_ZONE", "APP_PATH", "APP_REGION", "APP_OWNER", "APP_NAME",
+                                     "APP_CACHE", "APP_RETRY"]):
+            data["cards"][1].update(environment=names, label="애플리케이션 실행 컨테이너")
+            for mode in ("board", "stage"):
+                findings, canvas = figure.evaluate(data, mode)
+                self.assertEqual(findings, [])
+                self.assertEqual(diagram_check.svg_check(canvas.svg())[0], [])
+
+    def test_class_example_and_relationship_end_types(self):
+        self.assert_renders("class-memory", 9, ("C2Store", "HookDiagnostics", "클래스", "속성", "메서드", "공개",
+                                                "비공개", "포함", "의존"))
+        data = example("class-memory")
+        data["links"][0]["to"] = "absent"
+        self.assert_rejected(data, "T2", "links[0].to")
+        data = example("class-memory")
+        first = data["links"][0]
+        first["to"], first["from"] = first["from"], first["to"]
+        self.assert_rejected(data, "T3", "links[0]")
+
+    def test_class_interfaces_and_implementations_use_dashed_triangles(self):
+        data = example("class-memory")
+        interface, implementation = deepcopy(data["cards"][0]), deepcopy(data["cards"][2])
+        interface.update(label="Store API", kind="interface")
+        implementation.update(label="저장소 구현 클래스", methods=implementation["methods"][:1])
+        data.update(cards=[interface, implementation],
+                    links=[{"id": "impl", "from": interface["id"], "to": implementation["id"], "kind": "implement"}])
+        for mode in ("board", "stage"):
+            findings, canvas = figure.evaluate(data, mode)
+            self.assertEqual(findings, [])
+            self.assertEqual(diagram_check.svg_check(canvas.svg())[0], [])
+            root = ET.fromstring(canvas.svg())
+            wire = root.find(".//*[@id='wire-impl']")
+            tip = root.find(".//*[@data-diagram-arrow-for='wire-impl']")
+            self.assertEqual(wire.get("stroke-dasharray"), "5 4")
+            self.assertTrue(tip.get("d").endswith(" Z"))
+            self.assertIn("인터페이스", texts(canvas.svg()))
