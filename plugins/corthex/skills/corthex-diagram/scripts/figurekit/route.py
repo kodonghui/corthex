@@ -15,6 +15,7 @@ SIDES = ("right", "bottom", "left", "top")
 DIRECTIONS = ((1, 0), (0, 1), (-1, 0), (0, -1))
 MIN_STEP = 20
 MIN_PORT_OVERLAP = 32
+_LABEL_STROKE_GAP = 1.5
 
 
 @dataclass(frozen=True)
@@ -86,6 +87,7 @@ class LineLabel:
     vertical_side: int = 0
     vertical: Optional[Tuple[float, float, float]] = None
     card_gap: float = 0
+    side_gap: Optional[float] = None
 
 
 @dataclass(frozen=True)
@@ -303,6 +305,10 @@ def label_candidates(points, label, radius, head, port, *, panels=()):
             elif label.vertical_side and abs(a[1]-b[1]) >= label.height + buffer:
                 x = a[0] + label.vertical_side*(label.width/2+10)
                 yield i, _label_box(x, y, label.width, label.height)
+            elif label.side_gap is not None and abs(a[1]-b[1]) >= label.height+2*max(clear_a, clear_b):
+                offset = label.side_gap+label.width/2
+                yield i, _label_box(a[0]+offset, y, label.width, label.height)
+                yield i, _label_box(a[0]-offset, y, label.width, label.height)
             continue
         if a[1] != b[1]:
             continue
@@ -628,9 +634,10 @@ def _fit(a, b, points, link, solid, wires, label_obstacles, bounds, radius, head
                 padded = label.expand(link.label.panel_clearance)
                 if any(_interiors_overlap(padded, box) and not box.contains(padded) for box in panels):
                     continue
+            padded_label = label.expand(_LABEL_STROKE_GAP)
             if (bounds.contains(label) and
-                    not any(label.expand(1.5).touches(r) for r in label_obstacles + wires + list(notes)) and
-                    not any(label.expand(1.5).touches(r) for j, r in enumerate(segments) if i != j)):
+                    not any(padded_label.touches(r) for r in label_obstacles + wires + list(notes)) and
+                    not any(padded_label.touches(r) for j, r in enumerate(segments) if i != j)):
                 vertical = bool(link.label.vertical and points[i][0] == points[i+1][0])
                 return Routed(points, label, a.note, b.note, vertical)
         return None
@@ -638,12 +645,12 @@ def _fit(a, b, points, link, solid, wires, label_obstacles, bounds, radius, head
 
 
 def _find(link, options, aligned, boxes, obstacles, wires, bounds, preferred, borders, clearance,
-          label_clearance, radius, head, port, deadline, panels):
+          label_clearance, radius, head, port, deadline, panels, *, straight_only=False):
     padded = [box.expand(clearance) for box in boxes.values()]
     solid = list(boxes.values()) + obstacles
     if link.label:
         label_clearance = max(label_clearance, link.label.card_gap)
-    label_obstacles = ([box.expand(label_clearance) for box in boxes.values()] + obstacles
+    label_obstacles = ([box.expand(max(0, label_clearance-_LABEL_STROKE_GAP)) for box in boxes.values()] + obstacles
                        if label_clearance else solid)
     # Give labels and endpoint notes a small stroke-clearance buffer.
     blockers = [r.expand(clearance) for r in obstacles] + wires
@@ -657,27 +664,14 @@ def _find(link, options, aligned, boxes, obstacles, wires, bounds, preferred, bo
             found = _fit(a, b, points, link, solid, wires, label_obstacles, bounds, radius, head, port, panels)
             if found:
                 return found
+    if straight_only:
+        return None
 
     def clear_stub(endpoint, card):
         stub = _segment_box(endpoint.point, endpoint.escape)
         return (_border_clear(endpoint.point, endpoint.escape, borders) and
                 not any(stub.touches(r.expand(clearance)) for key, r in boxes.items() if key != card) and
                 not any(stub.touches(r) for r in blockers))
-
-    # Facing ports can share a short straight run without room for two turn stubs.
-    for a, b in aligned[link.id]:
-        if _direction(a.escape, b.escape) in (None, a.direction):
-            continue
-        points = (a.point, b.point)
-        segment = _segment_box(*points)
-        if (_attached(a, b, points) and _distance(*points) >= head+port+4
-                and _border_clear(*points, borders)
-                and not any(segment.touches(r) for r in blockers)
-                and not any(segment.touches(r.expand(clearance)) for key, r in boxes.items()
-                            if key not in (link.start.card, link.end.card))):
-            found = _fit(a, b, points, link, solid, wires, bounds, radius, head, port)
-            if found:
-                return found
 
     pairs = [(a, b) for a, b in aligned[link.id]
              if clear_stub(a, link.start.card) and clear_stub(b, link.end.card)]
@@ -720,13 +714,14 @@ def _find(link, options, aligned, boxes, obstacles, wires, bounds, preferred, bo
 
 def route(boxes, links, *, bounds, obstacles=(), tracks_x=(), tracks_y=(),
           clearance=7, radius=9, head=9, port=4, note_offset=15, note_rise=11, deadline=None,
-          panels=(), panel_clearance=14, card_clearance=0, label_clearance=0):
+          panels=(), panel_clearance=14, card_clearance=0, label_clearance=0, straight_first=False):
     """Return all routes or raise RouteError; reserve tracks and label bounds.
 
     Boxes and bounds are in Canvas coordinates. Container outlines are
     decorative; pass their headings or other opaque areas as obstacles.
     Card clearance applies only to parallel segments. Label clearance
     reserves space between label bounds and card silhouettes.
+    With straight_first, reserve all clear paths between facing ports before bends.
     An absolute perf_counter deadline can be shared across layout retries.
     """
     if not links:
@@ -749,6 +744,23 @@ def route(boxes, links, *, bounds, obstacles=(), tracks_x=(), tracks_y=(),
     def distance(link):
         return _distance(boxes[link.start.card].center, boxes[link.end.card].center)
 
+    obstacles = list(obstacles)
+
+    def place(link_id, wires, placed, *, straight_only=False):
+        if perf_counter() >= deadline:
+            raise RouteError(link_id, "routing time limit reached")
+        found = _find(by_id[link_id], options, aligned, boxes, obstacles, wires, bounds, (tracks_x, tracks_y),
+                      borders, clearance, label_clearance, radius, head, port, deadline, panels,
+                      straight_only=straight_only)
+        if perf_counter() >= deadline:
+            raise RouteError(link_id, "routing time limit reached")
+        if found is None:
+            return False
+        placed[link_id] = found
+        wires.extend(_segment_box(a, b, clearance) for a, b in zip(found.points, found.points[1:]))
+        wires.extend(box.expand(2) for box in (found.label, found.start_note, found.end_note) if box)
+        return True
+
     # Retry different orders without modifying the input or using randomness.
     initial = tuple(link.id for link in links)
     short = tuple(link.id for link in sorted(links, key=distance))
@@ -761,21 +773,16 @@ def route(boxes, links, *, bounds, obstacles=(), tracks_x=(), tracks_y=(),
             continue
         attempted.add(order)
         wires, placed = [], {}
+        if straight_first:
+            for link_id in order:
+                if aligned[link_id]:
+                    place(link_id, wires, placed, straight_only=True)
         for link_id in order:
-            if perf_counter() >= deadline:
-                raise RouteError(link_id, "routing time limit reached")
-            found = _find(by_id[link_id], options, aligned, boxes, list(obstacles), wires, bounds,
-                          (tracks_x, tracks_y), borders, clearance, label_clearance, radius, head, port, deadline, panels)
-            if perf_counter() >= deadline:
-                raise RouteError(link_id, "routing time limit reached")
-            if found is None:
+            if link_id not in placed and not place(link_id, wires, placed):
                 failure = link_id
                 # Give a blocked relationship first choice of tracks next.
                 orders.append((link_id,) + tuple(other for other in initial if other != link_id))
                 break
-            placed[link_id] = found
-            wires.extend(_segment_box(a, b, clearance) for a, b in zip(found.points, found.points[1:]))
-            wires.extend(box.expand(2) for box in (found.label, found.start_note, found.end_note) if box)
         else:
             return {link_id: placed[link_id] for link_id in initial}
         if len(attempted) >= 6:

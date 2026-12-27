@@ -25,7 +25,7 @@ These rules come from the maintainer's retrospective of 2026-11-19, where HNSW w
 - **Draw layers as layers.** Put one plane per level, from the top level down, and keep every node in the same place on every level, joined by dotted lines. A label such as "layer 2" on a box does not show the structure.
 - **Keep one example through the series.** Use the same nodes, positions and question in every picture. A new example in each picture makes the reader start again.
 - **Draw one frame per step.** Draw the frame's layer large and the other layers small and faded, so the reader keeps the whole picture in view.
-- **Put a step column beside the picture.** It holds one line for every step, the current step's reason in a sentence or two, and the list the algorithm keeps, nearest first.
+- **Put a step column beside the picture.** It holds a short title for every step, the current step's reason in a sentence or two, and the list the algorithm keeps, nearest first.
 - **Show what distances are measured from.** The question is a point in the same place on every layer. Draw a distance as a line from the question, with its value.
 - **Say which numbers are made up.** The script measures distances in the figure's own coordinates and says so under the picture. Use the source's numbers, and name the source, wherever it has them.
 - **Show the comparison that makes the point,** such as a search that keeps one candidate beside one that keeps three.
@@ -44,9 +44,13 @@ python3 '<skill>/scripts/concept-figure.py' --check -- '<spec.json>'
 python3 '<skill>/scripts/concept-figure.py' -o '<out.svg>' -- '<spec.json>'
 python3 '<skill>/scripts/concept-figure.py' --structure -o '<out.svg>' -- '<spec.json>'
 python3 '<skill>/scripts/concept-figure.py' --sheet 5,6 -o '<out.svg>' -- '<spec.json>'
+python3 '<skill>/scripts/concept-figure.py' --theme stage --font '<local.woff2>' --frame 1 -o '<out.svg>' -- '<spec.json>'
 ```
 
 - With frames, `-o figure.svg` writes `figure-1.svg`, `figure-2.svg` and so on, one per frame. `--frame N` writes one frame, `--structure` the picture with no frame, and `--sheet` several frames side by side, two to a row.
+- Use `--theme board` (the default) for a light workboard and `--theme stage` for a navy presentation. The sheet uses the same theme and shares one title across its tiles.
+- Pass `--font` to embed a local WOFF2, for example `~/.corthex/fonts/PretendardVariable.woff2` if available. With no file supplied, the SVG uses the Pretendard font stack.
+- Use `-` as the spec path for UTF-8 input on standard input. Exit codes are 0 for success or warnings, 1 for spec, frame selection or layout errors, and 2 for unreadable input, command-line syntax errors or write errors.
 - [assets/hnsw-search.json](../assets/hnsw-search.json) is a worked example: an HNSW search over three layers, with a comparison of `ef=3` and `ef=1`. Its frames were copied from a run of the HNSW search algorithm on the same points.
 
 ### The spec
@@ -54,8 +58,9 @@ python3 '<skill>/scripts/concept-figure.py' --sheet 5,6 -o '<out.svg>' -- '<spec
 | Field | What it holds |
 | --- | --- |
 | `title`, `caption` | The SVG's title and description, for readers who cannot see the picture. Show the caption under the picture as well |
+| `summary`, `source` | Optional takeaway in the header and source in the footer |
 | `lang` | `en` or `ko`: the language of the words the script writes itself, such as the legend |
-| `labels` | Your words for legend items, such as `{"link": "Link kept for search (no meaning)"}` |
+| `labels` | Your words for legend items, such as `{"link": "Search link"}` |
 | `view` | `stack` for layers (the default when there are two or more), `flat` for one plane |
 | `layers` | `[{"id": "L2", "label": "Layer 2"}, ...]`, from the top layer down |
 | `nodes` | `[{"id": "E", "x": 10, "y": 25, "layer": "L2", "label": "E"}]`. `x` runs left to right and `y` back to front, both from 0 to 100. `layer` is the highest layer the node reaches; it is on every layer below as well. Without `layer` a node is on the lowest layer only |
@@ -70,7 +75,7 @@ A frame holds:
 
 | Field | What it holds |
 | --- | --- |
-| `title` | One line for the step column |
+| `title` | A short title for the step column. A closed title wraps to two lines at the same font size when needed. |
 | `note` | The step's reason, shown only while the step is current |
 | `example`, `alternative` | Set `example: true` when the frame shows one of several viable ways. The generator adds `(예시)` or `(example)` to the frame title and puts the one-line `alternative` in its current step note. |
 | `layer` | The layer the step happens on, drawn large |
@@ -86,20 +91,20 @@ A frame holds:
 
 | Item | Drawn as |
 | --- | --- |
-| Question | Red star, in the same place on every layer |
-| Node being checked (`current`) | Solid blue circle |
-| Kept in the list (`candidates`) | Light blue circle with a thick blue border |
-| Checked (`visited`) | Grey circle |
+| Question | Star, in the same place on every layer |
+| Node being checked (`current`) | Rounded square in the theme's highlight |
+| Kept in the list (`candidates`) | Blue hexagon |
+| Checked (`visited`) | Grey double ring |
 | Dropped | Dotted circle with a cross |
-| Result | Solid green circle |
-| Move (`path`) | Thick blue arrow along a link |
-| Down one layer (`descend`) | Dashed blue arrow to the same node below |
+| Result | Green diamond |
+| Move (`path`) | Highlighted arrow along a link |
+| Down one layer (`descend`) | Dashed highlighted arrow to the same node below |
 | Link kept for search | Thin grey line |
 | Relation | Purple line, with its label |
 | Same node on another layer | Dotted grey line |
 | Distance from the question | Dashed red line with the value |
 
-The legend shows only what the picture uses. The picture is a white card with fixed colours, so it reads the same on a dark page.
+The focused plane sits above the panel background. The surrounding planes are shallower and their marks are quieter. The question label sits to the left of or above the star within the plane. The structure view labels the repeated question once. Distance labels start beside the middle of their own segment, with shorter segments placed first and alternate positions used where a mark or line is in the way. In the step column, the current card expands for the reason and the ranked list with distances. Past and future cards share one title size. The legend contains the marks and lines used in that frame.
 
 ### What it checks
 
@@ -126,15 +131,15 @@ It does not check that the algorithm is right, that a label stays clear of every
 - **Notion:** attach a PNG rendered at twice the size (scale 2), and keep the spec and the SVG next to the document in the repository or the project's files. Notion does not draw the SVG source.
 - **GitHub and Markdown:** commit the SVG next to the document and show it as an image, with the caption as its alternative text.
 - **A page you publish, such as an artifact:** put the SVG in the page.
-- **Rendering a PNG:** use a browser or a tool the user installed. Open the SVG in a browser and take a screenshot at twice the size, or run `rsvg-convert -z 2 -o figure.png figure.svg`. The SVG asks for IBM Plex Sans KR, Noto Sans KR, Apple SD Gothic Neo or Malgun Gothic, so Korean text needs one of them installed where it is rendered.
+- **Rendering a PNG:** open the SVG in a local browser and take a screenshot at twice the size. Embed Pretendard with `--font` when the figure must carry its font with it.
 
 ## 5. Check
 
 1. Run the script with `--check`. Fix every error, and fix each warning or say why it stays.
-2. Render every frame and look at it at the size it will be shown: no connector curves, diagonal routes or crossings in a schematic, no line over text, no crowded corner or node hidden under the star. Run the rendered SVG check for schematic connectors; for plots with real geometric lines explicitly check the measured geometry and labels without claiming an orthogonal-route pass. Move schematic nodes in the spec to fix it, and keep the new positions in every frame.
+2. Run `diagram-check.py --require-check` on the rendered SVG, then look at every frame at its intended size. The generator marks straight segments that encode plot coordinates with `data-diagram-geometry="true"`. The checker recognizes those segments as plotted geometry. Inspect their intersections, nearby labels and point marks in the PNG. Schematic connectors still follow the orthogonal route checks.
 3. Compare each frame's states with the run of the algorithm.
 4. Say what you looked at and what you did not.
 
 ## 6. Other concept figures
 
-For a structure the script does not draw, such as an array, table rows with pointers or a tree of pages, follow the exception in [the drawing step](../SKILL.md#2-draw-by-the-grammar). First tell the user which layout the generator cannot draw and why the figure needs it. If drawing by hand, keep fixed positions, one example through the series, a white card with fixed colours, text of at least 12 px, a legend for every colour and a step column for a walk. Then render and inspect it as in section 5.
+For a structure the script does not draw, such as an array, table rows with pointers or a tree of pages, follow the exception in [the drawing step](../SKILL.md#2-draw-by-the-grammar). First tell the user which layout the generator cannot draw and why the figure needs it. If drawing by hand, keep fixed positions, one example through the series, the board or stage palette, text of at least 11 px, a legend and a step column for a walk. Then render and inspect it as in section 5.

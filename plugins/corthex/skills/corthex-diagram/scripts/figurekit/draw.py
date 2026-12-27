@@ -6,8 +6,8 @@ from xml.sax.saxutils import escape, quoteattr
 from .icons import ICONS
 from .route import LineLabel, Rect, corners
 from .spec import LayoutError, WidthError
-from .theme import FONT_FAMILY, LINE_LABELS, ROLES
-from .widths import FALLBACK_SCALE, text_advance, text_width
+from .theme import FONT_FAMILY, LINE_LABELS, ROLES, WIDTHS
+from .widths import FALLBACK_SCALE, text_advance, text_width, wrap
 
 
 _CARD_TITLE_ICONS = {"architecture": "server", "deployment": "box", "erd": "db",
@@ -58,12 +58,13 @@ def number_width(number):
     return max(24, math.ceil(text_width(str(number), 13, 600) + 10))
 
 
-def label_space(theme, value):
+def label_space(theme, value, *, side_gap=None):
     """Measure the clearance needed by a wire label in this theme."""
     size = theme["line_label_size"]
     if theme["label_on_line"]:
-        return LineLabel(pill_width(theme, value, size, 600, 10, reserve=True), 24, visible=theme["line_space"])
-    return LineLabel(text_width(value, size, 600), size*1.1, theme["wire_label_rise"], 3)
+        return LineLabel(pill_width(theme, value, size, 600, 10, reserve=True), 24,
+                         visible=theme["line_space"], side_gap=side_gap)
+    return LineLabel(text_width(value, size, 600), size*1.1, theme["wire_label_rise"], 3, side_gap=side_gap)
 
 
 ROW_PAD = 14
@@ -127,8 +128,7 @@ def header_width(data, theme):
     else:
         tag = pill_width(theme, data["tag"], theme["tag_size"], 600, 17,
                          reserve=True) if data.get("tag") else 0
-        icon = 36 if data.get("stage_title_icon") and data.get("icon") else 0
-        content = max(title+icon, summary, tag)
+        content = max(title, summary, tag)
     return math.ceil(content + 2*theme["margin"])
 
 
@@ -194,13 +194,16 @@ def _rounded_path(points, radius):
 class Canvas:
     """Layers and drawing methods. Coordinates are logical SVG pixels."""
 
-    def __init__(self, data, theme, width, height, font=""):
+    def __init__(self, data, theme, width, height, font="", *, wire_prefix=""):
         self.data, self.theme, self.font = data, theme, font
         self.width, self.height = int(width), math.ceil(height)
         self.layers = {layer: [] for layer in ("background", "panels", "under", "cards", "wires", "labels")}
         self.text_bounds = []
         self.has_connectors = False
+        self.title, self.caption = data["title"], data["caption"]
+        self._wire_prefix = "wire-" + wire_prefix
         self._header()
+        self._header_count = len(self.layers["labels"])
 
     def add(self, svg, layer="cards"):
         """Add trusted, generator-owned SVG geometry to an explicit layer."""
@@ -383,7 +386,7 @@ class Canvas:
         if t["label_on_line"]:
             fill, ink, border = t["wire_pill"][kind]
             if on_line:
-                self.add("<g" + _attrs(data_diagram_label_for="wire-"+id) + ">", layer)
+                self.add("<g" + _attrs(data_diagram_label_for=self._wire_prefix+id) + ">", layer)
             self.rect(bounds, fill, border, radius=bounds.height/2, layer=layer, obstacle=True)
             self.text(x, y, value, size=size, weight=600, fill=ink, anchor="middle",
                       limit=bounds.width-16, layer=layer, where="wire label")
@@ -402,7 +405,7 @@ class Canvas:
         self.add("<circle" + _attrs(cx=_n(x), cy=_n(y), r=t["port_radius"],
                                     fill=t["white"] if ring else color, stroke=ring,
                                     stroke_width=1.6 if ring else None,
-                                    data_diagram_port_for="wire-"+for_id if for_id else None,
+                                    data_diagram_port_for=self._wire_prefix+for_id if for_id else None,
                                     data_diagram_decoration=None if for_id else "true") + "/>", layer)
 
     def wire(self, id, points, kind="pass", *, start=True, arrow=True, dash=None, layer="wires"):
@@ -413,7 +416,7 @@ class Canvas:
         edge = id is not None
         self.has_connectors |= edge
         stroke, sw, default_dash = t["wire"][kind]
-        self.add("<path" + _attrs(id="wire-"+id if edge else None, d=path, fill="none", stroke=stroke, stroke_width=sw,
+        self.add("<path" + _attrs(id=self._wire_prefix+id if edge else None, d=path, fill="none", stroke=stroke, stroke_width=sw,
                                   stroke_dasharray=(default_dash if dash is None else dash) or None,
                                   data_diagram_edge="true" if edge else None,
                                   data_diagram_decoration=None if edge else "true") + "/>", layer)
@@ -435,7 +438,7 @@ class Canvas:
                 shape += " Z"
             self.add("<path" + _attrs(d=shape, fill=stroke if t["arrow_filled"] else "none", stroke=stroke,
                                       stroke_width=1 if t["arrow_filled"] else sw, stroke_linejoin="round",
-                                      stroke_linecap="round", data_diagram_arrow_for="wire-"+id if edge else None,
+                                      stroke_linecap="round", data_diagram_arrow_for=self._wire_prefix+id if edge else None,
                                       data_diagram_box=_coords(box) if edge else None,
                                       data_diagram_decoration=None if edge else "true") + "/>", layer)
 
@@ -494,13 +497,7 @@ class Canvas:
             if tag:
                 self.pill(w/2, 58, tag, "tag", size=t["tag_size"], weight=600, height=36,
                           anchor="middle", pad=17, radius=18, layer="labels")
-            center = w/2
-            if d.get("stage_title_icon") and icon:
-                center += 18
-                advance = text_advance(d["title"], t["title_size"], t["title_weight"])
-                advance -= .6*max(0, len(d["title"])-1)
-                self.icon(icon, center-advance/2-36, cy-12, 24, stroke=t["white"], layer="labels")
-            self.text(center, cy, d["title"], size=t["title_size"], weight=t["title_weight"],
+            self.text(w/2, cy, d["title"], size=t["title_size"], weight=t["title_weight"],
                       fill=t["white"], anchor="middle", tracking=-.6, layer="labels")
             self.text(w/2, 168 if tag else 153, d["summary"], size=t["summary_size"], anchor="middle",
                       fill=t["source"], layer="labels")
@@ -546,12 +543,166 @@ class Canvas:
             result.append(_gradient("navy", t["navy_stops"], .1, 0, .75, 1))
         return "<defs>" + "".join(result) + "</defs>"
 
+    def _body(self, header=True):
+        return ("".join(el for name, layer in self.layers.items() if name != "labels" for el in layer) +
+                "".join(self.layers["labels"][0 if header else self._header_count:]))
+
     def svg(self):
         return ('<svg xmlns="http://www.w3.org/2000/svg"' +
                 _attrs(width=self.width, height=self.height, viewBox="0 0 {} {}".format(self.width, self.height),
                        role="img", aria_labelledby="title desc",
                        data_diagram_static=None if self.has_connectors else "true") + '><title id="title">' +
-                escape(display_text(self.data["title"])) + '</title><desc id="desc">' +
-                escape(display_text(self.data["caption"])) +
-                '</desc>' + self._defs() + self._background() +
-                "".join(el for layer in self.layers.values() for el in layer) + "</svg>\n")
+                escape(display_text(self.title)) + '</title><desc id="desc">' + escape(display_text(self.caption)) +
+                '</desc>' + self._defs() + self._background() + self._body() + "</svg>\n")
+
+
+def narrative_canvas_size(data, theme, minimum, *, custom_width=0):
+    """Fit the common header with the older forms' optional plot sizes."""
+    limit = max(WIDTHS[-1], math.ceil(custom_width))
+    _fit_width(minimum, limit, "plot and step column")
+    t = dict(theme)
+    if not data["title"] and not data["summary"]:
+        t["content_top"] = t["margin"] + 12
+    if t["name"] == "stage":
+        # A longer existing title can fit on stage without changing its text.
+        while header_width(data, t) > limit and t["title_size"] > 30:
+            t["title_size"] -= 1
+    t["source"] = t["on_background"]
+    need = max(minimum, header_width(data, t))
+    _fit_width(need, limit, "title and summary")
+    return next((w for w in WIDTHS if w >= need), limit), t
+
+
+def narrative_legend_width(data, theme, width):
+    source = _source(data)
+    reserved = text_width(source, theme["source_size"])+theme["legend_spacing"] if source else 0
+    return width-2*theme["margin"]-reserved
+
+
+class StepColumn:
+    """Measure the shared rail with one open step and compact closed steps."""
+
+    padding = 14
+    gap = 8
+    closed_height = 36
+    closed_size = 13
+    closed_leading = 16
+    number_size = 24
+    title_inset = 34
+
+    @classmethod
+    def min_width(cls, theme, titles, kinds=()):
+        from .blocks import _Text
+
+        width = 0
+        for j, title in enumerate(titles):
+            kind = kinds[j] if kinds else ""
+            badge = pill_width(theme, kind, reserve=True)+10 if kind else 0
+            word = max(text_width(s, theme["name_size"], 600) for s in (title.split() or ["—"]))
+            closed = _Text(title.strip() or "—", cls.closed_size, 500, 2, "step title")
+            width = max(width, closed.minimum, word+badge)
+        return math.ceil(2*cls.padding+cls.title_inset+width)
+
+    def __init__(self, theme, width, titles, active, *, notes=(), kind="", heading="", rows=()):
+        from .blocks import measure_blocks
+
+        self.theme, self.width, self.active = theme, width, active
+        self.kind, self.heading = kind, heading
+        self.usable = width - 2*self.padding
+        title_size, body = theme["name_size"], theme["body_size"]
+        badge = pill_width(theme, kind, reserve=True)+10 if kind else 0
+        self.title_room = self.usable-self.title_inset-badge
+        self.title = wrap(titles[active], title_size, self.title_room, 600) or ["—"]
+        self.closed_titles = [wrap(title, self.closed_size, self.usable-self.title_inset, 500) or ["—"]
+                              for title in titles]
+        self.heights = [self.closed_height+(len(lines)-1)*self.closed_leading for lines in self.closed_titles]
+        self.notes = [line for note in notes for line in wrap(note, body, self.usable)]
+        self.details = measure_blocks([{
+            "type": "rows", "items": [{"label": label, "values": [{"label": value, "tone": tone}]}
+                                      for label, value, tone in rows],
+        }], theme, self.usable, where="step details") if rows else None
+        last_title = 22+20*(len(self.title)-1)
+        self.note_y = last_title+25
+        after_text = (self.note_y+18*(len(self.notes)-1)+.55*body if self.notes
+                      else last_title+max(12, .55*title_size))
+        self.rule_y = math.ceil(after_text)+12
+        self.detail_y = self.rule_y+25
+        self.open_height = math.ceil(self.detail_y+self.details.height+8 if self.details else
+                                     self.rule_y+25 if self.heading else after_text+12)
+        self.heights[active] = self.open_height
+        self.height = 28 + sum(self.heights) + len(titles)*self.gap
+
+    def draw(self, canvas, x, y, label):
+        t, pad = self.theme, self.padding
+        canvas.add('<g data-step-column="true">')
+        canvas.text(x+2, y+9, label, size=t["detail_size"], weight=600, fill=t["on_background"],
+                    limit=self.width-2, where="steps label")
+        y += 26
+        for j, (lines, h) in enumerate(zip(self.closed_titles, self.heights)):
+            current = j == self.active
+            card = Rect(x, y, x+self.width, y+h)
+            canvas.add("<g" + _attrs(aria_current="step" if current else None,
+                                     data_step_number=j+1) + ">")
+            canvas.card(card, soft=not current)
+            cy = y+(22 if current else h/2)
+            canvas.number(x+pad, cy-self.number_size/2, j+1)
+            if current:
+                self._open(canvas, card)
+            else:
+                room = self.usable-self.title_inset
+                for i, line in enumerate(lines):
+                    line_y = cy+(i-(len(lines)-1)/2)*self.closed_leading
+                    canvas.text(x+pad+self.title_inset, line_y, line, size=self.closed_size, weight=500,
+                                fill=t["sub"], limit=room, where="step {} title".format(j+1))
+            canvas.add("</g>")
+            y += h + self.gap
+        canvas.add("</g>")
+
+    def _open(self, canvas, card):
+        from .blocks import draw_blocks
+
+        t, x = self.theme, card.left+self.padding
+        for i, line in enumerate(self.title):
+            canvas.text(x+self.title_inset, card.top+22+20*i, line, size=t["name_size"], weight=600,
+                        limit=self.title_room, where="current step title")
+        if self.kind:
+            canvas.pill(card.right-self.padding, card.top+22, self.kind, "info", anchor="end")
+        for i, line in enumerate(self.notes):
+            canvas.text(x, card.top+self.note_y+18*i, line, fill=t["sub"],
+                        limit=self.usable, where="current step note")
+        if self.heading:
+            y = card.top+self.rule_y
+            canvas.hairline(x, y, card.right-self.padding)
+            canvas.text(x, y+13, self.heading, size=t["detail_size"], weight=600,
+                        limit=self.usable, where="step details heading")
+        if self.details:
+            y = card.top+self.detail_y
+            draw_blocks(canvas, Rect(x, y, x+self.usable, y+self.details.height), self.details)
+
+
+def narrative_sheet(canvases, cols):
+    """Compose equal-width views at full size, with one title and one font rule."""
+    first = canvases[0]
+    t, margin, gap = first.theme, first.theme["margin"], 16
+    cut_x, cut_y = margin-12, t["content_top"]-12
+    cell_width = first.width - 2*cut_x
+    rows = [canvases[i:i+cols] for i in range(0, len(canvases), cols)]
+    bottom = t["board_inset"] if t["name"] == "board" else 0
+    heights = [max(c.height-cut_y-bottom for c in row) for row in rows]
+    width = 2*margin + cols*cell_width + (cols-1)*gap
+    height = t["content_top"] + sum(heights) + (len(rows)-1)*gap + margin
+    sheet = Canvas(first.data, t, max(first.width, width), height, first.font)
+    sheet.has_connectors = any(canvas.has_connectors for canvas in canvases)
+    y = t["content_top"]
+    for row, h in zip(rows, heights):
+        x = (sheet.width-width)/2 + margin
+        for canvas in row:
+            panel = Rect(x, y, x+cell_width, y+h)
+            sheet.panel(panel)
+            sheet.add("<svg" + _attrs(x=_n(x), y=y, width=cell_width, height=h,
+                                      viewBox="{} {} {} {}".format(cut_x, cut_y, cell_width, h)) +
+                      "><title>" + escape(display_text(canvas.title)) + "</title><desc>" + escape(display_text(canvas.caption)) +
+                      "</desc>" + canvas._body(header=False) + "</svg>", "cards")
+            x += cell_width + gap
+        y += h + gap
+    return sheet.svg()

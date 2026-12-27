@@ -56,7 +56,7 @@ def accent_cards(cards, findings, where):
 
 
 def flow_header(data, icon):
-    return {**data, "icon": data.get("icon", icon), "stage_title_icon": True,
+    return {**data, "icon": data.get("icon", icon),
             "summary": data["summary"].rstrip().rstrip(".")}
 
 

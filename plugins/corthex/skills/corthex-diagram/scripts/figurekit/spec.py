@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import re
 import stat
+import sys
 import tempfile
 
 
@@ -194,10 +195,15 @@ class SpecReadError(ValueError):
     """The requested JSON spec cannot be read or parsed."""
 
 
-def read_json(path):
+def read_json(path, *, stdin=False, reject_duplicates=True):
     try:
+        hook = unique_object if reject_duplicates else None
+        if stdin and path == "-":
+            stream = getattr(sys.stdin, "buffer", None)
+            text = stream.read().decode("utf-8-sig") if stream else sys.stdin.read().lstrip("\ufeff")
+            return json.loads(text, object_pairs_hook=hook)
         with open(path, encoding="utf-8-sig") as handle:
-            return json.load(handle, object_pairs_hook=unique_object)
+            return json.load(handle, object_pairs_hook=hook)
     except DuplicateFieldError:
         raise
     except (OSError, ValueError, RecursionError) as exc:
