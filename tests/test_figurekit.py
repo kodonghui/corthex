@@ -10,7 +10,7 @@ from test_diagram import diagram_check
 from test_form_figure import SKILL, SVG, example, figure, run
 
 from figurekit.draw import Canvas, label_space
-from figurekit.route import Cell, Link, Port, Rect, RouteError, layout_grid, route
+from figurekit.route import Cell, Link, Port, Rect, RouteError, align_fixed_ports, layout_grid, route
 from figurekit.theme import THEMES, WIDTHS
 from figurekit.widths import text_advance, text_width
 
@@ -209,6 +209,26 @@ def architecture_case():
 
 
 class RoutingTest(unittest.TestCase):
+    def test_free_port_matches_fixed_height_or_center_of_overlap(self):
+        boxes = {"left": Rect(50, 160, 210, 250), "right": Rect(350, 200, 510, 355)}
+        bounds = Rect(24, 130, 540, 390)
+        for offset, y in ((13, 213), (None, 225)):
+            link = Link("wire", Port("left", ("right",)), Port("right", ("left",), offset))
+            self.assertEqual(route(boxes, [link], bounds=bounds)["wire"].points, ((210, y), (350, y)))
+
+    def test_fixed_ports_align_or_get_two_full_turns(self):
+        boxes = {"left": Rect(50, 160, 210, 250), "right": Rect(350, 160, 510, 250)}
+        link = Link("wire", Port("left", ("right",), 44), Port("right", ("left",), 50))
+        aligned = align_fixed_ports(boxes, [link])
+        self.assertEqual((boxes["left"].top, aligned["left"].top), (160, 166))
+        bounds = Rect(24, 130, 540, 390)
+        self.assertEqual(route(aligned, [link], bounds=bounds)["wire"].points, ((210, 210), (350, 210)))
+        blocker = Rect(50, 252, 210, 295)
+        widened = align_fixed_ports(boxes, [link], obstacles=(blocker,))
+        self.assertEqual((widened["left"].top, widened["right"].top), (160, 174))
+        self.assertEqual(route(widened, [link], bounds=bounds, obstacles=(blocker,))["wire"].points,
+                         ((210, 204), (280, 204), (280, 224), (350, 224)))
+
     def test_layout_uses_measured_spans_and_smallest_canvas(self):
         cells = [Cell("a", 1, 0, 380, 120, (2, 1)), Cell("b", 1, 1, 140, 85),
                  Cell("c", 2, 1, 200, 100), Cell("d", 6, 2, 140, 100)]

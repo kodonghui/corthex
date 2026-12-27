@@ -208,7 +208,8 @@ def _layout(data, theme, keys, legend):
         try:
             grid = layout_grid(cells, links, top=t["content_top"], margin=margins, widths=WIDTHS,
                                min_width=min_width, column_gap=t["column_gap"]+extra,
-                               row_gap=t["row_gap"]+extra, track_gap=t["track_gap"])
+                               row_gap=t["row_gap"]+extra, track_gap=t["track_gap"],
+                               halos=dict.fromkeys(keys, t["key_radius"]))
         except LayoutError:
             if last_error is None:
                 raise
