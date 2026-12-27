@@ -15,7 +15,7 @@ A form borrows the arrangement of a familiar object. Position carries meaning: a
 - A node or link verified by a document rather than a command says "from a document" ("문서 기준"); an assumption says "assumed" ("추정"). Both get a gap mark. On a line, an unverified solid link is dotted and an unverified dashed link uses a dash-dot pattern; the legend names each combination actually used.
 - For the original three document forms use type sizes 20, 14, 12 and 11 px. For the 1600×900 context form, labels are 19–34 px with a 40 px title and 17 px role stickers. Keep the grammar's palettes; no logos or icons. Put the named role sticker on each actor and action step.
 - Every connector uses horizontal/vertical segments with square corners. Reroute or split if it crosses another connector, box or text; no background strokes or bridge gaps that hide a crossing.
-- Set `example: true` and a one-line `alternative` on a context system, capability, actor or exchange, a route station, a layer node, or a matrix item when it shows one of several viable ways. The generator marks its label with `(예시)` or `(example)` and names the other way in the caption below the drawing. A 1600×900 context figure has room for up to three example notes.
+- Set `example: true` and a one-line `alternative` on a context system, capability, actor or exchange, a route station, a layer node, or a matrix item when it shows one of several viable ways. The generator marks its label with `(예시)` or `(example)` and shows the alternative below the drawing. A context figure supports up to three example notes.
 
 ## 3. The original forms
 
@@ -36,16 +36,16 @@ Use the form for one system boundary, inspired by a C4 system context diagram's 
 
 1. Name the system and put one central box around it. Its boundary is the endpoint of all external arrows. For a strict context diagram, leave its interior empty apart from name, role and purpose; for a presentation it may show up to four capability bars with role stickers, not component-to-component connections.
 2. Senders go left (inputs); receivers go right (outputs). Align the card centers on the same row grid. A two-way actor appears once on the side of its primary exchange and gets two distinct, parallel horizontal arrows; the upper arrow is the primary exchange and the lower is the return. Do not duplicate a card to make the arrows easier to lay out.
-3. Every card has a name, one-line responsibility and named role chip. Every arrow has a short, centered label above its own line: a Korean noun phrase such as "대여 신청", "반납 기록". Leave room between the arrow, label and the other arrow in a pair. Dashed arrows mean asynchronous exchange only if the source distinguishes it, with a legend.
-4. Use `scripts/form-figure.py` with `form: context` and keep its JSON. The row and port layout is fixed for the complete map and every narration frame. By default a presentation shows each `flows` entry in order, emphasizing just that arrow, its actor, the system and the optionally named capability; the final frame emphasizes everything. See [stepped.md](stepped.md).
+3. Every card has a name, a short responsibility and a role badge. Give each arrow one short label, such as "대여 신청" or "반납 기록". The board centers the label above the connector. The stage places it on the connector. Keep neighboring arrows and their labels clear of each other. Use a dashed arrow for a documented asynchronous exchange and show that dash pattern in the legend.
+4. Use `scripts/form-figure.py` with `form: context` and keep its JSON. The row and port layout is fixed for the complete map and every narration frame. A focus frame emphasizes its arrow, actor and any named capability. The final frame shows the complete map. See [stepped.md](stepped.md).
 
 | Field | Meaning |
 | --- | --- |
 | `title`, `caption` | Visible heading and accessible description |
 | `lang` | `en` (default) or `ko`, for built-in role labels and column headings |
 | `summary` | Optional short content sentence under the complete map; not an instruction for operating the slide |
-| `system` | `label`, optional `sub` (purpose); optional `steps`: each `id`, `label`, `role`. The central actor gets the System chip. |
-| `actors` | Each `id`, `label`, `sub` (responsibility), `role` (`person`, `ai`, `automatic`, `system`), `side` (`in` / `out`), `row` (1–3). A side/row slot is unique. Optional evidence fields below. |
+| `system` | `label`, optional `sub` (purpose) and `icon`; optional `steps` with `id`, `label`, `role`, and optional `sub` and `icon`. The central actor gets the System chip. |
+| `actors` | Each `id`, `label`, `sub` (responsibility), `role` (`person`, `ai`, `automatic`, `system`), `side` (`in` / `out`), `row` (1–3). A side/row slot is unique. Optional `icon`, `outside` and evidence fields. The header places the outside badge beside the role. |
 | `flows` | Ordered `id`, `actor` (actor ID), `direction` (`in` means actor→system, `out` means system→actor), `label`; optional `async` (boolean), `step` (capability ID), `note` (one short content sentence for its narration frame), and evidence fields. At most one flow per actor/direction; the primary direction must match the actor side. |
 
 [context-umbrella.json](../assets/context-umbrella.json) is a worked umbrella-rental example. Use the same rows, card sizes, arrow endpoints and labels throughout; never re-run automatic layout between slides.

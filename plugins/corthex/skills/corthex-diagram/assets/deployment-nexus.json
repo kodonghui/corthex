@@ -74,7 +74,8 @@
           "id": "config",
           "label": "/config",
           "folder": "config-folder",
-          "read_only": true
+          "read_only": true,
+          "from_side": "bottom"
         }
       ]
     },
@@ -102,10 +103,6 @@
         "NEXUS_PUBLIC_HOST"
       ],
       "kind": "service",
-      "span": [
-        1,
-        2
-      ],
       "mounts": [
         {
           "id": "data",
@@ -129,6 +126,7 @@
       "col": 3,
       "row": 0,
       "scope": "host",
+      "align": "nexus.data",
       "blocks": [
         {
           "type": "chips",
@@ -151,6 +149,7 @@
       "col": 3,
       "row": 1,
       "scope": "host",
+      "below": "data-folder",
       "blocks": [
         {
           "type": "chips",
@@ -170,8 +169,8 @@
       "icon": "folder",
       "tone": "gray",
       "role": "system",
-      "col": 3,
-      "row": 2,
+      "col": 1,
+      "row": 1,
       "scope": "host",
       "blocks": [
         {

@@ -1,15 +1,24 @@
 """Measured card layouts with nested scopes and content ports."""
 from dataclasses import replace
+from math import ceil
 from time import perf_counter
 
 from .blocks import draw_card, measure_card, validate_blocks, validate_card
 from .draw import Canvas, footer_width, header_width, label_space, line_legend, pill_width
 from .icons import ICONS
 from .route import SIDES, Cell, Link, Port, Rect, RouteError, layout_grid, route
-from .spec import (OBJECTS, LayoutError, WidthError, array, check_key_budget, choice, error, failed,
+from .spec import (OBJECTS, LayoutError, WidthError, array, boolean, check_key_budget, choice, error, failed,
                    form_fields, identifier, integer, record, string, unique)
 from .theme import LINE_LABELS, WIDTHS
 from .widths import text_width
+
+
+def card_text_theme(theme):
+    """Keep small text readable over the board and stage backgrounds."""
+    if theme["name"] == "board":
+        ink = dict(theme["wire_ink"], write="#9b4018", key="#9b4018")
+        return dict(theme, source="#535c69", wire_ink=ink)
+    return dict(theme, source=theme["on_background"])
 
 
 def endpoint(value):
@@ -38,7 +47,7 @@ def ancestry(scope, panels):
 
 
 def validate_graph(data, findings, *, kinds=tuple(LINE_LABELS), form_required=None, card_required=None,
-                   card_optional=None):
+                   card_optional=None, content_ports=None):
     form_fields(data, findings, {"cards": OBJECTS, "links": array(lambda v: isinstance(v, dict)),
                                  **(form_required or {})},
                 {"panels": array(lambda v: isinstance(v, dict)), "legend": array(lambda v: isinstance(v, dict))})
@@ -50,6 +59,7 @@ def validate_graph(data, findings, *, kinds=tuple(LINE_LABELS), form_required=No
         validate_card(card, findings, "cards[{}]".format(i),
                       required={"col": integer, "row": integer, **(card_required or {})},
                       optional={"span": span, "scope": identifier, "path": choice("key"), "align": endpoint,
+                                "accent": boolean, "below": identifier,
                                 **(card_optional or {})})
     for i, item in enumerate(data["links"]):
         record(item, "links[{}]".format(i), findings,
@@ -84,6 +94,10 @@ def validate_graph(data, findings, *, kinds=tuple(LINE_LABELS), form_required=No
             cols, rows = card.get("span", (1, 1))
             slots = {(c+x, r+y) for x in range(cols) for y in range(rows)}
             available[card["id"]] = _port_ids(card)
+            if content_ports:
+                generated = content_ports(card)
+                unique([*available[card["id"]], *generated], findings, where+".ports")
+                available[card["id"]].update(generated)
             if slots & covered:
                 error(findings, "T3", where, "grid cells overlap; change card col/row or span")
             covered.update(slots)
@@ -91,11 +105,16 @@ def validate_graph(data, findings, *, kinds=tuple(LINE_LABELS), form_required=No
                 error(findings, "T3", where+".scope", "nest at most three panels")
     except LayoutError as exc:
         error(findings, "T2", "panels", str(exc))
+    by_id = {card["id"]: card for card in cards}
     for i, card in enumerate(cards):
         if card.get("align"):
             anchor, _, part = card["align"].partition(".")
             if anchor == card["id"] or part not in available.get(anchor, ()):
                 error(findings, "T2", "cards[{}].align".format(i), "name another card's content port")
+        if card.get("below"):
+            above = by_id.get(card["below"])
+            if (not above or above["col"] != card["col"] or above["row"] >= card["row"] or card.get("align")):
+                error(findings, "T2", "cards[{}].below".format(i), "name a card in an earlier row of the same column")
     key_edges = []
     for i, item in enumerate(links):
         where = "links[{}]".format(i)
@@ -119,7 +138,10 @@ def validate_graph(data, findings, *, kinds=tuple(LINE_LABELS), form_required=No
     for i, card in enumerate(cards):
         if card.get("path") == "key" and card["id"] not in keys:
             error(findings, "T4", "cards[{}].path".format(i), "join the card to the key path with a key link")
-    check_key_budget([dict(card, path="key") if card["id"] in keys else card for card in cards], findings, "cards")
+    styled = [dict(card, key=card.get("accent", card.get("key", False))) for card in cards]
+    if sum(card["key"] for card in styled)*3 > len(cards):
+        error(findings, "T4", "cards", "accent at most one third of the cards")
+    check_key_budget([dict(card, path="key") if card["id"] in keys else card for card in styled], findings, "cards")
 
 
 def _heading_width(panel, theme):
@@ -203,11 +225,9 @@ def render_graph(data, theme, font, *, column_gap=None, row_gap=None, paint_wire
                  align_parts=False, paint_footer=None, target_width=None,
                  minimum_card_width=196):
     """Render a validated card graph. All positions are derived from its logical grid."""
-    t, lang = theme, data.get("lang", "en")
+    t, lang = card_text_theme(theme), data.get("lang", "en")
     panels = {panel["id"]: panel for panel in data.get("panels", ())}
-    key_cards = {item[end].split(".")[0] for item in data["links"] if item.get("path") == "key"
-                 for end in ("from", "to")}
-    cards = [dict(card, key=True) if card["id"] in key_cards else card for card in data["cards"]]
+    cards = [dict(card, key=card.get("accent", card.get("key", False))) for card in data["cards"]]
     depth = max(len(ancestry(card.get("scope"), panels)) for card in cards)
     if legend is None:
         legend = line_legend({wire_kind(link) for link in data["links"]}, lang,
@@ -260,25 +280,40 @@ def render_graph(data, theme, font, *, column_gap=None, row_gap=None, paint_wire
                 heights = {card["row"]: layouts[card["id"]].height for card in cards if card["col"] == 0}
                 for i, card in enumerate(cards):
                     rows = card.get("span", (1, 1))[1]
-                    if rows > 1 and any(b["type"] == "parts" for b in card.get("blocks", ())):
-                        adjacent = [heights.get(r, 0) for r in range(card["row"], card["row"]+rows)]
-                        pitch = max(adjacent)+config["row_gap"] if all(adjacent) else 0
+                    parts = sum(len(b["items"]) for b in card.get("blocks", ()) if b["type"] == "parts")
+                    adjacent = [heights.get(r, 0) for r in range(card["row"], card["row"]+rows)]
+                    if rows > 1 and parts and all(adjacent):
                         id = card["id"]
-                        layouts[id] = measure_card(card, t, draft.boxes[id].width, lang=lang,
-                                                   min_width=minimum_card_width,
-                                                   part_pitch=pitch, where="cards[{}]".format(i))
+                        room = sum(adjacent)+(rows-1)*config["row_gap"]
+                        pitch = max(adjacent)+config["row_gap"]
+                        width, where = draft.boxes[id].width, "cards[{}]".format(i)
+                        layout = measure_card(card, t, width, lang=lang, min_width=minimum_card_width,
+                                              part_pitch=pitch, where=where)
+                        # Reserve room for the spanning card's own header and padding.
+                        if layout.height > room:
+                            pitch = max(12, pitch-ceil((layout.height-room)/parts))
+                            layout = measure_card(card, t, width, lang=lang, min_width=minimum_card_width,
+                                                  part_pitch=pitch, where=where)
+                        layouts[id] = layout
             links = [_link(item, t, layouts, label_measure) for item in data["links"]]
             grid = layout_grid(cells(layouts), links, halos=halos, **config)
+
+            def position(id, y):
+                rect = grid.boxes[id]
+                moved = Rect(rect.left, y, rect.right, y+rect.height)
+                if moved.top < top or any(moved.touches(box) for key, box in grid.boxes.items() if key != id):
+                    raise LayoutError("card placement overlaps another card or the header; change col/row")
+                grid.boxes[id] = moved
+
             for card in cards:
                 if card.get("align"):
                     anchor, _, part = card["align"].partition(".")
                     y = layouts[anchor].outer(grid.boxes[anchor]).top+layouts[anchor].ports[part]
                     id = card["id"]
-                    rect = grid.boxes[id]
-                    moved = Rect(rect.left, y-rect.height/2, rect.right, y+rect.height/2)
-                    if moved.top < top or any(moved.touches(box) for key, box in grid.boxes.items() if key != id):
-                        raise LayoutError("alignment overlaps another card or the header; change col/row")
-                    grid.boxes[id] = moved
+                    position(id, y-grid.boxes[id].height/2)
+            for card in sorted(cards, key=lambda item: item["row"]):
+                if card.get("below"):
+                    position(card["id"], grid.boxes[card["below"]].bottom+22)
             grid = replace(grid, bottom=max(r.bottom for r in grid.boxes.values()))
             areas = _panel_layout(panels, cards, grid.boxes, t)
             bottom = max((grid.bottom, *(r.bottom for r in areas.values())))
@@ -289,7 +324,8 @@ def render_graph(data, theme, font, *, column_gap=None, row_gap=None, paint_wire
             routed = route(outside, links, bounds=Rect(inset, t["content_top"]-14, grid.width-inset, bottom+20),
                            obstacles=headings, tracks_x=grid.tracks_x, tracks_y=grid.tracks_y,
                            radius=t["wire_radius"], head=t["arrow_length"], port=t["port_radius"],
-                           deadline=deadline, panels=tuple(areas.values()))
+                           deadline=deadline, panels=tuple(areas.values()),
+                           card_clearance=24, label_clearance=16)
             break
         except LayoutError as exc:
             if not isinstance(exc, RouteError) and last_error is None:
