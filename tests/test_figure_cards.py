@@ -50,6 +50,10 @@ class CardFormTest(unittest.TestCase):
             for high, low in zip(cards, cards[1:]):
                 gap = float(low.get("y"))-float(high.get("y"))-float(high.get("height"))
                 self.assertTrue(36 <= gap <= 46, gap)
+            wire = root.find(".//*[@id='wire-browser']")
+            segments, _ = diagram_check.path_geometry(wire.get("d"), (1, 1, 0, 0))
+            self.assertEqual(len(segments), 1)
+            self.assertEqual(segments[0][0][1], segments[0][1][1])
         data = example("architecture-nexus")
         data["links"][1]["to"] = "admission.missing"
         self.assert_rejected(data, "T2", "links[1].to")
@@ -86,7 +90,7 @@ class CardFormTest(unittest.TestCase):
         rendered = self.assert_renders("deployment-nexus", 6, ("서울 서버", "Docker", "compose.yaml",
                                                                   "NEXUS_PORT", "NEXUS_DATA_PATH", "건강 검사 통과"))
         data = example("deployment-nexus")
-        for svg in rendered.values():
+        for mode, svg in rendered.items():
             for id, axis in (("mount-1-0", 0), ("mount-2-0", 1)):
                 wire = svg.find(".//*[@id='wire-{}']".format(id))
                 segments, _ = diagram_check.path_geometry(wire.get("d"), (1, 1, 0, 0))
@@ -102,6 +106,22 @@ class CardFormTest(unittest.TestCase):
             heights = [labels[name].get("y") for name in nexus["environment"]]
             self.assertEqual([heights.count(y) for y in set(heights)], [2, 2, 2])
             self.assertTrue({"1", "2"}.isdisjoint(e.text for e in svg.iter(SVG+"text")))
+            visible = [e.text for e in svg.iter(SVG+"text")]
+            self.assertEqual(visible.count("서울 서버"), 1)
+            self.assertIn("Tunnel · 외부", visible)
+            cloud = svg.find(".//*[@data-diagram-id='cloud']")
+            card_right = float(cloud.get("x"))+float(cloud.get("width"))
+            panel_left = min(float(e.get("x")) for e in svg.findall(SVG+"rect")
+                             if e.get("stroke") == figure.THEMES[mode]["panel_border"])
+            if mode == "stage":
+                pill = svg.find(".//*[@data-diagram-label-for='wire-public']").find(SVG+"rect")
+                label_left = float(pill.get("x"))
+                label_right = label_left+float(pill.get("width"))
+            else:
+                label = next(e for e in svg.iter(SVG+"text") if e.text == "HTTPS")
+                label_left, _, label_right, _ = map(float, label.get("data-diagram-box").split())
+            self.assertGreaterEqual(min(label_left-card_right, panel_left-label_right), 8)
+            self.assertAlmostEqual((label_left+label_right)/2, (card_right+panel_left)/2, places=3)
         data["cards"][1]["depends_on"][0]["id"] = "missing"
         self.assert_rejected(data, "T2", ".depends_on[0].id")
         data = example("deployment-nexus")
