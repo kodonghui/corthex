@@ -96,10 +96,12 @@ def row_width(theme, label, *, keys=(), detail=None, values=(), hot=False):
 
 def boundary_text(value, gap, outside, language):
     ko = language == "ko"
+    external = "외부" if ko else "Outside"
+    needs_external = outside and display_text(value).strip() != external
     if gap:
         value += " (원문에 없음)" if ko else " (not in the source)"
-    if outside:
-        value += " · 외부" if ko else " · Outside"
+    if needs_external:
+        value = value+" · "+external if value else external
     return value
 
 
