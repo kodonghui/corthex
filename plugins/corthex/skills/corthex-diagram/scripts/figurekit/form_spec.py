@@ -165,7 +165,7 @@ def semantics(data, findings):
                 error(findings, "T2", loc, "node reference is missing")
                 continue
             if link["from"] == link["to"]:
-                error(findings, "T2", loc, "link must join two distinct nodes")
+                error(findings, "T2", loc, "link must join two distinct nodes; describe a self-link inside its card")
             a, b = ids[link["from"]], ids[link["to"]]
             crossing = a["layer"] != b["layer"]
             if crossing:

@@ -90,7 +90,7 @@ Use `"form": "swimlane"` for handoffs between owners. See [the merge procedure](
 | `steps[].blocks` | The shared card blocks. A `rows` or `parts` block with item IDs gives the card named ports. In a `rows` item, use `label_tone` such as `ok` or `bad` for a leading status pill with optional `detail`. A `values` block with `value_lines: 1` keeps each label and value together. |
 | `links[]` | Give each handoff an `id`, `from`, and `to`. Use a card ID or `card-id.row-id` for a specific branch row. Use `kind: "back"` for a return or rework handoff. |
 
-Card columns share their width across the lanes. Every lane starts with a 16 px gap to the next one and adds horizontal routing room as needed. When several branches leave one side of a card, the outer ports serve the more distant lanes. A lane head with more than 32 px of spare height shows its icon and name directly on the lane.
+Card columns share their width across the lanes. Every lane starts with a 16 px gap to the next one and can add routing room. Skips can use a channel beside the lanes. Parallel lines stay at least 16 px apart. When several branches leave one side of a card, the outer ports serve the more distant lanes. Lane heads use the same panel styling even when a lane has no steps. The checked examples include six lanes by seven stages with every cell filled.
 
 ## WBS
 
@@ -137,9 +137,9 @@ Use `"form": "wbs"` for work packages, status and predecessors. See [selected wo
 | `groups[].tasks[]` | Global `id`, `label`, `role`, `size` and `status`. The ID is the visible task number. Keep status wording from the source. |
 | `tasks[].depends` | Array of predecessor task IDs that can refer to other groups in the figure. List each ID once and keep the dependencies acyclic. |
 | `external_tasks` | Optional list of predecessor IDs outside the displayed groups. Use it for a scoped view that keeps the original IDs. |
-| `tasks[].done`, `tasks[].tone` | Optional completion flag and status pill tone. `done` and `done (#N)` count as complete by default. Set `done` explicitly for other completion wording. |
+| `tasks[].done`, `tasks[].tone` | Optional completion flag and status pill tone. `done`, `완료` and either word followed by a parenthetical count as complete by default. Set `done` explicitly for other completion wording. |
 
-The group header shows done tasks over total tasks. The progress bar uses the same fraction. The renderer shares width between the work name and predecessors to minimize wrapping across rows. The last panel in each column distributes extra height across its rows to align the bottom edges. With `lang: "ko"`, `done (#N)`, `in progress`, and `todo` render as `완료 (#N)`, `진행 중`, and `예정`.
+The group header shows done tasks over total tasks. The progress bar uses the same fraction. The renderer shares width between the work name and predecessors to minimize wrapping across rows. The last panel in each column distributes extra height across its rows to align the bottom edges. Status labels appear as written.
 
 ## Journey
 

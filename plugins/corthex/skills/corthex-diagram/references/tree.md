@@ -55,8 +55,10 @@ original layer stack fields.
 | Evidence | A node or connection may specify `verified` as `command`, `document` or `assumed`. Name the latter two levels in the label, using “from a document” or “assumed” in English, or “문서 기준” or “추정” in Korean. |
 
 Use up to five layers, five nodes per layer, seven numbered crossings and
-three highlighted nodes. The generator measures the content and keeps the
-orthogonal connectors clear of cards, labels and each other.
+three highlighted nodes. Nodes take their positions in each layer from their
+order in `nodes`. Facing neighbors connect directly when there is room.
+Connectors across several layers can use channels beside the cards. A vertical
+label sits beside its line. Describe a self-link inside its node.
 
 ## Sitemap
 

@@ -52,7 +52,7 @@ def number_width(number):
     return max(NUMBER_SIDE, math.ceil(text_width(str(number), NUMBER_TEXT, 600) + 2*NUMBER_PADDING))
 
 
-def label_space(theme, value, *, side_gap=None):
+def label_space(theme, value, *, side_gap=8):
     """Measure the clearance needed by a wire label in this theme."""
     size = theme["line_label_size"]
     if theme["label_on_line"]:
@@ -94,7 +94,7 @@ def boundary_text(value, gap, outside, language):
     printed = (external, "바깥") if ko else (external,)
     needs_external = outside and value.strip() not in printed
     if gap:
-        value += " (원문에 없음)" if ko else " (not in the source)"
+        value += (" " if value else "") + ("(원문에 없음)" if ko else "(not in the source)")
     if needs_external:
         value = value+" · "+external if value else external
     return value
@@ -341,11 +341,12 @@ class Canvas:
         if icon:
             self.badge(icon, x, y+11, tone, layer=layer)
             x += t["badge_size"] + 10
-        side = self.role(rect.right-t["card_padding"], y+19.5, role, layer=layer)+BADGE_NAME_GAP if role else 0
-        right = rect.right-t["card_padding"]
-        self.text(x, y+19.5, label, size=t["name_size"], weight=600, limit=right-x-side,
-                  where=where+".label", layer=layer)
         sub = boundary_text(sub, gap, outside, self.data.get("lang"))
+        title_y = y+(27 if not sub and (icon or number is not None) else 19.5)
+        side = self.role(rect.right-t["card_padding"], title_y, role, layer=layer)+BADGE_NAME_GAP if role else 0
+        right = rect.right-t["card_padding"]
+        self.text(x, title_y, label, size=t["name_size"], weight=600, limit=right-x-side,
+                  where=where+".label", layer=layer)
         self.text(x, y+37.5, sub, size=t["detail_size"], fill=t["sub"], limit=right-x,
                   where=where+".sub", layer=layer)
 
@@ -408,7 +409,8 @@ class Canvas:
             fill, ink, border = t["wire_pill"][kind]
             if on_line:
                 self.add("<g" + _attrs(data_diagram_label_for=self._wire_prefix+id) + ">", layer)
-            self.rect(bounds, fill, border, radius=bounds.height/2, layer=layer, obstacle=True)
+            self.rect(bounds, fill, border, radius=bounds.height/2, layer=layer, obstacle=True,
+                      id="label-"+self._wire_prefix+id)
             self.text(x, y, value, size=size, weight=600, fill=ink, anchor="middle",
                       limit=bounds.width-16, layer=layer, where="wire label")
             if on_line:

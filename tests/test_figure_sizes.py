@@ -2,8 +2,10 @@
 from copy import deepcopy
 import json
 import unittest
+from unittest.mock import patch
 
-from test_diagram_review import SKILL, diagram_check, figure, minimums
+from test_diagram_review import SKILL, asset, diagram_check, figure, minimums, published_views
+from figurekit import table
 from figurekit.theme import THEMES
 
 
@@ -112,15 +114,18 @@ def large_case(form):
         # Four ordered tiers with a different kind of content at each tier.
         labels = ("브라우저", "명령줄", "작업자", "관리 화면", "입장 확인", "세션 조회", "실행 큐", "상태 API",
                   "요청 처리", "문서 저장", "작업 실행", "기록 조회", "요청 기록", "문서 색인", "작업 결과", "상태 기록")
-        data["panels"] = []
+        data["panels"] = [{"id": "zone-{}".format(i), "label": label}
+                          for i, label in enumerate(("요청 화면", "도구", "권한", "라우팅", "처리", "실행", "데이터", "기록"))]
         data.pop("legend", None)
         data["cards"] = [{"id": "unit-{}".format(i), "label": label, "row": i//4, "col": i%4,
+                          "scope": "zone-{}".format(i//2),
                           "role": "system", "icon": ("window", "shield", "server", "db")[i//4]}
                          for i, label in enumerate(labels)]
         data["links"] = [{"id": "exchange-{}".format(i), "from": "unit-{}".format(i),
                           "to": "unit-{}".format(i+4), "kind": "pass"} for i in range(12)]
-        data["links"].append({"id": "access", "from": "unit-4", "to": "unit-5", "kind": "read",
-                              "label": "세션 확인", "from_side": "right", "to_side": "left"})
+        data["links"].extend({"id": "check-{}".format(i), "from": "unit-{}".format(i),
+                              "to": "unit-{}".format(i+1), "kind": "read", "label": "상태 확인"}
+                             for i in range(0, 16, 2))
         data.update(title="서비스 요청 처리", summary="네 화면에서 시작한 요청의 처리와 저장")
     elif form in ("class", "data-flow", "deployment", "erd"):
         field = "tables" if form == "erd" else "cards"
@@ -188,28 +193,36 @@ def large_case(form):
             id = "process-{}".format(i)
             main.insert(-1, id)
             data["stations"].append({"id": id, "label": label, "sub": "검색 결과", "kind": "proc"})
+        old_branch_nodes = {id for line in data["lines"][1:] for id in line["stations"]}
+        data["stations"] = [station for station in data["stations"] if station["id"] not in old_branch_nodes]
+        data["lines"] = data["lines"][:1]
+        for i, (first, last) in enumerate(((0, 3), (4, 7), (8, 11))):
+            ids = ["branch-{}-{}".format(i, j) for j in range(5)]
+            data["stations"].extend({"id": id, "label": label, "sub": "대체 경로", "kind": "proc"}
+                                    for id, label in zip(ids, ("후보", "확인", "집계", "정리", "반환")))
+            data["lines"].append({"id": "branch-{}".format(i), "kind": "branch", "stations": ids,
+                                  "from": main[first], "to": main[last]})
     elif form == "layers":
-        # Keep the documented maximum of five layers and seven crossings.
-        for layer in deepcopy(data["layers"][:2]):
-            original_id = layer["id"]
-            layer["id"] += "-more"
-            data["layers"].append(layer)
-            originals = [item for item in data["nodes"] if item["layer"] == original_id]
-            for item in originals:
-                data["nodes"].append(dict(item, id=item["id"]+"-more", layer=layer["id"], key=False))
-        data["nodes"].extend([
-            {"id": "archive", "label": "보관 파일", "sub": "archive.json", "kind": "store",
-             "layer": "data", "role": "검색 기록"},
-            {"id": "queue", "label": "요청 대기열", "sub": "queue.json", "kind": "store",
-             "layer": "data", "role": "저장 대기"},
-        ])
+        data["layers"] = [{"id": "tier-{}".format(row), "label": label, "sub": "요청 처리"}
+                          for row, label in enumerate(("화면", "서버", "서비스", "기록", "보관"))]
+        data["nodes"] = [
+            {"id": "cell-{}-{}".format(row, col), "label": label, "sub": "service.py", "kind": "proc",
+             "layer": layer["id"], "role": "요청 처리", "actor_role": "system"}
+            for row, layer in enumerate(data["layers"])
+            for col, label in enumerate(("접수", "검사", "처리", "정리", "확인"))
+        ]
+        shifts = ((0, 0), (0, 1), (1, 1), (1, 2), (2, 2), (2, 3), (3, 3))
+        data["links"] = [{"from": "cell-{}-{}".format(row+1, col), "to": "cell-{}-{}".format(row, col+1),
+                          "kind": "main", "note": "결과 반환", "n": index}
+                         for index, (row, col) in enumerate(shifts, 1)]
     elif form == "matrix":
-        for group in deepcopy(data["groups"]):
-            group["title"] += " · 보관"
-            for row in group["rows"]:
-                row["item"]["id"] += "-more"
-            data["groups"].append(group)
-            data["counts"].append({"label": group["title"], "n": len(group["rows"])})
+        for label, suffix in (("보관", "archive"), ("검토", "review")):
+            for group in deepcopy(EXAMPLES[form]["groups"]):
+                group["title"] += " · "+label
+                for row in group["rows"]:
+                    row["item"]["id"] += "-"+suffix
+                data["groups"].append(group)
+                data["counts"].append({"label": group["title"], "n": len(group["rows"])})
     elif form == "sitemap":
         names = {item["id"]: item["id"]+"-more" for item in data["screens"]}
         replicas = renamed(data["screens"], names, {"id", "parent"})
@@ -253,6 +266,32 @@ def long_names(form, data, language):
     return result
 
 
+def large_stepped(data):
+    coords = [(x, y) for y in (16, 50, 84) for x in ((14, 38, 62, 86) if y != 50 else (86, 62, 38, 14))]
+    keys = ["step-{}".format(i) for i in range(1, 13)]
+    data["size"] = {"stage_width": 1200, "stage_height": 500}
+    data["nodes"] = [{"id": key, "label": "단계 {}".format(i), "kind": "proc", "x": x, "y": y}
+                     for i, (key, (x, y)) in enumerate(zip(keys, coords), 1)]
+    data["links"] = [{"id": after, "from": before, "to": after} for before, after in zip(keys, keys[1:])]
+    data["steps"] = [{"title": "접수", "kind": "setup", "note": "첫 단계에서 요청을 접수합니다.", "show": keys[:1]}]
+    data["steps"].extend({"title": "단계 {}".format(i), "kind": "recap" if i == 12 else "solution",
+                          "note": "요청을 다음 단계로 전달합니다.", "add": [after],
+                          "changes": ["+ 요청 전달"], "flows": [{"via": [before, after]}]}
+                         for i, (before, after) in enumerate(zip(keys, keys[1:]), 2))
+    return data
+
+
+def large_concept(data):
+    coords = [(x, y) for y in (15, 39, 63, 87) for x in (12, 31, 50, 69, 88)]
+    keys = ["n{}".format(i) for i in range(1, 21)]
+    data["nodes"] = [{"id": key, "x": x, "y": y} for key, (x, y) in zip(keys, coords)]
+    data["links"] = {"L0": [list(pair) for pair in zip(keys, keys[1:])]}
+    data["frames"] = [{"title": "노드 {} 확인".format(i), "note": "탐색 범위를 넓힙니다.",
+                       "layer": "L0", "current": key, "visited": keys[:i-1]}
+                      for i, key in enumerate(keys[:8], 1)]
+    return data
+
+
 class FigureSizesTest(unittest.TestCase):
     def test_form_sizes_and_long_names(self):
         self.assertEqual(len(EXAMPLES), 22)
@@ -269,6 +308,23 @@ class FigureSizesTest(unittest.TestCase):
                         self.assertEqual(findings, [])
                         checked, _, _, complete = diagram_check.svg_check(canvas.svg())
                         self.assertEqual((checked, complete), ([], True))
+
+    def test_narrative_minimums_examples_and_largest_series(self):
+        cases = (("stepped", "request-path", large_stepped, 12),
+                 ("concept", "hnsw-search", large_concept, 9))
+        for form, name, expand, largest_view_count in cases:
+            for size, data in (("minimum", minimums()[form]), ("example", asset(name)),
+                               ("large", expand(minimums()[form]))):
+                for theme in THEMES:
+                    with self.subTest(form=form, size=size, theme=theme):
+                        findings, views = published_views(name, data, theme)
+                        self.assertEqual(findings, [])
+                        self.assertTrue(views)
+                        if size == "large":
+                            self.assertEqual(len(views), largest_view_count)
+                        for svg in views:
+                            checked, _, _, complete = diagram_check.svg_check(svg)
+                            self.assertEqual((checked, complete), ([], True))
 
     def test_swimlane_fills_all_six_lanes_and_seven_columns(self):
         data = large_case("swimlane")
@@ -288,3 +344,27 @@ class FigureSizesTest(unittest.TestCase):
                 self.assertEqual(findings, [])
                 findings, _, edges, complete = diagram_check.svg_check(canvas.svg())
                 self.assertEqual((findings, edges, complete), ([], 36, True))
+
+    def test_dense_swimlane_retries_share_the_same_routing_budget(self):
+        data = single("swimlane", minimums()["swimlane"])
+        data["lanes"] = [{"id": "lane-{}".format(row), "label": "검토자 {}".format(row+1), "role": "person"}
+                         for row in range(8)]
+        data["stages"] = [{"id": "stage-{}".format(col), "label": "단계 {}".format(col+1)} for col in range(7)]
+        data["steps"] = [{"id": "step-{}-{}".format(row, col), "label": "검토 {}-{}".format(row+1, col+1),
+                          "lane": lane["id"], "stage": stage["id"]}
+                         for row, lane in enumerate(data["lanes"]) for col, stage in enumerate(data["stages"])]
+        data["links"] = [{"id": "handoff-{}-{}".format(row, col), "from": "step-{}-{}".format(row, col),
+                          "to": "step-{}-{}".format(7-row if col == 0 else row, col+1)}
+                         for col in range(5) for row in range(8)]
+        with patch.object(table, "route", wraps=table.route) as traced:
+            findings, canvas = figure.evaluate(data, "board")
+        self.assertGreater(traced.call_count, 1)
+        budgets = [call.kwargs["budget"] for call in traced.call_args_list]
+        self.assertTrue(all(budget is budgets[0] for budget in budgets))
+        self.assertLessEqual(budgets[0].used, budgets[0].limit)
+        if canvas is None:
+            self.assertTrue(any("links[" in msg and "steps" in msg and "separate swimlane" in msg
+                                for _, _, msg in findings), findings)
+        else:
+            self.assertEqual(findings, [])
+            self.assertEqual(diagram_check.svg_check(canvas.svg())[0], [])

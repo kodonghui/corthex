@@ -1,4 +1,7 @@
 """Card forms. ERD cards give each table field an optional link port."""
+from collections import defaultdict
+from dataclasses import replace
+
 from .cards_class import class_diagram
 from .cards_context import context
 from .cards_data_flow import data_flow
@@ -6,9 +9,10 @@ from .cards_deployment import deployment
 from .cards_graph import CARD_LIMIT, render_graph, validate_graph
 from .draw import Canvas, boundary_text, footer_width, header_width, label_space, line_legend, pill_width, row_width
 from .icons import ICONS
-from .route import Cell, Link, Port, Rect, RouteBudget, RouteError, label_channel_width, layout_grid, route
+from .route import (LINE_SEPARATION, Cell, Link, Port, Rect, RouteBudget, RouteError, RoutingSpace,
+                    label_channel_height, label_channel_width, layout_grid, route)
 from .spec import (OBJECTS, LayoutError, WidthError, array, boolean, check_key_budget, choice,
-                   endpoint, error, failed, form_fields, identifier, integer, record, span, string, unique)
+                   endpoint, error, failed, form_fields, identifier, integer, record, span, string, unique, wire_kind)
 from .theme import BADGE_NAME_GAP, LINE_LABELS, ROLES, SMALL_PILL_SIZE, THEMES, WIDTHS
 from .widths import text_width
 
@@ -27,8 +31,6 @@ def _cardinality(value):
 
 def _schema(data, findings):
     form_fields(data, findings, {"tables": OBJECTS, "links": array(_mapping)}, {"legend": array(_mapping)})
-    if "icon" in data and not choice(*ICONS)(data["icon"]):
-        error(findings, "T1", "spec.icon", "use a listed line icon")
     if failed(findings):
         return
     for i, table in enumerate(data["tables"]):
@@ -178,8 +180,36 @@ def _links(data, theme, keys):
     return result
 
 
-def _kind(link):
-    return "key" if link.get("path") == "key" else link["kind"]
+def _separate_column_ports(cells, links, *, facing):
+    """Keep repeated endpoints inside their field row and ordered by the other table."""
+    positions = {cell.id: (cell.col, cell.row) for cell in cells}
+    groups = defaultdict(list)
+    for link in links:
+        for field, port, other in (("start", link.start, link.end), ("end", link.end, link.start)):
+            if port.offset is not None:
+                col, row = positions[other.card]
+                groups[port.card, port.offset, col < positions[port.card][0]].append((row, col, link.id, field, port))
+    changes = defaultdict(dict)
+    for group in groups.values():
+        if 1 < len(group) <= 3:
+            for i, (_, _, id, field, port) in enumerate(sorted(group)):
+                shift = (i-(len(group)-1)/2)*LINE_SEPARATION
+                changes[id][field] = replace(port, offset=port.offset+shift, note_side=1 if shift > 0 else -1)
+    arranged = [replace(link, **changes[link.id]) for link in links]
+    if not facing:
+        return arranged
+    left = min(c.col for c in cells)
+    for i, link in enumerate(arranged):
+        start, end = link.start, link.end
+        if start.offset is None or end.offset is None:
+            continue
+        a, b = positions[start.card][0], positions[end.card][0]
+        if a == b:
+            first = last = "left" if a == left else "right"
+        else:
+            first, last = ("right", "left") if a < b else ("left", "right")
+        arranged[i] = replace(link, start=replace(start, sides=(first,)), end=replace(end, sides=(last,)))
+    return arranged
 
 
 def _layout(data, theme, keys, legend):
@@ -187,6 +217,9 @@ def _layout(data, theme, keys, legend):
     budget = RouteBudget()
     cells = [_cell(table, i, t, data.get("lang")) for i, table in enumerate(data["tables"])]
     links = _links(data, t, keys)
+    by_id = {link.id: link for link in links}
+    names = {table["id"]: table["label"] for table in data["tables"]}
+    space = RoutingSpace(cells)
     header, footer = header_width(data, t), footer_width(data, t, legend)
     for where, need in (("spec.title, summary, tag and badge", header), ("legend and spec.source", footer)):
         if need > max(WIDTHS):
@@ -202,14 +235,24 @@ def _layout(data, theme, keys, legend):
     last_error = None
 
     def label_width(label):
-        return label_channel_width(label, radius=t["wire_radius"], head=t["arrow_length"], port=t["port_radius"])
+        mark = max(text_width(value, t["note_size"], 600) for value in ("1", "N"))
+        cardinality_clearance = t["note_offset"]+mark/2+2
+        return label_channel_width(label, radius=t["wire_radius"], head=t["arrow_length"],
+                                   port=t["port_radius"], clearance=cardinality_clearance)
 
-    for extra in (0, 18, 36):
+    def label_height(label):
+        return label_channel_height(label, head=t["arrow_length"], port=t["port_radius"])
+
+    for attempt in range(7):
         try:
-            grid = layout_grid(cells, links, top=t["content_top"], margin=margins, widths=WIDTHS,
-                               min_width=min_width, column_gap=t["column_gap"]+extra,
-                               row_gap=t["row_gap"]+extra, track_gap=t["track_gap"],
-                               halos=dict.fromkeys(keys, t["key_radius"]), label_width=label_width)
+            arranged = _separate_column_ports(cells, links, facing=bool(attempt % 2)) if attempt else links
+            grid = layout_grid(cells, arranged, top=t["content_top"]+space.extra[1][0],
+                               margin=space.margins(margins), widths=WIDTHS,
+                               min_width=min_width, column_gap=space.gaps(0, t["column_gap"]),
+                               row_gap=space.gaps(1, t["row_gap"]), track_gap=t["track_gap"],
+                               halos=dict.fromkeys(keys, t["key_radius"]), label_width=label_width,
+                               label_height=label_height)
+            grid = replace(grid, bottom=grid.bottom+space.extra[1][-1])
         except LayoutError:
             if last_error is None:
                 raise
@@ -218,13 +261,16 @@ def _layout(data, theme, keys, legend):
         inset = t["board_inset"] + 3 if t["name"] == "board" else t["board_inset"]
         bounds = Rect(inset, t["content_top"]-23, grid.width-inset, grid.bottom+22)
         try:
-            routed = route(boxes, links, bounds=bounds, tracks_x=grid.tracks_x, tracks_y=grid.tracks_y,
+            routed = route(boxes, arranged, bounds=bounds, tracks_x=grid.tracks_x, tracks_y=grid.tracks_y,
                            radius=t["wire_radius"], head=t["arrow_length"], port=t["port_radius"],
-                           note_offset=t["note_offset"], note_rise=t["note_rise"], budget=budget)
+                           note_offset=t["note_offset"], note_rise=t["note_rise"], budget=budget, names=names,
+                           priority=last_error.link_id if last_error else None)
         except RouteError as exc:
             last_error = exc
             if budget.used >= budget.limit:
                 break
+            if attempt:
+                space.widen(by_id[exc.link_id], links)
         else:
             return grid, routed
     raise last_error
@@ -238,7 +284,7 @@ def erd(data, findings, theme, font):
         return None
     t = theme
     keys = _key_cards(data["tables"], data["links"])
-    legend = line_legend({_kind(link) for link in data["links"]}, data.get("lang"),
+    legend = line_legend({wire_kind(link) for link in data["links"]}, data.get("lang"),
                          {item["kind"]: item["label"] for item in data.get("legend", ())})
     grid, routed = _layout(data, t, keys, legend)
     canvas = Canvas(data, t, grid.width, grid.bottom+t["footer_space"], font)
@@ -257,11 +303,11 @@ def erd(data, findings, theme, font):
             canvas.row(Rect(box.left, top, box.right, top+t["row_height"]), column["id"],
                        where=where+".columns[{}]".format(j), **_row_options(column))
     for link in data["links"]:
-        id, kind = link["id"], _kind(link)
+        id, kind = link["id"], wire_kind(link)
         drawn = routed[id]
         canvas.wire(id, drawn.points, kind)
         if drawn.label:
-            canvas.wire_label(id, drawn.label, link["label"], kind)
+            canvas.wire_label(id, drawn.label, link["label"], kind, on_line=drawn.on_line)
         for note, value in zip((drawn.start_note, drawn.end_note), link.get("cardinality", ("N", "1"))):
             canvas.text(*note.center, value, size=t["note_size"], weight=600,
                         fill=t["wire_ink"][kind], anchor="middle", layer="labels")

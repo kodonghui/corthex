@@ -261,19 +261,25 @@ class SpecTest(unittest.TestCase):
                                       {"via": ["b", "a"], "label": "Another long label "*40}]}
         messages, model = figure.evaluate(data)
         self.assertIsNone(model)
-        self.assertTrue(any(code == "S17" and level == "error" and "steps[1]" in msg
-                            and "shorten its label" in msg for code, level, msg in messages), messages)
+        self.assertTrue(any(code == "S17" and level == "error" and "steps[1].flows" in msg
+                            and "frame 2 cannot route link ab" in msg and "Shorten its label" in msg
+                            for code, level, msg in messages), messages)
 
     def test_short_stage_names_the_stage_height_instead_of_painting_a_fallback(self):
         data = small()
         data["size"] = {"stage_height": 100}
         data["metrics"] = [{"id": "time", "label": "Time"}]
         data["steps"][0]["metrics"] = {"time": "20 ms"}
-        findings, model = figure.evaluate(data)
-        self.assertTrue(any(code == "S4" and level == "warn" for code, level, _ in findings))
-        self.assertIsNone(model)
-        self.assertTrue(any(code == "S17" and level == "error" and "size.stage_height" in msg
-                            for code, level, msg in findings), findings)
+        for theme in figure.THEMES:
+            with self.subTest(theme=theme):
+                findings, model = figure.evaluate(data, theme)
+                self.assertTrue(any(code == "S4" and level == "warn" for code, level, _ in findings))
+                self.assertIsNone(model)
+                self.assertTrue(any(code == "S17" and level == "error" and "size.stage_height" in msg
+                                    for code, level, msg in findings), findings)
+                findings, model = figure.evaluate(dict(data, size={"stage_height": 400}), theme)
+                self.assertEqual(findings, [])
+                self.assertIsNotNone(model)
 
     def test_annotation_bounds_warn_for_wide_metric_tag_and_nonmember_zone(self):
         data = small()

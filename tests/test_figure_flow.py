@@ -124,8 +124,8 @@ class FlowTest(unittest.TestCase):
                 straight = re.fullmatch(r"M([\d.]+) ([\d.]+) L\1 ([\d.]+)", path)
                 self.assertIsNotNone(straight, path)
                 x, start, end = map(float, straight.groups())
-                pill = rect_bounds(svg.find(".//*[@data-diagram-label-for='wire-cancel-edit']/"+SVG+"rect"))
-                self.assertAlmostEqual(x, (pill[0]+pill[2])/2, places=3)
+                pill = rect_bounds(svg.find(".//*[@id='label-wire-cancel-edit']/"+SVG+"rect"))
+                self.assertAlmostEqual(pill[0]-x, 8, places=3)
                 self.assertGreaterEqual(min(pill[1]-start, end-pill[3]), 16)
                 condition = next(el for el in svg.iter(SVG+"text") if el.text == "직접 편집 · 반영 전")
                 guard = text_bounds(condition)
@@ -150,7 +150,7 @@ class FlowTest(unittest.TestCase):
                 for label in ("Start", "End", "queued", "active", "When ready"):
                     self.assertIn(label, texts)
                 for id in ("submit", "pause", "refresh"):
-                    self.assertIsNotNone(svg.find(".//*[@data-diagram-label-for='wire-{}']".format(id)))
+                    self.assertIsNotNone(svg.find(".//*[@id='label-wire-{}']".format(id)))
                 submit = svg.find(".//*[@data-diagram-port-for='wire-submit']").attrib
                 pause = svg.find(".//*[@data-diagram-arrow-for='wire-pause']").attrib
                 self.assertNotEqual(float(submit["cy"]), float(pause["data-diagram-box"].split()[1]))
@@ -219,7 +219,7 @@ class FlowTest(unittest.TestCase):
                     content = text_bounds(field)
                     self.assertTrue(diagram_check.contains_rect(rect_bounds(frame), content))
                     self.assertGreaterEqual(rect_bounds(frame)[3]-content[3], 8)
-                failure = rect_bounds(svg.find(".//*[@data-diagram-label-for='wire-changed']/"+SVG+"rect"))
+                failure = rect_bounds(svg.find(".//*[@id='label-wire-changed']/"+SVG+"rect"))
                 for card in cards.values():
                     self.assertFalse(diagram_check.touches_rect(failure, text_bounds(card), 15.999))
                 for id in ("see-changes", "show-confirm"):

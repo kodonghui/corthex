@@ -6,9 +6,10 @@ from math import ceil
 from .blocks import draw_blocks, measure_blocks
 from .draw import boundary_text, pill_width
 from .flow_layout import (Edge, accent_cards, align_level_links, channel_ports, draw_flow, draw_flow_label, flow_label_space,
-                          flow_header, flow_legend, graph_positions, grid_for, limit_width, make_link,
+                          flow_header, flow_legend, graph_positions, grid_for, layer_columns, layered_positions,
+                          limit_width, make_link,
                           object_record, primary_path, role_icon, snap_row_targets, validate_graph, word)
-from .route import Cell, Rect, RouteBudget
+from .route import LINE_SEPARATION, Cell, Rect, RouteBudget
 from .spec import LayoutError, array, boolean, choice, error, failed, identifier, string, unique
 from .theme import BADGE_GAP, BADGE_NAME_GAP, SMALL_PILL_HEIGHT, SMALL_PILL_SIZE, ROLES
 from .widths import text_width
@@ -169,8 +170,11 @@ def _paint(canvas, view, box, key):
                     limit=rect.width-24, where=view.where + ".buttons")
 
 
-def _journey_positions(nodes, edges, spine):
+def _journey_positions(nodes, edges, spine, columns):
     """Give unpinned processes unused seats before opening another row."""
+    if not any("col" in node or "row" in node for node in nodes):
+        return [layered_positions(nodes, edges, nodes[0]["id"], columns, vertical=direction)
+                for direction in (False, True)]
     base = graph_positions(nodes, edges, spine, horizontal=len(spine) <= 3)
     movable = [n for n in nodes if n.get("kind") == "process" and not {"col", "row"} <= n.keys()]
     movable_ids = {n["id"] for n in movable}
@@ -237,7 +241,9 @@ def user_flow(data, findings, theme, font):
         edges.append(Edge(item["id"], source, item["to"], kind, slot, label))
     spine = primary_path(nodes, edges, nodes[0]["id"])
     first = {n["id"]: _view(data, theme, n, i, selected.get(n["id"], ())) for i, n in enumerate(nodes)}
-    candidates = _journey_positions(nodes, edges, spine)
+    candidates = _journey_positions(nodes, edges, spine,
+                                    layer_columns(theme, max(view.width for view in first.values()),
+                                                  theme["column_gap"]))
     budget = RouteBudget()
     for attempt, positions in enumerate(candidates):
         last = attempt+1 == len(candidates)
@@ -273,8 +279,7 @@ def _draw_journey(data, theme, font, first, edges, failure, selected, positions,
             top_returns = True
         elif edge.id in failure and positions[edge.source][1] > positions[edge.target][1]:
             sides = (("top",), ("bottom",))
-        vertical = origin[0] == target[0]
-        label = flow_label_space(theme, edge, vertical=vertical) if edge.label else None
+        label = flow_label_space(theme, edge) if edge.label else None
         if label:
             limit_width(label.width, 0, "links[{}].label".format(i))
         links.append(make_link(edge, sides, theme, offset=offset, label=label))
@@ -284,6 +289,7 @@ def _draw_journey(data, theme, font, first, edges, failure, selected, positions,
     top = theme["content_top"] + (56 if top_returns else 0)
     grid = grid_for(data, theme, cells, links, legend, top=top, row_gap=86, spread=0,
                     compact={id for id, v in views.items() if v.process}, center_compact=False)
+    grid = _separate_action_ports(grid, links, positions, keys, theme)
     grid = _face_action_ports(grid, links, positions, keys, theme)
     links = _vertical_ports(grid, links, positions, keys, theme)
     links = align_level_links(grid, links, positions, keys, theme)
@@ -293,7 +299,28 @@ def _draw_journey(data, theme, font, first, edges, failure, selected, positions,
         _paint(canvas, views[card], box, card in keys)
 
     return draw_flow(data, theme, font, grid, links, edges, legend, keys, paint,
-                     paint_label=draw_flow_label, card_clearance=24, budget=budget)
+                     paint_label=draw_flow_label, card_clearance=24, budget=budget,
+                     positions=positions, names={id: view.node["label"] for id, view in views.items()})
+
+
+def _separate_action_ports(grid, links, positions, keys, theme):
+    """Stagger two screens whose opposing button ports have the same height."""
+    boxes, seen = dict(grid.boxes), {}
+    for link in links:
+        start, end = link.start, link.end
+        a, b = start.card, end.card
+        if start.offset is None or a == b or positions[a][1] != positions[b][1]:
+            continue
+        halo = theme["key_radius"] if a in keys else 0
+        y = boxes[a].top-halo+start.offset
+        opposite = seen.get((b, a))
+        seen[a, b] = y
+        if opposite is None or abs(y-opposite) >= LINE_SEPARATION:
+            continue
+        box = boxes[a]
+        delta = opposite-y+LINE_SEPARATION+1
+        boxes[a] = Rect(box.left, box.top+delta, box.right, box.bottom+delta)
+    return replace(grid, boxes=boxes, bottom=max(grid.bottom, *(box.bottom for box in boxes.values())))
 
 
 def _face_action_ports(grid, links, positions, keys, theme):
@@ -341,5 +368,5 @@ def _vertical_ports(grid, links, positions, keys, theme):
                 if a[0] == b[0]:
                     continue
                 fraction = .25 if b[0] < a[0] else .75
-            changes[wire][end] = replace(port, offset=width*fraction)
+            changes[wire][end] = replace(port, offset=width*fraction, adjustable=True)
     return [replace(link, **changes[link.id]) for link in links]

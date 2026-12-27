@@ -50,6 +50,7 @@ class CardFormTest(unittest.TestCase):
             for high, low in zip(cards, cards[1:]):
                 gap = float(low.get("y"))-float(high.get("y"))-float(high.get("height"))
                 self.assertGreaterEqual(gap, 36)
+                self.assertLessEqual(gap, 46)
             wire = root.find(".//*[@id='wire-browser']")
             segments, _ = diagram_check.path_geometry(wire.get("d"), (1, 1, 0, 0))
             self.assertEqual(len(segments), 1)
@@ -131,6 +132,19 @@ class CardFormTest(unittest.TestCase):
         data["cards"][2]["depends_on"] = [{"id": "tunnel"}]
         self.assert_rejected(data, "T2", "cards.depends_on")
 
+    def test_erd_key_path_preserves_restrict_relationship(self):
+        data = example("erd-nexus")
+        item = next(link for link in data["links"] if link["id"] == "drawing-snapshot")
+        item["kind"] = "block"
+        for mode in ("board", "stage"):
+            with self.subTest(theme=mode):
+                findings, canvas = figure.evaluate(data, mode)
+                self.assertEqual(findings, [])
+                svg = canvas.svg()
+                self.assertEqual(diagram_check.svg_check(svg)[0], [])
+                wire = ET.fromstring(svg).find(".//*[@id='wire-drawing-snapshot']")
+                self.assertEqual(wire.get("stroke"), figure.THEMES[mode]["wire"]["block"][0])
+
     def test_deployment_from_short_and_expanded_service_content(self):
         data = example("deployment-nexus")
         for names in (["APP_MODE"], ["APP_MODE", "APP_ZONE", "APP_PATH", "APP_REGION", "APP_OWNER", "APP_NAME",
@@ -200,7 +214,10 @@ class CardFormTest(unittest.TestCase):
             findings, canvas = figure.evaluate(data, mode)
             self.assertEqual(findings, [])
             root = ET.fromstring(canvas.svg())
-            self.assertEqual(sum("data-diagram-label-for" in node.attrib for node in root.iter()), len(data["links"]))
+            for link in data["links"]:
+                backing = root.find(".//*[@id='label-wire-{}']".format(link["id"]))
+                self.assertIsNotNone(backing, link["id"])
+                self.assertEqual(backing.tag, SVG+"rect")
             starts = []
             for id in ("review", "suggest"):
                 path = root.find(".//*[@id='wire-{}']".format(id)).get("d")

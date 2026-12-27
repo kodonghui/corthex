@@ -56,14 +56,16 @@ def _paint_wires(canvas, items, routed):
         wire = routed[id]
         _paint_relation(canvas, id, wire.points, relation)
         if wire.label:
-            canvas.wire_label(id, wire.label, item["label"], _RELATIONS[relation][0])
+            canvas.wire_label(id, wire.label, item["label"], _RELATIONS[relation][0], on_line=wire.on_line)
 
 
 def _legend_sample(canvas, x, y, relation):
     if relation == "sign":
         return x
     right = x+canvas.theme["legend_sample"]
+    canvas.add('<g data-diagram-decoration="true" aria-hidden="true">', "labels")
     _paint_relation(canvas, None, ((x, y), (right, y)), relation)
+    canvas.add("</g>", "labels")
     return right+8
 
 

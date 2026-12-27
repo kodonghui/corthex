@@ -12,7 +12,7 @@ from figurekit import spec
 from .blocks import BlockLayout, draw_blocks, measure_blocks, validate_blocks
 from .draw import Canvas, _attrs, _n, footer_width, header_width, line_legend, number_width, pill_width
 from .icons import ICONS
-from .route import SIDES, Link, Port, Rect, RouteError, route
+from .route import SIDES, Cell, Link, Port, Rect, RouteBudget, RouteError, route, size_side_ports
 from .spec import localized as _local, wire_kind as _wire_kind
 from .theme import (BADGE_GAP, BADGE_NAME_GAP, BOARD, LINE_LABELS, NUMBER_GAP, ROLE_ICONS, ROLES,
                     SMALL_PILL_HEIGHT, SMALL_PILL_SIZE, WIDTHS)
@@ -69,11 +69,6 @@ def _identity(canvas, box, item, columns, where, *, on_panel=False):
     canvas.text(x, cy + 11, detail, size=theme["detail_size"],
                 fill=theme["source"] if on_panel and theme["name"] == "stage" else theme["sub"],
                 limit=right - x, where=where + ".sub")
-
-
-def _check_icon(data, findings):
-    if "icon" in data and not ICON(data["icon"]):
-        spec.error(findings, "T1", "spec.icon", "use a known icon")
 
 
 def _width(data, theme, content, legend, where, widths=WIDTHS):
@@ -234,7 +229,6 @@ def _gantt_schema(data, findings):
     list_of_objects = spec.array(OBJECT)
     spec.form_fields(data, findings, {"axis": OBJECT, "rows": spec.OBJECTS},
                      {"columns": OBJECT, "links": list_of_objects, "total": OBJECT})
-    _check_icon(data, findings)
     if spec.failed(findings):
         return
     spec.record(data["axis"], "axis", findings, {"start": spec.string, "end": spec.string},
@@ -607,7 +601,7 @@ def _gantt_paint(data, theme, font, timeline, positions, links):
 
 
 def _route(links, boxes, bounds, obstacles, theme, ports=None, *,
-           overrides=None, tracks_x=(), tracks_y=(), panels=(), card_clearance=0):
+           overrides=None, tracks_x=(), tracks_y=(), panels=(), card_clearance=0, names=None, budget=None):
     def port(link, end):
         if overrides and (link["id"], end) in overrides:
             return overrides[link["id"], end]
@@ -616,17 +610,11 @@ def _route(links, boxes, bounds, obstacles, theme, ports=None, *,
             return ports[reference]
         return Port(reference, (link[end+"_side"],) if end+"_side" in link else SIDES)
 
-    safe_links = [Link(str(i), port(link, "from"), port(link, "to"))
-                  for i, link in enumerate(links)]
-    try:
-        result = route(boxes, safe_links, bounds=bounds, obstacles=obstacles, tracks_x=tracks_x,
-                       tracks_y=tracks_y, radius=theme["wire_radius"],
-                       head=theme["arrow_length"], port=theme["port_radius"], panels=panels, panel_clearance=17,
-                       card_clearance=card_clearance)
-    except RouteError as exc:
-        raise spec.LayoutError("links[{}]: no clear orthogonal route; widen the time axis, reorder rows or split the figure"
-                               .format(exc.link_id)) from exc
-    return {link["id"]: result[str(i)] for i, link in enumerate(links)}
+    safe_links = [Link(link["id"], port(link, "from"), port(link, "to")) for link in links]
+    return route(boxes, safe_links, bounds=bounds, obstacles=obstacles, tracks_x=tracks_x,
+                 tracks_y=tracks_y, radius=theme["wire_radius"], head=theme["arrow_length"],
+                 port=theme["port_radius"], panels=panels, panel_clearance=17, card_clearance=card_clearance,
+                 names=names, budget=budget)
 
 
 def gantt(data, findings, theme, font):
@@ -690,7 +678,6 @@ WBS_COLUMN_GUTTER = 13
 
 def _wbs_schema(data, findings):
     spec.form_fields(data, findings, {"groups": spec.OBJECTS}, {"external_tasks": spec.array(spec.identifier)})
-    _check_icon(data, findings)
     if spec.failed(findings):
         return
     for i, group in enumerate(data["groups"]):
@@ -959,7 +946,6 @@ def _journey_chips(cell):
 def _journey_schema(data, findings):
     spec.form_fields(data, findings, {"stages": spec.OBJECTS, "rows": spec.OBJECTS},
                      {"emotions": spec.OBJECTS})
-    _check_icon(data, findings)
     if spec.failed(findings):
         return
     for i, stage in enumerate(data["stages"]):
@@ -1236,7 +1222,6 @@ def _swim_schema(data, findings):
 
     spec.form_fields(data, findings, {"lanes": spec.OBJECTS, "stages": spec.OBJECTS, "steps": spec.OBJECTS},
                      {"links": spec.array(OBJECT)})
-    _check_icon(data, findings)
     if spec.failed(findings):
         return
     for i, item in enumerate(data["lanes"]):
@@ -1327,8 +1312,19 @@ def _swim_place(data, cards, layouts, slots, xs, row_heights, stage_boxes, width
     track_x = [(a[1]+b[0])/2 for a, b in zip(list(xs.values()), list(xs.values())[1:])]
     lane_indexes = {lane["id"]: i for i, lane in enumerate(lanes)}
     card_lanes = {id: lane_indexes[card["lane"]] for id, (card, _) in cards.items()}
+    names = {id: card["label"] for id, (card, _) in cards.items()}
+    budget = RouteBudget()
+    columns = {slot: i for i, slot in enumerate(xs)}
+    cells = [Cell(id, columns[slots[id]], card_lanes[id], layout.width, layout.height)
+             for id, layout in layouts.items()]
+    card_links = [Link(link["id"], *(Port(link[field], (link[field+"_side"],) if field+"_side" in link else SIDES)
+                                    for field in ("from", "to")))
+                  for link in links if link["from"] in cards and link["to"] in cards]
+    heights = {cell.id: cell.height for cell in size_side_ports(cells, card_links)}
+    for id, (card, _) in cards.items():
+        row_heights[card["lane"]] = max(row_heights[card["lane"]], heights[id]+2*SWIM_CARD_INSET)
 
-    def arrange(gaps, fan):
+    def arrange(gaps, fan, outside):
         y = head_bottom+SWIM_TOP_GAP
         lane_boxes = {}
         for lane, gap in zip(lanes, (*gaps, 0)):
@@ -1340,7 +1336,7 @@ def _swim_place(data, cards, layouts, slots, xs, row_heights, stage_boxes, width
             left, right = xs[slots[id]]
             top = lane_boxes[card["lane"]].top+SWIM_CARD_INSET
             layout = layouts[id]
-            inside = Rect(left+4, top, right-4, top+layout.height)
+            inside = Rect(left+4, top, right-4, top+heights[id])
             cards_inside[id] = inside
             boxes[id] = layout.outer(inside)
             ports.update({id+"."+name: Port(id, ("right", "left"), offset) for name, offset in layout.ports.items()})
@@ -1349,13 +1345,15 @@ def _swim_place(data, cards, layouts, slots, xs, row_heights, stage_boxes, width
         track_y += [(a.bottom+b.top)/2 for a, b in zip(ordered_lanes, ordered_lanes[1:])
                     if b.top-a.bottom >= 34]
         first_slot = next(iter(xs.values()))
-        bounds = Rect(first_slot[0]-7, head_bottom+17, width-margin, y+22)
+        right = width-theme["board_inset"]-4 if outside else width-margin
+        bounds = Rect(first_slot[0]-7, head_bottom+17, right, y+22)
         preferred = _swim_fan_ports(links, boxes, card_lanes) if fan else None
         wires = _route(links, boxes, bounds, (), theme, ports, overrides=preferred,
-                       tracks_x=track_x, tracks_y=track_y, panels=stage_boxes+ordered_lanes, card_clearance=24)
+                       tracks_x=track_x, tracks_y=track_y, panels=stage_boxes+ordered_lanes, card_clearance=24,
+                       names=names, budget=budget)
         return lane_boxes, cards_inside, wires, y
 
-    def compact(gaps, fan, placed):
+    def compact(gaps, fan, placed, outside):
         while True:
             lane_boxes, _, wires, _ = placed
             horizontal = {a[1] for wire in wires.values() for a, b in zip(wire.points, wire.points[1:])
@@ -1367,8 +1365,10 @@ def _swim_place(data, cards, layouts, slots, xs, row_heights, stage_boxes, width
                 trial = gaps[:]
                 trial[i] = SWIM_LANE_GAP
                 try:
-                    placed = arrange(trial, fan)
+                    placed = arrange(trial, fan, outside)
                 except spec.LayoutError:
+                    if budget.used >= budget.limit:
+                        return placed
                     continue
                 gaps = trial
                 break
@@ -1376,16 +1376,24 @@ def _swim_place(data, cards, layouts, slots, xs, row_heights, stage_boxes, width
                 return placed
 
     error = None
-    for fan in (True, False):
+    for fan, outside in ((True, False), (False, False), (True, True), (False, True)):
         for gap in (SWIM_LANE_GAP, 38, 54):
             gaps = [gap]*(len(lanes)-1)
             try:
-                placed = arrange(gaps, fan)
-            except spec.LayoutError as exc:
+                placed = arrange(gaps, fan, outside)
+            except RouteError as exc:
                 error = exc
+                if budget.used >= budget.limit:
+                    break
             else:
-                return compact(gaps, fan, placed) if gap > SWIM_LANE_GAP else placed
-    raise error
+                return compact(gaps, fan, placed, outside) if gap > SWIM_LANE_GAP else placed
+        if budget.used >= budget.limit:
+            break
+    first, last = error.endpoints
+    raise spec.LayoutError(
+        "links[{}] ({}: {} → {}): {}; keep just those steps and this link in a separate swimlane"
+        .format(next(i for i, link in enumerate(links) if link["id"] == error.link_id),
+                error.link_id, first, last, error.reason))
 
 
 def _swim_paint(data, theme, font, slots):
@@ -1457,13 +1465,7 @@ def _swim_paint(data, theme, font, slots):
         box = lane_boxes[lane["id"]]
         canvas.panel(box)
         name_box = Rect(box.left+8, box.top+8, box.left+head+4, box.bottom-8)
-        identity_height = max(theme["badge_size"], 20+(theme["name_size"]+theme["detail_size"])*.55
-                              if lane.get("sub") else theme["name_size"]*1.1)
-        if name_box.height-identity_height <= 32:
-            canvas.rect(name_box, theme["card"], radius=theme["card_radius"], layer="panels")
-            _identity(canvas, name_box, lane, identity, "lane")
-        else:
-            _identity(canvas, name_box, lane, identity, "lane", on_panel=True)
+        _identity(canvas, name_box, lane, identity, "lane", on_panel=True)
     for id, (card, _) in cards.items():
         draw_card(canvas, card_boxes[id], card, layouts[id])
     for i, link in enumerate(links):

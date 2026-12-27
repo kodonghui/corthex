@@ -309,12 +309,12 @@ class RoutingTest(unittest.TestCase):
         self.assertGreaterEqual(layout.boxes["a"].right, layout.boxes["c"].right)
         self.assertEqual(len(layout.tracks_x), 2)
 
-    def test_search_can_find_a_route_with_more_than_two_turns(self):
+    def test_search_can_find_a_route_with_four_turns(self):
         boxes = {"start": Rect(35, 375, 175, 455), "end": Rect(765, 375, 905, 455)}
-        walls = (Rect(265, 196, 310, 490), Rect(535, 353, 580, 640))
+        walls = (Rect(265, 196, 310, 490),)
         link = Link("maze", Port("start", ("right",), 40), Port("end", ("left",), 40))
         result = route(boxes, [link], bounds=Rect(24, 196, 936, 640), obstacles=walls)
-        self.assertGreater(len(result["maze"].points), 4)
+        self.assertEqual(len(result["maze"].points)-2, 4)
         canvas = Canvas(TITLE, THEMES["stage"], 960, 680)
         for box in boxes.values():
             canvas.card(box)
@@ -324,6 +324,9 @@ class RoutingTest(unittest.TestCase):
         findings, _, number, complete = diagram_check.svg_check(canvas.svg())
         self.assertEqual((findings, number, complete), ([], 1, True))
         self.assertEqual(result, route(boxes, [link], bounds=Rect(24, 196, 936, 640), obstacles=walls))
+        with self.assertRaisesRegex(RouteError, "maze.*start.*end.*separate figure"):
+            route(boxes, [link], bounds=Rect(24, 196, 936, 640),
+                  obstacles=(*walls, Rect(535, 353, 580, 640)))
 
     def test_routes_clear_crossings_or_report_the_obstructed_link_within_three_seconds(self):
         fixtures = [("grid-{}".format(i), grid_case(i, n))
@@ -346,7 +349,7 @@ class RoutingTest(unittest.TestCase):
                     routed = route(boxes, links, bounds=bounds, obstacles=obstacles)
                 except RouteError as exc:
                     self.assertNotEqual(name, "architecture", str(exc))
-                    self.assertIn("col/row", str(exc))
+                    self.assertIn("separate figure", str(exc))
                     self.assertIn(exc.link_id, {link.id for link in links})
                     counts["blocked"] += 1
                     if os.environ.get("CORTHEX_ROUTE_REPORT"):
@@ -370,7 +373,7 @@ class RoutingTest(unittest.TestCase):
                         wire = routed[link.id]
                         canvas.wire(link.id, wire.points)
                         if wire.label:
-                            canvas.wire_label(link.id, wire.label, "Read")
+                            canvas.wire_label(link.id, wire.label, "Read", on_line=wire.on_line)
                     findings, _, number, complete = diagram_check.svg_check(canvas.svg())
                     self.assertEqual((findings, number, complete), ([], len(links), True))
         self.assertGreaterEqual(counts["routed"], 12)

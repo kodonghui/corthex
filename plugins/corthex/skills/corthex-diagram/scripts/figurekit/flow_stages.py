@@ -3,7 +3,6 @@ from .blocks import draw_card, measure_card
 from .draw import pill_width
 from .flow_layout import (CARD_FIELDS, Edge, accent_cards, channel_ports, draw_flow, flow_header,
                           flow_legend, grid_for, make_link, measured_cards, object_record, word)
-from .icons import ICONS
 from .route import Grid, Rect, Routed, corners
 from .spec import LayoutError, array, boolean, choice, error, failed, form_fields, identifier, integer, record, string, unique
 from .theme import BADGE_NAME_GAP, SMALL_PILL_HEIGHT, SMALL_PILL_SIZE
@@ -57,8 +56,6 @@ def _validate(data, findings):
                                                     "단계는 모두 {}개까지 넣고 그림을 나누세요").format(MAX_STAGES))
     unique([group["id"] for group in data["groups"]], findings, "groups")
     unique([stage["id"] for stage in stages], findings, "stages")
-    if "icon" in data and data["icon"] not in ICONS:
-        error(findings, "T1", "spec.icon", "use an available icon")
 
 
 def _card(data, stage, checkpoint, keys):

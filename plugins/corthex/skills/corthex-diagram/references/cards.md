@@ -25,7 +25,9 @@ The card's ordered `blocks` contain entries with a `type`.
 | `progress` | `label`, display `value`, and a number from zero to one in `fraction`. Use optional `key` to emphasize the bar. |
 | `heading` | `label` for a subsection. |
 
-A link has an `id`, `from`, `to` and a form-specific `kind`. Refer to `card` to use a free side or `card.part` for the center of a named part or row. Supply optional `from_side` and `to_side` to constrain the sides. Named content ports use `left` or `right`. An optional short `label` belongs to the link. A `legend` can name and order used styles using `kind` and `label`.
+A link has an `id`, `from`, `to` and a form-specific `kind`. Refer to `card` to use a free side or `card.part` for the center of a named part or row. Supply optional `from_side` and `to_side` to constrain the sides. Named content ports use `left` or `right`. An optional short `label` belongs to the link. A `legend` can name and order used styles using `kind` and `label`. The key path emphasizes `pass` connectors and keeps the styles of the other kinds.
+
+Clear facing ports connect directly. A vertical label sits 8 px to the right of the connector when there is room and moves to the left when needed. Opposite horizontal connectors put the upper label above its line and the lower label below. The router can widen channels around blocked links, including outside the grid, while keeping parallel runs at least 16 px apart and using up to four turns. Describe a self-link inside its card when both ends would use the same port.
 
 A card's optional `align` names another card's content port, such as `backup.copy`, to set its vertical center. Use `below` to stack a card beneath one in an earlier row of the same column. A card's optional `scope` names a panel. Each panel has an `id` and `label`, and optional `parent`, `icon` and `chips`. Keep scoped cards in adjacent grid cells. Panels fit their members and can nest three levels deep. Use up to 16 cards, 20 connectors, and eight panels.
 
@@ -71,6 +73,8 @@ A card's optional `align` names another card's content port, such as `backup.cop
 | `columns` | Each row has a unique `id` within the table and either a `type` string or `values` pills with `label` and optional `tone`. Optional `keys` lists `PK` and/or `FK`, and `key: true` highlights this row. |
 | `links` | Each relation has a unique `id`, `from`, `to` and `kind`. Use `table.column` to connect to a row or `table` to place a port on an available side. The default cardinality is `["N", "1"]` in source-to-target order. Override it with `cardinality` or add a short `label`. Use up to 20 links. |
 | Link style and legend | `pass` and `block` distinguish the example's cascade and restrict relationships. The other line kinds are `read`, `write`, `back` and `grade`. Set `path: "key"` on the links in one connected highlight. Its cards count as one highlight toward the limit of three. Provide optional `legend` entries with `kind` and `label` to name and order the styles used. |
+
+Repeated ports can move within their field row to separate connectors and cardinality notes. Leave a clear channel around tables if several relationships use the same field.
 
 ## System architecture
 

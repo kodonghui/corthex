@@ -183,9 +183,13 @@ def flowchart(data, findings, theme, font):
     links, branch_origins = [], {}
     for edge in edges:
         a, b = positions[edge.source], positions[edge.target]
-        outside = "left" if min(a[0], b[0]) == 0 else "right"
+        outside = "left" if a[0] == 0 else "right"
         return_side = outside if edge.kind == "back" or (a[0] == b[0] and a[1] > b[1]) else None
         sides = channel_ports(edge, positions, return_side=return_side)
+        if edge.source not in spine and edge.target in spine and a[0] != b[0]:
+            branch_side = "right" if a[0] > b[0] else "left"
+            exit_side = "top" if b[1] <= a[1] else "bottom"
+            sides = ((exit_side,), (branch_side,))
         offset = None
         if edge.row:
             step = steps[edge.source]
@@ -196,10 +200,21 @@ def flowchart(data, findings, theme, font):
                 offset = next(y for row, y in step.branches if row["id"] == edge.row)
                 if (b[0] != a[0] and edge.source in spine and edge.target not in spine and
                         "row" not in steps[edge.target].node):
-                    branch_origins[edge.target] = (edge.source, offset)
+                    branch_origins[edge.target] = (edge.source, offset, 0)
                 if edge.source in keys:
                     offset += theme["key_radius"]
         links.append(make_link(edge, sides, theme, offset=offset))
+    pending = list(branch_origins)
+    while pending:
+        card = pending.pop(0)
+        origin, offset, depth = branch_origins[card]
+        for edge in edges:
+            target = edge.target
+            if (edge.source == card and edge.kind != "back" and target not in spine and
+                    target not in branch_origins and positions[target][0] == positions[card][0] and
+                    "row" not in steps[target].node):
+                branch_origins[target] = (origin, offset, depth+1)
+                pending.append(target)
     legend = flow_legend(data, edges, {"key": ("Main path", "주 흐름"),
                                      "pass": ("Branch", "분기"),
                                      "back": ("Return", "되돌아감")})
@@ -214,4 +229,5 @@ def flowchart(data, findings, theme, font):
     def paint(canvas, card, box):
         _paint(canvas, steps[card], box, card in keys, primary.get(card))
 
-    return draw_flow(data, theme, font, grid, links, edges, legend, keys, paint)
+    return draw_flow(data, theme, font, grid, links, edges, legend, keys, paint,
+                     positions=positions, names={node["id"]: node["label"] for node in nodes})

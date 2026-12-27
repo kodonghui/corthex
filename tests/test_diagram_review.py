@@ -18,7 +18,7 @@ from test_concept_figure import figure as concept
 from test_diagram import diagram_check
 from test_form_figure import SKILL, SVG, figure
 from test_stepped_figure import figure as stepped
-from figurekit.draw import Canvas
+from figurekit.draw import Canvas, boundary_text
 from figurekit.route import RouteBudget
 from figurekit.theme import ROLES, THEMES
 
@@ -378,6 +378,36 @@ class DiagramReviewTest(unittest.TestCase):
                 self.assertEqual(not findings, valid, findings)
                 if not valid:
                     self.assertTrue(any("arrow" in message for _, _, _, message in findings), findings)
+
+    def test_unmarked_arrowheads_are_flagged_even_with_decoration_markup(self):
+        for shape in ('<polygon points="125 44 135 50 125 56" {} />',
+                      '<path d="M79 44 L89 50 L79 56 Z" {} />'):
+            for attribute in ('', 'data-diagram-decoration="true"'):
+                with self.subTest(shape=shape, attribute=attribute):
+                    source = ('<svg viewBox="0 0 200 120"><rect x="120" y="30" width="45" height="40"/>'
+                              '<path id="edge" d="M30 50 H120"/>' + shape.format(attribute) + '</svg>')
+                    findings, _, _, complete = diagram_check.svg_check(source)
+                    self.assertEqual(complete, bool(attribute) or shape.startswith("<polygon"))
+                    self.assertTrue(any(rule == "R7" and level == "warn" and "data-diagram-arrow-for" in msg
+                                        for _, rule, level, msg in findings), findings)
+
+    def test_gap_annotation_only_separates_text_that_is_present(self):
+        self.assertEqual(boundary_text("", True, False, "ko"), "(원문에 없음)")
+        self.assertEqual(boundary_text("", True, True, "en"), "(not in the source) · Outside")
+        self.assertEqual(boundary_text("  Details ", True, False, "en"), "  Details  (not in the source)")
+
+    def test_unknown_icons_point_to_the_catalog(self):
+        data = minimums()["flowchart"]
+        data["nodes"][0]["icon"] = "unlisted"
+        got, canvas = figure.evaluate(data)
+        self.assertIsNone(canvas)
+        self.assertTrue(any("nodes[0].icon" in msg and "scripts/figurekit/icons.py" in msg
+                            for _, _, msg in got), got)
+        data["icon"] = "unlisted"
+        got, canvas = figure.evaluate(data)
+        self.assertIsNone(canvas)
+        self.assertTrue(any("spec.icon" in msg and "scripts/figurekit/icons.py" in msg
+                            for _, _, msg in got), got)
 
     def test_concept_rejects_nonprinting_text(self):
         data = minimums()["concept"]

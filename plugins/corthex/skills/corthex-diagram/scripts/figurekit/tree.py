@@ -5,7 +5,7 @@ from .blocks import draw_blocks, draw_card, measure_blocks, measure_card, valida
 from .draw import Canvas, footer_width, header_width, label_space, number_width, pill_width
 from .icons import ICONS
 from .form_spec import example_items, gap, schema, semantics
-from .route import Link, Port, Rect, route
+from .route import SIDES, Cell, Link, Port, Rect, RouteBudget, RouteError, RoutingSpace, route
 from .spec import (OBJECTS, LayoutError, WidthError, array, boolean, check_key_budget, choice,
                    error, example_label, failed, form_fields, identifier, record, string, unique)
 from .theme import BADGE_NAME_GAP, NUMBER_GAP, NUMBER_SIDE, ROLE_ICONS, SMALL_PILL_SIZE, MINDMAP_TONES, ROLES, WIDTHS
@@ -83,13 +83,13 @@ def badge_header_width(card, theme, lang):
             + text_width(card["label"], theme["name_size"], 600))
 
 
-def canvas_width(data, theme, need, legend=()):
+def canvas_width(data, theme, need, legend=(), *, fields):
     header = header_width(data, theme)
     footer = footer_width(data, theme, legend)
-    for where, measured in (("title, summary, tag and badge", header),
-                            ("legend and source", footer), ("cards and channels", need)):
+    for where, measured in (("title, summary, tag or badge", header),
+                            ("legend or source", footer), (fields, need)):
         if measured > max(WIDTHS):
-            raise WidthError("{} exceed the available width by {:.1f} px"
+            raise WidthError("{} need {:.1f} px more room; shorten those fields or split the figure"
                              .format(where, measured-max(WIDTHS)))
     return next(width for width in WIDTHS if width >= max(header, footer, need))
 
@@ -119,7 +119,7 @@ def _layer_styles(theme, links, lang):
     return styles, list(legend.items()), kinds
 
 
-def _layer_layout(data, theme, cards, legend, lang):
+def _layer_layout(data, theme, cards, legend, lang, space):
     t = theme
     margin, pad, col_gap = t["margin"], 16, 32
     layers = data["layers"]
@@ -143,13 +143,15 @@ def _layer_layout(data, theme, cards, legend, lang):
     if dense:
         col_gap = 20
         title_width = min(title_width, 94)
-    start = margin + pad + title_width + (12 if dense else 24)
-    reserved = start + col_gap*(len(cols)-1) + pad + margin
+    start = margin + pad + title_width + (12 if dense else 24) + space.extra[0][0]
+    column_gaps = space.gaps(0, col_gap)
+    reserved = start + sum(column_gaps) + pad + margin + space.extra[0][-1]
     minimum = max(cols)
     single_row = max(minimum, *full_chips)
     if reserved+single_row*len(cols) <= max(WIDTHS):
         minimum = single_row
-    width = canvas_width(data, t, reserved + minimum*len(cols), legend)
+    width = canvas_width(data, t, reserved + minimum*len(cols), legend,
+                         fields="nodes[].label, nodes[].sub or links[].note")
     cols = [(width-reserved)/len(cols)] * len(cols)
     layouts, rects, headings, tracks_y, bands = {}, {}, [], [], []
     heading_layouts = []
@@ -160,7 +162,7 @@ def _layer_layout(data, theme, cards, legend, lang):
         first, last = sorted((depth[link["from"]], depth[link["to"]]))
         for index in range(first, max(first+1, last)):
             traffic[index] += 1
-    y = t["content_top"]
+    y = t["content_top"]+space.extra[1][0]
     for i, layer in enumerate(layers):
         group = members[layer["id"]]
         for col, (index, key) in enumerate(group):
@@ -181,34 +183,35 @@ def _layer_layout(data, theme, cards, legend, lang):
         x = start
         for col, (_, key) in enumerate(group):
             rects[key] = Rect(x, y+pad, x+cols[col], y+pad+height)
-            x += cols[col]+col_gap
+            x += cols[col]+(column_gaps[col] if col < len(column_gaps) else 0)
         channel = max(48, 20+traffic[i]*15) if traffic[i] else 34
+        channel += space.extra[1][i+1]
         tracks_y.append(bands[-1].bottom+channel/2)
         y = bands[-1].bottom+channel
     return width, bands, headings, heading_layouts, rects, layouts, depth, tracks_y
 
 
-def _layer_routes(data, theme, width, bands, heads, boxes, depth, tracks):
+def _layer_links(data, theme, positions, flexible):
     t = theme
     labels, links = {}, []
     for i, link in enumerate(data["links"]):
         a, b = link["from"], link["to"]
-        start, end = ("top", "bottom") if depth[a] > depth[b] else ("bottom", "top")
-        if depth[a] == depth[b]:
-            start = end = "bottom"
+        col, row = positions[a]
+        next_col, next_row = positions[b]
+        if row == next_row:
+            start, end = ("left", "right") if col > next_col else ("right", "left")
+        else:
+            start, end = ("top", "bottom") if row > next_row else ("bottom", "top")
         mark = str(link["n"]) if "n" in link else ""
         note = (number_width(mark),)*2 if mark else None
         label = " · ".join(link[key] for key in ("gate", "label") if key in link)
         key = "links[{}]".format(i)
         labels[key] = label
-        links.append(Link(key, Port(a, (start,), note=note), Port(b, (end,)),
+        source_sides = (start,) if not flexible else (start, *(side for side in SIDES if side != start))
+        target_sides = (end,) if not flexible else (end, *(side for side in SIDES if side != end))
+        links.append(Link(key, Port(a, source_sides, note=note), Port(b, target_sides),
                           label_space(t, label) if label else None))
-    m = t["margin"]
-    result = route(boxes, links, bounds=Rect(m+3, bands[0].top-12, width-m+28, tracks[-1]+20),
-                   obstacles=heads, tracks_x=(width-m+18,), tracks_y=tracks,
-                   clearance=10, radius=t["wire_radius"], head=t["arrow_length"],
-                   port=t["port_radius"], note_offset=30)
-    return result, labels
+    return links, labels
 
 
 def layers(data, findings, theme, font):
@@ -224,13 +227,47 @@ def layers(data, findings, theme, font):
         card = legacy_card(node, lang)
         card["blocks"].insert(0, {"type": "list", "items": [node["role"]]})
         cards[node["id"]] = card
-    width, bands, headings, heading_layouts, rects, layouts, depth, tracks = _layer_layout(
-        data, theme, cards, legend, lang)
-    boxes = {key: layouts[key].outer(rect) for key, rect in rects.items()}
-    routes, labels = _layer_routes(data, theme, width, bands, headings, boxes, depth, tracks)
+    counts = Counter()
+    order = {layer["id"]: i for i, layer in enumerate(data["layers"])}
+    positions = {}
+    for node in data["nodes"]:
+        row = order[node["layer"]]
+        positions[node["id"]] = (counts[row], row)
+        counts[row] += 1
+    space = RoutingSpace([Cell(id, col, row, 1, 1) for id, (col, row) in positions.items()], rows=order.values())
+    budget = RouteBudget()
+    last_error = None
+    routes = None
+    m = theme["margin"]
+    names = {id: card["label"] for id, card in cards.items()}
+    for attempt in range(7):
+        try:
+            width, bands, headings, heading_layouts, rects, layouts, _, tracks = _layer_layout(
+                data, theme, cards, legend, lang, space)
+        except WidthError:
+            if last_error is None:
+                raise
+            raise last_error
+        boxes = {key: layouts[key].outer(rect) for key, rect in rects.items()}
+        links, labels = _layer_links(data, theme, positions, flexible=bool(attempt))
+        try:
+            routes = route(boxes, links, bounds=Rect(m+3, theme["content_top"]-12, width-m+28, tracks[-1]+20),
+                           obstacles=headings, tracks_x=(width-m+18,), tracks_y=tracks,
+                           clearance=10, radius=theme["wire_radius"], head=theme["arrow_length"],
+                           port=theme["port_radius"], note_offset=30, names=names, budget=budget,
+                           priority=last_error.link_id if last_error else None)
+        except RouteError as exc:
+            last_error = exc
+            if budget.used >= budget.limit:
+                break
+            if attempt:
+                space.widen(next(link for link in links if link.id == exc.link_id), links)
+        else:
+            break
+    if routes is None:
+        raise last_error
     numbered = sorted((link["n"], link["note"]) for link in data["links"] if "n" in link)
     bottom = max(bands[-1].bottom, *(point[1] for wire in routes.values() for point in wire.points), 0)
-    m = theme["margin"]
     note_width = width-2*m-32
     badge_space = max((number_width(n) for n, _ in numbered), default=NUMBER_SIDE)
     longest = max((text_width(note, theme["detail_size"]) for _, note in numbered), default=0)
@@ -249,7 +286,7 @@ def layers(data, findings, theme, font):
     for (key, wire), kind, link in zip(routes.items(), kinds, data["links"]):
         canvas.wire(key, wire.points, kind)
         if wire.label:
-            canvas.wire_label(key, wire.label, labels[key], kind)
+            canvas.wire_label(key, wire.label, labels[key], kind, on_line=wire.on_line)
         if wire.start_note:
             canvas.number(wire.start_note.left, wire.start_note.top, link["n"])
     if numbered:
@@ -320,8 +357,6 @@ def _fan(canvas, name, box, targets, *, right=True, arrow=True, center_start=Fal
 
 def _sitemap_tree(data, findings):
     form_fields(data, findings, {"screens": OBJECTS}, {"shells": OBJECTS})
-    if "icon" in data and not choice(*ICONS)(data["icon"]):
-        error(findings, "T1", "spec.icon", "use a listed line icon")
     if failed(findings):
         return None
     for i, screen in enumerate(data["screens"]):
@@ -429,7 +464,7 @@ def _screen_layouts(data, theme, screens, levels, shared):
         widths.append(width)
     legend = [("pass", "화면 이동" if data.get("lang") == "ko" else "Navigation")] if len(levels) > 1 else []
     needed = 2*edge+sum(widths)+gap_width*(len(widths)-1)
-    width = canvas_width(data, t, needed, legend)
+    width = canvas_width(data, t, needed, legend, fields="screens[].label or screens[].path")
     extra = (width-needed)/len(widths)
     widths = [w+min(extra, max(0, 320-w)) for w in widths]
     x = (width-sum(widths)-gap_width*(len(widths)-1))/2
@@ -522,9 +557,14 @@ def _shell_panels(shells, screens, rects, shared, theme):
         head = (74 if shell.get("sub") else 54) + (28 if chips and not same_line else 0)
         panel = Rect(min(box.left for box in boxes)-14, min(box.top for box in boxes)-head,
                      max(box.right for box in boxes)+14, max(box.bottom for box in boxes)+14)
-        if any(panel.touches(rect) for key, rect in rects.items() if key not in members) or any(
-                panel.touches(other) for _, other, _, _ in panels):
-            raise LayoutError("keep each shared shell together around its screen branches or split the map")
+        affected = [key for key, rect in rects.items() if key not in members and panel.touches(rect)]
+        affected += [other_shell["id"] for other_shell, other, _, _ in panels if panel.touches(other)]
+        if affected:
+            raise LayoutError(
+                'shell "{}" ({}) around screens {} overlaps {}; place its members together in the '
+                'screens array, or remove their shell field and draw the groups separately'
+                .format(shell["label"], shell["id"], ", ".join(key for key in screens if key in members),
+                        ", ".join(affected)))
         panels.append((shell, panel, chips, same_line))
     return panels
 
@@ -671,7 +711,7 @@ def mindmap(data, findings, theme, font):
                                 badge_header_width(card, t, lang)) for i, card in enumerate(cards)))
     m, channel, gap = t["margin"], 54, 22
     minimum = 2*(m+channel+min_branch)+min_topic
-    width = canvas_width(data, t, minimum)
+    width = canvas_width(data, t, minimum, fields="topic.label, branches[].label or branches[].items")
     topic_extra = min(36, (width-minimum)/3)
     topic_width = min_topic+topic_extra
     branch_width = min_branch+(width-minimum-topic_extra)/2

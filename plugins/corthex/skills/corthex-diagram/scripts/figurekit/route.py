@@ -1,7 +1,7 @@
 """Deterministic orthogonal routing and a measured grid for card forms."""
 from bisect import bisect_right
-from collections import Counter, defaultdict
-from dataclasses import dataclass
+from collections import Counter, defaultdict, deque
+from dataclasses import dataclass, replace
 from heapq import heappop, heappush
 from itertools import count
 import math
@@ -12,7 +12,10 @@ from .spec import LayoutError
 Point = Tuple[float, float]
 SIDES = ("right", "bottom", "left", "top")
 DIRECTIONS = ((1, 0), (0, 1), (-1, 0), (0, -1))
+TURN_DISTANCE = ((0, 1, 2, 1), (1, 0, 1, 2), (2, 1, 0, 1), (1, 2, 1, 0))
 MIN_STEP = 20
+LINE_SEPARATION = 16
+MAX_BENDS = 4
 MIN_PORT_OVERLAP = 32
 _LABEL_STROKE_GAP = 1.5
 ROUTING_LIMIT = 400_000
@@ -76,6 +79,8 @@ class Port:
     offset: Optional[float] = None
     note: Optional[Tuple[float, float]] = None
     span: Optional[Tuple[float, float]] = None
+    note_side: int = -1
+    adjustable: bool = False
 
 
 @dataclass(frozen=True)
@@ -89,6 +94,7 @@ class LineLabel:
     vertical: Optional[Tuple[float, float, float]] = None
     card_gap: float = 0
     side_gap: Optional[float] = None
+    horizontal_side: int = 0
 
 
 @dataclass(frozen=True)
@@ -106,15 +112,23 @@ class Routed:
     start_note: Optional[Rect] = None
     end_note: Optional[Rect] = None
     vertical_label: bool = False
+    on_line: bool = False
 
 
 class RouteError(LayoutError):
     """The router exhausted its budget or could not clear an obstacle."""
 
-    def __init__(self, link_id, reason):
+    def __init__(self, link_id, reason, endpoints=()):
         self.link_id = link_id
-        super().__init__("link {}: {}; change card col/row, widen a channel, or split the figure".format(
-            link_id, reason))
+        self.reason = reason
+        self.endpoints = endpoints
+        if len(endpoints) == 2:
+            a, b = endpoints
+            message = 'link {} ({} → {}): {}; put {} and {} in a separate figure with their shared links'.format(
+                link_id, a, b, reason, a, b)
+        else:
+            message = 'link {}: {}; split the figure around this connection'.format(link_id, reason)
+        super().__init__(message)
 
 
 @dataclass
@@ -135,6 +149,89 @@ def label_channel_width(label, *, radius, head, port, clearance=16):
     """Width of a horizontal channel including both sides of its widest label."""
     side = max(clearance, label.card_gap, max(radius, head, port)+label.visible)
     return math.ceil(label.width+2*(side+label.panel_clearance+2))
+
+
+def label_channel_height(label, *, head, port):
+    """Height for a side label, both terminals and the visible straight run."""
+    height = label.vertical[2] if label.vertical else label.height
+    return math.ceil(height + max(16, head+11) + max(16, port+11) + 2)
+
+
+def size_side_ports(cells, links):
+    """Leave enough card height for the horizontal ports on each face."""
+    cells = list(cells)
+    by_id = {cell.id: cell for cell in cells}
+    groups = defaultdict(list)
+    for link in links:
+        for port, other in ((link.start, link.end), (link.end, link.start)):
+            if port.offset is not None or port.card == other.card:
+                continue
+            card, peer = by_id[port.card], by_id[other.card]
+            if port.sides in (("left",), ("right",)):
+                side = port.sides[0]
+            elif card.row == peer.row and card.col != peer.col:
+                side = "right" if peer.col > card.col else "left"
+                if side not in port.sides:
+                    continue
+            else:
+                continue
+            groups[card.id, side].append(link.label.height if link.label else 0)
+    heights = defaultdict(float)
+    for (id, _), labels in groups.items():
+        pitch = max(LINE_SEPARATION, max(labels)+4)
+        heights[id] = max(heights[id], 24+(len(labels)-1)*pitch)
+    return [replace(cell, height=max(cell.height, heights[cell.id])) for cell in cells]
+
+
+class RoutingSpace:
+    """Grow only the grid channels around a relationship that could not route."""
+
+    def __init__(self, cells, *, columns=(), rows=()):
+        locations = tuple((cell.col, cell.row, cell.span, cell.id) for cell in cells)
+        self.axes = []
+        self.extra = []
+        for axis, additional in enumerate((columns, rows)):
+            indexes = sorted({item[axis]+i for item in locations for i in range(item[2][axis])} | set(additional))
+            rank = {value: i for i, value in enumerate(indexes)}
+            self.axes.append({item[3]: (rank[item[axis]], rank[item[axis]+item[2][axis]-1])
+                              for item in locations})
+            self.extra.append([0]*(len(indexes)+1))
+
+    def margins(self, margin):
+        a, b = margin if isinstance(margin, tuple) else (margin, margin)
+        return a+self.extra[0][0], b+self.extra[0][-1]
+
+    def gaps(self, axis, base):
+        extras = self.extra[axis][1:-1]
+        base = base if isinstance(base, tuple) else (base,)*len(extras)
+        return tuple(gap+extra for gap, extra in zip(base, extras))
+
+    def adjust(self, grid):
+        """Insert channels into an already measured layout without resizing cards."""
+        boxes = {}
+        for id, box in grid.boxes.items():
+            x, y = (sum(channels[:axis[id][0]+1]) for axis, channels in zip(self.axes, self.extra))
+            boxes[id] = Rect(box.left+x, box.top+y, box.right+x, box.bottom+y)
+        gap = max(0, grid.bottom-max(box.bottom for box in grid.boxes.values()))
+        bottom = max(box.bottom for box in boxes.values())+gap+self.extra[1][-1]
+        return Grid(boxes, grid.width+sum(self.extra[0]), bottom, (), ())
+
+    def widen(self, link, links):
+        for slots, extra in zip(self.axes, self.extra):
+            a, b = sorted((slots[link.start.card], slots[link.end.card]))
+            if a[1] < b[0]:
+                channels = {a[1]+1, b[0]}
+            else:
+                channels = {a[0], max(a[1], b[1])+1}
+            for channel in channels:
+                if channel in (0, len(extra)-1):
+                    # A boundary can carry several returns along different tracks.
+                    edge = 0 if channel == 0 else len(extra)-2
+                    traffic = sum(all(slots[p.card][int(channel != 0)] == edge for p in (other.start, other.end))
+                                  for other in links)
+                    extra[channel] = max(extra[channel]+20, 8+traffic*LINE_SEPARATION)
+                else:
+                    extra[channel] += 20
 
 
 def _grid_axis(cells, links, dimension, gap, track_gap, label_width=None, halos=None):
@@ -158,7 +255,8 @@ def _grid_axis(cells, links, dimension, gap, track_gap, label_width=None, halos=
             # Crossings at distant rows or columns can use the same lane
             # width. Count concurrent demand in each part of the channel.
             traffic[i].update(c for c in across_slots if first <= c <= last)
-            if label_width and link.label:
+            if label_width and link.label and (dimension == 0 or
+                    first == last and positions[b[0]]-positions[a[-1]] == 1):
                 padding = halos.get(link.start.card, 0)+halos.get(link.end.card, 0)
                 label_gaps[i] = max(label_gaps[i], label_width(link.label)+padding)
     minima = gap if isinstance(gap, tuple) else (gap,)*len(traffic)
@@ -187,16 +285,18 @@ def _place_axis(sizes, gaps, start):
 
 
 def layout_grid(cells, links, *, top, margin, widths, min_width=0,
-                column_gap=76, row_gap=62, track_gap=18, stretch=True, halos=None, label_width=None):
+                column_gap=76, row_gap=62, track_gap=18, stretch=True, halos=None, label_width=None,
+                label_height=None):
     """Fit logical cells into the smallest available width, with room for links."""
     left_margin, right_margin = margin if isinstance(margin, tuple) else (margin, margin)
     if not cells or not widths or any(cell.width <= 0 or cell.height <= 0 for cell in cells):
         raise LayoutError("the layout needs supported canvas widths and positive card dimensions")
     if len({cell.id for cell in cells}) != len(cells):
         raise LayoutError("give every cell a distinct ID")
+    cells = size_side_ports(cells, links)
     halos = halos or {}
     x_slots, x_pos, x_sizes, x_gaps = _grid_axis(cells, links, 0, column_gap, track_gap, label_width, halos)
-    y_slots, y_pos, y_sizes, y_gaps = _grid_axis(cells, links, 1, row_gap, track_gap)
+    y_slots, y_pos, y_sizes, y_gaps = _grid_axis(cells, links, 1, row_gap, track_gap, label_height, halos)
     margin_width = left_margin + right_margin
     need = max(min_width, sum(x_sizes) + sum(x_gaps) + margin_width)
     width = next((w for w in widths if w >= need), None)
@@ -325,19 +425,20 @@ def label_candidates(points, label, radius, head, port, *, panels=()):
             clear_a += 1.3 if start_card else .5
             clear_b += 1 if end_card else .5
         if a[0] == b[0]:
-            buffer = 2*(max(clear_a, clear_b) + label.visible)
-            y = (a[1]+b[1])/2
-            if label.vertical:
-                left, right, height = label.vertical
-                if abs(a[1]-b[1]) >= height + buffer:
-                    yield i, Rect(a[0]-left, y-height/2, a[0]+right, y+height/2)
-            elif label.vertical_side and abs(a[1]-b[1]) >= label.height + buffer:
-                x = a[0] + label.vertical_side*(label.width/2+10)
-                yield i, _label_box(x, y, label.width, label.height)
-            elif label.side_gap is not None and abs(a[1]-b[1]) >= label.height+2*max(clear_a, clear_b):
-                offset = label.side_gap+label.width/2
-                yield i, _label_box(a[0]+offset, y, label.width, label.height)
-                yield i, _label_box(a[0]-offset, y, label.width, label.height)
+            if label.vertical or label.side_gap is not None or label.vertical_side:
+                width, height = (sum(label.vertical[:2]), label.vertical[2]) if label.vertical else (
+                    label.width, label.height)
+                low, high = sorted((a[1], b[1]))
+                middle = (low+high)/2
+                clear_top, clear_bottom = (clear_a, clear_b) if a[1] < b[1] else (clear_b, clear_a)
+                low += max(16, clear_top+10)
+                high -= max(16, clear_bottom+10)
+                if high-low >= height:
+                    y = min(max(middle, low+height/2), high-height/2)
+                    offset = (label.side_gap if label.side_gap is not None else 8)+width/2
+                    side = label.vertical_side or 1
+                    for direction in (side, -side):
+                        yield i, _label_box(a[0]+direction*offset, y, width, height)
             continue
         if a[1] != b[1]:
             continue
@@ -350,7 +451,8 @@ def label_candidates(points, label, radius, head, port, *, panels=()):
         spans = (_label_spans(low, high, a[1], left_card, right_card, panels)
                  if label.panel_clearance else [(low, high)])
         for lo, hi in spans:
-            box = _label_box((lo+hi)/2, a[1]-label.rise, label.width, label.height)
+            shift = label.horizontal_side*(8+label.height/2) if label.horizontal_side else -label.rise
+            box = _label_box((lo+hi)/2, a[1]+shift, label.width, label.height)
             edge_clearance = label.panel_clearance if (lo, hi) != (low, high) else 0
             if (box.left-low >= clear_left+label.visible and high-box.right >= clear_right+label.visible
                     and box.left-lo >= edge_clearance and hi-box.right >= edge_clearance):
@@ -419,14 +521,17 @@ def _shared_port_lines(a, b, alo, ahi, blo, bhi):
     return lines
 
 
-def _port_options(boxes, links, lead, bounds, note_offset, note_rise):
+def _port_options(boxes, links, lead, bounds, note_offset, note_rise, parallel):
     automatic = defaultdict(list)
+    fixed = defaultdict(list)
     for link in links:
         for is_start, port in ((True, link.start), (False, link.end)):
-            if port.offset is None:
-                for side in port.sides:
+            for side in port.sides:
+                if port.offset is None:
                     automatic[(port.card, side)].append((link.id, is_start))
-    offsets = {(card, side, key): (i + 1)/(len(keys) + 1)
+                else:
+                    fixed[(port.card, side)].append((port.offset, link.id))
+    offsets = {(card, side, key): (i, len(keys))
                for (card, side), keys in automatic.items() for i, key in enumerate(keys)}
     def at(box, port, direction, shift):
         dx, dy = DIRECTIONS[direction]
@@ -440,7 +545,7 @@ def _port_options(boxes, links, lead, bounds, note_offset, note_rise):
         if port.note:
             w, h = port.note
             note = _label_box(x+(dx*note_offset if dx else w/2+8),
-                              y+(dy*note_offset if dy else -note_rise), w, h)
+                              y+(dy*note_offset if dy else port.note_side*note_rise), w, h)
         if bounds.contains(_segment_box((x, y), escape)) and (not note or bounds.contains(note)):
             return _Endpoint((x, y), escape, direction, note)
         return None
@@ -455,7 +560,13 @@ def _port_options(boxes, links, lead, bounds, note_offset, note_rise):
                 direction = SIDES.index(side)
                 lo, hi = _interval(box, direction)
                 extent = hi-lo
-                shift = (offsets[(port.card, side, key)] * extent if port.offset is None else port.offset)
+                shift = port.offset
+                if shift is None:
+                    i, count = offsets[port.card, side, key]
+                    pitch = extent/(count+1)
+                    if count > 1 and extent >= 20+(count-1)*LINE_SEPARATION:
+                        pitch = max(pitch, LINE_SEPARATION)
+                    shift = extent/2+(i-(count-1)/2)*pitch
                 option = at(box, port, direction, shift)
                 if option:
                     options[key].append(option)
@@ -470,7 +581,24 @@ def _port_options(boxes, links, lead, bounds, note_offset, note_rise):
                 continue
             alo, ahi = _interval(first, forward)
             blo, bhi = _interval(second, back)
-            for line in _shared_port_lines(a, b, alo, ahi, blo, bhi):
+            lines = _shared_port_lines(a, b, alo, ahi, blo, bhi)
+            if a.offset is None and b.offset is None and not (a.span or b.span):
+                low, high = max(alo, blo)+8, min(ahi, bhi)-8
+                if low <= high:
+                    center = (low+high)/2
+                    step = LINE_SEPARATION
+                    rank, peers = parallel[link.id]
+                    if peers > 1:
+                        lines = [center + (rank-(peers-1)/2)*step]
+                    else:
+                        lines.extend(value for i in (1, 2, 3) for value in (center-i*step, center+i*step)
+                                     if low <= value <= high)
+                        lines.extend((low, high))
+            for line in dict.fromkeys(lines):
+                if any(port.offset is None and any(abs(line-low-offset) < LINE_SEPARATION-.001
+                       for offset, owner in fixed[port.card, side] if owner != link.id)
+                       for port, side, low in ((a, side, alo), (b, SIDES[back], blo))):
+                    continue
                 start = at(first, a, forward, line-alo)
                 end = at(second, b, back, line-blo)
                 if start and end:
@@ -596,16 +724,41 @@ def _graph_routes(starts, ends, grid, budget):
     serial = count()
     queue, costs, previous = [], {}, {}
     estimates = {}
+    distances = {}
+
+    def turns(point, direction):
+        key = point, direction
+        if key in estimates:
+            return estimates[key]
+        x, y = point
+        choices = []
+        for end in ends:
+            z, w = end.escape
+            last = (end.direction+2) % 4
+            if (x, y) == (z, w):
+                choices.append(TURN_DISTANCE[direction][last])
+            elif x == z or y == w:
+                along = _direction(point, end.escape)
+                choices.append(TURN_DISTANCE[direction][along]+TURN_DISTANCE[along][last])
+            else:
+                h, v = (0 if z > x else 2), (1 if w > y else 3)
+                choices.append(1+min(TURN_DISTANCE[direction][h]+TURN_DISTANCE[v][last],
+                                     TURN_DISTANCE[direction][v]+TURN_DISTANCE[h][last]))
+        estimates[key] = min(choices)
+        return estimates[key]
 
     def push(point, direction, a, cost, parent):
         state = (point, direction, a)
-        if cost >= costs.get(state, (math.inf, math.inf, math.inf)):
+        if cost[0] > MAX_BENDS or cost >= costs.get(state, (math.inf, math.inf, math.inf)):
+            return
+        bends, length, tie = cost
+        estimate = bends+turns(point, direction)
+        if estimate > MAX_BENDS:
             return
         costs[state], previous[state] = cost, parent
-        if point not in estimates:
-            estimates[point] = min(_distance(point, goal) for goal in goals)
-        bends, length, tie = cost
-        heappush(queue, (bends, length + estimates[point], tie, next(serial), state, cost))
+        if point not in distances:
+            distances[point] = min(_distance(point, goal) for goal in goals)
+        heappush(queue, (estimate, length + distances[point], tie, next(serial), state, cost))
 
     for a in starts:
         push(a.escape, a.direction, a, (0, 0, 0), None)
@@ -646,6 +799,8 @@ def _attached(a, b, points):
 
 
 def _fit(a, b, points, link, solid, wires, label_obstacles, bounds, radius, head, port, panels):
+    if len(points)-2 > MAX_BENDS:
+        return None
     if any(_distance(p, q) < MIN_STEP-.001 for p, q in zip(points[1:-2], points[2:-1])):
         return None
     segments = [_segment_box(p, q) for p, q in zip(points, points[1:])]
@@ -667,8 +822,9 @@ def _fit(a, b, points, link, solid, wires, label_obstacles, bounds, radius, head
             if (bounds.contains(label) and
                     not any(padded_label.touches(r) for r in label_obstacles + wires + list(notes)) and
                     not any(padded_label.touches(r) for j, r in enumerate(segments) if i != j)):
-                vertical = bool(link.label.vertical and points[i][0] == points[i+1][0])
-                return Routed(points, label, a.note, b.note, vertical)
+                vertical = points[i][0] == points[i+1][0]
+                on_line = not vertical and label.top <= points[i][1] <= label.bottom
+                return Routed(points, label, a.note, b.note, vertical, on_line)
         return None
     return Routed(points, None, a.note, b.note)
 
@@ -710,7 +866,7 @@ def _find(link, options, aligned, boxes, obstacles, wires, bounds, preferred, bo
     ends = [b for b in options[link.id, False] if clear_stub(b, link.end.card)]
     if not starts or not ends:
         return None
-    grid = _Tracks(bounds, padded + blockers, starts + ends + [p for pair in pairs for p in pair],
+    grid = _Tracks(bounds, padded + blockers, starts + ends + [p for pair in pairs[:2] for p in pair],
                    preferred, 2*clearance, borders)
     candidates = []
     for a in starts:
@@ -745,7 +901,8 @@ def _find(link, options, aligned, boxes, obstacles, wires, bounds, preferred, bo
 
 def route(boxes, links, *, bounds, obstacles=(), tracks_x=(), tracks_y=(),
           clearance=7, radius=9, head=9, port=4, note_offset=15, note_rise=11, budget=None,
-          panels=(), panel_clearance=14, card_clearance=0, label_clearance=0, straight_first=False):
+          panels=(), panel_clearance=14, card_clearance=0, label_clearance=0,
+          straight_first=False, names=None, priority=None):
     """Return all routes or raise RouteError; reserve tracks and label bounds.
 
     Boxes and bounds are in Canvas coordinates. Container outlines are
@@ -759,14 +916,24 @@ def route(boxes, links, *, bounds, obstacles=(), tracks_x=(), tracks_y=(),
         return {}
     if budget is None:
         budget = RouteBudget()
+    groups = defaultdict(list)
+    for link in links:
+        groups[tuple(sorted((link.start.card, link.end.card)))].append(link)
+    for group in groups.values():
+        if all(link.start.offset is not None and all(side in ("left", "right") for side in link.start.sides)
+               for link in group):
+            group.sort(key=lambda link: boxes[link.start.card].top+link.start.offset)
+    parallel = {link.id: (i, len(group)) for group in groups.values() for i, link in enumerate(group)}
+    links = [replace(link, label=replace(link.label, horizontal_side=(-1 if i < n/2 else 1)))
+             if link.label and n > 1 else link
+             for link in links for i, n in (parallel[link.id],)]
     by_id = {link.id: link for link in links}
     if len(by_id) != len(links):
         raise LayoutError("give every routed link a distinct ID")
     if any(port.card not in boxes for link in links for port in (link.start, link.end)):
         raise LayoutError("each routed port must name an existing box")
     lead = max(max(radius, head) + clearance + 2, card_clearance)
-    options, aligned = _port_options(boxes, links, lead,
-                                     bounds, note_offset, note_rise)
+    options, aligned = _port_options(boxes, links, lead, bounds, note_offset, note_rise, parallel)
     panels = tuple(panels)
     borders = [(box, panel_clearance) for box in panels]
     if card_clearance:
@@ -777,16 +944,15 @@ def route(boxes, links, *, bounds, obstacles=(), tracks_x=(), tracks_y=(),
 
     obstacles = list(obstacles)
 
-    def place(link_id, wires, placed, *, straight_only=False):
+    def place(link_id, wires, spines, placed, *, straight_only=False):
         found = _find(by_id[link_id], options, aligned, boxes, obstacles, wires, bounds, (tracks_x, tracks_y),
-                      borders, clearance, label_clearance, radius, head, port, budget, panels,
+                      borders+spines, clearance, label_clearance, radius, head, port, budget, panels,
                       straight_only=straight_only)
         if found is None:
-            if budget.used >= budget.limit:
-                raise RouteError(link_id, "searched {} routing candidates and states".format(budget.limit))
             return False
         placed[link_id] = found
         wires.extend(_segment_box(a, b, clearance) for a, b in zip(found.points, found.points[1:]))
+        spines.extend((_segment_box(a, b), LINE_SEPARATION) for a, b in zip(found.points, found.points[1:]))
         wires.extend(box.expand(2) for box in (found.label, found.start_note, found.end_note) if box)
         return True
 
@@ -794,26 +960,41 @@ def route(boxes, links, *, bounds, obstacles=(), tracks_x=(), tracks_y=(),
     initial = tuple(link.id for link in links)
     short = tuple(link.id for link in sorted(links, key=distance))
     long = tuple(link.id for link in sorted(links, key=lambda link: -distance(link)))
-    orders = [initial, short, long, initial[::-1]]
+    orders = deque((initial, short, long, initial[::-1]))
+    if priority in by_id:
+        orders.appendleft((priority,)+tuple(id for id in initial if id != priority))
     attempted = set()
     failure = initial[0]
-    for order in orders:
+    best = None
+    successes = 0
+    while orders and len(attempted) < 8 and budget.used < budget.limit:
+        order = orders.popleft()
         if order in attempted:
             continue
         attempted.add(order)
-        wires, placed = [], {}
-        if straight_first:
+        wires, spines, placed = [], [], {}
+        if straight_first and len(attempted) == 1:
             for link_id in order:
                 if aligned[link_id]:
-                    place(link_id, wires, placed, straight_only=True)
+                    place(link_id, wires, spines, placed, straight_only=True)
         for link_id in order:
-            if link_id not in placed and not place(link_id, wires, placed):
+            if link_id not in placed and not place(link_id, wires, spines, placed):
                 failure = link_id
-                # Give a blocked relationship first choice of tracks next.
-                orders.append((link_id,) + tuple(other for other in initial if other != link_id))
+                orders.appendleft((link_id,) + tuple(other for other in order if other != link_id))
                 break
         else:
-            return {link_id: placed[link_id] for link_id in initial}
-        if len(attempted) >= 6:
-            break
-    raise RouteError(failure, "no clear orthogonal route with room for its labels")
+            score = (sum(len(wire.points)-2 for wire in placed.values()),
+                     sum(_distance(a, b) for wire in placed.values() for a, b in zip(wire.points, wire.points[1:])))
+            if best is None or score < best[0]:
+                best = score, placed
+            successes += 1
+            if len(attempted) == 1 or score[0] == 0 or successes == 2:
+                break
+    if best is not None:
+        return {link_id: best[1][link_id] for link_id in initial}
+    link = by_id[failure]
+    names = names or {}
+    endpoints = tuple(names.get(p.card, p.card) for p in (link.start, link.end))
+    reason = ("searched {} routing candidates and states".format(budget.limit) if budget.used >= budget.limit
+              else "no clear orthogonal route with room for its labels")
+    raise RouteError(failure, reason, endpoints)

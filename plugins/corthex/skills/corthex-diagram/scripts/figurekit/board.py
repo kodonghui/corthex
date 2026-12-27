@@ -53,7 +53,8 @@ def _matrix_width(data, groups, theme, legend, lang):
                                  for k, actor in enumerate(cards)))
     m, pad, gap_width = t["margin"], 16, 64
     needed = 2*(m+pad+sides+gap_width) + center
-    width = canvas_width(data, t, max(1200, needed), legend)
+    width = canvas_width(data, t, max(1200, needed), legend,
+                         fields="groups[].rows[].item, groups[].rows[].writers or groups[].rows[].readers")
     remainder = width-needed
     sides += remainder*.25
     mid = center+remainder*.5
@@ -282,7 +283,8 @@ def before_after(data, findings, theme, font):
         badge_space.append(badge)
         content_min = max(content_min, icon_space+title_min+badge,
                           *(_comparison_state(row.get(side), t, None, where+"."+side, "") for side in sides))
-    width = canvas_width(data, t, max(1200 if with_notes else 960, 2*(m+pad*2+content_min)+gutter), legend)
+    width = canvas_width(data, t, max(1200 if with_notes else 960, 2*(m+pad*2+content_min)+gutter), legend,
+                         fields="rows[].label, rows[].before, rows[].after or rows[].note")
     panel_width = (width-2*m-gutter)/2
     content_width = panel_width-pad*3
     x = (m, width-m-panel_width)
@@ -455,7 +457,8 @@ def event_storming(data, findings, theme, font):
     max_card = max(minimum for row in rows for _, minimum, _ in row)
     capacity = int((max(WIDTHS)-frame+gap)//(max_card+gap))
     columns = max(1, min(capacity, max(map(len, rows))))
-    width = canvas_width(data, t, max(1200, frame+(max_card+gap)*columns-gap), legend)
+    width = canvas_width(data, t, max(1200, frame+(max_card+gap)*columns-gap), legend,
+                         fields="contexts[].cards[].label, contexts[].cards[].sub or contexts[].cards[].blocks")
     y, panels = t["content_top"], []
     for context, entries in zip(contexts, rows):
         panel, placements = _event_panel(context, entries, t, width, y, lang, columns, gap)

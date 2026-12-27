@@ -158,7 +158,7 @@ Use `--theme board` (the default) for the light workboard or `--theme stage` for
 | S14 | warn | Known step kind |
 | S15 | error | Add only absent nodes, remove only present nodes; no conflicting visibility operations |
 | S16 | error | Only declared metrics |
-| S17 | error / warn | Every step must fit the canvas and admit a clear route with at least 20 px between turns. The check reports the step and suggests shortening its label or increasing the stage dimensions when it cannot place a connector. Warnings cover label clearance, overlapping pills or tags, group fit, and metrics or legend outside the stage. |
+| S17 | error / warn | Every step must fit the canvas and admit a clear route with at least 20 px between turns. A routing error names the frame, link, and cards. It points to the link label and stage dimensions. If a card extends below an explicit `size.stage_height`, increase that value. Warnings cover label clearance, overlapping pills or tags, group fit, and metrics or legend outside the stage. |
 | S18 | warn | A step should not repeat the same picture |
 | S19 | warn | Each declared node appears at least once |
 | S20 | warn | The example flag is a boolean, and a marked step or node and its one-line alternative go together |

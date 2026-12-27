@@ -30,8 +30,6 @@ NOTE_CLEARANCE = 12
 def _schema(data, findings):
     spec.form_fields(data, findings, {"actors": spec.OBJECTS, "messages": spec.OBJECTS},
                      dict.fromkeys(("phases", "notes", "activations"), OBJECT_LIST))
-    if "icon" in data and not APPEARANCE["icon"](data["icon"]):
-        spec.error(findings, "T1", "spec.icon", "use a known icon")
     if spec.failed(findings):
         return
     for i, actor in enumerate(data["actors"]):

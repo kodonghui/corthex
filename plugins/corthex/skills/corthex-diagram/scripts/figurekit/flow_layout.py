@@ -7,7 +7,8 @@ from .blocks import measure_card
 from .draw import (Canvas, boundary_text, footer_width, header_width, label_space,
                    line_legend, pill_width)
 from .icons import ICONS
-from .route import Cell, Grid, LineLabel, Link, Port, Rect, layout_grid, route
+from .route import (SIDES, Cell, Grid, LineLabel, Link, Port, Rect, RouteBudget, RouteError, RoutingSpace,
+                    layout_grid, route, size_side_ports)
 from .spec import (WidthError, array, boolean, check_key_budget, choice, endpoint, error, failed,
                    form_fields, identifier, integer, localized as word, record, string, unique)
 from .theme import ROLE_ICONS, LINE_LABELS, ROLES, WIDTHS, WIRE_PILL_HEIGHT, WIRE_PILL_PADDING
@@ -86,8 +87,6 @@ def validate_graph(data, findings, cards, edges, card_required, card_options, ed
         }, options)
     if failed(findings):
         return
-    if "icon" in data and data["icon"] not in ICONS:
-        error(findings, "T1", "spec.icon", "use an available icon")
     unique([n["id"] for n in data[cards]], findings, cards)
     unique([e["id"] for e in data[edges]], findings, edges)
     by_id = {n["id"]: n for n in data[cards]}
@@ -203,6 +202,76 @@ def graph_positions(nodes, edges, spine, *, horizontal=False):
     return positions
 
 
+def layer_columns(theme, card_width, gap):
+    """Number of measured columns that fit when laying out an unplaced flow."""
+    available = max(WIDTHS)-2*theme["margin"]
+    return max(1, int((available+gap)//(card_width+gap)))
+
+
+def layered_positions(nodes, edges, start, columns, *, vertical=False):
+    """Group unplaced cards by hop distance and order siblings around their parent."""
+    outgoing = defaultdict(list)
+    for edge in edges:
+        outgoing[edge.source].append(edge.target)
+    layers = []
+    parent = {}
+    for root in dict.fromkeys((start, *(node["id"] for node in nodes))):
+        if root in parent:
+            continue
+        parent[root] = None
+        queue = deque((root,))
+        while queue:
+            layer = list(queue)
+            queue.clear()
+            layers.append(layer)
+            for card in layer:
+                for target in outgoing[card]:
+                    if target not in parent:
+                        parent[target] = card
+                        queue.append(target)
+
+    def arrange(layer, prior):
+        groups = defaultdict(list)
+        for id in layer:
+            groups[prior.get(parent[id], 0)].append(id)
+        slots = {}
+        occupied = set()
+        for center, siblings in sorted(groups.items()):
+            for i, id in enumerate(siblings):
+                # Aim one sibling at its parent's row and balance the others.
+                offset = (i+1)//2 if i % 2 else -(i//2)
+                desired = center+offset
+                choices = (desired, *(n for distance in range(1, len(layer)+1)
+                                      for n in (desired+distance, desired-distance)))
+                slot = next(n for n in choices if n not in occupied)
+                slots[id] = slot
+                occupied.add(slot)
+        return slots
+
+    result = {}
+    if vertical:
+        row, previous = 0, {}
+        for layer in layers:
+            slots = arrange(layer, previous)
+            for i, id in enumerate(sorted(slots, key=slots.get)):
+                col = i % columns
+                result[id] = (col if (i//columns)%2 == 0 else columns-col-1, row+i//columns)
+            row += (len(slots)+columns-1)//columns
+            previous = {id: result[id][0] for id in layer}
+    else:
+        row = 0
+        for first in range(0, len(layers), columns):
+            band, previous = {}, {}
+            for column, layer in enumerate(layers[first:first+columns]):
+                previous = arrange(layer, previous)
+                col = column if (first//columns)%2 == 0 else columns-column-1
+                band.update({id: (col, slot) for id, slot in previous.items()})
+            top = min(slot for _, slot in band.values())
+            result.update({id: (col, row+slot-top) for id, (col, slot) in band.items()})
+            row += max(slot for _, slot in band.values())-top+1
+    return result
+
+
 def card_width(data, theme, node, where, *, icon=None, right=0, body=0, minimum=0):
     pad = theme["card_padding"]
     title = text_width(node["label"], theme["name_size"], 600)
@@ -269,10 +338,10 @@ def make_link(edge, sides, theme, *, offset=None, end_offset=None, label=None):
                 label)
 
 
-def flow_label_space(theme, edge, *, vertical=False):
+def flow_label_space(theme, edge):
     chip = pill_width(theme, edge.label, theme["line_label_size"], 600, WIRE_PILL_PADDING, reserve=True)
     note = text_width(edge.detail, theme["detail_size"])
-    across = (chip/2, chip/2+(10+note if edge.detail else 0), WIRE_PILL_HEIGHT) if vertical else None
+    across = (chip/2, chip/2+(10+note if edge.detail else 0), WIRE_PILL_HEIGHT)
     return LineLabel(max(chip, note), WIRE_PILL_HEIGHT+(18 if edge.detail else 0),
                      rise=-9 if edge.detail else 0, visible=theme["line_space"]+4,
                      vertical=across, card_gap=16)
@@ -295,7 +364,8 @@ def draw_flow_label(canvas, edge, wire):
     else:
         tone = {"key": "key", "read": "info", "block": "bad"}.get(edge.kind, "off")
         fill, ink, border = t["pill"][tone]
-    canvas.add('<g data-diagram-label-for="wire-{}">'.format(edge.id), "labels")
+    owner = ' data-diagram-label-for="wire-{}"'.format(edge.id) if wire.on_line else ""
+    canvas.add('<g id="label-wire-{}"{}>'.format(edge.id, owner), "labels")
     canvas.rect(box, fill, border, radius=half_height, obstacle=True, layer="labels")
     canvas.text(x, y, edge.label, size=size, weight=600, fill=ink, anchor="middle",
                 limit=width-16, where="link label", layer="labels")
@@ -322,6 +392,7 @@ def grid_for(data, theme, cells, links, legend, *, compact=(), top=None, margin=
     """Give column peers matching widths and center short end caps in their cells."""
     margin = theme["margin"] if margin is None else margin
     top = theme["content_top"] if top is None else top
+    cells = size_side_ports(cells, links)
     columns, rows = defaultdict(int), defaultdict(int)
     for cell in cells:
         columns[cell.col] = max(columns[cell.col], cell.width)
@@ -383,15 +454,19 @@ def align_branches(grid, positions, origins, top, gap):
             continue
         groups = defaultdict(list)
         for card in cards:
-            source, offset = origins[card]
-            groups[source].append((offset, card))
+            source, offset, depth = origins[card]
+            groups[source].append((offset, depth, card))
         floor = top
         for source in sorted(groups, key=lambda name: boxes[name].top):
             ordered = sorted(groups[source])
-            height = sum(boxes[card].height for _, card in ordered) + gap*(len(ordered)-1)
-            center = boxes[source].top + (ordered[0][0]+ordered[-1][0])/2
+            if any(depth for _, depth, _ in ordered):
+                height = boxes[ordered[0][2]].height
+                center = boxes[source].top + ordered[0][0]
+            else:
+                height = sum(boxes[card].height for _, _, card in ordered) + gap*(len(ordered)-1)
+                center = boxes[source].top + (ordered[0][0]+ordered[-1][0])/2
             y = max(floor, center-height/2)
-            for _, card in ordered:
+            for _, _, card in ordered:
                 box = boxes[card]
                 boxes[card] = Rect(box.left, y, box.right, y+box.height)
                 y += box.height + gap
@@ -413,7 +488,7 @@ def snap_row_targets(grid, links, keys, theme):
             y = a.top - (halo if start.card in keys else 0) + start.offset
             if abs(b.center[1]-y) < 20 and b.top+14 <= y <= b.bottom-14:
                 offset = y - b.top + (halo if end.card in keys else 0)
-                link = replace(link, end=replace(end, offset=offset))
+                link = replace(link, end=replace(end, offset=offset, adjustable=True))
         aligned.append(link)
     return aligned
 
@@ -459,29 +534,69 @@ def align_level_links(grid, links, positions, keys, theme):
                 y = min(possible, key=lambda p: (abs(center-p), p))
                 tracks[a_side].append(y)
                 tracks[b_side].append(y)
-                start = replace(link.start, offset=y-boxes[link.start.card].top)
-                end = replace(link.end, offset=y-boxes[link.end.card].top)
+                start = replace(link.start, offset=y-boxes[link.start.card].top, adjustable=True)
+                end = replace(link.end, offset=y-boxes[link.end.card].top, adjustable=True)
                 aligned[link.id] = replace(link, start=start, end=end)
     return [aligned.get(link.id, link) for link in links]
 
 
+def _route_flow(grid, links, keys, theme, budget, panels, obstacles, card_clearance, positions, names):
+    def attempt(grid, links, priority=None):
+        bounds = Rect(theme["board_inset"]+5, theme["content_top"]-19,
+                      grid.width-theme["board_inset"]-5, grid.bottom+22)
+        boxes = {card: box.expand(theme["key_radius"]) if card in keys else box
+                 for card, box in grid.boxes.items()}
+        return route(boxes, links, bounds=bounds, obstacles=obstacles, tracks_x=grid.tracks_x,
+                     tracks_y=grid.tracks_y, radius=theme["wire_radius"], head=theme["arrow_length"],
+                     port=theme["port_radius"], budget=budget, panels=panels, card_clearance=card_clearance,
+                     names=names, priority=priority)
+
+    try:
+        return grid, attempt(grid, links)
+    except RouteError as exc:
+        if positions is None or panels or obstacles:
+            raise
+        failure = exc
+
+    space = RoutingSpace([Cell(id, *positions[id], box.width, box.height) for id, box in grid.boxes.items()])
+    by_id = {link.id: link for link in links}
+    for retry in range(6):
+        if budget.used >= budget.limit:
+            break
+        if retry:
+            space.widen(by_id[failure.link_id], links)
+        candidate = space.adjust(grid) if retry else grid
+        if candidate.width > 1920:
+            break
+        # Explicit button and decision ports stay on their axis. A free
+        # terminal can go around a competing route on an adjacent face.
+        flexible = [replace(link, start=_open_sides(link.start), end=_open_sides(link.end)) for link in links]
+        try:
+            return candidate, attempt(candidate, flexible, failure.link_id)
+        except RouteError as exc:
+            failure = exc
+    raise failure
+
+
+def _open_sides(port):
+    if port.offset is None or port.adjustable:
+        return replace(port, sides=tuple(dict.fromkeys(port.sides+SIDES)), offset=None)
+    if port.sides in (("left",), ("right",)):
+        return replace(port, sides=("left", "right"))
+    return port
+
+
 def draw_flow(data, theme, font, grid, links, edges, legend, keys, paint,
               *, panels=(), obstacles=(), paint_panels=None, paint_label=None, budget=None,
-              card_clearance=0, routes=None):
+              card_clearance=0, routes=None, positions=None, names=None):
     """Route against painted cards and then draw cards, connectors and the source."""
+    if routes is None:
+        grid, routes = _route_flow(grid, links, keys, theme, budget or RouteBudget(), panels, obstacles,
+                                  card_clearance, positions, names)
     footer_y = grid.bottom + 36
     source_ink = theme["sub"] if theme["name"] == "board" else theme["on_background"]
     canvas = Canvas(data, {**theme, "source": source_ink}, grid.width,
                     grid.bottom + theme["footer_space"], font)
-    bounds = Rect(theme["board_inset"]+5, theme["content_top"]-19,
-                  grid.width-theme["board_inset"]-5, footer_y-14)
-    boxes = {card: box.expand(theme["key_radius"]) if card in keys else box
-             for card, box in grid.boxes.items()}
-    if routes is None:
-        routes = route(boxes, links, bounds=bounds, obstacles=obstacles, tracks_x=grid.tracks_x,
-                       tracks_y=grid.tracks_y, radius=theme["wire_radius"],
-                       head=theme["arrow_length"], port=theme["port_radius"], budget=budget,
-                       panels=panels, card_clearance=card_clearance)
     for panel in panels:
         canvas.panel(panel)
     if paint_panels:
@@ -494,9 +609,6 @@ def draw_flow(data, theme, font, grid, links, edges, legend, keys, paint,
         if paint_label:
             paint_label(canvas, edge, wire)
         elif edge.label:
-            x, y = wire.label.center
-            on_line = any(abs(a[1]-y) < .01 and abs(b[1]-y) < .01 and min(a[0], b[0]) <= x <= max(a[0], b[0])
-                          for a, b in zip(wire.points, wire.points[1:]))
-            canvas.wire_label(edge.id, wire.label, edge.label, edge.kind, on_line=on_line)
+            canvas.wire_label(edge.id, wire.label, edge.label, edge.kind, on_line=wire.on_line)
     canvas.footer(footer_y, legend)
     return canvas

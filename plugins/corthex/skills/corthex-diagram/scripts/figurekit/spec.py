@@ -10,6 +10,8 @@ import stat
 import sys
 import tempfile
 
+from .icons import ICONS
+
 
 SECRET_RULES = {
     "ip": re.compile(r"\b\d{1,3}(?:\.\d{1,3}){3}\b"),
@@ -84,7 +86,8 @@ def localized(data, en, ko):
 
 
 def wire_kind(item):
-    return "key" if item.get("key") or item.get("path") == "key" else item.get("kind", "pass")
+    kind = item.get("kind", "pass")
+    return "key" if item.get("key") or (kind == "pass" and item.get("path") == "key") else kind
 
 
 def example_label(value, marked, lang):
@@ -108,6 +111,9 @@ def array(test, minimum=0):
     return lambda v: isinstance(v, list) and len(v) >= minimum and all(test(i) for i in v)
 
 
+ICON_HELP = "choose an icon name from scripts/figurekit/icons.py"
+
+
 def record(value, where, findings, required, optional=None):
     optional = optional or {}
     if not isinstance(value, dict):
@@ -115,10 +121,10 @@ def record(value, where, findings, required, optional=None):
         return
     for key, test in required.items():
         if key not in value or not test(value[key]):
-            error(findings, "T1", where + "." + key, "missing or invalid field")
+            error(findings, "T1", where + "." + key, ICON_HELP if key == "icon" else "missing or invalid field")
     for key, test in optional.items():
         if key in value and not test(value[key]):
-            error(findings, "T1", where + "." + key, "invalid field")
+            error(findings, "T1", where + "." + key, ICON_HELP if key == "icon" else "invalid field")
     for i, key in enumerate(value):
         if key not in required and key not in optional:
             error(findings, "T1", "{}.field[{}]".format(where, i), "unknown field; remove or correct it", "warn")
@@ -245,7 +251,7 @@ def read_json(path, *, stdin=False, reject_duplicates=True):
 
 
 COMMON_REQUIRED = {"title": string, "summary": string, "caption": string}
-COMMON_OPTIONAL = {"tag": string, "badge": string, "icon": string, "source": string,
+COMMON_OPTIONAL = {"tag": string, "badge": string, "icon": choice(*ICONS), "source": string,
                    "lang": choice("en", "ko"), "asof": valid_date, "public_names": array(string)}
 OBJECTS = array(lambda value: isinstance(value, dict), 1)
 

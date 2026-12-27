@@ -9,10 +9,11 @@ embed the font.
 
 Use unique IDs made of letters, digits, hyphens and underscores. Use `--check`
 before rendering, then run [diagram-check.py](../scripts/diagram-check.py) with
-`--require-check` on the SVG. The layouts measure the text and route orthogonal
-connectors. Shorten a field or split the figure when it exceeds its measured
-space. Use zero-based `col` and `row` to move a card when a connector needs a
-clearer channel.
+`--require-check` on the SVG. The layouts measure the text and route with up to
+four turns and at least 16 px between parallel runs. A vertical label sits 8 px
+beside its connector, on the right when there is room. Shorten a field that
+exceeds its measured space. A routing error names the connection and the cards
+to put in a separate figure. Use zero-based `col` and `row` to pin a position.
 
 State diagrams, user flows, request routes and stage panels use `accent: true`
 to outline selected cards. Up to one third of the cards can carry an accent.
@@ -52,9 +53,11 @@ conditions and the exceptions from SPEC-010 and FL-005.
 
 With no coordinates, the first start card anchors the main column. Mark its
 links with `path: "key"`, or list the main successor before other forward
-links. Branches occupy nearby side cells. The primary decision row is placed
-last so it can leave the bottom of the card when the next step is in the same
-column. Back links between cards in the main column use the outside channel.
+links. A branch starts beside the decision and continues down its side column.
+When it rejoins a later card in the main column, the link leaves the bottom of
+the branch card and enters the side of the destination. Returns can use
+outside channels. The primary decision row is placed last so it can leave the
+bottom of the card when the next step is in the same column.
 
 ## State transition diagram
 
@@ -83,11 +86,14 @@ five values defined for `change_sets.state`.
 | `form` | `state` |
 | `states` | Each card has an `id`, reader-facing `label` and actual `value`. Optional `sub` follows the value. `invariants` describes what holds and `actions` lists what can happen in this state. Both are arrays of strings. |
 | Starting and ending states | Set `initial: true` where an object can be created. Set `final: true` where the lifecycle ends. Both add a named badge. Cards support the same position and appearance fields as a flowchart step. |
-| `transitions` | Each entry has `id`, `from`, `to` and `event`. The optional `condition` appears below the pill on a horizontal line and to its right on a vertical line. An optional `source` records its evidence in the JSON. |
+| `transitions` | Each entry has `id`, `from`, `to` and `event`. For a horizontal link, the optional `condition` sits below its pill. Beside a vertical link, the event and condition share a row. An optional `source` records its evidence in the JSON. |
 
 Use the same ID for `from` and `to` to draw a self-loop. Use two transitions
 with separate IDs and events for a move in each direction. Use `path: "key"`
 for one directed main path. The other connector kinds match flowchart links.
+Without coordinates, the initial state anchors the layout. States at the same
+number of transitions from it share a level. Choices spread around their
+source and levels wrap to the next row when the columns exceed the canvas.
 
 ## User flow
 
@@ -120,8 +126,11 @@ confirmation from the changes page through the record request.
 | `links` | Each link has `id`, `from` and `to`. Use `screen.button` to link from an enabled button. Use a plain card ID when linking from a process and for every destination. |
 | Link meaning | Use `path: "key"` for one main journey. The other link kinds are `pass` (default), `back` and `failure`. Failure adds a named pill and uses a dashed neutral connector. Supply an optional `label` to explain the outcome. |
 
-Cards accept the same position fields as flowchart steps. A process without
-both coordinates can fill a vacant position in the screen grid. Buttons
+Without coordinates, the first screen anchors the layout. The number of links
+from it sets each level. Sibling screens spread around their source and the
+columns wrap to the next row when their measured widths exceed the canvas.
+Use the same position fields as flowchart steps to pin screens. A process
+without both coordinates can fill a vacant position in the screen grid. Buttons
 named by outgoing links receive the filled style. An action stays level with
 its button within a row and leaves through the facing edge when the next card
 is in another row. Shared ports follow the positions of the cards they connect.
@@ -172,10 +181,11 @@ its header. The `caption` remains the accessible description.
 | `lines` | Each route has `id`, `kind`, and an ordered `stations` list. Give exactly one line `kind: "main"` with at least two stations. A `branch` or `fallback` also names its departure and rejoin stations with `from` and `to`. |
 | Line evidence | Optional `label`, `verified` (`document` or `assumed`) and `gap`. A fallback is dashed, with a distinct dash pattern when its behavior has no code evidence. |
 
-The renderer fits main and branch stations into equal columns and switches
+Use up to 12 main stations and three branches or fallbacks with up to five
+intermediate stations each. The renderer fits stations into equal columns and switches
 direction at row wraps. The key step and missing evidence badges sit on the
-subtitle row. Long subtitles end with an ellipsis in the space left by the
-badges. Split interleaved branches whose endpoints alternate along the main
+subtitle row. Long subtitles wrap in the space left by the badges.
+Split interleaved branches whose endpoints alternate along the main
 route.
 
 ## Project stages

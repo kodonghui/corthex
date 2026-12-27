@@ -13,7 +13,7 @@ from figurekit.draw import (Canvas, StepColumn, _attrs, _fit_width, footer_botto
                             narrative_canvas_size, narrative_sheet, pill_width, wrap_legend)
 from figurekit.icons import ICONS
 from figurekit.route import MIN_STEP, Link, Port, Rect, RouteBudget, RouteError, route
-from figurekit.spec import (DuplicateFieldError, LayoutError, OutputPathError, checked_output, error as finding,
+from figurekit.spec import (ICON_HELP, DuplicateFieldError, LayoutError, OutputPathError, checked_output, error as finding,
                             example_label, failed, font_style, read_json, write_svg, xml_text as string)
 from figurekit.theme import BADGE_NAME_GAP, PILL_HEIGHT, ROLE_ICONS, ROLES, SMALL_PILL_SIZE, THEMES
 from figurekit.widths import text_width
@@ -191,7 +191,7 @@ def references(data, out):
     links = data.get("links", [])
     metrics = data.get("metrics", [])
     if "icon" in data and data["icon"] not in ICONS:
-        finding(out, "S2", "spec.icon", "unknown icon")
+        finding(out, "S2", "spec.icon", ICON_HELP)
     for items, loc in ((nodes, "nodes"), (links, "links"), (metrics, "metrics")):
         if duplicates([item["id"] for item in items]):
             finding(out, "S2", loc, "duplicate ids")
@@ -199,9 +199,9 @@ def references(data, out):
         where = "nodes[{}]".format(i)
         if node["kind"] not in KINDS:
             finding(out, "S2", where, "unknown box kind")
-        for field, catalog in (("icon", ICONS), ("tone", STEP_TONES)):
+        for field, catalog, hint in (("icon", ICONS, ICON_HELP), ("tone", STEP_TONES, "unknown tone")):
             if field in node and node[field] not in catalog:
-                finding(out, "S2", where+"."+field, "unknown " + field)
+                finding(out, "S2", where+"."+field, hint)
         for axis in ("x", "y"):
             value = node[axis]
             if not number(value) or not 0 <= value <= 100:
@@ -838,14 +838,34 @@ def evaluate(data, theme="board"):
                 break
     except RouteError as exc:
         lint_model(model, out)
-        finding(out, "S17", "steps[{}]".format(exc.step-1),
-                "cannot route connection {}; shorten its label or increase size.stage_width or size.stage_height"
-                .format(int(exc.link_id)+1))
+        step = exc.step-1
+        state = model.states[step]
+        index = int(exc.link_id)
+        moves = state["moves"]
+        a, b, _, _, _ = model.moves(step)[index]
+        if index < len(moves):
+            used_link = moves[index][2]
+            field = "steps[{}].flows".format(step)
+        else:
+            used_link = sorted(state["links"]-{move[2] for move in moves})[index-len(moves)]
+            field = "links[{}].label".format(used_link)
+        finding(out, "S17", field,
+                'frame {} cannot route link {} ({} → {}). Shorten its label or increase '
+                'size.stage_width or size.stage_height'.format(exc.step, model.links[used_link]["id"],
+                                                               model.nodes[a]["label"], model.nodes[b]["label"]))
         return out, None
     except LayoutError as exc:
         finding(out, "S17", "layout", str(exc))
         return out, None
     lint_model(model, out)
+    if "stage_height" in data.get("size", {}):
+        node = max(model.box, key=lambda nid: model.box[nid][3])
+        bottom = model.box[node][3]
+        if bottom > model.sh:
+            finding(out, "S17", "size.stage_height",
+                    'increase the stage height to fit nodes[{}] "{}" (its card extends to {} px)'
+                    .format(model.index[node], model.nodes[node]["label"], math.ceil(bottom)))
+            return out, None
     for i in range(len(model.steps)):
         lint_frame_geometry(model, i, "step {}".format(i+1), out)
     return out, model

@@ -866,6 +866,34 @@ def arrow_attached(vertices, spine):
     return False
 
 
+def arrow_shape(tag, el, tr):
+    """Recognize small, axis-aligned tips that a hand-drawn SVG may leave unmarked."""
+    if tag == "path":
+        d = el.get("d", "")
+        if not re.fullmatch(r"[MmLlHhVvZz0-9eE+.,\s-]+", d):
+            return False
+        legs, _ = path_geometry(d, tr)
+        if not legs or any(b != c for (_, b), (c, _) in zip(legs, legs[1:])):
+            return False
+        vertices = set(p for segment in legs for p in segment)
+    else:
+        coords = numbers(el.get("points", ""))
+        vertices = {point(pair, tr) for pair in zip(coords[::2], coords[1::2])}
+    if len(vertices) != 3:
+        return False
+    for tip in vertices:
+        a, b = vertices - {tip}
+        for direction in (0, 1):
+            other = 1-direction
+            base = abs(a[other]-b[other])
+            length = abs(tip[direction]-a[direction])
+            if (3 <= base <= 28 and 3 <= length <= 28 and
+                    abs(a[direction]-b[direction]) <= EPS and
+                    abs(tip[other]-(a[other]+b[other])/2) <= max(.5, base*.1)):
+                return True
+    return False
+
+
 def segment_enters_box(a, b, box, inset):
     """Clip a segment against the interior left after the allowed intrusion."""
     first, last = 0.0, 1.0
@@ -895,6 +923,7 @@ def svg_check(source):
     out, edges, bounds = [], [], []
     plotted = 0
     labels, endpoints, arrows, used_markers = {}, [], [], set()
+    unmarked_arrows = []
     try:
         root = ET.fromstring(source)
     except (ET.ParseError, ValueError):
@@ -935,9 +964,11 @@ def svg_check(source):
     def walk(el, tr, font, anchor, in_node=False, top=False, label=None, paint=("black", "1", True)):
         nonlocal complete, count, plotted
         tag = el.tag.split("}")[-1]
+        decorated = el.get("data-diagram-decoration") == "true"
+        head_shape = tag in ("path", "polygon", "polyline")
         if (tag in ("defs", "marker", "clipPath", "mask", "symbol", "title", "desc", "style",
                     "metadata", "linearGradient", "radialGradient", "pattern", "filter")
-                or el.get("data-diagram-decoration") == "true"
+                or (decorated and not head_shape)
                 or el.get("data-zone-index") is not None):
             return
         count += 1
@@ -1010,7 +1041,7 @@ def svg_check(source):
                     x,y,r = n("cx"),n("cy"),n("r")
                     endpoint_box = box_bounds((x-r,y-r,x+r,y+r), tr)
                     endpoint_owner = marked_endpoint[0]
-                elif marked_endpoint[0] is None and marked_endpoint[1] is not None and tag in ("path", "polygon"):
+                elif marked_endpoint[0] is None and marked_endpoint[1] is not None and head_shape:
                     endpoint_owner = marked_endpoint[1]
                     if tag == "path":
                         head, visible = path_geometry(el.get("d", ""), tr)
@@ -1021,7 +1052,7 @@ def svg_check(source):
                         if len(coords) < 6 or len(coords)%2:
                             raise ValueError
                         vertices = [point(p, tr) for p in zip(coords[::2], coords[1::2])]
-                        head = list(zip(vertices, vertices[1:]+vertices[:1]))
+                        head = list(zip(vertices, vertices[1:]+(vertices[:1] if tag == "polygon" else [])))
                     vertices = [p for pair in head for p in pair]
                     xs, ys = zip(*vertices)
                     endpoint_box = (min(xs), min(ys), max(xs), max(ys))
@@ -1033,6 +1064,11 @@ def svg_check(source):
                 endpoints.append((endpoint_box, no, endpoint_owner, pad))
                 if head:
                     arrows.append((head, vertices, no, endpoint_owner, pad))
+                return
+            if head_shape and not in_node and not static_connector_tag(el):
+                if arrow_shape(tag, el, tr):
+                    unmarked_arrows.append(no)
+            if decorated:
                 return
             if tag == "rect" and label is not None:
                 x,y,w,h = n("x"),n("y"),n("width"),n("height")
@@ -1130,8 +1166,9 @@ def svg_check(source):
         except CurvedPath:
             finding("R2","error","connector {} uses a curve or arc other than a tangent right-angle turn up to 14 px".format(no))
         except (ValueError, OverflowError):
-            complete = False
-            finding("R1","warn","geometry of {} {} not checked; use supported fixed SVG or measure the rendered bounds".format(tag,no))
+            if not decorated or any(v is not None for v in marked_endpoint):
+                complete = False
+                finding("R1","warn","geometry of {} {} not checked; use supported fixed SVG or measure the rendered bounds".format(tag,no))
 
     walk(root,(1,1,0,0),16,"start",top=True)
     edge_ids = {}
@@ -1142,6 +1179,10 @@ def svg_check(source):
             svg_ids[id] = svg_ids.get(id, 0)+1
     for edge in edges:
         edge_ids[edge[1]] = edge
+    if edges:
+        for no in unmarked_arrows:
+            finding("R7", "warn", 'shape {} looks like an arrowhead; add data-diagram-arrow-for with its connector id'
+                    .format(no))
     for _, no, owner, _ in endpoints:
         if owner not in edge_ids or svg_ids.get(owner) != 1:
             finding("R6", "error", "endpoint {} must reference one connector id".format(no))

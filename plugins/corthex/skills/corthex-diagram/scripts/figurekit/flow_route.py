@@ -37,8 +37,6 @@ def _validate(data, findings):
         }, EVIDENCE_FIELDS)
     if failed(findings):
         return
-    if "icon" in data and data["icon"] not in ICONS:
-        error(findings, "T1", "spec.icon", "use an available icon")
     semantics(data, findings)
     for where, item in example_items(data):
         if "example" in item and type(item["example"]) is not bool:

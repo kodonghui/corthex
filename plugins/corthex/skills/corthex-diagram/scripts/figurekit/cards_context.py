@@ -43,8 +43,6 @@ def _validate(data, findings):
                                    "system": lambda value: isinstance(value, dict),
                                    "actors": OBJECTS, "flows": OBJECTS},
            {**COMMON_OPTIONAL, "summary": string})
-    if "icon" in data and not choice(*ICONS)(data["icon"]):
-        error(findings, "T1", "spec.icon", "use a listed line icon")
     if failed(findings):
         return
     record(data["system"], "system", findings, {"label": string},
@@ -190,17 +188,29 @@ class ContextFigure:
             self.steps.append((id, rect, icon, content))
             step_y = rect.bottom+_STEP_GAP
         core_height = step_y-base_y+(_STEP_PAD-_STEP_GAP if steps else 0)
-        actor_height = sum(height for height, _ in rows)+max(0, len(rows)-1)*_ACTOR_GAP
+        label_height = label_space(t, "x").height
+
+        def reaches(row):
+            return {self.actors[id]["side"]: (len(exchanges[id])-1)*_PORT_PITCH/2 +
+                    (label_height+8 if len(exchanges[id]) > 1 else label_height/2)
+                    for id, _ in row if exchanges[id]}
+
+        gaps = []
+        for (a_height, first), (b_height, second) in zip(rows, rows[1:]):
+            a, b = reaches(first), reaches(second)
+            needed = max((a[side]+b[side]+4-(a_height+b_height)/2 for side in a.keys() & b.keys()), default=0)
+            gaps.append(max(_ACTOR_GAP, math.ceil(needed)))
+        actor_height = sum(height for height, _ in rows)+sum(gaps)
         actor_top = base_y+max(0, (core_height-actor_height)/2)
         y = actor_top
-        for height, placed in rows:
+        for (height, placed), gap in zip(rows, (*gaps, 0)):
             for id, left in placed:
                 layout = self.layouts[id]
                 self.rects[id] = Rect(left, y, left+layout.width, y+height)
                 ordered = sorted(exchanges[id], key=lambda flow: flow["direction"] != self.actors[id]["side"])
                 for i, flow in enumerate(ordered):
                     ports[flow["id"]] = y+height/2+(i-(len(ordered)-1)/2)*_PORT_PITCH
-            y += height+_ACTOR_GAP
+            y += height+gap
         self.bottom = base_y+max(core_height, actor_height)
         self.central = Rect(cx, base_y, cx+central_w, self.bottom)
         self.footer_y = self.bottom+52+len(alternatives)*21
@@ -226,8 +236,10 @@ class ContextFigure:
             a, b = (edge, core) if flow["direction"] == "in" else (core, edge)
             links.append(Link(id, a, b, label_space(t, self.flow_labels[id])))
         bounds = {**self.rects, system_id: self.central}
+        names = {id: card["label"] for id, card in self.cards.items()}
+        names[system_id] = self.system["label"]
         self.wires = route(bounds, links, bounds=Rect(28, base_y-8, self.width-28, self.bottom+16),
-                           radius=t["wire_radius"], head=t["arrow_length"], port=t["port_radius"])
+                           radius=t["wire_radius"], head=t["arrow_length"], port=t["port_radius"], names=names)
 
     def frame(self, focus):
         """Paint a focused view with the recap's original positions."""
@@ -263,7 +275,7 @@ class ContextFigure:
             if focus and focus["id"] == flow["id"]:
                 kind = "key"
             canvas.wire(flow["id"], wire.points, kind, dash=dash)
-            canvas.wire_label(flow["id"], wire.label, self.flow_labels[flow["id"]], kind)
+            canvas.wire_label(flow["id"], wire.label, self.flow_labels[flow["id"]], kind, on_line=wire.on_line)
         for i, (where, alternative) in enumerate(self.alternatives):
             canvas.text(t["margin"], self.bottom+28+21*i, alternative, size=t["source_size"], fill=t["on_background"],
                         where=where+".alternative", layer="labels")
