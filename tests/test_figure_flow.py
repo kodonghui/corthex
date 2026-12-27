@@ -62,11 +62,16 @@ class FlowTest(unittest.TestCase):
                 main = [svg.find(".//*[@id='wire-{}']".format(id)).get("d")
                         for id in ("event", "threshold", "start", "return")]
                 x_values = []
+                gaps = []
                 for segment in main:
-                    line = re.fullmatch(r"M([\d.]+) [\d.]+ L([\d.]+) [\d.]+", segment)
+                    line = re.fullmatch(r"M([\d.]+) ([\d.]+) L([\d.]+) ([\d.]+)", segment)
                     self.assertIsNotNone(line, segment)
-                    x_values.extend(line.groups())
+                    x, start, end_x, end = line.groups()
+                    x_values.extend((x, end_x))
+                    gaps.append(float(end)-float(start))
                 self.assertEqual(len(set(x_values)), 1)
+                self.assertLessEqual(max(gaps)-min(gaps), 8)
+                self.assertEqual(len(svg.findall(".//*[@data-diagram-number='true']")), 8)
                 branch_y = [float(svg.find(".//*[@data-diagram-port-for='wire-{}']".format(id)).get("cy"))
                             for id in ("running", "stopped", "permission")]
                 self.assertTrue(branch_y[0] < branch_y[1] < branch_y[2])
@@ -142,10 +147,10 @@ class FlowTest(unittest.TestCase):
         self.assert_error(data, "T2", "transitions[0].to")
 
     def test_user_flow_example(self):
-        self.assert_example("user-flow-confirm", 4)
+        self.assert_example("user-flow-confirm", 6)
         for theme in THEMES:
             with self.subTest(theme=theme):
-                svg = self.render(example("user-flow-confirm"), theme, 4)
+                svg = self.render(example("user-flow-confirm"), theme, 6)
                 texts = [el.text for el in svg.iter(SVG + "text")]
                 for label in ("PC", "휴대폰", "확정하고 기록 요청", "실패 · 그림 버전이 바뀜", "시스템", "AI"):
                     self.assertIn(label, texts)
@@ -154,6 +159,10 @@ class FlowTest(unittest.TestCase):
                 port = svg.find(".//*[@data-diagram-port-for='wire-write-confirm']")
                 self.assertLess(bounds[1], float(port.get("cy")))
                 self.assertGreater(bounds[3], float(port.get("cy")))
+                self.assertNotEqual(svg.find(".//*[@data-diagram-button='send']").get("fill"), "none")
+                self.assertEqual(svg.find(".//*[@data-diagram-button='exit']").get("fill"), "none")
+                self.assertIn("그림 확정 이후 변경 내역 보기", texts)
+                self.assertIn("확정 취소하고 다음 단계 멈추기", texts)
                 failure = svg.find(".//*[@id='wire-changed']")
                 self.assertTrue(failure.get("stroke-dasharray"))
                 screen = svg.find(".//*[@data-diagram-id='changes']")

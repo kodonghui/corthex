@@ -1,10 +1,10 @@
 {
   "form": "flowchart",
   "lang": "ko",
-  "title": "새 턴 정리는 언제 시작하나",
+  "title": "새 턴 정리의 시작 조건",
   "tag": "CORTHEX 기억",
   "icon": "clock",
-  "summary": "훅이 정리할 턴과 시작 조건을 확인하고 정리 프로세스를 띄웁니다.",
+  "summary": "훅이 정리할 턴과 시작 조건을 확인하고 정리 프로세스를 띄웁니다",
   "caption": "켜진 프로젝트의 정리 시작 흐름. 훅 사건별 조건을 충족하고 진행 기록을 읽을 수 있으며, 실행 중인 정리나 고장 멈춤이 없고 동의와 전용 키가 있으면 뒤에서 정리를 시작합니다.",
   "source": "corthex f80bdba9 · memory.ko.md SPEC-010 · FL-005-curate-new-turns.ko.md",
   "nodes": [

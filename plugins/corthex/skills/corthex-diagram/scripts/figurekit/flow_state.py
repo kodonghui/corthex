@@ -1,8 +1,8 @@
 """State cards with named transition events, guards and return loops."""
 from .blocks import draw_card
-from .flow_layout import (Edge, align_level_links, channel_ports, draw_flow, draw_flow_label, flow_label_space,
-                          flow_legend, graph_positions, grid_for, limit_width, make_link,
-                          measured_cards, primary_path, validate_graph, word)
+from .flow_layout import (Edge, align_level_links, channel_ports, draw_flow, draw_flow_label, flow_header,
+                          flow_label_space, flow_legend, graph_positions, grid_for, limit_width, make_link,
+                          measured_cards, primary_path, role_icon, validate_graph, word)
 from .spec import array, boolean, failed, string
 
 
@@ -11,19 +11,18 @@ FIELDS = {"invariants": array(string, 1), "actions": array(string, 1),
 
 
 def _state_card(data, item, key):
-    chips = [{"label": word(data, en, ko), "tone": tone}
-             for field, en, ko, tone in (("initial", "Start", "시작", "info"),
-                                         ("final", "End", "끝", "off"))
-             if item.get(field)]
-    blocks = [{"type": "chips", "items": chips}] if chips else []
-    for field, en, ko in (("invariants", "Holds", "상태"), ("actions", "Actions", "할 수 있는 일")):
+    labels = [word(data, en, ko) for field, en, ko in (("initial", "Start", "시작"), ("final", "End", "끝"))
+              if item.get(field)]
+    badge = {"label": " · ".join(labels), "tone": "info" if item.get("initial") else "off"} if labels else None
+    blocks = []
+    for field, en, ko in (("invariants", "In this state", "이 상태에서"), ("actions", "Actions", "할 수 있는 일")):
         if field in item:
             blocks.extend([{"type": "heading", "label": word(data, en, ko)},
                            {"type": "list", "items": item[field]}])
     detail = item["value"] + (" · " + item["sub"] if item.get("sub") else "")
     icon = "flag" if item.get("initial") else "check" if item.get("final") else "layers"
     tone = "blue" if item.get("initial") else "gray" if item.get("final") else "violet"
-    return {**item, "sub": detail, "key": key, "icon": item.get("icon", icon),
+    return {**item, "sub": detail, "key": key, "icon": role_icon(item, icon), "badge": badge,
             "tone": item.get("tone", tone), "blocks": blocks}
 
 
@@ -33,6 +32,7 @@ def state(data, findings, theme, font):
                    edge_required={"event": string})
     if failed(findings):
         return None
+    data = flow_header(data, "layers")
     nodes = data["states"]
     edges = [Edge(e["id"], e["from"], e["to"], "key" if e.get("path") == "key" else e.get("kind", "pass"),
                   label=e["event"], detail=e.get("condition", "")) for e in data["transitions"]]
@@ -49,8 +49,9 @@ def state(data, findings, theme, font):
         limit_width(label.width, 0, "transitions[{}].event or condition".format(i))
         sides = channel_ports(edge, positions)
         if edge.source == edge.target:
-            # A self-loop needs at least one horizontal label run.
-            sides = (("right", "left"), ("right", "left"))
+            # Offer the open row and outside channels for the loop's event label.
+            loop_sides = ("right", "left", "bottom", "top")
+            sides = loop_sides, loop_sides
         elif positions[edge.source][0] == positions[edge.target][0]:
             sides = (sides[0], ("right",))
         links.append(make_link(edge, sides, theme, label=label))
@@ -58,7 +59,7 @@ def state(data, findings, theme, font):
                                      "pass": ("Transition", "상태 전이")})
     gap = max((link.label.width+72 for link in links), default=0)
     grid = grid_for(data, theme, cells, links, legend,
-                    column_gap=max(theme["column_gap"], gap), row_gap=86, row_center=True, spread=0)
+                    column_gap=max(theme["column_gap"], gap), row_gap=68, spread=0)
     links = align_level_links(grid, links, positions, keys, theme)
 
     def paint(canvas, card, box):

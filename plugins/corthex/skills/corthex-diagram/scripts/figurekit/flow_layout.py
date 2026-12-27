@@ -22,6 +22,7 @@ CARD_FIELDS = {
 }
 WIRES = tuple(kind for kind in LINE_LABELS if kind != "key")
 EDGE_FIELDS = {"kind": choice(*WIRES), "path": choice("key"), "label": string}
+ROLE_ICONS = {"person": "user", "ai": "bot", "automatic": "gear", "system": "server"}
 
 
 @dataclass(frozen=True)
@@ -41,6 +42,14 @@ def word(data, english, korean):
 
 def object_record(value):
     return isinstance(value, dict)
+
+
+def role_icon(card, fallback):
+    return card.get("icon", ROLE_ICONS.get(card.get("role"), fallback))
+
+
+def flow_header(data, icon):
+    return {**data, "icon": data.get("icon", icon), "summary": data["summary"].rstrip().rstrip(".")}
 
 
 def io_blocks(data, inputs, outputs):
@@ -225,14 +234,15 @@ def measured_cards(data, theme, cards, positions, where, *, minimum=None):
     for card in cards:
         id = card["id"]
         col, _ = positions[id]
-        size = measure_card(card, theme, lang=language, min_width=minimum, where=paths[id])
+        size = measure_card(card, theme, lang=language, min_width=minimum,
+                            where=paths[id], single_line=True)
         widths[col] = max(widths[col], limit_width(size.min_width, 0, paths[id]))
     layouts, cells = {}, []
     for card in cards:
         id = card["id"]
         col, row = positions[id]
         size = measure_card(card, theme, widths[col], lang=language, where=paths[id],
-                            min_width=minimum)
+                            min_width=minimum, single_line=True)
         layouts[id] = size
         cells.append(Cell(id, col, row, size.width, size.height))
     return layouts, cells
@@ -297,7 +307,7 @@ def flow_legend(data, edges, names):
 
 
 def grid_for(data, theme, cells, links, legend, *, compact=(), top=None, margin=None,
-             column_gap=None, row_gap=None, row_center=False, spread=80):
+             column_gap=None, row_gap=None, row_center=False, equal_height=False, spread=80):
     """Give column peers matching widths and center short end caps in their cells."""
     margin = theme["margin"] if margin is None else margin
     top = theme["content_top"] if top is None else top
@@ -325,8 +335,29 @@ def grid_for(data, theme, cells, links, legend, *, compact=(), top=None, margin=
         x = box.center[0] + shift
         y = box.top + ((rows[cell.row] - cell.height) / 2
                        if row_center or cell.id in compact else 0)
-        boxes[cell.id] = Rect(x-width/2, y, x+width/2, y+cell.height)
+        height = rows[cell.row] if equal_height else cell.height
+        boxes[cell.id] = Rect(x-width/2, y, x+width/2, y+height)
     return Grid(boxes, grid.width, grid.bottom, tuple(x+shift for x in grid.tracks_x), grid.tracks_y)
+
+
+def pack_columns(grid, positions, top, gap, fixed=()):
+    """Space each column by its own card heights on an automatic layout."""
+    columns = defaultdict(list)
+    for card, (col, row) in positions.items():
+        columns[col].append((row, card))
+    boxes = dict(grid.boxes)
+    tracks_y = list(grid.tracks_y)
+    for cards in columns.values():
+        if any(card in fixed for _, card in cards):
+            continue
+        y = top
+        for _, card in sorted(cards):
+            box = boxes[card]
+            boxes[card] = Rect(box.left, y, box.right, y+box.height)
+            y += box.height + gap
+            tracks_y.append(y-gap/2)
+    return Grid(boxes, grid.width, max(box.bottom for box in boxes.values()),
+                grid.tracks_x, tuple(sorted(set(tracks_y))))
 
 
 def align_branches(grid, positions, origins, top, gap):
@@ -423,7 +454,7 @@ def align_level_links(grid, links, positions, keys, theme):
 
 
 def draw_flow(data, theme, font, grid, links, edges, legend, keys, paint,
-              *, panels=(), obstacles=(), paint_label=None, deadline=None):
+              *, panels=(), obstacles=(), paint_panels=None, paint_label=None, deadline=None):
     """Route against painted cards and then draw cards, connectors and the source."""
     footer_y = grid.bottom + 36
     source_ink = theme["sub"] if theme["name"] == "board" else theme["on_background"]
@@ -439,6 +470,8 @@ def draw_flow(data, theme, font, grid, links, edges, legend, keys, paint,
                    deadline=deadline if deadline is not None else perf_counter() + 2.5)
     for panel in panels:
         canvas.panel(panel)
+    if paint_panels:
+        paint_panels(canvas)
     for card, box in grid.boxes.items():
         paint(canvas, card, box)
     for edge in edges:
@@ -447,6 +480,9 @@ def draw_flow(data, theme, font, grid, links, edges, legend, keys, paint,
         if paint_label:
             paint_label(canvas, edge, wire.label)
         elif edge.label:
-            canvas.wire_label(edge.id, wire.label, edge.label, edge.kind)
+            x, y = wire.label.center
+            on_line = any(abs(a[1]-y) < .01 and abs(b[1]-y) < .01 and min(a[0], b[0]) <= x <= max(a[0], b[0])
+                          for a, b in zip(wire.points, wire.points[1:]))
+            canvas.wire_label(edge.id, wire.label, edge.label, edge.kind, on_line=on_line)
     canvas.footer(footer_y, legend)
     return canvas

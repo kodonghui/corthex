@@ -3,11 +3,11 @@ from dataclasses import dataclass
 from math import ceil
 
 from .blocks import draw_blocks, measure_blocks, validate_blocks
-from .draw import boundary_text
+from .draw import boundary_text, number_badge_width
 from .flow_layout import (align_branches, card_width, channel_ports, draw_flow, edges_from,
-                          flow_legend, graph_positions, grid_for, limit_width,
-                          io_blocks, make_link, object_record, primary_path, snap_row_targets,
-                          validate_graph, word)
+                          flow_header, flow_legend, graph_positions, grid_for, limit_width,
+                          io_blocks, make_link, object_record, pack_columns, primary_path,
+                          role_icon, snap_row_targets, validate_graph, word)
 from .route import Cell, Rect
 from .spec import array, choice, error, failed, identifier, integer, string
 from .theme import ROLES
@@ -26,7 +26,7 @@ BRANCH_HEIGHT = 30
 class Step:
     node: dict
     where: str
-    number: str
+    number: int
     icon: str
     tone: str
     width: int
@@ -73,7 +73,8 @@ def _measure(data, theme, node, i, number, primary):
     icons = {"start": ("flag", "green"), "end": ("check", "gray"),
              "decision": ("shapes", "blue"), "step": ("queue", "violet")}
     default_icon, default_tone = icons[kind]
-    icon, tone = node.get("icon", default_icon), node.get("tone", default_tone)
+    icon = role_icon(node, default_icon) if kind in TERMINALS else node.get("icon")
+    tone = node.get("tone", default_tone)
     pad = theme["card_padding"]
     if kind in TERMINALS:
         label = _terminal_label(data, node)
@@ -81,7 +82,7 @@ def _measure(data, theme, node, i, number, primary):
         if node.get("role"):
             text += text_width(word(data, *ROLES[node["role"]][:2]), 11, 600)
             text += 2*theme["pill_padding"] + 8
-        return Step(node, where, "", icon, tone, limit_width(text + 54, 104, where + ".label"), 36)
+        return Step(node, where, 0, icon, tone, limit_width(text + 54, 104, where + ".label"), 36)
 
     blocks = tuple(io_blocks(data, node.get("inputs", ()), node.get("outputs", ())) +
                    node.get("blocks", []))
@@ -92,17 +93,17 @@ def _measure(data, theme, node, i, number, primary):
         if "detail" in row:
             width += text_width(row["detail"], 12)
         branch_sizes.append(width)
-    min_body = measure_blocks(blocks, theme, where=where + ".blocks").min_width
+    min_body = measure_blocks(blocks, theme, where=where + ".blocks", single_line=True).min_width
     body = max(min_body, max(branch_sizes, default=0)) + 2*pad
-    sequence = str(node.get("number", number)).zfill(2)
-    number_width = text_width(sequence, 11, 600) + 2*theme["pill_padding"] + 6
+    sequence = node.get("number", number)
+    number_width = number_badge_width(theme, sequence)+8
     width = card_width(data, theme, node, where, icon=icon, right=number_width,
                        body=body, minimum=244)
-    block_layout = measure_blocks(blocks, theme, width-2*pad, where=where + ".blocks")
-    block_height = block_layout.height + 12 if blocks else 0
-    branch_top = theme["card_header"] + block_height
-    height = branch_top + (8 + len(branches)*BRANCH_HEIGHT if branches else 0)
-    rows = tuple((row, branch_top + 4 + (j+.5)*BRANCH_HEIGHT)
+    block_layout = measure_blocks(blocks, theme, width-2*pad, where=where + ".blocks", single_line=True)
+    branch_top = theme["card_header"] + (pad+block_layout.height if blocks else 0)
+    branch_ink = 24 + BRANCH_HEIGHT*(len(branches)-1) if branches else 0
+    height = branch_top + (pad+branch_ink if branches else 0) + (pad if branches or blocks else 0)
+    rows = tuple((row, branch_top + pad + 12 + j*BRANCH_HEIGHT)
                  for j, row in enumerate(branches))
     return Step(node, where, sequence, icon, tone, width, height, blocks, rows)
 
@@ -139,17 +140,15 @@ def _paint(canvas, step, box, key, primary):
     left, right = box.left+pad, box.right-pad
     canvas.card(box, id=node["id"], key=key, gap=node.get("gap", False),
                 outside=node.get("outside", False))
-    right_space = canvas.pill_width(step.number, 11, 600)+6
-    canvas.card_header(Rect(box.left, box.top, box.right-right_space, box.bottom), node["label"],
+    canvas.card_header(box, node["label"],
                        node.get("sub", ""), icon=step.icon, tone=step.tone, role=node.get("role"),
-                       gap=node.get("gap", False), outside=node.get("outside", False), where=step.where)
-    canvas.pill(right, box.top+19.5, step.number, "off", size=11, height=19,
-                weight=600, anchor="end", where=step.where + ".number")
+                       gap=node.get("gap", False), outside=node.get("outside", False), where=step.where,
+                       number=step.number, key=key)
     if step.body or step.branches:
         canvas.hairline(box.left, box.top+t["card_header"], box.right)
     if step.body:
-        y = box.top + t["card_header"] + 6
-        blocks = measure_blocks(step.body, t, right-left, where=step.where + ".blocks")
+        y = box.top + t["card_header"] + pad
+        blocks = measure_blocks(step.body, t, right-left, where=step.where + ".blocks", single_line=True)
         draw_blocks(canvas, Rect(left, y, right, y+blocks.height), blocks)
     for row, offset in step.branches:
         cy = box.top+offset
@@ -167,6 +166,7 @@ def flowchart(data, findings, theme, font):
     _validate(data, findings)
     if failed(findings):
         return None
+    data = flow_header(data, "shapes")
     nodes = data["nodes"]
     edges = list(edges_from(data["links"]))
     start = next((n["id"] for n in nodes if n.get("kind") == "start"), nodes[0]["id"])
@@ -207,16 +207,12 @@ def flowchart(data, findings, theme, font):
     cells = [Cell(card, *positions[card], step.width, step.height) for card, step in steps.items()]
     grid = grid_for(data, theme, cells, links, legend,
                     compact={card for card, step in steps.items() if step.terminal}, row_gap=50, spread=38)
+    grid = pack_columns(grid, positions, theme["content_top"], 48,
+                        {node["id"] for node in nodes if "row" in node})
     grid = align_branches(grid, positions, branch_origins, theme["content_top"], 20)
     links = snap_row_targets(grid, links, keys, theme)
-    groups = {}
-    for card, (source, _) in branch_origins.items():
-        groups.setdefault(source, []).append(grid.boxes[card])
-    panels = [Rect(min(b.left for b in boxes), min(b.top for b in boxes),
-                   max(b.right for b in boxes), max(b.bottom for b in boxes)).expand(10)
-              for boxes in groups.values() if len(boxes) > 1]
 
     def paint(canvas, card, box):
         _paint(canvas, steps[card], box, card in keys, primary.get(card))
 
-    return draw_flow(data, theme, font, grid, links, edges, legend, keys, paint, panels=panels)
+    return draw_flow(data, theme, font, grid, links, edges, legend, keys, paint)
