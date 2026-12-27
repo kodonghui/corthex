@@ -38,3 +38,18 @@ Set `form` to `deployment`. Nest the device, runtime and service scopes with pan
 `depends_on` contains objects with a service `id` and an optional `condition` label. Each entry produces a dotted startup-order arrow from the prerequisite service to its dependent. The startup dependencies must be acyclic. Regular links use `pass`, `read` or `write`.
 
 [Deployment example](../assets/deployment-nexus.json)
+
+## Classes
+
+Set `form` to `class`. Use `sub` for the defining file and `kind` for `class`, `interface` or `data`. Each `attributes` and `methods` entry has a `label`, `visibility` of `public` or `private`, and a display `type`. Set `more` to count omitted members. List inherited members with their origin when it helps readers.
+
+Use these relationship kinds.
+
+| Kind | Direction and end |
+| --- | --- |
+| `inherit` | Put the parent in `from` above the child in `to`. A solid line has an outlined triangle at the parent. |
+| `implement` | Put the interface in `from` above its implementing class in `to`. A dashed line has an outlined triangle at the interface. |
+| `contain` | Put the owner in `from`. A solid line has a filled diamond at the owner. |
+| `depend` | Put the dependency's user in `from`. A dotted line has an open arrow at the dependency. |
+
+[Class example](../assets/class-memory.json)
