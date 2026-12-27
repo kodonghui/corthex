@@ -124,8 +124,7 @@
             "database",
             "app"
           ],
-          "line": "read",
-          "label": "20 ms"
+          "line": "read"
         }
       ],
       "metrics": {
@@ -145,7 +144,7 @@
           "label": "request"
         }
       ],
-      "key": [
+      "accent": [
         "database"
       ],
       "down": [
@@ -263,7 +262,7 @@
       "dim": [
         "database"
       ],
-      "key": [
+      "accent": [
         "cache"
       ],
       "changes": [

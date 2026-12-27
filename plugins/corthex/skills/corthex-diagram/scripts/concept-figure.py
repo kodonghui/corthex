@@ -12,7 +12,8 @@ import math
 import re
 import sys
 
-from figurekit.draw import Canvas, StepColumn, _attrs, _fit_width, _n, narrative_canvas_size, narrative_sheet
+from figurekit.draw import (Canvas, StepColumn, _attrs, _fit_width, _n, footer_bottom, narrative_canvas_size,
+                            narrative_legend_width, narrative_sheet)
 from figurekit.route import Rect
 from figurekit.spec import LayoutError, OutputPathError, checked_output, font_style, read_json, write_svg
 from figurekit.theme import THEMES
@@ -547,7 +548,7 @@ def plot(canvas, spec, lay, active, frame, bounds):
                          fit=lambda box: lay.inset_label(level, box), kind="distance", pad=pad)
 
     for i, (x, y) in enumerate(questions):
-        if on[i]:
+        if (active is None and i == 0) or (active is not None and on[i]):
             spots = [(x-gap, y+dy, "end") for dy in (0, -12, 12, -24, 24, -36, 36, -48, 48)
                      for gap in (17, 25, 35)]
             spots += [(x+dx, y-rise, "middle") for rise in (24, 33, 45, 57, 70)
@@ -605,6 +606,9 @@ def legend_rows(s, t, width, frame, lay):
 
 def draw_legend(canvas, s, rows, y, note):
     t = canvas.theme
+    if note:
+        canvas.text(t["margin"], y-22, s.words["made_up"], size=t["source_size"],
+                    fill=t["on_background"], limit=canvas.width-2*t["margin"], where="distance note", layer="labels")
     for row in rows:
         for offset, kind, value in row:
             x = t["margin"]+offset
@@ -614,11 +618,8 @@ def draw_legend(canvas, s, rows, y, note):
                 plot_line(canvas, (x, y), (x+24, y), kind, sample=True)
             canvas.text(x+32, y, value, size=t["legend_size"], weight=500, fill=t["on_background"], layer="labels")
         y += 26
-    if note:
-        canvas.text(t["margin"], y, s.words["made_up"], size=t["source_size"],
-                    fill=t["on_background"], limit=canvas.width-2*t["margin"], where="distance note", layer="labels")
     if canvas.data.get("source"):
-        canvas.footer(y+22*bool(note))
+        canvas.footer(canvas.height-footer_bottom(t))
 
 
 def render(s, frame_no=None, theme="board", font=""):
@@ -645,10 +646,10 @@ def render(s, frame_no=None, theme="board", font=""):
         column_data = StepColumn(t, column, titles, frame_no-1, notes=s.frame_notes(frame),
                                  heading=s.words["list"] if listed else "", rows=listed)
     bottom = max(lay.planes_bottom+25, top+(column_data.height if column_data else 0))
-    rows = legend_rows(s, t, width-2*margin, frame, lay)
+    rows = legend_rows(s, t, narrative_legend_width(data, t, width), frame, lay)
     note = bool(frame.get("list") or frame.get("distances"))
-    legend_y = bottom+26
-    height = legend_y + 26*len(rows) + 22*bool(note and data.get("source")) + 44
+    legend_y = bottom+26+22*note
+    height = legend_y+26*max(0, len(rows)-1)+footer_bottom(t)
     canvas = Canvas(data, t, width, height, font)
     if frame_no:
         canvas.title = " · ".join(part for part in (data["title"], titles[frame_no-1]) if part)

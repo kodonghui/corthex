@@ -104,7 +104,7 @@ A frame holds:
 | Same node on another layer | Dotted grey line |
 | Distance from the question | Dashed red line with the value |
 
-The focused plane sits above the panel background. The surrounding planes are shallower and their marks are quieter. The question label sits to the left of or above the star within the plane. Distance labels start beside the middle of their own segment, with shorter segments placed first and alternate positions used where a mark or line is in the way. In the step column, the current card expands for the reason and the ranked list with distances. Past and future cards show their title on one line. The legend contains the marks and lines used in that frame.
+The focused plane sits above the panel background. The surrounding planes are shallower and their marks are quieter. The question label sits to the left of or above the star within the plane. The structure view labels the repeated question once. Distance labels start beside the middle of their own segment, with shorter segments placed first and alternate positions used where a mark or line is in the way. In the step column, the current card expands for the reason and the ranked list with distances. Past and future cards show their title on one line. The legend contains the marks and lines used in that frame.
 
 ### What it checks
 

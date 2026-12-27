@@ -7,8 +7,8 @@ import sys
 from time import perf_counter
 
 from figurekit.blocks import _ROLE_ICONS, draw_blocks, measure_blocks, validate_blocks
-from figurekit.draw import (Canvas, StepColumn, _attrs, _fit_width, label_space,
-                            narrative_canvas_size, narrative_sheet, pill_width)
+from figurekit.draw import (Canvas, StepColumn, _attrs, _fit_width, display_text, footer_bottom, label_space,
+                            narrative_canvas_size, narrative_legend_width, narrative_sheet, pill_width)
 from figurekit.icons import ICONS
 from figurekit.legacy import QUIET_ROLES, ROLES  # Keep the original exports for context consumers.
 from figurekit.route import MIN_STEP, Link, Port, Rect, RouteError, corners, route
@@ -23,6 +23,8 @@ KINDS = {
 }
 PANEL_INSET = 14
 CARD_BODY_PADDING = 14
+CARD_PARALLEL_GAP = 24
+CARD_LABEL_GAP = 16
 LINES = ("pass", "write", "read")
 STATUS = {
     "new": ("+", "ok"), "gone": ("−", "off"), "changed": ("~", "info"),
@@ -30,7 +32,7 @@ STATUS = {
 }
 STEP_TONES = set(THEMES["board"]["tone"])
 STEP_KINDS = ("setup", "problem", "solution", "technique", "tradeoff", "insight", "recap")
-MARKS = ("key", "down", "dim", "changed")
+MARKS = ("key", "accent", "down", "dim", "changed")
 VISIBILITY = ("show", "add", "remove")
 LIMIT = {"steps": 12, "first": 5, "nodes": 12, "new": 3, "note": 220}
 WORDS = {
@@ -112,8 +114,14 @@ def record(value, where, out, required, optional=None):
             finding(out, "S1", "{}.field[{}]".format(where, i), "unknown field; ignored", "warn")
 
 
-def node_blocks(node):
-    return [{"type": field, "items": node[field]} for field in ("values", "chips") if node.get(field)]
+def chip_key(chip):
+    return chip["label"], chip.get("tone", "off")
+
+
+def node_blocks(node, shared=()):
+    values = node.get("values", [])
+    chips = [chip for chip in node.get("chips", []) if not shared or chip_key(chip) not in shared]
+    return [{"type": kind, "items": items} for kind, items in (("values", values), ("chips", chips)) if items]
 
 
 def structure(data, out):
@@ -249,6 +257,10 @@ def states(data, out):
         for field in MARKS + ("tags",):
             if set(step.get(field, []))-visible:
                 finding(out, "S6", where+"."+field, "mark or tag names a hidden node")
+        accent = step.get("accent", step.get("key", []))
+        accent_limit = len(visible)//3
+        if len(accent) > accent_limit:
+            finding(out, "S17", where+".accent", "use at most one highlighted border per three visible cards", "warn")
         moves = []
         for j, flow in enumerate(step.get("flows", [])):
             via = flow["via"]
@@ -275,7 +287,7 @@ def states(data, out):
         old_metrics = metrics.copy()
         metrics.update({k: str(v) for k, v in step.get("metrics", {}).items()})
         result.append({
-            "vis": visible.copy(), "added": visible-before, "removed": before-visible,
+            "vis": visible.copy(), "added": visible-before, "removed": before-visible, "accent": set(accent[:accent_limit]),
             "fresh": visible-shown, "links": active, "new_links": active-previous_links,
             "removed_links": previous_links-active, "moves": moves, "metrics": metrics.copy(),
             "metric_changed": {k for k in metrics if metrics[k] != old_metrics.get(k)},
@@ -363,7 +375,7 @@ def tracks_cross(a, b):
 
 
 class Model:
-    def __init__(self, data, resolved, theme):
+    def __init__(self, data, resolved, theme, *, deadline, stage_extra=0):
         self.data, self.states, self.steps = data, resolved, data["steps"]
         self.nodes = {n["id"]: n for n in data["nodes"]}
         self.ko = data.get("lang") == "ko"
@@ -376,7 +388,7 @@ class Model:
             self.header["icon"] = data.get("icon", "shapes")
             theme = dict(theme, stage_title_icon=True)
         size = data.get("size", {})
-        self.sw, self.sh, self.cw = (size.get("stage_width", 690), size.get("stage_height", 400),
+        self.sw, self.sh, self.cw = (size.get("stage_width", 720), size.get("stage_height", 400),
                                      size.get("column_width", 290))
         titles = [self.example_label(st, "title") for st in self.steps]
         kinds = [self.words[st["kind"]] if st.get("kind") in STEP_KINDS else st.get("kind", "") for st in self.steps]
@@ -391,6 +403,8 @@ class Model:
         self.column_width = self.width-2*self.left-20-self.panel_width
         if "stage_width" not in size:
             self.sw = self.panel_width
+        else:
+            self.sw = min(self.sw+stage_extra, self.panel_width)
         self.offset = self.left+(self.panel_width-self.sw)/2
         t["wire"] = dict(t["wire"], inactive=(t["faint"], 1.2, ""), dashed=(t["faint"], 1.3, "5 4"))
         t["wire_ink"] = dict(t["wire_ink"], inactive=t["on_background"], dashed=t["on_background"])
@@ -399,9 +413,18 @@ class Model:
             # Leave the visible run clear of the backing and endpoint strokes.
             t["line_space"] += 2
 
+        shown = [node for nid, node in self.nodes.items() if any(nid in s["vis"] for s in resolved)]
+        self.shared_role, self.shared_chips = None, ()
+        if len(shown) > 1:
+            role = shown[0].get("actor_role")
+            if all(node.get("actor_role") == role for node in shown):
+                self.shared_role = role
+            self.shared_chips = tuple(sorted(set.intersection(*(set(map(chip_key, node.get("chips", [])))
+                                                               for node in shown))))
+
         # Measure all the cards and chip reservations once for the whole series.
         sizes, self.content = self.measure_nodes()
-        self.box, self.chips = self.node_boxes(sizes)
+        self.box, self.chips, self.shared_badges = self.node_boxes(sizes)
         self.tags = [self.tag_boxes(i) for i in range(len(self.steps))]
         self.columns = [
             StepColumn(t, self.column_width, titles, i, notes=self.step_notes(i),
@@ -412,9 +435,9 @@ class Model:
             for i, st in enumerate(self.steps)]
         self.legend = self.legend_layout()
         self.legend_top = max(self.sh, max(c.height for c in self.columns))+16
-        self.height = math.ceil(self.top + self.legend_top +
-                                max((b[3] for _, b in self.legend), default=0) + 54)
-        deadline = perf_counter()+2.4
+        last_legend = max(((b[1]+b[3])/2 for _, b in self.legend), default=0)
+        self.height = math.ceil(self.top+self.legend_top+last_legend+footer_bottom(t))
+        deadline = min(deadline, perf_counter()+2.4)
         self.routes = [self.plan_routes(i, deadline) for i in range(len(self.steps))]
 
     def example_label(self, item, field):
@@ -459,15 +482,17 @@ class Model:
             where = "nodes[{}]".format(self.index[nid])
             label = text_width(self.example_label(node, "label"), t["name_size"], 600)
             sub = text_width(self.sub(nid), t["detail_size"])
-            if "actor_role" in node:
-                badge = ROLE_BADGES[node["actor_role"]][int(self.ko)]
+            role = node.get("actor_role")
+            if role and role != self.shared_role:
+                badge = ROLE_BADGES[role][int(self.ko)]
                 label += pill_width(t, badge, 11, 600, reserve=True)+10
             detail = node.get("detail", "")
             detail_width = text_width(detail, t["detail_size"]+.5, 500)
             values_width = max((text_width(row["label"], t["detail_size"]+.5) +
                                 text_width(row["value"], t["detail_size"]+.5, 600)+36
                                 for row in node.get("values", [])), default=0)
-            chips_width = max((pill_width(t, chip["label"], reserve=True) for chip in node.get("chips", [])), default=0)
+            chips_width = max((pill_width(t, chip["label"], reserve=True) for chip in node.get("chips", [])
+                               if chip_key(chip) not in self.shared_chips), default=0)
             states = dict.fromkeys(tuple(self.status(i, nid)) for i in range(len(self.steps)))
             status_width = max((sum(pill_width(t, self.status_label(k), reserve=True)+6 for k in state)
                                 for state in states), default=0)
@@ -484,7 +509,7 @@ class Model:
                     block = {"type": "heading", "label": detail} if detail else None
                 layouts[state] = measure_blocks([block], t, usable, where=where) if block else None
             slot = max((layout.height for layout in layouts.values() if layout), default=0)
-            extras = measure_blocks(node_blocks(node), t, usable, where=where)
+            extras = measure_blocks(node_blocks(node, self.shared_chips), t, usable, where=where)
             body = slot+(10 if slot and extras.height else 0)+extras.height
             height = math.ceil(t["card_header"]+max(50, body+2*CARD_BODY_PADDING))
             sizes[nid] = (width, height)
@@ -501,8 +526,15 @@ class Model:
             label_width = text_width(metric["label"], t["detail_size"], 500)
             value = max(text_width(s["metrics"].get(mid, "—"), t["name_size"], 600) for s in self.states)
             entries.append((metric, math.ceil(label_width+value+46)))
-        chips = layout_rows(entries, self.sw, PANEL_INSET, 36, pad=min(left.values()), end_pad=PANEL_INSET)
-        top = max((b[3] for _, b in chips), default=0)+24
+        badges = list(self.shared_chips)
+        if self.shared_role:
+            en, ko, tone = ROLE_BADGES[self.shared_role]
+            badges.insert(0, (ko if self.ko else en, tone))
+        entries += [(item, pill_width(t, item[0], 12, 600, reserve=True)) for item in dict.fromkeys(badges)]
+        header = layout_rows(entries, self.sw, PANEL_INSET, 36, pad=min(left.values()), end_pad=PANEL_INSET)
+        chips = [(item, box) for item, box in header if isinstance(item, dict)]
+        shared_badges = [(item, box) for item, box in header if isinstance(item, tuple)]
+        top = max((b[3] for _, b in header), default=0)+24
         row_heights = defaultdict(int)
         for nid, node in self.nodes.items():
             row_heights[node["y"]] = max(row_heights[node["y"]], sizes[nid][1])
@@ -522,9 +554,9 @@ class Model:
                          y < b[3]+4 and b[1] < bottom+4), default=0)
             shift = max(0, shift)
             if right+shift > self.sw-PANEL_INSET:
-                return boxes, chips
+                return boxes, chips, shared_badges
             spaced[nid] = (x+shift, y, right+shift, bottom)
-        return {nid: spaced[nid] for nid in boxes}, chips
+        return {nid: spaced[nid] for nid in boxes}, chips, shared_badges
 
     def legend_layout(self):
         kinds, lines, marks = set(), set(), set()
@@ -541,15 +573,18 @@ class Model:
                 marks.add("new")
             if state["removed"]:
                 marks.add("gone")
-            marks.update(m for m in MARKS if self.steps[i].get(m))
+            if state["accent"]:
+                marks.add("key")
+            marks.update(m for m in ("down", "dim", "changed") if self.steps[i].get(m))
         labels = [(k, self.words[k]) for k in (*KINDS, *LINES, "inactive", "dashed",
                                                "new", "gone", "changed", "key", "down", "dim", "zone")
                   if k in kinds | lines | marks]
+        width = narrative_legend_width(self.header, self.theme, self.width)
         return layout_rows([(entry, 36+text_width(entry[1], self.theme["legend_size"], 500)) for entry in labels],
-                           self.width-2*self.left+16, 0, 24, pad=8)
+                           width, 0, 24, pad=0)
 
     def card_bounds(self, i, nid):
-        halo = self.theme["key_radius"] if nid in self.steps[i].get("key", []) else 0
+        halo = self.theme["key_radius"] if nid in self.states[i]["accent"] else 0
         return Rect(*self.box[nid]).expand(halo)
 
     def zone_box(self, zone, i):
@@ -578,7 +613,22 @@ class Model:
         moves = [(a, b, kind, label, k+1) for k, (a, b, _, kind, label) in enumerate(state["moves"])]
         inactive = [(link["from"], link["to"], "dashed" if link.get("dash") else "inactive", link.get("label", ""), 0)
                     for j, link in enumerate(self.links) if j in state["links"]-used]
-        return moves + inactive
+        return [(a, b, kind, self.wire_text(i, label, a, b), number)
+                for a, b, kind, label, number in moves+inactive]
+
+    def wire_text(self, i, label, a, b):
+        if not label:
+            return ""
+        known = set()
+        for nid in (a, b):
+            node = self.nodes[nid]
+            if not self.status(i, nid):
+                known.add(node.get("detail", ""))
+            for row in node.get("values", []):
+                known.update((row["label"], row["value"]))
+            known.update(chip["label"] for chip in node.get("chips", []))
+        shown = {display_text(text).strip().casefold() for text in known}
+        return "" if display_text(label).strip().casefold() in shown else label
 
     def plan_routes(self, i, deadline):
         t, state = self.theme, self.states[i]
@@ -587,6 +637,7 @@ class Model:
         boxes = {nid: self.card_bounds(i, nid) for nid in self.nodes if nid in state["vis"] | state["removed"]}
         zones = self.data.get("zones", [])
         occupied = [b for _, b in self.chips]+list(self.tags[i].values())
+        occupied += [b for _, b in self.shared_badges]
         occupied += [self.zone_label_box(zones[z], i) for z in state["zones"]]
         panels = [Rect(*self.zone_box(zones[z], i)) for z in state["zones"]]
         groups = defaultdict(list)
@@ -621,12 +672,19 @@ class Model:
             value = "{} · {}".format(number, label) if number and label else str(number) if number else label
             labels.append(value)
             space = label_space(t, value) if value else None
-            links.append(Link(edge, Port(a, (start,), sa), Port(b, (end,), sb), space))
+            first, last = Port(a, (start,), sa), Port(b, (end,), sb)
+            if abs(p[axis]-q[axis]) >= MIN_STEP:
+                x, y = box_a.center
+                u, v = box_b.center
+                first = Port(a, ("right" if u >= x else "left", "bottom" if v >= y else "top"))
+                last = Port(b, ("left" if u >= x else "right", "top" if v >= y else "bottom"))
+            links.append(Link(edge, first, last, space))
             paths.append(dogleg(p, q, horizontal))
         inset = PANEL_INSET
         options = dict(bounds=Rect(inset, inset, max(inset+1, self.sw-inset), max(inset+1, self.sh-inset)),
                        obstacles=[Rect(*b) for b in occupied], panels=panels, radius=t["wire_radius"],
-                       head=t["arrow_length"], port=t["port_radius"], deadline=deadline)
+                       head=t["arrow_length"], port=t["port_radius"], deadline=deadline,
+                       card_parallel_gap=CARD_PARALLEL_GAP, card_label_gap=CARD_LABEL_GAP)
         routed = None
         if links:
             try:
@@ -710,7 +768,7 @@ def lint_model(model, out):
                 finding(out, "S10", where, "removals and '-' changes do not agree", "warn")
         sig = (state["vis"], state["links"], state["moves"], state["removed"], state["added"] if i else set(),
                state["metrics"], state["metric_changed"] if i else set(), state["zones"],
-               *(set(st.get(k, [])) for k in MARKS), st.get("tags", {}))
+               state["accent"], *(set(st.get(k, [])) for k in ("down", "dim", "changed")), st.get("tags", {}))
         if sig == previous:
             finding(out, "S18", where, "same picture as the previous step", "warn")
         previous = sig
@@ -784,7 +842,13 @@ def evaluate(data, theme="board"):
     if failed(out):
         return out, None
     try:
-        model = Model(data, resolved, THEMES[theme])
+        deadline = perf_counter()+3.6
+        model = Model(data, resolved, THEMES[theme], deadline=deadline)
+        if model.sw < model.panel_width and any(route[-1] for route in model.routes):
+            # Let a tight input use blank space already inside its panel.
+            wider = Model(data, resolved, THEMES[theme], deadline=deadline, stage_extra=2*CARD_LABEL_GAP)
+            if not any(route[-1] for route in wider.routes):
+                model = wider
     except LayoutError as exc:
         finding(out, "S17", "layout", str(exc))
         return out, None
@@ -805,23 +869,19 @@ def draw_node(canvas, m, i, nid):
     status = tuple(m.status(i, nid))
     gone = nid in state["removed"]
     quiet = gone or "dim" in status
-    key = nid in step.get("key", []) and not gone
+    key = nid in state["accent"]
     canvas.add("<g" + _attrs(data_node_index=m.index[nid], data_box=" ".join(map(str, m.box[nid])),
-                             data_state="removed" if gone else "visible") + ">")
+                             data_state="removed" if gone else "visible", data_accent="true" if key else None) + ">")
     canvas.card(box, key=key, gap=gone, id=str(m.index[nid]), soft=quiet)
     if quiet and not gone:
         canvas.rect(box, t["inner"], t["inner_border"], radius=t["card_radius"])
-    emphasis = next((k for k in ("down", "changed", "new") if k in status), None)
-    if emphasis:
-        tone = STATUS[emphasis][1]
-        canvas.rect(box, stroke=t["pill"][tone][1], stroke_width=1.6, radius=t["card_radius"])
     icon, tone = KINDS[node["kind"]]
     role = node.get("actor_role")
     layouts, slot, extras, body = m.content[nid]
     header_height = t["card_header"]
     top = box.top+(CARD_BODY_PADDING if body else (box.height-header_height)/2)
     header = Rect(box.left, top, box.right, top+header_height)
-    canvas.card_header(header, m.example_label(node, "label"), m.sub(nid), role=role,
+    canvas.card_header(header, m.example_label(node, "label"), m.sub(nid), role=role if role != m.shared_role else None,
                        icon=node.get("icon", _ROLE_ICONS.get(role, icon)),
                        tone="gray" if quiet else node.get("tone", tone), where="nodes[{}]".format(m.index[nid]))
     left, right = box.left+t["card_padding"], box.right-t["card_padding"]
@@ -863,7 +923,7 @@ def draw_legend(canvas, m):
                         radius=4, dash=t["lane_dash"] if kind == "zone" else None, layer="labels")
         canvas.text(x+29, cy, label, size=t["legend_size"], weight=500, fill=t["on_background"], layer="labels")
     canvas.add("</g>", "labels")
-    canvas.footer(canvas.height-36)
+    canvas.footer(canvas.height-footer_bottom(t))
 
 
 def frame(m, i, font="", *, wire_prefix=""):
@@ -909,6 +969,9 @@ def frame(m, i, font="", *, wire_prefix=""):
         label = canvas.text(box.left+12, box.center[1], metric["label"], size=t["detail_size"], weight=500, fill=t["sub"])
         canvas.text(box.right-12, box.center[1], state["metrics"].get(mid, "—"), size=t["name_size"], weight=600,
                     anchor="end", limit=box.right-label.right-28, where="metrics[{}] value".format(j))
+    for (label, tone), bounds in m.shared_badges:
+        box = m.offset_rect(bounds)
+        canvas.pill(box.left, box.center[1], label, tone, size=12, weight=600)
     m.columns[i].draw(canvas, m.width-m.left-m.column_width, m.top, m.words["steps"])
     draw_legend(canvas, m)
     return canvas

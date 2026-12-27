@@ -67,7 +67,7 @@ Use `--theme board` (the default) for the light workboard or `--theme stage` for
 | `title`, `caption` | Title and description, also in SVG metadata. Put the caption beside the figure. |
 | `summary`, `source`, `icon` | Optional one-line takeaway with no closing period, footer source and title icon. The title uses the shapes icon by default. |
 | `lang`, `labels` | `en` or `ko`; optional overrides of words in the legend and step column |
-| `size` | `stage_width`, `stage_height`, `column_width` in pixels |
+| `size` | `stage_width`, `stage_height`, `column_width` in pixels. The scene can use spare width inside its existing panel if its connectors need more space. |
 | `nodes` | Objects with unique `id`, `label`, optional actual name `sub`, `kind` (`term`, `doc`, `store`, `proc`, `decide`, `llm`), `x` and `y` in 0–100. Left to right, top to bottom. Set `actor_role` (`person`, `ai`, `automatic`, `system`) for each actor and action. Data nodes and older specs may omit it. |
 | Node `icon`, `tone` | Optional overrides. `icon` uses a symbol from the [icon catalog](../scripts/figurekit/icons.py). Without it, the actor role supplies a user, bot, gear or server icon. A node without a role uses its kind's icon. `tone` accepts `green`, `pink`, `orange`, `blue`, `violet` or `gray` and defaults by node kind. |
 | Node `detail` | Optional one-line description of what the node does. The node's state pills occupy this place during a state change. |
@@ -82,7 +82,7 @@ Use `--theme board` (the default) for the light workboard or `--theme stage` for
 | `title`, `kind`, `note` | Short noun heading, step kind and reason |
 | `show`, `add`, `remove` | `show` replaces the previous visible set; otherwise add/remove from the preceding step. Do not combine show with add/remove. |
 | `flows` | Objects with `via` list of at least two connected node ids, optional `line` (pass by default, write, read), `label` for first move, `labels` per move. A nonempty first entry in `labels` overrides `label` with a warning. |
-| `key`, `down`, `dim`, `changed` | Lists of visible node ids to mark, stop, fade or mark with tilde |
+| `accent`, `key`, `down`, `dim`, `changed` | Lists of visible node IDs. `accent` selects highlighted borders for up to one third of the visible cards. `key` is the older spelling. `down`, `dim` and `changed` describe the card state. |
 | `tags` | Map from visible node id to a short tag below the box |
 | `metrics` | Map from metric id to displayed value; earlier values persist until replaced |
 | `changes` | List of strings starting with `+ `, `~ ` or `- `; match additions and removals of boxes and links, and explain other changes |
@@ -91,9 +91,9 @@ Use `--theme board` (the default) for the light workboard or `--theme stage` for
 
 | Part | Appearance |
 | --- | --- |
-| Nodes | Shared cards with icon, name, actual name and a role badge beside the name. Card content is measured across the series to keep position and size fixed. |
-| Connections | Inactive light grey lines; active numbered flows in pass, write or read style |
-| Marks | Named pills and borders for added (+), removed (−), changed (~) and stopped (×), plus key and faded states |
+| Nodes | Shared cards with icon, name, actual name and a role badge beside the name. Roles and content chips shared by every card appear once above the panel. Card content is measured across the series to keep position and size fixed. |
+| Connections | Inactive light grey lines. Active numbered flows use pass, write or read colors. Labels stay 16 px from cards and parallel runs stay 24 px from cards. Text already in an endpoint's content stays on that card. |
+| Marks | Named pills for added (+), removed (−), changed (~) and stopped (×) states. Removed cards have dashed outlines. Faded cards use a quiet fill. Accent cards have highlighted borders. |
 | Zones | Dotted group boundary with label, enclosing only members drawn in this step and their tags |
 | Metrics | Value chips above the stage, reserved widths throughout |
 | Column | A card for each step. The current card shows the kind, reason and list of changes. |

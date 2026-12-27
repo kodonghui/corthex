@@ -363,12 +363,22 @@ class SpecTest(unittest.TestCase):
                     self.assertEqual(found, [])
                     root = ET.fromstring(source)
                     self.assertTrue(all(float(el.get("font-size")) >= 11 for el in root.iter(SVG+"text")))
-                    for j, (source, target, points, _, _, number) in enumerate(model.frame_geometry(i)[0]):
-                        self.assertLessEqual(len(points), 4)
+                    routes, labels, _ = model.frame_geometry(i)
+                    card_ids = model.states[i]["vis"] | model.states[i]["removed"]
+                    cards = [model.card_bounds(i, nid) for nid in card_ids]
+                    for j, (source, target, points, _, _, number) in enumerate(routes):
                         if source in ("client", "balancer") and target in ("balancer", "app") and i >= 4:
                             self.assertEqual(len(points), 2)
                         self.assertTrue(all(math.dist(a, b) >= figure.MIN_STEP-.001
                                             for a, b in zip(points[1:-2], points[2:-1])))
+                        for a, b in zip(points, points[1:]):
+                            vertical = a[0] == b[0]
+                            low, high = sorted((a[int(vertical)], b[int(vertical)]))
+                            for card in cards:
+                                lo, hi = (card.top, card.bottom) if vertical else (card.left, card.right)
+                                edges = (card.left, card.right) if vertical else (card.top, card.bottom)
+                                if max(low, lo) < min(high, hi):
+                                    self.assertGreaterEqual(min(abs(a[int(not vertical)]-edge) for edge in edges), 23.999)
                         if not number:
                             continue
                         x, y = points[-1]
@@ -377,6 +387,11 @@ class SpecTest(unittest.TestCase):
                         self.assertTrue(x in (b.left, b.right) or y in (b.top, b.bottom))
                         self.assertIsNotNone(root.find(".//*[@data-diagram-arrow-for='wire-{}']".format(j)))
                         self.assertIsNotNone(root.find(".//*[@data-diagram-port-for='wire-{}']".format(j)))
+                    for _, label, _ in labels:
+                        for card in cards:
+                            dx = max(0, card.left-label.right, label.left-card.right)
+                            dy = max(0, card.top-label.bottom, label.top-card.bottom)
+                            self.assertGreaterEqual(math.hypot(dx, dy), 15.999)
                     if theme == "stage":
                         self.assertIsNotNone(root.find(".//*[@data-diagram-label-for]"))
             source = figure.sheet(model, [0, 2, 0], 2)
@@ -403,6 +418,30 @@ class SpecTest(unittest.TestCase):
         self.assertEqual(found, [])
         self.assertEqual(edges, 2)
         self.assertTrue(complete)
+
+    def test_stage_uses_spare_panel_space_for_legacy_connector_labels(self):
+        from test_diagram import diagram_check
+
+        data = example()
+        data["size"].update(stage_width=1000, stage_height=480, column_width=340)
+        for node, x in zip(data["nodes"], (0, 26, 54, 100, 100)):
+            node["x"] = x
+            node.pop("detail")
+            node.pop("icon", None)
+            node.pop("tone", None)
+        data["steps"][0]["flows"][1]["label"] = "20 ms"
+        data["steps"][4]["flows"][0]["labels"] = ["request", "route"]
+        for i in (1, 5):
+            data["steps"][i]["key"] = data["steps"][i].pop("accent")
+
+        findings, model = figure.evaluate(data, "stage")
+        self.assertEqual(findings, [])
+        self.assertGreater(model.sw, data["size"]["stage_width"])
+        self.assertLessEqual(model.sw, model.panel_width)
+        found, _, count, complete = diagram_check.svg_check(figure.sheet(model, list(range(6)), 2))
+        self.assertEqual(found, [])
+        self.assertTrue(complete)
+        self.assertEqual(count, 18)
 
     def test_routes_around_a_box_added_to_the_same_row(self):
         from test_diagram import diagram_check
@@ -435,6 +474,27 @@ class SpecTest(unittest.TestCase):
 
 
 class SvgTest(unittest.TestCase):
+    def test_shared_badges_and_accent_budget(self):
+        data = small()
+        data.update(lang="ko", labels={"inactive": "바깥"})
+        for node in data["nodes"]:
+            node.update(actor_role="system", chips=[{"label": "공개 범위", "tone": "info"}])
+        data["nodes"][0]["detail"] = "요청 시작"
+        data["steps"][0]["flows"][0]["label"] = "요청 시작"
+        data["nodes"][2]["detail"] = "저장소 읽기"
+        data["steps"][1]["flows"][0]["label"] = "저장소 읽기"
+        data["steps"][1]["accent"] = ["b", "c"]
+        findings, model = figure.evaluate(data)
+        self.assertTrue(any(code == "S17" and "highlighted border" in msg for code, _, msg in findings))
+        first, recap = parse(model, 0), parse(model, 1)
+        labels = [el.text for el in first.iter(SVG+"text")]
+        for item in ("시스템", "공개 범위", "요청 시작"):
+            self.assertEqual(labels.count(item), 1)
+        recap_labels = [el.text for el in recap.iter(SVG+"text")]
+        self.assertIn("외부", recap_labels)
+        self.assertIn("1 · 저장소 읽기", recap_labels)
+        self.assertEqual([el.get("data-node-index") for el in recap.findall(".//*[@data-accent='true']")], ["1"])
+
     def test_worked_example_card_content_stays_aligned_through_state_changes(self):
         for theme in figure.THEMES:
             findings, model = figure.evaluate(example(), theme)
@@ -449,6 +509,9 @@ class SvgTest(unittest.TestCase):
                 labels = {el.text for el in legend.iter(SVG+"text")}
                 self.assertEqual(labels, {"Pass", "Write", "Read", "Inactive connection", "New",
                                           "Changed", "Key step", "Down", "Faded", "+", "~", "×"})
+                source = next(el for el in root.iter(SVG+"text") if el.text == model.header["source"])
+                inset = model.theme["board_inset"] if theme == "board" else 0
+                self.assertAlmostEqual(model.height-inset-text_box(source).bottom, 24, places=3)
                 self.assertTrue(all(model.left+figure.PANEL_INSET <= model.offset+x <=
                                     model.left+model.panel_width-figure.PANEL_INSET and
                                     figure.PANEL_INSET <= y <= model.sh-figure.PANEL_INSET
