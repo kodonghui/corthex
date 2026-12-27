@@ -1,14 +1,14 @@
 """Tree figures and layered dependency diagrams."""
 from collections import Counter, defaultdict
 
-from .blocks import draw_blocks, draw_card, measure_blocks, measure_card
+from .blocks import draw_blocks, draw_card, measure_blocks, measure_card, validate_card
 from .draw import Canvas, footer_width, header_width, label_space, pill_width
 from .icons import ICONS
 from .legacy import example_items, gap, schema, semantics
 from .route import Link, Port, Rect, route
 from .spec import (OBJECTS, LayoutError, WidthError, array, boolean, check_key_budget, choice,
                    error, failed, form_fields, identifier, record, string, unique)
-from .theme import ROLES, WIDTHS
+from .theme import MINDMAP_TONES, ROLES, WIDTHS
 from .widths import text_width
 
 
@@ -596,4 +596,112 @@ def sitemap(data, findings, theme, font):
     return canvas
 
 
-FORMS = {"layers": layers, "sitemap": sitemap}
+_BRANCH_ICONS = ("box", "table", "clock", "branch", "layers", "list", "idea", "folder",
+                 "chart", "tag", "flag", "book", "globe", "target", "gear", "file")
+_BRANCH_TONES = ("blue", "green", "teal", "orange", "violet", "pink", "gray")
+
+
+def _mindmap_schema(data, findings):
+    form_fields(data, findings, {"topic": lambda value: isinstance(value, dict), "branches": OBJECTS},
+                {"icon": choice(*ICONS)})
+    if failed(findings):
+        return
+    topic = data["topic"]
+    validate_card(topic, findings, "topic")
+    if not (topic.get("sub") or topic.get("blocks")):
+        error(findings, "T1", "topic", "give the topic a description or content blocks")
+    ids = [topic["id"]] if identifier(topic.get("id")) else []
+    for i, branch in enumerate(data["branches"]):
+        record(branch, "branches[{}]".format(i), findings,
+               {"id": identifier, "label": string, "items": array(string, 1)},
+               {"sub": string, "icon": choice(*ICONS), "tone": choice(*_BRANCH_TONES),
+                "display": choice("list", "chips")})
+        if identifier(branch.get("id")):
+            ids.append(branch["id"])
+    unique(ids, findings, "topic and branches")
+
+
+def _mindmap_branch(branch, index, lang):
+    items = branch["items"]
+    count = len(items)
+    badge = "{}개".format(count) if lang == "ko" else "{} item{}".format(count, "" if count == 1 else "s")
+    display = branch.get("display", "list")
+    if display == "chips":
+        items = [{"label": item} for item in items]
+    return dict(branch, icon=branch.get("icon", _BRANCH_ICONS[index % len(_BRANCH_ICONS)]),
+                tone=branch.get("tone", _BRANCH_TONES[index % len(_BRANCH_TONES)]),
+                badge={"label": badge, "tone": "off"}, blocks=[{"type": display, "items": items}])
+
+
+def _mindmap_columns(layouts, gap):
+    """Balance measured heights, then restore source order within each column."""
+    weights = [layout.height+gap for layout in layouts]
+    if len(layouts) <= 16:
+        # Find the closest measured stack to half the total, at pixel resolution.
+        rounded = [round(weight) for weight in weights]
+        half = sum(rounded)//2
+        spans = {0: ()}
+        for i, span in enumerate(rounded):
+            for height, group in tuple(spans.items()):
+                total = height+span
+                if total <= half and total not in spans:
+                    spans[total] = (*group, i)
+        column = spans[max(spans)]
+        columns = [list(column), [i for i in range(len(weights)) if i not in column]]
+        if 0 not in column:
+            columns.reverse()
+    else:
+        columns, loads = [[], []], [0, 0]
+        for i in sorted(range(len(weights)), key=lambda i: -weights[i]):
+            side = int(loads[1] < loads[0])
+            columns[side].append(i)
+            loads[side] += weights[i]
+    return [sorted(column) for column in columns], [max(0, sum(weights[i] for i in col)-gap) for col in columns]
+
+
+def mindmap(data, findings, theme, font):
+    data = {"icon": "shapes", **data}
+    _mindmap_schema(data, findings)
+    if failed(findings):
+        return None
+    lang = data.get("lang", "en")
+    t = dict(theme, tone=MINDMAP_TONES[theme["name"]], source=theme["on_background"])
+    topic = {"icon": ROLE_ICONS.get(data["topic"].get("role"), "shapes"), **data["topic"]}
+    cards = [_mindmap_branch(branch, i, lang) for i, branch in enumerate(data["branches"])]
+    title_theme = dict(t, name_size=19, badge_size=38)
+    min_topic = max(224, measure_card(topic, title_theme, lang=lang, where="topic").min_width,
+                    badge_header_width(topic, title_theme, lang))
+    min_branch = max(256, *(max(measure_card(card, t, lang=lang, where="branches[{}]".format(i)).min_width,
+                                badge_header_width(card, t, lang)) for i, card in enumerate(cards)))
+    m, channel, gap = t["margin"], 54, 22
+    minimum = 2*(m+channel+min_branch)+min_topic
+    width = canvas_width(data, t, minimum)
+    topic_extra = min(36, (width-minimum)/3)
+    topic_width = min_topic+topic_extra
+    branch_width = min_branch+(width-minimum-topic_extra)/2
+    root = measure_card(topic, title_theme, topic_width, lang=lang, where="topic", align_header=True)
+    layouts = [measure_card(card, t, branch_width, lang=lang, where="branches[{}]".format(i), align_header=True)
+               for i, card in enumerate(cards)]
+    columns, heights = _mindmap_columns(layouts, gap)
+    height = max(root.height, *heights)
+    center = t["content_top"]+height/2
+    bottom = center+height/2
+    canvas = Canvas(data, t, width, bottom+t["footer_space"], font)
+    topic_box = Rect((width-topic_width)/2, center-root.height/2, (width+topic_width)/2, center+root.height/2)
+    origin, _ = draw_card(canvas, topic_box, topic, root)
+    for right, column, h in zip((False, True), columns, heights):
+        x = width-m-branch_width if right else m
+        y = center-h/2
+        ends = []
+        for index in column:
+            layout = layouts[index]
+            box = Rect(x, y, x+branch_width, y+layout.height)
+            outer, _ = draw_card(canvas, box, cards[index], layout)
+            ends.append(outer)
+            y = box.bottom+gap
+        _fan(canvas, "right" if right else "left", origin, ends, right=right, arrow=False)
+    canvas.footer(bottom+32)
+    return canvas
+
+
+FORMS = {"layers": layers, "sitemap": sitemap, "mindmap": mindmap}

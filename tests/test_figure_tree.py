@@ -100,3 +100,50 @@ class TreeFiguresTest(unittest.TestCase):
                 findings, drawing = figure.evaluate(data)
                 self.assertIsNone(drawing)
                 self.assertIn(rule, {code for code, _, _ in findings})
+
+    def test_mindmap_balances_cards_and_shows_item_counts(self):
+        data = example("mindmap-forms")
+        self.assertEqual(sum(len(branch["items"]) for branch in data["branches"]), 24)
+        for mode in ("board", "stage"):
+            with self.subTest(theme=mode):
+                result = run("--theme", mode, "--check", "--", SKILL/"assets/mindmap-forms.json")
+                self.assertEqual(result.returncode, 0, result.stdout)
+                root = self.checked(data, mode)
+                cards = {el.get("data-diagram-id"): el for el in root.iter(SVG+"rect") if el.get("data-diagram-id")}
+                x = float(cards[data["topic"]["id"]].get("x"))
+                columns = [[], []]
+                for branch in data["branches"]:
+                    card = cards[branch["id"]]
+                    column = columns[int(float(card.get("x")) > x)]
+                    column.append((float(card.get("y")), float(card.get("height"))))
+                self.assertTrue(all(columns))
+                for column in columns:
+                    self.assertEqual(column, sorted(column))
+                left, right = (column[-1][0]+column[-1][1]-column[0][0] for column in columns)
+                self.assertLess(abs(left-right), 60)
+                labels = [el.text for el in root.iter(SVG+"text")]
+                for branch in data["branches"]:
+                    self.assertIn("{}개".format(len(branch["items"])), labels)
+                self.assertFalse(any(el.get("data-diagram-arrow-for") for el in root.iter()))
+
+    def test_mindmap_handles_single_or_many_branches_with_mixed_labels(self):
+        data = example("mindmap-forms")
+        branches = data["branches"]
+        data["topic"].update(label="A catalog of figures", sub="Figures for reports and meetings")
+        data["lang"] = "en"
+        data["branches"] = [{"id": "single", "label": "Time-based charts", "items": ["Sequence diagram"]}]
+        self.checked(data, "board")
+        data["branches"] = branches + [{**branch, "id": "extra-"+str(i), "label": "길어진 가지 이름을 표기하는 방법",
+                                        "items": ["필요한 항목 설명을 읽을 수 있도록 여러 줄로 배치합니다"]}
+                                       for i, branch in enumerate(branches)]
+        self.checked(data, "stage")
+
+    def test_mindmap_reports_missing_ids_duplicates_and_wide_text(self):
+        data = example("mindmap-forms")
+        branch = data["branches"][0]
+        del branch["id"]
+        self.assertIn("T1", {code for code, _, _ in figure.evaluate(data)[0]})
+        branch["id"] = data["topic"]["id"]
+        self.assertIn("T2", {code for code, _, _ in figure.evaluate(data)[0]})
+        branch.update(id="long", label="An unreasonable branch name " * 50)
+        self.assertIn("T8", {code for code, _, _ in figure.evaluate(data)[0]})

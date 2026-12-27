@@ -38,3 +38,21 @@ Every parent chain must reach a root. Columns grow with the measured screen
 content. Sibling subtrees reserve their own rows so a deep branch does not
 push lines through another screen. A shell header shows access or status
 shared by a majority of its screens. A screen still shows its own exceptions.
+A leaf with a vacant column beside it can span two columns and show paired
+screen sections.
+
+## Mind map
+
+Use `form: mindmap` to group related items around a topic. The
+[figure catalog](../assets/mindmap-forms.json) groups 24 figures into their
+six layouts and a branch for principle diagrams.
+
+| Field | Content |
+| --- | --- |
+| Figure | Required `title`, `summary` and accessible `caption`. Optional `tag`, `badge`, `icon`, `source`, `lang`, `asof` and `public_names`. |
+| `topic` | A card with `id`, `label`, and a description as `sub`, content `blocks` or both. Optional `icon`, `tone` and `role` customize its header. |
+| `branches` | One or more branches with unique `id`, `label` and a nonempty list of `items` as strings. The item count appears on each branch card. |
+| Branch appearance | Optional `sub` adds context. Use `display: chips` for short items and `display: list` for lines of text. Branch icons and tints are assigned by default. Override them with `icon` and `tone` (`blue`, `green`, `teal`, `orange`, `violet`, `pink` or `gray`). |
+
+Branches are distributed across the two sides by their measured card heights.
+Within each side they follow their input order.
