@@ -9,9 +9,10 @@ from typing import Optional
 
 from figurekit import spec
 
-from .draw import Canvas, _attrs, _n, footer_width, header_width, line_legend
+from .blocks import BlockLayout, draw_blocks, measure_blocks, validate_blocks
+from .draw import Canvas, ROLE_ICONS, _attrs, _n, footer_width, header_width, line_legend, number_width
 from .icons import ICONS
-from .route import Link, Port, Rect, RouteError, route
+from .route import SIDES, Link, Port, Rect, RouteError, route
 from .theme import BOARD, LINE_LABELS, ROLES, WIDTHS
 from .widths import text_width
 
@@ -50,15 +51,19 @@ def _identity(canvas, box, item, columns, where):
     theme = canvas.theme
     cy = box.center[1]
     x, right = box.left + 14, box.right - 14
+    detail = item.get("sub") if columns.get("sub") else None
+    name_y = cy - 9 if detail else cy
     if columns.get("icon"):
-        if item.get("icon"):
-            canvas.badge(item["icon"], x, cy - theme["badge_size"] / 2, item.get("tone", "gray"))
+        icon = item.get("icon") or ROLE_ICONS.get(item.get("role"))
+        if icon:
+            canvas.badge(icon, x, cy - theme["badge_size"] / 2, item.get("tone", "gray"))
         x += theme["badge_size"] + 12
     if item.get("role") and columns.get("role"):
-        right -= canvas.role(right, cy, item["role"]) + 12
-    detail = item.get("sub") if columns.get("sub") else None
-    canvas.text(x, cy - 9 if detail else cy, item["label"], size=theme["name_size"], weight=600,
-                limit=right - x, where=where + ".label")
+        name_right = right - canvas.role(right, name_y, item["role"]) - 12
+    else:
+        name_right = right
+    canvas.text(x, name_y, item["label"], size=theme["name_size"], weight=600,
+                limit=name_right - x, where=where + ".label")
     canvas.text(x, cy + 11, detail, size=theme["detail_size"], fill=theme["sub"],
                 limit=right - x, where=where + ".sub")
 
@@ -83,9 +88,10 @@ def _canvas(data, theme, width, height, font):
     return Canvas(data, dict(theme, source=source), width, height, font)
 
 
-def _line(canvas, a, b, color, *, dash=None, width=1, layer="under"):
+def _line(canvas, a, b, color, *, dash=None, width=1, opacity=None, layer="under"):
     canvas.add("<line" + _attrs(x1=_n(a[0]), y1=_n(a[1]), x2=_n(b[0]), y2=_n(b[1]), stroke=color,
-                               stroke_dasharray=dash, stroke_width=width, data_diagram_decoration="true") + "/>", layer)
+                               stroke_dasharray=dash, stroke_width=width, opacity=opacity,
+                               data_diagram_decoration="true") + "/>", layer)
 
 
 def _legend(data, links, names):
@@ -247,7 +253,8 @@ def _gantt_schema(data, findings):
             **IDENTITY, "group": spec.boolean, "bars": list_of_objects, "checks": spec.array(spec.identifier),
         })
     for i, link in enumerate(data.get("links", ())):
-        spec.record(link, "links[{}]".format(i), findings, REFERENCE, {**WIRE, **HIGHLIGHT})
+        spec.record(link, "links[{}]".format(i), findings, REFERENCE,
+                    {**WIRE, **HIGHLIGHT, "from_side": spec.choice(*SIDES), "to_side": spec.choice(*SIDES)})
     if spec.failed(findings):
         return
     checks = data.get("columns", {}).get("checks", ())
@@ -258,7 +265,8 @@ def _gantt_schema(data, findings):
             field = "{}.bars[{}]".format(where, i)
             spec.record(bar, field, findings, {"id": spec.identifier}, {
                 "label": spec.string, "start": spec.string, "end": spec.string, "at": spec.string,
-                "kind": spec.choice("work", "wait"), "planned": OBJECT, **HIGHLIGHT,
+                "kind": spec.choice("work", "wait"), "planned": OBJECT,
+                "side": spec.choice("left", "right"), **HIGHLIGHT,
             })
             if "planned" in bar:
                 spec.record(bar["planned"], field + ".planned", findings, {"start": spec.string, "end": spec.string})
@@ -267,6 +275,8 @@ def _gantt_schema(data, findings):
                     spec.error(findings, "T1", field, "a milestone uses at without a span, plan or wait kind")
             elif not all(key in bar for key in ("start", "end")):
                 spec.error(findings, "T1", field, "provide start and end, or at for a milestone")
+            elif "side" in bar:
+                spec.error(findings, "T1", field+".side", "choose a side for a milestone only")
 
 
 def _gantt_bar_groups(data):
@@ -322,6 +332,7 @@ def _gantt_identity(data, theme, positions):
     columns = data.get("columns", {})
     rows = data["rows"]
     display = {key: columns.get(key, any(row.get(key) for row in rows)) for key in ("icon", "sub", "role")}
+    display["icon"] = columns.get("icon", display["icon"] or any(row.get("role") for row in rows))
     text = _local(data, "Owner / task", "담당 · 작업")
     owner = max(130, 28 + text_width(text, theme["body_size"], 500),
                 *(_identity_width(row, data, theme, display) for row in rows))
@@ -347,38 +358,53 @@ class PlacedBar:
     label: str
     track: int
     occupied: tuple
+    marker_x: Optional[float] = None
 
 
-def _bar_tracks(bars, timeline, time_x, left, right, theme, *, total=False):
+def _bar_tracks(bars, timeline, time_x, left, right, theme, predecessors, *, total=False):
     tracks, placements = [], []
+    placed_tracks = {}
+    gap = 0 if total else 5
     for bar in bars:
         begin, end = time_x(bar.start), time_x(bar.end)
         label = bar.data.get("label", "")
+        marker = begin if bar.instant else None
         if bar.instant:
-            time_label = timeline.time_label(bar.start, mark=True)
-            label = " ".join(filter(None, (label, time_label)))
-            begin, end = begin - 2, end + 2
-        label_width = _text_width(label, theme["body_size"], 600)
-        # Start with the exact span. A short task gets a neighbouring label.
-        low, high = (min(begin, time_x(bar.planned[0])), max(end, time_x(bar.planned[1]))) if bar.planned else (begin, end)
-        options = [((begin + end) / 2, "middle", low, high)]
-        if label and label_width + 15 > end - begin:
-            options = [(end + 8, "start", low, max(high, end + 8 + label_width)),
-                       (begin - 8, "end", min(low, begin - 8 - label_width), high)]
-            if total and any(bar.end <= other.start and time_x(other.start) < options[0][3] + 8
-                   for other in bars if other is not bar):
+            label = " ".join(filter(None, (label, timeline.time_label(bar.start, mark=True))))
+            pill = text_width(label, theme["body_size"], 600) + 25
+            offsets = ((begin-2, begin-2+pill), (begin+2-pill, begin+2))
+            options = [((a+b)/2, "middle", a, b) for a, b in offsets]
+            if bar.data.get("side") == "left":
                 options.reverse()
+        else:
+            label_width = _text_width(label, theme["body_size"], 600)
+            low, high = (min(begin, time_x(bar.planned[0])), max(end, time_x(bar.planned[1]))) if bar.planned else (begin, end)
+            options = [((begin+end)/2, "middle", low, high)]
+            if label and label_width + 15 > end - begin:
+                options = [(end+9, "start", low, max(high, end+13+label_width)),
+                           (begin-9, "end", min(low, begin-13-label_width), high)]
+                if total and any(bar.end <= other.start and time_x(other.start) < options[0][3] + 8
+                                 for other in bars if other is not bar):
+                    options.reverse()
         options = [o for o in options if left <= o[2] and o[3] <= right]
         if not options:
             raise spec.WidthError(bar.where + ".label cannot fit beside its exact time; shorten it or widen the axis")
-        for track, used in enumerate(tracks + [[]]):
-            clear = next((opt for opt in options if all(opt[3] <= a or b <= opt[2] for a, b in used)), None)
+        if bar.instant and "side" in bar.data:
+            options = options[:1]
+        available = list(enumerate(tracks+[[]]))
+        preferred = placed_tracks.get(predecessors.get(bar.data["id"]))
+        if preferred is not None:
+            available.insert(0, available.pop(preferred))
+        for track, used in available:
+            clear = next((opt for opt in options if all(opt[3]+gap <= a or b+gap <= opt[2] for a, b in used)), None)
             if clear is not None:
                 if track == len(tracks):
                     tracks.append(used)
                 x, anchor, low, high = clear
                 used.append((low, high))
-                placements.append(PlacedBar(bar, begin, end, x, anchor, label, track, (low, high)))
+                interval = (low, high) if bar.instant else (begin, end)
+                placements.append(PlacedBar(bar, *interval, x, anchor, label, track, (low, high), marker))
+                placed_tracks[bar.data["id"]] = track
                 break
     return placements, len(tracks)
 
@@ -390,30 +416,36 @@ def _gantt_bar(canvas, item, center, time_x, *, total=False, longest=False):
     waiting = bar.data.get("kind") == "wait"
     fill, ink, border = theme["bar_key"] if hot else theme["bar"]
     if hot and not waiting and theme["name"] == "board":
-        fill = theme["key_row"]
+        fill = theme["tone"]["orange"][0]
     if waiting:
         fill, ink, border = "url(#hatch)", theme["bar_key"][1], theme["bar_key"][2]
-    if total and not waiting:
+    if total and not waiting and not bar.instant:
         main, alternate, light = theme["total"]
         fill, ink, border = (main, light, "none") if longest else (alternate, theme["ink"], "none")
-    height = 22 if total else 25
+    height = 30 if bar.instant else 22 if total else 25
     plot = Rect(item.left, center - height / 2, item.right, center + height / 2)
     if bar.planned:
         plan_left, plan_right = (time_x(value) for value in bar.planned)
         canvas.rect(Rect(plan_left, plot.top - 9, plan_right, plot.top - 4), theme["inner"], theme["sub"],
                     radius=2, dash=theme["lane_dash"], obstacle=True)
-    canvas.rect(plot, ink if bar.instant else fill, "none" if bar.instant else border, 1.2,
+    canvas.rect(plot, fill, border, 1.2,
                 radius=min(6, plot.width / 2), dash=theme["lane_dash"] if waiting else None,
                 obstacle=True, key=bar.data["id"])
+    if bar.instant:
+        canvas.rect(Rect(item.marker_x-2, plot.top, item.marker_x+2, plot.bottom), ink, radius=2)
     color = ink if item.anchor == "middle" else theme["ink"]
-    # Opaque paper under hatch labels keeps the words readable on every stripe.
+    width = _text_width(item.label, theme["body_size"], 600)
+    mask = None
     if waiting and item.label and item.anchor == "middle":
-        width = text_width(item.label, theme["body_size"], 600) + 9
-        canvas.rect(Rect(item.text_x - width/2, center - 9, item.text_x + width/2, center + 9),
-                    theme["card"], radius=4)
+        mask = Rect(item.text_x-width/2-4, center-9, item.text_x+width/2+4, center+9)
+    elif item.label and item.anchor != "middle":
+        x = item.text_x if item.anchor == "start" else item.text_x-width
+        mask = Rect(x-4, center-10, x+width+4, center+10)
+    if mask:
+        canvas.rect(mask, theme["card"], radius=4)
     canvas.text(item.text_x, center, item.label, weight=600, fill=color, anchor=item.anchor,
                 where=bar.where + ".label")
-    return plot
+    return plot, mask if item.anchor != "middle" else None
 
 
 def _gantt_row(canvas, row, box, geometry, theme, maximum, seconds, where, hot):
@@ -446,16 +478,17 @@ def _gantt_paint(data, theme, font, timeline, positions, links):
         _, weight, dash = theme["wire"]["key"]
         theme = dict(theme, wire=dict(theme["wire"], key=(theme["port_ring"]["key"], weight, dash)))
     _, head, _, checks, ticks, elapsed_label, duration_x, elapsed = geometry = _gantt_identity(data, theme, positions)
-    legend = _legend(data, links, {"pass": _local(data, "Dependency", "작업 순서"),
-                                   "key": _local(data, "Key dependency", "주요 작업 순서")})
+    legend = _legend(data, links, {"key": _local(data, "Longest path", "가장 오래 걸린 경로"),
+                                   "pass": _local(data, "Dependency", "작업 순서")})
     if any(bar.data.get("kind") == "wait" for bars in positions.values() for bar in bars):
-        legend.append(("back", _local(data, "Hatched: waiting", "빗금은 대기")))
+        legend.append(("hatch", _local(data, "Waiting", "대기")))
     if any(bar.planned for bars in positions.values() for bar in bars):
         legend.append(("grade", _local(data, "Dashed: plan", "점선은 계획")))
     margin = theme["margin"]
     time_start = margin + duration_x + (elapsed or 12) + 14
     minimum_width = _width(data, theme, time_start - margin + 520, legend, "Gantt columns and timeline")
     scale_left = time_start + 24
+    predecessors = {link["to"]: link["from"] for link in links}
 
     def time_x(offset):
         return scale_left + (scale_right - scale_left) * offset / timeline.end
@@ -465,7 +498,7 @@ def _gantt_paint(data, theme, font, timeline, positions, links):
         scale_right = right-26
         try:
             tracks = {where: _bar_tracks(bars, timeline, time_x, time_start-12 if where == "total" else time_start+7,
-                                         right-7, theme, total=where == "total")
+                                         right-7, theme, predecessors, total=where == "total")
                       for where, bars in positions.items()}
         except spec.WidthError:
             if width == WIDTHS[-1]:
@@ -481,7 +514,7 @@ def _gantt_paint(data, theme, font, timeline, positions, links):
                for i, (where, bars) in enumerate(positions.items())]
     for where, row, bars in entries:
         placed, track_count = tracks[where]
-        step = 36 if any(b.planned for b in bars) else 31
+        step = 40 if any(b.planned for b in bars) else 36
         height = max(48 if row.get("group") or where == "total" else 64, 16 + track_count * step)
         if any(b.planned for b in bars):
             height += 8
@@ -490,7 +523,7 @@ def _gantt_paint(data, theme, font, timeline, positions, links):
     bottom = y - theme["row_gap_small"]
     canvas = _canvas(data, theme, width, bottom + theme["footer_space"], font)
     if theme["name"] == "board":
-        canvas.rect(Rect(margin-4, top-4, right+4, bottom+4), theme["strip"], theme["panel_border"],
+        canvas.rect(Rect(margin, top-4, right, bottom+4), theme["strip"], theme["panel_border"],
                     radius=theme["panel_radius"], layer="panels")
     canvas.rect(Rect(margin, top, right, top + head_height), theme["strip"], radius=10, layer="panels")
     header_color = theme["on_background"]
@@ -503,8 +536,8 @@ def _gantt_paint(data, theme, font, timeline, positions, links):
     if data["axis"].get("label"):
         canvas.text(margin + 14, top + 14, data["axis"]["label"], size=theme["detail_size"],
                     weight=500, fill=header_color, limit=time_start-margin-24, where="axis.label")
-    plot_ticks = timeline.ticks(max(2, int((scale_right-scale_left) /
-                                           (104 if timeline.kind != "clock" else 66))))
+    tick_space = text_width(timeline.time_label(0), theme["detail_size"])+43
+    plot_ticks = timeline.ticks(max(2, int((scale_right-scale_left)/tick_space)))
     last_edge = time_start-8
     rendered_ticks = []
     for tick in plot_ticks:
@@ -517,7 +550,7 @@ def _gantt_paint(data, theme, font, timeline, positions, links):
             canvas.text(label_x, axis_y, label, size=size, fill=header_color, anchor="middle")
             last_edge = label_x + label_w/2
             rendered_ticks.append(x)
-    boxes = {}
+    boxes, masks = {}, []
     max_duration = max(_duration_of(bars) for where, bars in positions.items() if where != "total")
     for where, row, placed, box, step in layout:
         total = where == "total"
@@ -532,7 +565,7 @@ def _gantt_paint(data, theme, font, timeline, positions, links):
             canvas.text(label.right+12, box.center[1], number, size=theme["name_size"], weight=600)
         else:
             _gantt_row(canvas, row, box, geometry, theme, max_duration, _duration_of(positions[where]),
-                       where, any(_wire_kind(item.bar.data) == "key" for item in placed))
+                       where, any(not item.bar.instant and _wire_kind(item.bar.data) == "key" for item in placed))
         if group:
             continue
         for x in rendered_ticks:
@@ -551,7 +584,10 @@ def _gantt_paint(data, theme, font, timeline, positions, links):
         longest = max(placed, key=lambda item: item.bar.end-item.bar.start, default=None) if total else None
         for item in placed:
             cy = box.center[1] + (item.track - (tracks-1)/2) * step + offset
-            boxes[item.bar.data["id"]] = _gantt_bar(canvas, item, cy, time_x, total=total, longest=item is longest)
+            plot, mask = _gantt_bar(canvas, item, cy, time_x, total=total, longest=item is longest)
+            boxes[item.bar.data["id"]] = plot
+            if mask:
+                masks.append(mask)
     if timeline.today is not None:
         value = _local(data, "Today", "오늘")
         x = min(right - 27, max(time_start + 27, time_x(timeline.today)))
@@ -559,8 +595,8 @@ def _gantt_paint(data, theme, font, timeline, positions, links):
         canvas.pill(right_anchor, top+14, value, "info", anchor="end", height=19)
     if links:
         plot = Rect(time_start + 1, top + head_height, right, bottom)
-        obstacles = [b for b in canvas.text_bounds if plot.touches(b)
-                     and not any(box.contains(b) for box in boxes.values())]
+        obstacles = masks + [b for b in canvas.text_bounds if plot.touches(b)
+                             and not any(box.contains(b) for box in (*boxes.values(), *masks))]
         # The comparison strip is additional painted geometry beside the actual task.
         obstacles.extend(Rect(time_x(item.bar.planned[0]), box.top-9, time_x(item.bar.planned[1]), box.top-4)
                          for _, _, placed, _, _ in layout for item in placed if item.bar.planned
@@ -572,19 +608,19 @@ def _gantt_paint(data, theme, font, timeline, positions, links):
     return canvas
 
 
-def _route(links, boxes, bounds, obstacles, theme, ports=None, *, sides=None, tracks_x=(), tracks_y=()):
-    def port(reference, outgoing):
+def _route(links, boxes, bounds, obstacles, theme, ports=None, *, tracks_x=(), tracks_y=(), panels=()):
+    def port(link, end):
+        reference = link[end]
         if ports and reference in ports:
             return ports[reference]
-        allowed = sides[outgoing] if sides else ("right", "bottom", "left", "top")
-        return Port(reference, allowed)
+        return Port(reference, (link[end+"_side"],) if end+"_side" in link else SIDES)
 
-    safe_links = [Link(str(i), port(link["from"], True), port(link["to"], False))
+    safe_links = [Link(str(i), port(link, "from"), port(link, "to"))
                   for i, link in enumerate(links)]
     try:
         result = route(boxes, safe_links, bounds=bounds, obstacles=obstacles, tracks_x=tracks_x,
                        tracks_y=tracks_y, radius=theme["wire_radius"],
-                       head=theme["arrow_length"], port=theme["port_radius"])
+                       head=theme["arrow_length"], port=theme["port_radius"], panels=panels, panel_clearance=17)
     except RouteError as exc:
         raise spec.LayoutError("links[{}]: no clear orthogonal route; widen the time axis, reorder rows or split the figure"
                                .format(exc.link_id)) from exc
@@ -651,10 +687,12 @@ def _paint_lines(canvas, x, first_y, lines, *, step=18, **text_options):
 
 
 TASK_FIELDS = {**ID_LABEL, "role": ROLE, "size": spec.string, "status": spec.string}
+WBS_INSET = 10
+WBS_HEADINGS_HEIGHT = 37
 
 
 def _wbs_schema(data, findings):
-    spec.form_fields(data, findings, {"groups": spec.OBJECTS})
+    spec.form_fields(data, findings, {"groups": spec.OBJECTS}, {"external_tasks": spec.array(spec.identifier)})
     _check_icon(data, findings)
     if spec.failed(findings):
         return
@@ -670,10 +708,14 @@ def _wbs_schema(data, findings):
                 })
 
 
-def _wbs_dependencies(groups, findings):
+def _wbs_dependencies(groups, external, findings):
     _index(groups, findings, "groups")
     tasks = [task for group in groups for task in group["tasks"]]
     index = _index(tasks, findings, "tasks")
+    spec.unique(external, findings, "external_tasks")
+    outside = set(external)
+    if outside.intersection(index):
+        spec.error(findings, "T3", "external_tasks", "external predecessors must be outside the displayed groups")
     waiting = {}
     followers = defaultdict(list)
     for i, group in enumerate(groups):
@@ -682,10 +724,11 @@ def _wbs_dependencies(groups, findings):
             dependencies = task.get("depends", ())
             spec.unique(dependencies, findings, where)
             for dependency in dependencies:
-                if dependency not in index:
+                if dependency not in index and dependency not in outside:
                     spec.error(findings, "T2", where, "predecessor ID does not exist")
-                followers[dependency].append(task["id"])
-            waiting[task["id"]] = len(dependencies)
+                if dependency in index:
+                    followers[dependency].append(task["id"])
+            waiting[task["id"]] = sum(dependency in index for dependency in dependencies)
     if spec.failed(findings):
         return
     ready = [key for key, degree in waiting.items() if not degree]
@@ -735,12 +778,17 @@ def _wbs_flow(groups, heights, columns):
     return bins, max(totals)-14
 
 
+def _wbs_progress_y(group):
+    return 63 if group.get("sub") else 53
+
+
 def _wbs_paint(data, theme, font):
     groups = data["groups"]
     headings, minimums = _wbs_columns(data, theme)
     side = theme["margin"]
     gap = 14
-    group_width = max(sum(minimums)+28, *(
+    padding = 4*WBS_INSET
+    group_width = max(sum(minimums)+padding, *(
         72+text_width(group["label"], theme["name_size"], 600) +
         text_width("{0}/{0}".format(len(group["tasks"])), theme["name_size"], 600)
         for group in groups))
@@ -750,14 +798,13 @@ def _wbs_paint(data, theme, font):
                     if n*group_width+(n-1)*gap+2*side <= WIDTHS[-1]), 1)
     width = _width(data, theme, columns*group_width+(columns-1)*gap, (), "WBS columns")
     panel_width = (width-2*side-(columns-1)*gap)/columns
-    extra = panel_width-sum(minimums)-28
+    extra = panel_width-sum(minimums)-padding
     widths = minimums[:]
-    widths[1] += extra*.62
-    widths[5] += extra*.38
+    widths[5] += extra
     edges = _columns(widths)
     all_rows, heights = [], []
     for i, group in enumerate(groups):
-        rows, height = [], 94 if group.get("sub") else 81
+        rows, height = [], _wbs_progress_y(group)+WBS_HEADINGS_HEIGHT
         for j, task in enumerate(group["tasks"]):
             where = "groups[{}].tasks[{}]".format(i, j)
             label = _wrap(task["label"], widths[1]-13, theme["body_size"], 500, where+".label")
@@ -787,7 +834,7 @@ def _wbs_panel(canvas, group, box, headings, edges, widths, rows, index):
     theme = canvas.theme
     where = "groups[{}]".format(index)
     canvas.card(box, id="wbs-" + group["id"])
-    left, right = box.left+14, box.right-14
+    left, right = box.left+WBS_INSET, box.right-WBS_INSET
     x = left
     if group.get("icon"):
         canvas.badge(group["icon"], left, box.top+9, group.get("tone", "gray"))
@@ -802,21 +849,22 @@ def _wbs_panel(canvas, group, box, headings, edges, widths, rows, index):
     if group.get("sub"):
         canvas.text(x, box.top+42, group["sub"], size=theme["detail_size"], fill=theme["sub"],
                     limit=right-x, where=where+".sub")
-    y = box.top + (57 if group.get("sub") else 44)
+    y = box.top+_wbs_progress_y(group)
     canvas.rect(Rect(left, y, right, y+5), theme["hairline"], radius=2.5)
     if done:
         canvas.rect(Rect(left, y, left+(right-left)*done/count, y+5), theme["total"][0], radius=2.5)
     top = y+13
-    canvas.inner(Rect(left-4, top, right+4, top+23), radius=5)
+    canvas.inner(Rect(left, top, right, top+23), radius=5)
+    text_left = left+WBS_INSET
     for column, text in enumerate(headings):
-        canvas.text(left+edges[column], top+11.5, text, size=theme["detail_size"], weight=600,
+        canvas.text(text_left+edges[column], top+11.5, text, size=theme["detail_size"], weight=600,
                     fill=theme["sub"], limit=widths[column]-12, where=where+".headings")
     y = top+24
     for i, (task, lines, deps, height) in enumerate(rows):
         if i:
             canvas.hairline(left, y, right)
         cy = y+height/2
-        x_id, x_label, x_role, x_size, x_status, x_depends = (left+offset for offset in edges[:-1])
+        x_id, x_label, x_role, x_size, x_status, x_depends = (text_left+offset for offset in edges[:-1])
         canvas.pill(x_id, cy, task["id"], "off", size=11, height=18, weight=600)
         _paint_lines(canvas, x_label, cy-8*(len(lines)-1), lines, step=16, weight=500)
         canvas.role(x_role, cy, task["role"], anchor="start")
@@ -824,7 +872,7 @@ def _wbs_panel(canvas, group, box, headings, edges, widths, rows, index):
         tone = task.get("tone", "ok" if _completed(task) else
                         "warn" if task["status"].casefold() == "in progress" else "off")
         canvas.pill(x_status, cy, task["status"], tone, size=11.5, height=19)
-        _paint_lines(canvas, x_depends, cy-8*(len(deps)-1), deps or ["—"], step=16,
+        _paint_lines(canvas, x_depends, cy-8*max(0, len(deps)-1), deps or ["–"], step=16,
                      size=theme["detail_size"], fill=theme["sub"])
         y += height
 
@@ -833,7 +881,7 @@ def wbs(data, findings, theme, font):
     _wbs_schema(data, findings)
     if spec.failed(findings):
         return None
-    _wbs_dependencies(data["groups"], findings)
+    _wbs_dependencies(data["groups"], data.get("external_tasks", ()), findings)
     if spec.failed(findings):
         return None
     return _wbs_paint(data, theme, font)
@@ -846,6 +894,22 @@ JOURNEY_KINDS = {
     "action": "info", "touchpoint": "off", "thought": "off",
     "pain": "bad", "opportunity": "ok", "text": "off",
 }
+JOURNEY_ICONS = {"action": "check", "touchpoint": "window", "thought": "comment",
+                 "pain": "alert", "opportunity": "idea", "text": "list"}
+CELL_ICONS = {kind: JOURNEY_ICONS[kind] for kind in ("touchpoint", "pain", "opportunity")}
+
+
+@dataclass(frozen=True)
+class JourneyCell:
+    label: tuple
+    detail: tuple
+    icon: Optional[str]
+    chips: Optional[BlockLayout]
+    height: float
+
+
+def _journey_chips(cell):
+    return [{"type": "chips", "items": cell["chips"]}] if cell.get("chips") else []
 
 
 def _journey_schema(data, findings):
@@ -864,8 +928,11 @@ def _journey_schema(data, findings):
         })
         if isinstance(row.get("cells"), list):
             for j, cell in enumerate(row["cells"]):
-                spec.record(cell, "{}.cells[{}]".format(where, j), findings,
-                            {"stage": spec.identifier, "label": spec.string}, {"sub": spec.string})
+                pos = "{}.cells[{}]".format(where, j)
+                spec.record(cell, pos, findings, {"stage": spec.identifier, "label": spec.string},
+                            {"sub": spec.string, "icon": ICON, "chips": spec.OBJECTS})
+                if spec.OBJECTS(cell.get("chips")):
+                    validate_blocks(_journey_chips(cell), findings, pos)
     for i, point in enumerate(data.get("emotions", ())):
         spec.record(point, "emotions[{}]".format(i), findings, {
             "stage": spec.identifier, "value": lambda v: type(v) is int and -2 <= v <= 2,
@@ -875,37 +942,46 @@ def _journey_schema(data, findings):
 def _journey_layout(data, theme):
     stages, rows = data["stages"], data["rows"]
     size, body = theme["detail_size"], theme["body_size"]
-    head = max(148, *(32 + text_width(row["label"], theme["name_size"], 600)
-                      + (30 if row.get("icon") else 0) for row in rows))
+    head = max(148, 28+text_width(_local(data, "Journey stage", "여정 단계"), theme["name_size"], 600),
+               *(57 + text_width(row["label"], theme["name_size"], 600) for row in rows))
     cells = defaultdict(list)
-    for row in rows:
+    for i, row in enumerate(rows):
         for cell in row["cells"]:
-            cells[cell["stage"]].append(cell)
+            cells[cell["stage"]].append((cell, row.get("kind", "text"), "rows[{}].cells".format(i)))
     emotions = {point["stage"]: point for point in data.get("emotions", ())}
     minimums = []
-    for stage in stages:
+    for number, stage in enumerate(stages, 1):
         stage_id = stage["id"]
-        words = max(_word_width(stage.get("sub"), size), _word_width(stage["label"], theme["name_size"], 600))
-        for cell in cells[stage_id]:
-            words = max(words, _word_width(cell["label"], body, 500), _word_width(cell.get("sub"), size))
+        inset = number_width(number)+10+(24 if stage.get("icon") else 0)
+        words = inset + max(_word_width(stage.get("sub"), size),
+                            _word_width(stage["label"], theme["name_size"], 600))
+        for cell, kind, where in cells[stage_id]:
+            tool = kind == "touchpoint"
+            shift = 34 if tool else 24 if cell.get("icon") or kind in CELL_ICONS else 0
+            label_width = _word_width(cell["label"], size if tool else body, 600 if tool else 500)
+            blocks = _journey_chips(cell)
+            chips = measure_blocks(blocks, theme, where=where).min_width if blocks else 0
+            words = max(words, label_width+shift, _word_width(cell.get("sub"), size)+shift, chips)
         point = emotions.get(stage_id, {})
-        words = max(words, _word_width(point.get("evidence"), size), _word_width(point.get("label"), body, 600))
+        words = max(words, _word_width(point.get("evidence"), size),
+                    (_word_width(point["label"], size, 500) + 22)/.62-28 if "label" in point else 0)
         slot = math.ceil(max(130, words+28))
         minimums.append(slot)
-    width = _width(data, theme, head + sum(minimums), (), "journey row and stage widths")
+    width = max(1200, _width(data, theme, head + sum(minimums), (), "journey row and stage widths"))
     extra = (width-2*theme["margin"]-head-sum(minimums))/len(stages)
     widths = [needed+extra for needed in minimums]
     edges = [theme["margin"]+head+v for v in _columns(widths)]
     sections, heading_lines, emotion_lines = [], [], []
     for i, (stage, slot) in enumerate(zip(stages, widths)):
         where = "stages[{}]".format(i)
+        inset = number_width(i+1)+10+(24 if stage.get("icon") else 0)
         heading_lines.append((
-            _wrap(stage["label"], slot-28, theme["name_size"], 600, where+".label"),
-            _wrap(stage.get("sub"), slot-28, size, 400, where+".sub"),
+            _wrap(stage["label"], slot-28-inset, theme["name_size"], 600, where+".label"),
+            _wrap(stage.get("sub"), slot-28-inset, size, 400, where+".sub"),
         ))
         point = emotions.get(stage["id"], {})
         emotion_lines.append((
-            _wrap(point.get("label"), slot-26, body, 600, "emotions.label"),
+            _wrap(point.get("label"), slot*.62-22, size, 500, "emotions.label", maximum=2),
             _wrap(point.get("evidence"), slot-26, size, 400, "emotions.evidence"),
         ))
     for i, row in enumerate(rows):
@@ -914,10 +990,19 @@ def _journey_layout(data, theme):
         for j, (stage, slot) in enumerate(zip(stages, widths)):
             cell = row_cells.get(stage["id"], {})
             where = "rows[{}].cells for stage {}".format(i, j+1)
-            section.append((
-                _wrap(cell.get("label"), slot-28, body, 500, where+".label"),
-                _wrap(cell.get("sub"), slot-28, size, 400, where+".sub"),
-            ))
+            kind = row.get("kind", "text")
+            tool = kind == "touchpoint"
+            icon = cell.get("icon") or (CELL_ICONS.get(kind) if cell else None)
+            shift = 34 if tool else 24 if icon else 0
+            label = _wrap(cell.get("label"), slot-28-shift, size if tool else body,
+                          600 if tool else 500, where+".label")
+            detail = _wrap(cell.get("sub"), slot-28-shift, size, 400, where+".sub")
+            blocks = _journey_chips(cell)
+            chips = measure_blocks(blocks, theme, slot-28, where=where) if blocks else None
+            height = (23 if tool and label else 17) + 17*max(0, len(label)-1) + 17*len(detail)
+            if chips:
+                height += 6+chips.height
+            section.append(JourneyCell(label, detail, icon, chips, height))
         sections.append(section)
     return width, edges, sections, heading_lines, emotions, emotion_lines
 
@@ -931,13 +1016,15 @@ def _journey_head(canvas, data, edges, lines, top, height):
     canvas.text(left+14, top+height/2, _local(data, "Journey stage", "여정 단계"),
                 size=theme["name_size"], weight=600, fill=fill)
     for i, (item, (name, sub)) in enumerate(zip(data["stages"], lines)):
-        x, y = edges[i]+14, top+18
+        x = edges[i]+14
+        y = top+height/2-8.5*(len(name)+len(sub)-1)
+        x += canvas.number(x, y-number_width(i+1)/2, i+1)+10
         if item.get("icon"):
             stroke = theme["tone"][item.get("tone", "gray")][1] if not stage else theme["on_background"]
-            canvas.icon(item["icon"], x, y-6, 17, stroke=stroke)
-            y += 22
-        _paint_lines(canvas, x, y, name, size=theme["name_size"], weight=600, fill=fill)
-        _paint_lines(canvas, x, y+18*len(name)+3, sub, size=theme["detail_size"],
+            canvas.icon(item["icon"], x, y-8.5, 17, stroke=stroke)
+            x += 24
+        _paint_lines(canvas, x, y, name, step=17, size=theme["name_size"], weight=600, fill=fill)
+        _paint_lines(canvas, x, y+17*len(name), sub, step=17, size=theme["detail_size"],
                      fill=theme["source"] if stage else theme["sub"])
 
 
@@ -949,10 +1036,14 @@ def _journey_emotions(canvas, data, edges, chart, emotions, words):
     if any(not point.get("evidence") for point in emotions.values()):
         canvas.pill(chart.left+14, chart.top+51, _local(data, "Example", "예시"), "warn", size=12)
     center = chart.top+EMOTION_CENTER
+    axis_labels = _local(data, ("Good", "Neutral", "Poor"), ("좋음", "보통", "나쁨"))
+    for label, step in zip(axis_labels, (2, 0, -2)):
+        canvas.text(edges[0]-12, center-step*EMOTION_STEP, label, size=11.5,
+                    fill=theme["sub"], anchor="end")
     for step in (-2, -1, 0, 1, 2):
         y = center - step*EMOTION_STEP
         _line(canvas, (edges[0]+5, y), (edges[-1]-12, y), theme["hairline"],
-              dash=theme["lane_dash"] if step == 0 else None)
+              dash=theme["lane_dash"] if step == 0 else None, opacity=".54")
     previous = None
     strong = theme["total"][0]
     for i, stage in enumerate(data["stages"]):
@@ -960,7 +1051,7 @@ def _journey_emotions(canvas, data, edges, chart, emotions, words):
         if not point:
             previous = None
             continue
-        x = (edges[i]+edges[i+1])/2
+        x = edges[i]+(edges[i+1]-edges[i])*.38
         y = center - point["value"]*EMOTION_STEP
         if previous:
             px, py, confirmed = previous
@@ -975,10 +1066,45 @@ def _journey_emotions(canvas, data, edges, chart, emotions, words):
         canvas.rect(Rect(x-10, y-27, x+10, y-7), fill, radius=6, layer="labels")
         canvas.icon(icon, x-8, y-25, 16, stroke=ink, layer="labels")
         names, evidence = words[i]
-        _paint_lines(canvas, x, chart.top+EMOTION_TEXT, names, step=16, weight=600, anchor="middle")
-        _paint_lines(canvas, x, chart.top+EMOTION_TEXT+16*len(names), evidence, step=16, size=theme["detail_size"],
+        if names:
+            name_x = x+16
+            name_y = y-18-7*(len(names)-1)
+            width = max(text_width(text, theme["detail_size"], 500) for text in names)
+            canvas.rect(Rect(name_x-3, name_y-7, name_x+width+3, name_y+7+14*(len(names)-1)),
+                        theme["card"], radius=3, layer="labels")
+            _paint_lines(canvas, name_x, name_y, names, step=14, size=theme["detail_size"],
+                         weight=500, fill=theme["sub"], layer="labels")
+        _paint_lines(canvas, (edges[i]+edges[i+1])/2, chart.top+EMOTION_TEXT, evidence, step=16, size=theme["detail_size"],
                      fill=theme["sub"], anchor="middle")
         previous = x, y, bool(point.get("evidence"))
+
+
+def _draw_journey_cell(canvas, cell, row_kind, x, cy):
+    theme = canvas.theme
+    if not cell.label:
+        canvas.text(x, cy, "–", size=theme["detail_size"], fill=theme["sub"])
+        return
+    y = cy-cell.height/2
+    left = x
+    if row_kind == "touchpoint":
+        height = 23+17*(len(cell.label)-1)
+        width = max(text_width(line, theme["detail_size"], 600) for line in cell.label)+34
+        fill, ink, stroke = theme["pill"]["info"]
+        canvas.rect(Rect(x, y, x+width, y+height), fill, stroke, radius=7)
+        canvas.icon(cell.icon, x+7, y+height/2-7, 14, stroke=ink)
+        _paint_lines(canvas, x+24, y+11.5, cell.label, step=17, size=theme["detail_size"], weight=600, fill=ink)
+        y += height
+    else:
+        if cell.icon:
+            tone = "warn" if row_kind == "opportunity" else JOURNEY_KINDS[row_kind]
+            canvas.icon(cell.icon, x, y+1, 16, stroke=theme["pill"][tone][1])
+            left += 24
+        _paint_lines(canvas, left, y+8.5, cell.label, step=17, weight=500)
+        y += 17*len(cell.label)
+    _paint_lines(canvas, left, y+8.5, cell.detail, step=17, size=theme["detail_size"], fill=theme["sub"])
+    if cell.chips:
+        top = y+17*len(cell.detail)+6
+        draw_blocks(canvas, Rect(x, top, x+cell.chips.width, top+cell.chips.height), cell.chips)
 
 
 def _journey_paint(data, theme, font):
@@ -989,10 +1115,9 @@ def _journey_paint(data, theme, font):
     width, edges, sections, header, emotions, words = _journey_layout(data, theme)
     gap = max(5, theme["row_gap_small"])
     top = theme["content_top"]
-    head_height = 20 + max(18*(len(a)+len(b)) + (22 if stage.get("icon") else 0)
-                           for (a, b), stage in zip(header, data["stages"]))
-    chart_height = EMOTION_TEXT + 16*max((len(a)+len(b) for a, b in words), default=0) if emotions else 0
-    heights = [max(51, 16 + 17*max(len(a)+len(b) for a, b in section)) for section in sections]
+    head_height = max(42, max(40+17*(len(a)+len(b)-1) for a, b in header))
+    chart_height = EMOTION_TEXT+16*max((len(evidence) for _, evidence in words), default=0) if emotions else 0
+    heights = [max(51, 16+max(cell.height for cell in section)) for section in sections]
     y = top + head_height + gap
     bottom = y + sum(heights) + gap*(len(heights)-1) + (chart_height+gap if emotions else 0)
     canvas = _canvas(data, theme, width, bottom+theme["footer_space"], font)
@@ -1004,21 +1129,17 @@ def _journey_paint(data, theme, font):
     for row, section, height in zip(data["rows"], sections, heights):
         box = Rect(left, y, right, y+height)
         canvas.rect(box, theme["card"], radius=theme["card_radius"], layer="panels")
-        tone = JOURNEY_KINDS[row.get("kind", "text")]
+        kind = row.get("kind", "text")
+        tone = JOURNEY_KINDS[kind]
         fill, ink, _ = theme["pill"][tone]
         left_box = Rect(left+6, y+5, edges[0]-5, y+height-5)
         canvas.rect(left_box, fill, radius=6)
         x, cy = left+14, box.center[1]
-        if row.get("icon"):
-            canvas.icon(row["icon"], x+2, cy-9, 18, stroke=ink)
-            x += 30
-        canvas.text(x, cy, row["label"], size=theme["name_size"], weight=600, fill=ink)
-        for i, (a, b) in enumerate(section):
+        canvas.icon(row.get("icon", JOURNEY_ICONS[kind]), x+2, cy-9, 18, stroke=ink)
+        canvas.text(x+30, cy, row["label"], size=theme["name_size"], weight=600, fill=ink)
+        for i, cell in enumerate(section):
             _line(canvas, (edges[i], y+6), (edges[i], y+height-6), theme["hairline"])
-            x, first = edges[i]+14, cy-8.5*(len(a)+len(b)-1)
-            _paint_lines(canvas, x, first, a, step=17, weight=500)
-            _paint_lines(canvas, x, first+17*len(a), b, step=17,
-                         size=theme["detail_size"], fill=theme["sub"])
+            _draw_journey_cell(canvas, cell, kind, edges[i]+14, cy)
         y += height+gap
     canvas.footer(bottom+29)
     return canvas
@@ -1092,9 +1213,7 @@ def _swim_cards(data, theme):
 
     specs, minimums = {}, {}
     for i, task in enumerate(data["steps"]):
-        item = dict(task, key=_wire_kind(task) == "key")
-        # Keep the number with its action even when the title wraps.
-        item["label"] = "{}. {}".format(i+1, item["label"])
+        item = dict(task, key=_wire_kind(task) == "key", number=i+1)
         where = "steps[{}]".format(i)
         minimums[item["id"]] = measure_card(item, theme, lang=data.get("lang"), min_width=146, where=where)
         specs[item["id"]] = item, where
@@ -1110,6 +1229,7 @@ def _swim_paint(data, theme, font, slots):
                                    "pass": _local(data, "Handoff", "일 넘기기"),
                                    "back": _local(data, "Rework", "수정 요청")})
     identity = {key: any(lane.get(key) for lane in lanes) for key in ("sub", "icon", "role")}
+    identity["icon"] = True
     head = max(155, *(_identity_width(lane, data, theme, identity)+4 for lane in lanes))
     used = defaultdict(list)
     for id, slot in slots.items():
@@ -1148,13 +1268,14 @@ def _swim_paint(data, theme, font, slots):
     head_height = max(40, max(17*(len(lines)+len(sub))+18 for _, _, (lines, sub) in stage_text.values()))
     layouts = {}
     row_heights = defaultdict(lambda: 66)
+    card_inset = 18
     for id, (card, where) in cards.items():
         left, right = xs[slots[id]]
         layout = measure_card(card, theme, right-left-8, lang=data.get("lang"), min_width=146, where=where)
-        row_heights[card["lane"]] = max(row_heights[card["lane"]], layout.height+24)
+        row_heights[card["lane"]] = max(row_heights[card["lane"]], layout.height+2*card_inset)
         layouts[id] = layout
-    row_gap = max(16, theme["row_gap_small"])
-    y = top + head_height + 12
+    row_gap, head_gap = 38, 40
+    y = top+head_height+head_gap
     lane_boxes = {}
     for lane in lanes:
         height = row_heights[lane["id"]]
@@ -1162,33 +1283,43 @@ def _swim_paint(data, theme, font, slots):
         y += height + row_gap
     bottom = y - row_gap
     canvas = _canvas(data, theme, width, bottom+theme["footer_space"], font)
+    stage_boxes = []
     for left, right, (lines, sub) in stage_text.values():
-        canvas.rect(Rect(left, top, right, top+head_height), theme["strip"], radius=8, layer="panels")
-        _paint_lines(canvas, left+12, top+17, lines, step=17, size=theme["name_size"], weight=600,
+        box = Rect(left, top, right, top+head_height)
+        stage_boxes.append(box)
+        canvas.rect(box, theme["strip"], radius=8, layer="panels")
+        y = box.center[1]-8.5*(len(lines)+len(sub)-1)
+        _paint_lines(canvas, left+12, y, lines, step=17, size=theme["name_size"], weight=600,
                      fill=theme["on_background"])
-        _paint_lines(canvas, left+12, top+17+len(lines)*17, sub, step=17, size=theme["detail_size"],
+        _paint_lines(canvas, left+12, y+len(lines)*17, sub, step=17, size=theme["detail_size"],
                      fill=canvas.theme["source"] if theme["name"] == "stage" else theme["sub"])
     for lane in lanes:
         box = lane_boxes[lane["id"]]
         canvas.panel(box)
-        center = box.center[1]
-        half_height = min(33, (box.height-8)/2)
-        name_box = Rect(box.left+4, center-half_height, box.left+head, center+half_height)
+        name_box = Rect(box.left+8, box.top+8, box.left+head+4, box.bottom-8)
         canvas.rect(name_box, theme["card"], radius=theme["card_radius"], layer="panels")
         _identity(canvas, name_box, lane, identity, "lane")
     boxes, ports = {}, {}
     for id, (card, _) in cards.items():
         left, right = xs[slots[id]]
         lane = lane_boxes[card["lane"]]
-        box = Rect(left+4, lane.top+12, right-4, lane.bottom-12)
-        outer, positions = draw_card(canvas, box, card, layouts[id])
+        layout = layouts[id]
+        top_card = lane.top+card_inset
+        bottom_card = lane.bottom-card_inset
+        if card.get("blocks"):
+            bottom_card = min(bottom_card, top_card+layout.height+32)
+        box = Rect(left+4, top_card, right-4, bottom_card)
+        outer, positions = draw_card(canvas, box, card, layout)
         boxes[id] = outer
         ports.update({id+"."+name: Port(id, ("right", "left"), y-outer.top) for name, y in positions.items()})
     if links:
+        lanes_in_order = list(lane_boxes.values())
         tracks_x = [(previous[1]+current[0])/2 for previous, current in zip(list(xs.values()), list(xs.values())[1:])]
-        tracks_y = [(a.bottom+b.top)/2 for a, b in zip(list(lane_boxes.values()), list(lane_boxes.values())[1:])]
-        bounds = Rect(margin+head+1, top+head_height+2, width-margin+2, bottom+8)
-        wires = _route(links, boxes, bounds, (), theme, ports, tracks_x=tracks_x, tracks_y=tracks_y)
+        tracks_y = [top+head_height+head_gap/2] + [
+            (a.bottom+b.top)/2 for a, b in zip(lanes_in_order, lanes_in_order[1:])]
+        bounds = Rect(margin+head+7, top+head_height+17, width-margin, bottom+22)
+        wires = _route(links, boxes, bounds, (), theme, ports, tracks_x=tracks_x, tracks_y=tracks_y,
+                       panels=stage_boxes+lanes_in_order)
         for i, link in enumerate(links):
             canvas.wire("swim-{}".format(i), wires[link["id"]].points, _wire_kind(link))
     canvas.footer(bottom+29, legend)

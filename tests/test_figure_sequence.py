@@ -41,6 +41,17 @@ class SequenceTest(unittest.TestCase):
                     for id in ("actor-store", "note-request-body", "note-validate"):
                         self.assertIsNotNone(root.find(".//*[@data-diagram-id='{}']".format(id)))
                     self.assertTrue(all(float(el.get("font-size")) >= 11 for el in root.iter(SVG+"text")))
+                    by_text = {el.text: el for el in root.iter(SVG+"text")}
+                    detail, following, storage = (diagram_check.numbers(by_text[text].get("data-diagram-box"))
+                                                  for text in ("GET /api/snapshots/demo/held", "보유 커밋 0a1b2c3",
+                                                               "snapshots, document_blobs"))
+                    self.assertGreaterEqual(following[1]-detail[3], 14-.001)
+                    note = root.find(".//*[@data-diagram-id='note-drawn']")
+                    outer = diagram_check.numbers(note.get("data-diagram-box"))
+                    self.assertGreaterEqual(outer[1]-storage[3], 12-.001)
+                    actor, role = (diagram_check.numbers(by_text[text].get("data-diagram-box"))
+                                   for text in ("CORTHEX hub", "자동"))
+                    self.assertAlmostEqual((actor[1]+actor[3])/2, (role[1]+role[3])/2, places=3)
 
     def test_self_message_conditions_and_through_lifeline(self):
         data = {

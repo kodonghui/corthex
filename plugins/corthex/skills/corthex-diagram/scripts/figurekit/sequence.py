@@ -6,7 +6,7 @@ import math
 from figurekit import spec
 
 from .blocks import CardLayout, draw_card, measure_card, validate_blocks
-from .draw import Canvas, _attrs, _n, footer_width, header_width, label_space, line_legend
+from .draw import Canvas, ROLE_ICONS, _attrs, _n, footer_width, header_width, label_space, line_legend, number_width
 from .icons import ICONS
 from .route import Rect
 from .theme import BOARD, LINE_LABELS, ROLES, WIDTHS
@@ -22,6 +22,8 @@ NOTE_LOCATION = {"actor": spec.identifier, "at": spec.identifier}
 NOTE_OPTIONS = {"side": spec.choice("left", "right"), "place": spec.choice("side", "after")}
 ACTIVITY_HALF = 6
 NOTE_INSET = 18
+DETAIL_GAP = 14
+NOTE_CLEARANCE = 12
 
 
 def _local(data, en, ko):
@@ -175,8 +177,7 @@ def _actor_width(data, theme, actor):
     name = text_width(actor["label"], theme["name_size"], 600)
     sub = text_width(actor.get("sub", ""), theme["detail_size"])
     role = text_width(ROLES[actor["role"]][int(data.get("lang") == "ko")], 11, 600) + 16
-    badges = theme["badge_size"] + 11 if actor.get("icon") else 0
-    return math.ceil(max(166, 28 + badges + max(name, sub + role + 10)))
+    return math.ceil(max(166, 28+theme["badge_size"]+11+max(name+role+10, sub)))
 
 
 def _message_gap(pair):
@@ -217,9 +218,9 @@ def _measure(data, theme, ends, notes, phases, legend):
     gaps = [actor_widths[0]/2 + 12] + [
         max(130, (left+right)/2 + 18) for left, right in zip(actor_widths, actor_widths[1:])
     ] + [actor_widths[-1]/2 + 12]
-    for phase, _, _, branches in phases:
+    for number, (phase, _, _, branches) in enumerate(phases, 1):
         if phase:
-            left = text_width(_phase_name(phase, data), theme["name_size"], 600) + 77
+            left = text_width(_phase_name(phase, data), theme["name_size"], 600)+40+number_width(number)
             note = text_width(phase.get("sub", ""), theme["detail_size"]) + 24
             branch = max((text_width(label, theme["body_size"], 600) for label in branches.values()), default=0)
             gaps[0] = max(gaps[0], left, note, branch + 24)
@@ -262,7 +263,7 @@ def _message(index, pair, x, gap_bounds, y, item, theme):
     if start == end:
         sign = 1 if left == a else -1
         start_x = a + sign * ACTIVITY_HALF
-        outer = right - 14 if sign > 0 else left + 14
+        outer = right - 16 if sign > 0 else left + 16
         cy += 28
         points = ((start_x, y), (outer, y), (outer, cy), (start_x, cy))
         mid = (start_x + outer - sign * 4) / 2
@@ -282,24 +283,23 @@ def _gaps_crossed(pair, count):
     return range(start+1, end+1) if start != end else (_self_gap(start, count),)
 
 
-def _place_notes(entries, edges, x, used_gaps, y, foot, theme, occupied):
+def _place_notes(entries, edges, x, used_gaps, y, note_floor, cursor, theme, occupied):
     placed = []
-    cursor = foot
     for item, gap, right, where, preferred in entries:
         low, high = edges[gap:gap+2]
         free = high - low - 2 * NOTE_INSET
         width = free if item.get("blocks") else min(free, max(preferred, 204))
         actor_x = x[gap-1] if right else x[gap]
         beside = item.get("place", "after") == "side" and gap not in used_gaps
-        base = y if beside else foot + 4
-        top = max(base, occupied.get(gap, base-8)+8)
         left = actor_x+NOTE_INSET if right else actor_x-NOTE_INSET-width
         layout = measure_card(item, theme, width, min_width=188, where=where)
+        base = y if beside else note_floor
+        top = max(base, occupied.get(gap, base-10)+10)+layout.halo
         box = Rect(left, top, left+width, top+layout.height)
         placed.append(Note(item, box, layout))
-        occupied[gap] = box.bottom
+        occupied[gap] = layout.outer(box).bottom
         if not beside:
-            cursor = max(cursor, box.bottom+7)
+            cursor = max(cursor, occupied[gap]+9)
     return placed, cursor
 
 
@@ -318,13 +318,21 @@ def _sequence_rows(data, theme, edges, ends, message_gaps, note_defs, sections, 
             item = data["messages"][index]
             gap = message_gaps[index]
             used_gaps = _gaps_crossed(ends[index], len(x))
-            y = max(y, *(occupied.get(slot, y-9)+9 for slot in used_gaps))
+            style = label_space(theme, item["label"])
+            overhang = max(0, style.rise+style.height/2-18)
+            y = max([y]+[occupied[slot]+NOTE_CLEARANCE+overhang for slot in used_gaps if slot in occupied])
             if index in branches:
                 rules.append((y+1, branches[index]))
                 y += 27
             msg = _message(index, ends[index], x, edges[gap:gap+2], y+18, item, theme)
-            foot = msg.points[-1][1] + (31 if item.get("sub") else 16)
-            placed, y = _place_notes(note_defs[index], edges, x, used_gaps, y, foot, theme, occupied)
+            if item.get("sub"):
+                detail_bottom = msg.detail_center[1]+theme["detail_size"]*.55
+                foot = detail_bottom+DETAIL_GAP+overhang
+                note_floor = detail_bottom+NOTE_CLEARANCE
+            else:
+                foot = msg.points[-1][1]+16
+                note_floor = foot+4
+            placed, y = _place_notes(note_defs[index], edges, x, used_gaps, y, note_floor, foot, theme, occupied)
             notes.extend(placed)
             messages.append(msg)
         if occupied:
@@ -341,16 +349,16 @@ def _draw_actor(canvas, item, box, i):
     canvas.card(box, id="actor-" + item["id"])
     x = box.left+13
     top = box.top
-    name_y, sub_y = top+22, top+43
-    if item.get("icon"):
-        canvas.badge(item["icon"], x, (top+box.bottom-theme["badge_size"])/2, item.get("tone", "gray"))
-        x += theme["badge_size"]+11
+    name_y, sub_y = (top+22, top+43) if item.get("sub") else (box.center[1], box.center[1])
+    icon = item.get("icon") or ROLE_ICONS[item["role"]]
+    canvas.badge(icon, x, (top+box.bottom-theme["badge_size"])/2, item.get("tone", "gray"))
+    x += theme["badge_size"]+11
     right = box.right-12
-    sticker = canvas.role(right, sub_y, item["role"])
-    canvas.text(x, name_y, item["label"], size=theme["name_size"], weight=600, limit=right-x,
+    sticker = canvas.role(right, name_y, item["role"])
+    canvas.text(x, name_y, item["label"], size=theme["name_size"], weight=600, limit=right-x-sticker-8,
                 where="actors[{}].label".format(i))
     canvas.text(x, sub_y, item.get("sub"), size=theme["detail_size"], fill=theme["sub"],
-                limit=right-x-sticker-8, where="actors[{}].sub".format(i))
+                limit=right-x, where="actors[{}].sub".format(i))
 
 
 def _draw_panel(canvas, item, box, number, rules, first_actor):
@@ -365,8 +373,7 @@ def _draw_panel(canvas, item, box, number, rules, first_actor):
     canvas.rect(box, theme["card"] if board else theme["panel"], border, radius=12,
                 fill_opacity=".8" if board else None, dash=theme["lane_dash"] if variant else None, layer="panels")
     x, cy = box.left+14, box.top+26
-    tone = "key" if hot else "status" if board else "tag"
-    badge = canvas.pill(x, cy, str(number), tone, size=13, height=24, weight=600, pad=8)
+    badge = canvas.number(x, cy-number_width(number)/2, number, tone="key" if hot else None)
     x += badge+10
     fill = theme["ink"] if board else theme["white"]
     canvas.text(x, cy, _phase_name(item, canvas.data), size=theme["name_size"], weight=600, fill=fill,

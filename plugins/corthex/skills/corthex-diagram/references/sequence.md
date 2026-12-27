@@ -4,7 +4,7 @@ Use `"form": "sequence"` for exchanges ordered in time. Supply the [common form 
 
 | Field | Content |
 | --- | --- |
-| `actors[]` | Order determines the lifelines from left to right. Each actor needs `id`, `label` and `role` (`person`, `ai`, `automatic` or `system`). Add `sub`, `icon` and `tone` when useful. |
+| `actors[]` | Order determines the lifelines from left to right. Each actor needs `id`, `label` and `role` (`person`, `ai`, `automatic` or `system`). Add `sub`, `icon` and `tone` when useful. The role supplies the default icon and a badge beside the name. |
 | `messages[]` | Order determines the timeline from top to bottom. Use `id`, `from` and `to` actor IDs, and the visible `label`. Optional `sub` shows the exact endpoint, status or data name below the line. `kind` defaults to `pass` for a request. Use `back` for a response. Set `from` and `to` to the same actor for a self-message. |
 | `phases[]` | Optional numbered bands. Give each a `label` and inclusive `from` and `to` message IDs. Supply them in message order with no overlap. Optional `sub` describes the scope. |
 | `phases[].kind` | Defaults to `phase`. Use `condition` for a conditional band or `loop` for a repeated band. Put the condition or repeat rule in the band label or subtitle. |
@@ -13,4 +13,4 @@ Use `"form": "sequence"` for exchanges ordered in time. Supply the [common form 
 | `notes[]` | An annotation card has an `id`, `label`, `actor` ID and an `at` message ID. Add `sub`, `icon`, `tone` and any shared card `blocks`, such as `chips`, `values` and `rows`. |
 | `notes[].side`, `notes[].place` | Optional `left` or `right` side of a lifeline. The default is its right side, or left for the last of several actors. Use `place: "side"` for a note beside a message where the gap is free. Notes beneath a message use `place: "after"`, the default. |
 
-Use `key: true` for a highlighted item or `path: "key"` for items on one connected exchange. The canvas width grows with actor names, message labels and cards. Message heights and phase heights are calculated from their content. Each arrow ends on an execution bar edge. At a through message, the renderer leaves a break in an intermediate execution bar so the arrow passes only the lifeline.
+Use `key: true` for a highlighted item or `path: "key"` for items on one connected exchange. The canvas width grows with actor names, message labels and cards. A message detail has at least 14 pixels of clearance to the next label and 12 pixels to an annotation card beneath it, including the highlight border. Each arrow ends on an execution bar edge. At a through message, the renderer leaves a break in an intermediate execution bar so the arrow passes only the lifeline. The default title icon is `send`.

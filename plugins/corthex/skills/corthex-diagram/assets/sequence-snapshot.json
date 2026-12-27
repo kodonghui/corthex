@@ -50,14 +50,14 @@
     },
     {
       "id": "validate", "actor": "nexus", "at": "push", "place": "side", "label": "받기 전 검사", "icon": "shield", "tone": "blue",
-      "blocks": [{"type": "values", "items": [{"label": "자격 증명", "value": "통과"}, {"label": "본문 크기", "value": "8 MiB 이하"}, {"label": "쓰기 순서", "value": "앞선 쓰기 대기"}]}]
+      "blocks": [{"type": "values", "single_line": true, "items": [{"label": "자격 증명", "value": "통과"}, {"label": "본문 크기", "value": "8 MiB 이하"}, {"label": "쓰기 순서", "value": "앞선 쓰기 대기"}]}]
     },
     {
       "id": "drawn", "actor": "nexus", "at": "write", "label": "그림 그리기", "icon": "shapes", "tone": "violet", "path": "key",
       "blocks": [{"type": "chips", "items": [{"label": "새로 그림 2", "tone": "info"}, {"label": "그대로 11"}, {"label": "실패 0", "tone": "ok"}]}]
     },
     {
-      "id": "conflict", "actor": "nexus", "at": "written", "place": "side", "label": "이어지지 않는 커밋이면 거절", "sub": "저장된 문서와 그림을 유지합니다", "icon": "x", "tone": "pink",
+      "id": "conflict", "actor": "nexus", "at": "written", "place": "side", "label": "커밋 불일치 거절", "sub": "저장된 문서와 그림을 유지합니다", "icon": "x", "tone": "pink",
       "blocks": [{"type": "chips", "items": [{"label": "409", "tone": "bad"}, {"label": "commit_not_replaced"}]}]
     }
   ]

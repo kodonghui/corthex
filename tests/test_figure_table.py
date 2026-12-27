@@ -25,6 +25,12 @@ def labels(root):
     return {node.text for node in root.iter(SVG+"text")}
 
 
+def spine(root, wire):
+    node = root.find(".//*[@id='wire-{}']".format(wire))
+    segments, _ = diagram_check.path_geometry(node.get("d"), (1, 1, 0, 0))
+    return [(a, b) for a, b in segments if a != b]
+
+
 def task(id, label, depends=()):
     return {"id": id, "label": label, "role": "ai", "size": "S", "status": "done (#12)", "depends": list(depends)}
 
@@ -80,33 +86,59 @@ class TableFormsTest(unittest.TestCase):
                 def value(id, key):
                     return float(box(root, id).get(key))
                 self.assertAlmostEqual(value("long", "width"), 10*value("short", "width"), places=2)
-                self.assertAlmostEqual(value("point", "x")+2-value("long", "x"),
+                marker = next(node for node in root.iter(SVG+"rect")
+                              if node.get("width") == "4" and node.get("y") == box(root, "point").get("y"))
+                self.assertAlmostEqual(float(marker.get("x"))+2-value("long", "x"),
                                        17*value("short", "width"), places=2)
-                text = next(node for node in root.iter(SVG+"text") if node.text == "A waiting interval")
+                self.assertAlmostEqual(value("point", "x")+value("point", "width"),
+                                       float(marker.get("x"))+4, places=2)
+                trail = list(root.iter())
+                text = next(node for node in trail if node.text == "A waiting interval")
+                mask = trail[trail.index(text)-1]
                 self.assertIn(text.get("text-anchor"), ("start", "end"))
+                self.assertEqual((mask.tag, mask.get("fill")), (SVG+"rect", canvas.theme["card"]))
                 self.assertEqual(box(root, "short").get("fill"), "url(#hatch)")
+                self.assertEqual(sum(node.get("fill") == "url(#hatch)" for node in root.iter(SVG+"rect")), 2)
                 self.assertIn("Today", labels(root))
                 self.assert_checked(canvas, 0)
 
     def test_gantt_clock_time_and_time_zone(self):
-        for start, end, a, b in (
-            ("09:00", "10:00", "09:15", "09:30"),
+        for start, end, a, b, waiting in (
+            ("09:00", "10:00", "09:15", "09:30", "09:14"),
             ("2026-12-27T09:00:00+09:00", "2026-12-27T01:00:00Z", "2026-12-27T00:15:00Z",
-             "2026-12-27T09:30:00+09:00"),
+             "2026-12-27T09:30:00+09:00", "2026-12-27T00:14:00Z"),
         ):
             data = {**BASE, "form": "gantt", "axis": {"start": start, "end": end},
                     "rows": [{"id": "job", "label": "Build", "bars": [
-                        {"id": "span", "start": a, "end": b}
+                        {"id": "wait", "start": waiting, "end": a, "kind": "wait"},
+                        {"id": "span", "start": a, "end": b},
                     ]}]}
             canvas = self.render(data)
-            self.assertIn("15m", labels(shape(canvas)))
+            root = shape(canvas)
+            self.assertIn("16m", labels(root))
+            self.assertAlmostEqual(float(box(root, "wait").get("width")) * 15,
+                                   float(box(root, "span").get("width")), places=2)
             self.assert_checked(canvas, 0)
 
     def test_gantt_two_sizes_and_invalid_references(self):
         data = example("gantt-release")
-        data["rows"] = data["rows"][:2]
+        for theme in THEMES:
+            canvas = self.render(data, theme)
+            self.assert_checked(canvas, 3)
+            root = shape(canvas)
+            a, b = spine(root, "gantt-0")[0]
+            self.assertEqual(a[0], b[0])
+            self.assertGreater(b[1], a[1])
+            self.assertEqual(len(spine(root, "gantt-1")), 1)
+            self.assertEqual(len(spine(root, "gantt-2")), 1)
+            self.assertEqual(root.find(".//*[@id='wire-gantt-1']").get("stroke"), canvas.theme["wire"]["key"][0])
+            self.assertEqual(root.find(".//*[@id='wire-gantt-2']").get("stroke"), canvas.theme["wire"]["key"][0])
+        data["rows"] = [data["rows"][i] for i in (0, 2)]
         data["links"] = data["links"][:1]
         del data["total"]
+        for row in data["rows"]:
+            for bar in row["bars"]:
+                bar.pop("path", None)
         for theme in THEMES:
             self.assert_checked(self.render(data, theme), 1)
         row = data["rows"][1]
@@ -128,7 +160,15 @@ class TableFormsTest(unittest.TestCase):
             root = shape(canvas)
             ports = [root.find(".//*[@data-diagram-port-for='wire-swim-{}']".format(i)) for i in (2, 3)]
             self.assertGreater(float(ports[1].get("cy")), float(ports[0].get("cy")))
-            self.assertIn("6. 병합 커밋 만들기", labels(root))
+            self.assertTrue({"6", "병합 커밋", "merge commit", "@codex review", "실패"}.issubset(labels(root)))
+            strip_bottom = max(float(n.get("y"))+float(n.get("height")) for n in root.iter(SVG+"rect")
+                               if n.get("fill") == canvas.theme["strip"])
+            first_lane_top = min(float(n.get("y")) for n in root.iter(SVG+"rect")
+                                 if n.get("fill") == canvas.theme["panel"])
+            for a, b in spine(root, "swim-2"):
+                if a[1] == b[1] and a[1] < first_lane_top:
+                    self.assertGreaterEqual(a[1]-strip_bottom, 16)
+                    self.assertGreaterEqual(first_lane_top-a[1], 16)
         data["links"][2]["from"] = "ci.missing"
         self.assert_invalid(data, "T2", "links[2].from")
 
@@ -160,11 +200,16 @@ class TableFormsTest(unittest.TestCase):
                 panels = [box(root, "wbs-"+group["id"]) for group in groups]
                 self.assertEqual(len({panel.get("x") for panel in panels}), 3 if count == 8 else 2)
                 self.assertIn("1/1", labels(root))
+                self.assertIn("–", labels(root))
                 self.assert_checked(canvas, 0)
         groups[0]["tasks"][0]["depends"] = ["TASK-7"]
         self.assert_invalid(data, "T3", "cycle")
         groups[0]["tasks"][0]["depends"] = ["TASK-unknown"]
         self.assert_invalid(data, "T2", "depends")
+        data["external_tasks"] = ["TASK-unknown"]
+        self.assert_checked(self.render(data), 0)
+        data["external_tasks"].append("TASK-0")
+        self.assert_invalid(data, "T3", "external_tasks")
 
     def test_journey_evidence_and_step_geometry(self):
         for count in (3, 8):
@@ -176,6 +221,7 @@ class TableFormsTest(unittest.TestCase):
                     "emotions": [{"stage": s["id"], "value": (i % 5)-2} for i, s in enumerate(stages)]}
             for theme in THEMES:
                 canvas = self.render(data, theme)
+                self.assertGreaterEqual(canvas.width, 1200)
                 self.assertIn("Example", labels(shape(canvas)))
                 self.assert_checked(canvas, count-1)
             for point in data["emotions"]:
@@ -183,6 +229,16 @@ class TableFormsTest(unittest.TestCase):
             self.assertNotIn("Example", labels(shape(self.render(data))))
         data["rows"][0]["cells"][0]["stage"] = "not-there"
         self.assert_invalid(data, "T2", "rows[0].cells[0].stage")
+
+    def test_journey_example_shows_context_without_claiming_measured_emotions(self):
+        data = example("journey-memory")
+        for theme in THEMES:
+            canvas = self.render(data, theme)
+            self.assertEqual(canvas.width, 1200)
+            self.assertTrue({"좋음", "보통", "나쁨", "예시", "지금 폴더 지정", "동기화 꺼짐", "–"}
+                            .issubset(labels(shape(canvas))))
+        data["rows"][0]["cells"][3]["chips"] = [{"label": "Paused", "tone": "unknown"}]
+        self.assert_invalid(data, "T1", "tone")
 
     def assert_invalid(self, data, code, text):
         findings, canvas = figure.evaluate(data)
