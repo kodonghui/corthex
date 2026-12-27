@@ -1,0 +1,231 @@
+{
+  "form": "data-flow",
+  "lang": "ko",
+  "title": "기억 플러그인의 데이터 흐름",
+  "tag": "corthex-memory",
+  "summary": "기록한 대화에서 현재 기억을 만들고 필요한 항목만 세션에 돌려줍니다",
+  "caption": "기기에서 프롬프트와 답변을 기록하기 전에 비밀값을 가립니다. 원문 턴을 정리해 현재 상태와 기억 항목을 만들고 참고 자료로 불러옵니다.",
+  "source": "출처: corthex f80bdba9, docs/01-domain/memory.ko.md · docs/04-functional-spec/memory.ko.md",
+  "panels": [
+    {
+      "id": "device",
+      "label": "기기의 기억 플러그인",
+      "icon": "terminal"
+    },
+    {
+      "id": "api",
+      "label": "외부 모델 API",
+      "icon": "cloud"
+    }
+  ],
+  "cards": [
+    {
+      "id": "author",
+      "label": "대화 도구",
+      "sub": "Claude Code · Codex",
+      "col": 0,
+      "row": 0,
+      "kind": "actor",
+      "role": "person",
+      "blocks": [
+        {
+          "type": "list",
+          "items": [
+            "프롬프트",
+            "최종 답변"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "record",
+      "label": "대화 기록",
+      "sub": "CTX-001",
+      "col": 1,
+      "row": 0,
+      "kind": "process",
+      "role": "automatic",
+      "number": 1,
+      "scope": "device",
+      "tone": "blue",
+      "work": "프롬프트와 최종 답변을 받기",
+      "change": "비밀값과 비공개 구간 지우기"
+    },
+    {
+      "id": "raw",
+      "label": "원문 기록",
+      "sub": "JSONL",
+      "col": 2,
+      "row": 0,
+      "kind": "store",
+      "role": "system",
+      "icon": "db",
+      "scope": "device",
+      "tone": "blue",
+      "contents": [
+        "가린 대화",
+        "시각과 세션 경계"
+      ],
+      "retention": "기본 100일"
+    },
+    {
+      "id": "model",
+      "label": "정리 모델",
+      "sub": "Anthropic API",
+      "col": 0,
+      "row": 1,
+      "kind": "actor",
+      "role": "ai",
+      "scope": "api",
+      "outside": true,
+      "tone": "violet",
+      "blocks": [
+        {
+          "type": "list",
+          "items": [
+            "항목 변경 제안",
+            "인용 근거"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "curate",
+      "label": "기억 정리",
+      "sub": "CTX-002",
+      "col": 1,
+      "row": 1,
+      "kind": "process",
+      "role": "automatic",
+      "number": 2,
+      "scope": "device",
+      "tone": "orange",
+      "work": "정리 전 턴과 변경 제안 확인",
+      "change": "인용을 확인한 변경만 저장"
+    },
+    {
+      "id": "memory",
+      "label": "현재 기억",
+      "sub": "프로젝트별 항목",
+      "col": 2,
+      "row": 1,
+      "kind": "store",
+      "role": "system",
+      "icon": "db",
+      "scope": "device",
+      "tone": "blue",
+      "contents": [
+        "현재 상태",
+        "기억 항목과 출처"
+      ],
+      "retention": "현재 항목으로 유지"
+    },
+    {
+      "id": "agent",
+      "label": "세션의 에이전트",
+      "sub": "참고 자료",
+      "col": 0,
+      "row": 2,
+      "kind": "actor",
+      "role": "ai",
+      "tone": "violet",
+      "blocks": [
+        {
+          "type": "list",
+          "items": [
+            "관련 기억 항목",
+            "출처"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "recall",
+      "label": "기억 불러오기",
+      "sub": "CTX-003",
+      "col": 1,
+      "row": 2,
+      "kind": "process",
+      "role": "automatic",
+      "number": 3,
+      "scope": "device",
+      "tone": "green",
+      "work": "프롬프트와 관련된 항목 고르기",
+      "change": "현재 항목을 참고 자료로 묶기"
+    }
+  ],
+  "links": [
+    {
+      "id": "utterance",
+      "kind": "pass",
+      "label": "프롬프트 · 답변",
+      "from": "author",
+      "to": "record",
+      "from_side": "right",
+      "to_side": "left"
+    },
+    {
+      "id": "append",
+      "kind": "write",
+      "label": "가린 원문",
+      "from": "record",
+      "to": "raw",
+      "from_side": "right",
+      "to_side": "left"
+    },
+    {
+      "id": "load",
+      "kind": "read",
+      "label": "새 원문 턴",
+      "from": "raw",
+      "to": "curate",
+      "from_side": "left",
+      "to_side": "right"
+    },
+    {
+      "id": "review",
+      "kind": "pass",
+      "label": "가린 턴",
+      "from": "curate",
+      "to": "model",
+      "from_side": "left",
+      "to_side": "right"
+    },
+    {
+      "id": "suggest",
+      "kind": "pass",
+      "label": "변경 제안",
+      "from": "model",
+      "to": "curate",
+      "from_side": "right",
+      "to_side": "left"
+    },
+    {
+      "id": "apply",
+      "kind": "write",
+      "label": "검증한 변경",
+      "from": "curate",
+      "to": "memory",
+      "from_side": "right",
+      "to_side": "left"
+    },
+    {
+      "id": "retrieve",
+      "kind": "read",
+      "label": "현재 항목",
+      "from": "memory",
+      "to": "recall",
+      "from_side": "left",
+      "to_side": "right"
+    },
+    {
+      "id": "context",
+      "kind": "pass",
+      "label": "참고 자료",
+      "from": "recall",
+      "to": "agent",
+      "from_side": "left",
+      "to_side": "right"
+    }
+  ]
+}

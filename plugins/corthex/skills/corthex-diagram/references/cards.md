@@ -61,3 +61,9 @@ Set `form` to `context` and use the existing `system`, `actors` and `flows` fiel
 Use either theme with `--steps` or `--step N`. The figure keeps the same outline, rows and connector geometry through the narration. Each frame highlights one exchange, its actor and its named capability. The notes and example alternatives remain available as accessible descriptions. The last frame is the complete map.
 
 [Context example](../assets/context-umbrella.json)
+
+## Data flow
+
+Set `form` to `data-flow`. Use panels for trust boundaries and set each card's `kind` to `actor`, `process` or `store`. A process has a unique `number` from 1 through 99, `work` and `change`. A store has a list of `contents` and a `retention` description. Use `pass` for a handoff, `read` from a store and `write` into a store. Give each link the data name in `label`. Both themes place that name in a pill on its line. For a request and response between cards in the same row, set both links' sides to the facing card edges to place them on parallel lines.
+
+[Data flow example](../assets/data-flow-memory.json)
