@@ -846,9 +846,26 @@ def beside_connector(rect, box, origin, font, vertical, edges):
     return False
 
 
-def layout_overlaps(bounds, viewport, finding, *, check_boxes, cards, card_text, edges):
+def box_area(box):
+    return (box[2]-box[0])*(box[3]-box[1])
+
+
+def fill_overlaps_ink(box, radii, ink):
+    """Allow a one-pixel fringe and account for the fill near rounded corners."""
+    fringe = 1
+    if any(min(box[i+2], ink[i+2])-max(box[i], ink[i]) <= fringe for i in (0, 1)):
+        return False
+    rx, ry = radii
+    if min(rx, ry) <= EPS:
+        return True
+    dx = max(0, box[0]+rx-ink[2]+fringe, ink[0]-box[2]+rx+fringe)/rx
+    dy = max(0, box[1]+ry-ink[3]+fringe, ink[1]-box[3]+ry+fringe)/ry
+    return dx*dx+dy*dy < 1
+
+
+def layout_overlaps(bounds, viewport, finding, *, check_boxes, cards, card_text, opaque_shapes, edges):
     """Check clipping, including text that straddles a box edge."""
-    named_cards = set()
+    named_cards, text_owners = {}, {}
     if not check_boxes:
         boxes = [(rect, no) for rect, kind, no, _, _ in bounds if kind == "box" and no in cards]
         for text_no, (origin, extent, font, vertical, centered, in_node) in card_text.items():
@@ -857,7 +874,7 @@ def layout_overlaps(bounds, viewport, finding, *, check_boxes, cards, card_text,
                           and all(min(box[i+2], extent[i+2])-max(box[i], extent[i]) > EPS for i in (0, 1))]
             if not containing:
                 continue
-            box, box_no = min(containing, key=lambda entry: (entry[0][2]-entry[0][0])*(entry[0][3]-entry[0][1]))
+            box, box_no = min(containing, key=lambda entry: box_area(entry[0]))
             width = box[2]-box[0]
             if (centered and not vertical and width < 2*font and width < box[3]-box[1] and
                     abs(x-(box[0]+box[2])/2) <= .5):
@@ -866,7 +883,9 @@ def layout_overlaps(bounds, viewport, finding, *, check_boxes, cards, card_text,
                 if not in_node and beside_connector(extent, box, origin, font, vertical, edges):
                     continue
                 finding("R3", "error", "text {} extends outside box {}".format(text_no, box_no))
-            named_cards.add(box_no)
+            named_cards[box_no] = box_area(box)
+            text_owners[text_no] = box_no
+    possible_overlaps, obscured = [], set()
     active = []
     for rect, kind, no, _, _ in sorted(bounds, key=lambda item: item[0][1]):
         if viewport is not None and not contains_rect(viewport, rect):
@@ -876,15 +895,28 @@ def layout_overlaps(bounds, viewport, finding, *, check_boxes, cards, card_text,
             if min(rect[2], other[2]) - max(rect[0], other[0]) <= EPS:
                 continue
             if kind == other_kind:
-                compare_boxes = check_boxes or (no in named_cards and other_no in named_cards)
-                if kind == "text" or (compare_boxes and not (
-                        contains_rect(rect, other) or contains_rect(other, rect))):
+                if kind == "text":
                     finding("R4", "error", "{} {} overlaps {} {}".format(kind, no, other_kind, other_no))
-            elif check_boxes:
+                elif not (contains_rect(rect, other) or contains_rect(other, rect)):
+                    if check_boxes:
+                        finding("R4", "error", "box {} overlaps box {}".format(no, other_no))
+                    elif no in named_cards and other_no in named_cards:
+                        smaller, larger = sorted((named_cards[no], named_cards[other_no]))
+                        if 4*smaller >= larger:
+                            possible_overlaps.append((no, other_no))
+            else:
                 text, text_no, box, box_no = (rect, no, other, other_no) if kind == "text" else (other, other_no, rect, no)
-                if not contains_rect(box, text):
+                if check_boxes and not contains_rect(box, text):
                     finding("R3", "error", "text {} extends outside box {}".format(text_no, box_no))
+                elif text_no < box_no and box_no in opaque_shapes and text_no in card_text:
+                    if fill_overlaps_ink(box, opaque_shapes[box_no], card_text[text_no][1]):
+                        obscured.add(frozenset((box_no, text_owners.get(text_no))))
+                        finding("R4", "error", "box {} obscures text {}".format(box_no, text_no))
         active.append((rect, kind, no))
+    # A substantial overlap with both labels visible can be an intentional stack.
+    for no, other_no in possible_overlaps:
+        if frozenset((no, other_no)) not in obscured:
+            finding("R4", "warn", "box {} overlaps box {}".format(no, other_no))
 
 
 def text_extent(x, y, font, advance, anchor, vertical, baseline, *, cautious=False):
@@ -987,7 +1019,7 @@ def svg_check(source):
     by its SVG id. The exemption applies only to a verified opaque label.
     """
     out, edges, bounds = [], [], []
-    cards, card_text = set(), {}
+    cards, card_text, opaque_shapes = set(), {}, {}
     plotted = 0
     labels, endpoints, arrows, used_markers = {}, [], [], set()
     unmarked_arrows = []
@@ -997,6 +1029,7 @@ def svg_check(source):
         return [(1, "R1", "error", "unreadable SVG XML")], 0, 0, False
     if root.tag.split("}")[-1] != "svg":
         return [(1, "R1", "error", "not an SVG root")], 0, 0, False
+    static = root.get("data-diagram-static") == "true"
     complete = True
     count = 0
 
@@ -1006,10 +1039,12 @@ def svg_check(source):
     # Geometry-dependent CSS needs a measured snapshot. The one offline
     # @font-face rule above can only supply glyphs to an explicit font family.
     font_styles = isolated_font_styles(root)
-    if (re.search(r"<\?xml-stylesheet\b", source, re.I) or
-            any((el.tag.split("}")[-1] == "style" and el not in font_styles) or
-                (el.tag.split("}")[-1] == "link" and "stylesheet" in el.get("rel", "").lower().split())
-                for el in root.iter())):
+    stylesheet_dependent = (re.search(r"<\?xml-stylesheet\b", source, re.I) or
+                            any((el.tag.split("}")[-1] == "style" and el not in font_styles) or
+                                (el.tag.split("}")[-1] == "link" and "stylesheet" in el.get("rel", "").lower().split())
+                                for el in root.iter()))
+    check_fill_order = not (static or stylesheet_dependent)
+    if stylesheet_dependent:
         complete = False
         finding("R1", "warn", "stylesheet-dependent geometry not checked; use a browser-measured "
                 "geometry snapshot without stylesheets or a fixed SVG")
@@ -1028,7 +1063,8 @@ def svg_check(source):
             bounds.append((box, tag, no, label, stroke))
         return box
 
-    def walk(el, tr, font, anchor, in_node=False, in_cluster=False, top=False, label=None, paint=("black", "1", True),
+    def walk(el, tr, font, anchor, in_node=False, in_cluster=False, top=False, label=None,
+             paint=("black", "1", True, True),
              text_flow=("horizontal-tb", "auto"), in_edge_label=False):
         nonlocal complete, count, plotted
         tag = el.tag.split("}")[-1]
@@ -1049,10 +1085,11 @@ def svg_check(source):
 
         if prop("display") == "none" or prop("visibility") == "hidden":
             return
-        fill, fill_opacity, opaque = paint
+        fill, fill_opacity, opaque, normal_blend = paint
         fill, fill_opacity = prop("fill", fill), prop("fill-opacity", fill_opacity)
         opaque = (opaque and full_opacity(prop("opacity", "1")) and
                   all(prop(key, "none") == "none" for key in ("mask", "clip-path", "filter")))
+        normal_blend = normal_blend and prop("mix-blend-mode", "normal") == "normal"
         owner = el.get("data-diagram-label-for")
         parent_label = label
         if owner is not None:
@@ -1108,6 +1145,7 @@ def svg_check(source):
             writing, baseline = prop("writing-mode", text_flow[0]), prop("dominant-baseline", text_flow[1])
             vertical = writing.startswith(("vertical-", "sideways-", "tb"))
             marked = el.get("data-diagram-box")
+            measured = None
             if any(v is not None for v in marked_endpoint):
                 head = None
                 if marked_endpoint[0] is not None and tag == "circle" and marked_endpoint[1] is None:
@@ -1226,7 +1264,7 @@ def svg_check(source):
             elif not marked and tag in ("circle", "ellipse"):
                 x,y = n("cx"),n("cy")
                 rx,ry = (n("r"),n("r")) if tag == "circle" else (n("rx"),n("ry"))
-                add_box((x-rx,y-ry,x+rx,y+ry),tr,"box",no,label)
+                measured = add_box((x-rx,y-ry,x+rx,y+ry),tr,"box",no,label)
             elif not marked and tag == "polygon":
                 v = numbers(el.get("points",""))
                 if len(v)<6 or len(v)%2:
@@ -1264,8 +1302,25 @@ def svg_check(source):
             section_band = root.get("aria-roledescription") == "gantt" and "section" in classes
             if tag == "rect" and not section_band and (in_node or not in_cluster):
                 cards.add(no)
+            if (check_fill_order and (no in cards or tag in ("circle", "ellipse")) and measured and
+                    opaque and normal_blend and full_opacity(fill_opacity) and opaque_color(fill)):
+                left, top_edge, right, bottom = measured
+                max_rx, max_ry = (right-left)/2, (bottom-top_edge)/2
+                radii = max_rx, max_ry  # An ellipse fits inside any rounded rectangle with these bounds.
+                if tag == "rect":
+                    try:
+                        rx = n("rx") if prop("rx", "auto") != "auto" else None
+                        ry = n("ry") if prop("ry", "auto") != "auto" else None
+                    except ValueError:
+                        pass
+                    else:
+                        rx = rx if rx is not None else ry or 0
+                        ry = ry if ry is not None else rx
+                        if min(rx, ry) >= 0:
+                            radii = min(rx*abs(tr[0]), max_rx), min(ry*abs(tr[1]), max_ry)
+                opaque_shapes[no] = radii
             for child in el:
-                walk(child,tr,font,anchor,in_node,in_cluster,label=label,paint=(fill,fill_opacity,opaque),
+                walk(child,tr,font,anchor,in_node,in_cluster,label=label,paint=(fill,fill_opacity,opaque,normal_blend),
                      text_flow=(writing, baseline),in_edge_label=in_edge_label)
         except CurvedPath:
             finding("R2","error","connector {} uses a curve or arc other than a tangent right-angle turn up to 14 px".format(no))
@@ -1352,7 +1407,6 @@ def svg_check(source):
         if marker.get("id") in used_markers and marker.get("markerUnits", "strokeWidth") == "strokeWidth":
             finding("R5", "warn", 'marker {} scales with stroke width; use markerUnits="userSpaceOnUse" '
                     'for fixed-size arrowheads'.format(number))
-    static = root.get("data-diagram-static") == "true"
     if static:
         if edges or endpoints or used_markers or plotted or any(static_connector_tag(el) for el in root.iter()):
             complete = False
@@ -1370,7 +1424,8 @@ def svg_check(source):
         except ValueError:
             complete = False
             finding("R1", "warn", "SVG needs a measurable canvas or viewBox")
-    layout_overlaps(bounds, viewport, finding, check_boxes=static, cards=cards, card_text=card_text, edges=edges)
+    layout_overlaps(bounds, viewport, finding, check_boxes=static, cards=cards, card_text=card_text,
+                    opaque_shapes=opaque_shapes, edges=edges)
     return out,len(bounds),len(edges)+plotted,complete
 
 

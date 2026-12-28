@@ -665,7 +665,7 @@ class StaticSvgTest(unittest.TestCase):
                 self.assertEqual(diagram_check.svg_check(source),
                                  ([(1, "R3", "error", "text 3 extends outside box 2")], 2, 1, True))
 
-    def test_linked_labeled_cards_may_nest_but_may_not_partly_overlap(self):
+    def test_linked_labeled_cards_may_nest_and_partial_overlap_is_reported(self):
         cards = ('<rect x="10" y="10" width="80" height="55"/>'
                  '<text x="20" y="34" font-size="12">Sort</text>'
                  '<rect x="65" y="30" width="{}" height="26"/>'
@@ -673,7 +673,7 @@ class StaticSvgTest(unittest.TestCase):
                  '<line x1="10" y1="85" x2="180" y2="85"/>')
         self.assertEqual(diagram_check.svg_check(self.svg(cards.format(24), static=False)), ([], 4, 1, True))
         self.assertEqual(diagram_check.svg_check(self.svg(cards.format(65), static=False)),
-                         ([(1, "R4", "error", "box 4 overlaps box 2")], 4, 1, True))
+                         ([(1, "R4", "warn", "box 4 overlaps box 2")], 4, 1, True))
 
     def test_linked_mermaid_node_uses_its_own_html_label(self):
         source = self.svg('<g class="node"><rect x="10" y="10" width="80" height="50"/>'
@@ -755,6 +755,129 @@ class StaticSvgTest(unittest.TestCase):
                         '<text x="{}" data-diagram-box="30 24 70 45"><tspan>Task</tspan></text>'
                         .format(coordinate) + connector, static=not connector)
                     self.assertEqual(diagram_check.svg_check(source), ([], 2, int(bool(connector)), True))
+
+
+class LinkedCardOverlapTest(unittest.TestCase):
+    payment = ('<rect x="100" y="60" width="140" height="60" fill="#eef" stroke="#333"/>'
+               '<text x="170" y="98" font-size="14" text-anchor="middle">Payment</text>')
+    connector = '<path d="M20 280 L580 280" fill="none" stroke="#333" data-diagram-edge="true"/>'
+
+    def svg(self, body, connector=None):
+        return ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 300">'
+                '<rect width="600" height="300" fill="#fff"/>'
+                + body + (self.connector if connector is None else connector) + '</svg>')
+
+    def test_card_edge_badges_tabs_and_title_backing_pass(self):
+        overlays = (
+            ('number badge', '<rect x="90" y="50" width="22" height="22" rx="11" fill="#eef" stroke="#333"/>'
+             '<text x="101" y="65" font-size="12" text-anchor="middle">1</text>'),
+            ('NEW pill', '<rect x="150" y="50" width="44" height="20" rx="10" fill="#ffd"/>'
+             '<text x="172" y="64" font-size="12" text-anchor="middle">NEW</text>'),
+            ('count badge', '<rect x="222" y="66" width="40" height="20" rx="10" fill="#ffd"/>'
+             '<text x="242" y="80" font-size="12" text-anchor="middle">99+</text>'),
+            ('step tab', '<rect x="105" y="49" width="60" height="20" fill="#eef"/>'
+             '<text x="135" y="63" font-size="12" text-anchor="middle">Step 1</text>'),
+            ('optional tag', '<rect x="136" y="112" width="60" height="20" rx="4" fill="#ffd"/>'
+             '<text x="166" y="126" font-size="12" text-anchor="middle">optional</text>'),
+            ('icon tile', '<rect x="107" y="43" width="32" height="32" rx="4" fill="#eef"/>'
+             '<text x="123" y="64" font-size="16" text-anchor="middle">i</text>'),
+            ('group title backing', '<rect x="114" y="50" width="76" height="20" fill="#fff"/>'
+             '<text x="152" y="64" font-size="12" text-anchor="middle">Accounts</text>'),
+        )
+        for label, overlay in overlays:
+            with self.subTest(overlay=label):
+                self.assertEqual(diagram_check.svg_check(self.svg(self.payment + overlay)), ([], 4, 1, True))
+
+        badge = overlays[0][1]
+        receipt = ('<g transform="translate(260)">'
+                   + self.payment.replace("Payment", "Receipt") + badge.replace(">1<", ">2<") + '</g>')
+        arrow = ('<defs><marker id="arrow" markerUnits="userSpaceOnUse" markerWidth="8" markerHeight="8"'
+                 ' refX="8" refY="4"><path d="M0 0 L8 4 L0 8 Z"/></marker></defs>'
+                 '<path d="M240 90 H360" fill="none" stroke="#333" marker-end="url(#arrow)"/>')
+        self.assertEqual(diagram_check.svg_check(self.svg(self.payment + badge + receipt, arrow)), ([], 8, 1, True))
+
+    def test_overlaid_cards_keep_visible_labels(self):
+        for label, overlay, expected in (
+            ('stacked card', '<rect x="130" y="105" width="140" height="60" fill="#ffd"/>'
+             '<text x="200" y="146" font-size="14" text-anchor="middle">Version 2</text>',
+             [(1, "R4", "warn", "box 5 overlaps box 3")]),
+            ('tooltip', '<rect x="204" y="42" width="110" height="41" rx="8" fill="#ffd"/>'
+             '<text x="259" y="68" font-size="14" text-anchor="middle">Ready</text>',
+             [(1, "R4", "warn", "box 3 overlaps box 5")]),
+            ('phase column', '<g opacity=".25"><rect x="180" y="20" width="85" height="200" fill="#ccd"/>'
+             '<text x="222" y="40" font-size="14" text-anchor="middle">Phase</text></g>',
+             [(1, "R4", "warn", "box 3 overlaps box 6")]),
+        ):
+            with self.subTest(overlay=label):
+                self.assertEqual(diagram_check.svg_check(self.svg(self.payment + overlay)), (expected, 4, 1, True))
+
+    def test_a_later_opaque_rect_over_a_label_is_an_error(self):
+        card, text = self.payment.split('<text', 1)
+        for label in ('<text' + text, '<text data-diagram-box="145 87 195 99">Payment</text>'):
+            for paint in ('fill="#fff"', 'style="fill:rgb(255,255,255);fill-opacity:100%"'):
+                with self.subTest(label=label, paint=paint):
+                    # The cover is smaller than a quarter of the card and has no label of its own.
+                    cover = '<g {}><rect x="140" y="79" width="60" height="26" rx="7"/></g>'.format(paint)
+                    self.assertEqual(diagram_check.svg_check(self.svg(card + label + cover)),
+                                     ([(1, "R4", "error", "box 6 obscures text 4")], 3, 1, True))
+                    self.assertEqual(diagram_check.svg_check(self.svg(card + cover + label)), ([], 3, 1, True))
+
+        cover = ('<rect x="180" y="72" width="36" height="41" fill="#fff"/>'
+                 '<text x="198" y="80" font-size="10" text-anchor="middle">2</text>')
+        self.assertEqual(diagram_check.svg_check(self.svg(self.payment + cover)),
+                         ([(1, "R4", "error", "box 5 obscures text 4")], 4, 1, True))
+
+        card = ('<rect x="180" y="70" width="100" height="80" fill="#ffd"/>'
+                '<text x="230" y="130" font-size="14" text-anchor="middle">Receipt</text>')
+        self.assertEqual(diagram_check.svg_check(self.svg(self.payment + card)),
+                         ([(1, "R4", "error", "box 5 obscures text 4")], 4, 1, True))
+
+    def test_a_later_fill_can_obscure_text_without_a_card(self):
+        text = '<text x="20" y="98" font-size="14">Payment service</text>'
+        cover = '<rect x="40" y="70" width="200" height="60" fill="#fff"/>'
+        self.assertEqual(diagram_check.svg_check(self.svg(text + cover)),
+                         ([(1, "R4", "error", "box 4 obscures text 3")], 2, 1, True))
+
+    def test_round_fills_can_obscure_a_label(self):
+        for cover in ('<circle cx="170" cy="98" r="24" fill="#fff"/>',
+                      '<rect x="140" y="79" width="60" height="26" rx="10%" fill="#fff"/>'):
+            with self.subTest(cover=cover):
+                self.assertEqual(diagram_check.svg_check(self.svg(self.payment + cover)),
+                                 ([(1, "R4", "error", "box 5 obscures text 4")], 3, 1, True))
+
+    def test_fills_that_keep_the_label_visible_do_not_obscure_text(self):
+        card, _ = self.payment.split('<text', 1)
+        text = '<text data-diagram-box="131 81 135 86">i</text>'
+        for cover in (
+            '<rect x="130" y="80" width="80" height="40" fill="none"/>',
+            '<rect x="130" y="80" width="80" height="40" fill="#fff" fill-opacity=".5"/>',
+            '<rect x="130" y="80" width="80" height="40" rx="30" ry="20" fill="#fff"/>',
+            '<g style="mix-blend-mode:multiply"><rect x="130" y="80" width="80" height="40" fill="#ffd"/></g>',
+        ):
+            with self.subTest(cover=cover):
+                self.assertEqual(diagram_check.svg_check(self.svg(card + text + cover)), ([], 3, 1, True))
+
+    def test_subpixel_intrusion_does_not_obscure_text(self):
+        card, _ = self.payment.split('<text', 1)
+        text = '<text data-diagram-box="145 87 195 99">Payment</text>'
+        for cover in ('<rect x="194.5" y="80" width="40" height="20" fill="#ffd"/>',
+                      '<circle cx="209" cy="113" r="20" fill="#ffd"/>'):
+            with self.subTest(cover=cover):
+                self.assertEqual(diagram_check.svg_check(self.svg(card + text + cover)), ([], 3, 1, True))
+
+    def test_external_fill_from_stylesheet_is_not_assumed_opaque(self):
+        body = ('<style>.focus{fill:none;stroke:red}</style>' + self.payment +
+                '<rect class="focus" x="105" y="65" width="130" height="50"/>')
+        findings, _, _, complete = diagram_check.svg_check(self.svg(body))
+        self.assertFalse(complete)
+        self.assertEqual([(rule, level) for _, rule, level, _ in findings], [("R1", "warn")])
+
+    def test_clipping_is_checked_even_if_an_outline_is_painted_after_the_text(self):
+        body = ('<rect x="70" y="48" width="300" height="140" fill="#fff"/>'
+                '<text data-diagram-box="105 80 260 100">Payment authorization</text>'
+                '<rect x="100" y="60" width="140" height="60" fill="none" stroke="#333"/>')
+        self.assertEqual(diagram_check.svg_check(self.svg(body)),
+                         ([(1, "R3", "error", "text 4 extends outside box 5")], 3, 1, True))
 
 
 class CommandTest(unittest.TestCase):
