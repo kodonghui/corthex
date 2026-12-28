@@ -1,0 +1,308 @@
+{
+  "form": "class",
+  "lang": "ko",
+  "title": "기억 저장소와 진단 클래스",
+  "summary": "공통 저장소에서 작업자, 명령, 진단 저장소가 갈라집니다",
+  "caption": "MemoryStore를 직접 상속하는 세 클래스와 C2Store, 진단 계열의 관계를 위에서 아래로 보여 줍니다.",
+  "tag": "corthex-memory",
+  "icon": "code",
+  "source": "corthex f80bdba9 · plugins/corthex-memory/skills/corthex-memory/scripts/memory_lib",
+  "cards": [
+    {
+      "id": "memory",
+      "label": "MemoryStore",
+      "col": 1,
+      "row": 0,
+      "kind": "class",
+      "icon": "code",
+      "tone": "blue",
+      "sub": "store.py",
+      "attributes": [
+        {
+          "label": "folder",
+          "visibility": "public",
+          "type": "Path"
+        }
+      ],
+      "methods": [
+        {
+          "label": "record()",
+          "visibility": "public",
+          "type": "dict"
+        },
+        {
+          "label": "configuration()",
+          "visibility": "public",
+          "type": "Configuration"
+        },
+        {
+          "label": "_lock()",
+          "visibility": "private",
+          "type": "Lock"
+        },
+        {
+          "label": "_guard()",
+          "visibility": "private",
+          "type": "Callable"
+        }
+      ],
+      "more": 5
+    },
+    {
+      "id": "diagnostics",
+      "label": "Diagnostics",
+      "col": 3,
+      "row": 0,
+      "kind": "class",
+      "icon": "info",
+      "tone": "violet",
+      "sub": "diagnostics.py",
+      "attributes": [
+        {
+          "label": "store",
+          "visibility": "public",
+          "type": "MemoryStore"
+        },
+        {
+          "label": "_ready",
+          "visibility": "private",
+          "type": "tuple"
+        }
+      ],
+      "methods": [
+        {
+          "label": "failure()",
+          "visibility": "public",
+          "type": "bool"
+        },
+        {
+          "label": "timing()",
+          "visibility": "public",
+          "type": "bool"
+        },
+        {
+          "label": "read_gate()",
+          "visibility": "public",
+          "type": "dict"
+        }
+      ],
+      "more": 7
+    },
+    {
+      "id": "worker",
+      "label": "WorkerStore",
+      "col": 2,
+      "row": 1,
+      "kind": "class",
+      "icon": "code",
+      "tone": "blue",
+      "sub": "worker_support.py",
+      "attributes": [
+        {
+          "label": "fence",
+          "visibility": "public",
+          "type": "PathFence"
+        },
+        {
+          "label": "logger",
+          "visibility": "public",
+          "type": "BoundDiagnostics"
+        }
+      ],
+      "methods": [
+        {
+          "label": "check()",
+          "visibility": "public",
+          "type": "None"
+        },
+        {
+          "label": "lease()",
+          "visibility": "public",
+          "type": "ContextManager"
+        },
+        {
+          "label": "flush()",
+          "visibility": "public",
+          "type": "None"
+        }
+      ],
+      "more": 15
+    },
+    {
+      "id": "bound",
+      "label": "BoundDiagnostics",
+      "col": 3,
+      "row": 1,
+      "kind": "class",
+      "icon": "info",
+      "tone": "violet",
+      "sub": "worker_support.py",
+      "attributes": [],
+      "methods": [
+        {
+          "label": "_path_check()",
+          "visibility": "private",
+          "type": "None"
+        },
+        {
+          "label": "_reader()",
+          "visibility": "private",
+          "type": "bytes"
+        },
+        {
+          "label": "_append()",
+          "visibility": "private",
+          "type": "bool"
+        }
+      ],
+      "more": 2
+    },
+    {
+      "id": "format2",
+      "label": "C2Store",
+      "col": 2,
+      "row": 2,
+      "kind": "class",
+      "icon": "code",
+      "tone": "blue",
+      "sub": "c2_store.py",
+      "attributes": [
+        {
+          "label": "LATE",
+          "visibility": "public",
+          "type": "bool"
+        }
+      ],
+      "methods": [
+        {
+          "label": "_pinned()",
+          "visibility": "private",
+          "type": "None"
+        },
+        {
+          "label": "record()",
+          "visibility": "public",
+          "type": "dict"
+        }
+      ]
+    },
+    {
+      "id": "enable",
+      "label": "CommandStore",
+      "sub": "enablement.py",
+      "col": 0,
+      "row": 1,
+      "kind": "class",
+      "icon": "code",
+      "tone": "blue",
+      "attributes": [
+        {
+          "label": "fence",
+          "visibility": "public",
+          "type": "PathFence"
+        }
+      ],
+      "methods": [
+        {
+          "label": "_path_check()",
+          "visibility": "private",
+          "type": "None"
+        },
+        {
+          "label": "_lock()",
+          "visibility": "private",
+          "type": "Lock"
+        }
+      ],
+      "more": 1
+    },
+    {
+      "id": "diag-store",
+      "label": "_DiagnosticStore",
+      "sub": "commands.py",
+      "col": 1,
+      "row": 1,
+      "kind": "class",
+      "icon": "code",
+      "tone": "blue",
+      "attributes": [
+        {
+          "label": "device",
+          "visibility": "public",
+          "type": "str"
+        },
+        {
+          "label": "fence",
+          "visibility": "public",
+          "type": "PathFence"
+        }
+      ],
+      "methods": [
+        {
+          "label": "_path_check()",
+          "visibility": "private",
+          "type": "Any"
+        },
+        {
+          "label": "_lock()",
+          "visibility": "private",
+          "type": "Lock"
+        },
+        {
+          "label": "_read_record()",
+          "visibility": "private",
+          "type": "Any"
+        }
+      ],
+      "more": 3
+    }
+  ],
+  "links": [
+    {
+      "id": "memory-worker",
+      "from": "memory",
+      "to": "worker",
+      "kind": "inherit"
+    },
+    {
+      "id": "worker-format2",
+      "from": "worker",
+      "to": "format2",
+      "kind": "inherit"
+    },
+    {
+      "id": "diagnostics-bound",
+      "from": "diagnostics",
+      "to": "bound",
+      "kind": "inherit"
+    },
+    {
+      "id": "worker-logger",
+      "from": "worker",
+      "to": "bound",
+      "kind": "contain",
+      "from_side": "right",
+      "to_side": "left"
+    },
+    {
+      "id": "diagnostic-store",
+      "from": "diagnostics",
+      "to": "memory",
+      "kind": "depend",
+      "from_side": "left",
+      "to_side": "right"
+    },
+    {
+      "id": "inherits-enable",
+      "from": "memory",
+      "to": "enable",
+      "kind": "inherit"
+    },
+    {
+      "id": "inherits-diag-store",
+      "from": "memory",
+      "to": "diag-store",
+      "kind": "inherit"
+    }
+  ]
+}

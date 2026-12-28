@@ -1,0 +1,211 @@
+{
+  "form": "deployment",
+  "lang": "ko",
+  "title": "NEXUS 배포 구성",
+  "summary": "Cloudflare 요청을 받아 Docker에서 처리하고 서울 서버에 저장합니다",
+  "caption": "Cloudflare 요청은 서울 서버의 터널을 거쳐 NEXUS에 도착합니다. 데이터와 백업은 서버 폴더에 쓰고 터널 설정은 읽기 전용으로 연결합니다.",
+  "icon": "server",
+  "source": "corthex-nexus 80a5cdd · deploy/seoul/compose.yaml · README.ko.md",
+  "panels": [
+    {
+      "id": "host",
+      "label": "서울 서버",
+      "icon": "server"
+    },
+    {
+      "id": "runtime",
+      "label": "Docker",
+      "icon": "box",
+      "parent": "host",
+      "chips": [
+        {
+          "label": "compose.yaml",
+          "tone": "info"
+        }
+      ]
+    }
+  ],
+  "cards": [
+    {
+      "id": "cloud",
+      "label": "Cloudflare",
+      "sub": "Tunnel",
+      "kind": "external",
+      "icon": "cloud",
+      "tone": "orange",
+      "role": "system",
+      "outside": true,
+      "col": 0,
+      "row": 0,
+      "blocks": [
+        {
+          "type": "list",
+          "items": [
+            "공개 주소",
+            "커넥터 주소"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tunnel",
+      "label": "터널",
+      "sub": "tunnel",
+      "icon": "link",
+      "tone": "orange",
+      "role": "automatic",
+      "col": 1,
+      "row": 0,
+      "scope": "runtime",
+      "image": "cloudflare/cloudflared 2026.11.2",
+      "user": "1000:1000",
+      "memory": "256 MiB",
+      "cpu": "0.5",
+      "depends_on": [
+        {
+          "id": "nexus",
+          "condition": "건강 검사 통과"
+        }
+      ],
+      "kind": "service",
+      "mounts": [
+        {
+          "id": "config",
+          "label": "/config",
+          "folder": "config-folder",
+          "read_only": true,
+          "from_side": "bottom"
+        }
+      ]
+    },
+    {
+      "id": "nexus",
+      "label": "NEXUS",
+      "sub": "nexus",
+      "icon": "server",
+      "tone": "blue",
+      "role": "automatic",
+      "col": 2,
+      "row": 0,
+      "scope": "runtime",
+      "image": "nexus-v3 · NEXUS_RELEASE",
+      "user": "1000:1000",
+      "memory": "512 MiB",
+      "cpu": "1.0",
+      "health": "10초마다 검사 · 3초 제한 · 3회 시도",
+      "environment": [
+        "NEXUS_HOST",
+        "NEXUS_PORT",
+        "NEXUS_DATA_DIR",
+        "NEXUS_BACKUP_DIR",
+        "NEXUS_MCP_HOST",
+        "NEXUS_PUBLIC_HOST"
+      ],
+      "kind": "service",
+      "mounts": [
+        {
+          "id": "data",
+          "label": "/data",
+          "folder": "data-folder"
+        },
+        {
+          "id": "backups",
+          "label": "/backups",
+          "folder": "backup-folder"
+        }
+      ]
+    },
+    {
+      "id": "data-folder",
+      "label": "데이터 폴더",
+      "kind": "folder",
+      "icon": "folder",
+      "tone": "gray",
+      "role": "system",
+      "col": 3,
+      "row": 0,
+      "scope": "host",
+      "align": "nexus.data",
+      "blocks": [
+        {
+          "type": "chips",
+          "items": [
+            {
+              "label": "NEXUS_DATA_PATH",
+              "tone": "file"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "backup-folder",
+      "label": "백업 폴더",
+      "kind": "folder",
+      "icon": "folder",
+      "tone": "gray",
+      "role": "system",
+      "col": 3,
+      "row": 1,
+      "scope": "host",
+      "below": "data-folder",
+      "blocks": [
+        {
+          "type": "chips",
+          "items": [
+            {
+              "label": "NEXUS_BACKUP_PATH",
+              "tone": "file"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "config-folder",
+      "label": "터널 설정",
+      "kind": "folder",
+      "icon": "folder",
+      "tone": "gray",
+      "role": "system",
+      "col": 1,
+      "row": 1,
+      "scope": "host",
+      "blocks": [
+        {
+          "type": "chips",
+          "items": [
+            {
+              "label": "NEXUS_TUNNEL_CONFIG",
+              "tone": "file"
+            },
+            {
+              "label": "NEXUS_TUNNEL_CREDENTIALS",
+              "tone": "file"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "links": [
+    {
+      "id": "public",
+      "from": "cloud",
+      "to": "tunnel",
+      "kind": "pass",
+      "from_side": "right",
+      "to_side": "left",
+      "label": "HTTPS"
+    },
+    {
+      "id": "app",
+      "from": "tunnel",
+      "to": "nexus",
+      "kind": "pass",
+      "from_side": "right",
+      "to_side": "left",
+      "label": "NEXUS_PORT"
+    }
+  ]
+}

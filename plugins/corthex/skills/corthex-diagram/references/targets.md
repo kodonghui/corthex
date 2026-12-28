@@ -2,6 +2,8 @@
 
 Where a diagram will be shown decides which Mermaid it meets. The facts below were measured on 2026-11-20; measure again when a target behaves differently.
 
+Use this reference when repository source must stay in Mermaid. Generate images from JSON for reader-facing copies.
+
 ## 1. Mermaid versions
 
 | Target | Mermaid | How it was measured | Not verified |
@@ -80,21 +82,24 @@ When the rendered labels sit on rather than above the arrows, role chips are str
 
 ## 6. Images
 
-- Render on the user's machine. Use a Mermaid command-line tool or a browser the user has installed, at scale 2, and keep the source next to the image under the same name.
+- Render the checked SVG on the user's machine at scale 2. Keep its JSON beside the image. For a source-only Mermaid flow, use a local Mermaid renderer to inspect the target output.
 - **D2 with the TALA layout** draws every shape of the grammar exactly, including the LLM's double border, and adds a legend titled "Legend". TALA became open source, under MPL-2.0, in D2 v0.9.0. Use it only when the user has `d2` installed, from a path they gave or an absolute folder on PATH. Its default font has no Korean, so pass a Korean font file: `d2 --layout tala --font-regular '<regular .ttf>' --font-bold '<bold .ttf>' '<in.d2>' '<out.svg>'`. A test on 2026-11-20 used a build of the source that reports itself as v0.8.1-HEAD.
 - **Graphviz** measures Korean text too narrow: labels ran out of their boxes and branch labels overlapped. Do not use it for Korean labels.
 
 ### Check the render, not just the config
 
-Export the actual SVG locally and run `diagram-check.py --require-check -- '<rendered.svg>'` (absolute script path, quoted paths as in SKILL.md). Run it on all frames, not only the last one. The standard-library lint reads plain lines, polylines, open paths and Mermaid flowchart edge paths; absolute/relative M/L/H/V/Z path commands and axis-aligned translate/scale transforms are supported. It rejects connector curves/arcs and disconnected subpaths (R2), diagonal segments (R2), line-box/text intersections (R3), and line-line crossings or shared tracks (R4). It reports unsupported geometry (R1); `--require-check` makes that a non-pass. The source check G13 covers the explicit Mermaid routing choice.
+Export the actual SVG locally and run `diagram-check.py --require-check -- '<rendered.svg>'` using the absolute script path. Run it on every frame. The lint checks plain lines, polylines, and paths with absolute or relative M/L/H/V/Z commands and axis-aligned transforms. Between two straight orthogonal segments it also accepts a tangent Q or quarter-circle A with radius up to 14 px. It restores the square corner for crossing checks. R2 covers unsupported curves, gaps and diagonals. R3 covers box and text intersections, R4 covers edge intersections and shared tracks, and R1 with `--require-check` rejects unmeasured geometry. The Mermaid source check G13 covers the explicit routing choice.
 
-For SVG written under [the generator exception](../SKILL.md#2-draw-by-the-grammar), use `data-diagram-edge="true"` on connectors, `data-diagram-box="x1 y1 x2 y2"` on nonrectangular node shapes (bounds in the element's own coordinates), and `data-diagram-decoration="true"` on only nonconnector decorations, arrowhead shapes, backgrounds or group outlines. Do not mark a connector as a decoration to silence errors. Plain rects and single-line text are checked without metadata. The lint warns when marker size scales with stroke width (R5), and the visual check covers arrowhead placement. Text width is estimated, and the lint cannot infer arbitrary CSS geometry, clipping or unknown transformed/multi-span text.
+For SVG that needs measured geometry, use `data-diagram-edge="true"` on connectors, `data-diagram-box="x1 y1 x2 y2"` on nonrectangular node shapes (bounds in the element's own coordinates), and `data-diagram-decoration="true"` on backgrounds, group outlines or other nonconnector ornaments. Plain rects and single-line text are checked without metadata. The lint warns when marker size scales with stroke width (R5). Text width is estimated, and the lint cannot infer arbitrary CSS geometry, clipping or unknown transformed/multi-span text.
 
 Mermaid may use stroke-scaled markers in its own SVG. If R5 identifies one, inspect the head at the final viewing size. Keep the render if its tips and spacing are clear, and record why the advisory warning remains. Generate fixed SVG if a scaled head obstructs a connector or box.
 
-Any embedded or linked stylesheet makes the geometry unchecked (R1), even when the attributes appear orthogonal: CSS can alter paths, transforms, coordinates and font sizes. For a local browser render, capture an inspection-only SVG of the **actual rendered geometry** with no stylesheets. Use the browser's computed connector coordinates, path commands (preserve curves, do not sample them into lines), transforms relative to the SVG and stroke widths. Use `getBBox()` (x, y, x+width, y+height) for each text label and unfamiliar node outline in its local coordinates, with the element's actual transform; record those bounds as `data-diagram-box`. Then lint the measured snapshot, not the source attributes. Do not just remove the stylesheet: it may alter the geometry. For a stylesheet-free fixed SVG, measuring text bounds in a copy suffices. If anything remains unchecked, redraw as supported fixed SVG or directly verify and record the actual rendered geometry. Never call an untested path a pass.
+For an on-line pill, place `data-diagram-label-for="<connector id>"` on a rect with opaque fill or on a group holding that rect and its text. Draw it above the connector in paint order and keep the text inside the backing. Reserve at least 10 px of visible straight line on each side. Mark endpoint circles with `data-diagram-port-for="<connector id>"` and arrowhead paths, polygons or polylines with `data-diagram-arrow-for="<connector id>"`. R6 checks the backing, the endpoint references and contact with unrelated geometry. R7 checks that each arrowhead's tip meets its connector terminal and that the head enters no node by more than 1 px. Small unmarked shapes that resemble arrowheads get an R7 warning.
 
-Open the PNG at its intended viewing size. Confirm no curves, diagonals or crossings (including line vs text, box or other line), no label on a line, fully legible chips and labels, and no clipped glyphs. In a stepped presentation inspect the intermediate frames and recap too. A PNG inspection is required even when the SVG lint is clean.
+Stylesheets make the geometry unchecked (R1), except the fixed SVG generator's embedded WOFF2 font rule. For a stylesheet-dependent browser render, capture an inspection-only SVG of the **actual rendered geometry** without the stylesheet. Use the browser's computed connector coordinates, path commands, transforms relative to the SVG and stroke widths. Record each text label and unfamiliar node outline with `getBBox()` as `data-diagram-box="x1 y1 x2 y2"` in the element's local coordinates. Lint the measured snapshot and verify any remaining unsupported geometry in the browser.
+
+Open the PNG at its intended viewing size. Check orthogonal routes, spacing, clear labels, legible chips and unclipped glyphs. In a stepped presentation inspect the intermediate frames and recap too.
+
 
 ## 7. Tools for editing by hand
 

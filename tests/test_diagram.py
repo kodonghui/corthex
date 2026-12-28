@@ -88,8 +88,7 @@ class ScriptShapeTest(unittest.TestCase):
     def test_the_drawing_step_selects_a_generator_before_render_checks(self):
         text = read_text(SKILL / "SKILL.md")
         drawing = text.split("### 2. Draw by the grammar", 1)[1].split("### 3. Fit the target", 1)[0]
-        self.assertIn("For a simple diagram, start with Mermaid", drawing)
-        self.assertIn("When the chosen figure calls for fixed-position SVG, always generate it with the matching script", drawing)
+        self.assertIn("For replies, documents, records and presentations, write the content as JSON", drawing)
         self.assertIn("before writing the SVG by hand", drawing)
         cases = json.loads(read_text(Path(__file__).with_name("fixtures") / "diagram-generation-evals.json"))
         for case in cases:
@@ -134,13 +133,13 @@ class GrammarTest(unittest.TestCase):
         self.assertNotIn("G7", [rule for rule, _ in rules("flowchart TB\n" + "\n".join(block))])
 
     def test_the_version_matches(self):
-        self.assertEqual(diagram_check.GRAMMAR_VERSION, "5")
+        self.assertEqual(diagram_check.GRAMMAR_VERSION, "6")
         self.assertIn("Version %s." % diagram_check.GRAMMAR_VERSION, read_text(GRAMMAR))
 
     def test_caption_rules_identify_chosen_examples_and_alternatives(self):
         skill = read_text(SKILL / "SKILL.md")
         caption = skill.split("### 5. Caption", 1)[1].split("## Changing the grammar", 1)[0]
-        for text in (caption, read_text(GRAMMAR).split("## 11. Captions and examples", 1)[1]):
+        for text in (caption, read_text(GRAMMAR).split("## Look at the PNG", 1)[1].split("## Mermaid source", 1)[0]):
             self.assertIn("(예시)", text)
             self.assertIn("(example)", text)
         self.assertIn("Name the other way", caption)
@@ -446,6 +445,72 @@ class RenderedGeometryTest(unittest.TestCase):
         self.assertIn("R2",self.codes('<polyline points="2,2 10,10 20,10"/>'))
         self.assertIn("R2",self.codes('<line x1="10" y1="10" x2="50" y2="51"/>'))
 
+    def test_plotted_graph_segments_can_be_diagonal_and_cross(self):
+        a = '<line data-diagram-geometry="true" x1="10" y1="10" x2="70" y2="70"/>'
+        b = '<line data-diagram-geometry="true" x1="10" y1="70" x2="70" y2="10"/>'
+        findings, _, count, complete = self.check_svg(a+b)
+        self.assertEqual((findings, count, complete), ([], 2, True))
+        connector = a.replace("<line ", '<line data-diagram-edge="true" ')
+        self.assertIn("R2", self.codes(connector+b))
+
+    def test_tangent_quadratic_and_arc_turns_are_checked_as_square_spines(self):
+        for path in ("M10 20 H62 Q70 20 70 28 V80", "M10 20 h52 q8 0 8 8 v52",
+                     "M10 20 H62 A8 8 0 0 1 70 28 V80", "M70 80 v-52 a8 8 0 0 0 -8 -8 H10"):
+            with self.subTest(path=path):
+                arrow = '<path d="'+path+'" fill="none"/>'
+                findings, _, count, complete = self.check_svg(arrow)
+                self.assertEqual((findings, count, complete), ([], 1, True))
+                # This intersection is in the small area cut off by the
+                # fillet. The lint checks the original orthogonal spine.
+                self.assertIn("R4", self.codes(arrow+'<line x1="69" y1="10" x2="69" y2="21"/>'))
+
+    def test_invalid_rounded_turns_are_rejected(self):
+        for path in ("M10 20 H55 Q70 20 70 35 V80",
+                     "M10 20 H55 A15 15 0 0 1 70 35 V80",
+                     "M10 20 H62 Q69 21 70 28 V80",
+                     "M10 20 H62 Q70 20 70 27 V80",
+                     "M10 20 H62 A8 8 0 0 0 70 28 V80",
+                     "M10 20 H62 A8 8 0 1 1 70 28 V80",
+                     "M10 20 H62 Q70 20 70 28 V22",
+                     "M10 20 L62 21 Q70 21 70 29 V80"):
+            with self.subTest(path=path):
+                self.assertIn("R2", self.codes('<path d="'+path+'" fill="none"/>'))
+        self.assertIn("R2", self.codes('<path transform="scale(2)" '
+                                       'd="M10 20 H62 Q70 20 70 28 V80" fill="none"/>'))
+
+    def test_an_opaque_pill_with_visible_line_on_both_sides_passes(self):
+        body = ('<path id="send" d="M10 60 H152 Q160 60 160 68 V120" fill="none"/>'
+                '<circle cx="10" cy="60" r="3" data-diagram-port-for="send"/>'
+                '<g data-diagram-label-for="send"><rect x="45" y="48" width="70" height="24" rx="12" fill="#fff"/>'
+                '<text font-size="12" x="62" y="64">Message</text></g>')
+        findings, _, count, complete = self.check_svg(body)
+        self.assertEqual((findings, count, complete), ([], 1, True))
+        standalone = ('<line id="send" x1="20" y1="60" x2="120" y2="60"/>'
+                      '<rect data-diagram-label-for="send" x="30" y="48" width="80" height="24" fill="#fff"/>')
+        self.assertEqual(self.check_svg(standalone)[0], [])
+
+    def test_pill_exemption_cannot_hide_another_line_or_cover_the_whole_line(self):
+        edge = '<line id="send" x1="20" y1="60" x2="120" y2="60"/>'
+        pill = ('<rect data-diagram-label-for="send" x="45" y="48" width="55" height="24" rx="12" fill="#fff"/>')
+        for body in (
+            edge + '<line x1="70" y1="10" x2="70" y2="48"/>' + pill,
+            edge + '<line x1="70" y1="10" x2="70" y2="50"/>' + pill,
+            edge + pill.replace('x="45"', 'x="20"').replace('width="55"', 'width="100"'),
+            edge + pill.replace('width="55"', 'width="66"'),
+            edge + pill.replace('fill="#fff"', 'fill="none"'),
+            edge + '<g opacity=".9">'+pill+'</g>',
+            edge + '<rect x="100" y="35" width="30" height="13"/>' + pill,
+            edge + pill.replace('for="send"', 'for="missing"'),
+            edge + '<line id="send" x2="10"/>' + pill,
+            pill + edge,
+            edge + pill.replace('x="45"', 'x="32"') +
+            '<circle cx="20" cy="60" r="4" data-diagram-port-for="send"/>',
+            '<path id="send" d="M20 60 H152 Q160 60 160 68 V120" fill="none"/>' +
+            pill.replace('x="45"', 'x="98"'),
+        ):
+            with self.subTest(body=body):
+                self.assertIn("R6", self.codes(body))
+
     def test_line_box_and_text_intersections(self):
         line='<line x1="10" y1="100" x2="160" y2="100"/>'
         self.assertIn("R3",self.codes(line+'<rect x="70" y="90" width="20" height="20"/>'))
@@ -516,6 +581,63 @@ class RenderedGeometryTest(unittest.TestCase):
             path.write_text('<svg><line x2="100"/><text data-diagram-box="20 12 50 30">'
                             'Label</text></svg>',encoding="utf-8")
             self.assertEqual(run("--require-check",path).returncode,0)
+
+
+class StaticSvgTest(unittest.TestCase):
+    def svg(self, body, static=True):
+        mark = ' data-diagram-static="true"' if static else ""
+        return '<svg viewBox="0 0 200 100"' + mark + '>' + body + "</svg>"
+
+    def test_static_svg_with_bounds_passes_require_check(self):
+        source = self.svg('<rect x="10" y="10" width="100" height="60"/>'
+                          '<text data-diagram-box="20 20 90 40">Task</text>'
+                          '<line data-diagram-decoration="true" x1="10" x2="110" y1="55" y2="55"/>')
+        self.assertEqual(diagram_check.svg_check(source), ([], 2, 0, True))
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "static.svg"
+            path.write_text(source, encoding="utf-8")
+            self.assertEqual(run("--require-check", path).returncode, 0)
+
+    def test_static_declaration_cannot_hide_connectors(self):
+        for connector in (
+            '<line x1="50" y1="25" x2="95" y2="25"/>',
+            '<path data-diagram-edge="true" data-diagram-decoration="true" d="M50 25 H95"/>',
+            '<path data-diagram-arrow-for="wire-link" data-diagram-box="86 21 95 30" d="M86 21 L95 25 L86 30"/>',
+            '<path marker-end="url(#arrow)" d="M50 25 H95"/>',
+        ):
+            with self.subTest(connector=connector):
+                src = self.svg('<rect x="10" y="10" width="40" height="30"/>'
+                               '<rect x="95" y="10" width="40" height="30"/>' + connector)
+                findings, _, _, complete = diagram_check.svg_check(src)
+                self.assertFalse(complete)
+                self.assertIn((1, "R1", "error", "static SVG contains connector geometry; remove its static declaration"),
+                              findings)
+
+    def test_missing_declaration_and_missing_bounds_remain_unchecked(self):
+        plain = self.svg('<text x="10" y="20">Task</text>', static=False)
+        empty = self.svg('<title>Unmeasured</title>')
+        for src, message in ((plain, "no connectors were checked"), (empty, "no bounds were checked in the static SVG")):
+            with self.subTest(message=message):
+                findings, _, count, complete = diagram_check.svg_check(src)
+                self.assertEqual((findings, count, complete), ([(1, "R1", "warn", message)], 0, False))
+
+    def test_text_outside_a_static_box_or_canvas_is_rejected(self):
+        source = self.svg('<rect x="10" y="10" width="100" height="60"/>'
+                          '<text data-diagram-box="20 20 128 40">Task outside its card</text>'
+                          '<text data-diagram-box="170 20 202 40">Beyond the canvas</text>')
+        findings, _, _, _ = diagram_check.svg_check(source)
+        self.assertIn((1, "R3", "error", "text 3 extends outside box 2"), findings)
+        self.assertIn((1, "R3", "error", "text 4 extends outside the canvas"), findings)
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "overflow.svg"
+            path.write_text(source, encoding="utf-8")
+            self.assertEqual(run("--require-check", path).returncode, 1)
+
+    def test_overlapping_static_labels_are_rejected(self):
+        source = self.svg('<text data-diagram-box="20 20 80 40">Overlapping</text>'
+                          '<text data-diagram-box="55 30 90 50">Labels</text>')
+        findings, _, _, _ = diagram_check.svg_check(source)
+        self.assertEqual(findings, [(1, "R4", "error", "text 3 overlaps text 2")])
 
 
 class CommandTest(unittest.TestCase):

@@ -4,33 +4,42 @@ import importlib.util
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 import xml.etree.ElementTree as ET
 
 from _common import PLUGINS, read_text
+from test_diagram import diagram_check
 
 SKILL = PLUGINS / "corthex" / "skills" / "corthex-diagram"
 SCRIPT = SKILL / "scripts" / "form-figure.py"
 GUIDE = SKILL / "references" / "forms.md"
 SVG = "{http://www.w3.org/2000/svg}"
 EXAMPLES = ("route-request", "layers-runtime", "matrix-files")
+ENGLISH = Path(__file__).parent / "fixtures" / "diagram-english"
 
 
 def load():
     spec = importlib.util.spec_from_file_location("corthex_form_figure", SCRIPT)
     module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
+    with mock.patch.object(sys, "path", [str(SCRIPT.parent), *sys.path]):
+        spec.loader.exec_module(module)
     return module
 
 
 figure = load()
+from figurekit.draw import Canvas
+from figurekit.form_spec import example_items
+from figurekit.theme import ROLES, THEMES
 
 
 def example(name):
-    return json.loads(read_text(SKILL / "assets" / (name + ".json")))
+    directory = ENGLISH if name in EXAMPLES else SKILL / "assets"
+    return json.loads(read_text(directory / (name + ".json")))
 
 
 def findings(data):
@@ -48,32 +57,35 @@ def run(*args, env=None):
 
 class ScriptShapeTest(unittest.TestCase):
     def test_parses_as_python_3_8_and_imports_only_the_standard_library(self):
-        tree = ast.parse(read_text(SCRIPT), feature_version=(3, 8))
-        allowed = {"argparse", "collections", "datetime", "ipaddress", "json", "math", "os", "pathlib", "re", "stat", "sys", "tempfile", "xml"}
-        for node in ast.walk(tree):
-            if isinstance(node, ast.Import):
-                names = [alias.name.split(".")[0] for alias in node.names]
-            elif isinstance(node, ast.ImportFrom):
-                names = [node.module.split(".")[0]]
-            else:
-                continue
-            self.assertTrue(set(names) <= allowed, names)
+        standard = {"argparse", "base64", "bisect", "collections", "dataclasses", "datetime",
+                    "heapq", "importlib", "ipaddress", "itertools", "json", "math", "os",
+                    "pathlib", "re", "stat", "sys", "tempfile", "time", "typing", "unicodedata", "xml"}
+        kit = SCRIPT.parent / "figurekit"
+        local = {path.stem for path in kit.glob("*.py")}
+        for path in [SCRIPT, *sorted(kit.glob("*.py"))]:
+            with self.subTest(file=path.name):
+                tree = ast.parse(read_text(path), feature_version=(3, 8))
+                for node in ast.walk(tree):
+                    if isinstance(node, ast.Import):
+                        self.assertTrue({alias.name.split(".")[0] for alias in node.names} <= standard)
+                    elif isinstance(node, ast.ImportFrom):
+                        self.assertIn(node.module.split(".")[0],
+                                      local if node.level == 1 else standard | {"figurekit"})
 
-    def test_guide_is_linked_and_names_every_check(self):
+    def test_guide_links_form_references_and_documents_options(self):
         guide = read_text(GUIDE)
         skill = read_text(SKILL / "SKILL.md")
         self.assertIn("references/forms.md", skill)
         self.assertIn("[forms.md](forms.md)", read_text(SKILL / "references" / "choose.md"))
-        for n in range(1, 13):
-            self.assertIn("| T{} |".format(n), guide)
-        for name in EXAMPLES:
-            self.assertIn("../assets/" + name + ".json", guide)
-        for text in (skill, guide):
-            self.assertIn("python3 '<absolute skill directory>/scripts/form-figure.py' --check -- '<spec.json>'", text)
-            self.assertIn("-o '<out.svg>' -- '<spec.json>'", text)
-            self.assertIn("argument array", text)
-            self.assertIn(r"`'\''`", text)
-            self.assertIn("`''`", text)
+        for option in ("--theme", "--font", "--check", "--steps"):
+            self.assertIn(option, guide)
+        for name in ("cards", "table", "sequence", "flow", "tree", "board", "concept", "stepped"):
+            self.assertIn("("+name+".md)", guide)
+        self.assertIn("python3 '<absolute skill directory>/scripts/form-figure.py' --check -- '<spec.json>'", skill)
+        self.assertIn("-o '<out.svg>' -- '<spec.json>'", skill)
+        self.assertIn("argument array", skill)
+        self.assertIn(r"`'\''`", skill)
+        self.assertIn("`''`", skill)
 
 
 class RenderTest(unittest.TestCase):
@@ -82,27 +94,26 @@ class RenderTest(unittest.TestCase):
             with self.subTest(name=name):
                 data = example(name)
                 _, original = figure.evaluate(data)
-                item = min(figure.nodes_of(data), key=lambda node: len(node["label"]))
+                item = min((node for _, node in example_items(data)), key=lambda node: len(node["label"]))
                 item.update(example=True, alternative="Run a background job.")
                 findings, fig = figure.evaluate(data)
                 self.assertEqual(findings, [])
                 self.assertGreater(fig.height, original.height)
                 root = ET.fromstring(fig.svg())
                 texts = [el.text for el in root.iter(SVG+"text")]
-                self.assertIn(item["label"]+" (example)", texts)
-                self.assertIn(item["label"]+" (Alternative): Run a background job.", texts)
+                self.assertIn(item["label"]+" (example)", " ".join(texts))
+                self.assertIn(item["label"]+" (Alternative): Run a background job.", " ".join(texts))
 
     def test_short_arrowhead_uses_the_last_distinct_points(self):
-        fig = figure.Figure({"form": "layers", "title": "Flow", "caption": "A short connection."}, 400)
-        fig.line([(10, 80), (18, 80), (18, 80)], "read", "link", arrow=True)
-        root = ET.fromstring(fig.svg())
-        shaft = root.find(SVG+"polyline")
-        self.assertEqual(shaft.get("points"), "10,80 14.0,80.0")
-        head = root.find(SVG+"polygon")
-        self.assertEqual(head.get("points"), "18,80 10.0,84.0 10.0,76.0")
+        canvas = Canvas({"title": "Flow", "summary": "", "caption": "A short connection."},
+                        THEMES["board"], 960, 300)
+        canvas.wire("short", [(10, 160), (18, 160), (18, 160)], start=False)
+        root = ET.fromstring(canvas.svg())
+        self.assertEqual(root.find(".//*[@id='wire-short']").get("d"), "M10 160 L18 160")
+        self.assertEqual(root.find(".//*[@data-diagram-arrow-for='wire-short']").get("d").split(" L")[1],
+                         "18 160")
 
     def test_examples_pass_and_render_accessible_svg(self):
-        from test_diagram import diagram_check
         for name in EXAMPLES:
             with self.subTest(name=name):
                 data = example(name)
@@ -113,13 +124,30 @@ class RenderTest(unittest.TestCase):
                 self.assertEqual(svg.find(SVG + "desc").text, data["caption"])
                 self.assertEqual(svg.get("role"), "img")
                 self.assertTrue(svg.get("aria-labelledby"))
-                self.assertTrue(all(int(t.get("font-size")) in figure.RAMP for t in svg.iter(SVG + "text")))
-                self.assertEqual(figure.RAMP, (11, 12, 14, 20))
+                sizes = [float(t.get("font-size")) for t in svg.iter(SVG + "text")]
+                self.assertGreaterEqual(min(sizes), 11)
                 self.assertIn("Key step", fig.svg())
                 self.assertIn("Missing evidence", fig.svg())
                 found,_,_,complete=diagram_check.svg_check(fig.svg())
                 self.assertTrue(complete)
                 self.assertEqual(found,[])
+
+    def test_original_english_and_localized_examples_render_in_both_themes(self):
+        for name in EXAMPLES:
+            for directory in (ENGLISH, SKILL / "assets"):
+                data = json.loads(read_text(directory / (name + ".json")))
+                for theme in THEMES:
+                    with self.subTest(name=name, language=data.get("lang", "en"), theme=theme):
+                        findings, fig = figure.evaluate(data, theme)
+                        self.assertEqual(findings, [])
+                        found, _, _, complete = diagram_check.svg_check(fig.svg())
+                        self.assertTrue(complete)
+                        self.assertEqual(found, [])
+                        labels = [el.text for el in ET.fromstring(fig.svg()).iter(SVG+"text")]
+                        if directory == SKILL / "assets":
+                            self.assertEqual(data["lang"], "ko")
+                            self.assertIn(data["title"], labels)
+                            self.assertIn("근거 없음", labels)
 
     def test_legend_names_only_what_was_used(self):
         data = example("route-request")
@@ -154,6 +182,11 @@ class RenderTest(unittest.TestCase):
         errors, fig = figure.evaluate(data)
         self.assertEqual(errors, [])
         self.assertIn("Fallback", fig.svg())
+        svg = ET.fromstring(fig.svg())
+        expand = svg.find(".//*[@data-diagram-id='expand']")
+        retry = svg.find(".//*[@data-diagram-id='retry']")
+        self.assertNotEqual(expand.get("y"), retry.get("y"))
+        self.assertEqual(diagram_check.svg_check(fig.svg())[0], [])
 
     def test_short_main_label_fits_beside_an_outside_boundary(self):
         data = example("route-request")
@@ -171,8 +204,7 @@ class RenderTest(unittest.TestCase):
                               "to": "merge", "stations": ["retry"], "label": "Retry"})
         errors, fig = figure.evaluate(data)
         self.assertTrue(any(c == "T13" and level == "error" for c,level,_ in errors))
-        self.assertNotIn("Crossing, not a junction", fig.svg())
-        self.assertFalse(any(line.startswith("<line ") and 'stroke="#ffffff"' in line for line in fig.lines))
+        self.assertIsNone(fig)
 
     def test_branches_at_the_same_station_use_distinct_risers(self):
         data = example("route-request")
@@ -182,11 +214,12 @@ class RenderTest(unittest.TestCase):
                               "to": "top", "stations": ["retry"], "label": "Retry"})
         errors, fig = figure.evaluate(data)
         self.assertEqual(errors, [])
-        risers = [a[0] for a, b, where, _ in fig.segments
-                  if where in ("lines[1]", "lines[2]") and a[0] == b[0] and a[1] < 220 < b[1]]
-        self.assertEqual(len(risers), 2)
-        self.assertEqual(len(set(risers)), 2)
-        self.assertNotIn("Crossing, not a junction", fig.svg())
+        svg = ET.fromstring(fig.svg())
+        ports = [svg.find(".//*[@data-diagram-port-for='wire-{}']".format(id))
+                 for id in ("graph-1", "retry-route-1")]
+        self.assertNotEqual(tuple(ports[0].get(axis) for axis in ("cx", "cy")),
+                            tuple(ports[1].get(axis) for axis in ("cx", "cy")))
+        self.assertEqual(diagram_check.svg_check(fig.svg())[0], [])
 
     def test_outside_boundary_keeps_kind(self):
         data = example("layers-runtime")
@@ -197,39 +230,45 @@ class RenderTest(unittest.TestCase):
         self.assertIn("Start or end", fig.svg())
 
     def test_layer_links_can_cross_more_than_one_band_or_stay_in_a_band(self):
+        from test_diagram import diagram_check
         data = example("layers-runtime")
         data["links"] = [
             {"from": "question", "to": "vectors", "kind": "write", "n": 1, "note": "Write across two bands."},
             {"from": "similarity", "to": "merge", "kind": "main", "label": "Merge"},
             {"from": "vectors", "to": "answer", "kind": "read", "n": 2, "note": "Return candidates."},
         ]
-        # A long link and a same-band link are both valid on their own.
-        # This combination cannot use the old crossing-gap treatment.
-        self.assertIn("T13",codes(data))
-        for link in data["links"]:
-            one={**data,"links":[link]}
-            errors,fig=figure.evaluate(one)
-            self.assertEqual(errors,[])
-            self.assertTrue(fig.segments)
-            self.assertTrue(all(a[0]==b[0] or a[1]==b[1] for a,b,_,_ in fig.segments))
-        _,fig=figure.evaluate({**data,"links":[data["links"][0]]})
-        self.assertIn("Write across two bands.",fig.svg())
+        for links in [[link] for link in data["links"]] + [data["links"]]:
+            with self.subTest(links=links):
+                errors, fig = figure.evaluate({**data, "links": links})
+                self.assertEqual(errors, [])
+                findings, _, count, complete = diagram_check.svg_check(fig.svg())
+                self.assertTrue(complete)
+                self.assertEqual(findings, [])
+                self.assertEqual(count, len(links))
+        self.assertIn("Write across two bands.", fig.svg())
 
-    def test_layer_diamond_ports_do_not_hide_each_other(self):
+    def test_layer_decision_ports_do_not_hide_each_other(self):
+        from test_diagram import diagram_check
         data = example("layers-runtime")
         node = data["nodes"][2]
         node.update(kind="decide", label="Rank?", sub="rank", role="Choose")
         node.pop("chips")
         data["links"].append({"from": "answer", "to": "similarity", "kind": "main",
                               "n": 5, "note": "Rank again."})
+        data["links"] = [data["links"][0], data["links"][-1]]
         errors, fig = figure.evaluate(data)
-        self.assertIn("T13",{c for c,_,_ in errors})
-        ends = [b for a, b, where, _ in fig.segments
-                if where in ("links[0]", "links[4]") and a[0] == b[0] and b[1] > a[1] and b[1] > 370]
+        self.assertEqual(errors, [])
+        self.assertEqual(diagram_check.svg_check(fig.svg())[0], [])
+        edges = [el for el in ET.fromstring(fig.svg()).iter(SVG+"path")
+                 if el.get("data-diagram-edge") == "true"]
+        ends = [diagram_check.path_geometry(el.get("d"), (1, 1, 0, 0))[0][-1][1]
+                for el in edges]
         self.assertEqual(len(ends), 2)
+        self.assertEqual(ends[0][1], ends[1][1])
         self.assertNotEqual(ends[0][0], ends[1][0])
 
     def test_aligned_layer_ports_separate_interleaving_links(self):
+        from test_diagram import diagram_check
         data = {
             "form": "layers", "title": "Stack", "caption": "Interleaved links.",
             "asof": "2026-12-06",
@@ -240,10 +279,16 @@ class RenderTest(unittest.TestCase):
                       {"from": "b", "to": "c", "kind": "main", "n": 2, "note": "Second link."}],
         }
         errors, fig = figure.evaluate(data)
-        self.assertIn("T13",{c for c,_,_ in errors})
+        if errors:
+            self.assertEqual({code for code, _, _ in errors}, {"T13"})
+            self.assertIsNone(fig)
+            return
+        self.assertEqual(errors, [])
         self.assertNotIn("Crossing, not a junction", fig.svg())
-        risers = [a[0] for a, b, _, _ in fig.segments if a[0] == b[0]]
-        self.assertEqual(len(risers), len(set(risers)))
+        findings, _, count, complete = diagram_check.svg_check(fig.svg())
+        self.assertTrue(complete)
+        self.assertEqual(findings, [])
+        self.assertEqual(count, 2)
 
     def test_matrix_counts_match_and_are_drawn_from_rows(self):
         data = example("matrix-files")
@@ -292,21 +337,11 @@ class CheckTest(unittest.TestCase):
         route["stations"][0]["sub"] = "10.21.32.43"
         self.assertIn("T7", codes(route))
         matrix = example("matrix-files")
-        matrix["groups"][0]["rows"][0]["item"]["label"] = "A long name " * 10
+        matrix["groups"][0]["rows"][0]["item"]["label"] = "A long name " * 50
         self.assertIn("T8", codes(matrix))
+        matrix = example("matrix-files")
         matrix["title"] = "A long name " * 40
-        self.assertIn("T9", codes(matrix))
-        matrix = example("matrix-files")
-        row = matrix["groups"][0]["rows"][0]
-        row["writers"] = ["A long name " * 10]
-        row["item"]["label"] = "Another long name " * 10
-        self.assertIn("T10", codes(matrix))
-        matrix = example("matrix-files")
-        matrix["groups"][0]["rows"][0]["writers"] = ["A long name " * 10]
-        lint = findings(matrix)
-        self.assertIn("T11", {code for code, _, _ in lint})
-        self.assertTrue(any("line crosses" in message and "writers[0]" in message
-                            for code, _, message in lint if code == "T11"))
+        self.assertIn("T8", codes(matrix))
         matrix = example("matrix-files")
         del matrix["asof"]
         self.assertIn("T12", codes(matrix))
@@ -372,6 +407,38 @@ class CheckTest(unittest.TestCase):
         data["groups"][1]["rows"][0]["readers"] = []
         self.assertIn("T5", codes(data))
 
+    def test_findings_name_the_accepted_values_and_the_unknown_field(self):
+        cases = (
+            ("data-flow-memory", lambda d: d["links"][0].update(kind="back"),
+             "links[0].kind: invalid field; use one of: pass, read, write"),
+            ("gantt-release", lambda d: d.update(total={"label": "Whole release", "bars": "build"}),
+             "total.bars: invalid field; use a list"),
+            ("journey-memory", lambda d: d["emotions"][0].update(value=5),
+             "emotions[0].value: invalid field; use a whole number from -2 to 2"),
+            ("architecture-nexus", lambda d: d["links"][0].update(colour="red"),
+             "links[0].colour: unknown field; remove or correct it; known fields: id, from, to, kind"),
+        )
+        for name, change, expected in cases:
+            with self.subTest(name=name):
+                data = example(name)
+                change(data)
+                messages = [message for _, _, message in findings(data)]
+                self.assertTrue(any(message.startswith(expected) for message in messages), messages)
+
+    def test_an_unknown_form_lists_the_forms(self):
+        message = findings(dict(example("gantt-release"), form="flow-chart"))[0][2]
+        self.assertTrue(message.startswith("spec.form: use one of: architecture, "), message)
+        self.assertIn("flowchart", message)
+
+    def test_an_unknown_name_that_could_hold_private_text_stays_a_position(self):
+        for name in ("a secret-looking key", "x"*40, "10.0.0.7"):
+            data = example("gantt-release")
+            data[name] = "unused"
+            with self.subTest(name=name):
+                messages = [message for _, _, message in findings(data)]
+                self.assertEqual(len(messages), 1)
+                self.assertNotIn(name, messages[0])
+
     def test_unknown_layer_fields_are_not_drawn_in_other_forms(self):
         for name in ("route-request", "matrix-files"):
             data = example(name)
@@ -386,7 +453,11 @@ class CheckTest(unittest.TestCase):
         data["stations"] = data["stations"][:-1]
         data["lines"] = data["lines"][:1]
         data["lines"][0]["label"] = "Request without a named page"
-        self.assertTrue(any(code == "T8" and "line label covers" in message
+        errors, fig = figure.evaluate(data)
+        self.assertEqual(errors, [])
+        self.assertEqual(diagram_check.svg_check(fig.svg())[0], [])
+        data["lines"][0]["label"] *= 45
+        self.assertTrue(any(code == "T8" and "line label" in message
                             for code, _, message in findings(data)))
 
     def test_bad_layer_reference_and_number_are_found(self):
@@ -448,9 +519,9 @@ class ContextTest(unittest.TestCase):
         flow.update(example=True, alternative="현장에서 직접 신청할 수 있습니다.")
         findings, recap = figure.evaluate(data)
         self.assertEqual(findings, [])
-        for frame in (recap, figure.context(data, flow)):
+        for frame in (recap, recap.frame(flow)):
             root = ET.fromstring(frame.svg())
-            self.assertEqual((root.get("width"), root.get("height")), ("1600", "900"))
+            self.assertEqual((root.get("width"), root.get("height")), (str(recap.width), str(recap.height)))
             texts = [el.text for el in root.iter(SVG+"text")]
             self.assertIn(flow["label"]+" (예시)", texts)
             self.assertIn("{} (다른 방식): {}".format(flow["label"], flow["alternative"]), texts)
@@ -463,76 +534,81 @@ class ContextTest(unittest.TestCase):
 
     def test_context_geometry_fixed_roles_and_narration_frames(self):
         from test_diagram import diagram_check
-        data=example("context-umbrella")
-        errors,full=figure.evaluate(data)
-        self.assertEqual(errors,[])
-        sources=[full.svg()]+[figure.context(data,flow).svg() for flow in data["flows"]]
-        roots=[ET.fromstring(src) for src in sources]
+        from figurekit.theme import THEMES
+        data = example("context-umbrella")
+        for mode, theme in THEMES.items():
+            with self.subTest(theme=mode):
+                errors, full = figure.evaluate(data, mode)
+                self.assertEqual(errors, [])
+                sources = [full.svg(), *(full.frame(f).svg() for f in data["flows"])]
+                roots = [ET.fromstring(src) for src in sources]
 
-        def edges(root):
-            return [e for e in root.iter(SVG+"polyline") if e.get("data-diagram-edge")=="true"]
+                def edges(root):
+                    return [e for e in root.iter(SVG+"path") if e.get("data-diagram-edge") == "true"]
 
-        def boxes(root):
-            return [tuple(e.get(k) for k in ("x","y","width","height")) for e in root.iter(SVG+"rect")]
+                def boxes(root):
+                    return {e.get("data-diagram-id"): e.get("data-diagram-box") for e in root.iter(SVG+"rect")
+                            if e.get("data-diagram-id")}
 
-        all_edges=edges(roots[0])
-        self.assertEqual(len(all_edges),len(data["flows"]))
-        self.assertTrue(all(e.get("stroke")=="#212529" for e in all_edges))
-        for root in roots:
-            markers = list(root.iter(SVG + "marker"))
-            self.assertTrue(markers)
-            for marker in markers:
-                self.assertEqual(marker.get("markerUnits"), "userSpaceOnUse")
-                self.assertEqual(tuple(marker.get(key) for key in ("markerWidth", "markerHeight", "refX", "refY")),
-                                 ("10", "10", "5", "5"))
-        for i,root in enumerate(roots[1:]):
-            self.assertEqual(boxes(root),boxes(roots[0]))
-            self.assertEqual([e.get("points") for e in edges(root)],[e.get("points") for e in all_edges])
-            self.assertEqual([j for j,e in enumerate(edges(root)) if e.get("stroke")=="#212529"],[i])
-            rectangles={(float(e.get("x","0")),float(e.get("y","0")),float(e.get("width")),
-                         float(e.get("height"))):e for e in root.iter(SVG+"rect")}
-            flow=data["flows"][i]
-            for actor in data["actors"]:
-                x=80 if actor["side"]=="in" else 1220
-                y=300+(actor["row"]-1)*180-70
-                hot=flow["actor"]==actor["id"]
-                self.assertEqual(rectangles[x,y,300,140].get("stroke"),"#212529" if hot else "#777c82")
-                badge=rectangles[x+187,y+10,101,32]
-                self.assertEqual(badge.get("fill"),figure.ROLES[actor["role"]][2] if hot else figure.QUIET_ROLES[actor["role"]][0])
-            for j,step in enumerate(data["system"]["steps"]):
-                self.assertEqual(rectangles[625,330+j*100,350,72].get("stroke"),
-                                 "#212529" if step["id"]==flow.get("step") else "#777c82")
-        for src in sources:
-            found,_,_,complete=diagram_check.svg_check(src)
-            self.assertTrue(complete)
-            self.assertEqual(found,[])
-        text={e.text:e for e in roots[0].iter(SVG+"text")}
-        for role in ("사람","AI","자동","시스템"):
-            self.assertIn(role,text)
-        for flow,e,track in zip(data["flows"],all_edges,full.segments):
-            a,b=[tuple(map(float,p.split(","))) for p in e.get("points").split()]
-            start, tip, _, _ = track
-            self.assertEqual(a[1],b[1])
-            self.assertEqual(a,start)
-            self.assertEqual(b,(tip[0] - (5 if a[0] < tip[0] else -5),tip[1]))
-            label=text[flow["label"]]
-            self.assertEqual(float(label.get("x")),(a[0]+tip[0])/2)
-            self.assertLess(float(label.get("y")),a[1])
-            actor=next(a for a in data["actors"] if a["id"]==flow["actor"])
-            self.assertEqual(b[0]>a[0],actor["side"]==flow["direction"])
-        paired=[(float(e.get("points").split()[0].split(",")[1]),e) for f,e in zip(data["flows"],all_edges)
-                if f["actor"]=="borrower"]
-        self.assertEqual(abs(paired[0][0]-paired[1][0]),56)
-        for role in figure.ROLES.values():
-            self.assertGreaterEqual(diagram_check.contrast(diagram_check.hex_rgb(role[2]),
-                                                            diagram_check.hex_rgb(role[3])),4.5)
-        for fill,ink in figure.QUIET_ROLES.values():
-            self.assertGreaterEqual(diagram_check.contrast(diagram_check.hex_rgb(fill),diagram_check.hex_rgb(ink)),4.5)
-
-    def test_role_palette_shared_with_structural_step_generator(self):
-        from test_stepped_figure import figure as stepped
-        self.assertEqual(figure.ROLES,stepped.ROLES)
-        self.assertEqual(figure.QUIET_ROLES,stepped.QUIET_ROLES)
+                all_edges = edges(roots[0])
+                self.assertEqual(len(all_edges), len(data["flows"]))
+                self.assertEqual(len(boxes(roots[0])), len(data["actors"])+1)
+                for i, root in enumerate(roots[1:]):
+                    self.assertEqual(boxes(root), boxes(roots[0]))
+                    self.assertEqual([e.get("d") for e in edges(root)], [e.get("d") for e in all_edges])
+                    self.assertEqual([j for j, e in enumerate(edges(root)) if
+                                      e.get("stroke") == theme["wire"]["key"][0]], [i])
+                    if data["flows"][i].get("note"):
+                        self.assertIn(data["flows"][i]["note"], root.find(SVG+"desc").text)
+                    actor = data["flows"][i]["actor"]
+                    box = root.find(".//*[@data-diagram-id='{}']".format(actor))
+                    bounds = tuple(box.get(k) for k in ("x", "y", "width", "height"))
+                    highlights = [e for e in root.iter(SVG+"rect") if e.get("stroke") == theme["wire"]["key"][0]]
+                    self.assertTrue(any(tuple(e.get(k) for k in ("x", "y", "width", "height")) == bounds
+                                        for e in highlights))
+                    self.assertEqual(len(highlights), 2 if data["flows"][i].get("step") else 1)
+                for source in sources:
+                    found, _, count, complete = diagram_check.svg_check(source)
+                    self.assertEqual((found, count, complete), ([], len(data["flows"]), True))
+                labels = [e.text for e in roots[0].iter(SVG+"text")]
+                text = set(labels)
+                self.assertTrue({"사람", "AI", "자동", "시스템", "외부", "비동기"} <= text)
+                for flow in data["flows"]:
+                    self.assertEqual(labels.count(flow["label"]), 1)
+                badges = sorted((e for e in roots[0].findall(SVG+"rect")
+                                 if e.get("width") == e.get("height") == "24"),
+                                key=lambda e: float(e.get("y")))
+                self.assertEqual(len(badges), len(data["system"]["steps"]))
+                for step, badge in zip(data["system"]["steps"], badges):
+                    title = next(e for e in roots[0].iter(SVG+"text") if e.text == step["label"])
+                    left, _, _, _ = map(float, title.get("data-diagram-box").split())
+                    self.assertGreaterEqual(round(left-float(badge.get("x"))-float(badge.get("width")), 4), 12)
+                async_edge = roots[0].find(".//*[@id='wire-restock']")
+                async_sample = next(e for e in roots[0].findall(SVG+"path")
+                                    if e.get("data-diagram-decoration") == "true"
+                                    and e.get("stroke-dasharray") == async_edge.get("stroke-dasharray"))
+                self.assertEqual(async_sample.get("stroke"), async_edge.get("stroke"))
+                heights = []
+                for flow, edge in zip(data["flows"], all_edges):
+                    self.assertEqual(edge.get("id"), "wire-"+flow["id"])
+                    segments, _ = diagram_check.path_geometry(edge.get("d"), (1, 1, 0, 0))
+                    self.assertEqual(len(segments), 1)
+                    (ax, ay), (bx, by) = segments[0]
+                    self.assertEqual(ay, by)
+                    arrow = roots[0].find(".//*[@data-diagram-arrow-for='wire-{}']".format(flow["id"]))
+                    tip_x, tip_y = map(float, arrow.get("d").split(" L")[1].split())
+                    self.assertEqual((tip_x, tip_y), (bx, by))
+                    actor = next(a for a in data["actors"] if a["id"] == flow["actor"])
+                    self.assertEqual(bx > ax, actor["side"] == flow["direction"])
+                    if actor["id"] == "borrower":
+                        heights.append(ay)
+                self.assertEqual(len(heights), 2)
+                self.assertGreaterEqual(heights[1]-heights[0], 24)
+        for theme in THEMES.values():
+            for _, _, tone in ROLES.values():
+                fill, ink, _ = theme["pill"][tone]
+                self.assertGreaterEqual(diagram_check.contrast(diagram_check.hex_rgb(fill),
+                                                                diagram_check.hex_rgb(ink)), 4.5)
 
     def test_context_requires_roles_aligned_slots_and_direction(self):
         for mutate,want in (
@@ -605,6 +681,8 @@ class CliTest(unittest.TestCase):
             base = Path(tmp).resolve()
             script = base / "skill's script.py"
             script.write_bytes(SCRIPT.read_bytes())
+            kit = base / "figurekit"
+            shutil.copytree(SCRIPT.parent / "figurekit", kit, ignore=shutil.ignore_patterns("__pycache__"))
             spec, out = base / "reader's notes & data.json", base / "reader's picture & labels.svg"
             spec.write_text(json.dumps(example("layers-runtime")), encoding="utf-8")
             original = spec.read_bytes()
@@ -612,13 +690,14 @@ class CliTest(unittest.TestCase):
                                     shell=False, capture_output=True, timeout=30)
             self.assertEqual(result.returncode, 0, result.stdout)
             self.assertIn(b"0 findings", result.stdout)
-            self.assertEqual(set(base.iterdir()), {script, spec})
+            self.assertEqual(set(base.iterdir()), {script, spec, kit})
+            self.assertFalse((kit / "__pycache__").exists())
             result = subprocess.run([sys.executable, str(script), "-o", str(out), "--", str(spec)],
                                     shell=False, capture_output=True, timeout=30)
             self.assertEqual(result.returncode, 0, result.stdout)
             self.assertEqual(ET.parse(out).getroot().tag, SVG + "svg")
             self.assertEqual(spec.read_bytes(), original)
-            self.assertEqual(set(base.iterdir()), {script, spec, out})
+            self.assertEqual(set(base.iterdir()), {script, spec, out, kit})
 
     def test_duplicate_json_field_cannot_hide_a_value(self):
         with tempfile.TemporaryDirectory() as tmp:

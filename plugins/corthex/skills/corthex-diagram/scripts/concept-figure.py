@@ -8,36 +8,26 @@ the output path it is given, or standard output.
 """
 
 import argparse
-import json
 import math
-import os
-from pathlib import Path
 import re
-import stat
 import sys
-import tempfile
-from xml.sax.saxutils import escape
 
-FONT = "'IBM Plex Sans KR', 'Noto Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans CJK KR', sans-serif"
-CJK_RE = re.compile(r"[ᄀ-ᇿ　-鿿가-힯豈-﫿＀-￯]")
+if __name__ == "__main__":
+    sys.dont_write_bytecode = True
+
+from figurekit.draw import (Canvas, StepColumn, _attrs, _fit_width, _n, footer_bottom, narrative_canvas_size,
+                            narrative_sheet, wrap_legend)
+from figurekit.route import Rect
+from figurekit.spec import (LayoutError, OutputPathError, checked_output, example_label, font_style,
+                            read_json, write_svg, xml_text)
+from figurekit.theme import SMALL_PILL_HEIGHT, SMALL_PILL_SIZE, THEMES
+from figurekit.widths import text_width
+
 STATES = ("current", "candidates", "visited", "dropped", "result")
 FRAME_KEYS = {"title", "note", "layer", "current", "candidates", "visited", "dropped", "result",
               "path", "descend", "distances", "list", "marks", "greedy", "example", "alternative"}
 TOP_KEYS = {"title", "caption", "lang", "view", "layers", "nodes", "links", "relations", "query",
-            "frames", "marks", "labels", "size"}
-
-COLOURS = {
-    "ink": "#212529", "ink2": "#495057", "faint": "#adb5bd", "line": "#adb5bd", "line_off": "#dee2e6",
-    "plane": "#f8f9fa", "plane_edge": "#ced4da", "plane_on": "#f1f7fe", "plane_on_edge": "#74c0fc",
-    "node": "#ffffff", "node_edge": "#868e96",
-    "current": "#1971c2", "current_edge": "#1864ab",
-    "candidates": "#d0ebff", "candidates_edge": "#1971c2",
-    "visited": "#e9ecef", "visited_edge": "#adb5bd",
-    "dropped": "#ffffff", "dropped_edge": "#adb5bd",
-    "result": "#2f9e44", "result_edge": "#2b8a3e",
-    "query": "#e03131", "path": "#1971c2", "relation": "#7048e8", "copy": "#ced4da",
-    "card": "#ffffff", "step_on": "#1971c2", "step_off": "#ced4da",
-}
+            "frames", "marks", "labels", "size", "source", "summary"}
 
 WORDS = {
     "en": {"query": "Question", "current": "Node being checked", "candidates": "Kept in the list",
@@ -46,48 +36,34 @@ WORDS = {
            "copy": "Same node on another layer", "distance": "Distance from the question",
            "list": "List, nearest first", "steps": "Steps", "made_up": "Distances come from the figure's own coordinates."},
     "ko": {"query": "질문", "current": "지금 보는 노드", "candidates": "목록에 남김",
-           "visited": "확인함", "dropped": "버림", "result": "결과", "path": "이동",
-           "descend": "같은 노드로 한 층 내려감", "link": "검색용 연결", "relation": "관계",
+           "visited": "확인함", "dropped": "제외", "result": "결과", "path": "이동",
+           "descend": "같은 노드로 한 층 내려감", "link": "탐색용 연결", "relation": "관계",
            "copy": "다른 층의 같은 노드", "distance": "질문까지 거리",
-           "list": "목록 (가까운 순)", "steps": "단계", "made_up": "거리는 그림 좌표로 계산한 값입니다."},
+           "list": "후보 목록 (가까운 순)", "steps": "단계", "made_up": "거리는 그림 좌표로 계산한 값입니다."},
 }
 
 
-# ---------- text ----------
-
-def text_width(text, size):
-    """Estimate the drawn width of text in px: CJK about 1 em, Latin about 0.56 em."""
-    width = 0.0
-    for ch in text:
-        if CJK_RE.match(ch):
-            width += size * 1.0
-        elif ch == " ":
-            width += size * 0.28
-        elif ch in "il.,:;'|!()[]":
-            width += size * 0.3
-        else:
-            width += size * 0.56
-    return width
-
-
-def wrap(text, size, width):
-    """Wrap text at spaces to lines no wider than width; a word longer than width stays whole."""
-    lines, line = [], ""
-    for word in text.split():
-        trial = word if not line else line + " " + word
-        if text_width(trial, size) <= width or not line:
-            line = trial
-        else:
-            lines.append(line)
-            line = word
-    if line:
-        lines.append(line)
-    return lines
-
-
 def one_line(value):
-    return (isinstance(value, str) and len(value.strip().splitlines()) == 1
-            and not re.search(r"[\x00-\x08\x0B\x0C\x0E-\x1F\uD800-\uDFFF\uFFFE\uFFFF]", value))
+    return xml_text(value) and len(value.strip().splitlines()) == 1
+
+
+def invalid_text(value, where="spec"):
+    if isinstance(value, str):
+        return None if xml_text(value) else where
+    if isinstance(value, dict):
+        for i, (key, child) in enumerate(value.items()):
+            if not xml_text(key):
+                return "{}.field[{}]".format(where, i)
+            location = where+"."+key if key in TOP_KEYS or key in FRAME_KEYS else "{}[{}]".format(where, i)
+            invalid = invalid_text(child, location)
+            if invalid:
+                return invalid
+    if isinstance(value, list):
+        for i, child in enumerate(value):
+            invalid = invalid_text(child, "{}[{}]".format(where, i))
+            if invalid:
+                return invalid
+    return None
 
 
 # ---------- spec ----------
@@ -109,8 +85,8 @@ class Spec:
         self.nodes = {}
         for node in data.get("nodes") or []:
             self.nodes[node["id"]] = node
-        self.links = data.get("links") or {}
-        self.relations = data.get("relations") or {}
+        self.links = data.get("links", {})
+        self.relations = data.get("relations", {})
         self.query = data.get("query")
         self.frames = data.get("frames") or []
 
@@ -119,17 +95,14 @@ class Spec:
 
     def frame_title(self, frame):
         title = frame.get("title") or ""
-        suffix = " (예시)" if self.lang == "ko" else " (example)"
-        if title.strip() and frame.get("example") is True and not title.rstrip().endswith(suffix):
-            return title.rstrip() + suffix
-        return title
+        return example_label(title, frame.get("example") is True and bool(title.strip()), self.lang)
 
     def frame_notes(self, frame):
         notes = [frame["note"]] if frame.get("note") else []
         alternative = frame.get("alternative", "")
         if frame.get("example") is True and one_line(alternative):
             prefix = "다른 방식" if self.lang == "ko" else "Alternative"
-            notes.append("{}: {}".format(prefix, alternative.strip()))
+            notes.append("{}: {}".format(prefix, alternative))
         return notes
 
     def top(self, nid):
@@ -162,6 +135,10 @@ class Spec:
 def check(spec):
     """Check the spec; return the findings as (code, level, message)."""
     s = spec
+    location = invalid_text(s.data)
+    if location:
+        s.add("F1", "error", location+": remove characters not allowed in XML text")
+        return s.findings
     for key in s.data:
         if key not in TOP_KEYS:
             s.add("F1", "warn", "unknown key '{}' is ignored".format(key))
@@ -180,16 +157,31 @@ def check(spec):
     if any(f[1] == "error" for f in s.findings):
         return s.findings
     for kind, table in (("link", s.links), ("relation", s.relations)):
+        if not isinstance(table, dict):
+            s.add("F1", "error", "{}s: use an object of layer IDs".format(kind))
+            continue
         for lid, pairs in table.items():
             if lid not in s.layer_index:
                 s.add("F2", "error", "{}s name an unknown layer '{}'".format(kind, lid))
                 continue
-            for pair in pairs:
+            location = "{}s.{}".format(kind, lid)
+            if not isinstance(pairs, list):
+                s.add("F1", "error", location+": use a list of pairs")
+                continue
+            counts = (2, 3) if kind == "relation" else (2,)
+            for i, pair in enumerate(pairs):
+                if (not isinstance(pair, list) or len(pair) not in counts
+                        or not all(isinstance(value, str) for value in pair)):
+                    s.add("F1", "error", "{}[{}]: use two node IDs{}".format(
+                        location, i, " and an optional label" if kind == "relation" else ""))
+                    continue
                 for nid in pair[:2]:
                     if nid not in s.nodes:
                         s.add("F2", "error", "{} {}-{} on {} names an unknown node {}".format(kind, pair[0], pair[1], lid, nid))
                     elif not s.on_layer(nid, lid):
                         s.add("F4", "error", "{} {}-{} is on {}, but {} does not reach that layer".format(kind, pair[0], pair[1], lid, nid))
+    if any(level == "error" for _, level, _ in s.findings):
+        return s.findings
     # Nodes too close to read on one layer.
     for lid in s.layers:
         here = [n for n in s.nodes if s.on_layer(n, lid)]
@@ -221,7 +213,7 @@ def check_frame(s, no, frame):
     elif "alternative" in frame:
         s.add("F13", "warn", "{}: set example to true to show the alternative".format(where))
     if not frame.get("title"):
-        s.add("F9", "warn", "{} has no title; each step needs one line".format(where))
+        s.add("F9", "warn", "{} needs a short title".format(where))
     lid = frame.get("layer")
     if lid is not None and lid not in s.layer_index:
         s.add("F2", "error", "{} names an unknown layer '{}'".format(where, lid))
@@ -270,11 +262,10 @@ def check_frame(s, no, frame):
 
 class Layout:
     LABEL_W = 96
-    PANEL_W = 300
     MARGIN = 28
     R = 13
 
-    def __init__(self, spec, active=None, panel=False):
+    def __init__(self, spec, active=None, *, left=0, top=0):
         s = spec
         size = s.data.get("size") or {}
         self.stack = s.view == "stack"
@@ -291,17 +282,16 @@ class Layout:
             self.skew = 0
             self.gap = size.get("gap", 40) if len(s.layers) > 1 else 0
             self.depths = [size.get("depth", 400)] * len(s.layers)
-        self.x0 = self.MARGIN + self.LABEL_W
-        self.y0 = self.MARGIN + 8
+        self.x0 = left + self.MARGIN + self.LABEL_W
+        self.y0 = top + self.MARGIN + 8
         self.tops = []
         y = self.y0
         for depth in self.depths:
             self.tops.append(y)
             y += depth + self.gap
         self.planes_bottom = y - self.gap
-        self.panel = panel
         self.plane_right = self.x0 + self.pw + self.skew
-        self.width = self.plane_right + self.MARGIN + (self.PANEL_W + 24 if panel else 0)
+        self.width = self.plane_right - left + self.MARGIN
 
     def point(self, li, x, y):
         depth = self.depths[li]
@@ -315,104 +305,29 @@ class Layout:
         return [(self.x0 + self.skew, top), (self.x0 + self.pw + self.skew, top),
                 (self.x0 + self.pw, top + depth), (self.x0, top + depth)]
 
-
-class Placer:
-    """Put labels where they cover no node, star or earlier label."""
-
-    def __init__(self):
-        self.boxes = []
-
-    def block(self, x, y, w, h):
-        self.boxes.append((x, y, x + w, y + h))
-
-    @staticmethod
-    def box(x, y, w, h, anchor):
-        left = x - w / 2 if anchor == "middle" else (x - w if anchor == "end" else x)
-        return (left - 2, y - h + 2, left + w + 2, y + 4)
-
-    def overlap(self, box):
-        total = 0.0
-        for b in self.boxes:
-            dx = min(box[2], b[2]) - max(box[0], b[0])
-            dy = min(box[3], b[3]) - max(box[1], b[1])
-            if dx > 0 and dy > 0:
-                total += dx * dy
-        return total
-
-    def place(self, candidates, w, h):
-        best, best_cost = None, None
-        for x, y, anchor in candidates:
-            box = self.box(x, y, w, h, anchor)
-            cost = self.overlap(box)
-            if cost == 0:
-                best = (x, y, anchor)
-                break
-            if best_cost is None or cost < best_cost:
-                best, best_cost = (x, y, anchor), cost
-        x, y, anchor = best
-        b = self.box(x, y, w, h, anchor)
-        self.boxes.append(b)
-        return best
+    def inset_label(self, li, box):
+        """Fit the whole label between the plane's sloping boundaries."""
+        inset = 4
+        top, depth = self.tops[li], self.depths[li]
+        if box.height+2*inset > depth:
+            return None
+        y = min(max(box.top, top+inset), top+depth-inset-box.height)
+        left = self.x0+self.skew*(1-(y-top)/depth)+inset
+        right = self.x0+self.pw+self.skew*(1-(y+box.height-top)/depth)-inset
+        if box.width > right-left:
+            return None
+        x = min(max(box.left, left), right-box.width)
+        return box if (x, y) == (box.left, box.top) else Rect(x, y, x+box.width, y+box.height)
 
 
 # ---------- drawing ----------
 
-HALO = ' paint-order="stroke" stroke="#ffffff" stroke-width="3.5" stroke-linejoin="round"'
-
-
-def t(x, y, text, size=13, fill=None, weight=400, anchor="start", extra=""):
-    return '<text x="{:.1f}" y="{:.1f}" font-size="{}" font-weight="{}" fill="{}" text-anchor="{}"{}>{}</text>'.format(
-        x, y, size, weight, fill or COLOURS["ink"], anchor, extra, escape(text))
-
-
-def line(a, b, colour, width=1.2, dash=None, marker=None, opacity=1.0):
-    arrow = ""
-    if marker:
-        dx, dy = b[0]-a[0], b[1]-a[1]
-        length = math.hypot(dx, dy)
-        if 0 < length < 10:
-            # Fill the available span with a triangle when a shaft cannot fit.
-            return ('<polygon points="{:.1f},{:.1f} {:.1f},{:.1f} {:.1f},{:.1f}" '
-                    'fill="{}" opacity="{}" data-diagram-decoration="true"/>').format(
-                        *b, a[0]-dy/2, a[1]+dx/2, a[0]+dy/2, a[1]-dx/2, colour, opacity)
-        if length >= 10:
-            # Stop the shaft where the head is still wider than the line.
-            _, b = shorten(a, b, 0, 5)
-            arrow = ' marker-end="url(#arrow)"'
-    return '<line x1="{:.1f}" y1="{:.1f}" x2="{:.1f}" y2="{:.1f}" stroke="{}" stroke-width="{}"{}{}{}/>'.format(
-        a[0], a[1], b[0], b[1], colour, width,
-        ' stroke-dasharray="{}"'.format(dash) if dash else "",
-        arrow,
-        ' opacity="{}"'.format(opacity) if opacity < 1 else "")
-
-
-def shorten(a, b, start, end):
-    dx, dy = b[0] - a[0], b[1] - a[1]
-    length = math.hypot(dx, dy) or 1.0
-    return ((a[0] + dx * start / length, a[1] + dy * start / length),
-            (b[0] - dx * end / length, b[1] - dy * end / length))
-
-
-def star(cx, cy, r, colour):
-    pts = []
-    for i in range(10):
-        angle = math.pi / 2 + i * math.pi / 5
-        rad = r if i % 2 == 0 else r * 0.45
-        pts.append("{:.1f},{:.1f}".format(cx + rad * math.cos(angle), cy - rad * math.sin(angle)))
-    return '<polygon points="{}" fill="{}" stroke="#ffffff" stroke-width="1.2"/>'.format(" ".join(pts), colour)
-
-
-def node_style(state):
-    if state is None:
-        return COLOURS["node"], COLOURS["node_edge"], COLOURS["ink"], ""
-    fill, edge = COLOURS[state], COLOURS[state + "_edge"]
-    text = "#ffffff" if state in ("current", "result") else (COLOURS["faint"] if state == "dropped" else COLOURS["ink"])
-    dash = ' stroke-dasharray="3 2"' if state == "dropped" else ""
-    return fill, edge, text, dash
+STATE_TONE = {None: "file", "current": "key", "candidates": "info",
+              "visited": "off", "dropped": "bad", "result": "ok", "query": "bad"}
+LEGEND = ("query", *STATES, "path", "descend", "link", "relation", "copy", "distance")
 
 
 def frame_states(frame):
-    """Map each node to its state in a frame; later states win (result over current over list)."""
     state = {}
     for key in ("visited", "dropped", "candidates", "current", "result"):
         value = frame.get(key)
@@ -421,341 +336,354 @@ def frame_states(frame):
     return state
 
 
-def around(px, py, gap, w):
-    """Label spots around a point: above, below, right, left, then the corners."""
-    return [(px, py - gap - 3, "middle"), (px, py + gap + 13, "middle"),
-            (px + gap + 3, py + 4.5, "start"), (px - gap - 3, py + 4.5, "end"),
-            (px + gap, py - gap, "start"), (px - gap, py - gap, "end"),
-            (px + gap, py + gap + 10, "start"), (px - gap, py + gap + 10, "end")]
+def coords(points):
+    return " ".join("{},{}".format(_n(x), _n(y)) for x, y in points)
 
 
-def draw(spec, frame_no=None):
-    """Return the SVG text for the structure (frame_no None) or one frame of the series."""
-    s = spec
-    frame = s.frames[frame_no - 1] if frame_no else {}
-    active = frame.get("layer") if frame_no else None
-    lay = Layout(s, active, panel=bool(frame_no))
-    states = frame_states(frame) if frame_no else {}
-    used = set()
-    out, labels = [], []
-    placer = Placer()
-    R = lay.R
+def marker(canvas, x, y, r, state, *, quiet=False, layer="cards"):
+    t = canvas.theme
+    fill, ink, _ = t["pill"][STATE_TONE[state]]
+    stroke = t["card_border"] if quiet and t["name"] == "board" else t["sub"] if quiet or state is None else ink
+    sw = 1 if quiet else 1.5
+    attrs = dict(fill=fill, stroke=stroke, stroke_width=sw, data_diagram_decoration="true",
+                 data_point_state=state or "plain")
+    if state in ("result", "query", "candidates"):
+        sides = {"result": 4, "query": 10, "candidates": 6}[state]
+        vertices = []
+        for j in range(sides):
+            angle = -math.pi/2 + j*math.tau/sides
+            scale = .45 if state == "query" and j % 2 else 1
+            vertices.append((x+r*math.cos(angle)*scale, y+r*math.sin(angle)*scale))
+        svg = "<polygon" + _attrs(points=coords(vertices), **attrs) + "/>"
+    elif state == "current":
+        svg = "<rect" + _attrs(x=_n(x-r), y=_n(y-r), width=2*r, height=2*r, rx=5, **attrs) + "/>"
+    else:
+        svg = "<circle" + _attrs(cx=_n(x), cy=_n(y), r=r, **attrs,
+                                 stroke_dasharray="3 2" if state == "dropped" else None) + "/>"
+    canvas.add(svg, layer)
+    if state == "dropped":
+        canvas.icon("x", x+r*.48, y-r, 11, stroke=ink, layer=layer)
+    elif state == "visited":
+        canvas.add("<circle" + _attrs(cx=_n(x), cy=_n(y), r=r-3, fill="none", stroke=ink, opacity=.28,
+                                      data_diagram_decoration="true") + "/>", layer)
+    return ink
 
-    def at(li, nid):
-        node = s.nodes[nid]
-        return lay.point(li, node["x"], node["y"])
 
-    # Planes, back (top) to front (bottom), with their names.
-    for li, lid in enumerate(s.layers):
-        on = active is None or lid == active
-        pts = " ".join("{:.1f},{:.1f}".format(x, y) for x, y in lay.corners(li))
-        focus = frame_no and lid == active
-        out.append('<polygon points="{}" fill="{}" stroke="{}" stroke-width="1.2" opacity="{}"/>'.format(
-            pts, COLOURS["plane_on"] if focus else COLOURS["plane"],
-            COLOURS["plane_on_edge"] if focus else COLOURS["plane_edge"], 1 if on else 0.6))
-        label_y = lay.tops[li] + lay.depths[li] / 2
-        out.append(t(lay.x0 - 14, label_y - 2, s.layer_label[lid], 15, COLOURS["ink"] if on else COLOURS["faint"], 700, "end"))
+def trim(a, b, start, end):
+    dx, dy = b[0]-a[0], b[1]-a[1]
+    length = math.hypot(dx, dy)
+    if not length:
+        return a, b
+    # Leave a direction even for a span shorter than both marker margins.
+    scale = min(1, length*.85/(start+end))
+    return ((a[0]+dx*start*scale/length, a[1]+dy*start*scale/length),
+            (b[0]-dx*end*scale/length, b[1]-dy*end*scale/length))
+
+
+def plot_line(canvas, a, b, kind, *, quiet=False, sample=False):
+    t = canvas.theme
+    pass_ = t["wire"]["pass"][0] if sample else THEMES["board"]["wire"]["pass"][0]
+    hot = t["wire"]["key"][0] if sample else t["pill"]["key"][1]
+    stage = t["name"] == "stage"
+    color, sw, dash = {
+        "link": (pass_, 1.45, None), "copy": (pass_, 1.1, "2 4"),
+        "relation": (t["tone"]["violet"][1], 2.1, None),
+        "distance": (t["wire"]["block"][0] if sample and stage else t["pill"]["bad"][1], 1.25, "4 3"),
+        "query-copy": (t["pill"]["bad"][1], 1.1, "2 4"),
+        "path": (hot, 3, None), "descend": (hot, 2.5, "6 4"),
+    }[kind]
+    layer = "labels" if sample else "under"
+    opacity = (.27 if kind in ("copy", "query-copy") else .38) if quiet else 1
+    end = b
+    length = math.hypot(b[0]-a[0], b[1]-a[1])
+    if length and not sample:
+        canvas.has_connectors = True
+    arrow = kind in ("path", "descend") and length > 0
+    if arrow:
+        head = min(t["arrow_length"], length*.8)
+        dx, dy = (b[0]-a[0])/length, (b[1]-a[1])/length
+        end = (b[0]-dx*head, b[1]-dy*head)
+    stop = end if t["arrow_filled"] else b
+    line_attrs = dict(x1=_n(a[0]), y1=_n(a[1]), x2=_n(stop[0]), y2=_n(stop[1]),
+                      stroke_dasharray=dash, opacity=opacity)
+    if stage and arrow and not sample:
+        # A dark outline keeps the path legible on both the plane and the navy gap.
+        canvas.add("<line" + _attrs(**line_attrs, stroke=color, stroke_width=sw+2,
+                                    data_diagram_decoration="true") + "/>", layer)
+        color, head_stroke = t["wire"]["key"][0], color
+    else:
+        head_stroke = color
+    canvas.add("<line" + _attrs(**line_attrs, stroke=color, stroke_width=sw,
+                                data_diagram_geometry=None if sample else "true",
+                                data_diagram_decoration="true" if sample else None) + "/>", layer)
+    if arrow:
+        side = head*.55
+        points = [(end[0]-dy*side, end[1]+dx*side), b, (end[0]+dy*side, end[1]-dx*side)]
+        filled = t["arrow_filled"]
+        tag = "polygon" if filled else "polyline"
+        canvas.add("<" + tag + _attrs(points=coords(points), fill=color if filled else "none", stroke=head_stroke,
+                                      stroke_width=1.8, stroke_linejoin="round",
+                                      data_diagram_decoration="true") + "/>", layer)
+
+
+def line_hits(a, b, box):
+    lo, hi = 0, 1
+    for start, end, low, high in zip(a, b, (box.left, box.top), (box.right, box.bottom)):
+        delta = end-start
+        if not delta:
+            if not low <= start <= high:
+                return False
+        else:
+            u, v = sorted(((low-start)/delta, (high-start)/delta))
+            lo, hi = max(lo, u), min(hi, v)
+    return lo <= hi
+
+
+class Placer:
+    """Place annotation labels clear of points, other text and plotted segments."""
+
+    def __init__(self, canvas, bounds):
+        self.canvas, self.bounds = canvas, bounds
+        self.boxes, self.lines = [], []
+
+    def label(self, value, candidates, tone="file", *, fit=None, kind=None):
+        if not value:
+            return
+        height = SMALL_PILL_HEIGHT
+        width = self.canvas.pill_width(value, size=SMALL_PILL_SIZE)
+        _fit_width(width, self.bounds.width, "plot label")
+        boxes, adjusted = [], []
+        for x, y, anchor in candidates:
+            left = x-width*{"start": 0, "middle": .5, "end": 1}[anchor]
+            box = Rect(left, y-height/2, left+width, y+height/2)
+            chosen = fit(box) if fit else box
+            if chosen is not None and self.bounds.contains(chosen):
+                (boxes if chosen == box else adjusted).append(chosen)
+        boxes.extend(adjusted)
+        if not boxes:
+            if fit:
+                raise LayoutError("plot label needs more room inside the plane")
+            x, y, _ = candidates[0]
+            left = max(self.bounds.left, min(x-width/2, self.bounds.right-width))
+            top = max(self.bounds.top, min(y-height/2, self.bounds.bottom-height))
+            boxes.append(Rect(left, top, left+width, top+height))
+
+        def cost(box):
+            return (sum(box.touches(other) for other in self.boxes),
+                    sum(line_hits(a, b, box.expand(1)) for a, b in self.lines))
+
+        box = min(boxes, key=cost)
+        self.boxes.append(box.expand(2))
+        if kind:
+            self.canvas.add("<g"+_attrs(data_plot_label=kind)+">", "labels")
+        self.canvas.pill(box.left, box.center[1], value, tone, size=SMALL_PILL_SIZE, height=height, layer="labels")
+        if kind:
+            self.canvas.add("</g>", "labels")
+
+
+def around(point, gap):
+    x, y = point
+    return [(x, y-gap-11, "middle"), (x+gap+4, y, "start"), (x-gap-4, y, "end"),
+            (x, y+gap+11, "middle"), (x+gap, y-gap, "start"), (x-gap, y-gap, "end"),
+            (x+gap, y+gap, "start"), (x-gap, y+gap, "end")]
+
+
+def distance_locations(a, b, width, height):
+    dx, dy = b[0]-a[0], b[1]-a[1]
+    length = math.hypot(dx, dy)
+    nx, ny = (-dy/length, dx/length) if length else (0, 1)
+    clearance = (abs(nx)*width+abs(ny)*height)/2+4
+    # Try both sides of the midpoint before shifting the label along the line.
+    return [(a[0]+dx*f+nx*offset, a[1]+dy*f+ny*offset, "middle")
+            for f in (.5, .4, .6, .3, .7, .2, .8, .1, .9) for extra in (0, 4, 8, 13, 20, 30, 42)
+            for offset in (clearance+extra, -clearance-extra)]
+
+
+def plot(canvas, spec, lay, active, frame, bounds):
+    s, t = spec, canvas.theme
+    on = [active is None or lid == active for lid in s.layers]
+    radii = [lay.R if focused else 9.5 for focused in on]
+    points = [{nid: lay.point(i, n["x"], n["y"]) for nid, n in s.nodes.items() if s.on_layer(nid, lid)}
+              for i, lid in enumerate(s.layers)]
+    questions = [lay.point(i, s.query["x"], s.query["y"]) for i in range(len(on))] if s.query else []
+    annotations, distances = [], []
+    placer = Placer(canvas, bounds)
+    canvas.panel(bounds)
+
+    def connect(a, b, kind, quiet=False):
+        plot_line(canvas, a, b, kind, quiet=quiet)
+        placer.lines.append((a, b))
+
+    for i, lid in enumerate(s.layers):
+        focus = lid == active
+        canvas.add("<polygon" + _attrs(points=coords(lay.corners(i)), fill=t["card"] if on[i] else t["inner"],
+                                      opacity=1 if on[i] else .62, data_layer=i, data_diagram_decoration="true",
+                                      stroke=(t["wire"]["key"][0] if t["name"] == "stage" else t["key_border"])
+                                      if focus else t["panel_border"], stroke_width=1.7 if focus else 1) + "/>", "panels")
+        y = lay.tops[i]+lay.depths[i]/2
+        x = lay.x0-14
+        name = s.layer_label[lid]
+        if name:
+            canvas.text(x, y-8 if lay.stack else y, name, size=t["name_size"] if on[i] else t["body_size"],
+                        weight=600, fill=t["on_background"], anchor="end", limit=x-bounds.left-8,
+                        where="layer label", layer="labels")
         if lay.stack:
-            count = sum(1 for n in s.nodes if s.on_layer(n, lid))
-            noun = "개" if s.lang == "ko" else (" node" if count == 1 else " nodes")
-            out.append(t(lay.x0 - 14, label_y + 16, "{}{}".format(count, noun), 12, COLOURS["ink2"] if on else COLOURS["faint"], 400, "end"))
+            count = len(points[i])
+            noun = "개" if s.lang == "ko" else " node" if count == 1 else " nodes"
+            canvas.text(x, y+12 if name else y, str(count)+noun, size=t["detail_size"],
+                        fill=t["on_background"], anchor="end", layer="labels")
+        placer.boxes.append(Rect(bounds.left, y-22, x+6, y+24))
+        for px, py in points[i].values():
+            r = radii[i]+2
+            placer.boxes.append(Rect(px-r, py-r, px+r, py+r))
+        if questions:
+            px, py = questions[i]
+            placer.boxes.append(Rect(px-13, py-13, px+13, py+13))
 
-    # Every node and star is a place no label may cover.
-    for li, lid in enumerate(s.layers):
-        for nid in s.nodes:
-            if s.on_layer(nid, lid):
-                px, py = at(li, nid)
-                placer.block(px - R - 1, py - R - 1, 2 * R + 2, 2 * R + 2)
-        if s.query:
-            qx, qy = lay.point(li, s.query["x"], s.query["y"])
-            placer.block(qx - 11, qy - 11, 22, 22)
-
-    # The same node on every layer it reaches, joined by a dotted line.
     if lay.stack:
         for nid in s.nodes:
             first = s.top(nid)
-            if first < len(s.layers) - 1:
-                a, b = at(first, nid), at(len(s.layers) - 1, nid)
-                out.append(line((a[0], a[1] + R), (b[0], b[1] - R), COLOURS["copy"], 1, "2 3"))
-                used.add("copy")
-        if s.query:
-            a = lay.point(0, s.query["x"], s.query["y"])
-            b = lay.point(len(s.layers) - 1, s.query["x"], s.query["y"])
-            out.append(line(a, b, COLOURS["query"], 1, "2 3", opacity=0.35))
+            if first < len(on)-1:
+                a, b = points[first][nid], points[-1][nid]
+                connect((a[0], a[1]+lay.R), (b[0], b[1]-lay.R), "copy", True)
+        if questions and len(questions) > 1:
+            connect(questions[0], questions[-1], "query-copy", True)
 
-    # Links and relations.
-    for li, lid in enumerate(s.layers):
-        on = active is None or lid == active
+    for i, lid in enumerate(s.layers):
         for a, b in s.links.get(lid, []):
-            out.append(line(at(li, a), at(li, b), COLOURS["line"] if on else COLOURS["line_off"], 1.4 if on else 1))
-            used.add("link")
-        for rel in s.relations.get(lid, []):
-            pa, pb = at(li, rel[0]), at(li, rel[1])
-            out.append(line(pa, pb, COLOURS["relation"], 2.2 if on else 1.2, opacity=1 if on else 0.4))
-            used.add("relation")
-            if len(rel) > 2 and on:
-                w = text_width(rel[2], 11.5)
-                spots = [((pa[0] + pb[0]) / 2 + dx, (pa[1] + pb[1]) / 2 + dy, "middle") for dx, dy in ((0, -6), (0, 14), (16, -6), (-16, 14))]
-                x, y, anchor = placer.place(spots, w, 13)
-                labels.append(t(x, y, rel[2], 11.5, COLOURS["relation"], 600, anchor, HALO))
+            connect(points[i][a], points[i][b], "link", not on[i])
+        for a, b, *label in s.relations.get(lid, []):
+            pa, pb = points[i][a], points[i][b]
+            connect(pa, pb, "relation", not on[i])
+            if label and on[i]:
+                midpoint = ((pa[0]+pb[0])/2, (pa[1]+pb[1])/2)
+                annotations.append((label[0], around(midpoint, 5), "file"))
 
-    # Distances from the question, on the active layer.
-    if frame_no and s.query and active is not None:
-        li = s.layer_index[active]
-        q = lay.point(li, s.query["x"], s.query["y"])
+    if active is not None:
+        i = s.layer_index[active]
         for nid in frame.get("distances") or []:
-            p = at(li, nid)
-            a, b = shorten(q, p, 10, R + 2)
-            out.append(line(a, b, COLOURS["query"], 1.2, "4 3"))
-            used.add("distance")
-            dx, dy = b[0] - a[0], b[1] - a[1]
-            length = math.hypot(dx, dy) or 1.0
-            nx, ny = -dy / length, dx / length
-            text = "{:.2f}".format(s.dist(nid))
-            w = text_width(text, 12)
-            spots = []
-            for f in (0.5, 0.35, 0.65, 0.25, 0.75):
-                mx, my = a[0] + dx * f, a[1] + dy * f
-                for side in (1, -1):
-                    spots.append((mx + nx * 11 * side, my + ny * 11 * side + 4, "middle"))
-            x, y, anchor = placer.place(spots, w, 14)
-            labels.append(t(x, y, text, 12, COLOURS["query"], 700, anchor, HALO))
-
-    # Moves along links, and the way down.
-    if frame_no and active is not None:
-        li = s.layer_index[active]
+            a, b = trim(questions[i], points[i][nid], 10, lay.R+2)
+            connect(a, b, "distance")
+            distances.append((a, b, nid))
         for a, b in frame.get("path") or []:
-            a2, b2 = shorten(at(li, a), at(li, b), R + 2, R + 3)
-            out.append(line(a2, b2, COLOURS["path"], 3.2, marker=True))
-            used.add("path")
+            connect(*trim(points[i][a], points[i][b], lay.R+2, lay.R+3), "path")
         down = frame.get("descend")
         if down:
-            pa, pb = at(li, down), at(li + 1, down)
-            out.append(line((pa[0], pa[1] + R + 2), (pb[0], pb[1] - R - 3), COLOURS["path"], 2.6, "6 4", True))
-            used.add("descend")
+            a, b = points[i][down], points[i+1][down]
+            connect((a[0], a[1]+lay.R+2), (b[0], b[1]-lay.R-3), "descend")
 
-    # Nodes and the question, back to front.
-    for li, lid in enumerate(s.layers):
-        on = active is None or lid == active
-        for nid, node in s.nodes.items():
-            if not s.on_layer(nid, lid):
-                continue
-            px, py = at(li, nid)
-            state = states.get(nid) if (frame_no and lid == active) else None
-            if state:
-                used.add(state)
-            fill, edge, ink, dash = node_style(state)
-            width = 2.8 if state in ("candidates", "current", "result") else 1.6
-            out.append('<g opacity="{}"><circle cx="{:.1f}" cy="{:.1f}" r="{}" fill="{}" stroke="{}" stroke-width="{}"{}/>'.format(
-                1 if on else 0.45, px, py, R, fill, edge, width, dash))
-            label = node.get("label", nid)
-            if text_width(label, 13) <= R * 2 - 4:
-                out.append(t(px, py + 4.5, label, 13, ink, 700, "middle"))
+    if distances:
+        level = s.layer_index[active]
+        # A short segment has fewer free positions. Reserve its label first.
+        for a, b, nid in sorted(distances, key=lambda item: math.dist(*item[:2])):
+            value = "{:.2f}".format(s.dist(nid))
+            width = canvas.pill_width(value, size=SMALL_PILL_SIZE)
+            placer.label(value, distance_locations(a, b, width, SMALL_PILL_HEIGHT), "bad",
+                         fit=lambda box: lay.inset_label(level, box), kind="distance")
+
+    for i, (x, y) in enumerate(questions):
+        if (active is None and i == 0) or (active is not None and on[i]):
+            spots = [(x-gap, y+dy, "end") for dy in (0, -12, 12, -24, 24, -36, 36, -48, 48)
+                     for gap in (17, 25, 35)]
+            spots += [(x+dx, y-rise, "middle") for rise in (24, 33, 45, 57, 70)
+                      for dx in (0, -14, 14, -28, 28, -42, 42, -56, 56)]
+            placer.label(s.query.get("label", s.words["query"]), spots, "bad",
+                         fit=lambda box: lay.inset_label(i, box), kind="query")
+
+    states = frame_states(frame)
+    for i, lid in enumerate(s.layers):
+        for nid, (px, py) in points[i].items():
+            state = states.get(nid) if lid == active else None
+            r = radii[i]
+            ink = marker(canvas, px, py, r, state, quiet=not on[i])
+            label = s.nodes[nid].get("label", nid)
+            size = t["body_size"] if on[i] else 11
+            if text_width(label, size, 600) <= 2*r-6:
+                canvas.text(px, py, label, size=size, weight=600, fill=ink, anchor="middle")
             else:
-                x, y, anchor = placer.place(around(px, py, R + 3, text_width(label, 12.5)), text_width(label, 12.5), 15)
-                labels.append(t(x, y, label, 12.5, COLOURS["ink"], 600, anchor, HALO))
-            if state == "dropped":
-                out.append(t(px + R - 1, py - R + 3, "×", 14, COLOURS["ink2"], 700, "middle"))
-            out.append("</g>")
-        if s.query:
-            qx, qy = lay.point(li, s.query["x"], s.query["y"])
-            out.append('<g opacity="{}">'.format(1 if on else 0.45) + star(qx, qy, 11, COLOURS["query"]) + "</g>")
-            used.add("query")
-            if on:
-                word = s.query.get("label", s.words["query"])
-                w = text_width(word, 12.5)
-                x, y, anchor = placer.place(around(qx, qy, 12, w), w, 15)
-                labels.append(t(x, y, word, 12.5, COLOURS["query"], 700, anchor, HALO))
+                placer.label(label, around((px, py), r), STATE_TONE[state])
+        if questions:
+            marker(canvas, *questions[i], 12 if on[i] else 7, "query", quiet=not on[i])
 
-    # Marks: short words beside a node. A spec mark sits on the node's top layer, a frame mark on the frame's layer.
+    for value, spots, tone in annotations:
+        placer.label(value, spots, tone)
     marks = [(nid, word, s.top(nid)) for nid, word in (s.data.get("marks") or {}).items() if nid in s.nodes]
-    if frame_no and active is not None:
+    if active is not None:
         marks += [(nid, word, s.layer_index[active]) for nid, word in (frame.get("marks") or {}).items() if nid in s.nodes]
-    for nid, word, li in marks:
-        px, py = at(li, nid)
-        on = active is None or s.layers[li] == active
-        w = text_width(word, 12.5)
-        x, y, anchor = placer.place(around(px, py, R + 3, w), w, 15)
-        labels.append(t(x, y, word, 12.5, COLOURS["ink"] if on else COLOURS["faint"], 700, anchor, HALO))
-
-    out += labels
-
-    # The step panel.
-    panel_bottom = draw_panel(s, lay, frame_no, out) if frame_no else lay.planes_bottom
-
-    # The legend: only what this picture uses.
-    legend_y = max(lay.planes_bottom, panel_bottom) + 34
-    legend, legend_h = draw_legend(s, lay, used, legend_y, bool(frame_no and (frame.get("distances") or frame.get("list"))))
-    height = legend_y + legend_h + 14
-
-    title = s.data.get("title", "")
-    if frame_no and s.frame_title(frame):
-        frame_title = s.frame_title(frame)
-        title = "{} · {}".format(title, frame_title) if title else frame_title
-    head = [
-        '<svg xmlns="http://www.w3.org/2000/svg" width="{w:.0f}" height="{h:.0f}" viewBox="0 0 {w:.0f} {h:.0f}" role="img" font-family="{f}">'.format(
-            w=lay.width, h=height, f=FONT.replace("'", "&apos;")),
-        "<title>{}</title>".format(escape(title)),
-    ]
-    if s.data.get("caption"):
-        head.append("<desc>{}</desc>".format(escape(s.data["caption"])))
-    head.append('<defs><marker id="arrow" viewBox="0 0 10 10" refX="5" refY="5" '
-                'markerWidth="10" markerHeight="10" orient="auto" markerUnits="userSpaceOnUse">'
-                '<path d="M0,0 L10,5 L0,10 z" fill="{}"/></marker></defs>'.format(COLOURS["path"]))
-    head.append('<rect x="0" y="0" width="{:.0f}" height="{:.0f}" rx="10" fill="{}"/>'.format(lay.width, height, COLOURS["card"]))
-    return "\n".join(head + out + legend + ["</svg>"]) + "\n"
+    for nid, word, i in marks:
+        placer.label(word, around(points[i][nid], radii[i]), "file" if on[i] else "off")
 
 
-def draw_panel(s, lay, frame_no, out):
-    x = lay.plane_right + lay.MARGIN + 8
-    width = lay.PANEL_W
-    y = lay.y0 + 4
-    out.append(t(x, y + 8, s.words["steps"], 13, COLOURS["ink2"], 700))
-    y += 30
-    for no, frame in enumerate(s.frames, 1):
-        now = no == frame_no
-        done = no < frame_no
-        colour = COLOURS["step_on"] if now else (COLOURS["ink2"] if done else COLOURS["step_off"])
-        out.append('<circle cx="{:.1f}" cy="{:.1f}" r="10" fill="{}"/>'.format(x + 10, y - 4, colour))
-        out.append(t(x + 10, y + 0.5, str(no), 12, "#ffffff", 700, "middle"))
-        lines = wrap(s.frame_title(frame), 13.5, width - 30)
-        for i, text in enumerate(lines):
-            out.append(t(x + 28, y + i * 18, text, 13.5, COLOURS["ink"] if (now or done) else COLOURS["faint"], 700 if now else 400))
-        y += 18 * max(1, len(lines)) + 4
-        if now:
-            for paragraph in s.frame_notes(frame):
-                for text in wrap(paragraph, 12.5, width - 30):
-                    out.append(t(x + 28, y, text, 12.5, COLOURS["ink2"]))
-                    y += 17
-                y += 2
-        if now and frame.get("list") and s.query:
-            out.append(t(x + 28, y, s.words["list"], 12, COLOURS["ink2"], 700))
-            y += 6
-            bx = x + 28
-            for nid in frame["list"]:
-                label = "{} {:.2f}".format(s.nodes[nid].get("label", nid), s.dist(nid))
-                w = text_width(label, 12) + 14
-                if bx + w > x + width:
-                    bx = x + 28
-                    y += 26
-                out.append('<rect x="{:.1f}" y="{:.1f}" width="{:.1f}" height="20" rx="10" fill="{}" stroke="{}" stroke-width="1.5"/>'.format(
-                    bx, y, w, COLOURS["candidates"], COLOURS["candidates_edge"]))
-                out.append(t(bx + w / 2, y + 14, label, 12, COLOURS["ink"], 600, "middle"))
-                bx += w + 6
-            y += 34
-        y += 8
-    return y
+def legend_items(s, frame, lay):
+    used = set(frame_states(frame).values())
+    used.update(kind for key, kind in (("path", "path"), ("descend", "descend"), ("distances", "distance"))
+                if frame.get(key))
+    used.update(kind for table, kind in ((s.links, "link"), (s.relations, "relation")) if any(table.values()))
+    if s.query:
+        used.add("query")
+    if lay.stack and any(s.top(n) < len(s.layers)-1 for n in s.nodes):
+        used.add("copy")
+    return [(kind, s.words[kind]) for kind in LEGEND if kind in used]
 
 
-def draw_legend(s, lay, used, y, made_up):
-    words = s.words
-    items = []
-    order = ["query", "current", "candidates", "visited", "dropped", "result", "path", "descend",
-             "link", "relation", "copy", "distance"]
-    for key in order:
-        if key in used:
-            items.append(key)
-    out = []
-    x = lay.MARGIN + 6
-    row_y = y
-    out.append('<line x1="{}" y1="{:.1f}" x2="{:.0f}" y2="{:.1f}" stroke="#e9ecef" stroke-width="1"/>'.format(
-        lay.MARGIN, y - 22, lay.width - lay.MARGIN, y - 22))
-    for key in items:
-        label = words[key]
-        w = 30 + text_width(label, 12.5) + 22
-        if x + w > lay.width - lay.MARGIN:
-            x = lay.MARGIN + 6
-            row_y += 26
-        cx, cy = x + 10, row_y - 4
-        if key == "query":
-            out.append(star(cx, cy, 9, COLOURS["query"]))
-        elif key in STATES:
-            fill, edge, _, dash = node_style(key)
-            out.append('<circle cx="{:.1f}" cy="{:.1f}" r="8" fill="{}" stroke="{}" stroke-width="2"{}/>'.format(cx, cy, fill, edge, dash))
-        elif key == "path":
-            out.append(line((x, cy), (x + 22, cy), COLOURS["path"], 3.2, marker=True))
-        elif key == "descend":
-            out.append(line((cx, cy - 10), (cx, cy + 8), COLOURS["path"], 2.6, "6 4", True))
-        elif key == "link":
-            out.append(line((x, cy), (x + 20, cy), COLOURS["line"], 1.6))
-        elif key == "relation":
-            out.append(line((x, cy), (x + 20, cy), COLOURS["relation"], 2.2))
-        elif key == "copy":
-            out.append(line((cx, cy - 9), (cx, cy + 9), COLOURS["copy"], 1.4, "2 3"))
-        elif key == "distance":
-            out.append(line((x, cy), (x + 20, cy), COLOURS["query"], 1.3, "4 3"))
-        out.append(t(x + 28, row_y, label, 12.5, COLOURS["ink2"]))
-        x += w
-    height = row_y - y + 12
-    if made_up:
-        out.append(t(lay.MARGIN + 6, row_y + 24, words["made_up"], 11.5, COLOURS["ink2"]))
-        height += 22
-    return out, height
+def legend_sample(canvas, x, y, kind):
+    t = canvas.theme
+    right = x+t["legend_sample"]
+    if kind in STATE_TONE:
+        marker(canvas, (x+right)/2, y, 8, kind, layer="labels")
+    else:
+        plot_line(canvas, (x, y), (right, y), kind, sample=True)
+    return right+t["legend_label_gap"]
 
 
-def sheet(spec, numbers):
-    """Put several frames side by side on one sheet, two to a row."""
-    parts = [draw(spec, n) for n in numbers]
-    sizes = []
-    for svg in parts:
-        m = re.search(r'width="(\d+)" height="(\d+)"', svg)
-        sizes.append((int(m.group(1)), int(m.group(2))))
-    cols = 2 if len(parts) > 1 else 1
-    col_w = max(w for w, _ in sizes)
-    rows = [sizes[i:i + cols] for i in range(0, len(sizes), cols)]
-    total_h = sum(max(h for _, h in row) for row in rows) + 16 * (len(rows) - 1)
-    total_w = col_w * cols + 16 * (cols - 1)
-    out = ['<svg xmlns="http://www.w3.org/2000/svg" width="{}" height="{}" viewBox="0 0 {} {}">'.format(total_w, total_h, total_w, total_h)]
-    y = 0
-    k = 0
-    for row in rows:
-        x = 0
-        for w, h in row:
-            inner = parts[k].split("\n", 1)[1].rsplit("</svg>", 1)[0]
-            inner = inner.replace('id="arrow"', 'id="arrow{}"'.format(k)).replace("url(#arrow)", "url(#arrow{})".format(k))
-            out.append('<svg x="{}" y="{}" width="{}" height="{}" font-family="{}">{}</svg>'.format(x, y, w, h, FONT.replace("'", "&apos;"), inner))
-            x += col_w + 16
-            k += 1
-        y += max(h for _, h in row) + 16
-    out.append("</svg>")
-    return "\n".join(out) + "\n"
+def render(s, frame_no=None, theme="board", font=""):
+    frame = s.frames[frame_no-1] if frame_no else {}
+    active = frame.get("layer")
+    data = {key: s.data.get(key) or "" for key in ("title", "caption", "summary", "source")}
+    data["lang"] = s.lang
+    if data["title"] and theme == "board":
+        data["icon"] = "layers" if s.view == "stack" else "search"
+    titles = [s.frame_title(item) for item in s.frames] if frame_no else []
+    t, lay = THEMES[theme], Layout(s, active)
+    column = max(300, StepColumn.min_width(t, titles)) if titles else 0
+    gap, margin = 20 if column else 0, t["margin"]
+    legacy_width = lay.width+gap+2*margin+(300 if column else 0)
+    width, t = narrative_canvas_size(data, t, lay.width+column+gap+2*margin, custom_width=legacy_width)
+    # Move the entire plot into its panel. The projection and distances stay in plot coordinates.
+    plot_width = width-2*margin-column-gap
+    top = t["content_top"]
+    lay = Layout(s, active, left=margin+(plot_width-lay.width)/2, top=top-14)
+    column_data = None
+    if column:
+        listed = [(s.nodes[nid].get("label", nid), "{:.2f}".format(s.dist(nid)), "info")
+                  for nid in frame.get("list") or []]
+        column_data = StepColumn(t, column, titles, frame_no-1, notes=s.frame_notes(frame),
+                                 heading=s.words["list"] if listed else "", rows=listed)
+    bottom = max(lay.planes_bottom+25, top+(column_data.height if column_data else 0))
+    rows = wrap_legend(data, t, width, legend_items(s, frame, lay))
+    note = bool(frame.get("list") or frame.get("distances"))
+    legend_y = bottom+26+22*note
+    height = legend_y+t["legend_row_gap"]*(len(rows)-1)+footer_bottom(t)
+    canvas = Canvas(data, t, width, height, font)
+    if frame_no:
+        canvas.title = " · ".join(part for part in (data["title"], titles[frame_no-1]) if part)
+        canvas.caption = " ".join(part for part in (data["caption"], *s.frame_notes(frame)) if part)
+    plot(canvas, s, lay, active, frame, Rect(margin, top, margin+plot_width, bottom))
+    if column_data:
+        column_data.draw(canvas, width-margin-column, top, s.words["steps"])
+    if note:
+        canvas.text(t["margin"], legend_y-22, s.words["made_up"], size=t["source_size"],
+                    fill=t["on_background"], limit=width-2*t["margin"], where="distance note", layer="labels")
+    canvas.footer(legend_y, rows=rows, sample=legend_sample)
+    return canvas
 
 
-# ---------- command line ----------
-
-class OutputPathError(OSError):
-    """A symbolic link or reparse point is not a writable SVG destination."""
+def draw(spec, frame_no=None, theme="board", font=""):
+    return render(spec, frame_no, theme, font).svg()
 
 
-def checked_output(path):
-    # Do not resolve links: inspect each existing component, including the leaf.
-    target = Path(path).absolute()
-    for part in reversed((target, *target.parents)):
-        try:
-            info = part.lstat()
-        except FileNotFoundError:
-            continue
-        if (stat.S_ISLNK(info.st_mode) or
-                getattr(info, "st_file_attributes", 0) & getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0)):
-            raise OutputPathError("symbolic link or reparse point in SVG output path")
-    return target
-
-
-def write_svg(path, svg):
-    target = checked_output(path)
-    # Exclusive temporary sibling; replace the directory entry, never open the
-    # existing destination for writing. A late leaf symlink is not followed.
-    fd, tmp = tempfile.mkstemp(prefix=".corthex-svg-", dir=str(target.parent))
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as handle:
-            handle.write(svg)
-        checked_output(target)
-        os.replace(tmp, target)
-    finally:
-        try:
-            os.unlink(tmp)
-        except FileNotFoundError:
-            pass
+def sheet(spec, numbers, theme="board", font=""):
+    return narrative_sheet([render(spec, n, theme, font) for n in numbers], min(2, len(numbers)))
 
 
 def main(argv=None):
@@ -764,27 +692,34 @@ def main(argv=None):
     parser.add_argument("-o", "--out", help="output SVG path; with frames, -1, -2 ... are added before .svg")
     parser.add_argument("--frame", type=int, help="draw only this frame (1 is the first)")
     parser.add_argument("--structure", action="store_true", help="draw only the structure, with no frame")
-    parser.add_argument("--sheet", help="draw these frames on one sheet, such as 4,6")
-    parser.add_argument("--check", action="store_true", help="only check the spec")
+    parser.add_argument("--sheet", nargs="?", const="all",
+                        help="draw all frames or a comma-separated selection on one sheet")
+    parser.add_argument("--check", action="store_true", help="measure the structure and all frames without writing")
+    parser.add_argument("--theme", choices=THEMES, default="board", help="board (default) or stage")
+    parser.add_argument("--font", help="embed a local WOFF2 font")
     args = parser.parse_args(argv)
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     try:
-        if args.spec == "-":
-            stream = getattr(sys.stdin, "buffer", None)
-            text = stream.read().decode("utf-8-sig") if stream else sys.stdin.read()
-        else:
-            with open(args.spec, encoding="utf-8-sig") as handle:
-                text = handle.read()
-        data = json.loads(text)
+        data = read_json(args.spec, stdin=True, reject_duplicates=False)
         if not isinstance(data, dict):
             raise ValueError("the spec is not a JSON object")
+        font = font_style(args.font) if args.font else ""
     except (OSError, ValueError) as exc:
         print("{}: cannot read: {}".format(args.spec, exc), file=sys.stderr)
         return 2
     try:
         spec = Spec(data)
         findings = check(spec)
+        if args.frame is not None and not 1 <= args.frame <= len(spec.frames):
+            print("F1 error: select existing frame numbers, starting at 1")
+            return 1
+        if args.check and not any(level == "error" for _, level, _ in findings):
+            for no in (None, *range(1, len(spec.frames)+1)):
+                render(spec, no, args.theme).check_layout()
+    except LayoutError as exc:
+        print("F1 error: {}".format(exc))
+        return 1
     except (KeyError, TypeError, AttributeError, ValueError) as exc:
         print("F1 error: the spec does not have the expected shape ({}: {}); see references/concept.md".format(type(exc).__name__, exc))
         return 1
@@ -795,20 +730,27 @@ def main(argv=None):
         args.spec, len(spec.nodes), len(spec.layers), len(spec.frames), len(findings)))
     if errors or args.check:
         return 1 if errors else 0
-    outputs = []
-    if args.sheet:
-        numbers = [int(n) for n in args.sheet.split(",") if n.strip()]
-        outputs.append((args.out, sheet(spec, numbers)))
-    elif args.frame:
-        outputs.append((args.out, draw(spec, args.frame)))
-    elif args.structure or not spec.frames:
-        outputs.append((args.out, draw(spec)))
-    else:
-        for no in range(1, len(spec.frames) + 1):
-            path = None
-            if args.out:
-                path = re.sub(r"(\.svg)?$", "-{}.svg".format(no), args.out, count=1)
-            outputs.append((path, draw(spec, no)))
+    options = args.theme, font
+    try:
+        if args.sheet is not None:
+            numbers = list(range(1, len(spec.frames)+1)) if args.sheet == "all" else [
+                int(n) for n in args.sheet.split(",")]
+            if not numbers or any(not 1 <= n <= len(spec.frames) for n in numbers):
+                raise ValueError
+    except ValueError:
+        print("F1 error: select existing frame numbers, starting at 1")
+        return 1
+    try:
+        if args.sheet is not None:
+            outputs = [(args.out, sheet(spec, numbers, *options))]
+        elif args.frame or args.structure or not spec.frames:
+            outputs = [(args.out, draw(spec, args.frame, *options))]
+        else:
+            outputs = [(re.sub(r"(\.svg)?$", "-{}.svg".format(no), args.out, count=1) if args.out else None,
+                        draw(spec, no, *options)) for no in range(1, len(spec.frames)+1)]
+    except (KeyError, TypeError, AttributeError, ValueError) as exc:
+        print("F1 error: {}".format(exc))
+        return 1
     written = 0
     try:
         if args.out:

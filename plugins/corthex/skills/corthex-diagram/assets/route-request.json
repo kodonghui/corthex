@@ -1,39 +1,40 @@
 {
   "form": "route",
-  "title": "One search request",
-  "caption": "Invented example: the graph branch returns to the merge before the top four chunks reach the model.",
+  "lang": "ko",
+  "title": "검색 요청 경로 (예시)",
+  "caption": "페이지를 지정하면 그래프를 확장한 뒤 병합합니다. 상위 청크 4개를 모델에 넘깁니다.",
   "stations": [
     {
       "id": "question",
-      "label": "Question",
+      "label": "질문",
       "sub": "query",
       "kind": "term",
       "actor_role": "person"
     },
     {
       "id": "embed",
-      "label": "Embed question",
+      "label": "질문 임베딩",
       "sub": "embed()",
       "kind": "proc",
       "actor_role": "ai"
     },
     {
       "id": "similarity",
-      "label": "Cosine similarity",
-      "sub": "vector index",
+      "label": "코사인 유사도",
+      "sub": "벡터 색인",
       "kind": "proc",
       "actor_role": "automatic"
     },
     {
       "id": "hint",
-      "label": "Names a page?",
-      "sub": "page hint",
+      "label": "페이지를 지정했나",
+      "sub": "페이지 지정 여부",
       "kind": "decide",
       "actor_role": "automatic"
     },
     {
       "id": "merge",
-      "label": "Merge (assumed)",
+      "label": "병합 (추정)",
       "sub": "merge()",
       "kind": "proc",
       "verified": "assumed",
@@ -41,7 +42,7 @@
     },
     {
       "id": "top",
-      "label": "Pick top 4",
+      "label": "상위 4개 선택",
       "sub": "top-k",
       "kind": "proc",
       "key": true,
@@ -49,15 +50,15 @@
     },
     {
       "id": "answer",
-      "label": "Answer",
-      "sub": "model output",
+      "label": "답변",
+      "sub": "모델 출력",
       "kind": "term",
       "actor_role": "system"
     },
     {
       "id": "expand",
-      "label": "Expand graph",
-      "sub": "page graph",
+      "label": "그래프 확장",
+      "sub": "페이지 그래프",
       "kind": "proc",
       "actor_role": "automatic"
     }
@@ -66,7 +67,7 @@
     {
       "id": "request",
       "kind": "main",
-      "label": "No page named",
+      "label": "페이지 미지정",
       "stations": [
         "question",
         "embed",
@@ -85,7 +86,7 @@
       "stations": [
         "expand"
       ],
-      "label": "Page named"
+      "label": "페이지 지정"
     }
   ]
 }

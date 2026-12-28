@@ -4,7 +4,7 @@ description: Entry point for CORTHEX project work. Use at the start of multi-ste
 license: Apache-2.0
 metadata:
   author: kodonghui
-  version: "0.45.0"
+  version: "0.46.0"
 ---
 
 # CORTHEX
@@ -55,7 +55,7 @@ In long sessions, before and after a compaction and when work moves to another s
 
 When you start another agent or session for part of the work, begin its brief with `Read '<absolute skill directory>/references/worker.md' before anything else.`, or with that file's lines where it cannot read this machine's files ([references/worker.md](references/worker.md)). State its bar in the brief, with the stage reference whose steps and checks apply, and name its stops, the `ask_before` list in force among them.
 
-Use the `corthex-diagram` skill to decide whether a reply, document or record needs a diagram. When you draw one, follow its grammar and check it with its lint before it goes out.
+Use `corthex-diagram` when a reply, document, record or presentation needs a figure. Generate it from JSON and check the rendered SVG. Use Mermaid where repository source needs to render or another tool reads that source.
 
 When the work needs a desktop app, or a web page that the web search and fetch tools cannot open, follow [references/computer-and-web.md](references/computer-and-web.md): Aside for the web, with sign-ins and sign-ups through Aside Vault, and agent-desktop for desktop apps, before the host's computer use.
 

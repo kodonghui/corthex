@@ -20,6 +20,7 @@ SCRIPT = SKILL / "scripts" / "concept-figure.py"
 EXAMPLE = SKILL / "assets" / "hnsw-search.json"
 GUIDE = SKILL / "references" / "concept.md"
 SVG = "{http://www.w3.org/2000/svg}"
+sys.path.insert(0, str(SCRIPT.parent))
 
 
 def load():
@@ -86,17 +87,20 @@ def hnsw_search(data, layer, entry, ef):
 
 class ExampleTest(unittest.TestCase):
     def test_short_arrowhead_stays_within_the_available_span(self):
-        for length in (3, 8):
-            with self.subTest(length=length):
-                svg = ET.fromstring(figure.line((10, 15), (10+length, 15), "blue",
-                                                width=3.2, marker=True, opacity=.5))
-                self.assertEqual(svg.tag, "polygon")
-                xs = [float(point.split(",")[0]) for point in svg.get("points").split()]
-                self.assertEqual((min(xs), max(xs)), (10, 10+length))
-                self.assertEqual(float(svg.get("opacity")), .5)
+        for theme in figure.THEMES.values():
+            for length in (3, 8):
+                with self.subTest(theme=theme["name"], length=length):
+                    canvas = figure.Canvas({"title": "", "summary": "", "caption": ""}, theme, 960, 200)
+                    figure.plot_line(canvas, (10, 15), (10+length, 15), "path")
+                    root = ET.fromstring(canvas.svg())
+                    head = next(e for e in root if "points" in e.attrib)
+                    xs = [float(point.split(",")[0]) for point in head.get("points").split()]
+                    self.assertTrue(all(10 <= x <= 10+length for x in xs))
+                    self.assertEqual(max(xs), 10+length)
 
     def test_example_frame_names_an_alternative_in_its_note(self):
         data = example()
+        data["lang"] = "en"
         data["frames"][0].update(title="Start at the top", example=True, alternative="Start on the base layer.")
         spec = figure.Spec(data)
         self.assertEqual(figure.check(spec), [])
@@ -105,8 +109,7 @@ class ExampleTest(unittest.TestCase):
         self.assertIn("Start at the top (example)", texts)
         self.assertIn("Alternative: Start on the base layer.", texts)
         data["frames"][0]["alternative"] = "Bad\0text"
-        self.assertIn(("F13", "warn"), codes(data))
-        ET.fromstring(figure.draw(figure.Spec(data), 1))
+        self.assertIn(("F1", "error"), codes(data))
         data["frames"][0].pop("alternative")
         self.assertIn(("F13", "warn"), codes(data))
 
@@ -142,34 +145,130 @@ class ExampleTest(unittest.TestCase):
                     self.assertEqual(len(xs), 1)
 
     def test_every_frame_draws_as_valid_svg_with_its_step_column(self):
+        from test_diagram import diagram_check
+
         spec = figure.Spec(example())
-        structure = ET.fromstring(figure.draw(spec))
-        self.assertEqual(structure.tag, SVG + "svg")
-        marker = structure.find(".//" + SVG + "marker")
-        self.assertEqual(marker.get("markerUnits"), "userSpaceOnUse")
-        self.assertEqual(tuple(marker.get(key) for key in ("markerWidth", "markerHeight", "refX", "refY")),
-                         ("10", "10", "5", "5"))
         placements = sum(1 for nid in spec.nodes for lid in spec.layers if spec.on_layer(nid, lid))
-        self.assertEqual(len(structure.findall(".//" + SVG + "circle")), placements)
-        for no, frame in enumerate(spec.frames, 1):
-            svg = figure.draw(spec, no)
-            root = ET.fromstring(svg)
-            texts = [el.text for el in root.iter(SVG + "text")]
-            with self.subTest(frame=no):
-                self.assertIn(frame["title"], root.find(SVG + "title").text)
-                for other in spec.frames:
-                    self.assertIn(figure.wrap(other["title"], 13.5, figure.Layout.PANEL_W - 30)[0], texts)
-                self.assertIn("Distances come from the figure's own coordinates.", texts)
+        for theme in figure.THEMES:
+            source = figure.draw(spec, theme=theme)
+            self.assertEqual(source, figure.draw(spec, theme=theme))
+            structure = ET.fromstring(source)
+            self.assertEqual(structure.tag, SVG + "svg")
+            self.assertEqual(len(structure.findall(".//*[@data-point-state='plain']")), placements)
+            self.assertEqual(diagram_check.svg_check(source)[0], [])
+            for no, frame in enumerate(spec.frames, 1):
+                svg = figure.draw(spec, no, theme=theme)
+                root = ET.fromstring(svg)
+                rail = root.find(".//*[@data-step-column='true']")
+                rows = [el.text for el in rail.iter(SVG + "text")]
+                with self.subTest(theme=theme, frame=no):
+                    findings, _, count, complete = diagram_check.svg_check(svg)
+                    self.assertEqual(findings, [])
+                    self.assertTrue(complete)
+                    self.assertGreater(count, 0)
+                    self.assertTrue(all(float(el.get("font-size")) >= 11 for el in root.iter(SVG+"text")))
+                    self.assertIn(frame["title"], root.find(SVG + "title").text)
+                    self.assertIn(frame["note"], " ".join(rows))
+                    self.assertEqual(len(rail.findall(SVG+"g")), len(spec.frames))
+                    self.assertEqual(rail.find(".//*[@aria-current='step']").get("data-step-number"), str(no))
+                    for index, other in enumerate(spec.frames, 1):
+                        if other is not frame:
+                            closed = rail.find(".//*[@data-step-number='{}']".format(index))
+                            title = [el.text for el in closed.findall(SVG+"text")][1:]
+                            self.assertEqual(" ".join(title), other["title"])
+                            self.assertNotIn(other["note"], " ".join(rows))
+                    for nid in frame.get("list", []):
+                        self.assertIn("{:.2f}".format(spec.dist(nid)), rows)
+            report, _, segments, checked = diagram_check.svg_check(figure.sheet(spec, [5, 6], theme))
+            self.assertEqual(report, [])
+            self.assertTrue(checked)
+            self.assertGreater(segments, 0)
+
+    def test_english_closed_titles_wrap_at_the_same_size_as_short_titles(self):
+        data = small(layer="L0", current="C")
+        long_title = "The search checks the nearest candidate and then explores its remaining neighbors"
+        data.update(lang="en", title="Nearest neighbor search")
+        data["frames"] += [{"title": long_title, "layer": "L0", "current": "B"},
+                           {"title": "Result", "layer": "L0", "result": "C"}]
+        spec = figure.Spec(data)
+        self.assertEqual(figure.check(spec), [])
+        for theme in figure.THEMES:
+            with self.subTest(theme=theme):
+                root = ET.fromstring(figure.draw(spec, 1, theme))
+                long_lines = root.find(".//*[@data-step-number='2']").findall(SVG+"text")[1:]
+                short_line = root.find(".//*[@data-step-number='3']").findall(SVG+"text")[1]
+                self.assertEqual(len(long_lines), 2)
+                self.assertEqual(" ".join(el.text for el in long_lines), long_title)
+                self.assertEqual({el.get("font-size") for el in [*long_lines, short_line]}, {"13"})
+                self.assertIn("Question", [el.text for el in root.iter(SVG+"text")])
+
+    def test_plotted_segments_keep_diagonal_coordinates_without_exempting_a_wire(self):
+        from test_diagram import diagram_check
+
+        source = figure.draw(figure.Spec(small(layer="L1", distances=["B"], path=[["A", "B"]])), 1)
+        root = ET.fromstring(source)
+        plotted = root.findall(".//*[@data-diagram-geometry='true']")
+        self.assertTrue(any(line.get("x1") != line.get("x2") and line.get("y1") != line.get("y2") for line in plotted))
+        self.assertTrue(diagram_check.svg_check(source)[3])
+        ordinary = source.replace('data-diagram-geometry="true"', 'data-diagram-edge="true"')
+        self.assertTrue(any(code == "R2" for _, code, _, _ in diagram_check.svg_check(ordinary)[0]))
+        malformed = '<svg xmlns="http://www.w3.org/2000/svg"><path data-diagram-geometry="true" d="M0 0 L50 30"/></svg>'
+        self.assertFalse(diagram_check.svg_check(malformed)[3])
+
+    def test_question_and_distance_labels_clear_the_lines_inside_the_plane(self):
+        spec = figure.Spec(example())
+        for theme in figure.THEMES:
+            for no, frame in enumerate(spec.frames, 1):
+                with self.subTest(theme=theme, frame=no):
+                    root = ET.fromstring(figure.draw(spec, no, theme=theme))
+                    layer = spec.layer_index[frame["layer"]]
+                    plane = root.find(".//*[@data-layer='{}']".format(layer))
+                    polygon = [tuple(map(float, p.split(","))) for p in plane.get("points").split()]
+                    labels = []
+                    lines = [((float(line.get("x1")), float(line.get("y1"))),
+                              (float(line.get("x2")), float(line.get("y2"))))
+                             for line in root.findall(".//*[@data-diagram-geometry='true']")]
+                    for group in root.findall(".//*[@data-plot-label]"):
+                        rect = group.find(SVG+"rect")
+                        x, y, w, h = (float(rect.get(k)) for k in ("x", "y", "width", "height"))
+                        box = figure.Rect(x, y, x+w, y+h)
+                        self.assertFalse(any(box.touches(other) for other in labels))
+                        self.assertFalse(any(figure.line_hits(a, b, box) for a, b in lines))
+                        for (ax, ay), (bx, by) in zip(polygon, polygon[1:]+polygon[:1]):
+                            self.assertTrue(all((bx-ax)*(py-ay) >= (by-ay)*(px-ax)
+                                                for px in (box.left, box.right) for py in (box.top, box.bottom)))
+                        labels.append(box)
+                    self.assertEqual(len(labels), len(frame.get("distances", []))+1)
+
+    def test_small_and_larger_korean_plots_fit_both_themes(self):
+        from test_diagram import diagram_check
+
+        for count in (3, 6):
+            data = {
+                "lang": "ko", "title": "질문과 이웃 문서 사이의 거리",
+                "nodes": [{"id": str(i), "label": "검색할 때 함께 살펴보는 문서 {}".format(i),
+                           "x": 15+i%3*35, "y": 25+i//3*45} for i in range(count)],
+                "query": {"x": 50, "y": 46},
+                "links": {"L0": [[str(i), str(i+1)] for i in range(count-1)]},
+                "frames": [{"title": "질문 가까이 있는 문서를 확인", "note": "질문을 기준으로 거리를 비교합니다.",
+                            "layer": "L0", "list": ["1"], "distances": ["1"]}],
+            }
+            for theme in figure.THEMES:
+                spec = figure.Spec(data)
+                self.assertEqual(figure.check(spec), [])
+                svg = figure.draw(spec, 1, theme)
+                self.assertIn(data["nodes"][-1]["label"], svg)
+                self.assertEqual(diagram_check.svg_check(svg)[0], [])
 
     def test_the_legend_shows_only_what_the_picture_uses(self):
         spec = figure.Spec(example())
         texts = [el.text for el in ET.fromstring(figure.draw(spec)).iter(SVG + "text")]
-        self.assertIn("Link kept for search (no meaning)", texts)
-        self.assertIn("Same node on another layer", texts)
-        for word in ("Result", "Dropped", "Move", "Distance from the question"):
+        self.assertIn("탐색용 연결", texts)
+        self.assertIn("다른 층의 같은 노드", texts)
+        for word in ("결과", "제외", "이동", "질문까지 거리"):
             self.assertNotIn(word, texts)
         texts = [el.text for el in ET.fromstring(figure.draw(spec, 5)).iter(SVG + "text")]
-        for word in ("Result", "Dropped", "Kept in the list", "Distance from the question"):
+        for word in ("결과", "제외", "목록에 남김", "질문까지 거리"):
             self.assertIn(word, texts)
 
 
@@ -273,6 +372,16 @@ class CommandTest(unittest.TestCase):
         result = run(self.base / "missing.json")
         self.assertEqual(result.returncode, 2)
 
+    def test_selector_exit_codes_preserve_the_series_command(self):
+        out = self.base / "hnsw.svg"
+        for selector in (("--frame", "0"), ("--frame", "7"), ("--sheet", "six")):
+            result = run(*selector, "-o", out, "--", EXAMPLE)
+            self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertEqual(list(self.base.iterdir()), [])
+        result = run("-o", out, "--", EXAMPLE)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(sorted(p.name for p in self.base.iterdir()), ["hnsw-{}.svg".format(n) for n in range(1, 7)])
+
     def test_korean_on_standard_output_without_a_console_encoding(self):
         data = copy.deepcopy(small(layer="L1", current="B"))
         data["lang"] = "ko"
@@ -283,25 +392,42 @@ class CommandTest(unittest.TestCase):
         self.assertIn("지금 보는 노드", svg)
         ET.fromstring(svg[svg.index("<svg"):])
 
+    def test_theme_font_and_overlong_text(self):
+        from test_diagram import diagram_check
+
+        font, out = self.base/"chosen.woff2", self.base/"figure.svg"
+        font.write_bytes(b"wOF2" + b"\0"*4 + (48).to_bytes(4, "big") + b"\0"*36)
+        result = run("--theme", "stage", "--font", font, "--sheet", "6,5", "-o", out, "--", EXAMPLE)
+        self.assertEqual(result.returncode, 0, result.stdout+result.stderr)
+        svg = read_text(out)
+        self.assertEqual(svg.count("data:font/woff2;base64,"), 1)
+        self.assertEqual(diagram_check.svg_check(svg)[0], [])
+        self.assertEqual(run("--font", self.base/"missing.woff2", "--check", EXAMPLE).returncode, 2)
+        data = small(layer="L0", current="C")
+        data["frames"][0]["title"] = "검색 결과 비교 " * 200
+        result = run("--check", "-", stdin=json.dumps(data).encode())
+        self.assertEqual(result.returncode, 1)
+        self.assertIn(b"available width", result.stdout)
+
 
 class SourceTest(unittest.TestCase):
     def test_standard_library_only_and_no_network(self):
-        tree = ast.parse(read_text(SCRIPT))
+        tree = ast.parse(read_text(SCRIPT), feature_version=(3, 8))
         imported = set()
         for node in ast.walk(tree):
             if isinstance(node, ast.Import):
                 imported |= {alias.name.split(".")[0] for alias in node.names}
             elif isinstance(node, ast.ImportFrom):
                 imported.add(node.module.split(".")[0])
-        self.assertLessEqual(imported, {"argparse", "json", "math", "os", "pathlib", "re", "stat", "sys", "tempfile", "xml"})
+        self.assertLessEqual(imported, {"argparse", "figurekit", "math", "re", "sys"})
 
     def test_the_guide_is_linked_and_names_every_check(self):
         guide = read_text(GUIDE)
         self.assertLess(len(guide.splitlines()), 500)
-        for code in ("F{}".format(n) for n in range(1, 13)):
+        for code in ("F{}".format(n) for n in range(1, 14)):
             self.assertIn("| {} |".format(code), guide)
         source = read_text(SCRIPT)
-        for code in ("F{}".format(n) for n in range(1, 13)):
+        for code in ("F{}".format(n) for n in range(1, 14)):
             self.assertIn('"{}"'.format(code), source)
         self.assertIn("references/concept.md", read_text(SKILL / "SKILL.md"))
         self.assertIn("concept.md", read_text(SKILL / "references" / "choose.md"))

@@ -1,0 +1,151 @@
+{
+  "form": "erd",
+  "lang": "ko",
+  "title": "NEXUS 댓글·그림 저장 구조",
+  "summary": "댓글 하나가 스레드, 그린 결과, 스냅숏을 거쳐 커밋까지 이어집니다",
+  "tag": "테이블 29개 중 8개",
+  "badge": "SQLite",
+  "icon": "db",
+  "caption": "댓글의 외래 키에서 댓글 스레드, 그린 결과, 스냅숏으로 이어지는 경로와 관련 테이블의 주요 열.",
+  "source": "corthex-nexus 80a5cdd · db/nexus.sql",
+  "tables": [
+    {
+      "id": "files",
+      "col": 0,
+      "row": 0,
+      "icon": "file",
+      "tone": "green",
+      "label": "스냅숏 파일",
+      "sub": "snapshot_files",
+      "columns": [
+        {"id": "snapshot_id", "keys": ["PK", "FK"], "type": "INTEGER"},
+        {"id": "path", "keys": ["PK"], "type": "TEXT"},
+        {"id": "stage", "type": "TEXT"},
+        {"id": "blob_sha256", "keys": ["FK"], "type": "TEXT"}
+      ]
+    },
+    {
+      "id": "snaps",
+      "col": 1,
+      "row": 0,
+      "icon": "layers",
+      "tone": "blue",
+      "label": "스냅숏",
+      "sub": "snapshots",
+      "columns": [
+        {"id": "id", "keys": ["PK"], "type": "INTEGER"},
+        {"id": "project_id", "keys": ["FK"], "type": "INTEGER"},
+        {"id": "revision", "type": "1부터"},
+        {"id": "commit_sha", "type": "TEXT", "key": true},
+        {"id": "received_at", "type": "TEXT"}
+      ]
+    },
+    {
+      "id": "draws",
+      "col": 2,
+      "row": 0,
+      "icon": "pen",
+      "tone": "violet",
+      "label": "그린 결과",
+      "sub": "drawings",
+      "columns": [
+        {"id": "id", "keys": ["PK"], "type": "INTEGER"},
+        {"id": "snapshot_id", "keys": ["FK"], "type": "INTEGER", "key": true},
+        {"id": "diagram_id", "keys": ["FK"], "type": "INTEGER"},
+        {"id": "status", "values": [{"tone": "ok", "label": "drawn"}, {"tone": "bad", "label": "failed"}]},
+        {"id": "drawn_at", "type": "TEXT"}
+      ]
+    },
+    {
+      "id": "threads",
+      "col": 3,
+      "row": 0,
+      "icon": "comment",
+      "tone": "orange",
+      "label": "댓글 스레드",
+      "sub": "comment_threads",
+      "columns": [
+        {"id": "id", "keys": ["PK"], "type": "INTEGER"},
+        {"id": "drawing_id", "keys": ["FK"], "type": "INTEGER", "key": true},
+        {"id": "diagram_id", "keys": ["FK"], "type": "INTEGER"},
+        {"id": "state", "values": [{"tone": "ok", "label": "open"}, {"tone": "off", "label": "closed"}]},
+        {"id": "waits_on", "values": [{"tone": "warn", "label": "owner"}, {"tone": "info", "label": "agent"}]}
+      ]
+    },
+    {
+      "id": "blobs",
+      "col": 0,
+      "row": 1,
+      "icon": "box",
+      "tone": "gray",
+      "label": "문서 본문",
+      "sub": "document_blobs",
+      "columns": [
+        {"id": "sha256", "keys": ["PK"], "type": "64자리"},
+        {"id": "body", "type": "TEXT"},
+        {"id": "bytes", "type": "INTEGER"}
+      ]
+    },
+    {
+      "id": "spaces",
+      "col": 1,
+      "row": 1,
+      "icon": "folder",
+      "tone": "gray",
+      "label": "프로젝트 공간",
+      "sub": "project_spaces",
+      "columns": [
+        {"id": "id", "keys": ["PK"], "type": "INTEGER"},
+        {"id": "name", "type": "64자까지"},
+        {"id": "repository", "type": "TEXT"},
+        {"id": "held_commit", "type": "TEXT"}
+      ]
+    },
+    {
+      "id": "diagrams",
+      "col": 2,
+      "row": 1,
+      "icon": "shapes",
+      "tone": "violet",
+      "label": "그림",
+      "sub": "diagrams",
+      "columns": [
+        {"id": "id", "keys": ["PK"], "type": "INTEGER"},
+        {"id": "project_id", "keys": ["FK"], "type": "INTEGER"},
+        {"id": "kind", "values": [{"tone": "info", "label": "erd"}, {"tone": "info", "label": "user_flow"}, {"tone": "off", "label": "외 7가지"}]},
+        {"id": "name", "type": "TEXT"}
+      ]
+    },
+    {
+      "id": "comments",
+      "col": 3,
+      "row": 1,
+      "icon": "comment",
+      "tone": "orange",
+      "label": "댓글",
+      "sub": "comments",
+      "columns": [
+        {"id": "id", "keys": ["PK"], "type": "INTEGER"},
+        {"id": "thread_id", "keys": ["FK"], "type": "INTEGER", "key": true},
+        {"id": "author", "values": [{"tone": "warn", "label": "owner"}, {"tone": "info", "label": "agent"}]},
+        {"id": "body", "type": "1자 이상"}
+      ]
+    }
+  ],
+  "links": [
+    {"id": "file-snapshot", "from": "files.snapshot_id", "to": "snaps.id", "kind": "pass"},
+    {"id": "file-blob", "from": "files.blob_sha256", "to": "blobs.sha256", "kind": "block"},
+    {"id": "snapshot-space", "from": "snaps.project_id", "to": "spaces.id", "kind": "pass"},
+    {"id": "drawing-snapshot", "from": "draws.snapshot_id", "to": "snaps.id", "kind": "pass", "path": "key"},
+    {"id": "drawing-diagram", "from": "draws.diagram_id", "to": "diagrams.id", "kind": "pass"},
+    {"id": "diagram-space", "from": "diagrams.project_id", "to": "spaces.id", "kind": "pass"},
+    {"id": "thread-drawing", "from": "threads.drawing_id", "to": "draws.id", "kind": "pass", "path": "key"},
+    {"id": "thread-diagram", "from": "threads.diagram_id", "to": "diagrams.id", "kind": "pass"},
+    {"id": "comment-thread", "from": "comments.thread_id", "to": "threads.id", "kind": "pass", "path": "key"}
+  ],
+  "legend": [
+    {"kind": "key", "label": "댓글에서 커밋까지"},
+    {"kind": "pass", "label": "함께 지워짐 (CASCADE)"},
+    {"kind": "block", "label": "쓰는 동안 못 지움 (RESTRICT)"}
+  ]
+}

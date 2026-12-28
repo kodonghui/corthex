@@ -1,0 +1,122 @@
+{
+  "form": "layers",
+  "title": "Search runtime",
+  "caption": "Invented example: the request crosses from the question handler into the search code and reads the stored indexes.",
+  "asof": "2026-12-06",
+  "layers": [
+    {
+      "id": "client",
+      "label": "Entry",
+      "sub": "request handler"
+    },
+    {
+      "id": "search",
+      "label": "Search",
+      "sub": "application runtime"
+    },
+    {
+      "id": "data",
+      "label": "Stored data",
+      "sub": "file system"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "question",
+      "label": "Question",
+      "sub": "query",
+      "kind": "term",
+      "layer": "client",
+      "role": "Accept request",
+      "actor_role": "system"
+    },
+    {
+      "id": "answer",
+      "label": "Answer",
+      "sub": "model output",
+      "kind": "term",
+      "layer": "client",
+      "role": "Return response",
+      "actor_role": "system"
+    },
+    {
+      "id": "similarity",
+      "label": "Cosine similarity",
+      "sub": "search()",
+      "kind": "proc",
+      "layer": "search",
+      "role": "Rank chunks",
+      "chips": [
+        "Vector",
+        "Chunks"
+      ],
+      "key": true,
+      "actor_role": "automatic"
+    },
+    {
+      "id": "expand",
+      "label": "Expand graph",
+      "sub": "expand()",
+      "kind": "proc",
+      "layer": "search",
+      "role": "Find pages",
+      "actor_role": "automatic"
+    },
+    {
+      "id": "merge",
+      "label": "Merge (assumed)",
+      "sub": "merge()",
+      "kind": "proc",
+      "verified": "assumed",
+      "layer": "search",
+      "role": "Join results",
+      "actor_role": "automatic"
+    },
+    {
+      "id": "vectors",
+      "label": "Vector index",
+      "sub": "vectors.idx",
+      "kind": "store",
+      "layer": "data",
+      "role": "Keep vectors"
+    },
+    {
+      "id": "graph",
+      "label": "Page graph",
+      "sub": "pages.idx",
+      "kind": "store",
+      "layer": "data",
+      "role": "Keep relations"
+    }
+  ],
+  "links": [
+    {
+      "from": "question",
+      "to": "similarity",
+      "kind": "main",
+      "n": 1,
+      "note": "Send the question to search."
+    },
+    {
+      "from": "vectors",
+      "to": "similarity",
+      "kind": "read",
+      "n": 2,
+      "note": "Read vector candidates."
+    },
+    {
+      "from": "graph",
+      "to": "expand",
+      "kind": "read",
+      "n": 3,
+      "note": "Read related pages."
+    },
+    {
+      "from": "merge",
+      "to": "answer",
+      "kind": "main",
+      "n": 4,
+      "note": "Return the result."
+    }
+  ]
+}

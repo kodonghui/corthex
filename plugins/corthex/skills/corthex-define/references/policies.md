@@ -42,9 +42,9 @@ Approval and effective date are different facts. For teams using four statuses, 
 
 ## Optional policy flow at a glance
 
-When three or more policies chain across a life cycle, state change or time period, draw a few business-level Mermaid figures: the main life-cycle flow, the main entity's state diagram or a deadline/period line, as applicable. Skip the figures for a handful of independent rules. Name the governing POL IDs on each step or transition. No screens, buttons or API calls; those belong to user flows and functional specs.
+When three or more policies chain across a life cycle, state change or time period, generate a few business-level figures with `corthex-diagram`. Choose a life-cycle flow, a state diagram or a timeline according to what the policies govern. Skip the figures for a handful of independent rules. Name the governing POL IDs on each step or transition. No screens, buttons or API calls; those belong to user flows and functional specs.
 
-Use the corthex-diagram skill's grammar, legend and checks. The rows are the source of truth; the figures show only order. Update the figures in the same change as their rows. A state diagram may replace or accompany a state-transition table; check 7 applies to it. A figure cannot define a rule or establish Used by coverage.
+Generate the document image from JSON and check its legend and SVG. Keep a fenced Mermaid figure where the hub reads POL IDs from its source. The rows are the source of truth; the figures show only order. Update the figures in the same change as their rows. A state diagram may replace or accompany a state-transition table; check 7 applies to it. A figure cannot define a rule or establish Used by coverage.
 
 ## Open questions (optional)
 

@@ -4,7 +4,7 @@
 
 CORTHEX가 어떻게 짜여 있고 왜 그렇게 했는지 설명합니다. 파일 형식은 진입점 스킬의 참고 문서에 한 번만 정의되어 있고, 이 문서는 그 내용을 되풀이하지 않고 링크합니다.
 
-상태: 핵심 `corthex`는 0.45.0, MEMORY 0.2.6은 프로젝트별 확인 목록을 반영하며 출시 결정과 알려진 한계는 MEMORY 작업·시험 계획에서 추적하고 NEXUS는 0.12.1입니다. 기억에는 세션 문맥·로컬 기록·관리 명령이 있으며 모델 정리·회상은 C2 작업입니다. NEXUS에는 로컬 프로젝트 허브와 직접 배포하는 서버가 있습니다. 남은 작업은 [앞으로](#앞으로)에 있습니다.
+상태: 핵심 `corthex`는 0.46.0, MEMORY 0.2.6은 프로젝트별 확인 목록을 반영하며 출시 결정과 알려진 한계는 MEMORY 작업·시험 계획에서 추적하고 NEXUS는 0.12.1입니다. 기억에는 세션 문맥·로컬 기록·관리 명령이 있으며 모델 정리·회상은 C2 작업입니다. NEXUS에는 로컬 프로젝트 허브와 직접 배포하는 서버가 있습니다. 남은 작업은 [앞으로](#앞으로)에 있습니다.
 
 리빌드 v2의 게시 미리 보기는 커밋한 원본 인덱스와 정확한 Git blob을 사용합니다. 게시 명령은 프로젝트 범위의 자격 증명을 사용하며 첫 게시에는 소유자가 기록한 다이제스트가 필요합니다. 기존 hub push와 Actions 자동 전송은 Access 기반 계약을 유지합니다.
 
@@ -35,7 +35,7 @@ CORTHEX가 어떻게 짜여 있고 왜 그렇게 했는지 설명합니다. 파�
 │   │       │   └── scripts/             term-check.py: 한국어 순화어 검사; style-check.py: 한국어 쓰기 경고 검사
 │   │       ├── corthex-diagram/         다이어그램을 시각 문법 하나로 그리고 내보내기 전에 점검
 │   │       │   ├── references/          문법, 그림 고르기, 대상별 Mermaid 버전, 개념·형식·단계별 그림
-│   │       │   ├── assets/              hnsw-search.json, 형식 그림 명세 예시 세 개, request-path.json
+│   │       │   ├── assets/              양식별 JSON 예시 24개
 │   │       │   └── scripts/             diagram-check.py: Mermaid 순서도를 읽기만 하는 린트, concept-figure.py, form-figure.py, stepped-figure.py: SVG 그림을 그리고 점검
 │   │       ├── corthex-screen/          와이어프레임·목업
 │   │       │   ├── assets/              IBM Carbon의 디자인 토큰 원본 사본과 그 라이선스·source.json, 그 위의 CORTHEX 층
@@ -118,7 +118,7 @@ Claude Code는 플러그인 매니페스트를 `.claude-plugin/plugin.json`에�
 | `corthex-uxui` | 웹·앱 화면과 UI 모션, 승인된 덱 화면의 구현과 검사. 와이어프레임·목업·발표 단계에서, 또는 단독으로 |
 | `corthex-video` | 영상 제작·편집·합성·재생 검사. 어느 단계에서나 영상이 필요할 때, 또는 단독으로 |
 | `corthex-study` | 학습 질문 하나를 깊이 가르치는 스터디 문서. 어느 단계에서나, 또는 단독으로 |
-| `corthex-diagram` | 흐름·구조·비교·변화를 설명하는 다이어그램. 어느 단계에서나, 또는 단독으로 |
+| `corthex-diagram` | JSON에서 SVG 그림 24종을 생성하고 검사. 문서는 밝은 작업판, 발표는 남색 무대. 저장소 원본과 다른 도구 입력에는 Mermaid 사용 |
 
 `corthex-nexus`는 스킬 `corthex-hub` 하나를 더합니다([프로젝트 허브](#프로젝트-허브) 참고).
 

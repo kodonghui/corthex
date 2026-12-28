@@ -23,7 +23,7 @@ import re
 import sys
 import xml.etree.ElementTree as ET
 
-GRAMMAR_VERSION = "5"
+GRAMMAR_VERSION = "6"
 ORTHOGONAL_CURVES = {"linear", "step", "stepBefore", "stepAfter"}
 
 KINDS = {  # box kind -> Mermaid shapes that draw it
@@ -593,18 +593,14 @@ def point(p, tr):
     return (p[0]*tr[0]+tr[2], p[1]*tr[1]+tr[3])
 
 
-def path_segments(value):
-    """SVG path commands M/L/H/V/Z, absolute or relative, including repeats.
-
-    Curves, arcs and unsupported syntax are separate findings; never flatten
-    a curve into sample points and mistakenly call it a straight edge.
-    """
+def path_geometry(value, tr):
+    """Return the square routing spine and the actual straight portions."""
     tokens = re.findall(NUM + r"|[A-Za-z]", value)
     if re.sub(NUM + r"|[A-Za-z\s,]", "", value):
         raise ValueError
-    if any(len(t) == 1 and t in "CcSsQqTtAa" for t in tokens):
+    if any(len(t) == 1 and t in "CcSsTt" for t in tokens):
         raise CurvedPath
-    i, command, here, start, result = 0, "", (0., 0.), None, []
+    i, command, here, start, parts = 0, "", (0., 0.), None, []
     while i < len(tokens):
         if tokens[i].isalpha():
             command = tokens[i]
@@ -613,26 +609,75 @@ def path_segments(value):
         if op == "Z":
             if start is None:
                 raise ValueError
-            result.append((here, start))
+            parts.append((here, start, "L", ()))
             here, command = start, ""
             continue
-        n = {"M": 2, "L": 2, "H": 1, "V": 1}.get(op)
+        n = {"M": 2, "L": 2, "H": 1, "V": 1, "Q": 4, "A": 7}.get(op)
         if not n or i+n > len(tokens) or (start is None and op != "M"):
             raise ValueError
         v = [float(t) for t in tokens[i:i+n]]
         if not all(math.isfinite(x) for x in v):
             raise ValueError
+        if op == "A" and any(flag not in ("0", "1") for flag in tokens[i+3:i+5]):
+            raise CurvedPath
         i += n
         rel = command.islower()
         x, y = here
-        target = ((v[0]+(x if rel else 0), v[1]+(y if rel else 0)) if op in ("M", "L")
-                  else (v[0]+(x if rel else 0), y) if op == "H" else (x, v[0]+(y if rel else 0)))
+        if op in ("M", "L", "Q", "A"):
+            target = (v[-2]+(x if rel else 0), v[-1]+(y if rel else 0))
+        elif op == "H":
+            target = (v[0]+(x if rel else 0), y)
+        else:
+            target = (x, v[0]+(y if rel else 0))
+        if not all(math.isfinite(q) for q in target):
+            raise ValueError
         if op == "M":
             start, command = target, "l" if rel else "L"
-        else:
-            result.append((here, target))
+        elif op in ("Q", "A") or here != target:
+            if op == "Q":
+                v = (v[0]+(x if rel else 0), v[1]+(y if rel else 0))
+            parts.append((here, target, op, v))
         here = target
-    return result
+
+    visible = [(point(a,tr), point(b,tr)) for a,b,op,_ in parts if op not in ("A", "Q")]
+    spine = [(a,b) for a,b,_,_ in parts]
+    for i, (a,b,op,v) in enumerate(parts):
+        if op not in ("A", "Q"):
+            continue
+        if i == 0 or i+1 == len(parts):
+            raise CurvedPath
+        before, after = parts[i-1], parts[i+1]
+        corner = round_corner(a, b, op, v, before, after, tr)
+        spine[i-1] = (spine[i-1][0], corner)
+        spine[i], spine[i+1] = (corner, corner), (corner, spine[i+1][1])
+    return [(point(a,tr), point(b,tr)) for a,b in spine], visible
+
+
+def round_corner(a, b, op, values, before, after, tr):
+    """Prove a Q or A is a single small tangent fillet of a right angle."""
+    p, end, prev, _ = before
+    start, q, following, _ = after
+    if end != a or start != b or prev in ("A", "Q") or following in ("A", "Q"):
+        raise CurvedPath
+    i, j = axis(point(p,tr), point(a,tr)), axis(point(b,tr), point(q,tr))
+    if i is None or j is None or i == j:
+        raise CurvedPath
+    corner = (b[0], a[1]) if i == 0 else (a[0], b[1])
+    di, dj = corner[i]-a[i], b[j]-corner[j]
+    radius_i, radius_j = abs(di*tr[i]), abs(dj*tr[j])
+    if (max(radius_i,radius_j) > 14+.0001 or abs(radius_i-radius_j) > .0002 or
+            min(radius_i,radius_j) <= EPS or (a[i]-p[i])*di <= 0 or (q[j]-b[j])*dj <= 0 or
+            abs((a[j]-p[j])*tr[j]) > 1e-5 or abs((q[i]-b[i])*tr[i]) > 1e-5):
+        raise CurvedPath
+    if op == "Q":
+        if any(abs((values[k]-corner[k])*tr[k]) > 1e-5 for k in (0,1)):
+            raise CurvedPath
+    else:
+        rx, ry, _, large, sweep = values[:5]
+        if (large or sweep != ((di*dj > 0) == (i == 0)) or rx <= 0 or ry <= 0 or
+                abs(rx-abs(b[0]-a[0])) > 1e-5 or abs(ry-abs(b[1]-a[1])) > 1e-5 or abs(rx-ry) > 1e-5):
+            raise CurvedPath
+    return corner
 
 
 class CurvedPath(ValueError):
@@ -677,15 +722,208 @@ def through(a, b, rect, pad=0):
             and min(hi, rect[i+2]+pad)-max(lo, rect[i]-pad) > EPS)
 
 
+def contains_rect(outer, inner):
+    return all(outer[i]-EPS <= inner[i] and inner[i+2] <= outer[i+2]+EPS for i in (0,1))
+
+
+def touches_rect(a, b, padding=0):
+    return all(max(a[i],b[i]) <= min(a[i+2],b[i+2])+padding+EPS for i in (0,1))
+
+
+def line_touches(a, b, rect, padding=0):
+    line = (min(a[0],b[0]), min(a[1],b[1]), max(a[0],b[0]), max(a[1],b[1]))
+    return axis(a, b) is not None and touches_rect(line, rect, padding)
+
+
+def opaque_color(value):
+    value = value.strip().lower()
+    if value in NAMED_COLOURS or re.fullmatch(r"#(?:[0-9a-f]{3}|[0-9a-f]{6})", value):
+        return True
+    if re.fullmatch(r"#(?:[0-9a-f]{3}f|[0-9a-f]{6}ff)", value):
+        return True
+    return re.fullmatch(r"rgb\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}\s*\)", value) is not None
+
+
+def full_opacity(value):
+    try:
+        return float(value.rstrip("%")) >= (100 if value.endswith("%") else 1)
+    except ValueError:
+        return False
+
+
+EMBEDDED_FONT = re.compile(
+    r'@font-face\{font-family:Pretendard;src:url\(data:font/woff2;base64,[A-Za-z0-9+/]+={0,2}'
+    r'\) format\("woff2"\);font-weight:100 900\}'
+)
+
+
+def isolated_font_styles(root):
+    """Allow the generator's inert local font rule, with no CSS selectors or external URLs."""
+    return {el for defs in root if defs.tag.split("}")[-1] == "defs"
+            for el in defs if el.tag.split("}")[-1] == "style" and not list(el)
+            and el.attrib == {"type": "text/css"} and EMBEDDED_FONT.fullmatch(el.text or "")}
+
+
+def straight_runs(segments):
+    """Join adjacent collinear segments, keeping curves and reversals as boundaries."""
+    runs = []
+    for a, b in segments:
+        i = axis(a,b)
+        if runs and i is not None:
+            start, end = runs[-1]
+            if end == a and axis(start,end) == i and (end[i]-start[i])*(b[i]-a[i]) > 0:
+                runs[-1] = start,b
+                continue
+        runs.append((a,b))
+    return runs
+
+
+def label_span(rect, visible, spine, protected, pad):
+    """The backing must cover one straight run with 10 px clear on each end."""
+    for a,b in straight_runs(visible):
+        i = axis(a,b)
+        if i is None:
+            continue
+        k = 1-i
+        if abs(a[k]-(rect[k]+rect[k+2])/2) > EPS:
+            continue
+        low, high = interval(a,b,i)
+        for box, endpoint_pad in protected:
+            if box[k]-endpoint_pad-EPS <= a[k] <= box[k+2]+endpoint_pad+EPS:
+                if box[i]-endpoint_pad-EPS <= low <= box[i+2]+endpoint_pad+EPS:
+                    low = max(low, box[i+2]+endpoint_pad)
+                if box[i]-endpoint_pad-EPS <= high <= box[i+2]+endpoint_pad+EPS:
+                    high = min(high, box[i]-endpoint_pad)
+        if (rect[i]-low >= 10+pad-EPS and high-rect[i+2] >= 10+pad-EPS and
+                all((axis(p,q) == i and abs(p[k]-a[k]) <= EPS) or
+                    not line_touches(p,q,rect,pad) for p,q in spine)):
+            return True
+    return False
+
+
+def static_viewport(root):
+    """Return the viewport in the same coordinates as the measured bounds."""
+    if root.get("viewBox") is not None:
+        parts = numbers(root.get("viewBox"))
+    else:
+        # Fixed SVG may use pixel lengths without an explicit viewBox.
+        parts = [0, 0]
+        for key in ("width", "height"):
+            value = root.get(key, "").strip()
+            parsed = numbers(value[:-2] if value.endswith("px") else value)
+            if len(parsed) != 1:
+                raise ValueError
+            parts.append(parsed[0])
+    if len(parts) != 4 or min(parts[2:]) <= 0:
+        raise ValueError
+    x, y, width, height = parts
+    return x, y, x+width, y+height
+
+
+def static_connector_tag(el):
+    """Explicit connector markup contradicts a static declaration."""
+    return (el.get("data-diagram-edge") == "true" or el.get("data-edge") == "true" or
+            "flowchart-link" in el.get("class", "").split() or
+            "data-diagram-arrow-for" in el.attrib or "data-diagram-port-for" in el.attrib or
+            any(el.get(key, "").strip() not in ("", "none")
+                for key in ("marker", "marker-start", "marker-mid", "marker-end")))
+
+
+def layout_overlaps(bounds, viewport, finding, *, check_boxes):
+    """Check clipping and text overlap. Static figures also check box nesting."""
+    active = []
+    for rect, kind, no, _, _ in sorted(bounds, key=lambda item: item[0][1]):
+        if viewport is not None and not contains_rect(viewport, rect):
+            finding("R3", "error", "{} {} extends outside the canvas".format(kind, no))
+        if kind == "box" and not check_boxes:
+            continue
+        active = [(b, k, n) for b, k, n in active if b[3] - rect[1] > EPS]
+        for other, other_kind, other_no in active:
+            if min(rect[2], other[2]) - max(rect[0], other[0]) <= EPS:
+                continue
+            if kind == other_kind:
+                if kind == "text" or not (contains_rect(rect, other) or contains_rect(other, rect)):
+                    finding("R4", "error", "{} {} overlaps {} {}".format(kind, no, other_kind, other_no))
+            else:
+                text, text_no, box, box_no = (rect, no, other, other_no) if kind == "text" else (other, other_no, rect, no)
+                if not contains_rect(box, text):
+                    finding("R3", "error", "text {} extends outside box {}".format(text_no, box_no))
+        active.append((rect, kind, no))
+
+
+def arrow_attached(vertices, spine):
+    if not spine:
+        return False
+    for nearby, terminal in ((spine[0][1], spine[0][0]), spine[-1]):
+        direction = axis(nearby, terminal)
+        if direction is None:
+            continue
+        sign = 1 if terminal[direction] > nearby[direction] else -1
+        extension = max(sign*p[direction] for p in vertices)
+        if (abs(sign*terminal[direction]-extension) <= EPS
+                and any(math.dist(p, terminal) <= EPS for p in vertices)):
+            return True
+    return False
+
+
+def arrow_shape(tag, el, tr):
+    """Recognize small, axis-aligned tips that a hand-drawn SVG may leave unmarked."""
+    if tag == "path":
+        d = el.get("d", "")
+        if not re.fullmatch(r"[MmLlHhVvZz0-9eE+.,\s-]+", d):
+            return False
+        legs, _ = path_geometry(d, tr)
+        if not legs or any(b != c for (_, b), (c, _) in zip(legs, legs[1:])):
+            return False
+        vertices = set(p for segment in legs for p in segment)
+    else:
+        coords = numbers(el.get("points", ""))
+        vertices = {point(pair, tr) for pair in zip(coords[::2], coords[1::2])}
+    if len(vertices) != 3:
+        return False
+    for tip in vertices:
+        a, b = vertices - {tip}
+        for direction in (0, 1):
+            other = 1-direction
+            base = abs(a[other]-b[other])
+            length = abs(tip[direction]-a[direction])
+            if (3 <= base <= 28 and 3 <= length <= 28 and
+                    abs(a[direction]-b[direction]) <= EPS and
+                    abs(tip[other]-(a[other]+b[other])/2) <= max(.5, base*.1)):
+                return True
+    return False
+
+
+def segment_enters_box(a, b, box, inset):
+    """Clip a segment against the interior left after the allowed intrusion."""
+    first, last = 0.0, 1.0
+    for i in (0, 1):
+        low, high = box[i]+inset, box[i+2]-inset
+        if low >= high:
+            return False
+        delta = b[i]-a[i]
+        if abs(delta) <= EPS:
+            if not low < a[i] < high:
+                return False
+            continue
+        entry, exit = sorted(((low-a[i])/delta, (high-a[i])/delta))
+        first, last = max(first, entry), min(last, exit)
+        if last <= first:
+            return False
+    return True
+
+
 def svg_check(source):
     """Return findings, obstacle count, connector count, fully checked.
 
-    For custom SVG use data-diagram-edge on connectors, data-diagram-box
-    (x1 y1 x2 y2) on nonrectangular node shapes, and
-    data-diagram-decoration on backgrounds, boundaries and legend samples.
-    Plain line/polyline, open stroked paths, rects and text also work.
+    Check the rendered routing spine and estimated or supplied text bounds.
+    A label group and any explicit endpoint decorations name their own edge
+    by its SVG id. The exemption applies only to a verified opaque label.
     """
     out, edges, bounds = [], [], []
+    plotted = 0
+    labels, endpoints, arrows, used_markers = {}, [], [], set()
+    unmarked_arrows = []
     try:
         root = ET.fromstring(source)
     except (ET.ParseError, ValueError):
@@ -698,55 +936,82 @@ def svg_check(source):
     def finding(code, level, msg):
         out.append((1, code, level, msg))
 
-    # The browser cascade can change paths, coordinates, transforms and text
-    # metrics without changing their XML attributes. A stylesheet anywhere
-    # in this SVG (including defs) may apply to the connectors or obstacles.
-    # Do not try to distinguish harmless paint from geometry using regexes
-    # over CSS: require a browser-measured, stylesheet-free geometry snapshot.
+    # Geometry-dependent CSS needs a measured snapshot. The one offline
+    # @font-face rule above can only supply glyphs to an explicit font family.
+    font_styles = isolated_font_styles(root)
     if (re.search(r"<\?xml-stylesheet\b", source, re.I) or
-            any(el.tag.split("}")[-1] == "style" or
-                (el.tag.split("}")[-1] == "link" and
-                 "stylesheet" in el.get("rel", "").lower().split())
+            any((el.tag.split("}")[-1] == "style" and el not in font_styles) or
+                (el.tag.split("}")[-1] == "link" and "stylesheet" in el.get("rel", "").lower().split())
                 for el in root.iter())):
         complete = False
         finding("R1", "warn", "stylesheet-dependent geometry not checked; use a browser-measured "
                 "geometry snapshot without stylesheets or a fixed SVG")
 
-    def add_box(rect, tr, tag, element_no, is_text=False):
+    def box_bounds(rect, tr):
         a, b = point(rect[:2], tr), point(rect[2:], tr)
         x, r = sorted((a[0], b[0]))
         y, bottom = sorted((a[1], b[1]))
         if r-x > EPS and bottom-y > EPS:
-            bounds.append(((x,y,r,bottom), "{} {}".format(tag, element_no), is_text))
+            return (x,y,r,bottom)
+        return None
 
-    used_markers = set()
+    def add_box(rect, tr, tag, no, label, stroke=0):
+        box = box_bounds(rect, tr)
+        if box is not None:
+            bounds.append((box, tag, no, label, stroke))
+        return box
 
-    def walk(el, tr, font, anchor, in_node=False, top=False):
-        nonlocal complete, count
+    def walk(el, tr, font, anchor, in_node=False, top=False, label=None, paint=("black", "1", True)):
+        nonlocal complete, count, plotted
         tag = el.tag.split("}")[-1]
+        decorated = el.get("data-diagram-decoration") == "true"
+        head_shape = tag in ("path", "polygon", "polyline")
         if (tag in ("defs", "marker", "clipPath", "mask", "symbol", "title", "desc", "style",
                     "metadata", "linearGradient", "radialGradient", "pattern", "filter")
-                or el.get("data-diagram-decoration") == "true"
-                or el.get("data-legend") or el.get("data-step-column") or el.get("data-zone-index") is not None):
+                or (decorated and not head_shape)
+                or el.get("data-zone-index") is not None):
             return
         count += 1
         no = count
         css = dict((k.strip(), v.strip()) for k, v in
                    (s.split(":", 1) for s in el.get("style", "").split(";") if ":" in s))
-        if css.get("display", el.get("display")) == "none" or css.get("visibility", el.get("visibility")) == "hidden":
+
+        def prop(name, default=None):
+            return css.get(name, el.get(name, default))
+
+        if prop("display") == "none" or prop("visibility") == "hidden":
             return
+        fill, fill_opacity, opaque = paint
+        fill, fill_opacity = prop("fill", fill), prop("fill-opacity", fill_opacity)
+        opaque = (opaque and full_opacity(prop("opacity", "1")) and
+                  all(prop(key, "none") == "none" for key in ("mask", "clip-path", "filter")))
+        owner = el.get("data-diagram-label-for")
+        parent_label = label
+        if owner is not None:
+            labels[no] = {"owner": owner, "invalid": tag not in ("g", "rect") or label is not None,
+                          "back": None}
+            label = no
+        if label is not None:
+            if tag not in ("g", "rect", "text") or (parent_label is not None and tag == "g"):
+                labels[label]["invalid"] = True
+            if parent_label is not None and owner is not None:
+                labels[parent_label]["invalid"] = True
+        marked_endpoint = [el.get(key) for key in ("data-diagram-port-for", "data-diagram-arrow-for")]
+        marker_attrs = []
         for attr in ("marker", "marker-start", "marker-mid", "marker-end"):
-            value = css.get(attr, el.get(attr, ""))
-            match = re.fullmatch(r"""url\(\s*(['"]?)#([^'")\s]+)\1\s*\)""", value.strip())
+            value = prop(attr, "").strip()
+            match = re.fullmatch(r"""url\(\s*(['"]?)#([^'")\s]+)\1\s*\)""", value)
             if match:
                 used_markers.add(match.group(2))
+            if value and value != "none":
+                marker_attrs.append(value)
         try:
             if "transform" in css:
                 raise ValueError
             tr = compose(tr, transform(el.get("transform", "")))
 
             def n(key, default="0"):
-                value = css.get(key, el.get(key, default))
+                value = prop(key, default)
                 parsed = numbers(value[:-2] if value.endswith("px") else value)
                 if len(parsed) != 1:
                     raise ValueError
@@ -768,29 +1033,88 @@ def svg_check(source):
             in_node = in_node or "node" in classes
             if "font-size" in css or el.get("font-size"):
                 font = n("font-size")
-            anchor = css.get("text-anchor", el.get("text-anchor", anchor))
+            anchor = prop("text-anchor", anchor)
             marked = el.get("data-diagram-box")
+            if any(v is not None for v in marked_endpoint):
+                head = None
+                if marked_endpoint[0] is not None and tag == "circle" and marked_endpoint[1] is None:
+                    x,y,r = n("cx"),n("cy"),n("r")
+                    endpoint_box = box_bounds((x-r,y-r,x+r,y+r), tr)
+                    endpoint_owner = marked_endpoint[0]
+                elif marked_endpoint[0] is None and marked_endpoint[1] is not None and head_shape:
+                    endpoint_owner = marked_endpoint[1]
+                    if tag == "path":
+                        head, visible = path_geometry(el.get("d", ""), tr)
+                        if not head or head != visible or any(b != c for (_, b), (c, _) in zip(head, head[1:])):
+                            raise ValueError
+                    else:
+                        coords = numbers(el.get("points", ""))
+                        if len(coords) < 6 or len(coords)%2:
+                            raise ValueError
+                        vertices = [point(p, tr) for p in zip(coords[::2], coords[1::2])]
+                        head = list(zip(vertices, vertices[1:]+(vertices[:1] if tag == "polygon" else [])))
+                    vertices = [p for pair in head for p in pair]
+                    xs, ys = zip(*vertices)
+                    endpoint_box = (min(xs), min(ys), max(xs), max(ys))
+                else:
+                    raise ValueError
+                if endpoint_box is None or not endpoint_owner:
+                    raise ValueError
+                pad = n("stroke-width", "1") * max(abs(tr[0]),abs(tr[1]))/2 if prop("stroke","none") != "none" else 0
+                endpoints.append((endpoint_box, no, endpoint_owner, pad))
+                if head:
+                    arrows.append((head, vertices, no, endpoint_owner, pad))
+                return
+            if head_shape and not in_node and not static_connector_tag(el):
+                if arrow_shape(tag, el, tr):
+                    unmarked_arrows.append(no)
+            if decorated:
+                return
+            if tag == "rect" and label is not None:
+                x,y,w,h = n("x"),n("y"),n("width"),n("height")
+                pad = n("stroke-width", "1") * max(abs(tr[0]),abs(tr[1]))/2 if prop("stroke","none") != "none" else 0
+                box = add_box((x,y,x+w,y+h), tr, "box", no, label, pad)
+                valid = (box is not None and w > 0 and h > 0 and opaque and
+                         full_opacity(fill_opacity) and opaque_color(fill) and
+                         labels[label]["back"] is None and not marked)
+                labels[label]["invalid"] |= not valid
+                labels[label]["back"] = (box, no, pad)
+                return
             if marked:
                 box = numbers(marked)
                 if len(box) != 4:
                     raise ValueError
-                add_box(box, tr, "text" if tag == "text" else "box", no, tag == "text")
+                add_box(box, tr, "text" if tag == "text" else "box", no, label)
             explicit_edge = (el.get("data-diagram-edge") == "true" or el.get("data-edge") == "true" or
                              "flowchart-link" in classes or bool(el.get("marker-end")))
+            if el.get("data-diagram-geometry") == "true" and not explicit_edge:
+                # A plotted segment preserves the coordinates of its points.
+                # Its projection and intersections carry data, not routing.
+                if tag != "line" or marker_attrs or not all(prop(k) is not None for k in ("x1", "y1", "x2", "y2")):
+                    raise ValueError
+                a = point((n("x1"), n("y1")), tr)
+                b = point((n("x2"), n("y2")), tr)
+                if not all(math.isfinite(v) for v in (*a, *b)):
+                    raise ValueError
+                if a != b:
+                    plotted += 1
+                return
             open_path = (tag == "path" and not in_node and not marked and
                          not re.search(r"[Zz]", el.get("d", "")))
             connector = explicit_edge or (not in_node and not marked and (tag in ("line", "polyline") or open_path))
             if connector:
                 if tag == "line":
-                    segments = [((n("x1"),n("y1")), (n("x2"),n("y2")))]
+                    segments = [(point((n("x1"),n("y1")),tr), point((n("x2"),n("y2")),tr))]
+                    visible = segments
                 elif tag == "polyline":
                     v = numbers(el.get("points",""))
                     if len(v) < 4 or len(v)%2:
                         raise ValueError
-                    pts = list(zip(v[::2], v[1::2]))
+                    pts = [point(p,tr) for p in zip(v[::2], v[1::2])]
                     segments = list(zip(pts, pts[1:]))
+                    visible = segments
                 elif tag == "path":
-                    segments = path_segments(el.get("d", ""))
+                    segments, visible = path_geometry(el.get("d", ""), tr)
                 else:
                     raise ValueError
                 if not segments:
@@ -798,7 +1122,8 @@ def svg_check(source):
                 if any(b != c for (_,b),(c,_) in zip(segments,segments[1:])):
                     finding("R2","error","connector {} has disconnected subpaths; do not hide crossings with gaps".format(no))
                 sw = n("stroke-width", "1") * max(abs(tr[0]),abs(tr[1]))
-                edges.append((no, [(point(a,tr), point(b,tr)) for a,b in segments if a != b], sw))
+                edges.append((no, el.get("id"), [(a,b) for a,b in segments if a != b],
+                              [(a,b) for a,b in visible if a != b], sw, bool(marker_attrs)))
             elif not marked and tag in ("rect", "foreignObject"):
                 x,y,w,h = n("x"),n("y"),n("width"),n("height")
                 # Ignore an unmarked rectangle covering the entire drawing,
@@ -806,19 +1131,18 @@ def svg_check(source):
                 canvas = numbers(root.get("viewBox",""))
                 if not (tag == "rect" and len(canvas) == 4 and
                         (x,y,w,h) == tuple(canvas) and tr == (1,1,0,0)):
-                    add_box((x,y,x+w,y+h),tr, "text" if tag == "foreignObject" else "box",no,tag == "foreignObject")
+                    add_box((x,y,x+w,y+h),tr, "text" if tag == "foreignObject" else "box",no,label)
                 if tag == "foreignObject":
                     return  # the label rectangle is the rendered HTML extent
             elif not marked and tag in ("circle", "ellipse"):
                 x,y = n("cx"),n("cy")
                 rx,ry = (n("r"),n("r")) if tag == "circle" else (n("rx"),n("ry"))
-                add_box((x-rx,y-ry,x+rx,y+ry),tr,"box",no)
+                add_box((x-rx,y-ry,x+rx,y+ry),tr,"box",no,label)
             elif not marked and tag == "polygon":
                 v = numbers(el.get("points",""))
                 if len(v)<6 or len(v)%2:
                     raise ValueError
-                if not explicit_edge:
-                    add_box((min(v[::2]),min(v[1::2]),max(v[::2]),max(v[1::2])),tr,"box",no)
+                add_box((min(v[::2]),min(v[1::2]),max(v[::2]),max(v[1::2])),tr,"box",no,label)
             elif tag == "text":
                 if list(el):  # multi-span layout needs a renderer's text bounds
                     if not marked:
@@ -830,7 +1154,7 @@ def svg_check(source):
                 if anchor in ("middle","end"):
                     x -= width*(.5 if anchor == "middle" else 1)
                 if not marked:
-                    add_box((x,y-font,x+width,y+font*.22),tr,"text",no,True)
+                    add_box((x,y-font,x+width,y+font*.22),tr,"text",no,label)
             elif not marked and tag in ("path", "use", "image"):
                 # A solid SVG path could be a node outline; do not claim its
                 # bounds were checked without known geometry.
@@ -838,24 +1162,78 @@ def svg_check(source):
             elif tag not in ("svg", "g", "a", "rect", "text", "path", "polygon", "circle", "ellipse"):
                 raise ValueError
             for child in el:
-                walk(child,tr,font,anchor,in_node)
+                walk(child,tr,font,anchor,in_node,label=label,paint=(fill,fill_opacity,opaque))
         except CurvedPath:
-            finding("R2","error","connector {} uses a curve or arc".format(no))
+            finding("R2","error","connector {} uses a curve or arc other than a tangent right-angle turn up to 14 px".format(no))
         except (ValueError, OverflowError):
-            complete = False
-            finding("R1","warn","geometry of {} {} not checked; use supported fixed SVG or measure the rendered bounds".format(tag,no))
+            if not decorated or any(v is not None for v in marked_endpoint):
+                complete = False
+                finding("R1","warn","geometry of {} {} not checked; use supported fixed SVG or measure the rendered bounds".format(tag,no))
 
     walk(root,(1,1,0,0),16,"start",top=True)
+    edge_ids = {}
+    svg_ids = {}
+    for el in root.iter():
+        id = el.get("id")
+        if id:
+            svg_ids[id] = svg_ids.get(id, 0)+1
+    for edge in edges:
+        edge_ids[edge[1]] = edge
+    if edges:
+        for no in unmarked_arrows:
+            finding("R7", "warn", 'shape {} looks like an arrowhead; add data-diagram-arrow-for with its connector id'
+                    .format(no))
+    for _, no, owner, _ in endpoints:
+        if owner not in edge_ids or svg_ids.get(owner) != 1:
+            finding("R6", "error", "endpoint {} must reference one connector id".format(no))
+    for segments, vertices, no, owner, pad in arrows:
+        if owner in edge_ids and not arrow_attached(vertices, edge_ids[owner][2]):
+            finding("R7", "error", "arrowhead {} must put its tip on a connector terminal".format(no))
+        if any(segment_enters_box(a, b, rect, 1+EPS-pad)
+               for rect, kind, _, group, _ in bounds if kind == "box" and group is None
+               for a, b in segments):
+            finding("R7", "error", "arrowhead {} enters a box by more than 1 px".format(no))
+    exemptions = {}
+    for no, entry in labels.items():
+        owner = entry["owner"]
+        edge = edge_ids.get(owner)
+        back = entry["back"]
+        if (entry["invalid"] or not back or back[0] is None or edge is None or svg_ids.get(owner) != 1):
+            finding("R6", "error", "label {} needs an opaque rectangle and one connector id".format(no))
+            continue
+        rect, back_no, pad = back
+        edge_no, _, spine, visible, _, has_marker = edge
+        if back_no <= edge_no or has_marker:
+            finding("R6", "error", "label {} needs its connector below it and explicit geometry for any port or arrowhead".format(no))
+            continue
+        protected = [(box, sw) for box, _, id, sw in endpoints if id == owner]
+        if (not label_span(rect, visible, spine, protected, pad) or
+                any(touches_rect(rect, box, sw+pad) for box, sw in protected)):
+            finding("R6", "error", "label {} must leave 10 px of straight connector visible on each side and clear its endpoints".format(no))
+            continue
+        if any((group == no and not contains_rect(rect, box)) or
+               (group != no and touches_rect(rect, box, sw+pad))
+               for box, _, _, group, sw in bounds):
+            finding("R6", "error", "label {} touches another box or label, or its text exceeds the backing".format(no))
+            continue
+        exemptions[no] = edge_no
+
     checked_segments = []
-    for no, segments, sw in edges:
+    for no, id, segments, _, sw, _ in edges:
         terminals = {segments[0][0], segments[-1][1]} if segments else set()
         for index,(a,b) in enumerate(segments):
             if axis(a,b) is None:
                 finding("R2","error","connector {} contains a diagonal segment".format(no))
                 continue
-            for rect, name, is_text in bounds:
-                if through(a,b,rect,max(1,sw/2) if is_text else 0):
-                    finding("R3","error","connector {} crosses {}".format(no,name))
+            for rect, tag, element_no, label, pad in bounds:
+                if label in exemptions:
+                    if exemptions[label] != no and line_touches(a,b,rect,sw/2+pad):
+                        finding("R6","error","connector {} touches another connector's label {}".format(no,element_no))
+                elif through(a,b,rect,max(1,sw/2) if tag == "text" else 0):
+                    finding("R3","error","connector {} crosses {} {}".format(no,tag,element_no))
+            for rect, element_no, owner, pad in endpoints:
+                if owner != id and line_touches(a,b,rect,sw/2+pad):
+                    finding("R3","error","connector {} touches another connector's endpoint {}".format(no,element_no))
             for c,d,other,other_index,other_terminals in checked_segments:
                 # Two bends touching are not a junction. Adjacent segments
                 # of one edge may of course share the point at the turn.
@@ -870,10 +1248,26 @@ def svg_check(source):
         if marker.get("id") in used_markers and marker.get("markerUnits", "strokeWidth") == "strokeWidth":
             finding("R5", "warn", 'marker {} scales with stroke width; use markerUnits="userSpaceOnUse" '
                     'for fixed-size arrowheads'.format(number))
-    if not edges and not any(rule == "R2" for _, rule, _, _ in out):
+    static = root.get("data-diagram-static") == "true"
+    if static:
+        if edges or endpoints or used_markers or plotted or any(static_connector_tag(el) for el in root.iter()):
+            complete = False
+            finding("R1", "error", "static SVG contains connector geometry; remove its static declaration")
+        elif not bounds:
+            complete = False
+            finding("R1", "warn", "no bounds were checked in the static SVG")
+    elif not (edges or plotted) and not any(rule == "R2" for _, rule, _, _ in out):
         complete = False
         finding("R1","warn","no connectors were checked")
-    return out,len(bounds),len(edges),complete
+    viewport = None
+    if static or root.get("viewBox") is not None or all(root.get(key) is not None for key in ("width", "height")):
+        try:
+            viewport = static_viewport(root)
+        except ValueError:
+            complete = False
+            finding("R1", "warn", "SVG needs a measurable canvas or viewBox")
+    layout_overlaps(bounds, viewport, finding, check_boxes=static)
+    return out,len(bounds),len(edges)+plotted,complete
 
 
 def kind_name(src):
@@ -916,8 +1310,9 @@ def main(argv=None):
             continue
         if path.lower().endswith(".svg"):
             findings, boxes, lines, complete = svg_check(text)
-            print("{}: {} obstacle bounds, {} connectors, {} findings (SVG geometry; unmeasured text bounds are estimates)".format(
-                path, boxes, lines, len(findings)))
+            kind = "connectors or plotted segments" if 'data-diagram-geometry="true"' in text else "connectors"
+            print("{}: {} obstacle bounds, {} {}, {} findings (SVG geometry; unmeasured text bounds are estimates)".format(
+                path, boxes, lines, kind, len(findings)))
             for no, rule, severity, message in findings:
                 print("{}:{}: {} {}: {}".format(path, no, rule, severity, message))
                 if severity == "error" and status == 0:
