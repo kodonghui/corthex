@@ -18,6 +18,21 @@ FOOTER_MARGIN = 24
 ROUTE_MARGIN = 16
 
 
+def route_frame(routes, width, theme):
+    """Measure the space finished routes need beside and below the canvas."""
+    stroke = max(style[1] for style in theme["wire"].values())/2
+    boxes = []
+    for route in routes:
+        boxes.extend(Rect(x, y, x, y).expand(stroke) for x, y in route.points)
+        boxes.extend(box for box in (route.label, route.start_note, route.end_note) if box)
+    if not boxes:
+        return 0, 0, -math.inf
+    inset = (theme["board_inset"] if theme["name"] == "board" else 0) + ROUTE_MARGIN
+    left = max(0, math.ceil(inset-min(box.left for box in boxes)))
+    right = max(0, math.ceil(max(box.right for box in boxes)+inset-width))
+    return left, right, max(box.bottom for box in boxes)
+
+
 def footer_bottom(theme):
     """Distance from the footer's text center to the bottom of the canvas."""
     inset = theme["board_inset"] if theme["name"] == "board" else 0
@@ -486,18 +501,9 @@ class Canvas:
         Call this before the footer. The title and footer stay aligned with the
         content when a side grows.
         """
-        t = self.theme
-        stroke = max(style[1] for style in t["wire"].values())/2
-        boxes = []
-        for route in routes:
-            boxes.extend(Rect(x, y, x, y).expand(stroke) for x, y in route.points)
-            boxes.extend(box for box in (route.label, route.start_note, route.end_note) if box)
-        if not boxes:
-            return
-        inset = (t["board_inset"] if t["name"] == "board" else 0) + ROUTE_MARGIN
-        self.extra_left = max(0, math.ceil(inset-min(box.left for box in boxes)))
-        self.extra_right = max(0, math.ceil(max(box.right for box in boxes)+inset-self.width))
-        self._routes_bottom = max(box.bottom for box in boxes)
+        left, right, bottom = route_frame(routes, self.width, self.theme)
+        if bottom != -math.inf:
+            self.extra_left, self.extra_right, self._routes_bottom = left, right, bottom
 
     def footer(self, y, items=(), *, sample=None, rows=None, legend_id=None):
         """Place the legend and source at the common bottom margin."""
