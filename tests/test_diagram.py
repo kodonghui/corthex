@@ -870,7 +870,6 @@ class LinkedCardOverlapTest(unittest.TestCase):
         for coordinate, measured, covers in (
             ('y="150"', '296 131 359 155', (126, 143)),
             ('y="150"', '296 131 359 159', (153, 144)),
-            ('', '296 131 359 155', (126, 143)),
         ):
             with self.subTest(coordinate=coordinate, measured=measured):
                 label = ('<text x="296" {} font-size="16" font-family="Noto Sans CJK KR"'
@@ -883,6 +882,14 @@ class LinkedCardOverlapTest(unittest.TestCase):
 
         label = ('<g font-size="16"><text x="296" y="150" data-diagram-box="296 131 359 155">'
                  '결제 승인</text></g>')
+        cover = '<rect x="280" y="126" width="200" height="8" fill="#335"/>'
+        self.assertEqual(diagram_check.svg_check(self.svg(card + label + cover)), ([], 3, 1, True))
+
+    def test_measured_text_uses_ink_when_the_baselines_match(self):
+        card = '<rect x="280" y="100" width="200" height="80" fill="#eef" stroke="#333"/>'
+        label = ('<text x="296" y="141" dy="2px" font-size="16" dominant-baseline="middle"'
+                 ' alignment-baseline="middle" baseline-shift="0" data-diagram-box="296 131 359 155">'
+                 '결제 승인</text>')
         cover = '<rect x="280" y="126" width="200" height="8" fill="#335"/>'
         self.assertEqual(diagram_check.svg_check(self.svg(card + label + cover)), ([], 3, 1, True))
 
@@ -903,6 +910,47 @@ class LinkedCardOverlapTest(unittest.TestCase):
              ' dominant-baseline="text-after-edge" data-diagram-box="296 130 359 154">결제 승인</text>',
              '<rect x="280" y="126" width="200" height="10" fill="#ffd"/>'),
         ):
+            with self.subTest(label=label):
+                findings, count, connectors, complete = diagram_check.svg_check(self.svg(card + label + cover))
+                self.assertEqual((count, connectors, complete), (3, 1, True))
+                self.assertEqual([(rule, level) for _, rule, level, _ in findings], [("R4", "error")])
+                self.assertIn("obscures text", findings[0][3])
+
+    def test_measured_text_keeps_its_full_box_with_unhandled_svg_text_layout(self):
+        card = '<rect x="280" y="100" width="200" height="145" fill="#eef" stroke="#333"/>'
+        label = ('<text x="296" y="145" font-size="24" font-family="Noto Sans CJK KR"'
+                 ' data-diagram-box="296 123.5 391 158.5" {}>{}</text>')
+        plain = '결제 승인'
+        lower_cover = '<rect x="280" y="147" width="200" height="30" fill="#ffd"/>'
+        upper_cover = '<rect x="280" y="111" width="200" height="15" fill="#ffd"/>'
+        cases = [
+            (label.format('alignment-baseline="middle"', plain), lower_cover),
+            (label.format('alignment-baseline="text-before-edge"', plain), lower_cover),
+            (label.format('baseline-shift="6"', plain), upper_cover),
+            ('<g style="baseline-shift: super">'+label.format('', plain)+'</g>', upper_cover),
+            ('<g font-size-adjust="0.75">'+label.format('', plain)+'</g>', lower_cover),
+            ('<g style="font:600 26px sans-serif">'+label.format('', plain)+'</g>', lower_cover),
+            (label.format('rotate="15"', plain), lower_cover),
+            (label.format('dy="0 8"', plain), lower_cover),
+            (label.format('dy="10%"', plain), lower_cover),
+            (label.format('textLength="90" lengthAdjust="spacingAndGlyphs"', plain), lower_cover),
+            (label.format('', plain).replace(' y="145"', ''), lower_cover),
+            (label.format('', plain).replace(' y="145"', ' y="160"'), upper_cover),
+            (label.format('', '결제 <tspan dy="8">승인</tspan>'), lower_cover),
+            (label.format('', '결제 <tspan rotate="12">승인</tspan>'), lower_cover),
+            (label.format('', '결제 <tspan font-size="28">승인</tspan>'), lower_cover),
+            (label.format('', '<textPath href="#path">결제 승인</textPath>'), lower_cover),
+            ('<text x="310" y="128" font-size="24" writing-mode="vertical-rl"'
+             ' data-diagram-box="296 123.5 331 218.5">결제 승인</text>',
+             '<rect x="325" y="140" width="30" height="30" fill="#ffd"/>'),
+        ]
+        for style in ("vertical-align:super", "baseline-source:last", "font-variant-position:sub",
+                      "font-variation-settings:'opsz' 32", "font-optical-sizing:none", "line-height:2",
+                      "inline-size:80px", "shape-inside:circle(80px)", "white-space:pre-wrap",
+                      "text-orientation:upright", "glyph-orientation-horizontal:90", "text-combine-upright:all",
+                      "zoom:1.5", "rotate:15deg", "translate:0 5px", "scale:1.2"):
+            cases.append((label.format('style="{}"'.format(style), plain), lower_cover))
+        for label, cover in cases:
             with self.subTest(label=label):
                 findings, count, connectors, complete = diagram_check.svg_check(self.svg(card + label + cover))
                 self.assertEqual((count, connectors, complete), (3, 1, True))

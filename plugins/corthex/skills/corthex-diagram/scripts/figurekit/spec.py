@@ -246,6 +246,16 @@ def unique(values, findings, where):
         error(findings, "T2", where, "duplicate IDs or names; make each unique")
 
 
+def unique_legend_kinds(entries, findings):
+    seen = set()
+    for i, item in enumerate(entries):
+        kind = item["kind"]
+        if kind in seen:
+            error(findings, "T2", "legend[{}].kind".format(i),
+                  "duplicate kind '{}'. List each connector kind once".format(kind))
+        seen.add(kind)
+
+
 class OutputPathError(OSError):
     """A symbolic link or reparse point is not a writable SVG destination."""
 
@@ -321,13 +331,7 @@ def form_fields(data, findings, required, optional=None, *, legend_kinds=()):
         for i, item in enumerate(entries):
             record(item, "legend[{}]".format(i), findings, {"kind": choice(*legend_kinds), "label": string})
         if not failed(findings):
-            seen = set()
-            for i, item in enumerate(entries):
-                kind = item["kind"]
-                if kind in seen:
-                    error(findings, "T2", "legend[{}].kind".format(i),
-                          "duplicate kind '{}'. List each connector kind once".format(kind))
-                seen.add(kind)
+            unique_legend_kinds(entries, findings)
 
 
 def check_key_budget(items, findings, where):

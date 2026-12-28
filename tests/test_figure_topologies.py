@@ -344,15 +344,24 @@ class ConnectorLegendTest(unittest.TestCase):
                     self.assertAlmostEqual(float(second.get("y"))-float(first.get("y")),
                                            THEMES[theme]["legend_row_gap"])
 
-    def test_legend_kind_must_be_supported_and_unique(self):
+    def test_legend_kind_must_be_supported(self):
         data = dict(minimums()["sequence"], legend=[{"kind": "unknown", "label": "다른 연결"}])
         findings, canvas = figure.evaluate(data)
         self.assertIsNone(canvas)
         self.assertIn(("T1", "error"), [(code, level) for code, level, _ in findings])
-        data["legend"] = [{"kind": "back", "label": "다시 처리"}, {"kind": "back", "label": "확인 요청"}]
-        findings, canvas = figure.evaluate(data)
-        self.assertIsNone(canvas)
-        self.assertEqual(findings, [("T2", "error", "legend[1].kind: duplicate kind 'back'. List each connector kind once")])
+
+    def test_every_legend_form_names_the_repeated_kind(self):
+        forms = minimums()
+        for form, kind in (("swimlane", "back"), ("flowchart", "pass"), ("state", "pass"),
+                           ("user-flow", "failure"), ("sequence", "back"), ("gantt", "pass"), ("stages", "key"),
+                           ("architecture", "pass"), ("erd", "read"), ("class", "depend"),
+                           ("deployment", "pass"), ("data-flow", "read")):
+            with self.subTest(form=form, kind=kind):
+                legend = [{"kind": kind, "label": "다시 처리"}, {"kind": kind, "label": "확인 요청"}]
+                findings, canvas = figure.evaluate(dict(forms[form], legend=legend))
+                self.assertIsNone(canvas)
+                detail = "legend[1].kind: duplicate kind '{}'. List each connector kind once".format(kind)
+                self.assertEqual(findings, [("T2", "error", detail)])
 
     def test_class_uses_the_relationship_kind_in_its_legend(self):
         data = example("class", HORIZONTAL[:2], ((0, 1),))

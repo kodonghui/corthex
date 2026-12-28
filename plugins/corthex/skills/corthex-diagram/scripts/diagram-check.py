@@ -951,21 +951,49 @@ def text_extent(x, y, font, advance, anchor, vertical, baseline, *, cautious=Fal
 
 
 INK_BASELINES = {"auto", "alphabetic", "central", "hanging", "middle"}
+INK_PROPERTIES = {
+    "alignment-baseline", "baseline-shift", "dominant-baseline", "writing-mode",
+    "font-family", "font-size", "font-style", "font-weight", "letter-spacing", "word-spacing",
+    "text-anchor", "text-rendering", "color", "display", "visibility", "opacity",
+    "fill", "fill-opacity", "fill-rule", "stroke", "stroke-width", "stroke-opacity",
+    "stroke-linecap", "stroke-linejoin",
+}
+INK_MARKUP = {"id", "class", "role", "style", "transform", "lang",
+              "{http://www.w3.org/XML/1998/namespace}space", "{http://www.w3.org/XML/1998/namespace}lang"}
+INK_GEOMETRY = {
+    "svg": {"x", "y", "width", "height", "viewBox", "preserveAspectRatio", "version"},
+    "g": set(),
+    "a": {"href", "{http://www.w3.org/1999/xlink}href"},
+    "text": {"x", "y", "dx", "dy"},
+}
 
 
-def measured_text_ink(box, tr, font, vertical, baseline, coordinate):
-    """Keep the measured advance and estimate the ink across a single line."""
-    cross = 0 if vertical else 1
-    estimate = text_extent(0, 0, font, 0, "start", vertical, baseline, cautious=True)
-    low, high = sorted((estimate[cross]*tr[cross], estimate[cross+2]*tr[cross]))
-    start, end = box[cross], box[cross+2]
-    depth = high-low
-    if end-start <= depth:
+def ordinary_ink_position(el, tag, css, prop, writing, baseline):
+    """Recognize the SVG markup and CSS this single-line calculation can use."""
+    if tag not in INK_GEOMETRY or not css.keys() <= INK_PROPERTIES:
+        return False
+    allowed = INK_PROPERTIES | INK_MARKUP | INK_GEOMETRY[tag]
+    if any(key not in allowed and not key.startswith(("data-", "aria-")) for key in el.attrib):
+        return False
+    alignment = prop("alignment-baseline", "auto")
+    shift = prop("baseline-shift", "baseline")
+    return (writing in ("horizontal-tb", "lr", "lr-tb", "rl", "rl-tb") and baseline in INK_BASELINES and
+            alignment in ("auto", baseline) and shift in ("baseline", "0", "0px", "0%"))
+
+
+def measured_text_ink(box, tr, font, baseline, el):
+    """Trim only a single horizontal line with a known baseline position."""
+    if len(el) or "y" not in el.attrib or len((el.text or "").splitlines()) > 1:
+        return box  # Descendants can introduce separate runs, positions, or rotation.
+    positions = [re.fullmatch("("+NUM+r")(?:px)?", el.get(key, "0").strip()) for key in ("x", "y", "dx", "dy")]
+    if not all(positions):
         return box
-    top = ((start+end-depth)/2 if coordinate is None else coordinate*tr[cross]+tr[cross+2]+low)
-    start = max(start, min(top, end-depth))
-    end = start+depth
-    return (start, box[1], end, box[3]) if vertical else (box[0], start, box[2], end)
+    x, y, dx, dy = (float(value[1]) for value in positions)
+    if not all(math.isfinite(value) for value in (x, y, dx, dy)):
+        return box
+    _, top, _, bottom = text_extent(0, y+dy, font, 0, "start", False, baseline, cautious=True)
+    top, bottom = sorted((top*tr[1]+tr[3], bottom*tr[1]+tr[3]))
+    return (box[0], top, box[2], bottom) if box[1] <= top < bottom <= box[3] else box
 
 
 def text_offset(value, font):
@@ -1097,7 +1125,8 @@ def svg_check(source):
 
     def walk(el, tr, font, anchor, in_node=False, in_cluster=False, top=False, label=None,
              paint=("black", "1", True, True), text_stroke=("none", "1", "1"), hidden=False,
-             text_flow=("horizontal-tb", "auto"), in_edge_label=False, font_size_known=False):
+             text_flow=("horizontal-tb", "auto"), in_edge_label=False, font_size_known=False,
+             ink_position_known=True):
         nonlocal complete, count, plotted
         tag = el.tag.split("}")[-1]
         decorated = el.get("data-diagram-decoration") == "true"
@@ -1184,10 +1213,10 @@ def svg_check(source):
             if "font-size" in css or el.get("font-size"):
                 font = n("font-size")
                 font_size_known = font > 0
-            if prop("font") is not None:
-                font_size_known = False
             anchor = prop("text-anchor", anchor)
             writing, baseline = prop("writing-mode", text_flow[0]), prop("dominant-baseline", text_flow[1])
+            ink_position_known = (check_fill_order and ink_position_known and
+                                  ordinary_ink_position(el, tag, css, prop, writing, baseline))
             vertical = writing.startswith(("vertical-", "sideways-", "tb"))
             marked = el.get("data-diagram-box")
             measured = None
@@ -1254,16 +1283,8 @@ def svg_check(source):
                             pass  # Percentages and per-glyph positions already have measured bounds.
                     origin = ((left+right)/2, inline) if vertical else (inline, (top_edge+bottom)/2)
                     card_text[no] = origin, measured, font*abs(tr[0]), vertical, anchor == "middle", in_node
-                    if (check_fill_order and no_stroke and not list(el) and
-                            font_size_known and baseline in INK_BASELINES):
-                        coordinate = "x" if vertical else "y"
-                        try:
-                            at = (n(coordinate)+text_offset(prop("d"+coordinate), font)
-                                  if prop(coordinate) is not None else None)
-                        except ValueError:
-                            pass  # Per-glyph or relative positions need the measured box.
-                        else:
-                            measured_ink[no] = measured_text_ink(measured, tr, font, vertical, baseline, at)
+                    if no_stroke and font_size_known and ink_position_known:
+                        measured_ink[no] = measured_text_ink(measured, tr, font, baseline, el)
             explicit_edge = (el.get("data-diagram-edge") == "true" or el.get("data-edge") == "true" or
                              "flowchart-link" in classes or bool(el.get("marker-end")))
             if el.get("data-diagram-geometry") == "true" and not explicit_edge:
@@ -1377,7 +1398,8 @@ def svg_check(source):
             for child in el:
                 walk(child,tr,font,anchor,in_node,in_cluster,label=label,paint=(fill,fill_opacity,opaque,normal_blend),
                      text_stroke=(stroke, stroke_opacity, stroke_width), hidden=hidden,
-                     text_flow=(writing, baseline),in_edge_label=in_edge_label, font_size_known=font_size_known)
+                     text_flow=(writing, baseline),in_edge_label=in_edge_label, font_size_known=font_size_known,
+                     ink_position_known=ink_position_known)
         except CurvedPath:
             finding("R2","error","connector {} uses a curve or arc other than a tangent right-angle turn up to 14 px".format(no))
         except (ValueError, OverflowError):
