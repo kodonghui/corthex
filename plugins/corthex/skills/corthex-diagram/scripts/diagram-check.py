@@ -853,7 +853,8 @@ def layout_overlaps(bounds, viewport, finding, *, check_boxes, cards, card_text,
         boxes = [(rect, no) for rect, kind, no, _, _ in bounds if kind == "box" and no in cards]
         for text_no, (origin, extent, font, vertical, centered, in_node) in card_text.items():
             x, y = origin
-            containing = [(box, no) for box, no in boxes if box[0] <= x <= box[2] and box[1] <= y <= box[3]]
+            containing = [(box, no) for box, no in boxes if box[0] <= x <= box[2] and box[1] <= y <= box[3]
+                          and all(min(box[i+2], extent[i+2])-max(box[i], extent[i]) > EPS for i in (0, 1))]
             if not containing:
                 continue
             box, box_no = min(containing, key=lambda entry: (entry[0][2]-entry[0][0])*(entry[0][3]-entry[0][1]))

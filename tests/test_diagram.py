@@ -707,6 +707,14 @@ class StaticSvgTest(unittest.TestCase):
         self.assertEqual(diagram_check.svg_check(wide),
                          ([(1, "R3", "error", "text 3 extends outside box 2")], 2, 1, True))
 
+    def test_linked_svg_allows_text_beside_a_card_without_overlap(self):
+        for text in ('<text x="100" y="40" font-size="14">42</text>',
+                     '<text x="20" y="40" text-anchor="end" data-diagram-box="2 26 20 43">42</text>'):
+            with self.subTest(text=text):
+                source = self.svg('<rect x="20" y="10" width="80" height="50"/>' + text +
+                                  '<line x1="10" y1="85" x2="175" y2="85"/>', static=False)
+                self.assertEqual(diagram_check.svg_check(source), ([], 2, 1, True))
+
     def test_linked_svg_allows_vertical_labels_bars_and_explicit_text_metrics(self):
         for content in (
             '<rect x="15" y="9" width="32" height="76"/>'
