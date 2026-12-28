@@ -326,6 +326,37 @@ class TableFormsTest(unittest.TestCase):
                         expected = paths
                     self.assertEqual(paths, expected)
 
+    def test_swimlane_board_backs_a_label_crossing_a_lane_border(self):
+        path = Path(__file__).parent / "fixtures" / "swimlane-expenses.json"
+        data = json.loads(path.read_text(encoding="utf-8"))
+        words = ("제출", "읽음", "확인", "승인", "작성", "결제", "송금", "완료", "반려")
+        for link, word in zip(data["links"], words):
+            link["label"] = word
+        canvas = self.render(data, "board")
+        self.assert_checked(canvas, len(words))
+        nodes = list(shape(canvas).iter())
+        label = next(node for node in nodes if node.tag == SVG+"text" and node.text == words[0])
+        backing = nodes[nodes.index(label)-1]
+        self.assertEqual((backing.tag, backing.get("id")), (SVG+"rect", "label-wire-swim-0"))
+        self.assertEqual(backing.get("fill"), canvas.theme["card"])
+        x, y, width, height = (float(backing.get(key)) for key in ("x", "y", "width", "height"))
+        self.assertTrue(diagram_check.contains_rect((x, y, x+width, y+height),
+                                                   diagram_check.numbers(label.get("data-diagram-box"))))
+        self.assertTrue(set(words) <= labels(shape(canvas)))
+
+    def test_swimlane_rejects_a_label_touching_a_neighboring_arrowhead(self):
+        data = seeded_swimlane(81005)
+        link = next(link for link in data["links"] if link["id"] == "x0")
+        link["label"] = "계좌 번호 오류로 반려"
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "label.json"
+            path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+            result = run("--theme", "stage", "--check", "--", path)
+        self.assertEqual(result.returncode, 1, result.stdout+result.stderr)
+        self.assertIn(b"links[5].label (x0) touches the arrowhead for l1; shorten the label", result.stdout)
+        link["label"] = "반려"
+        self.assert_checked(self.render(data, "stage"), len(data["links"]))
+
     def test_swimlane_side_fields_pin_card_and_row_ports(self):
         data = dict(BASE, form="swimlane",
                     lanes=[dict(id="r1", label="Reviewer", role="person")],

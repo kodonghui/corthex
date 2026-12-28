@@ -352,7 +352,7 @@ class ConnectorLegendTest(unittest.TestCase):
         data["legend"] = [{"kind": "back", "label": "다시 처리"}, {"kind": "back", "label": "확인 요청"}]
         findings, canvas = figure.evaluate(data)
         self.assertIsNone(canvas)
-        self.assertIn(("T2", "error"), [(code, level) for code, level, _ in findings])
+        self.assertEqual(findings, [("T2", "error", "legend[1].kind: duplicate kind 'back'. List each connector kind once")])
 
     def test_class_uses_the_relationship_kind_in_its_legend(self):
         data = example("class", HORIZONTAL[:2], ((0, 1),))

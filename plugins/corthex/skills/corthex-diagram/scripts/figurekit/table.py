@@ -1714,11 +1714,22 @@ def _swim_paint(data, theme, font, slots):
         _identity(canvas, name_box, lane, identity, "lane", on_panel=True)
     for id, (card, _) in cards.items():
         draw_card(canvas, card_boxes[id], card, layouts[id])
+    heads = [canvas.wire("swim-{}".format(i), wires[link["id"]].points, _wire_kind(link))
+             for i, link in enumerate(links)]
     for i, link in enumerate(links):
-        id, kind, wire = "swim-{}".format(i), _wire_kind(link), wires[link["id"]]
-        canvas.wire(id, wire.points, kind)
-        if "label" in link:
-            canvas.wire_label(id, wire.label, link["label"], kind, on_line=wire.on_line)
+        if "label" not in link:
+            continue
+        wire = wires[link["id"]]
+        border = .5 if theme["label_on_line"] else 0
+        label = wire.label.expand(border)
+        for j, head in enumerate(heads):
+            if j != i and label.touches(head):
+                raise spec.LayoutError("links[{}].label ({}) touches the arrowhead for {}; shorten the label"
+                                       .format(i, link["id"], links[j]["id"]))
+        backing = theme["name"] == "board" and any(
+            label.touches(box.expand(1)) and not box.expand(-1).contains(label) for box in lane_boxes.values())
+        canvas.wire_label("swim-{}".format(i), wire.label, link["label"], _wire_kind(link),
+                          on_line=wire.on_line, backing=backing)
     canvas.frame_routes(wires.values())
     canvas.footer(bottom+29, legend)
     return canvas

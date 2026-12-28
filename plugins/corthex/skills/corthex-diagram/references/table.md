@@ -4,8 +4,6 @@ Use [form-figure.py](../scripts/form-figure.py) with `--check`, then render with
 
 The default title icons are `calendar` for Gantt, `branch` for swimlanes, `table` for WBS, and `flag` for journeys. Participant and lane heads without an explicit icon use the role icon. A numbered step without an explicit icon uses the number badge in that position.
 
-See the [connector legend](forms.md#connector-legend) for Gantt and swimlane figures.
-
 Use `key: true` for a highlighted item or `path: "key"` for items on one connected path. An illustration has room for at most three independent highlights. Every connector is orthogonal. If a link has no clear route, rearrange the logical rows or columns, or divide the illustration.
 
 ## Gantt
@@ -40,7 +38,7 @@ Use `"form": "gantt"` to show who does what and how a duration compares to the w
 | `rows[].bars[]` | A unique global `id` with either `start` and `end` or a milestone `at`. An outlined milestone pill shows its `label` and time, with a vertical mark at the exact time. It extends to the right by default. Set `side: "left"` to prefer the left. Either preference can flip at the axis edge. A span can use `kind: "wait"` for hatching and `planned` with its own `start` and `end` for a comparison outline. |
 | `columns` | Optional `icon`, `sub`, `role` and `duration` switches. The first three are inferred from the content when omitted, including role icons. The duration column defaults to visible and measures the span between a row's first and last actual events. |
 | `columns.checks[]` | Ordered `id` and `label` for each check column. |
-| `links[]` | `id`, bar IDs `from` and `to`, and optional connector `kind`. Optional `from_side` and `to_side` restrict attachment to a named edge (`left`, `right`, `top` or `bottom`). |
+| `links[]` | `id`, bar IDs `from` and `to`, and optional connector `kind`. Optional `from_side` and `to_side` restrict attachment to a named edge (`left`, `right`, `top` or `bottom`). Use the [connector legend](forms.md#connector-legend) to name a connector kind. |
 | `total` | Optional `label` and `bars`. Its summary is elapsed time from the first event to the last event in the total. |
 
 Choose one time form for the whole axis and its entries. Use a date (`2026-12-23`), a same-day clock time (`09:17:29`), or an ISO date and time with an offset (`2026-12-23T09:17:29+09:00` or a UTC `Z` suffix). A date marks the start of that day. The offset of `axis.start` determines the displayed clock time. All events and plans fall within the axis. An overnight chart uses offset timestamps. Each duration uses its exact start and end coordinates. The renderer stacks conflicting labels and grouped bars, and places a short bar's name beside it.
@@ -90,7 +88,7 @@ Use `"form": "swimlane"` for handoffs between owners. See [the merge procedure](
 | `steps[]` | Give each card an `id`, `label`, `lane` ID and `stage` ID. A card gets its number from its position in this list. `sub` holds the result or actual name. `col` places it in a logical column within its stage when a phase needs more than one column. Unused column indices collapse. |
 | `steps[].accent` | Optional border accent for up to one third of the cards. The older `key: true` field also requests a border. Use `path: "key"` on links to show the main route. |
 | `steps[].blocks` | The shared card blocks. A `rows` or `parts` block with item IDs gives the card named ports. In a `rows` item, use `label_tone` such as `ok` or `bad` for a leading status pill with optional `detail`. A `values` block with `value_lines: 1` keeps each label and value together. |
-| `links[]` | Give each handoff an `id`, `from`, and `to`. Use a card ID or `card-id.row-id` for a specific branch row. Use `kind: "back"` for a return, labeled "Return" or "되돌아감" in the default legend. A short `label` can give the reason for an individual handoff. |
+| `links[]` | Give each handoff an `id`, `from`, and `to`. Use a card ID or `card-id.row-id` for a specific branch row. Use `kind: "back"` for a return, labeled "Return" or "되돌아감" in the default legend. Set `legend` to [name a connector kind](forms.md#connector-legend). A short `label` can give the reason for an individual handoff. |
 | `links[].from_side`, `links[].to_side` | Optional departure and arrival sides. Use `left`, `right`, `top`, or `bottom` on a card, and `left` or `right` on a named row. |
 
 Card columns share their width across the lanes. Every lane starts with a 16 px gap to the next one. If a handoff is blocked, the layout tries other channels at the original width before widening the gaps or advancing steps through a stage in handoff order. Cards with a `col` keep their authored column. Skips can use a channel beside the lanes, where the frame grows to keep 16 px clear. Parallel lines stay at least 16 px apart. When several branches leave one side of a card, the outer ports serve the more distant lanes. Lane heads use the same panel styling even when a lane has no steps. The checked examples include six lanes by seven stages with every cell filled.

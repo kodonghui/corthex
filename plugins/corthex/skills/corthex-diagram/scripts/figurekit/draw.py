@@ -458,7 +458,7 @@ class Canvas:
                       limit=end-label_x-ROW_GAP, where=where+".label")
         return cy
 
-    def wire_label(self, id, bounds, value, kind="pass", *, layer="labels", on_line=True):
+    def wire_label(self, id, bounds, value, kind="pass", *, layer="labels", on_line=True, backing=False):
         t = self.theme
         x, y = bounds.center
         size = t["line_label_size"]
@@ -473,6 +473,8 @@ class Canvas:
             if on_line:
                 self.add("</g>", layer)
         else:
+            if backing:
+                self.rect(bounds, t["card"], radius=3, layer=layer, id="label-"+self._wire_prefix+id)
             self.text(x, y, value, size=size, weight=600 if kind in ("key", "write") else 500,
                       fill=t["wire_ink"][kind], anchor="middle", limit=bounds.width,
                       layer=layer, where="wire label")
@@ -489,7 +491,7 @@ class Canvas:
                                     data_diagram_decoration=None if for_id else "true") + "/>", layer)
 
     def wire(self, id, points, kind="pass", *, start=True, arrow=True, dash=None, layer="wires"):
-        """Draw a rounded connector, or a decorative sample if its ID is None."""
+        """Draw a connector or sample and return the painted arrowhead bounds, if any."""
         t = self.theme
         points = corners(points)
         path = _rounded_path(points, t["wire_radius"])
@@ -516,11 +518,14 @@ class Canvas:
             shape = "M" + " L".join(" ".join(_n(v) for v in p) for p in head)
             if t["arrow_filled"]:
                 shape += " Z"
+            head_stroke = 1 if t["arrow_filled"] else sw
             self.add("<path" + _attrs(d=shape, fill=stroke if t["arrow_filled"] else "none", stroke=stroke,
-                                      stroke_width=1 if t["arrow_filled"] else sw, stroke_linejoin="round",
+                                      stroke_width=head_stroke, stroke_linejoin="round",
                                       stroke_linecap="round", data_diagram_arrow_for=self._wire_prefix+id if edge else None,
                                       data_diagram_box=_coords(box) if edge else None,
                                       data_diagram_decoration=None if edge else "true") + "/>", layer)
+            return box.expand(head_stroke/2)
+        return None
 
     def legend_wire(self, x, y, kind, *, dash=None):
         """Draw a connector or hatch sample and return the legend label's x."""

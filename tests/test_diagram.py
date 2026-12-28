@@ -881,6 +881,34 @@ class LinkedCardOverlapTest(unittest.TestCase):
                 self.assertEqual(diagram_check.svg_check(self.svg(card + label + ink)),
                                  ([(1, "R4", "error", "box 5 obscures text 4")], 3, 1, True))
 
+        label = ('<g font-size="16"><text x="296" y="150" data-diagram-box="296 131 359 155">'
+                 '결제 승인</text></g>')
+        cover = '<rect x="280" y="126" width="200" height="8" fill="#335"/>'
+        self.assertEqual(diagram_check.svg_check(self.svg(card + label + cover)), ([], 3, 1, True))
+
+    def test_measured_text_keeps_its_full_box_with_unknown_font_size_or_baseline(self):
+        card = '<rect x="280" y="100" width="200" height="80" fill="#eef" stroke="#333"/>'
+        large = '<text x="296" y="150" {} data-diagram-box="296 128 393 156">결제 승인</text>'
+        shorthand = large.format('style="font:600 24px sans-serif"')
+        large_cover = '<rect x="280" y="107" width="200" height="30" fill="#ffd"/>'
+        for label, cover in (
+            (large.format(""), large_cover),
+            (shorthand, large_cover),
+            ('<g font-size="16">' + shorthand + '</g>', large_cover),
+            ('<g style="font:600 24px sans-serif">' + large.format("") + '</g>', large_cover),
+            ('<text x="296" y="135" font-size="16" font-family="Noto Sans CJK KR"'
+             ' dominant-baseline="text-before-edge" data-diagram-box="296 135 359 159">결제 승인</text>',
+             '<rect x="280" y="149" width="200" height="30" fill="#ffd"/>'),
+            ('<text x="296" y="154" font-size="16" font-family="Noto Sans CJK KR"'
+             ' dominant-baseline="text-after-edge" data-diagram-box="296 130 359 154">결제 승인</text>',
+             '<rect x="280" y="126" width="200" height="10" fill="#ffd"/>'),
+        ):
+            with self.subTest(label=label):
+                findings, count, connectors, complete = diagram_check.svg_check(self.svg(card + label + cover))
+                self.assertEqual((count, connectors, complete), (3, 1, True))
+                self.assertEqual([(rule, level) for _, rule, level, _ in findings], [("R4", "error")])
+                self.assertIn("obscures text", findings[0][3])
+
     def test_unpainted_text_is_skipped_and_visible_strokes_are_checked(self):
         transparent = '<text x="120" y="98" font-size="14" {}>Hidden name</text>'
         cover = '<rect x="100" y="60" width="140" height="60" fill="#eef"/>'

@@ -321,7 +321,13 @@ def form_fields(data, findings, required, optional=None, *, legend_kinds=()):
         for i, item in enumerate(entries):
             record(item, "legend[{}]".format(i), findings, {"kind": choice(*legend_kinds), "label": string})
         if not failed(findings):
-            unique([item["kind"] for item in entries], findings, "legend")
+            seen = set()
+            for i, item in enumerate(entries):
+                kind = item["kind"]
+                if kind in seen:
+                    error(findings, "T2", "legend[{}].kind".format(i),
+                          "duplicate kind '{}'. List each connector kind once".format(kind))
+                seen.add(kind)
 
 
 def check_key_budget(items, findings, where):
