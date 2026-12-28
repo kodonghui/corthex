@@ -34,3 +34,5 @@ Use `"form": "sequence"` for exchanges ordered in time. Supply the [common form 
 | `notes[].side`, `notes[].place` | Optional `left` or `right` side of a lifeline. The default is its right side, or left for the last of several actors. Use `place: "side"` for a note beside a message where the gap is free. Notes beneath a message use `place: "after"`, the default. |
 
 Use `key: true` for a highlighted item or `path: "key"` for items on one connected exchange. The canvas width grows with actor names, message labels and cards. A message detail has at least 14 pixels of clearance to the next label and 12 pixels to an annotation card beneath it, including the highlight border. Each arrow ends on an execution bar edge. At a through message, the renderer leaves a break in an intermediate execution bar so the arrow passes only the lifeline. The default title icon is `send`.
+
+See the [connector legend](forms.md#connector-legend) to name the message styles.

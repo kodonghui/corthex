@@ -15,6 +15,8 @@ beside its connector, on the right when there is room. Shorten a field that
 exceeds its measured space. A routing error names the connection and the cards
 to put in a separate figure. Use zero-based `col` and `row` to pin a position.
 
+See the [connector legend](forms.md#connector-legend) for flowcharts, user flows, state diagrams and stage figures.
+
 State diagrams, user flows, request routes and stage panels use `accent: true`
 to outline selected cards. Up to one third of the cards can carry an accent.
 Mark the main path on its connectors independently of the card accents.

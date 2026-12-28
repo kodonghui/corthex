@@ -4,8 +4,8 @@ from dataclasses import dataclass, replace
 from math import ceil
 
 from .blocks import measure_card
-from .draw import (Canvas, boundary_text, footer_width, header_width, label_space,
-                   line_legend, pill_width)
+from .draw import (Canvas, boundary_text, connector_legend, footer_width, header_width, label_space,
+                   pill_width)
 from .icons import ICONS
 from .route import (SIDES, Cell, Grid, LineLabel, Link, Port, Rect, RouteBudget, RouteError, RoutingSpace,
                     layout_grid, link_order, route, size_side_ports)
@@ -66,9 +66,10 @@ def io_blocks(data, inputs, outputs):
 
 
 def validate_graph(data, findings, cards, edges, card_required, card_options, edge_options,
-                   *, row_fields=(), allow_labels=True, edge_required=None):
+                   *, row_fields=(), allow_labels=True, edge_required=None, legend_kinds=tuple(LINE_LABELS)):
     """Validate graph records and references before any geometry is computed."""
-    form_fields(data, findings, {cards: array(object_record, 1), edges: array(object_record)})
+    form_fields(data, findings, {cards: array(object_record, 1), edges: array(object_record)},
+                legend_kinds=legend_kinds)
     for i, node in enumerate(data.get(cards, ()) if isinstance(data.get(cards), list) else ()):
         where = "{}[{}]".format(cards, i)
         record(node, where, findings, {"id": identifier, "label": string, **card_required},
@@ -381,10 +382,9 @@ def draw_flow_label(canvas, edge, wire):
                         anchor="middle", limit=bounds.width, where="link condition", layer="labels")
 
 
-def flow_legend(data, edges, names):
-    language = data.get("lang", "en")
-    return line_legend({edge.kind for edge in edges}, language,
-                       {kind: word(data, *labels) for kind, labels in names.items()})
+def flow_legend(data, edges, names, *, aliases=None):
+    return connector_legend(data, (edge.kind for edge in edges),
+                            {kind: word(data, *labels) for kind, labels in names.items()}, aliases=aliases)
 
 
 def grid_for(data, theme, cells, links, legend, *, compact=(), top=None, margin=None,

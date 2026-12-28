@@ -310,9 +310,18 @@ def failed(findings):
     return any(level == "error" for _, level, _ in findings)
 
 
-def form_fields(data, findings, required, optional=None):
+def form_fields(data, findings, required, optional=None, *, legend_kinds=()):
+    optional = {**COMMON_OPTIONAL, **(optional or {})}
+    if legend_kinds:
+        optional["legend"] = array(mapping)
     record(data, "spec", findings, {"form": identifier, **COMMON_REQUIRED, **required},
-           {**COMMON_OPTIONAL, **(optional or {})})
+           optional)
+    if legend_kinds and not failed(findings):
+        entries = data.get("legend", ())
+        for i, item in enumerate(entries):
+            record(item, "legend[{}]".format(i), findings, {"kind": choice(*legend_kinds), "label": string})
+        if not failed(findings):
+            unique([item["kind"] for item in entries], findings, "legend")
 
 
 def check_key_budget(items, findings, where):

@@ -10,7 +10,8 @@ from typing import Optional
 from figurekit import spec
 
 from .blocks import BlockLayout, draw_blocks, measure_blocks, validate_blocks
-from .draw import Canvas, _attrs, _n, footer_width, header_width, line_legend, number_width, pill_width, route_frame
+from .draw import (Canvas, _attrs, _n, connector_legend, footer_width, header_width, label_space,
+                   number_width, pill_width, route_frame)
 from .icons import ICONS
 from .route import SIDES, Cell, Link, Port, Rect, RouteBudget, RouteError, link_order, link_tie, route, size_side_ports
 from .spec import localized as _local, wire_kind as _wire_kind
@@ -90,10 +91,6 @@ def _line(canvas, a, b, color, *, dash=None, width=1, opacity=None, layer="under
     canvas.add("<line" + _attrs(x1=_n(a[0]), y1=_n(a[1]), x2=_n(b[0]), y2=_n(b[1]), stroke=color,
                                stroke_dasharray=dash, stroke_width=width, opacity=opacity,
                                data_diagram_decoration="true") + "/>", layer)
-
-
-def _legend(data, links, names):
-    return line_legend([_wire_kind(link) for link in links], data.get("lang"), names)
 
 
 def _index(items, findings, where):
@@ -228,7 +225,8 @@ def _period(item, kind, start, end, findings, where):
 def _gantt_schema(data, findings):
     list_of_objects = spec.array(OBJECT)
     spec.form_fields(data, findings, {"axis": OBJECT, "rows": spec.OBJECTS},
-                     {"columns": OBJECT, "links": list_of_objects, "total": OBJECT})
+                     {"columns": OBJECT, "links": list_of_objects, "total": OBJECT},
+                     legend_kinds=tuple(LINE_LABELS))
     if spec.failed(findings):
         return
     spec.record(data["axis"], "axis", findings, {"start": spec.string, "end": spec.string},
@@ -470,12 +468,15 @@ def _gantt_paint(data, theme, font, timeline, positions, links):
         _, weight, dash = theme["wire"]["key"]
         theme = dict(theme, wire=dict(theme["wire"], key=(theme["port_ring"]["key"], weight, dash)))
     _, head, _, checks, ticks, elapsed_label, duration_x, elapsed = geometry = _gantt_identity(data, theme, positions)
-    legend = _legend(data, links, {"key": _local(data, "Longest path", "가장 오래 걸린 경로"),
-                                   "pass": _local(data, "Dependency", "작업 순서")})
+    decorations = []
     if any(bar.data.get("kind") == "wait" for bars in positions.values() for bar in bars):
-        legend.append(("hatch", _local(data, "Waiting", "대기")))
+        decorations.append(("hatch", _local(data, "Waiting", "대기")))
     if any(bar.planned for bars in positions.values() for bar in bars):
-        legend.append(("grade", _local(data, "Dashed: plan", "점선은 계획")))
+        decorations.append(("grade", _local(data, "Dashed: plan", "점선은 계획")))
+    legend = connector_legend(data, (_wire_kind(link) for link in links), {
+        "key": _local(data, "Longest path", "가장 오래 걸린 경로"),
+        "pass": _local(data, "Dependency", "작업 순서"),
+    }, extra=decorations)
     margin = theme["margin"]
     time_start = margin + duration_x + (elapsed or 12) + 14
     minimum_width = _width(data, theme, time_start - margin + 520, legend, "Gantt columns and timeline")
@@ -603,7 +604,7 @@ def _gantt_paint(data, theme, font, timeline, positions, links):
 
 def _route(links, boxes, bounds, obstacles, theme, ports=None, *,
            overrides=None, tracks_x=(), tracks_y=(), panels=(), card_clearance=0,
-           names=None, budget=None, short_second=False, reuse_attempts=False):
+           names=None, budget=None, short_second=False, reuse_attempts=False, labels=None):
     def port(link, end):
         reference = link[end]
         side = link.get(end+"_side")
@@ -614,7 +615,9 @@ def _route(links, boxes, bounds, obstacles, theme, ports=None, *,
             return overrides[link["id"], end]
         return Port(reference, (side,) if side else SIDES)
 
-    safe_links = [Link(link["id"], port(link, "from"), port(link, "to"), tie=link_tie(link)) for link in links]
+    labels = labels or {}
+    safe_links = [Link(link["id"], port(link, "from"), port(link, "to"),
+                       label=labels.get(link["id"]), tie=link_tie(link)) for link in links]
     return route(boxes, safe_links, bounds=bounds, obstacles=obstacles, tracks_x=tracks_x,
                  tracks_y=tracks_y, radius=theme["wire_radius"], head=theme["arrow_length"],
                  port=theme["port_radius"], panels=panels, panel_clearance=17, card_clearance=card_clearance,
@@ -1227,7 +1230,7 @@ def _swim_schema(data, findings):
     from .blocks import validate_card
 
     spec.form_fields(data, findings, {"lanes": spec.OBJECTS, "stages": spec.OBJECTS, "steps": spec.OBJECTS},
-                     {"links": spec.array(OBJECT)})
+                     {"links": spec.array(OBJECT)}, legend_kinds=tuple(LINE_LABELS))
     if spec.failed(findings):
         return
     for i, item in enumerate(data["lanes"]):
@@ -1241,7 +1244,8 @@ def _swim_schema(data, findings):
     for i, link in enumerate(data.get("links", ())):
         where = "links[{}]".format(i)
         spec.record(link, where, findings, {"id": spec.identifier, "from": _port_reference, "to": _port_reference},
-                    {**WIRE, **HIGHLIGHT, "from_side": spec.choice(*SIDES), "to_side": spec.choice(*SIDES)})
+                    {**WIRE, **HIGHLIGHT, "label": spec.string,
+                     "from_side": spec.choice(*SIDES), "to_side": spec.choice(*SIDES)})
         for end in ("from", "to"):
             side = end+"_side"
             if _port_reference(link.get(end)) and "." in link[end] and link.get(side) in ("top", "bottom"):
@@ -1407,6 +1411,7 @@ def _swim_place(data, cards, layouts, slots, xs, stage_boxes, width, theme,
     cells = [Cell(id, columns[slots[id]], card_lanes[id], layout.width, layout.height)
              for id, layout in layouts.items()]
     ordered_links = link_order(links, data["steps"])
+    labels = {link["id"]: label_space(theme, link["label"]) for link in ordered_links if "label" in link}
     cell_columns = {cell.id: cell.col for cell in cells}
     fan = _swim_branches(ordered_links, cell_columns, card_lanes) if port_order == "fan" else {}
     forward_ports = (_swim_forward_ports(ordered_links, cell_columns)
@@ -1446,7 +1451,7 @@ def _swim_place(data, cards, layouts, slots, xs, stage_boxes, width, theme,
         preferred = _swim_fan_ports(fan, boxes) if fan else forward_ports
         wires = _route(links, boxes, bounds, (), theme, ports, overrides=preferred,
                        tracks_x=track_x, tracks_y=track_y, panels=stage_boxes+ordered_lanes, card_clearance=24,
-                       names=names, budget=budget, short_second=short_second, reuse_attempts=True)
+                       names=names, budget=budget, short_second=short_second, reuse_attempts=True, labels=labels)
         return lane_boxes, cards_inside, wires, y
 
     def compact(gaps, placed):
@@ -1657,9 +1662,11 @@ def _swim_paint(data, theme, font, slots):
 
     lanes, links = data["lanes"], data.get("links", ())
     cards, minimums = _swim_cards(data, theme)
-    legend = _legend(data, links, {"key": _local(data, "Key handoff", "주요 작업 순서"),
-                                   "pass": _local(data, "Handoff", "일 넘기기"),
-                                   "back": _local(data, "Rework", "수정 요청")})
+    legend = connector_legend(data, (_wire_kind(link) for link in links), {
+        "key": _local(data, "Key handoff", "주요 작업 순서"),
+        "pass": _local(data, "Handoff", "일 넘기기"),
+        "back": _local(data, "Return", "되돌아감"),
+    })
     identity = {key: any(lane.get(key) for lane in lanes) for key in ("sub", "icon", "role")}
     identity["icon"] = True
     head = max(155, *(_identity_width(lane, data, theme, identity)+4 for lane in lanes))
@@ -1708,7 +1715,10 @@ def _swim_paint(data, theme, font, slots):
     for id, (card, _) in cards.items():
         draw_card(canvas, card_boxes[id], card, layouts[id])
     for i, link in enumerate(links):
-        canvas.wire("swim-{}".format(i), wires[link["id"]].points, _wire_kind(link))
+        id, kind, wire = "swim-{}".format(i), _wire_kind(link), wires[link["id"]]
+        canvas.wire(id, wire.points, kind)
+        if "label" in link:
+            canvas.wire_label(id, wire.label, link["label"], kind, on_line=wire.on_line)
     canvas.frame_routes(wires.values())
     canvas.footer(bottom+29, legend)
     return canvas

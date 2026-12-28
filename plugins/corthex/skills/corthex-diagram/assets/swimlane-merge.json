@@ -52,6 +52,11 @@
       ]}]
     }
   ],
+  "legend": [
+    {"kind": "key", "label": "주요 작업 순서"},
+    {"kind": "pass", "label": "일 넘기기"},
+    {"kind": "back", "label": "수정 요청"}
+  ],
   "links": [
     {"id": "start-checks", "from": "pr", "to": "ci"},
     {"id": "start-review", "from": "pr", "to": "claude-review"},

@@ -751,6 +751,19 @@ def full_opacity(value):
         return False
 
 
+def nonpositive(value):
+    try:
+        return float(value.strip().rstrip("%")) <= 0
+    except ValueError:
+        return False
+
+
+def clear_paint(color, opacity):
+    color = color.strip().lower()
+    return (nonpositive(opacity) or color in NO_FILL or
+            re.fullmatch(r"#(?:[0-9a-f]{3}0|[0-9a-f]{6}00)", color) is not None)
+
+
 EMBEDDED_FONT = re.compile(
     r'@font-face\{font-family:Pretendard;src:url\(data:font/woff2;base64,[A-Za-z0-9+/]+={0,2}'
     r'\) format\("woff2"\);font-weight:100 900\}'
@@ -863,7 +876,7 @@ def fill_overlaps_ink(box, radii, ink):
     return dx*dx+dy*dy < 1
 
 
-def layout_overlaps(bounds, viewport, finding, *, check_boxes, cards, card_text, opaque_shapes, edges):
+def layout_overlaps(bounds, viewport, finding, *, check_boxes, cards, card_text, measured_ink, opaque_shapes, edges):
     """Check clipping, including text that straddles a box edge."""
     named_cards, text_owners = {}, {}
     if not check_boxes:
@@ -909,7 +922,8 @@ def layout_overlaps(bounds, viewport, finding, *, check_boxes, cards, card_text,
                 if check_boxes and not contains_rect(box, text):
                     finding("R3", "error", "text {} extends outside box {}".format(text_no, box_no))
                 elif text_no < box_no and box_no in opaque_shapes and text_no in card_text:
-                    if fill_overlaps_ink(box, opaque_shapes[box_no], card_text[text_no][1]):
+                    ink = measured_ink.get(text_no, card_text[text_no][1])
+                    if fill_overlaps_ink(box, opaque_shapes[box_no], ink):
                         obscured.add(frozenset((box_no, text_owners.get(text_no))))
                         finding("R4", "error", "box {} obscures text {}".format(box_no, text_no))
         active.append((rect, kind, no))
@@ -934,6 +948,21 @@ def text_extent(x, y, font, advance, anchor, vertical, baseline, *, cautious=Fal
     else:
         above, below = (.75, .12) if cautious else (1, .22)
     return left, y-font*above, left+advance, y+font*below
+
+
+def measured_text_ink(box, tr, font, vertical, baseline, coordinate):
+    """Keep the measured advance and estimate the ink across a single line."""
+    cross = 0 if vertical else 1
+    estimate = text_extent(0, 0, font, 0, "start", vertical, baseline, cautious=True)
+    low, high = sorted((estimate[cross]*tr[cross], estimate[cross+2]*tr[cross]))
+    start, end = box[cross], box[cross+2]
+    depth = high-low
+    if end-start <= depth:
+        return box
+    top = ((start+end-depth)/2 if coordinate is None else coordinate*tr[cross]+tr[cross+2]+low)
+    start = max(start, min(top, end-depth))
+    end = start+depth
+    return (start, box[1], end, box[3]) if vertical else (box[0], start, box[2], end)
 
 
 def text_offset(value, font):
@@ -1019,7 +1048,7 @@ def svg_check(source):
     by its SVG id. The exemption applies only to a verified opaque label.
     """
     out, edges, bounds = [], [], []
-    cards, card_text, opaque_shapes = set(), {}, {}
+    cards, card_text, measured_ink, opaque_shapes = set(), {}, {}, {}
     plotted = 0
     labels, endpoints, arrows, used_markers = {}, [], [], set()
     unmarked_arrows = []
@@ -1064,7 +1093,7 @@ def svg_check(source):
         return box
 
     def walk(el, tr, font, anchor, in_node=False, in_cluster=False, top=False, label=None,
-             paint=("black", "1", True, True),
+             paint=("black", "1", True, True), text_stroke=("none", "1", "1"), hidden=False,
              text_flow=("horizontal-tb", "auto"), in_edge_label=False):
         nonlocal complete, count, plotted
         tag = el.tag.split("}")[-1]
@@ -1087,7 +1116,17 @@ def svg_check(source):
             return
         fill, fill_opacity, opaque, normal_blend = paint
         fill, fill_opacity = prop("fill", fill), prop("fill-opacity", fill_opacity)
-        opaque = (opaque and full_opacity(prop("opacity", "1")) and
+        opacity = prop("opacity", "1")
+        hidden = hidden or nonpositive(opacity)
+        stroke, stroke_opacity, stroke_width = text_stroke
+        stroke = prop("stroke", stroke)
+        stroke_opacity, stroke_width = prop("stroke-opacity", stroke_opacity), prop("stroke-width", stroke_width)
+        if tag == "text":
+            width = stroke_width.strip()
+            no_stroke = clear_paint(stroke, stroke_opacity) or nonpositive(width[:-2] if width.endswith("px") else width)
+            if hidden or (no_stroke and clear_paint(fill, fill_opacity) and not list(el)):
+                return
+        opaque = (opaque and full_opacity(opacity) and
                   all(prop(key, "none") == "none" for key in ("mask", "clip-path", "filter")))
         normal_blend = normal_blend and prop("mix-blend-mode", "normal") == "normal"
         owner = el.get("data-diagram-label-for")
@@ -1209,6 +1248,15 @@ def svg_check(source):
                             pass  # Percentages and per-glyph positions already have measured bounds.
                     origin = ((left+right)/2, inline) if vertical else (inline, (top_edge+bottom)/2)
                     card_text[no] = origin, measured, font*abs(tr[0]), vertical, anchor == "middle", in_node
+                    if check_fill_order and no_stroke and not list(el):
+                        coordinate = "x" if vertical else "y"
+                        try:
+                            at = (n(coordinate)+text_offset(prop("d"+coordinate), font)
+                                  if prop(coordinate) is not None else None)
+                        except ValueError:
+                            pass  # Per-glyph or relative positions need the measured box.
+                        else:
+                            measured_ink[no] = measured_text_ink(measured, tr, font, vertical, baseline, at)
             explicit_edge = (el.get("data-diagram-edge") == "true" or el.get("data-edge") == "true" or
                              "flowchart-link" in classes or bool(el.get("marker-end")))
             if el.get("data-diagram-geometry") == "true" and not explicit_edge:
@@ -1321,6 +1369,7 @@ def svg_check(source):
                 opaque_shapes[no] = radii
             for child in el:
                 walk(child,tr,font,anchor,in_node,in_cluster,label=label,paint=(fill,fill_opacity,opaque,normal_blend),
+                     text_stroke=(stroke, stroke_opacity, stroke_width), hidden=hidden,
                      text_flow=(writing, baseline),in_edge_label=in_edge_label)
         except CurvedPath:
             finding("R2","error","connector {} uses a curve or arc other than a tangent right-angle turn up to 14 px".format(no))
@@ -1425,7 +1474,7 @@ def svg_check(source):
             complete = False
             finding("R1", "warn", "SVG needs a measurable canvas or viewBox")
     layout_overlaps(bounds, viewport, finding, check_boxes=static, cards=cards, card_text=card_text,
-                    opaque_shapes=opaque_shapes, edges=edges)
+                    measured_ink=measured_ink, opaque_shapes=opaque_shapes, edges=edges)
     return out,len(bounds),len(edges)+plotted,complete
 
 

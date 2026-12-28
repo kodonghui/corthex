@@ -4,7 +4,7 @@ description: CORTHEX domain discovery. Use when the user runs or summarizes even
 license: Apache-2.0
 metadata:
   author: kodonghui
-  version: "0.46.1"
+  version: "0.46.2"
 ---
 
 # Domain discovery
