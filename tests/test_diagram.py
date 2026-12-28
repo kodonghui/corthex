@@ -639,6 +639,43 @@ class StaticSvgTest(unittest.TestCase):
         findings, _, _, _ = diagram_check.svg_check(source)
         self.assertEqual(findings, [(1, "R4", "error", "text 3 overlaps text 2")])
 
+    def test_text_that_overflows_a_box_is_rejected_with_a_connector(self):
+        body = ('<rect x="10" y="10" width="80" height="55"/>'
+                '{}'
+                '<line x1="90" y1="58" x2="180" y2="58" stroke="black"/>')
+        short = '<text x="18" y="42" font-size="14">Task</text>'
+        self.assertEqual(diagram_check.svg_check(self.svg(body.format(short), static=False))[0], [])
+        for label in ('<text x="18" y="42" font-size="14">Label exceeds its card</text>',
+                      '<text data-diagram-box="18 25 123 47">Measured label</text>'):
+            with self.subTest(label=label):
+                source = self.svg(body.format(label), static=False)
+                self.assertEqual(diagram_check.svg_check(source),
+                                 ([(1, "R3", "error", "text 3 extends outside box 2")], 2, 1, True))
+                with tempfile.TemporaryDirectory() as tmp:
+                    path = Path(tmp) / "overflow.svg"
+                    path.write_text(source, encoding="utf-8")
+                    self.assertEqual(run("--require-check", path).returncode, 1)
+
+    def test_connector_svg_allows_narrow_text_and_cluster_headings(self):
+        source = self.svg(
+            '<rect x="10" y="10" width="74" height="36"/>'
+            '<text x="18" y="32" font-size="14">illicit filling</text>'
+            '<g class="cluster"><rect x="150" y="9" width="30" height="60"/>'
+            '<text x="167" y="53" font-size="14" text-anchor="middle">Subgraph</text>'
+            '<foreignObject x="130" y="58" width="60" height="12"/></g>'
+            '<line x1="10" y1="85" x2="180" y2="85" stroke="black"/>', static=False)
+        self.assertEqual(diagram_check.svg_check(source), ([], 5, 1, True))
+
+    def test_measured_text_accepts_percentage_and_per_glyph_coordinates(self):
+        for coordinate in ("30%", "30 42 51 59"):
+            for connector in ('', '<line x1="90" y1="58" x2="180" y2="58"/>'):
+                with self.subTest(coordinate=coordinate, linked=bool(connector)):
+                    source = self.svg(
+                        '<rect x="10" y="10" width="80" height="55"/>'
+                        '<text x="{}" data-diagram-box="30 24 70 45"><tspan>Task</tspan></text>'
+                        .format(coordinate) + connector, static=not connector)
+                    self.assertEqual(diagram_check.svg_check(source), ([], 2, int(bool(connector)), True))
+
 
 class CommandTest(unittest.TestCase):
     def setUp(self):

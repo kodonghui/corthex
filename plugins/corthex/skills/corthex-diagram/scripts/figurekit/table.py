@@ -1,6 +1,6 @@
 """Measured schedules, swimlanes, work breakdowns and journey maps."""
 from collections import defaultdict
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, datetime, time, timedelta
 from itertools import accumulate
 import math
@@ -602,20 +602,23 @@ def _gantt_paint(data, theme, font, timeline, positions, links):
 
 
 def _route(links, boxes, bounds, obstacles, theme, ports=None, *,
-           overrides=None, tracks_x=(), tracks_y=(), panels=(), card_clearance=0, names=None, budget=None):
+           overrides=None, tracks_x=(), tracks_y=(), panels=(), card_clearance=0,
+           names=None, budget=None, short_second=False):
     def port(link, end):
+        reference = link[end]
+        side = link.get(end+"_side")
+        if ports and reference in ports:
+            fixed = ports[reference]
+            return replace(fixed, sides=(side,)) if side else fixed
         if overrides and (link["id"], end) in overrides:
             return overrides[link["id"], end]
-        reference = link[end]
-        if ports and reference in ports:
-            return ports[reference]
-        return Port(reference, (link[end+"_side"],) if end+"_side" in link else SIDES)
+        return Port(reference, (side,) if side else SIDES)
 
     safe_links = [Link(link["id"], port(link, "from"), port(link, "to"), tie=link_tie(link)) for link in links]
     return route(boxes, safe_links, bounds=bounds, obstacles=obstacles, tracks_x=tracks_x,
                  tracks_y=tracks_y, radius=theme["wire_radius"], head=theme["arrow_length"],
                  port=theme["port_radius"], panels=panels, panel_clearance=17, card_clearance=card_clearance,
-                 names=names, budget=budget)
+                 names=names, budget=budget, short_second=short_second)
 
 
 def gantt(data, findings, theme, font):
@@ -1236,8 +1239,13 @@ def _swim_schema(data, findings):
                       required={"lane": spec.identifier, "stage": spec.identifier},
                       optional={"col": spec.integer, "path": spec.choice("key"), "accent": spec.boolean})
     for i, link in enumerate(data.get("links", ())):
-        spec.record(link, "links[{}]".format(i), findings,
-                    {"id": spec.identifier, "from": _port_reference, "to": _port_reference}, {**WIRE, **HIGHLIGHT})
+        where = "links[{}]".format(i)
+        spec.record(link, where, findings, {"id": spec.identifier, "from": _port_reference, "to": _port_reference},
+                    {**WIRE, **HIGHLIGHT, "from_side": spec.choice(*SIDES), "to_side": spec.choice(*SIDES)})
+        for end in ("from", "to"):
+            side = end+"_side"
+            if _port_reference(link.get(end)) and "." in link[end] and link.get(side) in ("top", "bottom"):
+                spec.error(findings, "T1", where+"."+side, "a named row port uses left or right")
 
 
 def _swim_slots(steps, findings):
@@ -1259,6 +1267,41 @@ def _swim_slots(steps, findings):
     return slots
 
 
+def _swim_flow_slots(steps, links):
+    """Try advancing a phase's unpinned cards in handoff order."""
+    next_steps = defaultdict(set)
+    incoming = defaultdict(set)
+    reserved = defaultdict(set)
+    for link in links:
+        start, end = (link[key].partition(".")[0] for key in ("from", "to"))
+        if start != end and link.get("kind") != "back" and steps[start]["stage"] == steps[end]["stage"]:
+            incoming[end].add(start)
+            next_steps[start].add(end)
+    slots = {}
+    for id, step in steps.items():
+        if "col" in step:
+            slots[id] = step["stage"], step["col"]
+            reserved[step["stage"]].add(step["col"])
+
+    remaining = dict(steps)
+    cursors = defaultdict(int)
+    while remaining:
+        # Keep input order among independent steps and break cycles in that order.
+        id = next((id for id in remaining if not incoming[id]), next(iter(remaining)))
+        stage = remaining.pop(id)["stage"]
+        if id in slots:
+            col = slots[id][1]
+        else:
+            col = cursors[stage]
+            while col in reserved[stage]:
+                col += 1
+            slots[id] = stage, col
+        cursors[stage] = max(cursors[stage], col+1)
+        for successor in next_steps[id]:
+            incoming[successor].discard(id)
+    return slots
+
+
 def _swim_cards(data, theme):
     from .blocks import measure_card
 
@@ -1275,13 +1318,23 @@ SWIM_LANE_GAP = 16
 SWIM_STAGE_GAP = 48
 SWIM_CARD_INSET = 18
 SWIM_TOP_GAP = 40
+SWIM_WIDTHS = (*WIDTHS, 1920, 2240, 2880)
+
+
+@dataclass(frozen=True)
+class _SwimSpacing:
+    lane: int = SWIM_LANE_GAP
+    column: int = SWIM_STAGE_GAP
+    inset: int = SWIM_CARD_INSET
+    edge: int = 0
+    outside: bool = False
 
 
 def _swim_fan_ports(links, boxes, card_lanes):
     groups = defaultdict(list)
     for link in links:
         start, end = link["from"], link["to"]
-        if start not in boxes or end not in boxes:
+        if start not in boxes or end not in boxes or "from_side" in link or "to_side" in link:
             continue
         travel = card_lanes[end]-card_lanes[start]
         if not travel:
@@ -1308,7 +1361,25 @@ def _swim_fan_ports(links, boxes, card_lanes):
     return ports
 
 
-def _swim_place(data, cards, layouts, slots, xs, row_heights, stage_boxes, width, theme):
+def _swim_forward_ports(links, columns):
+    """Keep consecutive handoffs in their own channels when each card has a column."""
+    if len(set(columns.values())) != len(columns):
+        return {}
+    ports = {}
+    used = set()
+    for link in links:
+        start, end = link["from"], link["to"]
+        if (start not in columns or end not in columns or columns[end] != columns[start]+1 or
+                start in used or link.get("kind") == "back" or "from_side" in link or "to_side" in link):
+            continue
+        used.add(start)
+        ports[link["id"], "from"] = Port(start, ("right",))
+        ports[link["id"], "to"] = Port(end, ("left",))
+    return ports
+
+
+def _swim_place(data, cards, layouts, slots, xs, stage_boxes, width, theme,
+                spacing, budget, *, port_order, short_second):
     lanes, links = data["lanes"], data.get("links", ())
     margin = theme["margin"]
     head_bottom = stage_boxes[0].bottom
@@ -1316,20 +1387,23 @@ def _swim_place(data, cards, layouts, slots, xs, row_heights, stage_boxes, width
     lane_indexes = {lane["id"]: i for i, lane in enumerate(lanes)}
     card_lanes = {id: lane_indexes[card["lane"]] for id, (card, _) in cards.items()}
     names = {id: card["label"] for id, (card, _) in cards.items()}
-    budget = RouteBudget()
     columns = {slot: i for i, slot in enumerate(xs)}
     cells = [Cell(id, columns[slots[id]], card_lanes[id], layout.width, layout.height)
              for id, layout in layouts.items()]
     ordered_links = link_order(links, data["steps"])
+    forward_ports = (_swim_forward_ports(ordered_links, {cell.id: cell.col for cell in cells})
+                     if port_order == "forward" else {})
     card_links = [Link(link["id"], *(Port(link[field], (link[field+"_side"],) if field+"_side" in link else SIDES)
                                     for field in ("from", "to")))
                   for link in ordered_links if link["from"] in cards and link["to"] in cards]
     heights = {cell.id: cell.height for cell in size_side_ports(cells, card_links)}
+    row_heights = defaultdict(lambda: 66)
     for id, (card, _) in cards.items():
-        row_heights[card["lane"]] = max(row_heights[card["lane"]], heights[id]+2*SWIM_CARD_INSET)
+        row_heights[card["lane"]] = max(row_heights[card["lane"]], heights[id]+2*spacing.inset)
 
-    def arrange(gaps, fan, outside):
-        y = head_bottom+SWIM_TOP_GAP
+    def arrange(gaps):
+        top_gap = SWIM_TOP_GAP+spacing.edge
+        y = head_bottom+top_gap
         lane_boxes = {}
         for lane, gap in zip(lanes, (*gaps, 0)):
             id = lane["id"]
@@ -1338,26 +1412,26 @@ def _swim_place(data, cards, layouts, slots, xs, row_heights, stage_boxes, width
         cards_inside, boxes, ports = {}, {}, {}
         for id, (card, _) in cards.items():
             left, right = xs[slots[id]]
-            top = lane_boxes[card["lane"]].top+SWIM_CARD_INSET
+            top = lane_boxes[card["lane"]].top+spacing.inset
             layout = layouts[id]
             inside = Rect(left+4, top, right-4, top+heights[id])
             cards_inside[id] = inside
             boxes[id] = layout.outer(inside)
             ports.update({id+"."+name: Port(id, ("right", "left"), offset) for name, offset in layout.ports.items()})
         ordered_lanes = list(lane_boxes.values())
-        track_y = [head_bottom+SWIM_TOP_GAP/2]
+        track_y = [head_bottom+top_gap/2]
         track_y += [(a.bottom+b.top)/2 for a, b in zip(ordered_lanes, ordered_lanes[1:])
                     if b.top-a.bottom >= 34]
         first_slot = next(iter(xs.values()))
-        right = width-theme["board_inset"]-4 if outside else width-margin
-        bounds = Rect(first_slot[0]-7, head_bottom+17, right, y+22)
-        preferred = _swim_fan_ports(ordered_links, boxes, card_lanes) if fan else None
+        right = width-theme["board_inset"]-4 if spacing.edge or spacing.outside else width-margin
+        bounds = Rect(first_slot[0]-7-spacing.edge, head_bottom+17, right, y+22+spacing.edge)
+        preferred = _swim_fan_ports(ordered_links, boxes, card_lanes) if port_order == "fan" else forward_ports
         wires = _route(links, boxes, bounds, (), theme, ports, overrides=preferred,
                        tracks_x=track_x, tracks_y=track_y, panels=stage_boxes+ordered_lanes, card_clearance=24,
-                       names=names, budget=budget)
+                       names=names, budget=budget, short_second=short_second)
         return lane_boxes, cards_inside, wires, y
 
-    def compact(gaps, fan, placed, outside):
+    def compact(gaps, placed):
         while True:
             lane_boxes, _, wires, _ = placed
             horizontal = {a[1] for wire in wires.values() for a, b in zip(wire.points, wire.points[1:])
@@ -1370,8 +1444,8 @@ def _swim_place(data, cards, layouts, slots, xs, row_heights, stage_boxes, width
                 trial[i] = SWIM_LANE_GAP
                 try:
                     with budget.share(len(lanes)):
-                        placed = arrange(trial, fan, outside)
-                except spec.LayoutError:
+                        placed = arrange(trial)
+                except RouteError:
                     if budget.spent:
                         return placed
                     continue
@@ -1380,42 +1454,19 @@ def _swim_place(data, cards, layouts, slots, xs, row_heights, stage_boxes, width
             else:
                 return placed
 
-    error = None
-    attempts = [(fan, outside, gap) for fan, outside in ((True, False), (False, False), (True, True), (False, True))
-                for gap in (SWIM_LANE_GAP, 38, 54)]
-    for i, (fan, outside, gap) in enumerate(attempts):
-        gaps = [gap]*(len(lanes)-1)
-        try:
-            with budget.share(len(attempts)-i):
-                placed = arrange(gaps, fan, outside)
-        except RouteError as exc:
-            error = exc
-            if budget.spent:
-                break
-        else:
-            return compact(gaps, fan, placed, outside) if gap > SWIM_LANE_GAP else placed
-    first, last = error.endpoints
-    raise spec.LayoutError(
-        "links[{}] ({}: {} → {}): {}; keep just those steps and this link in a separate swimlane"
-        .format(next(i for i, link in enumerate(links) if link["id"] == error.link_id),
-                error.link_id, first, last, error.reason))
+    gaps = [spacing.lane]*(len(lanes)-1)
+    placed = arrange(gaps)
+    return compact(gaps, placed) if spacing.lane > SWIM_LANE_GAP else placed
 
 
-def _swim_paint(data, theme, font, slots):
-    from .blocks import draw_card, measure_card
+def _swim_grid(data, theme, slots, cards, minimums, head, legend, spacing):
+    from .blocks import measure_card
 
-    lanes, stages, links = data["lanes"], data["stages"], data.get("links", ())
-    cards, minimums = _swim_cards(data, theme)
-    legend = _legend(data, links, {"key": _local(data, "Key handoff", "주요 작업 순서"),
-                                   "pass": _local(data, "Handoff", "일 넘기기"),
-                                   "back": _local(data, "Rework", "수정 요청")})
-    identity = {key: any(lane.get(key) for lane in lanes) for key in ("sub", "icon", "role")}
-    identity["icon"] = True
-    head = max(155, *(_identity_width(lane, data, theme, identity)+4 for lane in lanes))
+    stages = data["stages"]
     used = defaultdict(list)
     for id, slot in slots.items():
         used[slot].append(id)
-    gap = SWIM_STAGE_GAP
+    gap = spacing.column
     widths = {}
     stage_slots = {}
     for stage in stages:
@@ -1427,13 +1478,13 @@ def _swim_paint(data, theme, font, slots):
         for slot in cols:
             widths[slot] = max([116, heading+24 if len(cols) == 1 else 0] +
                                [minimums[id].min_width+8 for id in used[slot]])
-    needed = head + 22 + sum(widths.values()) + gap*(len(widths)-1)
+    needed = head + 22 + sum(widths.values()) + gap*(len(widths)-1) + 2*spacing.edge
     width = _width(data, theme, needed, legend, "lanes[].label, stages[].label or steps[].label",
-                   widths=(*WIDTHS, 1920, 2240, 2880))
+                   widths=SWIM_WIDTHS)
     margin = theme["margin"]
     extra = (width - 2*margin - needed)/len(widths)
     xs = {}
-    x = margin+head+14
+    x = margin+head+14+spacing.edge
     for slot, value in widths.items():
         xs[slot] = (x, x+value+extra)
         x = xs[slot][1]+gap
@@ -1449,15 +1500,95 @@ def _swim_paint(data, theme, font, slots):
     top = theme["content_top"]
     head_height = max(40, max(17*(len(lines)+len(sub))+18 for _, _, (lines, sub) in stage_text.values()))
     layouts = {}
-    row_heights = defaultdict(lambda: 66)
     for id, (card, where) in cards.items():
         left, right = xs[slots[id]]
-        layout = measure_card(card, theme, right-left-8, lang=data.get("lang"), min_width=146, where=where)
-        row_heights[card["lane"]] = max(row_heights[card["lane"]], layout.height+2*SWIM_CARD_INSET)
-        layouts[id] = layout
+        layouts[id] = measure_card(card, theme, right-left-8, lang=data.get("lang"), min_width=146, where=where)
     stage_boxes = [Rect(left, top, right, top+head_height) for left, right, _ in stage_text.values()]
-    lane_boxes, card_boxes, wires, bottom = _swim_place(
-        data, cards, layouts, slots, xs, row_heights, stage_boxes, width, theme)
+    return width, xs, stage_text, stage_boxes, layouts
+
+
+def _swim_detour(links, slots, wires):
+    """Measure the largest detour or leftward handoff inside a phase."""
+    worst = 0
+    for link in links:
+        if _wire_kind(link) == "back":
+            continue
+        points = wires[link["id"]].points
+        (x, y), (u, v) = points[0], points[-1]
+        length = sum(abs(a-c)+abs(b-d) for (a, b), (c, d) in zip(points, points[1:]))
+        worst = max(worst, length-abs(x-u)-abs(y-v))
+        start, end = (slots[link[key].partition(".")[0]] for key in ("from", "to"))
+        if start[0] == end[0] and start[1] > end[1]:
+            worst = max(worst, x-u)
+    return worst
+
+
+def _swim_paint(data, theme, font, slots):
+    from .blocks import draw_card
+
+    lanes, links = data["lanes"], data.get("links", ())
+    cards, minimums = _swim_cards(data, theme)
+    legend = _legend(data, links, {"key": _local(data, "Key handoff", "주요 작업 순서"),
+                                   "pass": _local(data, "Handoff", "일 넘기기"),
+                                   "back": _local(data, "Rework", "수정 요청")})
+    identity = {key: any(lane.get(key) for lane in lanes) for key in ("sub", "icon", "role")}
+    identity["icon"] = True
+    head = max(155, *(_identity_width(lane, data, theme, identity)+4 for lane in lanes))
+
+    budget = RouteBudget()
+    flow_slots = None
+    best = None
+    initial = _swim_grid(data, theme, slots, cards, minimums, head, legend, _SwimSpacing())
+    attempts = (
+        (False, _SwimSpacing(), "fan"),
+        (False, _SwimSpacing(lane=38), "fan"),
+        (False, _SwimSpacing(lane=54), "fan"),
+        (False, _SwimSpacing(lane=54, column=80, inset=44, edge=32), None),
+        (True, _SwimSpacing(lane=38, edge=20), None),
+        (True, _SwimSpacing(lane=54, inset=36, edge=42), "forward"),
+        (True, _SwimSpacing(lane=54, column=64, inset=36, edge=28), None),
+        (True, _SwimSpacing(lane=74, inset=48, edge=40), None),
+        (False, _SwimSpacing(lane=74, column=92, inset=58, edge=56), None),
+    )
+    if initial[0] == SWIM_WIDTHS[-1]:
+        # The wider layouts can run out of canvas room. Try an outer route at the original width.
+        outer = tuple((False, _SwimSpacing(lane=gap, outside=True), ports)
+                      for ports in ("fan", None) for gap in (16, 38, 54))
+        attempts = (*attempts[:3], *outer, *attempts[3:])
+    # Give the original layout its original share, then divide the remaining search.
+    for i, (flow, spacing, port_order) in enumerate(attempts):
+        if flow and flow_slots is None:
+            flow_slots = _swim_flow_slots({step["id"]: step for step in data["steps"]}, links)
+        positions = flow_slots if flow else slots
+        try:
+            width, xs, stage_text, stage_boxes, layouts = initial if i == 0 else _swim_grid(
+                data, theme, positions, cards, minimums, head, legend, spacing)
+        except spec.WidthError:
+            continue
+        try:
+            with budget.share(12 if i == 0 else len(attempts)-i):
+                placed = _swim_place(
+                    data, cards, layouts, positions, xs, stage_boxes, width, theme, spacing, budget,
+                    port_order=port_order, short_second=bool(i))
+        except RouteError as exc:
+            error = exc
+            continue
+        # Keep the original layout. When a retry finds a long detour, compare it with the later layouts.
+        detour = _swim_detour(links, positions, placed[2]) if i else 0
+        if best is None or detour < best[0]:
+            best = detour, (width, stage_text, stage_boxes, layouts, placed)
+        if detour <= 2*SWIM_STAGE_GAP:
+            break
+    if best is None:
+        first, last = error.endpoints
+        reason = ("searched {} routing candidates and states".format(budget.limit)
+                  if budget.spent else "no clear orthogonal route")
+        raise spec.LayoutError(
+            "links[{}] ({}: {} → {}): {}. Split the stage, set steps[].col, or choose from_side/to_side"
+            .format(next(i for i, link in enumerate(links) if link["id"] == error.link_id),
+                    error.link_id, first, last, reason))
+
+    _, (width, stage_text, stage_boxes, layouts, (lane_boxes, card_boxes, wires, bottom)) = best
     canvas = _canvas(data, theme, width, bottom+theme["footer_space"], font)
     for box, (_, _, (lines, sub)) in zip(stage_boxes, stage_text.values()):
         canvas.rect(box, theme["strip"], radius=8, layer="panels")

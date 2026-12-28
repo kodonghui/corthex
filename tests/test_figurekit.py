@@ -228,6 +228,27 @@ def architecture_case():
 
 
 class RoutingTest(unittest.TestCase):
+    def test_line_label_moves_away_from_a_neighbour_when_there_is_room(self):
+        boxes = {"s1": Rect(180, 80, 245, 120), "t1": Rect(180, 260, 245, 300),
+                 "s2": Rect(260, 25, 300, 55), "t2": Rect(260, 270, 300, 300)}
+        links = [Link("delivery", Port("s1", ("bottom",), 40), Port("t1", ("top",), 40),
+                      LineLabel(44, 24, side_gap=8)),
+                 Link("receipt", Port("s2", ("bottom",), 15), Port("t2", ("top",), 15))]
+        bounds = Rect(40, 0, 360, 350)
+        right = ((275, 55), (275, 270))
+        for obstacles in ((), (Rect(160, 120, 212, 260),)):
+            with self.subTest(obstacles=obstacles):
+                wires = route(boxes, links, bounds=bounds, obstacles=obstacles)
+                self.assertEqual(wires["receipt"].points, right)
+                self.assertEqual(wires["delivery"].points, ((220, 120), (220, 260)))
+                label = wires["delivery"].label
+                if obstacles:
+                    self.assertEqual(label.left, 228)
+                    self.assertEqual(label.right, 272)
+                else:
+                    self.assertLess(label.right, 220)
+                    self.assertGreaterEqual(right[0][0]-label.right-1.5, 4)
+
     def test_optional_card_clearance_applies_to_parallel_runs_and_labels(self):
         boxes = {"a": Rect(80, 170, 220, 320), "b": Rect(460, 170, 570, 320)}
         link = Link("transfer", Port("a", ("right",), 50), Port("b", ("left",), 92),

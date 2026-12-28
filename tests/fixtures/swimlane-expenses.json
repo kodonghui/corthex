@@ -1,0 +1,43 @@
+{
+  "form": "swimlane",
+  "lang": "ko",
+  "title": "경비 정산",
+  "summary": "영수증에서 입금까지",
+  "caption": "영수증을 확인하고 전표를 만들어 송금합니다.",
+  "lanes": [
+    {"id": "boss", "label": "대표", "role": "person"},
+    {"id": "lead", "label": "팀장", "role": "person"},
+    {"id": "staff", "label": "담당자", "role": "person"},
+    {"id": "system", "label": "시스템", "role": "person"}
+  ],
+  "stages": [
+    {"id": "g0", "label": "신청"},
+    {"id": "g1", "label": "확인"},
+    {"id": "g2", "label": "승인"},
+    {"id": "g3", "label": "결제"},
+    {"id": "g4", "label": "송금"},
+    {"id": "g5", "label": "완료"}
+  ],
+  "steps": [
+    {"id": "s0", "label": "영수증 올리기", "lane": "staff", "stage": "g0"},
+    {"id": "s1", "label": "영수증 읽기", "lane": "system", "stage": "g1"},
+    {"id": "s2", "label": "내용 확인", "lane": "staff", "stage": "g1"},
+    {"id": "s3", "label": "한도 확인", "lane": "lead", "stage": "g1"},
+    {"id": "s4", "label": "예외 승인", "lane": "lead", "stage": "g2"},
+    {"id": "s5", "label": "전표 작성", "lane": "staff", "stage": "g2"},
+    {"id": "s6", "label": "결제 승인", "lane": "boss", "stage": "g3"},
+    {"id": "s7", "label": "송금", "lane": "staff", "stage": "g4"},
+    {"id": "s8", "label": "입금 확인", "lane": "boss", "stage": "g5"}
+  ],
+  "links": [
+    {"id": "l0", "from": "s0", "to": "s1"},
+    {"id": "l1", "from": "s1", "to": "s2"},
+    {"id": "l2", "from": "s2", "to": "s3"},
+    {"id": "l3", "from": "s3", "to": "s4"},
+    {"id": "l4", "from": "s4", "to": "s5"},
+    {"id": "l5", "from": "s5", "to": "s6"},
+    {"id": "l6", "from": "s6", "to": "s7"},
+    {"id": "l7", "from": "s7", "to": "s8"},
+    {"id": "l8", "from": "s7", "to": "s5", "kind": "back"}
+  ]
+}

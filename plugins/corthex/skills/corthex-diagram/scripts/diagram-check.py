@@ -829,23 +829,29 @@ def static_connector_tag(el):
                 for key in ("marker", "marker-start", "marker-mid", "marker-end")))
 
 
-def layout_overlaps(bounds, viewport, finding, *, check_boxes):
-    """Check clipping and text overlap. Static figures also check box nesting."""
+def layout_overlaps(bounds, viewport, finding, *, check_boxes, cards, card_text):
+    """Check clipping, including text that straddles a box edge."""
     active = []
     for rect, kind, no, _, _ in sorted(bounds, key=lambda item: item[0][1]):
         if viewport is not None and not contains_rect(viewport, rect):
             finding("R3", "error", "{} {} extends outside the canvas".format(kind, no))
-        if kind == "box" and not check_boxes:
-            continue
         active = [(b, k, n) for b, k, n in active if b[3] - rect[1] > EPS]
         for other, other_kind, other_no in active:
             if min(rect[2], other[2]) - max(rect[0], other[0]) <= EPS:
                 continue
             if kind == other_kind:
-                if kind == "text" or not (contains_rect(rect, other) or contains_rect(other, rect)):
+                if kind == "text" or (check_boxes and not (
+                        contains_rect(rect, other) or contains_rect(other, rect))):
                     finding("R4", "error", "{} {} overlaps {} {}".format(kind, no, other_kind, other_no))
             else:
                 text, text_no, box, box_no = (rect, no, other, other_no) if kind == "text" else (other, other_no, rect, no)
+                if not check_boxes:
+                    if box_no not in cards or text_no not in card_text:
+                        continue
+                    x, y, width = card_text[text_no]
+                    # A nearby connector label can straddle a card's edge without belonging to it.
+                    if not (box[0] <= x <= box[2] and box[1] <= y <= box[3] and width > box[2]-box[0]+EPS):
+                        continue
                 if not contains_rect(box, text):
                     finding("R3", "error", "text {} extends outside box {}".format(text_no, box_no))
         active.append((rect, kind, no))
@@ -921,6 +927,7 @@ def svg_check(source):
     by its SVG id. The exemption applies only to a verified opaque label.
     """
     out, edges, bounds = [], [], []
+    cards, card_text = set(), {}
     plotted = 0
     labels, endpoints, arrows, used_markers = {}, [], [], set()
     unmarked_arrows = []
@@ -961,7 +968,7 @@ def svg_check(source):
             bounds.append((box, tag, no, label, stroke))
         return box
 
-    def walk(el, tr, font, anchor, in_node=False, top=False, label=None, paint=("black", "1", True)):
+    def walk(el, tr, font, anchor, in_node=False, in_cluster=False, top=False, label=None, paint=("black", "1", True)):
         nonlocal complete, count, plotted
         tag = el.tag.split("}")[-1]
         decorated = el.get("data-diagram-decoration") == "true"
@@ -1031,6 +1038,7 @@ def svg_check(source):
                     tr = compose(tr, (1, 1, x,y))
             classes = set(el.get("class", "").split())
             in_node = in_node or "node" in classes
+            in_cluster = in_cluster or bool(classes & {"cluster", "subgraph"})
             if "font-size" in css or el.get("font-size"):
                 font = n("font-size")
             anchor = prop("text-anchor", anchor)
@@ -1084,7 +1092,16 @@ def svg_check(source):
                 box = numbers(marked)
                 if len(box) != 4:
                     raise ValueError
-                add_box(box, tr, "text" if tag == "text" else "box", no, label)
+                measured = add_box(box, tr, "text" if tag == "text" else "box", no, label)
+                if tag == "text" and label is None and measured:
+                    left, top_edge, right, bottom = measured
+                    x = {"start": left, "middle": (left+right)/2, "end": right}.get(anchor, left)
+                    if prop("x") is not None:
+                        try:
+                            x = point((n("x"), 0), tr)[0]
+                        except ValueError:
+                            pass  # Percentages and per-glyph positions already have measured bounds.
+                    card_text[no] = x, (top_edge+bottom)/2, right-left
             explicit_edge = (el.get("data-diagram-edge") == "true" or el.get("data-edge") == "true" or
                              "flowchart-link" in classes or bool(el.get("marker-end")))
             if el.get("data-diagram-geometry") == "true" and not explicit_edge:
@@ -1144,25 +1161,33 @@ def svg_check(source):
                     raise ValueError
                 add_box((min(v[::2]),min(v[1::2]),max(v[::2]),max(v[1::2])),tr,"box",no,label)
             elif tag == "text":
-                if list(el):  # multi-span layout needs a renderer's text bounds
-                    if not marked:
-                        raise ValueError
+                if marked:
                     return
+                if list(el):  # multi-span layout needs a renderer's text bounds
+                    raise ValueError
                 value = el.text or ""
                 x,y = n("x"),n("y")
                 width = sum(font*(1 if CJK_RE.match(ch) else .28 if ch == " " else .56) for ch in value)
+                if label is None:
+                    # Use cautious advances for unmeasured text before calling it wider than its card.
+                    # The general overlap check still uses the nominal bounds below.
+                    units = sum(.8 if CJK_RE.match(ch) else .18 if ch in " ijltfIr1|!.,:;'-"
+                                else .4 if "!" <= ch <= "~" else 0 for ch in value)
+                    origin = point((x, y-font*.39), tr)
+                    card_text[no] = (*origin, units*font*abs(tr[0]))
                 if anchor in ("middle","end"):
                     x -= width*(.5 if anchor == "middle" else 1)
-                if not marked:
-                    add_box((x,y-font,x+width,y+font*.22),tr,"text",no,label)
+                add_box((x,y-font,x+width,y+font*.22),tr,"text",no,label)
             elif not marked and tag in ("path", "use", "image"):
                 # A solid SVG path could be a node outline; do not claim its
                 # bounds were checked without known geometry.
                 raise ValueError
             elif tag not in ("svg", "g", "a", "rect", "text", "path", "polygon", "circle", "ellipse"):
                 raise ValueError
+            if tag == "rect" and (in_node or not in_cluster):
+                cards.add(no)
             for child in el:
-                walk(child,tr,font,anchor,in_node,label=label,paint=(fill,fill_opacity,opaque))
+                walk(child,tr,font,anchor,in_node,in_cluster,label=label,paint=(fill,fill_opacity,opaque))
         except CurvedPath:
             finding("R2","error","connector {} uses a curve or arc other than a tangent right-angle turn up to 14 px".format(no))
         except (ValueError, OverflowError):
@@ -1266,7 +1291,7 @@ def svg_check(source):
         except ValueError:
             complete = False
             finding("R1", "warn", "SVG needs a measurable canvas or viewBox")
-    layout_overlaps(bounds, viewport, finding, check_boxes=static)
+    layout_overlaps(bounds, viewport, finding, check_boxes=static, cards=cards, card_text=card_text)
     return out,len(bounds),len(edges)+plotted,complete
 
 

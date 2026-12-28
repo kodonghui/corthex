@@ -1,11 +1,16 @@
 """Layout and public input checks for the four planning forms."""
+from collections import Counter
+from itertools import product
+import json
 from pathlib import Path
+from random import Random
 import tempfile
 import unittest
 import xml.etree.ElementTree as ET
 
 from test_diagram import diagram_check
 from test_form_figure import SKILL, SVG, example, figure, run
+from figurekit import table
 from figurekit.widths import text_advance
 
 
@@ -34,6 +39,39 @@ def spine(root, wire):
 
 def task(id, label, depends=()):
     return {"id": id, "label": label, "role": "ai", "size": "S", "status": "done (#12)", "depends": list(depends)}
+
+
+def swim_link(start, end, id, **options):
+    return {"id": id, "from": "s{}".format(start), "to": "s{}".format(end), **options}
+
+
+def seeded_swimlane(seed, *, dense=False):
+    random = Random(seed)
+    names = ("대표", "팀장", "담당자", "시스템", "고객")
+    lanes = random.sample(range(len(names)), random.randint(2, 5 if dense else 4))
+    count = random.randint(6, 12 if dense else 9)
+    stages = random.randint(3, 6)
+    order = sorted(random.randrange(stages) for _ in range(count))
+    work = ("신청서 쓰기", "접수", "내용 확인", "한도 확인", "예외 승인", "전표 작성", "결제 승인",
+            "송금", "입금 확인", "안내 발송", "기록 보관", "재고 확인", "일정 잡기", "방문 점검")
+    steps = []
+    lane = None
+    for i, phase in enumerate(order):
+        lane = random.choice([other for other in lanes if other != lane]) if random.random() < .75 else random.choice(lanes)
+        steps.append(dict(id="s{}".format(i), label=work[(seed+i*3) % len(work)],
+                          lane="r{}".format(lane), stage="g{}".format(phase)))
+    links = [swim_link(i, i+1, "l{}".format(i)) for i in range(count-1)]
+    seen = {(i, i+1) for i in range(count-1)}
+    for i in range(random.randint(1, 4) if dense else random.randint(0, 1)):
+        a, b = random.sample(range(count), 2)
+        if (a, b) not in seen:
+            links.append(swim_link(a, b, "x{}".format(i), kind="back" if a > b else "pass"))
+            seen.add((a, b))
+    return dict(BASE, form="swimlane", lang="ko", steps=steps, links=links,
+                lanes=[dict(id="r{}".format(i), label=names[i], role="person")
+                       for i in lanes if any(step["lane"] == "r{}".format(i) for step in steps)],
+                stages=[dict(id="g{}".format(i), label=("신청", "확인", "승인", "결제", "송금", "완료")[j])
+                        for j, i in enumerate(sorted(set(order)))])
 
 
 class TableFormsTest(unittest.TestCase):
@@ -229,6 +267,88 @@ class TableFormsTest(unittest.TestCase):
                                      for first, second in zip(ids, ids[1:]))
             for theme in THEMES:
                 self.assert_checked(self.render(data, theme), 2*count)
+
+    def test_swimlane_draws_seeded_chains_and_branches(self):
+        for dense, seeds in ((False, (100, 102, 186, 238, 5011, 5050, 5079, 5140)),
+                             (True, (114, 130, 142, 214))):
+            for theme, seed in product(THEMES, seeds):
+                with self.subTest(theme=theme, seed=seed, dense=dense):
+                    data = seeded_swimlane(seed, dense=dense)
+                    self.assert_checked(self.render(data, theme), len(data["links"]))
+
+    def test_swimlane_can_route_at_the_width_limit(self):
+        data = seeded_swimlane(287)
+        next_col, stage_columns = Counter(), Counter()
+        for step in data["steps"]:
+            stage = step["stage"]
+            cell = step["lane"], stage
+            step["col"] = next_col[cell]
+            next_col[cell] += 1
+            stage_columns[stage] = max(stage_columns[stage], next_col[cell])
+        data["stages"].append(dict(id="archive", label="보관"))
+        data["steps"].extend(dict(id="record{}".format(i), label="문서 정리",
+                                  lane=data["lanes"][0]["id"], stage="archive", col=i)
+                             for i in range(13-sum(stage_columns.values())))
+        for theme in THEMES:
+            with self.subTest(theme=theme):
+                canvas = self.render(data, theme)
+                self.assertEqual(canvas.width, 2880)
+                self.assert_checked(canvas, len(data["links"]))
+
+    def test_swimlane_expense_flow_keeps_the_payment_handoff_short_in_every_tested_order(self):
+        path = Path(__file__).parent / "fixtures" / "swimlane-expenses.json"
+        data = json.loads(path.read_text(encoding="utf-8"))
+        orders = [data["links"], *(Random(seed).sample(data["links"], len(data["links"])) for seed in (0, 5, 11))]
+        for theme in THEMES:
+            expected = None
+            for order in orders:
+                with self.subTest(theme=theme, order=[link["id"] for link in order]):
+                    canvas = self.render(dict(data, links=order), theme)
+                    self.assert_checked(canvas, len(order))
+                    root = shape(canvas)
+                    paths = {link["id"]: spine(root, "swim-{}".format(i)) for i, link in enumerate(order)}
+                    payment = paths["l5"]
+                    (x, y), (u, v) = payment[0][0], payment[-1][1]
+                    length = sum(abs(a-c)+abs(b-d) for (a, b), (c, d) in payment)
+                    self.assertAlmostEqual(length, abs(u-x)+abs(v-y), places=3)
+                    if expected is None:
+                        expected = paths
+                    self.assertEqual(paths, expected)
+
+    def test_swimlane_side_fields_pin_card_and_row_ports(self):
+        data = dict(BASE, form="swimlane",
+                    lanes=[dict(id="r1", label="Reviewer", role="person")],
+                    stages=[dict(id=id, label=id.title()) for id in ("review", "close")],
+                    steps=[{"id": "s0", "label": "Review", "lane": "r1", "stage": "review", "blocks": [
+                        {"type": "rows", "items": [{"id": "ok", "label": "Accepted"}]}]},
+                           dict(id="s1", label="Close", lane="r1", stage="close")],
+                    links=[{"id": "resolve", "from": "s0.ok", "to": "s1", "from_side": "right", "to_side": "top"}])
+        for theme in THEMES:
+            canvas = self.render(data, theme)
+            self.assert_checked(canvas, 1)
+            root = shape(canvas)
+            a, b = box(root, "s0"), box(root, "s1")
+            legs = spine(root, "swim-0")
+            self.assertAlmostEqual(legs[0][0][0], float(a.get("x"))+float(a.get("width")), places=3)
+            self.assertAlmostEqual(legs[-1][1][1], float(b.get("y")), places=3)
+        data["links"][0]["from_side"] = "top"
+        self.assert_invalid(data, "T1", "a named row port uses left or right")
+
+    def test_swimlane_flow_order_respects_explicit_columns(self):
+        steps = {id: dict(id=id, stage="review", lane=lane) for id, lane in (("s2", "r2"), ("s0", "r1"), ("s1", "r1"))}
+        steps["s1"]["col"] = 7
+        links = [swim_link(0, 1, "begin"), swim_link(1, 2, "finish"), swim_link(2, 0, "redo", kind="back")]
+        self.assertEqual(table._swim_flow_slots(steps, links), {"s0": ("review", 0), "s1": ("review", 7),
+                                                               "s2": ("review", 8)})
+
+    def test_swimlane_failure_names_the_available_layout_fields(self):
+        data = dict(BASE, form="swimlane",
+                    lanes=[dict(id="r{}".format(i), label="Owner {}".format(i), role="person") for i in range(3)],
+                    stages=[dict(id="g{}".format(i), label="Phase {}".format(i)) for i in range(2)],
+                    steps=[dict(id="s{}".format(i), label="Card {}".format(i), col=0,
+                                lane="r{}".format(i % 3), stage="g{}".format(i//3)) for i in range(6)],
+                    links=[swim_link(a, b, "line{}{}".format(a, b)) for a, b in product(range(3), range(3, 6))])
+        self.assert_invalid(data, "T3", "Split the stage, set steps[].col, or choose from_side/to_side")
 
     def test_wbs_reflows_by_group_count_and_checks_predecessors(self):
         for count in (2, 4, 8):
