@@ -6,8 +6,8 @@ from typing import Callable, Dict, Tuple
 from .draw import ROW_GAP, ROW_PAD, boundary_text, number_width, pill_width, row_label_inset
 from .icons import ICONS
 from .route import Rect
-from .spec import (OBJECTS, LayoutError, WidthError, array, boolean, choice, error, identifier, integer,
-                   record, string, unique)
+from .spec import (OBJECTS, LayoutError, WidthError, array, boolean, choice, error, identifier, mapping, record,
+                   rule, string, unique, whole)
 from .theme import (BADGE_GAP, BADGE_NAME_GAP, NUMBER_GAP, PILL_HEIGHT, PILL_SIZE, ROLE_ICONS, ROLES,
                     SMALL_PILL_HEIGHT, SMALL_PILL_SIZE, THEMES)
 from .widths import text_width, wrap
@@ -31,18 +31,19 @@ _ITEMS = {
 }
 _BLOCKS = {
     **{kind: ({"items": OBJECTS}, {}) for kind in _ITEMS},
-    "values": ({"items": OBJECTS}, {"value_lines": lambda value: integer(value) and 1 <= value <= 2}),
-    "chips": ({"items": OBJECTS}, {"columns": lambda value: integer(value) and value > 0}),
+    "values": ({"items": OBJECTS}, {"value_lines": whole(1, 2)}),
+    "chips": ({"items": OBJECTS}, {"columns": whole(1)}),
     "list": ({"items": array(string, 1)}, {}),
-    "choice": ({"items": array(lambda value: isinstance(value, dict), 2), "active": identifier}, {}),
+    "choice": ({"items": array(mapping, 2), "active": identifier}, {}),
     "note": ({"icon": _ICON, "text": string}, {}),
     "progress": ({"label": string, "value": string,
-                  "fraction": lambda value: type(value) in (int, float) and 0 <= value <= 1}, {"key": boolean}),
+                  "fraction": rule("a number from 0 to 1", lambda value: type(value) in (int, float) and
+                                   0 <= value <= 1)}, {"key": boolean}),
     "heading": ({"label": string}, {}),
 }
 _CARD_REQUIRED = {"id": identifier, "label": string}
 _CARD_OPTIONAL = {**_VISUAL, "sub": string, "role": choice(*ROLES), "key": boolean,
-                  "gap": boolean, "outside": boolean, "blocks": lambda value: isinstance(value, list)}
+                  "gap": boolean, "outside": boolean, "blocks": array(rule("", lambda value: True))}
 
 
 def validate_blocks(blocks, findings, where="blocks"):
@@ -55,7 +56,7 @@ def validate_blocks(blocks, findings, where="blocks"):
         loc = "{}[{}]".format(where, i)
         kind = block.get("type") if isinstance(block, dict) else None
         if not isinstance(kind, str) or kind not in _BLOCKS:
-            error(findings, "T1", loc+".type", "use a listed card block type")
+            error(findings, "T1", loc+".type", "use one of: "+", ".join(_BLOCKS))
             continue
         required, optional = _BLOCKS[kind]
         record(block, loc, findings, {"type": choice(kind), **required}, optional)

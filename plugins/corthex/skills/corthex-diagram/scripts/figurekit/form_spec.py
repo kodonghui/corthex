@@ -1,5 +1,6 @@
 """Input validation for the original route, layer, matrix and context specs."""
-from .spec import array, boolean, choice, error, identifier, integer, record, string, unique, valid_date
+from .spec import (array, boolean, choice, error, identifier, integer, mapping, record, rule, string, unique,
+                   valid_date, whole)
 from .theme import ROLES
 
 
@@ -14,13 +15,14 @@ def gap(node):
 
 COMMON = {"id": identifier, "label": string, "sub": string, "kind": choice(*KINDS)}
 EXAMPLE_FIELDS = {"example": lambda v: True,
-                  "alternative": lambda v: isinstance(v, str) and
-                  all(not line or string(line) for line in v.strip().splitlines())}
+                  "alternative": rule("text", lambda v: isinstance(v, str) and
+                                      all(not line or string(line) for line in v.strip().splitlines()))}
+_NAME = rule("text or an object", lambda v: isinstance(v, (str, dict)))
 MARKS = {"key": boolean, "gap": boolean, "outside": boolean,
          "verified": choice("command", "document", "assumed"),
          "actor_role": choice(*ROLES), **EXAMPLE_FIELDS}
 EVIDENCE_FIELDS = {"label": string, "verified": MARKS["verified"], "gap": boolean}
-OBJECTS = array(lambda v: isinstance(v, dict), 1)
+OBJECTS = array(mapping, 1)
 
 
 def schema(data, findings):
@@ -31,10 +33,10 @@ def schema(data, findings):
         return
     form = data["form"]
     if form == "layers":
-        required.update(layers=OBJECTS, nodes=OBJECTS, links=array(lambda v: isinstance(v, dict)))
+        required.update(layers=OBJECTS, nodes=OBJECTS, links=array(mapping))
     else:
         required["groups"] = OBJECTS
-        optional["counts"] = array(lambda v: isinstance(v, dict))
+        optional["counts"] = array(mapping)
     record(data, "spec", findings, required, optional)
     if any(code == "T1" and level == "error" for code, level, _ in findings):
         return
@@ -48,7 +50,7 @@ def schema(data, findings):
         for i, link in enumerate(data["links"]):
             record(link, "links[{}]".format(i), findings,
                    {"from": identifier, "to": identifier, "kind": choice("main", "aux", "write", "read")},
-                   dict(EVIDENCE_FIELDS, n=lambda v: integer(v) and v > 0, gate=string, note=string))
+                   dict(EVIDENCE_FIELDS, n=whole(1), gate=string, note=string))
     else:
         for i, group in enumerate(data["groups"]):
             where = "groups[{}]".format(i)
@@ -57,9 +59,9 @@ def schema(data, findings):
                 continue
             for j, row in enumerate(group["rows"]):
                 loc = where + ".rows[{}]".format(j)
-                record(row, loc, findings, {"item": lambda v: isinstance(v, dict),
-                                            "writers": array(lambda v: isinstance(v, (str, dict))),
-                                            "readers": array(lambda v: isinstance(v, (str, dict)))})
+                record(row, loc, findings, {"item": mapping,
+                                            "writers": array(_NAME),
+                                            "readers": array(_NAME)})
                 if isinstance(row.get("item"), dict):
                     record(row["item"], loc + ".item", findings,
                            dict(COMMON, kind=choice("doc", "store")), MARKS)
@@ -70,7 +72,7 @@ def schema(data, findings):
                         pos = "{}.{}[{}]".format(loc, side, k)
                         if isinstance(name, dict):
                             record(name, pos, findings, {"label": string},
-                                   {"gap": lambda v: v is True, "actor_role": choice(*ROLES)})
+                                   {"gap": rule("true", lambda v: v is True), "actor_role": choice(*ROLES)})
                             if "gap" not in name and "actor_role" not in name:
                                 error(findings, "T1", pos, "supply an actor_role or a labelled gap")
                         elif not string(name):

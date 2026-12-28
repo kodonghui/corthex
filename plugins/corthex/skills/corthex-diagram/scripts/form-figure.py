@@ -8,7 +8,7 @@ if __name__ == "__main__":
     # Checking a spec should not create bytecode files in an installed skill.
     sys.dont_write_bytecode = True
 
-from figurekit import renderer
+from figurekit import form_names, renderer
 from figurekit.route import RouteError
 from figurekit.spec import (DuplicateFieldError, LayoutError, OutputPathError, SpecReadError,
                             TextBoundsError, WidthError, checked_output, error, failed, font_style, privacy,
@@ -21,11 +21,11 @@ def evaluate(data, theme="board", font=""):
     privacy(data, findings)
     form = data.get("form") if isinstance(data, dict) else None
     if not isinstance(form, str):
-        error(findings, "T1", "spec.form", "missing or invalid form")
+        error(findings, "T1", "spec.form", "use one of: "+", ".join(form_names()))
         return findings, None
     draw = renderer(form)
     if draw is None:
-        error(findings, "T1", "spec.form", "use a supported form")
+        error(findings, "T1", "spec.form", "use one of: "+", ".join(form_names()))
         return findings, None
     if failed(findings):
         return findings, None

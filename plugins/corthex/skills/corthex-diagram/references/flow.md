@@ -52,12 +52,14 @@ conditions and the exceptions from SPEC-010 and FL-005.
 | Link meaning | The default `kind` is `pass`. Use `back` for a return, or use `read`, `write`, `block` or `grade` where appropriate. `path: "key"` marks one connected, directed main path. |
 
 With no coordinates, the first start card anchors the main column. Mark its
-links with `path: "key"`, or list the main successor before other forward
-links. A branch starts beside the decision and continues down its side column.
-When it rejoins a later card in the main column, the link leaves the bottom of
-the branch card and enters the side of the destination. Returns can use
-outside channels. The primary decision row is placed last so it can leave the
-bottom of the card when the next step is in the same column.
+links with `path: "key"`, or place the main successor before the other
+destinations in `nodes`. A branch starts beside the decision and continues down
+its side column. When it rejoins a later card in the main column, the link
+leaves the bottom of the branch card, or the side facing the main column when
+another card sits close below, and goes down to the destination. Returns can
+use outside channels. The order of `links` does not change the figure. The
+primary decision row is placed last so it can leave the bottom of the card when
+the next step is in the same column.
 
 ## State transition diagram
 

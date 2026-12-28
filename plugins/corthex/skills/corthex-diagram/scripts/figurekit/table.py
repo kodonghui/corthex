@@ -12,14 +12,14 @@ from figurekit import spec
 from .blocks import BlockLayout, draw_blocks, measure_blocks, validate_blocks
 from .draw import Canvas, _attrs, _n, footer_width, header_width, line_legend, number_width, pill_width
 from .icons import ICONS
-from .route import SIDES, Cell, Link, Port, Rect, RouteBudget, RouteError, route, size_side_ports
+from .route import SIDES, Cell, Link, Port, Rect, RouteBudget, RouteError, link_order, link_tie, route, size_side_ports
 from .spec import localized as _local, wire_kind as _wire_kind
 from .theme import (BADGE_GAP, BADGE_NAME_GAP, BOARD, LINE_LABELS, NUMBER_GAP, ROLE_ICONS, ROLES,
                     SMALL_PILL_HEIGHT, SMALL_PILL_SIZE, WIDTHS)
 from .widths import text_advance, text_width, wrap
 
 
-OBJECT = lambda value: isinstance(value, dict)
+OBJECT = spec.mapping
 ICON = spec.choice(*ICONS)
 TONE = spec.choice(*BOARD["tone"])
 ROLE = spec.choice(*ROLES)
@@ -480,7 +480,8 @@ def _gantt_paint(data, theme, font, timeline, positions, links):
     time_start = margin + duration_x + (elapsed or 12) + 14
     minimum_width = _width(data, theme, time_start - margin + 520, legend, "Gantt columns and timeline")
     scale_left = time_start + 24
-    predecessors = {link["to"]: link["from"] for link in links}
+    bar_records = [bar.data for bars in positions.values() for bar in bars]
+    predecessors = {link["to"]: link["from"] for link in link_order(links, bar_records)}
 
     def time_x(offset):
         return scale_left + (scale_right - scale_left) * offset / timeline.end
@@ -610,7 +611,7 @@ def _route(links, boxes, bounds, obstacles, theme, ports=None, *,
             return ports[reference]
         return Port(reference, (link[end+"_side"],) if end+"_side" in link else SIDES)
 
-    safe_links = [Link(link["id"], port(link, "from"), port(link, "to")) for link in links]
+    safe_links = [Link(link["id"], port(link, "from"), port(link, "to"), tie=link_tie(link)) for link in links]
     return route(boxes, safe_links, bounds=bounds, obstacles=obstacles, tracks_x=tracks_x,
                  tracks_y=tracks_y, radius=theme["wire_radius"], head=theme["arrow_length"],
                  port=theme["port_radius"], panels=panels, panel_clearance=17, card_clearance=card_clearance,
@@ -967,7 +968,8 @@ def _journey_schema(data, findings):
                     validate_blocks(_journey_chips(cell), findings, pos)
     for i, point in enumerate(data.get("emotions", ())):
         spec.record(point, "emotions[{}]".format(i), findings, {
-            "stage": spec.identifier, "value": lambda v: type(v) is int and -2 <= v <= 2,
+            "stage": spec.identifier,
+            "value": spec.rule("a whole number from -2 to 2", lambda v: type(v) is int and -2 <= v <= 2),
         }, {"evidence": spec.string, "label": spec.string})
 
 
@@ -1213,6 +1215,7 @@ def journey(data, findings, theme, font):
     return _journey_paint(data, theme, font)
 
 
+@spec.accepts("a step ID or step.row")
 def _port_reference(value):
     return isinstance(value, str) and len(value.split(".")) <= 2 and all(spec.identifier(s) for s in value.split("."))
 
@@ -1297,7 +1300,7 @@ def _swim_fan_ports(links, boxes, card_lanes):
             continue
         # The farther branch stays outside the nearer branch's turn.
         ordered = sorted(branches, key=lambda branch: (
-            (0, branch[2]) if branch[1] == "right" else (1, -branch[2]), branch[0]["id"]))
+            (0, branch[2]) if branch[1] == "right" else (1, -branch[2])))
         for i, (link, side, _) in enumerate(ordered, 1):
             x = boxes[start].width*i/(len(ordered)+1)
             ports[link["id"], "from"] = Port(start, (edge,), x)
@@ -1317,9 +1320,10 @@ def _swim_place(data, cards, layouts, slots, xs, row_heights, stage_boxes, width
     columns = {slot: i for i, slot in enumerate(xs)}
     cells = [Cell(id, columns[slots[id]], card_lanes[id], layout.width, layout.height)
              for id, layout in layouts.items()]
+    ordered_links = link_order(links, data["steps"])
     card_links = [Link(link["id"], *(Port(link[field], (link[field+"_side"],) if field+"_side" in link else SIDES)
                                     for field in ("from", "to")))
-                  for link in links if link["from"] in cards and link["to"] in cards]
+                  for link in ordered_links if link["from"] in cards and link["to"] in cards]
     heights = {cell.id: cell.height for cell in size_side_ports(cells, card_links)}
     for id, (card, _) in cards.items():
         row_heights[card["lane"]] = max(row_heights[card["lane"]], heights[id]+2*SWIM_CARD_INSET)
@@ -1347,7 +1351,7 @@ def _swim_place(data, cards, layouts, slots, xs, row_heights, stage_boxes, width
         first_slot = next(iter(xs.values()))
         right = width-theme["board_inset"]-4 if outside else width-margin
         bounds = Rect(first_slot[0]-7, head_bottom+17, right, y+22)
-        preferred = _swim_fan_ports(links, boxes, card_lanes) if fan else None
+        preferred = _swim_fan_ports(ordered_links, boxes, card_lanes) if fan else None
         wires = _route(links, boxes, bounds, (), theme, ports, overrides=preferred,
                        tracks_x=track_x, tracks_y=track_y, panels=stage_boxes+ordered_lanes, card_clearance=24,
                        names=names, budget=budget)
@@ -1365,9 +1369,10 @@ def _swim_place(data, cards, layouts, slots, xs, row_heights, stage_boxes, width
                 trial = gaps[:]
                 trial[i] = SWIM_LANE_GAP
                 try:
-                    placed = arrange(trial, fan, outside)
+                    with budget.share(len(lanes)):
+                        placed = arrange(trial, fan, outside)
                 except spec.LayoutError:
-                    if budget.used >= budget.limit:
+                    if budget.spent:
                         return placed
                     continue
                 gaps = trial
@@ -1376,19 +1381,19 @@ def _swim_place(data, cards, layouts, slots, xs, row_heights, stage_boxes, width
                 return placed
 
     error = None
-    for fan, outside in ((True, False), (False, False), (True, True), (False, True)):
-        for gap in (SWIM_LANE_GAP, 38, 54):
-            gaps = [gap]*(len(lanes)-1)
-            try:
+    attempts = [(fan, outside, gap) for fan, outside in ((True, False), (False, False), (True, True), (False, True))
+                for gap in (SWIM_LANE_GAP, 38, 54)]
+    for i, (fan, outside, gap) in enumerate(attempts):
+        gaps = [gap]*(len(lanes)-1)
+        try:
+            with budget.share(len(attempts)-i):
                 placed = arrange(gaps, fan, outside)
-            except RouteError as exc:
-                error = exc
-                if budget.used >= budget.limit:
-                    break
-            else:
-                return compact(gaps, fan, placed, outside) if gap > SWIM_LANE_GAP else placed
-        if budget.used >= budget.limit:
-            break
+        except RouteError as exc:
+            error = exc
+            if budget.spent:
+                break
+        else:
+            return compact(gaps, fan, placed, outside) if gap > SWIM_LANE_GAP else placed
     first, last = error.endpoints
     raise spec.LayoutError(
         "links[{}] ({}: {} → {}): {}; keep just those steps and this link in a separate swimlane"

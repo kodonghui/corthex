@@ -12,9 +12,10 @@ from figurekit.blocks import draw_blocks, measure_blocks, measure_card, validate
 from figurekit.draw import (Canvas, StepColumn, _attrs, _fit_width, footer_bottom, label_space,
                             narrative_canvas_size, narrative_sheet, pill_width, wrap_legend)
 from figurekit.icons import ICONS
-from figurekit.route import MIN_STEP, Link, Port, Rect, RouteBudget, RouteError, route
-from figurekit.spec import (ICON_HELP, DuplicateFieldError, LayoutError, OutputPathError, checked_output, error as finding,
-                            example_label, failed, font_style, read_json, write_svg, xml_text as string)
+from figurekit.route import MIN_STEP, Link, Port, Rect, RouteBudget, RouteError, link_order, route
+from figurekit.spec import (ICON_HELP, DuplicateFieldError, LayoutError, OutputPathError, accepts, boolean, checked_output,
+                            choice, error as finding, example_label, failed, field_name, font_style, invalid_field,
+                            known_fields, read_json, rule, string as line_text, whole, write_svg, xml_text)
 from figurekit.theme import BADGE_NAME_GAP, PILL_HEIGHT, ROLE_ICONS, ROLES, SMALL_PILL_SIZE, THEMES
 from figurekit.widths import text_width
 
@@ -32,7 +33,7 @@ STATUS = {
     "new": ("+", "ok"), "gone": ("−", "off"), "changed": ("~", "info"),
     "down": ("×", "bad"), "dim": ("", "off"),
 }
-STEP_TONES = set(THEMES["board"]["tone"])
+STEP_TONES = tuple(THEMES["board"]["tone"])
 STEP_KINDS = ("setup", "problem", "solution", "technique", "tradeoff", "insight", "recap")
 MARKS = ("key", "accent", "down", "dim", "changed")
 VISIBILITY = ("show", "add", "remove")
@@ -58,26 +59,34 @@ class ShapeError(ValueError):
     """A spec is not shaped like the documented JSON model."""
 
 
+string = rule("text", xml_text)
+
+
+@accepts("text")
 def name(value):
     return string(value) and bool(value.strip())
 
 
+@accepts("a number")
 def number(value):
     return type(value) in (int, float) and (type(value) is int or math.isfinite(value))
 
 
 def array(test):
-    return lambda value: isinstance(value, list) and all(test(v) for v in value)
+    return rule("a list, each "+test.expected, lambda value: isinstance(value, list) and all(test(v) for v in value))
 
 
 def mapping(test):
-    return lambda value: isinstance(value, dict) and all(name(k) and test(v) for k, v in value.items())
+    return rule("an object, each value "+test.expected,
+                lambda value: isinstance(value, dict) and all(name(k) and test(v) for k, v in value.items()))
 
 
+@accepts("an object")
 def obj(value):
     return isinstance(value, dict)
 
 
+@accepts("[first step, last step]")
 def window(value):
     return isinstance(value, list) and len(value) == 2 and all(type(v) is int for v in value)
 
@@ -101,13 +110,14 @@ def record(value, where, out, required, optional=None):
         raise ShapeError(where + ": expected an object")
     for field, test in required.items():
         if field not in value or not test(value[field]):
-            raise ShapeError(where + "." + field + ": missing or malformed field")
+            raise ShapeError(where + "." + field + ": " + invalid_field(field, test, field in value))
     for field, test in optional.items():
         if field in value and not test(value[field]):
-            raise ShapeError(where + "." + field + ": malformed field")
+            raise ShapeError(where + "." + field + ": " + invalid_field(field, test, True))
     for i, field in enumerate(value):
         if field not in required and field not in optional:
-            finding(out, "S1", "{}.field[{}]".format(where, i), "unknown field; ignored", "warn")
+            finding(out, "S1", "{}.{}".format(where, field_name(field, i)),
+                    "unknown field; ignored; "+known_fields([*required, *optional]), "warn")
 
 
 def chip_key(chip):
@@ -122,24 +132,26 @@ def node_blocks(node, shared=()):
 
 def structure(data, out):
     record(data, "spec", out, {"nodes": array(obj), "steps": array(obj)}, {
-        "title": string, "caption": string, "lang": lambda v: isinstance(v, str) and v in WORDS,
+        "title": string, "caption": string, "lang": choice(*WORDS),
         "labels": mapping(string), "size": obj, "summary": string, "source": string, "icon": name,
         "links": array(obj), "zones": array(obj), "metrics": array(obj),
     })
     if not data["nodes"] or not data["steps"]:
         raise ShapeError("spec: nodes and steps must be nonempty")
     if "size" in data:
-        size = lambda v: type(v) is int and 1 <= v <= 10000
+        size = whole(1, 10000)
         record(data["size"], "size", out, {}, {k: size for k in ("stage_width", "stage_height", "column_width")})
     for i, label in enumerate(data.get("labels", {})):
         if label not in WORDS["en"]:
-            finding(out, "S1", "labels.field[{}]".format(i), "unknown label override; ignored", "warn")
+            finding(out, "S1", "labels."+field_name(label, i),
+                    "unknown label override; ignored; "+known_fields(WORDS["en"]), "warn")
+    percent = rule("a number from 0 to 100", lambda v: True)
     for i, node in enumerate(data["nodes"]):
         where = "nodes[{}]".format(i)
         record(node, where, out, {"id": name, "label": name, "kind": name,
-                                 "x": lambda v: True, "y": lambda v: True},
-               dict(EXAMPLE_FIELDS, sub=string, actor_role=lambda v: isinstance(v, str) and v in ROLES,
-                    icon=name, tone=name, detail=lambda v: name(v) and not set(v) & {"\n", "\r", "\t"},
+                                 "x": percent, "y": percent},
+               dict(EXAMPLE_FIELDS, sub=string, actor_role=choice(*ROLES),
+                    icon=name, tone=name, detail=line_text,
                     values=array(obj), chips=array(obj)))
         blocks = node_blocks(node)
         block_findings = []
@@ -153,17 +165,18 @@ def structure(data, out):
         check_example(node, where, out)
     for i, link in enumerate(data.get("links", [])):
         record(link, "links[{}]".format(i), out, {"id": name, "from": name, "to": name},
-               {"label": string, "dash": lambda v: type(v) is bool, "steps": window})
+               {"label": string, "dash": boolean, "steps": window})
     for i, zone in enumerate(data.get("zones", [])):
         record(zone, "zones[{}]".format(i), out, {"label": name, "nodes": array(name)}, {"steps": window})
     for i, metric in enumerate(data.get("metrics", [])):
         record(metric, "metrics[{}]".format(i), out, {"id": name, "label": name})
+    value = rule("text or a number", lambda v: string(v) or number(v))
     for i, step in enumerate(data["steps"]):
         where = "step {}".format(i+1)
         record(step, where, out, {}, dict(
             dict(EXAMPLE_FIELDS, **{k: array(name) for k in VISIBILITY + MARKS}),
             title=string, kind=string, note=string, flows=array(obj),
-            tags=mapping(string), metrics=mapping(lambda v: string(v) or number(v)), changes=array(string)))
+            tags=mapping(string), metrics=mapping(value), changes=array(string)))
         check_example(step, where, out)
         for j, flow in enumerate(step.get("flows", [])):
             place = "{}.flows[{}]".format(where, j)
@@ -198,8 +211,9 @@ def references(data, out):
     for i, node in enumerate(nodes):
         where = "nodes[{}]".format(i)
         if node["kind"] not in KINDS:
-            finding(out, "S2", where, "unknown box kind")
-        for field, catalog, hint in (("icon", ICONS, ICON_HELP), ("tone", STEP_TONES, "unknown tone")):
+            finding(out, "S2", where+".kind", "use one of: "+", ".join(KINDS))
+        for field, catalog, hint in (("icon", ICONS, ICON_HELP),
+                                     ("tone", STEP_TONES, "use one of: "+", ".join(STEP_TONES))):
             if field in node and node[field] not in catalog:
                 finding(out, "S2", where+"."+field, hint)
         for axis in ("x", "y"):
@@ -597,12 +611,18 @@ class Model:
             result[nid] = (cx-w/2, top, cx+w/2, top+PILL_HEIGHT)
         return result
 
+    def quiet_links(self, i):
+        """Indices of a frame's links that no numbered flow uses, ordered by the nodes they join."""
+        state = self.states[i]
+        used = {move[2] for move in state["moves"]}
+        index = {id(link): j for j, link in enumerate(self.links)}
+        return [index[id(link)] for link in link_order([self.links[j] for j in state["links"]-used], self.data["nodes"])]
+
     def moves(self, i):
         state = self.states[i]
-        used = {m[2] for m in state["moves"]}
         moves = [(a, b, kind, label, k+1) for k, (a, b, _, kind, label) in enumerate(state["moves"])]
         inactive = [(link["from"], link["to"], "dashed" if link.get("dash") else "inactive", link.get("label", ""), 0)
-                    for j, link in enumerate(self.links) if j in state["links"]-used]
+                    for link in (self.links[j] for j in self.quiet_links(i))]
         return [(a, b, kind, self.wire_text(i, label, a, b), number)
                 for a, b, kind, label, number in moves+inactive]
 
@@ -668,7 +688,10 @@ class Model:
                     p, q = pin(box_a, start, sa), pin(box_b, end, sb)
             value = "{} · {}".format(number, label) if number and label else str(number) if number else label
             labels.append(value)
-            space = label_space(t, value, side_gap=VERTICAL_LABEL_GAP) if value else None
+            # Cards keep the author's positions, so a label can be wider than the gap between neighbours.
+            outer = ((min(box_a.top, box_b.top), max(box_a.bottom, box_b.bottom)) if horizontal
+                     else (max(box_a.right, box_b.right), min(box_a.left, box_b.left)))
+            space = label_space(t, value, side_gap=VERTICAL_LABEL_GAP, beside=outer) if value else None
             first, last = Port(a, (start,), sa), Port(b, (end,), sb)
             if abs(p[axis]-q[axis]) >= MIN_STEP:
                 x, y = box_a.center
@@ -832,7 +855,7 @@ def evaluate(data, theme="board"):
             try:
                 model.routes = [model.plan_routes(i, budget) for i in range(len(model.steps))]
             except RouteError:
-                if extra == expansions[-1] or budget.used >= budget.limit:
+                if extra == expansions[-1] or budget.spent:
                     raise
             else:
                 break
@@ -847,7 +870,7 @@ def evaluate(data, theme="board"):
             used_link = moves[index][2]
             field = "steps[{}].flows".format(step)
         else:
-            used_link = sorted(state["links"]-{move[2] for move in moves})[index-len(moves)]
+            used_link = model.quiet_links(step)[index-len(moves)]
             field = "links[{}].label".format(used_link)
         finding(out, "S17", field,
                 'frame {} cannot route link {} ({} → {}). Shorten its label or increase '

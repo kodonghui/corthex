@@ -2,7 +2,7 @@
 from .cards_graph import render_graph, validate_graph
 from .draw import _attrs, _coords, _n
 from .route import Rect
-from .spec import array, choice, error, failed, integer, record, string
+from .spec import array, choice, error, failed, integer, mapping, record, string
 
 
 _RELATIONS = {
@@ -13,7 +13,7 @@ _RELATIONS = {
 }
 _CATEGORIES = {"class": ("Class", "클래스", "off"), "interface": ("Interface", "인터페이스", "info"),
                "data": ("Data", "데이터", "ok")}
-_MEMBERS = array(lambda value: isinstance(value, dict))
+_MEMBERS = array(mapping)
 
 
 def _head(canvas, id, tip, next_point, shape, color, width):

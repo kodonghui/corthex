@@ -56,8 +56,21 @@ def error(findings, code, where, message, level="error"):
     findings.append((code, level, "{}: {}".format(where, message)))
 
 
-# Schema checks do not echo user-supplied strings: even a field name or an
-# invalid identifier could contain private material.
+def rule(expected, test):
+    """Name what a check accepts, so that a finding can say what to write instead."""
+    def check(value):
+        return test(value)
+    check.expected = expected
+    return check
+
+
+def accepts(expected):
+    return lambda test: rule(expected, test)
+
+
+# Schema checks do not echo user-supplied values: even an invalid identifier
+# could contain private material. field_name decides which names are safe.
+@accepts("text on one line")
 def string(value):
     return xml_text(value) and bool(value.strip()) and not any(ch in "\t\r\n" for ch in value)
 
@@ -68,15 +81,18 @@ def xml_text(value):
         or 0x10000 <= ord(ch) <= 0x10FFFF for ch in value)
 
 
+@accepts("an ID made of letters, digits, _ or -")
 def identifier(value):
     return string(value) and re.fullmatch(r"[A-Za-z0-9_-]+", value) is not None
 
 
+@accepts("a card ID or card.row")
 def endpoint(value):
     return isinstance(value, str) and 1 <= len(value.split(".")) <= 2 and all(
         identifier(part) for part in value.split("."))
 
 
+@accepts("[columns, rows] with whole numbers from 1 to 15")
 def span(value):
     return isinstance(value, list) and len(value) == 2 and all(type(n) is int and 1 <= n <= 15 for n in value)
 
@@ -96,22 +112,54 @@ def example_label(value, marked, lang):
 
 
 def choice(*values):
-    return lambda v: isinstance(v, str) and v in values
+    return rule("one of: "+", ".join(values) if len(values) > 1 else '"{}"'.format(values[0]),
+                lambda v: isinstance(v, str) and v in values)
 
 
+@accepts("a whole number of 0 or more")
 def integer(value):
     return type(value) is int and value >= 0
 
 
+def whole(low, high=None):
+    """Accept a whole number in an inclusive range."""
+    return rule("a whole number from {} to {}".format(low, high) if high else "a whole number of {} or more".format(low),
+                lambda value: integer(value) and low <= value <= (value if high is None else high))
+
+
+@accepts("true or false")
 def boolean(value):
     return type(value) is bool
 
 
+@accepts("an object")
+def mapping(value):
+    return isinstance(value, dict)
+
+
 def array(test, minimum=0):
-    return lambda v: isinstance(v, list) and len(v) >= minimum and all(test(i) for i in v)
+    items = getattr(test, "expected", "")
+    return rule("a list"+(" of {} or more items".format(minimum) if minimum else "")+(", each "+items if items else ""),
+                lambda v: isinstance(v, list) and len(v) >= minimum and all(test(i) for i in v))
 
 
 ICON_HELP = "choose an icon name from scripts/figurekit/icons.py"
+
+
+def invalid_field(key, test, present):
+    if key == "icon":
+        return ICON_HELP
+    expected = getattr(test, "expected", "")
+    return ("invalid field" if present else "missing field")+("; use "+expected if expected else "")
+
+
+def field_name(key, i):
+    """Name an unknown field spelled like ours, letters and underscores; any other name could hold private text."""
+    return key if re.fullmatch(r"[A-Za-z_]{1,31}", key) else "field[{}]".format(i)
+
+
+def known_fields(names):
+    return "known fields: "+", ".join(names)
 
 
 def record(value, where, findings, required, optional=None):
@@ -121,13 +169,14 @@ def record(value, where, findings, required, optional=None):
         return
     for key, test in required.items():
         if key not in value or not test(value[key]):
-            error(findings, "T1", where + "." + key, ICON_HELP if key == "icon" else "missing or invalid field")
+            error(findings, "T1", where + "." + key, invalid_field(key, test, key in value))
     for key, test in optional.items():
         if key in value and not test(value[key]):
-            error(findings, "T1", where + "." + key, ICON_HELP if key == "icon" else "invalid field")
+            error(findings, "T1", where + "." + key, invalid_field(key, test, True))
     for i, key in enumerate(value):
         if key not in required and key not in optional:
-            error(findings, "T1", "{}.field[{}]".format(where, i), "unknown field; remove or correct it", "warn")
+            error(findings, "T1", "{}.{}".format(where, field_name(key, i)),
+                  "unknown field; remove or correct it; "+known_fields([*required, *optional]), "warn")
 
 
 def privacy(data, findings):
@@ -181,6 +230,7 @@ def privacy(data, findings):
     scan(data, "spec")
 
 
+@accepts("a date such as 2026-01-31")
 def valid_date(value):
     if not isinstance(value, str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", value):
         return False
@@ -253,7 +303,7 @@ def read_json(path, *, stdin=False, reject_duplicates=True):
 COMMON_REQUIRED = {"title": string, "summary": string, "caption": string}
 COMMON_OPTIONAL = {"tag": string, "badge": string, "icon": choice(*ICONS), "source": string,
                    "lang": choice("en", "ko"), "asof": valid_date, "public_names": array(string)}
-OBJECTS = array(lambda value: isinstance(value, dict), 1)
+OBJECTS = array(mapping, 1)
 
 
 def failed(findings):

@@ -244,7 +244,8 @@ def request_route(data, findings, theme, font):
     order = main["stations"]
     other = [line for line in data["lines"] if line is not main]
     intervals = {line["id"]: (order.index(line["from"]), order.index(line["to"])) for line in other}
-    branches = sorted(other, key=lambda line: intervals[line["id"]][1]-intervals[line["id"]][0])
+    branches = sorted(other, key=lambda line: (intervals[line["id"]][1]-intervals[line["id"]][0],
+                                               intervals[line["id"]], line["kind"], line["id"]))
     nested = False
     spans = sorted(intervals.values(), key=lambda span: (span[0], -span[1]))
     for a, b in combinations(spans, 2):
@@ -281,8 +282,9 @@ def request_route(data, findings, theme, font):
     candidates.insert(0 if nested else len(candidates), (vertical, widening, False))
     for i, (positions, gap, folded) in enumerate(candidates):
         try:
-            return _render(data, theme, font, cards, positions, edges, legend, gap, budget,
-                           folded=folded, single_line=single_line)
+            with budget.share(len(candidates)-i):
+                return _render(data, theme, font, cards, positions, edges, legend, gap, budget,
+                               folded=folded, single_line=single_line)
         except LayoutError:
-            if i == len(candidates)-1 or budget.used >= budget.limit:
+            if i == len(candidates)-1 or budget.spent:
                 raise

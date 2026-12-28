@@ -12,6 +12,10 @@ MODULES = {
 }
 
 
+def form_names():
+    return sorted(form for forms in MODULES.values() for form in forms)
+
+
 def renderer(form):
     """Find a registered renderer in one of the known skeleton modules."""
     for skeleton, forms in MODULES.items():

@@ -5,9 +5,9 @@ from .blocks import draw_blocks, draw_card, measure_blocks, measure_card, valida
 from .draw import Canvas, footer_width, header_width, label_space, number_width, pill_width
 from .icons import ICONS
 from .form_spec import example_items, gap, schema, semantics
-from .route import SIDES, Cell, Link, Port, Rect, RouteBudget, RouteError, RoutingSpace, route
-from .spec import (OBJECTS, LayoutError, WidthError, array, boolean, check_key_budget, choice,
-                   error, example_label, failed, form_fields, identifier, record, string, unique)
+from .route import SIDES, Cell, Link, Port, Rect, RouteBudget, RouteError, RoutingSpace, link_order, link_tie, route
+from .spec import (OBJECTS, LayoutError, WidthError, accepts, array, boolean, check_key_budget, choice,
+                   error, example_label, failed, form_fields, identifier, mapping, record, string, unique)
 from .theme import BADGE_NAME_GAP, NUMBER_GAP, NUMBER_SIDE, ROLE_ICONS, SMALL_PILL_SIZE, MINDMAP_TONES, ROLES, WIDTHS
 from .widths import text_width
 
@@ -194,8 +194,9 @@ def _layer_layout(data, theme, cards, legend, lang, space):
 def _layer_links(data, theme, positions, flexible):
     t = theme
     labels, links = {}, []
-    for i, link in enumerate(data["links"]):
-        a, b = link["from"], link["to"]
+    index = {id(link): i for i, link in enumerate(data["links"])}
+    for link in link_order(data["links"], data["nodes"]):
+        i, a, b = index[id(link)], link["from"], link["to"]
         col, row = positions[a]
         next_col, next_row = positions[b]
         if row == next_row:
@@ -210,7 +211,7 @@ def _layer_links(data, theme, positions, flexible):
         source_sides = (start,) if not flexible else (start, *(side for side in SIDES if side != start))
         target_sides = (end,) if not flexible else (end, *(side for side in SIDES if side != end))
         links.append(Link(key, Port(a, source_sides, note=note), Port(b, target_sides),
-                          label_space(t, label) if label else None))
+                          label_space(t, label) if label else None, link_tie(link)))
     return links, labels
 
 
@@ -251,17 +252,18 @@ def layers(data, findings, theme, font):
         boxes = {key: layouts[key].outer(rect) for key, rect in rects.items()}
         links, labels = _layer_links(data, theme, positions, flexible=bool(attempt))
         try:
-            routes = route(boxes, links, bounds=Rect(m+3, theme["content_top"]-12, width-m+28, tracks[-1]+20),
-                           obstacles=headings, tracks_x=(width-m+18,), tracks_y=tracks,
-                           clearance=10, radius=theme["wire_radius"], head=theme["arrow_length"],
-                           port=theme["port_radius"], note_offset=30, names=names, budget=budget,
-                           priority=last_error.link_id if last_error else None)
+            with budget.share(7-attempt):
+                routes = route(boxes, links, bounds=Rect(m+3, theme["content_top"]-12, width-m+28, tracks[-1]+20),
+                               obstacles=headings, tracks_x=(width-m+18,), tracks_y=tracks,
+                               clearance=10, radius=theme["wire_radius"], head=theme["arrow_length"],
+                               port=theme["port_radius"], note_offset=30, names=names, budget=budget,
+                               priority=last_error.link_id if last_error else None)
         except RouteError as exc:
             last_error = exc
-            if budget.used >= budget.limit:
+            if budget.spent:
                 break
             if attempt:
-                space.widen(next(link for link in links if link.id == exc.link_id), links)
+                space.widen(exc, links)
         else:
             break
     if routes is None:
@@ -283,7 +285,9 @@ def layers(data, findings, theme, font):
     for node in data["nodes"]:
         key = node["id"]
         draw_card(canvas, rects[key], dict(cards[key], gap=gap(node)), layouts[key])
-    for (key, wire), kind, link in zip(routes.items(), kinds, data["links"]):
+    for i, (kind, link) in enumerate(zip(kinds, data["links"])):
+        key = "links[{}]".format(i)
+        wire = routes[key]
         canvas.wire(key, wire.points, kind)
         if wire.label:
             canvas.wire_label(key, wire.label, labels[key], kind, on_line=wire.on_line)
@@ -355,14 +359,23 @@ def _fan(canvas, name, box, targets, *, right=True, arrow=True, center_start=Fal
             previous = next_joint
 
 
+@accepts("a path that starts with one /")
+def _path(value):
+    return string(value) and value.startswith("/") and not value.startswith("//")
+
+
+@accepts("text or an object")
+def _section(value):
+    return string(value) or isinstance(value, dict)
+
+
 def _sitemap_tree(data, findings):
     form_fields(data, findings, {"screens": OBJECTS}, {"shells": OBJECTS})
     if failed(findings):
         return None
     for i, screen in enumerate(data["screens"]):
         record(screen, "screens[{}]".format(i), findings,
-               {"id": identifier, "label": string, "path": lambda v: string(v) and v.startswith("/") and
-                not v.startswith("//"), "sections": array(lambda v: string(v) or isinstance(v, dict), 1),
+               {"id": identifier, "label": string, "path": _path, "sections": array(_section, 1),
                 "status": string, "access": string},
                {"parent": identifier, "shell": identifier, "key": boolean})
         if isinstance(screen.get("sections"), list):
@@ -540,7 +553,7 @@ def _widen_screen_leaves(screens, shared, levels, children, rects, xpos, layouts
                 xpos[key], layouts[key], heights[key] = (box.left, right), (name, new_body), height
 
 
-def _shell_panels(shells, screens, rects, shared, theme):
+def _shell_panels(shells, screens, rects, shared, theme, clearance=0):
     panels = []
     for shell in shells:
         members = {key for key, screen in screens.items() if screen.get("shell") == shell["id"]}
@@ -557,7 +570,7 @@ def _shell_panels(shells, screens, rects, shared, theme):
         head = (74 if shell.get("sub") else 54) + (28 if chips and not same_line else 0)
         panel = Rect(min(box.left for box in boxes)-14, min(box.top for box in boxes)-head,
                      max(box.right for box in boxes)+14, max(box.bottom for box in boxes)+14)
-        affected = [key for key, rect in rects.items() if key not in members and panel.touches(rect)]
+        affected = [key for key, rect in rects.items() if key not in members and panel.expand(clearance).touches(rect)]
         affected += [other_shell["id"] for other_shell, other, _, _ in panels if panel.touches(other)]
         if affected:
             raise LayoutError(
@@ -599,12 +612,21 @@ def sitemap(data, findings, theme, font):
     shells = data.get("shells", ())
     shared = _shared_screen_values(shells, screens)
     width, heights, layouts, xpos, legend = _screen_layouts(data, t, screens, levels, shared)
-    spacing = 108 if len(shells) > 1 else 28
-    rects = _tree_positions(children[None], children, levels, heights, xpos,
-                            0, spacing)
-    _widen_screen_leaves(screens, shared, levels, children, rects, xpos, layouts, heights, t)
-    rects = _tree_positions(children[None], children, levels, heights, xpos, 0, spacing)
-    panels = _shell_panels(shells, screens, rects, shared, t)
+    # A shell writes its name, description and shared chips above its screens.
+    # One shell on the top branch already has that room.
+    spacings = (28, 108) if len(shells) == 1 else (108 if shells else 28,)
+    measured = dict(layouts), dict(heights)
+    for spacing in spacings:
+        layouts, heights = map(dict, measured)
+        rects = _tree_positions(children[None], children, levels, heights, xpos, 0, spacing)
+        _widen_screen_leaves(screens, shared, levels, children, rects, xpos, layouts, heights, t)
+        rects = _tree_positions(children[None], children, levels, heights, xpos, 0, spacing)
+        try:
+            panels = _shell_panels(shells, screens, rects, shared, t, 0 if spacing == spacings[-1] else 12)
+            break
+        except LayoutError:
+            if spacing == spacings[-1]:
+                raise
     top = min([box.top for box in rects.values()]+[box.top for _, box, _, _ in panels])
     offset = t["content_top"]-top
     bottom = max([box.bottom for box in rects.values()] + [box.bottom for _, box, _, _ in panels])+offset
@@ -637,7 +659,7 @@ _BRANCH_TONES = ("blue", "green", "teal", "orange", "violet", "pink", "gray")
 
 
 def _mindmap_schema(data, findings):
-    form_fields(data, findings, {"topic": lambda value: isinstance(value, dict), "branches": OBJECTS},
+    form_fields(data, findings, {"topic": mapping, "branches": OBJECTS},
                 {"icon": choice(*ICONS), "display": choice("list", "chips")})
     if failed(findings):
         return

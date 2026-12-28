@@ -131,7 +131,7 @@ Use `--theme board` (the default) for the light workboard or `--theme stage` for
 | Part | Appearance |
 | --- | --- |
 | Nodes | Top-aligned cards with icon, name, actual name and a role badge beside the name. Roles and content chips shared by every card appear once above the panel. The tallest content over the series sets each card's height. |
-| Connections | Straight paths between facing ports, including inactive connections, get room before bent paths. Same-row neighbors use a common height. Vertical labels sit 16 px beside their line. Labels stay clear of cards by at least 16 px and parallel runs stay clear by at least 24 px. Text already shown on an endpoint remains there. |
+| Connections | Straight paths between facing ports, including inactive connections, get room before bent paths. Same-row neighbors use a common height. When a label does not fit on the line between two close cards, it sits above a horizontal line or to the right of a vertical one, outside the gap when the gap is too small. Such a label can be closer to those cards than 16 px. Vertical labels sit 16 px beside their line. Labels stay clear of cards by at least 16 px and parallel runs stay clear by at least 24 px. Text already shown on an endpoint remains there. |
 | Marks | Named pills for added (+), removed (−), changed (~) and stopped (×) states. Removed cards have dashed outlines. Cards listed in `dim` use a quiet fill and the Not used (미사용) label. Added cards use New (추가). Accent cards have highlighted borders. |
 | Zones | Dotted group boundary with label, enclosing only members drawn in this step and their tags |
 | Metrics | Value chips above the stage, reserved widths throughout |

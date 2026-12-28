@@ -10,9 +10,9 @@ from .cards_graph import CARD_LIMIT, render_graph, validate_graph
 from .draw import Canvas, boundary_text, footer_width, header_width, label_space, line_legend, pill_width, row_width
 from .icons import ICONS
 from .route import (LINE_SEPARATION, Cell, Link, Port, Rect, RouteBudget, RouteError, RoutingSpace,
-                    label_channel_height, label_channel_width, layout_grid, route)
-from .spec import (OBJECTS, LayoutError, WidthError, array, boolean, check_key_budget, choice,
-                   endpoint, error, failed, form_fields, identifier, integer, record, span, string, unique, wire_kind)
+                    label_channel_height, label_channel_width, layout_grid, link_order, link_tie, route)
+from .spec import (OBJECTS, LayoutError, WidthError, accepts, array, boolean, check_key_budget, choice, endpoint,
+                   error, failed, form_fields, identifier, integer, mapping, record, span, string, unique, wire_kind)
 from .theme import BADGE_NAME_GAP, LINE_LABELS, ROLES, SMALL_PILL_SIZE, THEMES, WIDTHS
 from .widths import text_width
 
@@ -21,16 +21,13 @@ LINE_KINDS = tuple(kind for kind in LINE_LABELS if kind != "key")
 VALUE_TONES = tuple(tone for tone in THEMES["board"]["pill"] if tone not in ("tag", "status"))
 
 
-def _mapping(value):
-    return isinstance(value, dict)
-
-
+@accepts("a list of two marks, each 1 or N")
 def _cardinality(value):
     return isinstance(value, list) and len(value) == 2 and all(choice("1", "N")(mark) for mark in value)
 
 
 def _schema(data, findings):
-    form_fields(data, findings, {"tables": OBJECTS, "links": array(_mapping)}, {"legend": array(_mapping)})
+    form_fields(data, findings, {"tables": OBJECTS, "links": array(mapping)}, {"legend": array(mapping)})
     if failed(findings):
         return
     for i, table in enumerate(data["tables"]):
@@ -176,8 +173,9 @@ def _links(data, theme, keys):
             if label.width > limit:
                 raise WidthError("links[{}].label exceeds its available width by {:.1f} px"
                                  .format(len(result), label.width-limit))
-        result.append(Link(item["id"], *ports, label=label))
-    return result
+        result.append(Link(item["id"], *ports, label=label, tie=link_tie(item)))
+    by_id = {link.id: link for link in result}
+    return [by_id[item["id"]] for item in link_order(data["links"], data["tables"])]
 
 
 def _separate_column_ports(cells, links, *, facing):
@@ -217,7 +215,6 @@ def _layout(data, theme, keys, legend):
     budget = RouteBudget()
     cells = [_cell(table, i, t, data.get("lang")) for i, table in enumerate(data["tables"])]
     links = _links(data, t, keys)
-    by_id = {link.id: link for link in links}
     names = {table["id"]: table["label"] for table in data["tables"]}
     space = RoutingSpace(cells)
     header, footer = header_width(data, t), footer_width(data, t, legend)
@@ -261,16 +258,17 @@ def _layout(data, theme, keys, legend):
         inset = t["board_inset"] + 3 if t["name"] == "board" else t["board_inset"]
         bounds = Rect(inset, t["content_top"]-23, grid.width-inset, grid.bottom+22)
         try:
-            routed = route(boxes, arranged, bounds=bounds, tracks_x=grid.tracks_x, tracks_y=grid.tracks_y,
-                           radius=t["wire_radius"], head=t["arrow_length"], port=t["port_radius"],
-                           note_offset=t["note_offset"], note_rise=t["note_rise"], budget=budget, names=names,
-                           priority=last_error.link_id if last_error else None)
+            with budget.share(7-attempt):
+                routed = route(boxes, arranged, bounds=bounds, tracks_x=grid.tracks_x, tracks_y=grid.tracks_y,
+                               radius=t["wire_radius"], head=t["arrow_length"], port=t["port_radius"],
+                               note_offset=t["note_offset"], note_rise=t["note_rise"], budget=budget, names=names,
+                               priority=last_error.link_id if last_error else None)
         except RouteError as exc:
             last_error = exc
-            if budget.used >= budget.limit:
+            if budget.spent:
                 break
             if attempt:
-                space.widen(by_id[exc.link_id], links)
+                space.widen(exc, links)
         else:
             return grid, routed
     raise last_error

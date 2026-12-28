@@ -6,7 +6,7 @@ from .draw import Canvas, label_space, pill_width
 from .icons import ICONS
 from .form_spec import gap
 from .route import Rect
-from .spec import OBJECTS, array, choice, error, failed, form_fields, identifier, record, string, unique
+from .spec import OBJECTS, array, choice, error, failed, form_fields, identifier, mapping, record, rule, string, unique
 from .theme import (BADGE_NAME_GAP, COMPARISON_COLORS, EVENT_STORMING_PILLS, ROLE_ICONS, ROLES,
                     SMALL_PILL_HEIGHT, SMALL_PILL_SIZE, WIDTHS)
 from .tree import badge_header_width, canvas_width, legacy_card, legacy_header
@@ -163,8 +163,8 @@ def matrix(data, findings, theme, font):
 
 
 def _comparison_schema(data, findings):
-    obj = lambda v: isinstance(v, dict)
-    value = lambda v: string(v) or type(v) is int or (type(v) is float and math.isfinite(v))
+    obj = mapping
+    value = rule("text or a number", lambda v: string(v) or type(v) is int or (type(v) is float and math.isfinite(v)))
     form_fields(data, findings, {"rows": OBJECTS},
                 {"before_label": string, "after_label": string, "icon": choice(*ICONS)})
     if failed(findings):

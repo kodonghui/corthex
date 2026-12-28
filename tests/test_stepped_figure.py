@@ -458,6 +458,25 @@ class SpecTest(unittest.TestCase):
                     self.assertEqual([len(points) for points in row], [2, 2])
                     self.assertEqual({y for points in row for _, y in points}, {app.center[1]})
 
+    def test_neighbours_stay_straight_with_the_label_beside_the_line(self):
+        data = small()
+        data["nodes"][1].update(x=34)
+        data["nodes"][2].update(x=34, y=78)
+        data["links"][0]["label"] = "Sends the whole request"
+        data["links"][1]["label"] = "Looks up the saved answer"
+        data["steps"][1]["flows"] = [{"via": ["a", "b"]}, {"via": ["b", "c"], "line": "write"}]
+        for theme in figure.THEMES:
+            with self.subTest(theme=theme):
+                findings, model = figure.evaluate(data, theme)
+                self.assertEqual(findings, [])
+                routes, labels, _ = model.frame_geometry(1)
+                self.assertEqual([len(points) for _, _, points, _, _, _ in routes], [2, 2])
+                beside = {j: label for j, label, _ in labels}
+                (_, y), _ = routes[0][2]
+                (x, _), _ = routes[1][2]
+                self.assertLess(beside[0].bottom, y)
+                self.assertGreater(beside[1].left, x)
+
     def test_a_clear_inactive_path_gets_room_before_a_bend(self):
         boxes = {
             "left": figure.Rect(150, 200, 220, 248),

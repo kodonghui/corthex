@@ -167,7 +167,7 @@ def flowchart(data, findings, theme, font):
         return None
     data = flow_header(data, "shapes")
     nodes = data["nodes"]
-    edges = list(edges_from(data["links"]))
+    edges = list(edges_from(data["links"], nodes))
     start = next((n["id"] for n in nodes if n.get("kind") == "start"), nodes[0]["id"])
     spine = primary_path(nodes, edges, start)
     following = dict(zip(spine, spine[1:]))
@@ -187,9 +187,10 @@ def flowchart(data, findings, theme, font):
         return_side = outside if edge.kind == "back" or (a[0] == b[0] and a[1] > b[1]) else None
         sides = channel_ports(edge, positions, return_side=return_side)
         if edge.source not in spine and edge.target in spine and a[0] != b[0]:
-            branch_side = "right" if a[0] > b[0] else "left"
+            # A branch turns below its card, or beside it when another card sits close below.
+            near_side, branch_side = ("left", "right") if a[0] > b[0] else ("right", "left")
             exit_side = "top" if b[1] <= a[1] else "bottom"
-            sides = ((exit_side,), (branch_side,))
+            sides = ((exit_side, near_side), (branch_side,))
         offset = None
         if edge.row:
             step = steps[edge.source]

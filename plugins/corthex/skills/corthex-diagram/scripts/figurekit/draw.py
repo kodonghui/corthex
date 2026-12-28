@@ -53,13 +53,14 @@ def number_width(number):
     return max(NUMBER_SIDE, math.ceil(text_width(str(number), NUMBER_TEXT, 600) + 2*NUMBER_PADDING))
 
 
-def label_space(theme, value, *, side_gap=8):
+def label_space(theme, value, *, side_gap=8, beside=()):
     """Measure the clearance needed by a wire label in this theme."""
     size = theme["line_label_size"]
     if theme["label_on_line"]:
         return LineLabel(pill_width(theme, value, size, 600, WIRE_PILL_PADDING, reserve=True), WIRE_PILL_HEIGHT,
-                         visible=theme["line_space"], side_gap=side_gap)
-    return LineLabel(text_width(value, size, 600), size*1.1, theme["wire_label_rise"], 3, side_gap=side_gap)
+                         visible=theme["line_space"], side_gap=side_gap, beside=beside)
+    return LineLabel(text_width(value, size, 600), size*1.1, theme["wire_label_rise"], 3,
+                     side_gap=side_gap, beside=beside)
 
 
 ROW_PAD = 14

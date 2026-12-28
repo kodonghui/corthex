@@ -2,13 +2,13 @@
 from collections import Counter
 
 from .cards_graph import render_graph, validate_graph
-from .spec import array, choice, error, failed, integer, string, unique
+from .spec import array, choice, error, failed, string, unique, whole
 
 
 def data_flow(data, findings, theme, font):
     validate_graph(data, findings, kinds=("pass", "read", "write"),
                    card_required={"kind": choice("actor", "process", "store")},
-                   card_optional={"number": lambda value: integer(value) and 1 <= value <= 99,
+                   card_optional={"number": whole(1, 99),
                                   "work": string, "change": string, "contents": array(string, 1),
                                   "retention": string})
     if failed(findings):

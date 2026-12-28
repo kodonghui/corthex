@@ -4,9 +4,10 @@ import re
 
 from .cards_graph import render_graph, validate_graph
 from .draw import label_space
-from .spec import OBJECTS, array, boolean, choice, error, failed, identifier, record, string, unique
+from .spec import OBJECTS, accepts, array, boolean, choice, error, failed, identifier, record, string, unique
 
 
+@accepts("a variable name in capitals such as LOG_LEVEL")
 def _variable(value):
     return isinstance(value, str) and re.fullmatch(r"[A-Z_][A-Z0-9_]*", value) is not None
 

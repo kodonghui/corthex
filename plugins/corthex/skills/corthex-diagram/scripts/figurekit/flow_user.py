@@ -9,7 +9,7 @@ from .flow_layout import (Edge, accent_cards, align_level_links, channel_ports, 
                           flow_header, flow_legend, graph_positions, grid_for, layer_columns, layered_positions,
                           limit_width, make_link,
                           object_record, primary_path, role_icon, snap_row_targets, validate_graph, word)
-from .route import LINE_SEPARATION, Cell, Rect, RouteBudget
+from .route import LINE_SEPARATION, Cell, Rect, RouteBudget, link_order
 from .spec import LayoutError, array, boolean, choice, error, failed, identifier, string, unique
 from .theme import BADGE_GAP, BADGE_NAME_GAP, SMALL_PILL_HEIGHT, SMALL_PILL_SIZE, ROLES
 from .widths import text_width
@@ -226,7 +226,7 @@ def user_flow(data, findings, theme, font):
     if failed(findings):
         return None
     edges, failure, selected = [], set(), {}
-    for item in data["links"]:
+    for item in link_order(data["links"], nodes):
         source, _, slot = item["from"].partition(".")
         kind = item.get("kind", "pass")
         label = item.get("label", "")
@@ -248,9 +248,10 @@ def user_flow(data, findings, theme, font):
     for attempt, positions in enumerate(candidates):
         last = attempt+1 == len(candidates)
         try:
-            return _draw_journey(data, theme, font, first, edges, failure, selected, positions, keys, budget)
+            with budget.share(len(candidates)-attempt):
+                return _draw_journey(data, theme, font, first, edges, failure, selected, positions, keys, budget)
         except LayoutError:
-            if last or budget.used >= budget.limit:
+            if last or budget.spent:
                 raise
 
 
@@ -261,7 +262,8 @@ def _draw_journey(data, theme, font, first, edges, failure, selected, positions,
                        width=view.width if view.process else columns[positions[id][0]])
              for i, (id, view) in enumerate(first.items())}
     links, top_returns = [], False
-    for i, edge in enumerate(edges):
+    index = {item["id"]: i for i, item in enumerate(data["links"])}
+    for edge in edges:
         sides = channel_ports(edge, positions)
         origin, target = positions[edge.source], positions[edge.target]
         offset = None
@@ -281,7 +283,7 @@ def _draw_journey(data, theme, font, first, edges, failure, selected, positions,
             sides = (("top",), ("bottom",))
         label = flow_label_space(theme, edge) if edge.label else None
         if label:
-            limit_width(label.width, 0, "links[{}].label".format(i))
+            limit_width(label.width, 0, "links[{}].label".format(index[edge.id]))
         links.append(make_link(edge, sides, theme, offset=offset, label=label))
     legend = flow_legend(data, edges, {"key": ("Main journey", "주 흐름"), "pass": ("Next", "이동"),
                                      "back": ("Return", "돌아감"), "grade": ("Failure", "실패")})

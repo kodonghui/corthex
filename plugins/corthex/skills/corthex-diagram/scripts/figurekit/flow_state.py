@@ -6,7 +6,7 @@ from .flow_layout import (Edge, accent_cards, align_level_links, channel_ports, 
                           flow_label_space, flow_legend, graph_positions, grid_for, layer_columns, layered_positions,
                           limit_width, make_link,
                           measured_cards, primary_path, role_icon, validate_graph, word)
-from .route import RouteBudget
+from .route import RouteBudget, link_order
 from .spec import LayoutError, array, boolean, failed, string
 
 
@@ -42,7 +42,7 @@ def state(data, findings, theme, font):
     if failed(findings):
         return None
     edges = [Edge(e["id"], e["from"], e["to"], "key" if e.get("path") == "key" else e.get("kind", "pass"),
-                  label=e["event"], detail=e.get("condition", "")) for e in data["transitions"]]
+                  label=e["event"], detail=e.get("condition", "")) for e in link_order(data["transitions"], nodes)]
     start = next((n["id"] for n in nodes if n.get("initial")), nodes[0]["id"])
     cards = {node["id"]: _state_card(data, node, node["id"] in keys) for node in nodes}
     label_gap = max((flow_label_space(theme, edge).width+72 for edge in edges), default=0)
@@ -59,9 +59,10 @@ def state(data, findings, theme, font):
     budget = RouteBudget()
     for i, positions in enumerate(candidates):
         try:
-            return _draw_state(data, theme, font, cards, keys, edges, positions, gap, budget)
+            with budget.share(len(candidates)-i):
+                return _draw_state(data, theme, font, cards, keys, edges, positions, gap, budget)
         except LayoutError:
-            if i+1 == len(candidates) or budget.used >= budget.limit:
+            if i+1 == len(candidates) or budget.spent:
                 raise
 
 
@@ -70,11 +71,12 @@ def _draw_state(data, theme, font, cards, keys, edges, positions, gap, budget):
     links = []
     rows = {row: i for i, row in enumerate(sorted({row for _, row in positions.values()}))}
     row_gaps = [68]*(len(rows)-1)
-    for i, edge in enumerate(edges):
+    index = {item["id"]: i for i, item in enumerate(data["transitions"])}
+    for edge in edges:
         first, last = positions[edge.source], positions[edge.target]
         vertical = first[0] == last[0] and first[1] != last[1]
         label = flow_label_space(theme, edge)
-        limit_width(label.width, 0, "transitions[{}].event or condition".format(i))
+        limit_width(label.width, 0, "transitions[{}].event or condition".format(index[edge.id]))
         sides = channel_ports(edge, positions)
         if edge.source == edge.target:
             # Offer the open row and outside channels for the loop's event label.
@@ -89,7 +91,8 @@ def _draw_state(data, theme, font, cards, keys, edges, positions, gap, budget):
                 row_gaps[upper] = max(row_gaps[upper], required)
         links.append(make_link(edge, sides, theme, label=label))
     legend = flow_legend(data, edges, {"key": ("Main transition", "주 전이"),
-                                     "pass": ("Transition", "상태 전이")})
+                                     "pass": ("Transition", "상태 전이"),
+                                     "back": ("Return", "되돌아감")})
     grid = grid_for(data, theme, cells, links, legend,
                     column_gap=gap, row_gap=tuple(row_gaps), spread=0)
     if any(edge.source == edge.target for edge in edges):

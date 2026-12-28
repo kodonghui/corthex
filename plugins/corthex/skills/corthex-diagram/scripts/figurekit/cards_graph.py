@@ -6,9 +6,9 @@ from .blocks import draw_card, measure_card, validate_blocks, validate_card
 from .draw import Canvas, footer_width, header_width, label_space, line_legend, pill_width
 from .icons import ICONS
 from .route import (SIDES, Cell, Link, Port, Rect, RouteBudget, RouteError, RoutingSpace,
-                    label_channel_height, label_channel_width, layout_grid, route)
+                    label_channel_height, label_channel_width, layout_grid, link_order, link_tie, route)
 from .spec import (OBJECTS, LayoutError, WidthError, array, boolean, check_key_budget, choice, error, failed,
-                   endpoint, form_fields, identifier, integer, record, span, string, unique, wire_kind)
+                   endpoint, form_fields, identifier, integer, mapping, record, span, string, unique, wire_kind)
 from .theme import LINE_LABELS, WIDTHS
 from .widths import text_width
 
@@ -41,9 +41,9 @@ def ancestry(scope, panels):
 
 def validate_graph(data, findings, *, kinds=tuple(LINE_LABELS), form_required=None, card_required=None,
                    card_optional=None, content_ports=None):
-    form_fields(data, findings, {"cards": OBJECTS, "links": array(lambda v: isinstance(v, dict)),
+    form_fields(data, findings, {"cards": OBJECTS, "links": array(mapping),
                                  **(form_required or {})},
-                {"panels": array(lambda v: isinstance(v, dict)), "legend": array(lambda v: isinstance(v, dict))})
+                {"panels": array(mapping), "legend": array(mapping)})
     if failed(findings):
         return
     for i, card in enumerate(data["cards"]):
@@ -219,7 +219,7 @@ def _link(item, theme, layouts=None, label_measure=label_space, *, movable_parts
         return Port(card, sides, offset, span=span)
 
     label = label_measure(theme, item["label"]) if item.get("label") else None
-    return Link(item["id"], port("from"), port("to"), label)
+    return Link(item["id"], port("from"), port("to"), label, link_tie(item))
 
 
 def _paint_wires(canvas, items, routed):
@@ -272,9 +272,9 @@ def render_graph(data, theme, font, *, column_gap=None, row_gap=None, paint_wire
                 for card in cards]
 
     budget = RouteBudget()
-    sketch = [_link(item, t, label_measure=label_measure) for item in data["links"]]
+    ordered = link_order(data["links"], cards)
+    sketch = [_link(item, t, label_measure=label_measure) for item in ordered]
     space = RoutingSpace(cells())
-    by_link = {link.id: link for link in sketch}
     names = {card["id"]: card["label"] for card in cards}
     halos = {card["id"]: t["key_radius"] for card in cards if card.get("key")}
     last_error = None
@@ -286,7 +286,7 @@ def render_graph(data, theme, font, *, column_gap=None, row_gap=None, paint_wire
     def label_height(label):
         return label_channel_height(label, head=t["arrow_length"], port=t["port_radius"])
 
-    for _ in range(7):
+    for attempt in range(7):
         try:
             horizontal = column_gap if isinstance(column_gap, tuple) else (column_gap or t["column_gap"])+reserve
             layout_top = top+space.extra[1][0]
@@ -318,7 +318,7 @@ def render_graph(data, theme, font, *, column_gap=None, row_gap=None, paint_wire
                             layout = measure_card(card, t, width, lang=lang, min_width=minimum_card_width,
                                                   part_pitch=pitch, where=where)
                         layouts[id] = layout
-            links = [_link(item, t, layouts, label_measure, movable_parts=align_parts) for item in data["links"]]
+            links = [_link(item, t, layouts, label_measure, movable_parts=align_parts) for item in ordered]
             grid = layout_grid(cells(layouts), links, **config)
 
             def position(id, y):
@@ -344,12 +344,13 @@ def render_graph(data, theme, font, *, column_gap=None, row_gap=None, paint_wire
             # Routes may cross panel boundaries. Headings occupy the top strip.
             outside = {card["id"]: layouts[card["id"]].outer(grid.boxes[card["id"]]) for card in cards}
             inset = t["board_inset"]+2
-            routed = route(outside, links, bounds=Rect(inset, t["content_top"]-14, grid.width-inset, bottom+20),
-                           obstacles=headings, tracks_x=grid.tracks_x, tracks_y=grid.tracks_y,
-                           radius=t["wire_radius"], head=t["arrow_length"], port=t["port_radius"],
-                           budget=budget, panels=tuple(areas.values()),
-                           card_clearance=24, label_clearance=16, names=names,
-                           priority=last_error.link_id if last_error else None)
+            with budget.share(7-attempt):
+                routed = route(outside, links, bounds=Rect(inset, t["content_top"]-14, grid.width-inset, bottom+20),
+                               obstacles=headings, tracks_x=grid.tracks_x, tracks_y=grid.tracks_y,
+                               radius=t["wire_radius"], head=t["arrow_length"], port=t["port_radius"],
+                               budget=budget, panels=tuple(areas.values()),
+                               card_clearance=24, label_clearance=16, names=names,
+                               priority=last_error.link_id if last_error else None)
             break
         except LayoutError as exc:
             if not isinstance(exc, RouteError):
@@ -357,9 +358,9 @@ def render_graph(data, theme, font, *, column_gap=None, row_gap=None, paint_wire
                     raise
                 raise last_error from exc
             last_error = exc
-            if budget.used >= budget.limit:
+            if budget.spent:
                 raise last_error
-            space.widen(by_link[exc.link_id], sketch)
+            space.widen(exc, sketch)
     else:
         raise last_error
     canvas = Canvas(data, t, grid.width, bottom+t["footer_space"], font)

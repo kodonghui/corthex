@@ -8,15 +8,15 @@ from .draw import (Canvas, boundary_text, footer_width, header_width, label_spac
                    line_legend, pill_width)
 from .icons import ICONS
 from .route import (SIDES, Cell, Grid, LineLabel, Link, Port, Rect, RouteBudget, RouteError, RoutingSpace,
-                    layout_grid, route, size_side_ports)
-from .spec import (WidthError, array, boolean, check_key_budget, choice, endpoint, error, failed,
+                    layout_grid, link_order, route, size_side_ports)
+from .spec import (WidthError, accepts, array, boolean, check_key_budget, choice, endpoint, error, failed,
                    form_fields, identifier, integer, localized as word, record, string, unique)
 from .theme import ROLE_ICONS, LINE_LABELS, ROLES, WIDTHS, WIRE_PILL_HEIGHT, WIRE_PILL_PADDING
 from .widths import text_width
 
 
 CARD_FIELDS = {
-    "sub": string, "icon": lambda value: identifier(value) and value in ICONS,
+    "sub": string, "icon": choice(*ICONS),
     "tone": choice("green", "pink", "orange", "blue", "violet", "gray"), "role": choice(*ROLES),
     "col": integer, "row": integer, "key": boolean, "gap": boolean, "outside": boolean,
 }
@@ -36,6 +36,7 @@ class Edge:
     detail: str = ""
 
 
+@accepts("an object")
 def object_record(value):
     return isinstance(value, dict)
 
@@ -129,15 +130,15 @@ def check_path(marked, where, findings):
     error(findings, "T4", where, "join highlighted links into one directed path")
 
 
-def edges_from(records):
-    for item in records:
+def edges_from(records, cards):
+    for item in link_order(records, cards):
         source, _, row = item["from"].partition(".")
         kind = "key" if item.get("path") == "key" else item.get("kind", "pass")
         yield Edge(item["id"], source, item["to"], kind, row, item.get("label", ""))
 
 
 def primary_path(nodes, edges, start):
-    """Follow the marked path first and then the first forward links in input order."""
+    """Follow the marked path first and then the link to the next card in input order."""
     order = {node["id"]: i for i, node in enumerate(nodes)}
     outgoing = defaultdict(list)
     for edge in edges:
@@ -335,7 +336,7 @@ def make_link(edge, sides, theme, *, offset=None, end_offset=None, label=None):
     if edge.label and label is None:
         label = label_space(theme, edge.label)
     return Link(edge.id, Port(edge.source, source, offset), Port(edge.target, target, end_offset),
-                label)
+                label, (edge.kind, edge.label, edge.detail))
 
 
 def flow_label_space(theme, edge):
@@ -552,19 +553,19 @@ def _route_flow(grid, links, keys, theme, budget, panels, obstacles, card_cleara
                      names=names, priority=priority)
 
     try:
-        return grid, attempt(grid, links)
+        with budget.share(7):
+            return grid, attempt(grid, links)
     except RouteError as exc:
         if positions is None or panels or obstacles:
             raise
         failure = exc
 
     space = RoutingSpace([Cell(id, *positions[id], box.width, box.height) for id, box in grid.boxes.items()])
-    by_id = {link.id: link for link in links}
     for retry in range(6):
-        if budget.used >= budget.limit:
+        if budget.spent:
             break
         if retry:
-            space.widen(by_id[failure.link_id], links)
+            space.widen(failure, links)
         candidate = space.adjust(grid) if retry else grid
         if candidate.width > 1920:
             break
@@ -572,7 +573,8 @@ def _route_flow(grid, links, keys, theme, budget, panels, obstacles, card_cleara
         # terminal can go around a competing route on an adjacent face.
         flexible = [replace(link, start=_open_sides(link.start), end=_open_sides(link.end)) for link in links]
         try:
-            return candidate, attempt(candidate, flexible, failure.link_id)
+            with budget.share(6-retry):
+                return candidate, attempt(candidate, flexible, failure.link_id)
         except RouteError as exc:
             failure = exc
     raise failure
@@ -610,5 +612,6 @@ def draw_flow(data, theme, font, grid, links, edges, legend, keys, paint,
             paint_label(canvas, edge, wire)
         elif edge.label:
             canvas.wire_label(edge.id, wire.label, edge.label, edge.kind, on_line=wire.on_line)
+    canvas.frame_routes(routes.values())
     canvas.footer(footer_y, legend)
     return canvas

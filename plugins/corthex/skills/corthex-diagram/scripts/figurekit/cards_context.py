@@ -9,7 +9,7 @@ from .icons import ICONS
 from .form_spec import EXAMPLE_FIELDS, MARKS, context_semantics, example_items, gap as evidence_gap
 from .route import Link, Port, Rect, label_channel_width, route
 from .spec import (COMMON_OPTIONAL, OBJECTS, WidthError, array, boolean, choice, error, example_label, failed,
-                   identifier, integer, record, string)
+                   identifier, mapping, record, string, whole)
 from .theme import ROLES, WIDTHS
 from .widths import text_width
 
@@ -40,15 +40,15 @@ def _exchange_sample(canvas, x, y, style):
 def _validate(data, findings):
     marks = {**EXAMPLE_FIELDS, "verified": MARKS["verified"], "gap": boolean}
     record(data, "spec", findings, {"form": choice("context"), "title": string, "caption": string,
-                                   "system": lambda value: isinstance(value, dict),
+                                   "system": mapping,
                                    "actors": OBJECTS, "flows": OBJECTS},
            {**COMMON_OPTIONAL, "summary": string})
     if failed(findings):
         return
     record(data["system"], "system", findings, {"label": string},
-           {**EXAMPLE_FIELDS, "sub": string, "steps": array(lambda item: isinstance(item, dict)),
+           {**EXAMPLE_FIELDS, "sub": string, "steps": array(mapping),
             "icon": choice(*ICONS)})
-    if array(lambda item: isinstance(item, dict))(data["system"].get("steps", [])):
+    if array(mapping)(data["system"].get("steps", [])):
         for i, step in enumerate(data["system"].get("steps", ())):
             record(step, "system.steps[{}]".format(i), findings,
                    {"id": identifier, "label": string, "role": choice(*ROLES)},
@@ -56,7 +56,7 @@ def _validate(data, findings):
     for i, actor in enumerate(data["actors"]):
         record(actor, "actors[{}]".format(i), findings,
                {"id": identifier, "label": string, "sub": string, "role": choice(*ROLES),
-                "side": choice("in", "out"), "row": lambda value: integer(value) and value > 0},
+                "side": choice("in", "out"), "row": whole(1)},
                {**marks, "outside": boolean, "icon": choice(*ICONS)})
     for i, flow in enumerate(data["flows"]):
         record(flow, "flows[{}]".format(i), findings,
@@ -188,11 +188,13 @@ class ContextFigure:
             self.steps.append((id, rect, icon, content))
             step_y = rect.bottom+_STEP_GAP
         core_height = step_y-base_y+(_STEP_PAD-_STEP_GAP if steps else 0)
-        label_height = label_space(t, "x").height
+        label = label_space(t, "x")
+        label_height, label_gap = label.height, label.side_gap
+        label_reach = label_height+label_gap
 
         def reaches(row):
             return {self.actors[id]["side"]: (len(exchanges[id])-1)*_PORT_PITCH/2 +
-                    (label_height+8 if len(exchanges[id]) > 1 else label_height/2)
+                    (label_reach if len(exchanges[id]) > 1 else label_height/2)
                     for id, _ in row if exchanges[id]}
 
         gaps = []
@@ -213,8 +215,6 @@ class ContextFigure:
             y += height+gap
         self.bottom = base_y+max(core_height, actor_height)
         self.central = Rect(cx, base_y, cx+central_w, self.bottom)
-        self.footer_y = self.bottom+52+len(alternatives)*21
-        self.height = math.ceil(self.footer_y+footer_bottom(t))
         room = self.width-2*margin
         for i, flow in enumerate(data["flows"]):
             if text_width(flow.get("note", ""), t["body_size"]) > room:
@@ -238,8 +238,14 @@ class ContextFigure:
         bounds = {**self.rects, system_id: self.central}
         names = {id: card["label"] for id, card in self.cards.items()}
         names[system_id] = self.system["label"]
-        self.wires = route(bounds, links, bounds=Rect(28, base_y-8, self.width-28, self.bottom+16),
+        # A label can lie outside the first or last line of its actor.
+        top = min(base_y, *(y-label_reach for y in ports.values()))-label_gap
+        bottom = max(self.bottom, *(y+label_reach for y in ports.values()))+2*label_gap
+        self.wires = route(bounds, links, bounds=Rect(28, top, self.width-28, bottom),
                            radius=t["wire_radius"], head=t["arrow_length"], port=t["port_radius"], names=names)
+        self.notes_top = max(self.bottom, *(wire.label.bottom for wire in self.wires.values()))
+        self.footer_y = self.notes_top+52+len(alternatives)*21
+        self.height = math.ceil(self.footer_y+footer_bottom(t))
 
     def frame(self, focus):
         """Paint a focused view with the recap's original positions."""
@@ -277,9 +283,9 @@ class ContextFigure:
             canvas.wire(flow["id"], wire.points, kind, dash=dash)
             canvas.wire_label(flow["id"], wire.label, self.flow_labels[flow["id"]], kind, on_line=wire.on_line)
         for i, (where, alternative) in enumerate(self.alternatives):
-            canvas.text(t["margin"], self.bottom+28+21*i, alternative, size=t["source_size"], fill=t["on_background"],
-                        where=where+".alternative", layer="labels")
-        canvas.text(self.width/2, self.bottom+31+len(self.alternatives)*21, note,
+            canvas.text(t["margin"], self.notes_top+28+21*i, alternative, size=t["source_size"],
+                        fill=t["on_background"], where=where+".alternative", layer="labels")
+        canvas.text(self.width/2, self.notes_top+31+len(self.alternatives)*21, note,
                     anchor="middle", weight=600, fill=t["on_background"], layer="labels")
         canvas.footer(self.footer_y, self.legend, sample=_exchange_sample)
         return canvas

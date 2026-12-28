@@ -1,11 +1,12 @@
 """Check everyday connection shapes and geometry in the public figure entry point."""
 from collections import defaultdict
 from itertools import combinations, permutations
+import json
 from random import Random
 import unittest
 import xml.etree.ElementTree as ET
 
-from test_diagram_review import diagram_check, figure
+from test_diagram_review import SKILL, diagram_check, figure
 from test_form_figure import SVG
 from figurekit.route import LineLabel, Link, Port, Rect, route
 from figurekit.theme import THEMES
@@ -211,6 +212,53 @@ def review_layers(pairs):
     return dict(BASE, form="layers", asof="2026-12-27", layers=layers, nodes=nodes, links=links)
 
 
+def context_example(sides, steps):
+    actors = [dict(id="a{}".format(i), label="Clinic {}".format(i+1), sub="Bookings", role="person",
+                   side=side, row=row) for i, (side, row) in enumerate(sides)]
+    flows = [dict(id="{}-{}".format(actor["id"], direction), actor=actor["id"], direction=direction,
+                  label="Booking check") for actor in actors for direction in ("in", "out")]
+    system = {"label": "Hospital system"}
+    if steps:
+        system["steps"] = [dict(id="s{}".format(i), label="Function {}".format(i+1), role="system")
+                           for i in range(steps)]
+    return dict(BASE, form="context", system=system, actors=actors, flows=flows)
+
+
+def sitemap_example(order, members):
+    parents = {"list": "home", "item": "list", "me": "home", "rent": "home"}
+    screens = [dict(id=id, label=id.title(), path="/"+id, sections=["List"], status="Live", access="Everyone",
+                    **({"parent": parents[id]} if id in parents else {}),
+                    **({"shell": "member"} if id in members else {}))
+               for id in ("home", *order)]
+    return dict(BASE, form="sitemap", shells=[{"id": "member", "label": "Member menu"}], screens=screens)
+
+
+def rejoining_branches(main, outputs):
+    """Two decisions in a row; the first side branch rejoins at the second decision."""
+    side = "no" if main == "yes" else "yes"
+    nodes = [dict(id="start", label="Return", kind="start")]
+    nodes += [dict(id=id, label=label, kind="decision",
+                   branches=[dict(id="yes", label="Yes"), dict(id="no", label="No")])
+              for id, label in (("broken", "Is it broken?"), ("late", "Is it late?"))]
+    nodes += [dict(id="end", label="Done", kind="end"), dict(id="repair", label="Repair it", outputs=outputs),
+              dict(id="pause", label="Pause lending", outputs=outputs)]
+    pairs = (("start", "broken"), ("broken."+main, "late"), ("broken."+side, "repair"), ("repair", "late"),
+             ("late."+main, "end"), ("late."+side, "pause"), ("pause", "end"))
+    links = [relationship(i, a, b) for i, (a, b) in enumerate(pairs)]
+    for i in (0, 1, 4):
+        links[i]["path"] = "key"
+    return dict(BASE, form="flowchart", nodes=nodes, links=links)
+
+
+def drawn(svg):
+    """Return the coordinates of every card and the paths of every connector."""
+    root = ET.fromstring(svg)
+    cards = {node.get("data-diagram-id"): tuple(node.get(field) for field in ("x", "y", "width", "height"))
+             for node in root.iter(SVG+"rect") if node.get("data-diagram-id")}
+    # Layers number their connectors by input position, so compare the paths alone.
+    return cards, sorted(node.get("d") for node in root.iter(SVG+"path") if node.get("data-diagram-edge") == "true")
+
+
 class FigureTopologiesTest(unittest.TestCase):
     def assert_frame_clearance(self, root, routes):
         plate = root.find('.//{}rect[@fill="url(#plate)"]'.format(SVG))
@@ -251,7 +299,7 @@ class FigureTopologiesTest(unittest.TestCase):
         root = ET.fromstring(svg)
         routes = dict(spines(root))
         self.assertTrue(routes)
-        if data["form"] in (*CARD_FORMS, "erd", "swimlane"):
+        if data["form"] != "layers":
             self.assert_frame_clearance(root, routes)
         for id, legs in routes.items():
             self.assertLessEqual(len(legs)-1, 4, id)
@@ -288,8 +336,9 @@ class FigureTopologiesTest(unittest.TestCase):
                     self.checked(example(form, *seeded_graph(seed)), theme)
 
     def test_routes_outside_the_cards_widen_only_the_frame(self):
-        column_first = ((0, 0), (0, 1), (1, 0), (1, 1))
-        data = dict(example("architecture", column_first, TOPOLOGIES["mesh"][1]), source="Order process notes")
+        target_in_the_middle = ((0, 1), (1, 1), (0, 0), (0, 2))
+        data = dict(example("architecture", target_in_the_middle, TOPOLOGIES["fan-in"][1]),
+                    source="Order process notes")
         for theme in THEMES:
             with self.subTest(theme=theme):
                 self.checked(data, theme)
@@ -306,6 +355,18 @@ class FigureTopologiesTest(unittest.TestCase):
         self.assertEqual(min(card.left for card in cards), canvas.theme["margin"])
         self.assertAlmostEqual(text[data["summary"]].right, right)
         self.assertAlmostEqual(text[data["source"]].right, right)
+
+    def test_routes_around_a_flow_stay_clear_of_the_footer(self):
+        for form in ("flowchart", "user-flow-auto", "state-auto"):
+            for theme in THEMES:
+                with self.subTest(form=form, theme=theme):
+                    self.checked(example(form, *seeded_graph(17)), theme)
+
+    def test_crossing_diagonals_find_a_way_around(self):
+        # Every third of the 24 card orders includes each corner as the first card.
+        for positions in tuple(permutations(TOPOLOGIES["mesh"][0]))[::3]:
+            with self.subTest(positions=positions):
+                self.checked(example("architecture", positions, TOPOLOGIES["mesh"][1]), "stage")
 
     def test_routes_between_cards_leave_the_frame_unchanged(self):
         for form in (*CARD_FORMS, "erd", "swimlane"):
@@ -351,6 +412,20 @@ class FigureTopologiesTest(unittest.TestCase):
                         self.assertEqual(len(paths), 1)
                         expected = 2 if form == "erd" else 0
                         self.assertLessEqual(len(next(iter(paths.values())))-1, expected)
+
+    def test_main_line_stays_centred_beside_a_line_around_it(self):
+        for form in ("flowchart", "state"):
+            data = example(form, *TOPOLOGIES["vertical-skip"])
+            for theme in THEMES:
+                with self.subTest(form=form, theme=theme):
+                    self.checked(data, theme)
+                    _, canvas = figure.evaluate(data, theme)
+                    root = ET.fromstring(canvas.svg())
+                    centres = {float(node.get("x"))+float(node.get("width"))/2
+                               for node in root.iter(SVG+"rect") if node.get("data-diagram-id")}
+                    straight = [legs[0][0][0] for _, legs in spines(root) if len(legs) == 1]
+                    self.assertGreaterEqual(len(straight), 2)
+                    self.assertEqual(set(straight), centres)
 
     def test_later_branch_starts_at_its_decision(self):
         data = {**BASE, "form": "flowchart", "nodes": [
@@ -401,3 +476,60 @@ class FigureTopologiesTest(unittest.TestCase):
         wire = route(boxes, [link], bounds=bounds, obstacles=(Rect(221, 210, 285, 282),))["transfer"]
         self.assertEqual(wire.points, ((210, 190), (210, 300)))
         self.assertEqual(wire.points[0][0]-wire.label.right, 8)
+
+    def test_requests_and_replies_fit_every_context_layout(self):
+        places = [(side, row) for side in ("in", "out") for row in (1, 2, 3)]
+        for sides in (*combinations(places, 1), *combinations(places, 2), tuple(places)):
+            for steps in (0, 2, 4):
+                for theme in THEMES:
+                    data = context_example(sides[:5], steps)
+                    with self.subTest(sides=sides, steps=steps, theme=theme):
+                        findings, canvas = figure.evaluate(data, theme)
+                        self.assertEqual(findings, [])
+                        self.assertEqual(diagram_check.svg_check(canvas.svg())[0], [])
+
+    def test_one_shell_has_room_in_every_screen_order(self):
+        for members in (("list", "item"), ("me", "rent"), ("me",), ("rent",), ("item",)):
+            for order in permutations(("list", "item", "me", "rent")):
+                with self.subTest(members=members, order=order):
+                    findings, canvas = figure.evaluate(sitemap_example(order, members), "board")
+                    self.assertEqual(findings, [])
+                    self.assertEqual(diagram_check.svg_check(canvas.svg())[0], [])
+
+    def test_link_order_changes_no_coordinates(self):
+        fields = {"state": "transitions", "route": "lines"}
+        for path in sorted((SKILL/"assets").glob("*.json")):
+            data = json.loads(path.read_text(encoding="utf-8"))
+            field = fields.get(data.get("form"), "links")
+            if "form" not in data or data["form"] == "context" or len(data.get(field, ())) < 2:
+                continue
+            for seed, theme in enumerate((*THEMES, *THEMES)):
+                with self.subTest(asset=path.stem, seed=seed, theme=theme):
+                    links = Random(seed).sample(data[field], len(data[field]))
+                    before, after = (figure.evaluate(spec, theme) for spec in (data, dict(data, **{field: links})))
+                    self.assertEqual((before[0], after[0]), ([], []))
+                    self.assertEqual(drawn(before[1].svg()), drawn(after[1].svg()))
+
+    def test_rejoining_branch_goes_straight_down_to_the_next_decision(self):
+        for main in ("yes", "no"):
+            for outputs in ([], ["Ticket"], ["Ticket", "Date", "Technician"]):
+                for theme in THEMES:
+                    with self.subTest(main=main, outputs=len(outputs), theme=theme):
+                        data = rejoining_branches(main, outputs)
+                        if not outputs:
+                            data["nodes"] = [{key: value for key, value in node.items() if key != "outputs"}
+                                             for node in data["nodes"]]
+                        path = self.checked(data, theme)["wire-link-3"]
+                        points = [path[0][0], *(end for _, end in path)]
+                        self.assertEqual([y for _, y in points], sorted(y for _, y in points))
+                        self.assertEqual([x for x, _ in points], sorted((x for x, _ in points), reverse=True))
+
+    def test_a_returning_transition_is_named_in_the_state_legend(self):
+        data = review_state(("Draft", "Review"), (("Draft", "Review", "Submit"), ("Review", "Draft", "Return it")))
+        data["transitions"][1]["kind"] = "back"
+        for lang, name, other in (("en", "Return", "Response"), ("ko", "되돌아감", "응답")):
+            with self.subTest(lang=lang):
+                _, canvas = figure.evaluate(dict(data, lang=lang), "board")
+                text = [node.text for node in ET.fromstring(canvas.svg()).iter(SVG+"text")]
+                self.assertIn(name, text)
+                self.assertNotIn(other, text)

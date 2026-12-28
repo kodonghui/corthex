@@ -407,6 +407,38 @@ class CheckTest(unittest.TestCase):
         data["groups"][1]["rows"][0]["readers"] = []
         self.assertIn("T5", codes(data))
 
+    def test_findings_name_the_accepted_values_and_the_unknown_field(self):
+        cases = (
+            ("data-flow-memory", lambda d: d["links"][0].update(kind="back"),
+             "links[0].kind: invalid field; use one of: pass, read, write"),
+            ("gantt-release", lambda d: d.update(total={"label": "Whole release", "bars": "build"}),
+             "total.bars: invalid field; use a list"),
+            ("journey-memory", lambda d: d["emotions"][0].update(value=5),
+             "emotions[0].value: invalid field; use a whole number from -2 to 2"),
+            ("architecture-nexus", lambda d: d["links"][0].update(colour="red"),
+             "links[0].colour: unknown field; remove or correct it; known fields: id, from, to, kind"),
+        )
+        for name, change, expected in cases:
+            with self.subTest(name=name):
+                data = example(name)
+                change(data)
+                messages = [message for _, _, message in findings(data)]
+                self.assertTrue(any(message.startswith(expected) for message in messages), messages)
+
+    def test_an_unknown_form_lists_the_forms(self):
+        message = findings(dict(example("gantt-release"), form="flow-chart"))[0][2]
+        self.assertTrue(message.startswith("spec.form: use one of: architecture, "), message)
+        self.assertIn("flowchart", message)
+
+    def test_an_unknown_name_that_could_hold_private_text_stays_a_position(self):
+        for name in ("a secret-looking key", "x"*40, "10.0.0.7"):
+            data = example("gantt-release")
+            data[name] = "unused"
+            with self.subTest(name=name):
+                messages = [message for _, _, message in findings(data)]
+                self.assertEqual(len(messages), 1)
+                self.assertNotIn(name, messages[0])
+
     def test_unknown_layer_fields_are_not_drawn_in_other_forms(self):
         for name in ("route-request", "matrix-files"):
             data = example(name)
