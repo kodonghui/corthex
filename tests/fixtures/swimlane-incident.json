@@ -1,0 +1,43 @@
+{
+  "form": "swimlane",
+  "lang": "en",
+  "title": "Incident response",
+  "summary": "From the alert to the review",
+  "caption": "From the alert to the review.",
+  "lanes": [
+    {"id": "l0", "label": "Monitoring", "role": "system"},
+    {"id": "l1", "label": "On-call engineer", "role": "person"},
+    {"id": "l2", "label": "Service owner", "role": "person"},
+    {"id": "l3", "label": "Support", "role": "person"}
+  ],
+  "stages": [
+    {"id": "g0", "label": "Detect"},
+    {"id": "g1", "label": "Triage"},
+    {"id": "g2", "label": "Fix"},
+    {"id": "g3", "label": "Review"}
+  ],
+  "steps": [
+    {"id": "s0", "label": "Raise alert", "lane": "l0", "stage": "g0"},
+    {"id": "s1", "label": "Acknowledge", "lane": "l1", "stage": "g0"},
+    {"id": "s2", "label": "Assess impact", "lane": "l1", "stage": "g1"},
+    {"id": "s3", "label": "Post status", "lane": "l3", "stage": "g1"},
+    {"id": "s4", "label": "Approve rollback", "lane": "l2", "stage": "g1"},
+    {"id": "s5", "label": "Roll back", "lane": "l1", "stage": "g2"},
+    {"id": "s6", "label": "Verify metrics", "lane": "l0", "stage": "g2"},
+    {"id": "s7", "label": "Ship a fix", "lane": "l2", "stage": "g2"},
+    {"id": "s8", "label": "Close status", "lane": "l3", "stage": "g3"},
+    {"id": "s9", "label": "Write review", "lane": "l2", "stage": "g3"}
+  ],
+  "links": [
+    {"id": "k0", "from": "s0", "to": "s1"},
+    {"id": "k1", "from": "s1", "to": "s2"},
+    {"id": "k2", "from": "s2", "to": "s3"},
+    {"id": "k3", "from": "s2", "to": "s4"},
+    {"id": "k4", "from": "s4", "to": "s5"},
+    {"id": "k5", "from": "s5", "to": "s6"},
+    {"id": "k6", "from": "s6", "to": "s7"},
+    {"id": "k7", "from": "s6", "to": "s8"},
+    {"id": "k8", "from": "s7", "to": "s9"},
+    {"id": "k9", "from": "s6", "to": "s5", "kind": "back"}
+  ]
+}

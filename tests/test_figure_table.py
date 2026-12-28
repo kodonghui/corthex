@@ -6,6 +6,7 @@ from pathlib import Path
 from random import Random
 import tempfile
 import unittest
+from unittest.mock import patch
 import xml.etree.ElementTree as ET
 
 from test_diagram import diagram_check
@@ -295,6 +296,15 @@ class TableFormsTest(unittest.TestCase):
                 self.assertEqual(canvas.width, 2880)
                 self.assert_checked(canvas, len(data["links"]))
 
+    def test_swimlane_incident_flow_keeps_its_document_width(self):
+        path = Path(__file__).parent / "fixtures" / "swimlane-incident.json"
+        data = json.loads(path.read_text(encoding="utf-8"))
+        for theme in THEMES:
+            with self.subTest(theme=theme):
+                canvas = self.render(data, theme)
+                self.assertLessEqual(float(shape(canvas).get("viewBox").split()[2]), 1210)
+                self.assert_checked(canvas, len(data["links"]))
+
     def test_swimlane_expense_flow_keeps_the_payment_handoff_short_in_every_tested_order(self):
         path = Path(__file__).parent / "fixtures" / "swimlane-expenses.json"
         data = json.loads(path.read_text(encoding="utf-8"))
@@ -306,6 +316,7 @@ class TableFormsTest(unittest.TestCase):
                     canvas = self.render(dict(data, links=order), theme)
                     self.assert_checked(canvas, len(order))
                     root = shape(canvas)
+                    self.assertLessEqual(float(root.get("viewBox").split()[2]), 1610)
                     paths = {link["id"]: spine(root, "swim-{}".format(i)) for i, link in enumerate(order)}
                     payment = paths["l5"]
                     (x, y), (u, v) = payment[0][0], payment[-1][1]
@@ -334,12 +345,42 @@ class TableFormsTest(unittest.TestCase):
         data["links"][0]["from_side"] = "top"
         self.assert_invalid(data, "T1", "a named row port uses left or right")
 
+    def test_swimlane_retries_a_handoff_with_a_side_facing_its_own_stage(self):
+        path = Path(__file__).parent / "fixtures" / "swimlane-expenses.json"
+        data = json.loads(path.read_text(encoding="utf-8"))
+        data["links"][5].update(from_side="left", to_side="top")
+        canvas = self.render(data)
+        self.assert_checked(canvas, len(data["links"]))
+        first, *_, last = spine(shape(canvas), "swim-5")
+        self.assertLess(first[1][0], first[0][0])
+        self.assertGreater(last[1][1], last[0][1])
+
+    def test_swimlane_repeating_inferred_sides_keeps_the_figure(self):
+        lanes = [dict(id="r{}".format(i), label="Owner {}".format(i), role="person") for i in range(4)]
+        data = dict(BASE, form="swimlane", lanes=lanes,
+                    stages=[dict(id=id, label=id.title()) for id in ("review", "close")],
+                    steps=[dict(id="s0", label="Review", lane="r0", stage="review")] + [
+                        dict(id="s{}".format(i+1), label="Confirm", lane=lane["id"], stage="close")
+                        for i, lane in enumerate(lanes)],
+                    links=[swim_link(0, i+1, "assign{}".format(i)) for i in range(len(lanes))])
+        for theme in THEMES:
+            with self.subTest(theme=theme):
+                natural = self.render(data, theme)
+                links = [dict(link, to_side="left", from_side="right" if i == 0 else "bottom")
+                         for i, link in enumerate(data["links"])]
+                explicit = self.render(dict(data, links=links), theme)
+                self.assertEqual(explicit.svg(), natural.svg())
+
     def test_swimlane_flow_order_respects_explicit_columns(self):
         steps = {id: dict(id=id, stage="review", lane=lane) for id, lane in (("s2", "r2"), ("s0", "r1"), ("s1", "r1"))}
         steps["s1"]["col"] = 7
         links = [swim_link(0, 1, "begin"), swim_link(1, 2, "finish"), swim_link(2, 0, "redo", kind="back")]
         self.assertEqual(table._swim_flow_slots(steps, links), {"s0": ("review", 0), "s1": ("review", 7),
                                                                "s2": ("review", 8)})
+        unpinned = {id: dict(id=id, stage="review", lane=lane) for id, lane in
+                    (("s0", "r0"), ("s1", "r2"), ("s2", "r1"))}
+        self.assertEqual(table._swim_flow_slots(unpinned, links, lanes={"r0": 0, "r1": 1, "r2": 2}),
+                         {"s0": ("review", 0), "s1": ("review", 0), "s2": ("review", 1)})
 
     def test_swimlane_failure_names_the_available_layout_fields(self):
         data = dict(BASE, form="swimlane",
@@ -347,8 +388,12 @@ class TableFormsTest(unittest.TestCase):
                     stages=[dict(id="g{}".format(i), label="Phase {}".format(i)) for i in range(2)],
                     steps=[dict(id="s{}".format(i), label="Card {}".format(i), col=0,
                                 lane="r{}".format(i % 3), stage="g{}".format(i//3)) for i in range(6)],
-                    links=[swim_link(a, b, "line{}{}".format(a, b)) for a, b in product(range(3), range(3, 6))])
-        self.assert_invalid(data, "T3", "Split the stage, set steps[].col, or choose from_side/to_side")
+                    links=[swim_link(a, b, "line{}{}".format(a, b), from_side="right", to_side="left")
+                           for a, b in product(range(3), range(3, 6))])
+        guidance = "Split the stage, set steps[].col, or choose or remove from_side/to_side"
+        self.assert_invalid(data, "T3", guidance)
+        with patch.object(table, "RouteBudget", return_value=table.RouteBudget(limit=0)):
+            self.assert_invalid(data, "T3", guidance)
 
     def test_wbs_reflows_by_group_count_and_checks_predecessors(self):
         for count in (2, 4, 8):

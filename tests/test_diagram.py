@@ -656,6 +656,78 @@ class StaticSvgTest(unittest.TestCase):
                     path.write_text(source, encoding="utf-8")
                     self.assertEqual(run("--require-check", path).returncode, 1)
 
+    def test_linked_card_reports_a_short_label_that_starts_near_the_edge(self):
+        for text in ('<text x="78" y="40" font-size="14">Check</text>',
+                     '<text data-diagram-box="75 28 105 46">Check</text>'):
+            with self.subTest(text=text):
+                source = self.svg('<rect x="10" y="10" width="80" height="55"/>' + text +
+                                  '<line x1="90" y1="55" x2="180" y2="55"/>', static=False)
+                self.assertEqual(diagram_check.svg_check(source),
+                                 ([(1, "R3", "error", "text 3 extends outside box 2")], 2, 1, True))
+
+    def test_linked_labeled_cards_may_nest_but_may_not_partly_overlap(self):
+        cards = ('<rect x="10" y="10" width="80" height="55"/>'
+                 '<text x="20" y="34" font-size="12">Sort</text>'
+                 '<rect x="65" y="30" width="{}" height="26"/>'
+                 '<text x="68" y="50" font-size="11">File</text>'
+                 '<line x1="10" y1="85" x2="180" y2="85"/>')
+        self.assertEqual(diagram_check.svg_check(self.svg(cards.format(24), static=False)), ([], 4, 1, True))
+        self.assertEqual(diagram_check.svg_check(self.svg(cards.format(65), static=False)),
+                         ([(1, "R4", "error", "box 4 overlaps box 2")], 4, 1, True))
+
+    def test_linked_mermaid_node_uses_its_own_html_label(self):
+        source = self.svg('<g class="node"><rect x="10" y="10" width="80" height="50"/>'
+                          '<foreignObject x="61" y="25" width="36" height="20">'
+                          '<div xmlns="http://www.w3.org/1999/xhtml">File</div></foreignObject></g>'
+                          '<g class="edgeLabel"><foreignObject x="35" y="62" width="70" height="15">'
+                          '<div xmlns="http://www.w3.org/1999/xhtml">Submit</div></foreignObject></g>'
+                          '<line x1="10" y1="85" x2="180" y2="85"/>', static=False)
+        self.assertEqual(diagram_check.svg_check(source),
+                         ([(1, "R3", "error", "text 4 extends outside box 3")], 3, 1, True))
+
+    def test_linked_mermaid_gantt_section_band_allows_a_heading_between_rows(self):
+        source = self.svg('<rect class="section section0" x="5" y="30" width="165" height="14"/>'
+                          '<rect class="section section0" x="5" y="44" width="165" height="14"/>'
+                          '<text class="sectionTitle" data-diagram-box="12 38 50 53">Review</text>'
+                          '<line x1="10" y1="85" x2="180" y2="85"/>', static=False)
+        source = source.replace("<svg ", '<svg aria-roledescription="gantt" ', 1)
+        self.assertEqual(diagram_check.svg_check(source), ([], 3, 1, True))
+
+    def test_linked_svg_allows_a_connector_label_near_a_card_edge(self):
+        for text in ('<text x="83" y="45" font-size="14">Submit</text>',
+                     '<g class="edgeLabel"><text x="83" y="27" font-size="14">Submit</text></g>'):
+            with self.subTest(text=text):
+                source = self.svg('<rect x="10" y="10" width="80" height="50"/>' + text +
+                                  '<line x1="90" y1="50" x2="175" y2="50"/>', static=False)
+                self.assertEqual(diagram_check.svg_check(source), ([], 2, 1, True))
+
+        wide = self.svg('<rect x="10" y="10" width="80" height="50"/>'
+                        '<text data-diagram-box="20 24 172 38">Review the account information</text>'
+                        '<line x1="90" y1="42" x2="175" y2="42"/>', static=False)
+        self.assertEqual(diagram_check.svg_check(wide),
+                         ([(1, "R3", "error", "text 3 extends outside box 2")], 2, 1, True))
+
+    def test_linked_svg_allows_vertical_labels_bars_and_explicit_text_metrics(self):
+        for content in (
+            '<rect x="15" y="9" width="32" height="76"/>'
+            '<g writing-mode="vertical-rl"><text x="31" y="14" font-size="12">Watch lane</text></g>',
+            '<rect x="57" y="10" width="10" height="67"/>'
+            '<text x="62" y="45" text-anchor="middle" font-size="12">Approval message</text>',
+            '<rect x="10" y="10" width="64" height="45"/>'
+            '<text x="16" y="40" textLength="50" lengthAdjust="spacingAndGlyphs">A very long caption</text>',
+            '<rect x="10" y="10" width="42" height="30"/>'
+            '<g style="dominant-baseline:hanging"><text x="20" y="44">Label below icon</text></g>',
+            '<rect x="10" y="10" width="75" height="20"/>'
+            '<text x="20" y="20" font-size="14" dominant-baseline="middle">Ready</text>',
+            '<rect x="10" y="12" width="75" height="30"/>'
+            '<text x="3" y="18" dx="17" dy="6" font-size="14">Ready</text>',
+            '<rect x="10" y="12" width="75" height="30"/>'
+            '<text x="20" y="19" dy="0.35em 0" font-size="14">Ready</text>',
+        ):
+            with self.subTest(content=content):
+                source = self.svg(content + '<line x1="10" y1="91" x2="180" y2="91"/>', static=False)
+                self.assertEqual(diagram_check.svg_check(source), ([], 2, 1, True))
+
     def test_connector_svg_allows_narrow_text_and_cluster_headings(self):
         source = self.svg(
             '<rect x="10" y="10" width="74" height="36"/>'

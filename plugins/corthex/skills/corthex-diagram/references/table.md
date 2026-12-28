@@ -91,9 +91,11 @@ Use `"form": "swimlane"` for handoffs between owners. See [the merge procedure](
 | `links[]` | Give each handoff an `id`, `from`, and `to`. Use a card ID or `card-id.row-id` for a specific branch row. Use `kind: "back"` for a return or rework handoff. |
 | `links[].from_side`, `links[].to_side` | Optional departure and arrival sides. Use `left`, `right`, `top`, or `bottom` on a card, and `left` or `right` on a named row. |
 
-Card columns share their width across the lanes. Every lane starts with a 16 px gap to the next one. If a handoff is blocked, the layout can widen the gaps between lanes and columns or advance steps through a stage in handoff order. Cards with a `col` keep their authored column. Skips can use a channel beside the lanes, where the frame grows to keep 16 px clear. Parallel lines stay at least 16 px apart. When several branches leave one side of a card, the outer ports serve the more distant lanes. Lane heads use the same panel styling even when a lane has no steps. The checked examples include six lanes by seven stages with every cell filled.
+Card columns share their width across the lanes. Every lane starts with a 16 px gap to the next one. If a handoff is blocked, the layout tries other channels at the original width before widening the gaps or advancing steps through a stage in handoff order. Cards with a `col` keep their authored column. Skips can use a channel beside the lanes, where the frame grows to keep 16 px clear. Parallel lines stay at least 16 px apart. When several branches leave one side of a card, the outer ports serve the more distant lanes. Lane heads use the same panel styling even when a lane has no steps. The checked examples include six lanes by seven stages with every cell filled.
 
-If the error names a blocked handoff, split its stage into smaller stages, set `col` on the steps to make a clearer path, or choose the sides where the handoff leaves and enters its cards.
+A stage with many cards can widen the canvas. Splitting a crowded stage into smaller stages can give the handoffs room in a narrower layout.
+
+If the error names a blocked handoff, split its stage into smaller stages, set `col` on the steps to make a clearer path, or choose or remove the handoff's `from_side` and `to_side`.
 
 ## WBS
 

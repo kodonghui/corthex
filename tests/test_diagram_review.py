@@ -228,9 +228,9 @@ class DiagramReviewTest(unittest.TestCase):
         visit = RouteBudget.visit
         budgets = {}
 
-        def record(budget):
+        def record(budget, count=1):
             budgets[id(budget)] = budget
-            return visit(budget)
+            return visit(budget, count)
 
         with patch.object(RouteBudget, "visit", record):
             for path in sorted((SKILL / "assets").glob("*.json")):
