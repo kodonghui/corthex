@@ -57,7 +57,7 @@ def run(*args, env=None):
 
 class ScriptShapeTest(unittest.TestCase):
     def test_parses_as_python_3_8_and_imports_only_the_standard_library(self):
-        standard = {"argparse", "base64", "bisect", "collections", "dataclasses", "datetime",
+        standard = {"argparse", "base64", "bisect", "collections", "dataclasses", "datetime", "hashlib",
                     "heapq", "importlib", "ipaddress", "itertools", "json", "math", "os",
                     "pathlib", "re", "stat", "sys", "tempfile", "time", "typing", "unicodedata", "xml"}
         kit = SCRIPT.parent / "figurekit"
@@ -77,7 +77,7 @@ class ScriptShapeTest(unittest.TestCase):
         skill = read_text(SKILL / "SKILL.md")
         self.assertIn("references/forms.md", skill)
         self.assertIn("[forms.md](forms.md)", read_text(SKILL / "references" / "choose.md"))
-        for option in ("--theme", "--font", "--check", "--steps"):
+        for option in ("--theme", "--font", "--check", "--steps", "--pages"):
             self.assertIn(option, guide)
         for name in ("cards", "table", "sequence", "flow", "tree", "board", "concept", "stepped"):
             self.assertIn("("+name+".md)", guide)

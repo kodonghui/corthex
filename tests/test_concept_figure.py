@@ -56,6 +56,19 @@ def small(**frame):
     return data
 
 
+def rect_from_svg(element):
+    x, y, w, h = (float(element.get(k)) for k in ("x", "y", "width", "height"))
+    return figure.Rect(x, y, x+w, y+h)
+
+
+def polygon_points(element):
+    return [tuple(map(float, p.split(","))) for p in element.get("points").split()]
+
+
+def box_corners(box):
+    return [(x, y) for x in (box.left, box.right) for y in (box.top, box.bottom)]
+
+
 def hnsw_search(data, layer, entry, ef):
     """The search on one layer from the HNSW paper (Malkov and Yashunin, algorithm 2), on the example's points."""
     nodes = {n["id"]: n for n in data["nodes"]}
@@ -144,7 +157,7 @@ class ExampleTest(unittest.TestCase):
                 with self.subTest(active=active, node=nid):
                     self.assertEqual(len(xs), 1)
 
-    def test_every_frame_draws_as_valid_svg_with_its_step_column(self):
+    def test_every_frame_draws_its_current_scene_below_the_plot(self):
         from test_diagram import diagram_check
 
         spec = figure.Spec(example())
@@ -159,8 +172,8 @@ class ExampleTest(unittest.TestCase):
             for no, frame in enumerate(spec.frames, 1):
                 svg = figure.draw(spec, no, theme=theme)
                 root = ET.fromstring(svg)
-                rail = root.find(".//*[@data-step-column='true']")
-                rows = [el.text for el in rail.iter(SVG + "text")]
+                cards = root.find(".//*[@data-scene-cards='true']")
+                rows = [el.text for el in cards.iter(SVG + "text")]
                 with self.subTest(theme=theme, frame=no):
                     findings, _, count, complete = diagram_check.svg_check(svg)
                     self.assertEqual(findings, [])
@@ -169,16 +182,27 @@ class ExampleTest(unittest.TestCase):
                     self.assertTrue(all(float(el.get("font-size")) >= 11 for el in root.iter(SVG+"text")))
                     self.assertIn(frame["title"], root.find(SVG + "title").text)
                     self.assertIn(frame["note"], " ".join(rows))
-                    self.assertEqual(len(rail.findall(SVG+"g")), len(spec.frames))
-                    self.assertEqual(rail.find(".//*[@aria-current='step']").get("data-step-number"), str(no))
-                    for index, other in enumerate(spec.frames, 1):
-                        if other is not frame:
-                            closed = rail.find(".//*[@data-step-number='{}']".format(index))
-                            title = [el.text for el in closed.findall(SVG+"text")][1:]
-                            self.assertEqual(" ".join(title), other["title"])
-                            self.assertNotIn(other["note"], " ".join(rows))
+                    current = cards.find(".//*[@aria-current='step']")
+                    self.assertEqual(current.get("data-step-number"), str(no))
+                    plot_bottom = max(y for plane in root.findall(".//*[@data-layer]")
+                                      for _, y in polygon_points(plane))
+                    self.assertGreater(float(current.find(SVG+"rect").get("y")), plot_bottom)
+                    if theme == "stage":
+                        self.assertEqual(len(cards.findall(SVG+"g")), 1)
+                        self.assertIn("{} / {}".format(no, len(spec.frames)), rows)
+                    else:
+                        self.assertEqual(len(cards.findall(SVG+"g")), len(spec.frames))
+                        closed_x = set()
+                        for index, other in enumerate(spec.frames, 1):
+                            if other is not frame:
+                                closed = cards.find(".//*[@data-step-number='{}']".format(index))
+                                title = [el.text for el in closed.findall(SVG+"text")][1:]
+                                self.assertEqual(" ".join(title), other["title"])
+                                self.assertNotIn(other["note"], " ".join(rows))
+                                closed_x.add(closed.find(SVG+"rect").get("x"))
+                        self.assertEqual(len(closed_x), 2)
                     for nid in frame.get("list", []):
-                        self.assertIn("{:.2f}".format(spec.dist(nid)), rows)
+                        self.assertIn("{:.2f}".format(spec.dist(nid)), " ".join(rows))
             report, _, segments, checked = diagram_check.svg_check(figure.sheet(spec, [5, 6], theme))
             self.assertEqual(report, [])
             self.assertTrue(checked)
@@ -192,15 +216,13 @@ class ExampleTest(unittest.TestCase):
                            {"title": "Result", "layer": "L0", "result": "C"}]
         spec = figure.Spec(data)
         self.assertEqual(figure.check(spec), [])
-        for theme in figure.THEMES:
-            with self.subTest(theme=theme):
-                root = ET.fromstring(figure.draw(spec, 1, theme))
-                long_lines = root.find(".//*[@data-step-number='2']").findall(SVG+"text")[1:]
-                short_line = root.find(".//*[@data-step-number='3']").findall(SVG+"text")[1]
-                self.assertEqual(len(long_lines), 2)
-                self.assertEqual(" ".join(el.text for el in long_lines), long_title)
-                self.assertEqual({el.get("font-size") for el in [*long_lines, short_line]}, {"13"})
-                self.assertIn("Question", [el.text for el in root.iter(SVG+"text")])
+        root = ET.fromstring(figure.draw(spec, 1, "board"))
+        long_lines = root.find(".//*[@data-step-number='2']").findall(SVG+"text")[1:]
+        short_line = root.find(".//*[@data-step-number='3']").findall(SVG+"text")[1]
+        self.assertEqual(len(long_lines), 2)
+        self.assertEqual(" ".join(el.text for el in long_lines), long_title)
+        self.assertEqual({el.get("font-size") for el in [*long_lines, short_line]}, {"14.5"})
+        self.assertIn("Question", [el.text for el in root.iter(SVG+"text")])
 
     def test_plotted_segments_keep_diagonal_coordinates_without_exempting_a_wire(self):
         from test_diagram import diagram_check
@@ -215,30 +237,54 @@ class ExampleTest(unittest.TestCase):
         malformed = '<svg xmlns="http://www.w3.org/2000/svg"><path data-diagram-geometry="true" d="M0 0 L50 30"/></svg>'
         self.assertFalse(diagram_check.svg_check(malformed)[3])
 
-    def test_question_and_distance_labels_clear_the_lines_inside_the_plane(self):
-        spec = figure.Spec(example())
+    def test_plot_labels_and_points_clear_the_plane_borders(self):
+        data = small(layer="L0", result="B", distances=["B"], marks={"B": "Nearest point"})
+        data.update(view="flat", layers=data["layers"][1:], links={"L0": [["A", "B"]]},
+                    relations={"L0": [["B", "C", "References"]]})
+        data["nodes"][0].update(x=0, y=0, label="Entry point")
+        data["nodes"][1].update(x=100, y=100)
+        for node in data["nodes"]:
+            node.pop("layer", None)
+        specs = [figure.Spec(data), figure.Spec(example())]
+        seen = set()
         for theme in figure.THEMES:
-            for no, frame in enumerate(spec.frames, 1):
-                with self.subTest(theme=theme, frame=no):
-                    root = ET.fromstring(figure.draw(spec, no, theme=theme))
-                    layer = spec.layer_index[frame["layer"]]
-                    plane = root.find(".//*[@data-layer='{}']".format(layer))
-                    polygon = [tuple(map(float, p.split(","))) for p in plane.get("points").split()]
-                    labels = []
-                    lines = [((float(line.get("x1")), float(line.get("y1"))),
-                              (float(line.get("x2")), float(line.get("y2"))))
-                             for line in root.findall(".//*[@data-diagram-geometry='true']")]
-                    for group in root.findall(".//*[@data-plot-label]"):
-                        rect = group.find(SVG+"rect")
-                        x, y, w, h = (float(rect.get(k)) for k in ("x", "y", "width", "height"))
-                        box = figure.Rect(x, y, x+w, y+h)
-                        self.assertFalse(any(box.touches(other) for other in labels))
-                        self.assertFalse(any(figure.line_hits(a, b, box) for a, b in lines))
-                        for (ax, ay), (bx, by) in zip(polygon, polygon[1:]+polygon[:1]):
-                            self.assertTrue(all((bx-ax)*(py-ay) >= (by-ay)*(px-ax)
-                                                for px in (box.left, box.right) for py in (box.top, box.bottom)))
-                        labels.append(box)
-                    self.assertEqual(len(labels), len(frame.get("distances", []))+1)
+            for spec in specs:
+                for no in (None, *range(1, len(spec.frames)+1)):
+                    with self.subTest(theme=theme, view=spec.view, frame=no):
+                        root = ET.fromstring(figure.draw(spec, no, theme=theme))
+                        planes = {plane.get("data-layer"): plane for plane in root.findall(".//*[@data-layer]")}
+                        labels = []
+                        lines = [((float(line.get("x1")), float(line.get("y1"))),
+                                  (float(line.get("x2")), float(line.get("y2"))))
+                                 for line in root.findall(".//*[@data-diagram-geometry='true']")]
+                        for group in root.findall(".//*[@data-plot-label]"):
+                            kind = group.get("data-plot-label")
+                            seen.add(kind)
+                            rect = group.find(SVG+"rect")
+                            box = rect_from_svg(rect)
+                            self.assertFalse(any(box.touches(other) for other in labels))
+                            self.assertFalse(any(figure.line_hits(a, b, box) for a, b in lines))
+                            self.assert_clear(box_corners(box), planes[group.get("data-plot-layer")], 4.5)
+                            labels.append(box)
+                        for mark in root.findall(".//*[@data-point-layer]"):
+                            if mark.tag == SVG+"circle":
+                                x, y, r = (float(mark.get(k)) for k in ("cx", "cy", "r"))
+                                vertices = box_corners(figure.Rect(x-r, y-r, x+r, y+r))
+                            elif mark.tag == SVG+"rect":
+                                vertices = box_corners(rect_from_svg(mark))
+                            else:
+                                vertices = polygon_points(mark)
+                            self.assert_clear(vertices, planes[mark.get("data-point-layer")], 1)
+        self.assertEqual(seen, {"query", "mark", "node", "relation", "distance"})
+
+    def assert_clear(self, vertices, plane, clearance):
+        border = polygon_points(plane)
+        stroke = float(plane.get("stroke-width"))/2
+        for a, b in zip(border, border[1:]+border[:1]):
+            ax, ay = a
+            dx, dy = b[0]-ax, b[1]-ay
+            for x, y in vertices:
+                self.assertGreater((dx*(y-ay)-dy*(x-ax))/math.hypot(dx, dy)-stroke, clearance)
 
     def test_small_and_larger_korean_plots_fit_both_themes(self):
         from test_diagram import diagram_check
@@ -404,10 +450,10 @@ class CommandTest(unittest.TestCase):
         self.assertEqual(diagram_check.svg_check(svg)[0], [])
         self.assertEqual(run("--font", self.base/"missing.woff2", "--check", EXAMPLE).returncode, 2)
         data = small(layer="L0", current="C")
-        data["frames"][0]["title"] = "검색 결과 비교 " * 200
+        data["frames"][0]["title"] = "검"*200
         result = run("--check", "-", stdin=json.dumps(data).encode())
         self.assertEqual(result.returncode, 1)
-        self.assertIn(b"available width", result.stdout)
+        self.assertIn(b"frames[0].title needs a shorter word", result.stdout)
 
 
 class SourceTest(unittest.TestCase):

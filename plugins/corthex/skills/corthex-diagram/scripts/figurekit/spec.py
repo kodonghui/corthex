@@ -1,5 +1,6 @@
 """Shared JSON validation and local SVG output for fixed figure generators."""
 import base64
+import hashlib
 from datetime import date
 import ipaddress
 import json
@@ -341,6 +342,10 @@ def check_key_budget(items, findings, where):
         error(findings, "T4", where, "use at most three highlights; one connected key path counts once")
 
 
+class EmbeddedFont(str):
+    """An SVG font rule with the identity of the font used for the width table."""
+
+
 def font_style(path):
     """Return a font-face rule using only the specified local WOFF2 bytes."""
     limit = 16 * 1024 * 1024
@@ -353,5 +358,8 @@ def font_style(path):
             int.from_bytes(data[8:12], "big") != len(data)):
         raise SpecReadError("Invalid --font; use a WOFF2 file up to 16 MiB.")
     encoded = base64.b64encode(data).decode("ascii")
-    return ('<style type="text/css">@font-face{font-family:Pretendard;'
-            'src:url(data:font/woff2;base64,' + encoded + ') format("woff2");font-weight:100 900}</style>')
+    style = EmbeddedFont('<style type="text/css">@font-face{font-family:Pretendard;'
+                         'src:url(data:font/woff2;base64,'+encoded+') format("woff2");font-weight:100 900}</style>')
+    style.has_measured_advances = hashlib.sha256(data).hexdigest() == (
+        "9599f12fd42fc0bce1cd50b47a0c022e108d7aa64dd0d1bb0ed44f3282d900b4")
+    return style

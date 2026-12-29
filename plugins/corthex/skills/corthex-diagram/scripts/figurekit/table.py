@@ -10,14 +10,15 @@ from typing import Optional
 from figurekit import spec
 
 from .blocks import BlockLayout, draw_blocks, measure_blocks, validate_blocks
-from .draw import (Canvas, _attrs, _n, connector_legend, footer_width, header_width, label_space,
-                   number_width, pill_width, route_frame)
+from .draw import (Canvas, _attrs, _n, connector_legend, footer_bottom, footer_width, header_width, label_space,
+                   number_width, pill_width, readable_header, route_frame)
 from .icons import ICONS
+from .planning import fit_plan, page_height
 from .route import SIDES, Cell, Link, Port, Rect, RouteBudget, RouteError, link_order, link_tie, route, size_side_ports
 from .spec import localized as _local, wire_kind as _wire_kind
 from .theme import (BADGE_GAP, BADGE_NAME_GAP, BOARD, LINE_LABELS, NUMBER_GAP, ROLE_ICONS, ROLES,
                     SMALL_PILL_HEIGHT, SMALL_PILL_SIZE, WIDTHS)
-from .widths import text_advance, text_width, wrap
+from .widths import fit_lines, text_advance, text_width, wrap
 
 
 OBJECT = spec.mapping
@@ -678,9 +679,13 @@ def _paint_lines(canvas, x, first_y, lines, *, step=18, **text_options):
 
 
 TASK_FIELDS = {**ID_LABEL, "role": ROLE, "size": spec.string, "status": spec.string}
-WBS_INSET = 10
-WBS_HEADINGS_HEIGHT = 37
-WBS_COLUMN_GUTTER = 13
+WBS_INSET = 14
+WBS_GROUP_GAP = 14
+WBS_FOOTER = 57
+WBS_DETAIL_LEADING = 20
+WBS_ROW_PAD = 9
+WBS_DETAIL_GAP = 4
+WBS_BAR_HEIGHT = 5
 
 
 def _wbs_schema(data, findings):
@@ -737,69 +742,99 @@ def _completed(task):
     return task.get("done", status in ("done", "완료") or status.startswith(("done (", "완료 (")))
 
 
-def _wbs_predecessors(task):
-    return ", ".join(task.get("depends", ()))
+@dataclass(frozen=True)
+class WbsTask:
+    task: dict
+    where: str
+    label: list
+    status: list
+    header_height: float
+    details: list
+    height: float
 
 
-def _wbs_columns(data, theme):
-    tasks = [task for group in data["groups"] for task in group["tasks"]]
-    headings = _local(data, ("Task ID", "Task", "Owner", "Size", "Status", "Predecessors"),
-                      ("번호", "작업", "담당", "크기", "상태", "선행 작업"))
-    font = theme["detail_size"]
-    roles = (ROLES[task["role"]][int(data.get("lang") == "ko")] for task in tasks)
-    role = max(pill_width(theme, name, SMALL_PILL_SIZE, 600, reserve=True) for name in roles)
-    predecessors = [task.get("depends", ()) for task in tasks]
-    pred_words = [_word_width(", ".join(ids), font) for ids in predecessors]
-    pred_pairs = [text_width("{}, {},".format(a, b), font) for ids in predecessors for a, b in zip(ids, ids[1:])]
-    measured = (
-        max(pill_width(theme, task["id"], SMALL_PILL_SIZE, 600, reserve=True) for task in tasks),
-        max(112, *(_word_width(task["label"], theme["body_size"], 500) for task in tasks)),
-        role,
-        max(text_width(task["size"], font, 500) for task in tasks),
-        max(pill_width(theme, task["status"], SMALL_PILL_SIZE, reserve=True) for task in tasks),
-        max(max(pred_words), min(152, max(pred_pairs, default=0))),
-    )
-    widths = [math.ceil(max(need, text_width(header, font, 600)) + WBS_COLUMN_GUTTER)
-              for need, header in zip(measured, headings)]
-    return headings, widths
+@dataclass(frozen=True)
+class WbsGroup:
+    group: dict
+    where: str
+    label: list
+    sub: list
+    done: int
+    total: int
+    bar_top: float
+    tasks: list
+
+    @property
+    def fixed_height(self):
+        return self.bar_top+WBS_BAR_HEIGHT+WBS_INSET-WBS_ROW_PAD
+
+    @property
+    def height(self):
+        return self.fixed_height+sum(task.height for task in self.tasks)
 
 
-def _line_count(words, limit, space):
-    if not words:
-        return 0
-    lines, used = 1, words[0]
-    for width in words[1:]:
-        next_width = used+space+width
-        if next_width > limit+1e-7:
-            lines += 1
-            used = width
-        else:
-            used = next_width
-    return lines
+def _wbs_task(data, theme, task, width, where):
+    size, detail, chip = (theme[key] for key in ("name_size", "detail_size", "chip_size"))
+    pad, gap = 8, 10
+    name_min = min(_word_width(task["label"], size, 600), width*.55)
+    status_min = min(_word_width(task["status"], chip, 500)+2*pad, width*.48)
+    status_room = min(width-name_min-gap, max(status_min, width*.36))
+    status = fit_lines(task["status"], chip, status_room-2*pad, 500, where=where+".status", split_words=True)
+    status_width = max(pill_width(theme, line, chip, pad=pad, reserve=True) for line in status)
+    label = fit_lines(task["label"], size, width-status_width-gap, 600, where=where+".label", split_words=True)
+    header_half = max(10, size*.55)
+    header_height = header_half+max(size*.55+(len(label)-1)*19, 10+(len(status)-1)*(chip+4))
+
+    en, ko, role_fill = ROLES[task["role"]]
+    role = _local(data, en, ko)
+    size_label = _local(data, "Size ", "크기 ")+task["size"]
+    predecessors = ", ".join(task.get("depends", ())) or "–"
+    after = _local(data, "After ", "선행 작업 ")+predecessors
+    details = []
+    x, row = 0, 0
+
+    def append(value, size, weight, tone, field):
+        nonlocal x, row
+        need = (pill_width(theme, value, size, weight, pad, reserve=True) if tone
+                else text_width(value, size, weight))
+        if x and x+need > width:
+            x, row = 0, row+1
+        details.append((x, row, value, size, weight, tone, where+field))
+        x += need+gap
+
+    for line in fit_lines(task["id"], detail, width, 600, where=where+".id"):
+        append(line, detail, 600, None, ".id")
+    append(role, chip, 600, role_fill, ".role")
+    for line in fit_lines(size_label, detail, width, where=where+".size"):
+        append(line, detail, 400, None, ".size")
+    if x+text_width(after, detail) > width:
+        x, row = 0, row+1
+    for line in fit_lines(after, detail, width, where=where+".depends", maximum=12):
+        append(line, detail, 400, None, ".depends")
+    last_row = max(entry[1] for entry in details)
+    last_half = max(9.5 if tone else size*.55 for _, row, _, size, _, tone, _ in details if row == last_row)
+    return WbsTask(task, where, label, status, header_height, details,
+                   2*WBS_ROW_PAD+header_height+WBS_DETAIL_GAP+9.5+last_row*WBS_DETAIL_LEADING+last_half)
 
 
-def _wbs_fit_columns(groups, theme, minimums, available):
-    widths = minimums[:]
-    label_min, pred_min = minimums[1], minimums[5]
-    total = available-sum(minimums)+label_min+pred_min
-    tasks = [task for group in groups for task in group["tasks"]]
-    body, detail = theme["body_size"], theme["detail_size"]
-    names = [[text_width(word, body, 500) for word in _words(task["label"])] for task in tasks]
-    predecessors = [[text_width(word, detail) for word in _words(_wbs_predecessors(task))] for task in tasks]
-    name_space, pred_space = text_width(" ", body, 500), text_width(" ", detail)
-    full_name = max(text_width(task["label"], body, 500) for task in tasks)
-    last = max(label_min, min(total-pred_min, math.ceil(full_name)+WBS_COLUMN_GUTTER))
+def _wbs_heading(group, theme, width, where, done, total, suffix=""):
+    progress = "{}/{}".format(done, total)
+    inset = theme["badge_size"]+10 if group.get("icon") else 0
+    count = pill_width(theme, progress, theme["detail_size"], 600, reserve=True)
+    label = fit_lines(group["label"]+suffix, 16, width-inset-count-10, 600,
+                      where=where+".label", maximum=5 if suffix else 4)
+    sub = fit_lines(group.get("sub", ""), theme["detail_size"], width-inset, where=where+".sub", maximum=4)
+    bar_top = max(51, 32+len(label)*20+len(sub)*17)
+    return label, sub, bar_top
 
-    def score(left):
-        a = [_line_count(words, left-WBS_COLUMN_GUTTER, name_space) for words in names]
-        b = [_line_count(words, total-left-WBS_COLUMN_GUTTER, pred_space) for words in predecessors]
-        invalid = max(a) > 4 or max(b) > 8
-        return invalid, sum(a)+sum(b), sum(a), left
 
-    candidates = [*range(label_min, math.floor(last)+1), last]
-    widths[1] = min(candidates, key=score)
-    widths[5] = total-widths[1]
-    return widths
+def _wbs_group(data, theme, group, index, width):
+    where = "groups[{}]".format(index)
+    tasks = [_wbs_task(data, theme, task, width, "{}.tasks[{}]".format(where, i))
+             for i, task in enumerate(group["tasks"])]
+    done, total = sum(_completed(entry.task) for entry in tasks), len(tasks)
+    label, sub, bar_top = _wbs_heading(group, theme, width, where, done, total)
+    return WbsGroup(group, where, label, sub, done, total, bar_top, tasks)
 
 
 def _wbs_flow(heights, columns, gap):
@@ -812,113 +847,171 @@ def _wbs_flow(heights, columns, gap):
     return bins, [total-gap for total in totals]
 
 
-def _wbs_progress_y(group):
-    return 63 if group.get("sub") else 53
+def _wbs_panel(canvas, layout, box):
+    theme = canvas.theme
+    group = layout.group
+    left, right = box.left+WBS_INSET, box.right-WBS_INSET
+    canvas.card(box, id="wbs-"+group["id"])
+    x = left
+    if group.get("icon"):
+        canvas.badge(group["icon"], x, box.top+11, group.get("tone", "gray"))
+        x += theme["badge_size"]+10
+    done, count = layout.done, layout.total
+    canvas.pill(right, box.top+27, "{}/{}".format(done, count), "ok" if done == count else "info",
+                size=theme["detail_size"], weight=600, anchor="end")
+    _paint_lines(canvas, x, box.top+27, layout.label, step=20, size=16,
+                 weight=600, where=layout.where+".label")
+    _paint_lines(canvas, x, box.top+27+len(layout.label)*20, layout.sub, step=17,
+                 size=theme["detail_size"], fill=theme["sub"], where=layout.where+".sub")
+    bar = box.top+layout.bar_top
+    canvas.rect(Rect(left, bar, right, bar+WBS_BAR_HEIGHT), theme["hairline"], radius=2.5)
+    if done:
+        canvas.rect(Rect(left, bar, left+(right-left)*done/count, bar+WBS_BAR_HEIGHT), theme["total"][0], radius=2.5)
+    y = bar+WBS_BAR_HEIGHT
+    chip = theme["chip_size"]
+    extra = box.height-layout.height
+    separators = len(layout.tasks)-1
+    half_gap = extra/(2*max(1, separators))
+    for i, layout_task in enumerate(layout.tasks):
+        task, where = layout_task.task, layout_task.where
+        if i:
+            canvas.hairline(left, y, right)
+        canvas.add("<g"+_attrs(data_wbs_task=task["id"])+">")
+        above = half_gap if i or not separators else 0
+        below = half_gap if i < separators or not separators else 0
+        start = y+WBS_ROW_PAD+above
+        name_y = start+max(10, theme["name_size"]*.55)
+        _paint_lines(canvas, left, name_y, layout_task.label, step=19, size=theme["name_size"],
+                     weight=600, where=where+".label")
+        tone = task.get("tone", "ok" if _completed(task) else
+                        "warn" if task["status"].casefold() in ("in progress", "진행 중") else "off")
+        canvas.pill(right, name_y+(len(layout_task.status)-1)*(chip+4)/2, layout_task.status, tone,
+                    size=chip, height=20, anchor="end", where=where+".status")
+        top = start+layout_task.header_height+WBS_DETAIL_GAP+9.5
+        for offset, row, value, size, weight, tone, field in layout_task.details:
+            cy = top+row*WBS_DETAIL_LEADING
+            if tone:
+                canvas.pill(left+offset, cy, value, tone, size=size, height=19, weight=weight, where=field)
+            else:
+                canvas.text(left+offset, cy, value, size=size, weight=weight, fill=theme["sub"], where=field)
+        canvas.add("</g>")
+        y += layout_task.height+above+below
 
 
-def _wbs_paint(data, theme, font):
-    groups = data["groups"]
-    headings, minimums = _wbs_columns(data, theme)
-    side = theme["margin"]
-    gap = 14
-    padding = 4*WBS_INSET
-    group_width = max(sum(minimums)+padding, *(
-        72+text_width(group["label"], theme["name_size"], 600) +
-        text_width("{0}/{0}".format(len(group["tasks"])), theme["name_size"], 600)
-        for group in groups))
-    preferred = min(3 if len(groups) >= 6 else 2, len(groups))
-    columns = next((n for n in range(preferred, 0, -1)
-                    if n*group_width+(n-1)*gap+2*side <= WIDTHS[-1]), 1)
-    width = _width(data, theme, columns*group_width+(columns-1)*gap, (), "WBS columns")
-    panel_width = (width-2*side-(columns-1)*gap)/columns
-    widths = _wbs_fit_columns(groups, theme, minimums, panel_width-padding)
-    edges = _columns(widths)
-    all_rows, heights = [], []
-    for i, group in enumerate(groups):
-        rows, height = [], _wbs_progress_y(group)+WBS_HEADINGS_HEIGHT
-        for j, task in enumerate(group["tasks"]):
-            where = "groups[{}].tasks[{}]".format(i, j)
-            label = _wrap(task["label"], widths[1]-WBS_COLUMN_GUTTER, theme["body_size"], 500, where+".label")
-            deps = _wrap(_wbs_predecessors(task), widths[5]-WBS_COLUMN_GUTTER, theme["detail_size"], 400,
-                         where+".depends", maximum=8)
-            row_height = max(32, 13 + 16*max(len(label), len(deps)))
-            rows.append((task, label, deps, row_height))
-            height += row_height
-        heights.append(height+8)
-        all_rows.append(rows)
-    bins, totals = _wbs_flow(heights, columns, gap)
+def _wbs_page_room(theme):
+    slide = theme["name"] == "stage"
+    footer = (16+math.ceil(footer_bottom(theme)) if slide else
+              max(WBS_FOOTER, 18+math.ceil(footer_bottom(theme))))
+    return page_height(theme)-theme["content_top"]-footer
+
+
+def _wbs_pages(data, groups, theme, panel_width):
+    """Fill columns in reading order, continuing tall groups where space remains."""
+    room = _wbs_page_room(theme)
+    suffix = _local(data, " (continued)", " (계속)")
+    pages = []
+    columns, current_width, used = [[]], panel_width, 0
+
+    def next_column(width):
+        nonlocal columns, current_width, used
+        if width == current_width == panel_width and len(columns) == 1 and columns[0]:
+            columns.append([])
+        else:
+            if columns[0]:
+                pages.append((columns, current_width))
+            columns, current_width = [[]], width
+        used = 0
+
+    for group, width in groups:
+        if width != current_width:
+            next_column(width)
+        if group.height <= room+.01 and used and used+WBS_GROUP_GAP+group.height > room+.01:
+            next_column(width)
+        pending, section = 0, group
+        while pending < len(group.tasks):
+            first = group.tasks[pending]
+            if section.fixed_height+first.height > room+.01:
+                raise spec.LayoutError(first.where+" is too tall for a slide; shorten its label, status or predecessors")
+            gap = WBS_GROUP_GAP if used else 0
+            height = section.fixed_height
+            end = pending
+            while end < len(group.tasks) and used+gap+height+group.tasks[end].height <= room+.01:
+                height += group.tasks[end].height
+                end += 1
+            if end == pending:
+                next_column(width)
+                continue
+            columns[-1].append(replace(section, tasks=group.tasks[pending:end]))
+            used += gap+height
+            pending = end
+            if pending < len(group.tasks):
+                next_column(width)
+                if section is group:
+                    label, sub, bar = _wbs_heading(group.group, theme, width-2*WBS_INSET, group.where,
+                                                   group.done, group.total, suffix)
+                    section = replace(group, label=label, sub=sub, bar_top=bar)
+    pages.append((columns, current_width))
+    return pages
+
+
+def _wbs_paint(data, theme, font, columns, width, panel_width):
+    side, top, gap = theme["margin"], theme["content_top"], WBS_GROUP_GAP
+    totals = [sum(group.height for group in column)+gap*(len(column)-1) for column in columns]
     tallest = max(totals)
-    top = theme["content_top"]
-    bottom = top + tallest
-    canvas = _canvas(data, theme, width, bottom + theme["footer_space"], font)
-    for col, indexes in enumerate(bins):
-        x, y = side + col*(panel_width+gap), top
-        for i in indexes:
-            group = groups[i]
-            adjustment = tallest-totals[col] if i == indexes[-1] else 0
-            box = Rect(x, y, x+panel_width, y+heights[i]+adjustment)
-            _wbs_panel(canvas, group, box, headings, edges, widths, all_rows[i], i, adjustment/len(all_rows[i]))
-            y = box.bottom + gap
-    canvas.footer(bottom+29)
+    bottom = top+tallest
+    paged = bool(theme["page"])
+    slide = theme["name"] == "stage" and paged
+    canvas = _canvas(data, theme, width, page_height(theme) if slide else bottom+WBS_FOOTER, font)
+    for col, column in enumerate(columns):
+        y = top
+        x = (width-panel_width)/2 if len(columns) == 1 else side+col*(panel_width+gap)
+        for i, group in enumerate(column):
+            extra = tallest-totals[col] if i == len(column)-1 and not paged else 0
+            box = Rect(x, y, x+panel_width, y+group.height+extra)
+            _wbs_panel(canvas, group, box)
+            y = box.bottom+gap
+    canvas.footer(bottom+(16 if slide else 18))
     return canvas
 
 
-def _wbs_panel(canvas, group, box, headings, edges, widths, rows, index, row_extra):
-    theme = canvas.theme
-    where = "groups[{}]".format(index)
-    canvas.card(box, id="wbs-" + group["id"])
-    left, right = box.left+WBS_INSET, box.right-WBS_INSET
-    x = left
-    if group.get("icon"):
-        canvas.badge(group["icon"], left, box.top+9, group.get("tone", "gray"))
-        x += theme["badge_size"] + 10
-    done = sum(_completed(task) for task, _, _, _ in rows)
-    count = len(rows)
-    label = "{}/{}".format(done, count)
-    count_width = canvas.pill(right, box.top+25, label, "ok" if done == count else "info",
-                              weight=600, anchor="end")
-    canvas.text(x, box.top+24, group["label"], size=theme["name_size"], weight=600,
-                limit=right-x-count_width-BADGE_NAME_GAP, where=where+".label")
-    if group.get("sub"):
-        canvas.text(x, box.top+42, group["sub"], size=theme["detail_size"], fill=theme["sub"],
-                    limit=right-x, where=where+".sub")
-    y = box.top+_wbs_progress_y(group)
-    canvas.rect(Rect(left, y, right, y+5), theme["hairline"], radius=2.5)
-    if done:
-        canvas.rect(Rect(left, y, left+(right-left)*done/count, y+5), theme["total"][0], radius=2.5)
-    top = y+13
-    canvas.inner(Rect(left, top, right, top+23), radius=5)
-    text_left = left+WBS_INSET
-    for column, text in enumerate(headings):
-        canvas.text(text_left+edges[column], top+11.5, text, size=theme["detail_size"], weight=600,
-                    fill=theme["sub"], limit=widths[column]-12, where=where+".headings")
-    y = top+24
-    for i, (task, lines, deps, height) in enumerate(rows):
-        if i:
-            canvas.hairline(left, y, right)
-        height += row_extra
-        cy = y+height/2
-        x_id, x_label, x_role, x_size, x_status, x_depends = (text_left+offset for offset in edges[:-1])
-        canvas.pill(x_id, cy, task["id"], "off", size=SMALL_PILL_SIZE, height=SMALL_PILL_HEIGHT, weight=600)
-        _paint_lines(canvas, x_label, cy-8*(len(lines)-1), lines, step=16, weight=500)
-        canvas.role(x_role, cy, task["role"], anchor="start")
-        canvas.text(x_size, cy, task["size"], size=theme["detail_size"], weight=500)
-        tone = task.get("tone", "ok" if _completed(task) else
-                        "warn" if task["status"].casefold() in ("in progress", "진행 중") else "off")
-        canvas.pill(x_status, cy, task["status"], tone, size=SMALL_PILL_SIZE, height=SMALL_PILL_HEIGHT)
-        _paint_lines(canvas, x_depends, cy-8*max(0, len(deps)-1), deps or ["–"], step=16,
-                     size=theme["detail_size"], fill=theme["sub"])
-        y += height
-
-
-def wbs(data, findings, theme, font):
+def wbs(data, findings, theme, font, *, pages=False):
     _wbs_schema(data, findings)
     if spec.failed(findings):
         return None
     _wbs_dependencies(data["groups"], data.get("external_tasks", ()), findings)
     if spec.failed(findings):
         return None
-    return _wbs_paint(data, theme, font)
+
+    def build(width, t):
+        full_width = panel_width = width-2*t["margin"]
+        if pages or len(data["groups"]) > 1:
+            panel_width = (panel_width-WBS_GROUP_GAP)/2
+        slide = pages and t["name"] == "stage"
+        budget = readable_header(data, t, width, "88 / 88" if pages else "")
+        room = _wbs_page_room(budget) if pages else math.inf
+        groups = []
+        for i, group in enumerate(data["groups"]):
+            narrow = _wbs_group(data, t, group, i, panel_width-2*WBS_INSET)
+            if slide and any(task.details[-1][1] for task in narrow.tasks):
+                wide = _wbs_group(data, t, group, i, full_width-2*WBS_INSET)
+                if wide.height <= room+.01:
+                    groups.append((wide, full_width))
+                    continue
+            groups.append((narrow, panel_width))
+        if not pages:
+            layouts = [group for group, _ in groups]
+            bins, _ = _wbs_flow([group.height for group in layouts], min(2, len(layouts)), WBS_GROUP_GAP)
+            columns = [[layouts[i] for i in col] for col in bins]
+            return _wbs_paint(data, budget, font, columns, width, panel_width)
+        series = _wbs_pages(data, groups, budget, panel_width)
+        canvases = []
+        for i, (page, page_width) in enumerate(series, 1):
+            page_theme = readable_header(data, t, width, "{} / {}".format(i, len(series)))
+            canvas = _wbs_paint(data, page_theme, font, page, width, page_width)
+            canvases.append(canvas)
+        return canvases
+
+    return fit_plan(build, theme, name_size=14.5, pages=pages)
 
 
 EMOTION_STEP = 21

@@ -100,7 +100,7 @@ def readable_fields(value, path=()):
 class DiagramReviewTest(unittest.TestCase):
     def checked(self, data, theme):
         findings, canvas = figure.evaluate(data, theme)
-        self.assertEqual(findings, [])
+        self.assertEqual([item for item in findings if item[0] != "T15"], [])
         svg = canvas.svg()
         findings, _, _, complete = diagram_check.svg_check(svg)
         self.assertEqual((findings, complete), ([], True))
@@ -238,7 +238,8 @@ class DiagramReviewTest(unittest.TestCase):
                     with self.subTest(form=path.stem, theme=theme):
                         budgets.clear()
                         findings, _ = published_views(path.stem, asset(path.stem), theme)
-                        self.assertEqual(findings, [])
+                        expected = [("T15", "Warning")] if path.stem in ("wbs-memory", "stages-corthex") and theme == "stage" else []
+                        self.assertEqual([item[:2] for item in findings], expected)
                         for budget in budgets.values():
                             self.assertLess(budget.used*5, budget.limit)
 
@@ -252,7 +253,8 @@ class DiagramReviewTest(unittest.TestCase):
             for theme in THEMES:
                 with self.subTest(form=path.stem, theme=theme):
                     findings, views = published_views(path.stem, data, theme)
-                    self.assertEqual(findings, [])
+                    expected = [("T15", "Warning")] if path.stem in ("wbs-memory", "stages-corthex") and theme == "stage" else []
+                    self.assertEqual([item[:2] for item in findings], expected)
                     self.assertTrue(views)
                     plain = []
                     for svg in map(ET.fromstring, views):
@@ -340,7 +342,7 @@ class DiagramReviewTest(unittest.TestCase):
 
     def test_t_codes_have_a_documented_owner(self):
         code_table = re.findall(r"^\| (T[0-9]+) \|", read_text(REFERENCES / "forms.md"), re.M)
-        self.assertEqual(code_table, ["T{}".format(i) for i in range(1, 15)])
+        self.assertEqual(code_table, ["T{}".format(i) for i in range(1, 16)])
         implementation = "\n".join(read_text(path) for path in SCRIPTS.rglob("*.py")
                                    if path.name not in ("concept-figure.py", "stepped-figure.py"))
         self.assertEqual(set(re.findall(r'["\'](T[0-9]+)["\']', implementation)), set(code_table)-{"T11"})

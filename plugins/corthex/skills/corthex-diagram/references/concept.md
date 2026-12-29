@@ -25,7 +25,7 @@ These rules come from the maintainer's retrospective of 2026-11-19, where HNSW w
 - **Draw layers as layers.** Put one plane per level, from the top level down, and keep every node in the same place on every level, joined by dotted lines. A label such as "layer 2" on a box does not show the structure.
 - **Keep one example through the series.** Use the same nodes, positions and question in every picture. A new example in each picture makes the reader start again.
 - **Draw one frame per step.** Draw the frame's layer large and the other layers small and faded, so the reader keeps the whole picture in view.
-- **Put a step column beside the picture.** It holds a short title for every step, the current step's reason in a sentence or two, and the list the algorithm keeps, nearest first.
+- **Put the current step below the picture.** Show its title, reason, and the list the algorithm keeps, nearest first. On a document board, list the other step titles below it in two columns. On a presentation stage, show the current step number and total in the card.
 - **Show what distances are measured from.** The question is a point in the same place on every layer. Draw a distance as a line from the question, with its value.
 - **Say which numbers are made up.** The script measures distances in the figure's own coordinates and says so under the picture. Use the source's numbers, and name the source, wherever it has them.
 - **Show the comparison that makes the point,** such as a search that keeps one candidate beside one that keeps three.
@@ -47,10 +47,11 @@ python3 '<skill>/scripts/concept-figure.py' --sheet 5,6 -o '<out.svg>' -- '<spec
 python3 '<skill>/scripts/concept-figure.py' --theme stage --font '<local.woff2>' --frame 1 -o '<out.svg>' -- '<spec.json>'
 ```
 
-- With frames, `-o figure.svg` writes `figure-1.svg`, `figure-2.svg` and so on, one per frame. Use `--frame N` for one frame starting at 1, `--structure` for the picture with no frame, or `--sheet` for all frames two to a row. Pass a comma-separated list to `--sheet` to select specific frames.
+- With frames, `-o figure.svg` writes `figure-1.svg`, `figure-2.svg` and so on, one per frame. Use `--frame N` for one frame starting at 1, `--structure` for the picture with no frame, or `--sheet` to stack frames at full width under one title. Pass a comma-separated list to `--sheet` to select specific frames.
 - `--check` measures the structure and every frame without writing.
 - Use `--theme board` (the default) for a light workboard and `--theme stage` for a navy presentation. The sheet uses the same theme and shares one title across its tiles.
-- Pass `--font` to embed a local WOFF2, for example `~/.corthex/fonts/PretendardVariable.woff2` if available. With no file supplied, the SVG uses the Pretendard font stack.
+- The canvas is 900 px wide by default. Use the `size` fields to give a larger plane more room. A title uses up to two lines, a summary up to three, and a source up to two. The stage can reduce a title to 28 px. Errors name any field that still exceeds its available space.
+- Pass `--font` to embed a local WOFF2, for example `~/.corthex/fonts/PretendardVariable.woff2` if available. For the known Pretendard Variable file, scene text uses its measured advances with a 2% width allowance. With no file supplied, the SVG uses the Pretendard font stack and keeps the wider wrapping allowance. Other WOFF2 files also keep the wider allowance.
 - Use `-` as the spec path for UTF-8 input on standard input. Exit codes are 0 for success or warnings, 1 for spec, frame selection or layout errors, and 2 for unreadable input, command-line syntax errors or write errors.
 - [assets/hnsw-search.json](../assets/hnsw-search.json) is a worked example: an HNSW search over three layers, with a comparison of `ef=3` and `ef=1`. Its frames were copied from a run of the HNSW search algorithm on the same points.
 
@@ -92,7 +93,7 @@ A frame holds:
 
 | Field | What it holds |
 | --- | --- |
-| `title` | A short title for the step column. A closed title wraps to two lines at the same font size when needed. |
+| `title` | A short name for the step. Current and other step names wrap within their cards at their respective font sizes. |
 | `note` | The step's reason, shown only while the step is current |
 | `example`, `alternative` | Set `example: true` when the frame shows one of several viable ways. The generator adds `(예시)` or `(example)` to the frame title and puts the one-line `alternative` in its current step note. |
 | `layer` | The layer the step happens on, drawn large |
@@ -100,7 +101,7 @@ A frame holds:
 | `path` | Moves along links: `[["M", "J"], ["J", "N"]]` |
 | `descend` | The node the walk goes down from, to the same node one layer below |
 | `distances` | Nodes to draw a distance line to from the question |
-| `list` | The list the algorithm keeps, nearest first; the step column shows each node with its distance |
+| `list` | The list the algorithm keeps, nearest first. The current step card shows each node with its distance. |
 | `marks` | Words beside nodes in this frame only |
 | `greedy` | `true` when every move must get closer to the question |
 
@@ -121,7 +122,9 @@ A frame holds:
 | Same node on another layer | Dotted grey line |
 | Distance from the question | Dashed red line with the value |
 
-The focused plane sits above the panel background. The surrounding planes are shallower and their marks are quieter. The question label sits to the left of or above the star within the plane. The structure view labels the repeated question once. Distance labels start beside the middle of their own segment, with shorter segments placed first and alternate positions used where a mark or line is in the way. In the step column, the current card expands for the reason and the ranked list with distances. Past and future cards share one title size. The legend contains the marks and lines used in that frame.
+The focused plane sits above the panel background. The surrounding planes are shallower and their marks are quieter. A layer name can wrap to four lines. Its column grows for long words and can reduce the layer name to 14 px at its maximum width. Point marks sit inside the plane, and annotations leave more than 4 px between the label and the plane border.
+
+An annotation can sit within 12 px of its point or segment when that anchor is closer than any other point or the question. Displaced annotations use a thin gray leader with the same color as the label border. Stage context planes use a darker gray for contrast. The generator tries a straight route, a nearby label and a single right-angle bend before using leaders longer than 80 px. An elbow has runs of at least 8 px. Leaders avoid other points, labels and plane edges and favor fewer crossings. A leader meets the label edge more than 6 px from the corner. For nearly overlapping points a distance annotation can attach at the edge of the two markers. The structure view labels the repeated question once. The legend uses the full footer width above its final row, which can share space with the source.
 
 ### What it checks
 
@@ -140,8 +143,9 @@ The focused plane sits above the panel background. The surrounding planes are sh
 | F11 | error | `descend` from the lowest layer, or to a node that is not on the layer below |
 | F12 | warn | The list is not nearest first |
 | F13 | warn | The example flag is a boolean, and a marked frame and its one-line alternative go together |
+| F14 | warn | The figure increased an authored `size` value to make room for its points or labels. The warning gives each original and effective size. |
 
-It does not check that the algorithm is right, that a label stays clear of every line, or that the picture tells the truth about the source.
+Each view has a fixed budget for annotation candidates, leader candidates, and geometry checks across layout retries. If placement exceeds it or a label has no clear position, the error identifies the field or distance node. Shorten nearby labels or increase `size.width` or the relevant plane depth. Check the algorithm and the source values against the input yourself.
 
 ## 4. Fit the target
 
@@ -159,4 +163,4 @@ It does not check that the algorithm is right, that a label stays clear of every
 
 ## 6. Other concept figures
 
-For a structure the script does not draw, such as an array, table rows with pointers or a tree of pages, follow the exception in [the drawing step](../SKILL.md#2-draw-by-the-grammar). First tell the user which layout the generator cannot draw and why the figure needs it. If drawing by hand, keep fixed positions, one example through the series, the board or stage palette, text of at least 11 px, a legend and a step column for a walk. Then render and inspect it as in section 5.
+For a structure the script does not draw, such as an array, table rows with pointers or a tree of pages, follow the exception in [the drawing step](../SKILL.md#2-draw-by-the-grammar). First tell the user which layout the generator cannot draw and why the figure needs it. If drawing by hand, keep fixed positions, one example through the series, the board or stage palette, text of at least 11 px, a legend and a step card for a walk. Then render and inspect it as in section 5.

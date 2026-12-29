@@ -9,6 +9,7 @@ if __name__ == "__main__":
     sys.dont_write_bytecode = True
 
 from figurekit import form_names, renderer
+from figurekit.planning import warn_slide
 from figurekit.route import RouteError
 from figurekit.spec import (DuplicateFieldError, LayoutError, OutputPathError, SpecReadError,
                             TextBoundsError, WidthError, checked_output, error, failed, font_style, privacy,
@@ -16,7 +17,10 @@ from figurekit.spec import (DuplicateFieldError, LayoutError, OutputPathError, S
 from figurekit.theme import THEMES
 
 
-def evaluate(data, theme="board", font=""):
+PAGED_FORMS = ("wbs", "stages")
+
+
+def evaluate(data, theme="board", font="", *, pages=False):
     findings = []
     privacy(data, findings)
     form = data.get("form") if isinstance(data, dict) else None
@@ -29,10 +33,17 @@ def evaluate(data, theme="board", font=""):
         return findings, None
     if failed(findings):
         return findings, None
+    if pages and form not in PAGED_FORMS:
+        error(findings, "T1", "spec.form", "--pages supports wbs and stages")
+        return findings, None
     try:
-        fig = draw(data, findings, THEMES[theme], font)
+        options = {"pages": True} if pages else {}
+        fig = draw(data, findings, THEMES[theme], font, **options)
         if fig is not None:
-            fig.check_layout()
+            for canvas in fig if pages else (fig,):
+                canvas.check_layout()
+            if not pages and theme == "stage" and form in PAGED_FORMS:
+                warn_slide(fig, findings)
         return findings, fig
     except RouteError as exc:
         error(findings, "T13", "layout", str(exc))
@@ -58,6 +69,7 @@ def main(argv=None):
     frames = parser.add_mutually_exclusive_group()
     frames.add_argument("--step", type=int, help="context only: one numbered exchange, followed by the recap")
     frames.add_argument("--steps", action="store_true", help="context only: write one SVG per exchange and the recap")
+    frames.add_argument("--pages", action="store_true", help="wbs and stages only: write numbered presentation pages")
     args = parser.parse_args(argv)
     try:
         data = read_json(args.spec)
@@ -69,7 +81,7 @@ def main(argv=None):
         print(exc)
         return 2
     try:
-        findings, fig = evaluate(data, args.theme, font)
+        findings, fig = evaluate(data, args.theme, font, pages=args.pages)
     except RecursionError:
         print("T1 error: spec is too deeply nested; use the documented fields")
         return 1
@@ -86,16 +98,17 @@ def main(argv=None):
     if args.output:
         written, total = 0, 1
         try:
-            if args.steps:
+            if args.steps or args.pages:
                 path = Path(args.output)
-                outputs = [path.with_name("{}-{}{}".format(path.stem, i+1, path.suffix))
-                           for i in range(len(data["flows"])+1)]
-                total = len(outputs)
+                suffix = path.suffix or (".svg" if args.pages else "")
+                total = len(fig) if args.pages else len(data["flows"])+1
+                outputs = [path.with_name("{}-{}{}".format(path.stem, i+1, suffix)) for i in range(total)]
                 checked_output(path)
                 for output in outputs:
                     checked_output(output)
-                for output, focus in zip(outputs, data["flows"]+[None]):
-                    write_svg(output, fig.frame(focus).svg())
+                figures = fig if args.pages else (fig.frame(focus) for focus in data["flows"]+[None])
+                for output, canvas in zip(outputs, figures):
+                    write_svg(output, canvas.svg())
                     written += 1
             elif args.step is not None and args.step <= len(data["flows"]):
                 write_svg(args.output, fig.frame(data["flows"][args.step-1]).svg())

@@ -34,7 +34,9 @@ def text_bounds(el):
 class FlowTest(unittest.TestCase):
     def render(self, data, theme, count):
         findings, canvas = figure.evaluate(data, theme)
-        self.assertEqual(findings, [])
+        self.assertEqual([item for item in findings if item[0] != "T15"], [])
+        if findings:
+            self.assertEqual((data["form"], theme), ("stages", "stage"))
         return validate_svg(self, canvas.svg(), count)
 
     def assert_example(self, name, count):
@@ -45,14 +47,15 @@ class FlowTest(unittest.TestCase):
                 with self.subTest(theme=theme):
                     check = run("--check", "--theme", theme, "--", asset)
                     self.assertEqual(check.returncode, 0, check.stdout + check.stderr)
-                    self.assertIn(b"0 findings", check.stdout)
+                    warn = name == "stages-corthex" and theme == "stage"
+                    self.assertIn(b"T15 Warning" if warn else b"0 findings", check.stdout)
                     output = Path(temporary).resolve() / (theme + ".svg")
                     rendered = run("-o", output, "--theme", theme, "--", asset)
                     self.assertEqual(rendered.returncode, 0, rendered.stdout + rendered.stderr)
                     source = output.read_text(encoding="utf-8")
                     validate_svg(self, source, count)
                     findings, again = figure.evaluate(data, theme)
-                    self.assertEqual(findings, [])
+                    self.assertEqual([item[:2] for item in findings], [("T15", "Warning")] if warn else [])
                     self.assertEqual(source, again.svg())
 
     def assert_error(self, data, code, location):
@@ -346,6 +349,7 @@ class FlowTest(unittest.TestCase):
                 self.assertIn("프로젝트마다 한 번", text)
                 self.assertIn("기능마다 되풀이", text)
                 self.assertIn("docs/00-conversation/summary.md", text)
+                self.assertEqual(text.count("산출물"), 1)
                 self.assertEqual(text.count("단계마다 사람 확인"), 1)
                 self.assertEqual(text.count("확인 없음"), 1)
                 self.assertNotIn("사람 확인", text)
@@ -353,19 +357,21 @@ class FlowTest(unittest.TestCase):
                     self.assertIn(label, text)
                 cards = svg.findall(".//*[@data-diagram-id]")
                 self.assertEqual(len({c.get("width") for c in cards}), 1)
-                for top in {c.get("y") for c in cards}:
-                    self.assertEqual(len({c.get("height") for c in cards if c.get("y") == top}), 1)
+                self.assertEqual(len({c.get("x") for c in cards}), 1)
+                self.assertEqual(len({c.get("y") for c in cards}), 16)
                 row_left = min(float(c.get("x")) for c in cards)
                 row_right = max(rect_bounds(c)[2] for c in cards)
                 panels = [e for e in svg.iter(SVG+"rect") if e.get("fill") == figure.THEMES[theme]["panel"]]
                 self.assertEqual(len(panels), 2)
                 for panel in panels:
-                    self.assertLessEqual(row_left-rect_bounds(panel)[0], 26)
+                    self.assertGreater(row_left-rect_bounds(panel)[0], 24)
                     self.assertLessEqual(rect_bounds(panel)[2]-row_right, 26)
                 self.assertEqual(len(svg.findall(".//*[@data-diagram-number='true']")), 16)
-                for wrap in (4, 8, 12):
-                    edge = svg.find(".//*[@id='wire-next-{}']".format(wrap))
-                    self.assertRegex(edge.get("d"), r"^M([\d.]+) [\d.]+ L\1 [\d.]+$")
+                for i in range(1, 16):
+                    edge = svg.find(".//*[@id='wire-next-{}']".format(i))
+                    match = re.fullmatch(r"M([\d.]+) [\d.]+ L\1 [\d.]+", edge.get("d"))
+                    self.assertIsNotNone(match)
+                    self.assertLess(float(match[1]), row_left)
 
     def test_project_stages_accept_statuses_and_wrap_different_lengths(self):
         for size in (8, 32):
@@ -388,5 +394,5 @@ class FlowTest(unittest.TestCase):
         data["groups"][0]["stages"][0].pop("id")
         self.assert_error(data, "T1", "groups[0].stages[0].id")
         data["groups"][0]["stages"][0]["id"] = "first"
-        data["groups"][0]["stages"][0]["label"] = "A very long stage name " * 100
-        self.assert_error(data, "T8", "stages[0]")
+        data["groups"][0]["stages"][0]["label"] = "긴"*200
+        self.assert_error(data, "T8", "groups[].stages")

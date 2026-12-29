@@ -332,7 +332,7 @@ def _list(block, t, where):
 
 def _chip_group(items, t, where, columns=None):
     pad = t["pill_padding"]
-    size, gap = PILL_SIZE, t["pill_gap"]
+    size, gap = t.get("chip_size", PILL_SIZE), t["pill_gap"]
     labels = [_Text(item["label"], size, 500, 2, "{}[{}].label".format(where, i))
               for i, item in enumerate(items)]
 

@@ -9,7 +9,7 @@ from .spec import LayoutError, TextBoundsError, WidthError
 from .theme import (BADGE_GAP, BADGE_NAME_GAP, BOARD, FONT_FAMILY, LINE_LABELS, NUMBER_GAP, NUMBER_PADDING,
                     NUMBER_SIDE, NUMBER_TEXT, PILL_HEIGHT, PILL_SIZE, ROLES, SMALL_PILL_HEIGHT,
                     SMALL_PILL_SIZE, WIDTHS, WIRE_PILL_HEIGHT, WIRE_PILL_PADDING)
-from .widths import FALLBACK_SCALE, text_advance, text_width, wrap
+from .widths import FALLBACK_SCALE, fit_lines, text_advance, text_width, wrap
 
 
 _CARD_TITLE_ICONS = {"architecture": "server", "deployment": "box", "erd": "db",
@@ -37,7 +37,9 @@ def route_frame(routes, width, theme):
 def footer_bottom(theme):
     """Distance from the footer's text center to the bottom of the canvas."""
     inset = theme["board_inset"] if theme["name"] == "board" else 0
-    return inset + FOOTER_MARGIN + .55*max(theme["legend_size"], theme["source_size"])
+    source_rows = max(0, len(theme.get("source_lines", ()))-1)
+    return (inset + FOOTER_MARGIN + .55*max(theme["legend_size"], theme["source_size"])
+            + source_rows*_text_step(theme["source_size"]))
 
 
 def _n(number):
@@ -136,6 +138,66 @@ def _board_header_widths(data, theme):
     return title+icon+tag, badge
 
 
+def _text_step(size):
+    return math.ceil(1.24*size)
+
+
+def readable_header(data, theme, width, page=""):
+    """Measure the wrapped header and source of a planning or concept figure."""
+    t = dict(theme, page=page)
+    size, weight = t["title_size"], t["title_weight"]
+    room = width-2*t["margin"]
+    summary_size = t["summary_size"]
+    title_room = summary_room = room
+    title = data["title"]
+    summary = data["summary"]
+    pill_row = 0
+
+    def fit_title(size, available):
+        return fit_lines(title, size, available, weight, where="title", maximum=2, split_words=True)
+
+    if t["name"] == "board":
+        left, right = _board_header_widths(dict(data, title=""), t)
+        page_room = text_width(page, t["detail_size"], 600)+16 if page else 0
+        icon = bool(data.get("icon") or data.get("form") in _CARD_TITLE_ICONS)
+        summary_room -= 34*icon
+        title_room -= left+right+page_room
+        try:
+            title_lines = fit_title(size, title_room)
+        except WidthError:
+            if not (data.get("tag") or data.get("badge")):
+                raise
+            title_room = summary_room-page_room
+            title_lines = fit_title(size, title_room)
+            _fit_width(left+right, room, "tag and badge")
+            pill_row = 38
+    else:
+        while True:
+            try:
+                title_lines = fit_title(size, title_room)
+            except WidthError:
+                if size <= 28:
+                    raise
+                size -= 1
+            else:
+                break
+    summary_lines = fit_lines(summary, summary_size, summary_room, where="summary", maximum=3, split_words=True)
+    t.update(title_size=size, title_lines=title_lines, summary_lines=summary_lines,
+             source_lines=fit_lines(_source(data), t["source_size"], room, where="source",
+                                    maximum=2, split_words=True))
+    title_extra = max(0, len(title_lines)-1)*_text_step(size)
+    summary_extra = max(0, len(summary_lines)-1)*_text_step(summary_size)
+    if t["name"] == "board":
+        summary_left = bool(summary) and (pill_row or title_extra or text_width(title, size, weight)+24+
+                                          text_width(summary, summary_size) > title_room)
+        second_row = 22 if summary_left else 0
+        t.update(summary_left=summary_left, header_pill_row=pill_row,
+                 dots_top=100+title_extra+pill_row+second_row+summary_extra)
+        t["content_top"] += pill_row+second_row
+    t["content_top"] += title_extra+summary_extra
+    return t
+
+
 def header_width(data, theme):
     """Minimum canvas width, with room for a separate board summary row."""
     summary = text_width(data["summary"], theme["summary_size"])
@@ -170,12 +232,28 @@ def footer_width(data, theme, items):
     if isinstance(items, ConnectorLegend):
         items = items.items
     legend = sum(_legend_item_width(theme, text) for _, text in items)
-    return math.ceil(legend + text_width(_source(data), theme["source_size"]) + 2*theme["margin"])
+    source = _source(data)
+    lines = theme.get("source_lines", (source,)) if source else ()
+    source_width = max((text_width(line, theme["source_size"]) for line in lines), default=0)
+    return math.ceil(legend + source_width + 2*theme["margin"])
 
 
-def wrap_legend(data, theme, width, items, *, wrap_labels=False):
+def wrap_legend(data, theme, width, items, *, wrap_labels=False, source_on_last=False):
     """Pack entries into footer rows with room for the source on the right."""
     available = width-footer_width(data, theme, ())
+    if source_on_last:
+        # Pack the earlier rows at full width. If the final row needs more
+        # room than the source leaves, move its last sample to a new row.
+        prefix = dict(data, source="", asof="")
+        rows = wrap_legend(prefix, theme, width, items, wrap_labels=wrap_labels)
+        if sum(_legend_item_width(theme, label) for _, label in rows[-1]) > available:
+            last = rows[-1][-1]
+            if _legend_item_width(theme, last[1]) <= available:
+                rows[-1].pop()
+                rows.append([last])
+            else:
+                rows.append([])
+        return rows
     rows, used = [[]], 0
     for kind, text in items:
         need = _legend_item_width(theme, text)
@@ -294,7 +372,7 @@ class Canvas:
                                   data_diagram_decoration=None if obstacle else "true", **attributes) + "/>", layer)
 
     def text(self, x, cy, value, *, size=None, weight=400, fill=None, anchor="start",
-             limit=None, where="text", layer="cards", tracking=0):
+             limit=None, where="text", layer="cards", tracking=0, width_scale=FALLBACK_SCALE):
         """Place single-line text by its vertical middle. Return its nominal bounds."""
         if not value:
             return Rect(x, cy, x, cy)
@@ -304,7 +382,7 @@ class Canvas:
             raise LayoutError("use text of at least 11 px at weight 400, 500 or 600")
         spacing = max(0, len(value)-1) * tracking
         advance = text_advance(value, size, weight)
-        width = advance * FALLBACK_SCALE + spacing
+        width = advance * width_scale + spacing
         if limit is not None:
             _fit_width(width, limit, where)
         alignment = {"start": 0, "middle": .5, "end": 1}[anchor]
@@ -341,7 +419,7 @@ class Canvas:
         return pill_width(self.theme, value, size, weight, pad, reserve=reserve)
 
     def pill(self, x, cy, value, tone="off", *, size=PILL_SIZE, height=PILL_HEIGHT, weight=500,
-             anchor="start", pad=None, radius=None, layer="cards", where="pill"):
+             anchor="start", pad=None, radius=None, layer="cards", where="pill", border=None):
         t = self.theme
         lines = (value,) if isinstance(value, str) else value
         width = max(self.pill_width(line, size, weight, pad) for line in lines)
@@ -350,7 +428,8 @@ class Canvas:
         left = x - width * {"start": 0, "middle": .5, "end": 1}[anchor]
         box = Rect(left, cy-height/2, left+width, cy+height/2)
         fill, ink, stroke = t["pill"][tone]
-        self.rect(box, fill, stroke, radius=t["pill_radius"] if radius is None else radius, layer=layer)
+        self.rect(box, fill, stroke if border is None else border,
+                  radius=t["pill_radius"] if radius is None else radius, layer=layer)
         for i, line in enumerate(lines):
             self.text(left+width/2, cy+(i-(len(lines)-1)/2)*leading, line, size=size, weight=weight,
                       fill=ink, anchor="middle", layer=layer, where=where)
@@ -548,7 +627,7 @@ class Canvas:
         if bottom != -math.inf:
             self.extra_left, self.extra_right, self._routes_bottom = left, right, bottom
 
-    def footer(self, y, items=(), *, sample=None, rows=None, legend_id=None):
+    def footer(self, y, items=(), *, sample=None, rows=None, legend_id=None, source_on_last=False):
         """Place the legend and source at the common bottom margin."""
         t = self.theme
         if isinstance(items, ConnectorLegend):
@@ -556,7 +635,9 @@ class Canvas:
                 rows = wrap_legend(self.data, t, self.width, items.items, wrap_labels=True)
             items = items.items
         rows = rows or (items,)
-        _fit_width(max(footer_width(self.data, t, row) for row in rows), self.width, "legend and source")
+        _fit_width(max(footer_width(dict(self.data, source="", asof="") if source_on_last and i < len(rows)-1
+                                    else self.data, t, row) for i, row in enumerate(rows)), self.width,
+                   "legend and source")
         offset = footer_bottom(t)
         y = max(y, self._routes_bottom+ROUTE_MARGIN+.55*max(t["legend_size"], t["source_size"]))
         extra = (len(rows)-1)*t["legend_row_gap"]
@@ -576,9 +657,10 @@ class Canvas:
             y += t["legend_row_gap"]
         if legend_id:
             self.add("</g>", "labels")
-        self.text(self.width-t["margin"], bottom-.55*t["source_size"], _source(self.data),
-                  size=t["source_size"], fill=t["source"],
-                  anchor="end", layer="labels", where="source")
+        for i, line in enumerate(t.get("source_lines", (_source(self.data),))):
+            self.text(self.width-t["margin"], bottom-.55*t["source_size"]+i*_text_step(t["source_size"]),
+                      line, size=t["source_size"], fill=t["source"],
+                      anchor="end", layer="labels", where="source")
 
     def _header(self):
         t, d = self.theme, self.data
@@ -586,35 +668,69 @@ class Canvas:
         if not d.get("icon") and d.get("form") in _CARD_TITLE_ICONS:
             d["icon"] = _CARD_TITLE_ICONS[d["form"]]
         w, m = self.width, t["margin"]
-        _fit_width(header_width(d, t), w, "title, summary, tag and badge")
+        if "title_lines" not in t:
+            _fit_width(header_width(d, t), w, "title, summary, tag and badge")
         tag, status, icon = (d.get(key) for key in ("tag", "badge", "icon"))
+        page = t.get("page", "")
+        title = t.get("title_lines", (d["title"],))
+        summary = t.get("summary_lines", (d["summary"],))
+        title_step = _text_step(t["title_size"])
+        title_extra = max(0, len(title)-1)*title_step
+        summary_step = _text_step(t["summary_size"])
         if t["name"] == "board":
             x, edge = m, w - m
+            if page:
+                self.text(edge, 64, page, size=t["detail_size"], weight=600, fill=t["on_background"],
+                          anchor="end", layer="labels")
+                edge -= text_width(page, t["detail_size"], 600)+16
             if icon:
                 self.icon(icon, x, 52, 24, layer="labels")
                 x += 34
-            self.text(x, 64, d["title"], size=t["title_size"], weight=t["title_weight"], layer="labels")
+            for i, line in enumerate(title):
+                self.text(x, 64+i*title_step, line, size=t["title_size"], weight=t["title_weight"],
+                          layer="labels", where="title" if "title_lines" in t else "text")
             left, right = _board_header_widths(d, t)
+            pill_row = t.get("header_pill_row", 0)
+            pill_y = 64+title_extra+pill_row if pill_row else 64
             if tag:
-                title_width = text_width(d["title"], t["title_size"], t["title_weight"])
-                self.pill(x+title_width+14, 64, tag, "tag", size=t["tag_size"], height=28, radius=7, layer="labels")
+                title_width = text_width(title[0] if title else "", t["title_size"], t["title_weight"])
+                tag_x = x if pill_row else x+title_width+14
+                self.pill(tag_x, pill_y, tag, "tag", size=t["tag_size"], height=28, radius=7, layer="labels")
             if status:
-                edge -= self.pill(edge, 64, status, "status", size=t["badge_text_size"], weight=600,
-                                  height=36, anchor="end", pad=14, radius=9, layer="labels") + 16
+                badge_width = self.pill(w-m if pill_row else edge, pill_y, status, "status",
+                                        size=t["badge_text_size"], weight=600, height=36, anchor="end",
+                                        pad=14, radius=9, layer="labels")
+                if not pill_row:
+                    edge -= badge_width+16
             summary_width = text_width(d["summary"], t["summary_size"])
             wrap_summary = left+right+24+summary_width > w-2*m
-            self.text(w-m if wrap_summary else edge, 99 if wrap_summary else 64,
-                      d["summary"], size=t["summary_size"], anchor="end",
-                      fill=t["sub"], layer="labels")
+            second_row = t.get("summary_left")
+            summary_y = 99+title_extra+pill_row if second_row or wrap_summary else 64
+            for i, line in enumerate(summary):
+                self.text(x if second_row else w-m if wrap_summary else edge, summary_y+i*summary_step,
+                          line, size=t["summary_size"], anchor="start" if second_row else "end",
+                          fill=t["sub"], layer="labels", where="summary" if "summary_lines" in t else "text")
         else:
             cy = 116 if tag else 101
+            badge_y = 58
+            if page:
+                self.text(w-m, badge_y, page, size=t["detail_size"], weight=600, fill=t["on_background"],
+                          anchor="end", layer="labels")
+                if tag:
+                    page_width = text_width(page, t["detail_size"], 600)
+                    tag_width = pill_width(t, tag, t["tag_size"], 600, 17, reserve=True)
+                    _fit_width(tag_width/2+16+page_width, w/2-m, "tag and page number")
             if tag:
-                self.pill(w/2, 58, tag, "tag", size=t["tag_size"], weight=600, height=36,
+                self.pill(w/2, badge_y, tag, "tag", size=t["tag_size"], weight=600, height=36,
                           anchor="middle", pad=17, radius=18, layer="labels")
-            self.text(w/2, cy, d["title"], size=t["title_size"], weight=t["title_weight"],
-                      fill=t["white"], anchor="middle", tracking=-.6, layer="labels")
-            self.text(w/2, 168 if tag else 153, d["summary"], size=t["summary_size"], anchor="middle",
-                      fill=t["source"], layer="labels")
+            for i, line in enumerate(title):
+                self.text(w/2, cy+i*title_step, line, size=t["title_size"], weight=t["title_weight"],
+                          fill=t["white"], anchor="middle", tracking=-.6, layer="labels",
+                          where="title" if "title_lines" in t else "text")
+            for i, line in enumerate(summary):
+                self.text(w/2, (168 if tag else 153)+title_extra+i*summary_step, line,
+                          size=t["summary_size"], anchor="middle", fill=t["source"], layer="labels",
+                          where="summary" if "summary_lines" in t else "text")
 
     def _background(self):
         t, h = self.theme, self.height
@@ -634,7 +750,8 @@ class Canvas:
             m = t["board_inset"]
             bg.append("<rect" + _attrs(x=left+m, y=m, width=w-2*m, height=h-2*m, rx=16,
                                        fill="url(#plate)", stroke=t["plate_border"], filter="url(#plate-shadow)") + "/>")
-            bg.append("<rect" + _attrs(x=left+m, y=100, width=w-2*m, height=h-100-m, fill="url(#dots)") + "/>")
+            dots_top = t.get("dots_top", 100)
+            bg.append("<rect" + _attrs(x=left+m, y=dots_top, width=w-2*m, height=h-dots_top-m, fill="url(#dots)") + "/>")
         else:
             bg.append('<g filter="url(#background-blur)" opacity=".55">')
             for (x, y, rx, ry), color in zip(((w*.95, 40, 300, 170), (60, h, 420, 190)), t["wash"]):
@@ -801,28 +918,35 @@ class StepColumn:
             draw_blocks(canvas, Rect(x, y, x+self.usable, y+self.details.height), self.details)
 
 
-def narrative_sheet(canvases, cols):
-    """Compose equal-width views at full size, with one title and one font rule."""
+def narrative_sheet(canvases, cols, *, outer_margin=None, fit_views=False):
+    """Compose views at full size, with one title and one font rule."""
     first = canvases[0]
     t, margin, gap = first.theme, first.theme["margin"], 16
     cut_x, cut_y = margin-12, t["content_top"]-12
-    cell_width = first.width - 2*cut_x
+    outer_margin = margin if outer_margin is None else outer_margin
+    cell_width = (max(c.width for c in canvases) if fit_views else first.width)-2*cut_x
     rows = [canvases[i:i+cols] for i in range(0, len(canvases), cols)]
     bottom = t["board_inset"] if t["name"] == "board" else 0
-    heights = [max(c.height-cut_y-bottom for c in row) for row in rows]
-    width = 2*margin + cols*cell_width + (cols-1)*gap
+
+    def view_top(canvas):
+        return canvas.theme["content_top"]-12 if fit_views else cut_y
+
+    heights = [max(c.height-view_top(c)-bottom for c in row) for row in rows]
+    width = 2*outer_margin + cols*cell_width + (cols-1)*gap
     height = t["content_top"] + sum(heights) + (len(rows)-1)*gap + margin
     sheet = Canvas(first.data, t, max(first.width, width), height, first.font)
     sheet.has_connectors = any(canvas.has_connectors for canvas in canvases)
     y = t["content_top"]
     for row, h in zip(rows, heights):
-        x = (sheet.width-width)/2 + margin
+        x = (sheet.width-width)/2 + outer_margin
         for canvas in row:
             canvas.check_layout()
             panel = Rect(x, y, x+cell_width, y+h)
             sheet.panel(panel)
-            sheet.add("<svg" + _attrs(x=_n(x), y=y, width=cell_width, height=h,
-                                      viewBox="{} {} {} {}".format(cut_x, cut_y, cell_width, h)) +
+            tile_width = canvas.width-2*cut_x if fit_views else cell_width
+            tile_x = x+(cell_width-tile_width)/2
+            sheet.add("<svg" + _attrs(x=_n(tile_x), y=y, width=tile_width, height=h,
+                                      viewBox="{} {} {} {}".format(cut_x, view_top(canvas), tile_width, h)) +
                       "><title>" + escape(canvas.title) + "</title><desc>" + escape(canvas.caption) +
                       "</desc>" + canvas._body(header=False) + "</svg>", "cards")
             x += cell_width + gap
