@@ -6,7 +6,7 @@
 | `--font '<local.woff2>'` | Embed a local WOFF2 file. If `~/.corthex/fonts/PretendardVariable.woff2` exists, pass its resolved path. Otherwise the SVG uses the theme's font family list. |
 | `--check` | Validate the JSON and layout without writing. |
 | `--steps` | Context only, with `-o`. Write each numbered exchange and the recap. Use `--step N` to write just one frame. |
-| `--pages` | WBS and project stages. Use for presentation slides. With `-o figure.svg`, write `figure-1.svg`, `figure-2.svg` and so on, including when the series fits in one page. Use with `--check` to measure the pages without writing. The page count sits on the title row in a board and on the badge row in a stage. |
+| `--pages` | WBS and project stages. Use `--theme stage --pages` for 1200 × 675 presentation slides. With `-o figure.svg`, write `figure-1.svg`, `figure-2.svg` and so on, including when the series fits in one page. Use with `--check` to measure the pages without writing. The page count sits on the title row in a board and on the badge row in a stage. |
 
 | Generator | Form references |
 | --- | --- |

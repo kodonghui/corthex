@@ -230,4 +230,4 @@ contract from the opening conversation through presentation.
 
 Read the stage numbers and arrows from top to bottom. Each card shows the name and key on the left, outputs in the middle, and trace IDs, status, role and checkpoint exceptions on the right where specified. The group heading shows its cadence. Use the [connector legend](forms.md#connector-legend) to name the stage order.
 
-For presentation slides use `--theme stage --pages`. A page shows up to seven stages. The generator keeps groups together when they fit and divides longer groups evenly, preserving stage numbers.
+For presentation slides use `--theme stage --pages`. Each 1200 × 675 page shows up to seven stages. The generator keeps groups together when they fit and divides longer groups evenly, preserving stage numbers.

@@ -5,26 +5,33 @@ from .spec import WidthError, error, localized
 DOCUMENT_WIDTH = 720
 SLIDE_WIDTH, SLIDE_HEIGHT = 1920, 1080
 PAGE_NAME_SIZE = 20
+STAGE_PAGE_WIDTH, STAGE_PAGE_HEIGHT = 1200, 675
 
 
-def fit_plan(build, theme, *, name_size):
-    """Try the document width first, then widen for an unbreakable field."""
-    for width in (840, 960):
+def fit_plan(build, theme, *, name_size, pages=False):
+    """Use a slide frame for stage pages and fit other plans to document width."""
+    slide = pages and theme["name"] == "stage"
+    widths = (STAGE_PAGE_WIDTH,) if slide else (840, 960)
+    for width in widths:
         # Keep the document's minimum reading size when the larger canvas is used.
-        minimum = 12 if width == 840 else 12.7
+        minimum = 12.7 if width == 960 else 12
         sized = dict(theme, source_size=max(theme["source_size"], minimum),
                      legend_size=max(theme["legend_size"], minimum),
                      detail_size=max(12.5, minimum), chip_size=minimum,
-                     name_size=max(name_size, 12*width/DOCUMENT_WIDTH))
+                     name_size=name_size if slide else max(name_size, 12*width/DOCUMENT_WIDTH))
+        if slide:
+            sized["content_top"] = 200
         try:
             return build(width, sized)
         except WidthError:
-            if width == 960:
+            if width == widths[-1]:
                 raise
 
 
-def page_height(name_size):
-    return int(SLIDE_HEIGHT*name_size/PAGE_NAME_SIZE)
+def page_height(theme):
+    if theme["name"] == "stage":
+        return STAGE_PAGE_HEIGHT
+    return int(SLIDE_HEIGHT*theme["name_size"]/PAGE_NAME_SIZE)
 
 
 def warn_slide(canvas, findings):

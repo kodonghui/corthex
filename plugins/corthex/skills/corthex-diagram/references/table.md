@@ -146,7 +146,7 @@ Use `"form": "wbs"` for work packages, status and predecessors. See [selected wo
 
 The group header and progress bar show completed tasks out of the group total. Group cards use two columns with aligned bottom edges. Each task starts with a bold name and a status pill on the right. The next line shows the ID, owner, size and predecessors. A longer predecessor list wraps across the card below that line. Each task has equal padding above and below, including the space between the progress bar and the first task.
 
-For presentation slides use `--theme stage --pages`. A page shows up to two group cards. For tall groups, pages continue the task list and repeat the group's overall progress. Task IDs and predecessors keep their original values across pages.
+For presentation slides use `--theme stage --pages`. Each page is 1200 × 675 and shows up to two group cards. A group can take the full width to keep the task ID, role, size and predecessors together. For tall groups, pages continue the task list and repeat the group's overall progress. Task IDs and predecessors keep their original values across pages.
 
 ## Journey
 

@@ -277,7 +277,8 @@ def _stage_paint(data, theme, font, width, groups, widths, rail, rows, keys):
     card_left, rail_center = rail
     right = width-margin
     bottom = top+sum(group.height for group in groups)+GROUP_GAP*(len(groups)-1)
-    canvas = Canvas(data, theme, width, bottom+_stage_footer(theme, rows), font)
+    height = page_height(theme) if theme["name"] == "stage" and theme["page"] else bottom+_stage_footer(theme, rows)
+    canvas = Canvas(data, theme, width, height, font)
     previous, link_no = None, 0
     for group in groups:
         canvas.panel(Rect(margin, top, right, top+group.height))
@@ -333,7 +334,7 @@ def project_stages(data, findings, theme, font, *, pages=False):
         if not pages:
             return _stage_paint(data, readable_header(data, t, width), font, width, groups, widths, rail, rows, keys)
         budget = readable_header(data, t, width, "88 / 88")
-        room = page_height(t["name_size"])-budget["content_top"]-_stage_footer(t, rows)
+        room = page_height(t)-budget["content_top"]-_stage_footer(t, rows)
         series = _stage_pages(groups, room)
         canvases = []
         for i, page in enumerate(series, 1):
@@ -343,4 +344,4 @@ def project_stages(data, findings, theme, font, *, pages=False):
             canvases.append(canvas)
         return canvases
 
-    return fit_plan(build, theme, name_size=16)
+    return fit_plan(build, theme, name_size=16, pages=pages)

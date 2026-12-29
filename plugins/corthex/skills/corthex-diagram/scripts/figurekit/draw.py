@@ -136,7 +136,7 @@ def _board_header_widths(data, theme):
     return title+icon+tag, badge
 
 
-def readable_header(data, theme, width, page="", *, compact=False):
+def readable_header(data, theme, width, page=""):
     """Reserve the correct header height before laying out a readable figure."""
     t = dict(theme, page=page)
     if t["name"] == "board":
@@ -149,8 +149,6 @@ def readable_header(data, theme, width, page="", *, compact=False):
             icon = bool(data.get("icon") or data.get("form") in _CARD_TITLE_ICONS)
             _fit_width(summary, room-34*icon, "summary")
             t.update(summary_left=True, dots_top=122, content_top=t["content_top"]+22)
-    elif compact:
-        t.update(compact_header=True, content_top=t["content_top"]-48)
     return t
 
 
@@ -646,9 +644,8 @@ class Canvas:
                       d["summary"], size=t["summary_size"], anchor="start" if second_row else "end",
                       fill=t["sub"], layer="labels")
         else:
-            offset = 48 if t.get("compact_header") else 0
-            cy = (116 if tag else 101)-offset
-            badge_y = 24 if offset else 58
+            cy = 116 if tag else 101
+            badge_y = 58
             if page:
                 self.text(w-m, badge_y, page, size=t["detail_size"], weight=600, fill=t["on_background"],
                           anchor="end", layer="labels")
@@ -661,7 +658,7 @@ class Canvas:
                           anchor="middle", pad=17, radius=18, layer="labels")
             self.text(w/2, cy, d["title"], size=t["title_size"], weight=t["title_weight"],
                       fill=t["white"], anchor="middle", tracking=-.6, layer="labels")
-            self.text(w/2, (168 if tag else 153)-offset, d["summary"], size=t["summary_size"], anchor="middle",
+            self.text(w/2, 168 if tag else 153, d["summary"], size=t["summary_size"], anchor="middle",
                       fill=t["source"], layer="labels")
 
     def _background(self):

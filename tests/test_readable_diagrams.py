@@ -7,7 +7,7 @@ import tempfile
 import unittest
 import xml.etree.ElementTree as ET
 
-from test_concept_figure import figure as concept
+from test_concept_figure import figure as concept, polygon_points, rect_from_svg
 from test_diagram import diagram_check
 from test_form_figure import SKILL, SVG, example, figure, run
 
@@ -36,6 +36,10 @@ def plan_names(data):
     return [item["label"] for group in data["groups"] for item in group[items]]
 
 
+def text_center(node):
+    return sum(map(float, node.get("data-diagram-box").split()[1::2]))/2
+
+
 def randomized_wbs(rng, lang):
     groups, ids = [], []
     for i in range(rng.randint(1, 6)):
@@ -61,6 +65,10 @@ def randomized_stages(rng, lang):
                "creates": rng.sample(("NOTE", "LOG", "CHK", "DOC", "APP"), rng.randint(0, 5)),
                "role": rng.choice(("person", "automatic")), "checkpoint": bool(i % 2),
                "status": rng.choice(("done", "current", "remaining"))} for i in range(count)]
+    for stage in stages:
+        for field in ("documents", "creates"):
+            if not stage[field]:
+                del stage[field]
     groups = [{"id": "g{}".format(i), "label": "Archive phase {}".format(i+1),
                "cadence": "once" if i == 0 else "repeat", "stages": stages[a:b]}
               for i, (a, b) in enumerate(zip(cuts, cuts[1:]))]
@@ -113,17 +121,21 @@ class ReadableDiagramsTest(unittest.TestCase):
                     self.assert_checked(canvas.svg())
                     findings, pages = figure.evaluate(data, theme, pages=True)
                     self.assertEqual(findings, [])
-                    self.assertEqual(len(pages), 2 if data["form"] == "wbs" else 3)
+                    self.assertEqual(len(pages), 2 if theme == "board" and data["form"] == "wbs" else 3)
+                    minimum = 20 if theme == "board" else 21 if data["form"] == "wbs" else 23
                     seen = Counter()
                     for i, page in enumerate(pages, 1):
                         svg = page.svg()
+                        self.assertEqual(page.width, 840 if theme == "board" else 1200)
+                        if theme == "stage":
+                            self.assertEqual(page.height, 675)
                         self.assert_checked(svg)
                         text_sizes = scaled_text(svg, 1920, 1080)
                         self.assertIn("{} / {}".format(i, len(pages)), [text for text, _ in text_sizes])
                         for text, size in scaled_text(svg, 1920, 1080, weight=600):
                             if text in names:
                                 seen[text] += 1
-                                self.assertGreaterEqual(size, 20)
+                                self.assertGreaterEqual(size, minimum)
                     self.assertEqual(seen, Counter(names))
 
         spec = concept.Spec(example("hnsw-search"))
@@ -210,26 +222,20 @@ class ReadableDiagramsTest(unittest.TestCase):
                         findings, pages = figure.evaluate(data, theme, pages=True)
                         self.assertIsNotNone(pages, findings)
                         for page in pages:
-                            self.assertLessEqual(page.height*20, 1080*page.theme["name_size"])
+                            if theme == "stage":
+                                self.assertEqual((page.width, page.height), (1200, 675))
+                            minimum = 20 if theme == "board" else 21 if data["form"] == "wbs" else 23
+                            self.assertGreaterEqual(page.theme["name_size"]*min(1920/page.width, 1080/page.height),
+                                                    minimum)
                             self.assert_checked(page.svg())
 
     def test_seeded_concept_figures_in_both_themes(self):
-        rendered = Counter()
         for seed in range(100):
             data = randomized_concept(Random(seed), "en" if seed % 2 else "ko", stack=bool(seed % 3))
             spec = concept.Spec(data)
             for theme in THEMES:
                 with self.subTest(seed=seed, theme=theme):
-                    try:
-                        svg = concept.draw(spec, 1, theme)
-                    except concept.LabelPositionError as exc:
-                        self.assertRegex(str(exc), r"^(nodes\[\d+\]\.label|frame\.marks\.\d+) ")
-                        self.assertIn("shorten it or increase the plane", str(exc))
-                    else:
-                        self.assert_checked(svg)
-                        rendered[theme] += 1
-        for theme in THEMES:
-            self.assertGreaterEqual(rendered[theme], 90, rendered)
+                    self.assert_checked(concept.draw(spec, 1, theme))
 
     def test_wbs_task_padding_is_balanced_across_separators(self):
         data = example("wbs-memory")
@@ -249,16 +255,40 @@ class ReadableDiagramsTest(unittest.TestCase):
                          and cuts[0] < float(line.get("y1")) < bottom]
                 cuts.append(bottom)
                 self.assertEqual(len(cuts), len(group["tasks"])+1)
+                padding = []
                 for task, start, end in zip(group["tasks"], cuts, cuts[1:]):
                     row = root.find(".//*[@data-wbs-task='{}']".format(task["id"]))
                     text = [(el, list(map(float, el.get("data-diagram-box").split()))) for el in row.iter(SVG+"text")]
                     rects = [(float(el.get("y")), float(el.get("height"))) for el in row.iter(SVG+"rect")]
                     ink_top = min([bounds[1] for _, bounds in text]+[y for y, h in rects])
                     ink_bottom = max([bounds[3] for _, bounds in text]+[y+h for y, h in rects])
-                    self.assertGreaterEqual(ink_top-start, 8.999)
-                    self.assertAlmostEqual(ink_top-start, end-ink_bottom, places=3)
+                    padding.append((ink_top-start, end-ink_bottom))
                     name_bottom = next(bounds[3] for node, bounds in text if node.text == task["label"])
-                    self.assertGreaterEqual(rects[1][0]-name_bottom, 4)
+                    role_top, role_height = rects[1]
+                    self.assertGreaterEqual(role_top-name_bottom, 4)
+                    after = next(bounds for node, bounds in text if node.text.startswith("선행 작업 "))
+                    if (after[1]+after[3])/2 > role_top+role_height/2+.01:
+                        self.assertGreaterEqual(after[1]-(role_top+role_height), 3.62)
+                self.assertAlmostEqual(padding[0][0], 9, places=3)
+                self.assertAlmostEqual(padding[-1][1], x-float(card.get("x")), places=3)
+                for (_, above), (below, _) in zip(padding, padding[1:]):
+                    self.assertGreaterEqual(above, 8.999)
+                    self.assertAlmostEqual(above, below, places=3)
+
+    def test_stage_wbs_pages_keep_the_header_and_fit_every_task_on_two_lines(self):
+        data = example("wbs-memory")
+        _, single = figure.evaluate(data, "stage")
+        findings, pages = figure.evaluate(data, "stage", pages=True)
+        self.assertEqual(findings, [])
+        header = [data[key] for key in ("tag", "title", "summary")]
+        anchors = lambda svg: {t.text: text_center(t) for t in ET.fromstring(svg).iter(SVG+"text") if t.text in header}
+        expected = anchors(single.svg())
+        for page in pages:
+            svg = page.svg()
+            self.assertEqual(anchors(svg), expected)
+            for task in ET.fromstring(svg).findall(".//*[@data-wbs-task]"):
+                rows = {round(text_center(t), 3) for t in task.iter(SVG+"text")}
+                self.assertEqual(len(rows), 2, task.get("data-wbs-task"))
 
     def test_wrapped_board_summaries_stay_above_dots_and_align_with_titles(self):
         summary = ("Review the archived records for missing changes before approval "
@@ -291,8 +321,7 @@ class ReadableDiagramsTest(unittest.TestCase):
                     page = next(t for t in texts if t.text == "{} / {}".format(i, len(pages)))
                     anchor_text = canvas.data["title" if theme == "board" else "tag"]
                     anchor = next(t for t in texts if t.text == anchor_text)
-                    middle = lambda el: sum(map(float, el.get("data-diagram-box").split()[1::2]))/2
-                    self.assertAlmostEqual(middle(page), middle(anchor), places=3)
+                    self.assertAlmostEqual(text_center(page), text_center(anchor), places=3)
                     self.assertEqual(float(page.get("x")), canvas.width-canvas.theme["margin"])
                     self.assertEqual(page.get("text-anchor"), "end")
 
@@ -301,14 +330,24 @@ class ReadableDiagramsTest(unittest.TestCase):
         for theme in THEMES:
             for i in range(1, 7):
                 root = ET.fromstring(concept.draw(spec, i, theme))
-                labels = {g.get("data-plot-label-id"): g.find(SVG+"rect") for g in root.findall(".//*[@data-plot-label-id]")}
+                labels = {g.get("data-plot-label-id"): g for g in root.findall(".//*[@data-plot-label-id]")}
+                planes = {p.get("data-layer"): polygon_points(p) for p in root.findall(".//*[@data-layer]")}
                 leaders = root.findall(".//*[@data-plot-leader]")
                 self.assertTrue(leaders)
                 self.assertEqual(len(leaders), len({line.get("data-plot-leader") for line in leaders}))
                 for line in leaders:
+                    self.assertEqual(line.tag, SVG+"line")
                     x1, y1, x2, y2 = (float(line.get(k)) for k in ("x1", "y1", "x2", "y2"))
-                    box = labels[line.get("data-plot-leader")]
+                    group = labels[line.get("data-plot-leader")]
+                    box = group.find(SVG+"rect")
                     x, y, w, h = (float(box.get(k)) for k in ("x", "y", "width", "height"))
+                    leader = ((x1, y1), (x2, y2))
+                    plane = planes[group.get("data-plot-layer")]
+                    for a, b in zip(plane, plane[1:]+plane[:1]):
+                        for px, py in leader:
+                            self.assertGreater((b[0]-a[0])*(py-a[1])-(b[1]-a[1])*(px-a[0]), 0)
+                    self.assertFalse(any(concept.line_hits(*leader, rect_from_svg(other.find(SVG+"rect")))
+                                         for other in labels.values() if other is not group))
                     if x1 == x2:
                         self.assertAlmostEqual(min(abs(y2-y), abs(y2-y-h)), 0, places=3)
                         self.assertGreater(min(x2-x, x+w-x2), 6)
@@ -316,6 +355,44 @@ class ReadableDiagramsTest(unittest.TestCase):
                         self.assertEqual(y1, y2)
                         self.assertAlmostEqual(min(abs(x2-x), abs(x2-x-w)), 0, places=3)
                         self.assertGreater(min(y2-y, y+h-y2), 6)
+
+    def test_distance_leader_in_fourth_frame_does_not_point_through_a_node(self):
+        spec = concept.Spec(example("hnsw-search"))
+        for theme in THEMES:
+            root = ET.fromstring(concept.draw(spec, 4, theme))
+            group = next(g for g in root.findall(".//*[@data-plot-label='distance']")
+                         if g.find(SVG+"text").text == "0.15")
+            leader = root.find(".//*[@data-plot-leader='{}']".format(group.get("data-plot-label-id")))
+            self.assertIsNotNone(leader)
+            a = float(leader.get("x1")), float(leader.get("y1"))
+            b = float(leader.get("x2")), float(leader.get("y2"))
+            for marker in root.findall(".//*[@data-point-layer='{}']".format(group.get("data-plot-layer"))):
+                if marker.tag == SVG+"circle":
+                    x, y, r = (float(marker.get(key)) for key in ("cx", "cy", "r"))
+                    box = concept.Rect(x-r, y-r, x+r, y+r)
+                elif marker.tag == SVG+"rect":
+                    box = rect_from_svg(marker)
+                else:
+                    xs, ys = zip(*polygon_points(marker))
+                    box = concept.Rect(min(xs), min(ys), max(xs), max(ys))
+                self.assertFalse(concept.line_hits(a, b, box))
+
+    def test_clear_elbow_has_two_long_legs_and_avoids_a_crossing(self):
+        spec = concept.Spec(example("hnsw-search"))
+        placer = concept.Placer(None, concept.Layout(spec, "L0"))
+        box = concept.Rect(450, 103, 520, 125)
+        port = (420, 70)
+        self.assertIsNone(placer._connection(0, box, [(port, None)], 0, False))
+        # A line across the left-hand approach makes the top edge clearer.
+        placer.lines.append(((440, 103), (440, 125), 1))
+        (crossings, _), path = placer._connection(0, box, [(port, None)], 0, True)
+        self.assertEqual(crossings, 0)
+        self.assertEqual(len(path), 3)
+        self.assertEqual(path[-1][1], box.top)
+        self.assertGreater(min(path[-1][0]-box.left, box.right-path[-1][0]), 6)
+        for a, b in zip(path, path[1:]):
+            self.assertTrue(a[0] == b[0] or a[1] == b[1])
+            self.assertGreaterEqual(abs(a[0]-b[0])+abs(a[1]-b[1]), 8)
 
     def test_concept_reserves_source_space_only_on_last_legend_row(self):
         spec = concept.Spec(example("hnsw-search"))

@@ -122,7 +122,7 @@ A frame holds:
 | Same node on another layer | Dotted grey line |
 | Distance from the question | Dashed red line with the value |
 
-The focused plane sits above the panel background. The surrounding planes are shallower and their marks are quieter. Point marks sit inside the plane, and annotations leave more than 4 px between the label and the plane border. A straight horizontal or vertical leader traces a displaced annotation back to its point or segment. Its tip meets the straight part of the label edge more than 6 px from the corner. The structure view labels the repeated question once. The legend uses the full footer width above its final row, which shares space with the source.
+The focused plane sits above the panel background. The surrounding planes are shallower and their marks are quieter. Point marks sit inside the plane, and annotations leave more than 4 px between the label and the plane border. Displaced annotations use a straight leader where possible. If a straight route is blocked, the layout tries a label within 12 px of the point or segment, then a leader with one right-angle bend and runs of at least 8 px. Leaders avoid other points, labels and plane edges and favor routes with fewer crossings. A leader meets the label edge more than 6 px from the corner. The structure view labels the repeated question once. The legend uses the full footer width above its final row, which shares space with the source.
 
 ### What it checks
 

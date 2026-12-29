@@ -682,7 +682,7 @@ TASK_FIELDS = {**ID_LABEL, "role": ROLE, "size": spec.string, "status": spec.str
 WBS_INSET = 14
 WBS_GROUP_GAP = 14
 WBS_FOOTER = 57
-WBS_DETAIL_LEADING = 17
+WBS_DETAIL_LEADING = 20
 WBS_ROW_PAD = 9
 WBS_DETAIL_GAP = 4
 WBS_BAR_HEIGHT = 5
@@ -765,8 +765,12 @@ class WbsGroup:
     tasks: list
 
     @property
+    def fixed_height(self):
+        return self.bar_top+WBS_BAR_HEIGHT+WBS_INSET-WBS_ROW_PAD
+
+    @property
     def height(self):
-        return self.bar_top+WBS_BAR_HEIGHT+sum(task.height for task in self.tasks)
+        return self.fixed_height+sum(task.height for task in self.tasks)
 
 
 def _wbs_task(data, theme, task, width, where):
@@ -839,7 +843,7 @@ def _wbs_flow(heights, columns, gap):
     return bins, [total-gap for total in totals]
 
 
-def _wbs_panel(canvas, layout, box, row_extra):
+def _wbs_panel(canvas, layout, box):
     theme = canvas.theme
     group = layout.group
     left, right = box.left+WBS_INSET, box.right-WBS_INSET
@@ -861,12 +865,17 @@ def _wbs_panel(canvas, layout, box, row_extra):
         canvas.rect(Rect(left, bar, left+(right-left)*done/count, bar+WBS_BAR_HEIGHT), theme["total"][0], radius=2.5)
     y = bar+WBS_BAR_HEIGHT
     chip = theme["chip_size"]
+    extra = box.height-layout.height
+    separators = len(layout.tasks)-1
+    half_gap = extra/(2*max(1, separators))
     for i, layout_task in enumerate(layout.tasks):
         task, where = layout_task.task, layout_task.where
         if i:
             canvas.hairline(left, y, right)
         canvas.add("<g"+_attrs(data_wbs_task=task["id"])+">")
-        start = y+WBS_ROW_PAD+row_extra/2
+        above = half_gap if i or not separators else 0
+        below = half_gap if i < separators or not separators else 0
+        start = y+WBS_ROW_PAD+above
         name_y = start+max(10, theme["name_size"]*.55)
         _paint_lines(canvas, left, name_y, layout_task.label, step=19, size=theme["name_size"],
                      weight=600, where=where+".label")
@@ -882,32 +891,36 @@ def _wbs_panel(canvas, layout, box, row_extra):
             else:
                 canvas.text(left+offset, cy, value, size=size, weight=weight, fill=theme["sub"], where=field)
         canvas.add("</g>")
-        y += layout_task.height+row_extra
+        y += layout_task.height+above+below
 
 
-def _wbs_pages(groups, theme):
+def _wbs_pages(groups, theme, panel_width):
     """Keep a group together whenever its tasks fit on a slide."""
-    footer = max(WBS_FOOTER, 18+math.ceil(footer_bottom(theme)))
-    room = page_height(theme["name_size"])-theme["content_top"]-footer
+    slide = theme["name"] == "stage"
+    footer = (16+math.ceil(footer_bottom(theme)) if slide else
+              max(WBS_FOOTER, 18+math.ceil(footer_bottom(theme))))
+    room = page_height(theme)-theme["content_top"]-footer
     fragments = []
-    for group in groups:
-        header = group.bar_top+WBS_BAR_HEIGHT
-        tasks, height = [], header
+    for group, width in groups:
+        fixed = group.fixed_height
+        tasks, height = [], fixed
         for task in group.tasks:
-            if header+task.height > room:
+            if fixed+task.height > room:
                 raise spec.LayoutError(task.where+" is too tall for a slide; shorten the name, status or predecessors")
-            if height+task.height > room:
-                fragments.append(replace(group, tasks=tasks))
-                tasks, height = [], header
+            if height+task.height > room+.01:
+                fragments.append((replace(group, tasks=tasks), width))
+                tasks, height = [], fixed
             tasks.append(task)
             height += task.height
-        fragments.append(replace(group, tasks=tasks))
+        fragments.append((replace(group, tasks=tasks), width))
     pages = []
-    for fragment in fragments:
-        if pages and len(pages[-1]) == 1 and pages[-1][0].group["id"] != fragment.group["id"]:
-            pages[-1].append(fragment)
-        else:
-            pages.append([fragment])
+    for fragment, width in fragments:
+        if pages:
+            cards, previous_width = pages[-1]
+            if width == panel_width == previous_width and len(cards) == 1 and cards[0].group["id"] != fragment.group["id"]:
+                cards.append(fragment)
+                continue
+        pages.append(([fragment], width))
     return pages
 
 
@@ -917,7 +930,8 @@ def _wbs_paint(data, theme, font, groups, width, panel_width):
     columns, totals = _wbs_flow(heights, min(2, len(groups)), gap)
     tallest = max(totals)
     bottom = top+tallest
-    canvas = _canvas(data, theme, width, bottom+WBS_FOOTER, font)
+    slide = theme["name"] == "stage" and theme["page"]
+    canvas = _canvas(data, theme, width, page_height(theme) if slide else bottom+WBS_FOOTER, font)
     single = len(groups) == 1
     for col, indexes in enumerate(columns):
         y, x = top, (width-panel_width)/2 if single else side+col*(panel_width+gap)
@@ -925,9 +939,9 @@ def _wbs_paint(data, theme, font, groups, width, panel_width):
             group = groups[i]
             extra = tallest-totals[col] if i == indexes[-1] else 0
             box = Rect(x, y, x+panel_width, y+heights[i]+extra)
-            _wbs_panel(canvas, group, box, extra/len(group.tasks))
+            _wbs_panel(canvas, group, box)
             y = box.bottom+gap
-    canvas.footer(bottom+18)
+    canvas.footer(bottom+(16 if slide else 18))
     return canvas
 
 
@@ -940,23 +954,37 @@ def wbs(data, findings, theme, font, *, pages=False):
         return None
 
     def build(width, t):
-        panel_width = width-2*t["margin"]
+        full_width = panel_width = width-2*t["margin"]
         if len(data["groups"]) > 1:
             panel_width = (panel_width-WBS_GROUP_GAP)/2
-        groups = [_wbs_group(data, t, group, i, panel_width-2*WBS_INSET)
-                  for i, group in enumerate(data["groups"])]
+        slide = pages and t["name"] == "stage"
+        groups = []
+        for i, group in enumerate(data["groups"]):
+            # Use the slide width for a group whose predecessors need more room.
+            try:
+                narrow = _wbs_group(data, t, group, i, panel_width-2*WBS_INSET)
+            except spec.WidthError:
+                if not slide or panel_width == full_width:
+                    raise
+            else:
+                if not slide or panel_width == full_width or all(task.details[-1][1] == 0 for task in narrow.tasks):
+                    groups.append((narrow, panel_width))
+                    continue
+            wide = _wbs_group(data, t, group, i, full_width-2*WBS_INSET)
+            groups.append((wide, full_width))
         if not pages:
-            return _wbs_paint(data, readable_header(data, t, width), font, groups, width, panel_width)
-        budget = readable_header(data, t, width, "88 / 88", compact=True)
-        series = _wbs_pages(groups, budget)
+            layouts = [group for group, _ in groups]
+            return _wbs_paint(data, readable_header(data, t, width), font, layouts, width, panel_width)
+        budget = readable_header(data, t, width, "88 / 88")
+        series = _wbs_pages(groups, budget, panel_width)
         canvases = []
-        for i, page in enumerate(series, 1):
-            page_theme = readable_header(data, t, width, "{} / {}".format(i, len(series)), compact=True)
-            canvas = _wbs_paint(data, page_theme, font, page, width, panel_width)
+        for i, (page, page_width) in enumerate(series, 1):
+            page_theme = readable_header(data, t, width, "{} / {}".format(i, len(series)))
+            canvas = _wbs_paint(data, page_theme, font, page, width, page_width)
             canvases.append(canvas)
         return canvases
 
-    return fit_plan(build, theme, name_size=14.5)
+    return fit_plan(build, theme, name_size=14.5, pages=pages)
 
 
 EMOTION_STEP = 21
