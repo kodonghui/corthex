@@ -8,7 +8,9 @@
 | `--steps` | Context only, with `-o`. Write each numbered exchange and the recap. Use `--step N` to write just one frame. |
 | `--pages` | WBS and project stages. Use `--theme stage --pages` for 1200 × 675 presentation slides. With `-o figure.svg`, write `figure-1.svg`, `figure-2.svg` and so on, including when the series fits in one page. Use with `--check` to measure the pages without writing. The page count sits on the title row in a board and on the badge row in a stage. |
 
-WBS and project stages grow the header and footer as text wraps. The title uses up to two lines, the summary up to three, and the source up to two. A presentation title can shrink to 28 px to fit its two lines. If a field still exceeds its available space, the error names it. The same rules apply to numbered pages and [concept figures](concept.md#3-the-script).
+WBS and project stages grow the header and footer as text wraps. The title uses up to two lines, the summary up to three, and the source up to two. A board moves its tag and badge below the title if they leave too little room. A presentation title can shrink to 28 px to fit its two lines. If a field still exceeds its available space, the error names it. The same rules apply to numbered pages and [concept figures](concept.md#3-the-script).
+
+Typical English / Korean limits are about 110–140 / 75–95 title characters, 265–350 / 180–235 summary characters, and 250–270 / 165–180 source characters. The exact fit depends on the words, theme and canvas width.
 
 | Generator | Form references |
 | --- | --- |

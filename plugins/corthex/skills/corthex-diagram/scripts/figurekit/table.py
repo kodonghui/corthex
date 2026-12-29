@@ -959,13 +959,14 @@ def _wbs_paint(data, theme, font, columns, width, panel_width):
     totals = [sum(group.height for group in column)+gap*(len(column)-1) for column in columns]
     tallest = max(totals)
     bottom = top+tallest
-    slide = theme["name"] == "stage" and theme["page"]
+    paged = bool(theme["page"])
+    slide = theme["name"] == "stage" and paged
     canvas = _canvas(data, theme, width, page_height(theme) if slide else bottom+WBS_FOOTER, font)
     for col, column in enumerate(columns):
         y = top
         x = (width-panel_width)/2 if len(columns) == 1 else side+col*(panel_width+gap)
         for i, group in enumerate(column):
-            extra = tallest-totals[col] if i == len(column)-1 else 0
+            extra = tallest-totals[col] if i == len(column)-1 and not paged else 0
             box = Rect(x, y, x+panel_width, y+group.height+extra)
             _wbs_panel(canvas, group, box)
             y = box.bottom+gap

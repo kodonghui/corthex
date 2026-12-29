@@ -151,21 +151,36 @@ def readable_header(data, theme, width, page=""):
     title_room = summary_room = room
     title = data["title"]
     summary = data["summary"]
+    pill_row = 0
+
+    def fit_title(size, available):
+        return fit_lines(title, size, available, weight, where="title", maximum=2, split_words=True)
+
     if t["name"] == "board":
         left, right = _board_header_widths(dict(data, title=""), t)
-        right += text_width(page, t["detail_size"], 600)+16 if page else 0
-        title_room -= left+right
+        page_room = text_width(page, t["detail_size"], 600)+16 if page else 0
         icon = bool(data.get("icon") or data.get("form") in _CARD_TITLE_ICONS)
         summary_room -= 34*icon
+        title_room -= left+right+page_room
+        try:
+            title_lines = fit_title(size, title_room)
+        except WidthError:
+            if not (data.get("tag") or data.get("badge")):
+                raise
+            title_room = summary_room-page_room
+            title_lines = fit_title(size, title_room)
+            _fit_width(left+right, room, "tag and badge")
+            pill_row = 38
     else:
-        while size > 28:
+        while True:
             try:
-                fit_lines(title, size, title_room, weight, where="title", maximum=2, split_words=True)
+                title_lines = fit_title(size, title_room)
             except WidthError:
+                if size <= 28:
+                    raise
                 size -= 1
             else:
                 break
-    title_lines = fit_lines(title, size, title_room, weight, where="title", maximum=2, split_words=True)
     summary_lines = fit_lines(summary, summary_size, summary_room, where="summary", maximum=3, split_words=True)
     t.update(title_size=size, title_lines=title_lines, summary_lines=summary_lines,
              source_lines=fit_lines(_source(data), t["source_size"], room, where="source",
@@ -173,11 +188,12 @@ def readable_header(data, theme, width, page=""):
     title_extra = max(0, len(title_lines)-1)*_text_step(size)
     summary_extra = max(0, len(summary_lines)-1)*_text_step(summary_size)
     if t["name"] == "board":
-        summary_left = bool(summary) and (title_extra or text_width(title, size, weight)+24+
+        summary_left = bool(summary) and (pill_row or title_extra or text_width(title, size, weight)+24+
                                           text_width(summary, summary_size) > title_room)
         second_row = 22 if summary_left else 0
-        t.update(summary_left=summary_left, dots_top=100+title_extra+second_row+summary_extra)
-        t["content_top"] += second_row
+        t.update(summary_left=summary_left, header_pill_row=pill_row,
+                 dots_top=100+title_extra+pill_row+second_row+summary_extra)
+        t["content_top"] += pill_row+second_row
     t["content_top"] += title_extra+summary_extra
     return t
 
@@ -674,16 +690,22 @@ class Canvas:
                 self.text(x, 64+i*title_step, line, size=t["title_size"], weight=t["title_weight"],
                           layer="labels", where="title" if "title_lines" in t else "text")
             left, right = _board_header_widths(d, t)
+            pill_row = t.get("header_pill_row", 0)
+            pill_y = 64+title_extra+pill_row if pill_row else 64
             if tag:
                 title_width = text_width(title[0] if title else "", t["title_size"], t["title_weight"])
-                self.pill(x+title_width+14, 64, tag, "tag", size=t["tag_size"], height=28, radius=7, layer="labels")
+                tag_x = x if pill_row else x+title_width+14
+                self.pill(tag_x, pill_y, tag, "tag", size=t["tag_size"], height=28, radius=7, layer="labels")
             if status:
-                edge -= self.pill(edge, 64, status, "status", size=t["badge_text_size"], weight=600,
-                                  height=36, anchor="end", pad=14, radius=9, layer="labels") + 16
+                badge_width = self.pill(w-m if pill_row else edge, pill_y, status, "status",
+                                        size=t["badge_text_size"], weight=600, height=36, anchor="end",
+                                        pad=14, radius=9, layer="labels")
+                if not pill_row:
+                    edge -= badge_width+16
             summary_width = text_width(d["summary"], t["summary_size"])
             wrap_summary = left+right+24+summary_width > w-2*m
             second_row = t.get("summary_left")
-            summary_y = 99+title_extra if second_row or wrap_summary else 64
+            summary_y = 99+title_extra+pill_row if second_row or wrap_summary else 64
             for i, line in enumerate(summary):
                 self.text(x if second_row else w-m if wrap_summary else edge, summary_y+i*summary_step,
                           line, size=t["summary_size"], anchor="start" if second_row else "end",

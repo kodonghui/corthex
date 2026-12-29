@@ -5,13 +5,16 @@ import math
 from pathlib import Path
 from random import Random
 import tempfile
-from time import monotonic
+import unicodedata
 import unittest
+from unittest import mock
 import xml.etree.ElementTree as ET
 
 from test_concept_figure import figure as concept, polygon_points, rect_from_svg, run as run_concept
 from test_diagram import diagram_check
 from test_form_figure import SKILL, SVG, example, figure, run
+from figurekit import table
+from figurekit.widths import fit_lines, text_width
 
 
 BASE = {"title": "Archive plan", "summary": "Review the records", "caption": "Records are reviewed in order."}
@@ -35,6 +38,16 @@ def review_header(lang, form, theme):
         words = "File list and status of the last review and the plan to file it "
         lengths = (98 if form == "concept" else 64, 215 if theme == "board" else 176, 262)
     return {field: (words*length)[:length-1]+"." for field, length in zip(("title", "summary", "source"), lengths)}
+
+
+def tagged_review_header(lang):
+    if lang == "ko":
+        title = "보관문서이관 내역검토 결과승인 파일분류 대기목록 검토절차 기록보존 검증보고 열람신청 신청목록 기록관리"
+        return dict(lang=lang, title=title[:54], tag="이관 작업 검토 상태 대기중",
+                    badge="보관문서이관내역검토결과 승인대기목록기록보존검증")
+    title = "Review migration records and confirm the archived approval document"
+    return dict(lang=lang, title=title, tag="Waiting for the archive review.",
+                badge="Archive approval requires review")
 
 
 def nearby_question(x, y):
@@ -246,6 +259,39 @@ class ReadableDiagramsTest(unittest.TestCase):
             self.assertTrue(any(code == "T8" and "layout: "+field in problem
                                 for code, _, problem in findings), findings)
 
+    def test_board_moves_tag_and_badge_below_long_title(self):
+        for lang, title_length, tag_length in (("ko", 54, 15), ("en", 67, 31)):
+            header = tagged_review_header(lang)
+            self.assertEqual((len(header["title"]), len(header["tag"])), (title_length, tag_length))
+            for name in ("wbs-memory", "stages-corthex"):
+                data = dict(example(name), **header)
+                if data["form"] == "stages":
+                    data["checkpoint"] = False
+                for paged in (False, True):
+                    with self.subTest(lang=lang, form=name, paged=paged):
+                        findings, rendered = figure.evaluate(data, "board", pages=paged)
+                        self.assertEqual(findings, [])
+                        for canvas in rendered if paged else [rendered]:
+                            svg = canvas.svg()
+                            texts = {node.text: node for node in ET.fromstring(svg).iter(SVG+"text")}
+                            lines = canvas.theme["title_lines"]
+                            self.assertEqual(len(lines), 2)
+                            self.assertEqual("".join(" ".join(lines).split()), "".join(header["title"].split()))
+                            tag, badge = (text_center(texts[header[key]]) for key in ("tag", "badge"))
+                            self.assertAlmostEqual(tag, badge)
+                            self.assertGreater(tag, text_center(texts[lines[-1]]))
+                            self.assertLess(tag, text_center(texts[canvas.theme["summary_lines"][0]]))
+                            if paged:
+                                self.assertAlmostEqual(text_center(texts[canvas.theme["page"]]), text_center(texts[lines[0]]))
+                            self.assert_checked(svg)
+
+    def test_long_word_wrapping_keeps_joined_characters_together(self):
+        for group in ("각", "é", "x\u0332", ".\u20dd", "✈️", "👍🏾", "👩🏽\u200d💻"):
+            with self.subTest(group=group):
+                word = unicodedata.normalize("NFD", group*5)
+                lines = fit_lines(word, 13, text_width(group, 13), where="label", split_words=True)
+                self.assertEqual(lines, [group]*5)
+
     def test_wbs_breaks_paths_and_long_statuses(self):
         data = example("wbs-memory")
         task = data["groups"][0]["tasks"][0]
@@ -289,6 +335,24 @@ class ReadableDiagramsTest(unittest.TestCase):
                     self.assertGreaterEqual(len(pages), 4)
                     self.assertGreater(sum(continued), len(pages)-1)
 
+    def test_paged_wbs_keeps_each_card_at_its_content_height(self):
+        groups = []
+        for i, count in enumerate((2, 9, 1, 14)):
+            tasks = [dict(id="task-{}-{}".format(i, j), label="File the record", size="S",
+                          role="person", status="Waiting") for j in range(count)]
+            groups.append(dict(id="group-{}".format(i), label="Work package {}".format(i+1), tasks=tasks))
+        data = dict(BASE, form="wbs", groups=groups)
+        for theme in THEMES:
+            with self.subTest(theme=theme):
+                with mock.patch.object(table, "_wbs_panel", wraps=table._wbs_panel) as paint_panel:
+                    findings, pages = figure.evaluate(data, theme, pages=True)
+                self.assertEqual(findings, [])
+                self.assertGreater(len(pages), 1)
+                self.assertGreater(paint_panel.call_count, len(groups))
+                for call in paint_panel.call_args_list:
+                    _, layout, box = call.args
+                    self.assertAlmostEqual(box.height, layout.height)
+
     def test_concept_grows_layer_columns_and_small_requested_sizes(self):
         for label in LONG_LAYER_NAMES:
             for theme in THEMES:
@@ -312,6 +376,16 @@ class ReadableDiagramsTest(unittest.TestCase):
                         field, value = next(iter(size.items()))
                         self.assertIn("size.{} from {} to ".format(field, value), warning)
 
+    def test_concept_can_wrap_a_layer_name_to_four_lines(self):
+        data = example("hnsw-search")
+        words = "승인기록 목록검토 분류절차 보관자료".split()
+        data["layers"][0]["label"] = " ".join(words)
+        for theme in THEMES:
+            svg = concept.draw(concept.Spec(data), 2, theme)
+            texts = [node.text for node in ET.fromstring(svg).iter(SVG+"text")]
+            self.assertEqual([text for text in texts if text in words], words)
+            self.assert_checked(svg)
+
     def test_contract_label_and_overlapping_question(self):
         for theme in THEMES:
             root = ET.fromstring(concept.draw(concept.Spec(review_contract()), 1, theme))
@@ -323,23 +397,26 @@ class ReadableDiagramsTest(unittest.TestCase):
             for x, y in ((55, 55), (57, 55), (58, 55), (59, 55), (55, 60)):
                 with self.subTest(theme=theme, x=x, y=y):
                     spec = concept.Spec(nearby_question(x, y))
-                    started = monotonic()
                     svg = concept.draw(spec, 1, theme)
-                    self.assertLess(monotonic()-started, 5)
                     root = ET.fromstring(svg)
                     distance = root.find(".//*[@data-plot-label='distance']")
                     self.assertEqual(distance.find(SVG+"text").text, "{:.2f}".format(spec.dist("N")))
                     self.assert_label_ownership(root)
                     self.assert_checked(svg)
 
-    def test_distance_timeout_names_the_node_and_relevant_plane_size(self):
-        theme = dict(concept.THEMES["board"], annotation_size=13)
-        canvas = concept.Canvas(BASE, theme, 900, 700)
-        layout = concept.Layout(concept.Spec(example("hnsw-search")), "L0")
-        placer = concept.Placer(canvas, layout, deadline=0)
-        point = layout.point(2, 55, 55)
-        with self.assertRaisesRegex(concept.LabelTimeLimit, r"node N.*size\.focus_depth"):
-            placer.label("0.02", 2, [point], where="frame.distances (node N)", kind="distance")
+    def test_concept_repeats_the_same_svg_in_both_themes(self):
+        data = example("hnsw-search")
+        for theme in THEMES:
+            with self.subTest(theme=theme):
+                self.assertEqual(concept.draw(concept.Spec(data), 6, theme),
+                                 concept.draw(concept.Spec(data), 6, theme))
+
+    def test_distance_search_limit_names_the_node_and_relevant_plane_size(self):
+        data = nearby_question(55, 55)
+        data["query"]["label"] = ""
+        with mock.patch.object(concept, "PLACEMENT_LIMIT", 1):
+            with self.assertRaisesRegex(concept.LabelBudgetError, r"node N.*search limit.*size\.depth"):
+                concept.draw(concept.Spec(data), 1)
 
     def test_pages_preserve_group_progress_and_cross_page_predecessors(self):
         data = example("wbs-memory")
@@ -561,15 +638,41 @@ class ReadableDiagramsTest(unittest.TestCase):
                     box = concept.Rect(min(xs), min(ys), max(xs), max(ys))
                 self.assertFalse(concept.line_hits(a, b, box))
 
+    def test_stage_context_leaders_contrast_with_the_plane(self):
+        data = example("hnsw-search")
+        stage = concept.THEMES["stage"]
+        background_colors = [color for _, color, _ in stage["navy_stops"]]+list(stage["wash"])
+        darkest = [min(channel) for channel in zip(*(diagram_check.hex_rgb(color) for color in background_colors))]
+        panel_alpha = float(stage["panel"].rsplit(",", 1)[-1].rstrip(")"))
+        behind_plane = [channel*(1-panel_alpha)+panel_alpha for channel in darkest]
+        for theme in THEMES:
+            root = ET.fromstring(concept.draw(concept.Spec(data), 2, theme))
+            leaders = root.findall(".//*[@data-plot-leader]")
+            plane_opacities = set()
+            for leader in leaders:
+                label = root.find(".//*[@data-plot-label-id='{}']".format(leader.get("data-plot-leader")))
+                plane = root.find(".//*[@data-layer='{}']".format(label.get("data-plot-layer")))
+                alpha = float(plane.get("opacity"))
+                plane_opacities.add(alpha)
+                stroke = leader.get("stroke")
+                self.assertEqual(stroke, label.find(SVG+"rect").get("stroke"))
+                if theme == "stage" and alpha < 1:
+                    base = diagram_check.hex_rgb(plane.get("fill"))
+                    fill = [ink*alpha+background*(1-alpha) for ink, background in zip(base, behind_plane)]
+                    self.assertGreaterEqual(diagram_check.contrast(diagram_check.hex_rgb(stroke), fill), 2.5)
+                else:
+                    self.assertEqual(stroke, "#a4adbc")
+            self.assertEqual(plane_opacities, {1, .62})
+
     def test_clear_elbow_has_two_long_legs_and_avoids_a_crossing(self):
         spec = concept.Spec(example("hnsw-search"))
-        placer = concept.Placer(None, concept.Layout(spec, "L0"))
+        placer = concept.Placer(None, concept.Layout(spec, "L0"), concept.RouteBudget())
         box = concept.Rect(450, 103, 520, 125)
         port = (420, 70)
-        self.assertIsNone(placer._connection(0, box, [(port, None)], 0, False))
+        self.assertIsNone(placer._connection(0, box, [(port, None)], 0, False, where="label"))
         # A line across the left-hand approach makes the top edge clearer.
         placer.lines.append(((440, 103), (440, 125), 1))
-        (crossings, _), path = placer._connection(0, box, [(port, None)], 0, True)
+        (crossings, _), path = placer._connection(0, box, [(port, None)], 0, True, where="label")
         self.assertEqual(crossings, 0)
         self.assertEqual(len(path), 3)
         self.assertEqual(path[-1][1], box.top)

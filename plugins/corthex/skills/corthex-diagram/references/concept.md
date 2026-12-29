@@ -122,9 +122,9 @@ A frame holds:
 | Same node on another layer | Dotted grey line |
 | Distance from the question | Dashed red line with the value |
 
-The focused plane sits above the panel background. The surrounding planes are shallower and their marks are quieter. The layer-name column grows for long words and can reduce the layer name to 14 px at its maximum width. Point marks sit inside the plane, and annotations leave more than 4 px between the label and the plane border.
+The focused plane sits above the panel background. The surrounding planes are shallower and their marks are quieter. A layer name can wrap to four lines. Its column grows for long words and can reduce the layer name to 14 px at its maximum width. Point marks sit inside the plane, and annotations leave more than 4 px between the label and the plane border.
 
-An annotation can sit within 12 px of its point or segment when that anchor is closer than any other point or the question. Displaced annotations use a thin light-gray leader with the same color as the label border. The generator tries a straight route, a nearby label and a single right-angle bend before using leaders longer than 80 px. An elbow has runs of at least 8 px. Leaders avoid other points, labels and plane edges and favor fewer crossings. A leader meets the label edge more than 6 px from the corner. For nearly overlapping points a distance annotation can attach at the edge of the two markers. The structure view labels the repeated question once. The legend uses the full footer width above its final row, which can share space with the source.
+An annotation can sit within 12 px of its point or segment when that anchor is closer than any other point or the question. Displaced annotations use a thin gray leader with the same color as the label border. Stage context planes use a darker gray for contrast. The generator tries a straight route, a nearby label and a single right-angle bend before using leaders longer than 80 px. An elbow has runs of at least 8 px. Leaders avoid other points, labels and plane edges and favor fewer crossings. A leader meets the label edge more than 6 px from the corner. For nearly overlapping points a distance annotation can attach at the edge of the two markers. The structure view labels the repeated question once. The legend uses the full footer width above its final row, which can share space with the source.
 
 ### What it checks
 
@@ -145,7 +145,7 @@ An annotation can sit within 12 px of its point or segment when that anchor is c
 | F13 | warn | The example flag is a boolean, and a marked frame and its one-line alternative go together |
 | F14 | warn | The figure increased an authored `size` value to make room for its points or labels. The warning gives each original and effective size. |
 
-If placement exceeds the search budget or a label has no clear position, the error identifies the field or distance node. Shorten nearby labels or increase `size.width` or the relevant plane depth. Check the algorithm and the source values against the input yourself.
+Each view has a fixed budget for annotation candidates, leader candidates, and geometry checks across layout retries. If placement exceeds it or a label has no clear position, the error identifies the field or distance node. Shorten nearby labels or increase `size.width` or the relevant plane depth. Check the algorithm and the source values against the input yourself.
 
 ## 4. Fit the target
 
