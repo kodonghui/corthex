@@ -950,7 +950,26 @@ def text_extent(x, y, font, advance, anchor, vertical, baseline, *, cautious=Fal
     return left, y-font*above, left+advance, y+font*below
 
 
-INK_BASELINES = {"auto", "alphabetic", "central", "hanging", "middle"}
+# Chrome pixel bounds at 16 and 100 px in regular and bold faces, rounded out
+# with room for rasterization. Hangul syllables fit a tighter band than Latin
+# accents and descenders, and their full range was checked in the Korean fonts.
+MEASURED_INK_BANDS = {
+    "auto": (1.16, .35), "alphabetic": (1.16, .35),
+    "middle": (.86, .66), "central": (.82, .79), "hanging": (.48, 1.29),
+}
+HANGUL_INK_BANDS = {
+    "auto": (.92, .25), "alphabetic": (.92, .25),
+    "middle": (.68, .55), "central": (.57, .61), "hanging": (.23, 1.11),
+}
+LATIN_INK_FONTS = {"dejavu sans", "dejavu serif", "noto sans cjk kr", "pretendard", "pretendard variable"}
+HANGUL_INK_FONTS = {
+    "noto sans cjk kr", "pretendard", "pretendard variable", "nanumbarungothic", "nanumgothic",
+    "nanumgothiccoding", "nanummyeongjo", "nanumsquare", "nanumsquareround",
+}
+ASCII_INK_FONTS = LATIN_INK_FONTS | HANGUL_INK_FONTS | {"dejavu sans mono"}
+ASCII_INK_TEXT = re.compile(r"[ -~]+")
+LATIN_INK_TEXT = re.compile(r"[ -~\u00a0-\u00ff\u1ea4]+")
+HANGUL_INK_TEXT = re.compile(r"[ \uac00-\ud7a3]+")
 INK_PROPERTIES = {
     "alignment-baseline", "baseline-shift", "dominant-baseline", "writing-mode",
     "font-family", "font-size", "font-style", "font-weight", "letter-spacing", "word-spacing",
@@ -977,23 +996,40 @@ def ordinary_ink_position(el, tag, css, prop, writing, baseline):
         return False
     alignment = prop("alignment-baseline", "auto")
     shift = prop("baseline-shift", "baseline")
-    return (writing in ("horizontal-tb", "lr", "lr-tb", "rl", "rl-tb") and baseline in INK_BASELINES and
+    return (writing in ("horizontal-tb", "lr", "lr-tb", "rl", "rl-tb") and baseline in MEASURED_INK_BANDS and
             alignment in ("auto", baseline) and shift in ("baseline", "0", "0px", "0%"))
 
 
-def measured_text_ink(box, tr, font, baseline, el):
-    """Trim only a single horizontal line with a known baseline position."""
-    if len(el) or "y" not in el.attrib or len((el.text or "").splitlines()) > 1:
-        return box  # Descendants can introduce separate runs, positions, or rotation.
+def measured_text_ink(box, tr, font, baseline, el, face):
+    """Trim a single horizontal line in a calibrated font and character range."""
+    if len(el) or "y" not in el.attrib or font*abs(tr[1]) < 16:
+        return box
+    family, weight, style = face
+    family = family.strip().casefold()
+    if family[:1] in ("'", '"') and family.endswith(family[0]):
+        family = family[1:-1]
+    if weight not in ("normal", "bold", "400", "700") or style != "normal":
+        return box
+    text = el.text or ""
+    if family in HANGUL_INK_FONTS and HANGUL_INK_TEXT.fullmatch(text):
+        above, below = HANGUL_INK_BANDS[baseline]
+    elif ((family in ASCII_INK_FONTS and ASCII_INK_TEXT.fullmatch(text)) or
+          (family in LATIN_INK_FONTS and LATIN_INK_TEXT.fullmatch(text))):
+        above, below = MEASURED_INK_BANDS[baseline]
+    else:
+        return box  # Keep full bounds for fallback glyphs, combining marks, and other unmeasured runs.
     positions = [re.fullmatch("("+NUM+r")(?:px)?", el.get(key, "0").strip()) for key in ("x", "y", "dx", "dy")]
     if not all(positions):
         return box
     x, y, dx, dy = (float(value[1]) for value in positions)
     if not all(math.isfinite(value) for value in (x, y, dx, dy)):
         return box
-    _, top, _, bottom = text_extent(0, y+dy, font, 0, "start", False, baseline, cautious=True)
-    top, bottom = sorted((top*tr[1]+tr[3], bottom*tr[1]+tr[3]))
-    return (box[0], top, box[2], bottom) if box[1] <= top < bottom <= box[3] else box
+    origin = (y+dy)*tr[1]+tr[3]
+    if not box[1] <= origin <= box[3]:
+        return box
+    top, bottom = sorted((origin-font*above*tr[1], origin+font*below*tr[1]))
+    top, bottom = max(box[1], top), min(box[3], bottom)
+    return (box[0], top, box[2], bottom) if top < bottom else box
 
 
 def text_offset(value, font):
@@ -1126,7 +1162,7 @@ def svg_check(source):
     def walk(el, tr, font, anchor, in_node=False, in_cluster=False, top=False, label=None,
              paint=("black", "1", True, True), text_stroke=("none", "1", "1"), hidden=False,
              text_flow=("horizontal-tb", "auto"), in_edge_label=False, font_size_known=False,
-             ink_position_known=True):
+             ink_position_known=True, ink_face=("", "normal", "normal")):
         nonlocal complete, count, plotted
         tag = el.tag.split("}")[-1]
         decorated = el.get("data-diagram-decoration") == "true"
@@ -1213,6 +1249,8 @@ def svg_check(source):
             if "font-size" in css or el.get("font-size"):
                 font = n("font-size")
                 font_size_known = font > 0
+            ink_face = tuple(prop(key, inherited) for key, inherited in
+                             zip(("font-family", "font-weight", "font-style"), ink_face))
             anchor = prop("text-anchor", anchor)
             writing, baseline = prop("writing-mode", text_flow[0]), prop("dominant-baseline", text_flow[1])
             ink_position_known = (check_fill_order and ink_position_known and
@@ -1283,8 +1321,8 @@ def svg_check(source):
                             pass  # Percentages and per-glyph positions already have measured bounds.
                     origin = ((left+right)/2, inline) if vertical else (inline, (top_edge+bottom)/2)
                     card_text[no] = origin, measured, font*abs(tr[0]), vertical, anchor == "middle", in_node
-                    if no_stroke and font_size_known and ink_position_known:
-                        measured_ink[no] = measured_text_ink(measured, tr, font, baseline, el)
+                    if no_stroke and font_size_known and ink_position_known and not font_styles:
+                        measured_ink[no] = measured_text_ink(measured, tr, font, baseline, el, ink_face)
             explicit_edge = (el.get("data-diagram-edge") == "true" or el.get("data-edge") == "true" or
                              "flowchart-link" in classes or bool(el.get("marker-end")))
             if el.get("data-diagram-geometry") == "true" and not explicit_edge:
@@ -1399,7 +1437,7 @@ def svg_check(source):
                 walk(child,tr,font,anchor,in_node,in_cluster,label=label,paint=(fill,fill_opacity,opaque,normal_blend),
                      text_stroke=(stroke, stroke_opacity, stroke_width), hidden=hidden,
                      text_flow=(writing, baseline),in_edge_label=in_edge_label, font_size_known=font_size_known,
-                     ink_position_known=ink_position_known)
+                     ink_position_known=ink_position_known, ink_face=ink_face)
         except CurvedPath:
             finding("R2","error","connector {} uses a curve or arc other than a tangent right-angle turn up to 14 px".format(no))
         except (ValueError, OverflowError):

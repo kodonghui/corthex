@@ -865,6 +865,41 @@ class LinkedCardOverlapTest(unittest.TestCase):
             with self.subTest(cover=cover):
                 self.assertEqual(diagram_check.svg_check(self.svg(card + text + cover)), ([], 3, 1, True))
 
+    def test_measured_large_glyph_descender_obscured_below_the_baseline(self):
+        card = '<rect x="120" y="40" width="300" height="160" fill="#eef" stroke="#333"/>'
+        label = ('<text x="130" y="150" font-size="100" font-family="DejaVu Sans"'
+                 ' data-diagram-box="130 57 253 171">Ág</text>')
+        cover = '<rect x="200" y="163" width="60" height="10" fill="#335"/>'
+        self.assertEqual(diagram_check.svg_check(self.svg(card + label + cover)),
+                         ([(1, "R4", "error", "box 5 obscures text 4")], 3, 1, True))
+
+    def test_measured_accent_and_descender_covers_at_each_baseline(self):
+        card = '<rect x="120" y="40" width="300" height="230" fill="#eef" stroke="#333"/>'
+        label = ('<text x="130" y="150" font-size="100" font-family="DejaVu Sans"'
+                 ' dominant-baseline="{}" data-diagram-box="130 {} 261.89 {}">Ág</text>')
+        for baseline, top, bottom, accent_y, descender_y in (
+            ("auto", 57, 174, 57, 164),
+            ("alphabetic", 57, 174, 57, 164),
+            ("middle", 84.34, 201.34, 84, 191),
+            ("central", 91.5, 208.5, 92, 199),
+            ("hanging", 131.4, 248.4, 131, 238),
+        ):
+            for x, y in ((130, accent_y), (200, descender_y)):
+                with self.subTest(baseline=baseline, cover_y=y):
+                    cover = '<rect x="{}" y="{}" width="60" height="8" fill="#335"/>'.format(x, y)
+                    self.assertEqual(diagram_check.svg_check(self.svg(card + label.format(baseline, top, bottom) + cover)),
+                                     ([(1, "R4", "error", "box 5 obscures text 4")], 3, 1, True))
+
+    def test_measured_box_is_kept_for_uncalibrated_ink(self):
+        card = '<rect x="120" y="5" width="300" height="190" fill="#eef" stroke="#333"/>'
+        label = ('<text x="130" y="150" font-size="100" font-family="{}"'
+                 ' data-diagram-box="130 10 260 175">{}</text>')
+        cover = '<rect x="130" y="10" width="60" height="14" fill="#335"/>'
+        for family, text in (("DejaVu Sans", "A\u0302\u0301\u0302\u0301g"), ("Unmeasured Font", "Ág")):
+            with self.subTest(family=family, text=text):
+                self.assertEqual(diagram_check.svg_check(self.svg(card + label.format(family, text) + cover)),
+                                 ([(1, "R4", "error", "box 5 obscures text 4")], 3, 1, True))
+
     def test_empty_space_in_a_measured_line_box_does_not_obscure_ink(self):
         card = '<rect x="280" y="100" width="200" height="100" fill="#eef" stroke="#333"/>'
         for coordinate, measured, covers in (
@@ -880,17 +915,19 @@ class LinkedCardOverlapTest(unittest.TestCase):
                 self.assertEqual(diagram_check.svg_check(self.svg(card + label + ink)),
                                  ([(1, "R4", "error", "box 5 obscures text 4")], 3, 1, True))
 
-        label = ('<g font-size="16"><text x="296" y="150" data-diagram-box="296 131 359 155">'
+        label = ('<g font-size="16" font-family="Noto Sans CJK KR">'
+                 '<text x="296" y="150" data-diagram-box="296 131 359 155">'
                  '결제 승인</text></g>')
         cover = '<rect x="280" y="126" width="200" height="8" fill="#335"/>'
         self.assertEqual(diagram_check.svg_check(self.svg(card + label + cover)), ([], 3, 1, True))
 
     def test_measured_text_uses_ink_when_the_baselines_match(self):
         card = '<rect x="280" y="100" width="200" height="80" fill="#eef" stroke="#333"/>'
-        label = ('<text x="296" y="141" dy="2px" font-size="16" dominant-baseline="middle"'
-                 ' alignment-baseline="middle" baseline-shift="0" data-diagram-box="296 131 359 155">'
+        label = ('<text x="296" y="141" dy="2px" font-size="16" font-family="Noto Sans CJK KR"'
+                 ' dominant-baseline="middle" alignment-baseline="middle" baseline-shift="0"'
+                 ' data-diagram-box="296 128 359 153">'
                  '결제 승인</text>')
-        cover = '<rect x="280" y="126" width="200" height="8" fill="#335"/>'
+        cover = '<rect x="280" y="123" width="200" height="8" fill="#335"/>'
         self.assertEqual(diagram_check.svg_check(self.svg(card + label + cover)), ([], 3, 1, True))
 
     def test_measured_text_keeps_its_full_box_with_unknown_font_size_or_baseline(self):
