@@ -51,7 +51,7 @@ python3 '<skill>/scripts/concept-figure.py' --theme stage --font '<local.woff2>'
 - `--check` measures the structure and every frame without writing.
 - Use `--theme board` (the default) for a light workboard and `--theme stage` for a navy presentation. The sheet uses the same theme and shares one title across its tiles.
 - The canvas is 900 px wide by default. Use the `size` fields to give a larger plane more room.
-- Pass `--font` to embed a local WOFF2, for example `~/.corthex/fonts/PretendardVariable.woff2` if available. With no file supplied, the SVG uses the Pretendard font stack.
+- Pass `--font` to embed a local WOFF2, for example `~/.corthex/fonts/PretendardVariable.woff2` if available. For the known Pretendard Variable file, scene text uses its measured advances with a 2% width allowance. With no file supplied, the SVG uses the Pretendard font stack and keeps the wider wrapping allowance. Other WOFF2 files also keep the wider allowance.
 - Use `-` as the spec path for UTF-8 input on standard input. Exit codes are 0 for success or warnings, 1 for spec, frame selection or layout errors, and 2 for unreadable input, command-line syntax errors or write errors.
 - [assets/hnsw-search.json](../assets/hnsw-search.json) is a worked example: an HNSW search over three layers, with a comparison of `ef=3` and `ef=1`. Its frames were copied from a run of the HNSW search algorithm on the same points.
 
@@ -122,7 +122,7 @@ A frame holds:
 | Same node on another layer | Dotted grey line |
 | Distance from the question | Dashed red line with the value |
 
-The focused plane sits above the panel background. The surrounding planes are shallower and their marks are quieter. Point marks sit inside the plane, and annotations leave more than 4 px between the label and the plane border. A leader traces a displaced annotation back to its point or segment. The structure view labels the repeated question once. The legend contains the marks and lines used in that frame.
+The focused plane sits above the panel background. The surrounding planes are shallower and their marks are quieter. Point marks sit inside the plane, and annotations leave more than 4 px between the label and the plane border. A straight horizontal or vertical leader traces a displaced annotation back to its point or segment. Its tip meets the straight part of the label edge more than 6 px from the corner. The structure view labels the repeated question once. The legend uses the full footer width above its final row, which shares space with the source.
 
 ### What it checks
 

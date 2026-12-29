@@ -27,14 +27,6 @@ def page_height(name_size):
     return int(SLIDE_HEIGHT*name_size/PAGE_NAME_SIZE)
 
 
-def page_number(canvas, number, total):
-    t = canvas.theme
-    stage = t["name"] == "stage"
-    canvas.text(canvas.width/2 if stage else canvas.width-t["margin"], 23 if stage else 41,
-                "{} / {}".format(number, total), size=t["detail_size"], weight=600,
-                fill=t["on_background"], anchor="middle" if stage else "end", layer="labels")
-
-
 def warn_slide(canvas, findings):
     """Suggest pagination when scaling a single figure to a full slide."""
     scale = min(SLIDE_WIDTH/canvas.width, SLIDE_HEIGHT/canvas.height)

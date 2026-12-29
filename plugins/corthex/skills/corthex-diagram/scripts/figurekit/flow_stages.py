@@ -5,9 +5,9 @@ import re
 from typing import Optional
 
 from .blocks import BlockLayout, draw_blocks, measure_blocks
-from .draw import Canvas, connector_legend, footer_bottom, number_width, pill_width, wrap_legend
+from .draw import Canvas, connector_legend, footer_bottom, number_width, pill_width, readable_header, wrap_legend
 from .flow_layout import CARD_FIELDS, accent_cards, flow_header, object_record, word
-from .planning import fit_plan, page_height, page_number
+from .planning import fit_plan, page_height
 from .route import Rect
 from .spec import (LayoutError, WidthError, array, boolean, choice, error, failed, form_fields,
                    identifier, integer, record, string, unique)
@@ -331,14 +331,15 @@ def project_stages(data, findings, theme, font, *, pages=False):
         groups, widths = _stage_groups(data, t, width-margin-rail[0]-PANEL_INSET, checkpoint)
         rows = _legend(data, t, width, groups)
         if not pages:
-            return _stage_paint(data, t, font, width, groups, widths, rail, rows, keys)
-        room = page_height(t["name_size"])-t["content_top"]-_stage_footer(t, rows)
+            return _stage_paint(data, readable_header(data, t, width), font, width, groups, widths, rail, rows, keys)
+        budget = readable_header(data, t, width, "88 / 88")
+        room = page_height(t["name_size"])-budget["content_top"]-_stage_footer(t, rows)
         series = _stage_pages(groups, room)
         canvases = []
         for i, page in enumerate(series, 1):
             rows = _legend(data, t, width, page)
-            canvas = _stage_paint(data, t, font, width, page, widths, rail, rows, keys)
-            page_number(canvas, i, len(series))
+            page_theme = readable_header(data, t, width, "{} / {}".format(i, len(series)))
+            canvas = _stage_paint(data, page_theme, font, width, page, widths, rail, rows, keys)
             canvases.append(canvas)
         return canvases
 

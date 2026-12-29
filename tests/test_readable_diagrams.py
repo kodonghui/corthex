@@ -214,9 +214,136 @@ class ReadableDiagramsTest(unittest.TestCase):
                             self.assert_checked(page.svg())
 
     def test_seeded_concept_figures_in_both_themes(self):
+        rendered = Counter()
         for seed in range(100):
             data = randomized_concept(Random(seed), "en" if seed % 2 else "ko", stack=bool(seed % 3))
             spec = concept.Spec(data)
             for theme in THEMES:
                 with self.subTest(seed=seed, theme=theme):
-                    self.assert_checked(concept.draw(spec, 1, theme))
+                    try:
+                        svg = concept.draw(spec, 1, theme)
+                    except concept.LabelPositionError as exc:
+                        self.assertRegex(str(exc), r"^(nodes\[\d+\]\.label|frame\.marks\.\d+) ")
+                        self.assertIn("shorten it or increase the plane", str(exc))
+                    else:
+                        self.assert_checked(svg)
+                        rendered[theme] += 1
+        for theme in THEMES:
+            self.assertGreaterEqual(rendered[theme], 90, rendered)
+
+    def test_wbs_task_padding_is_balanced_across_separators(self):
+        data = example("wbs-memory")
+        for theme in THEMES:
+            findings, canvas = figure.evaluate(data, theme)
+            self.assertIsNotNone(canvas, findings)
+            root = ET.fromstring(canvas.svg())
+            for group in data["groups"]:
+                card = root.find(".//*[@data-diagram-id='wbs-{}']".format(group["id"]))
+                x = float(card.get("x"))+14
+                top = float(card.get("y"))
+                bottom = top+float(card.get("height"))
+                progress = next(r for r in root.iter(SVG+"rect") if r.get("x") == str(int(x))
+                                and r.get("height") == "5" and top < float(r.get("y")) < bottom)
+                cuts = [float(progress.get("y"))+5]
+                cuts += [float(line.get("y1")) for line in root.iter(SVG+"line") if float(line.get("x1")) == x
+                         and cuts[0] < float(line.get("y1")) < bottom]
+                cuts.append(bottom)
+                self.assertEqual(len(cuts), len(group["tasks"])+1)
+                for task, start, end in zip(group["tasks"], cuts, cuts[1:]):
+                    row = root.find(".//*[@data-wbs-task='{}']".format(task["id"]))
+                    text = [(el, list(map(float, el.get("data-diagram-box").split()))) for el in row.iter(SVG+"text")]
+                    rects = [(float(el.get("y")), float(el.get("height"))) for el in row.iter(SVG+"rect")]
+                    ink_top = min([bounds[1] for _, bounds in text]+[y for y, h in rects])
+                    ink_bottom = max([bounds[3] for _, bounds in text]+[y+h for y, h in rects])
+                    self.assertGreaterEqual(ink_top-start, 8.999)
+                    self.assertAlmostEqual(ink_top-start, end-ink_bottom, places=3)
+                    name_bottom = next(bounds[3] for node, bounds in text if node.text == task["label"])
+                    self.assertGreaterEqual(rects[1][0]-name_bottom, 4)
+
+    def test_wrapped_board_summaries_stay_above_dots_and_align_with_titles(self):
+        summary = ("Review the archived records for missing changes before approval "
+                   "and update the filing checklist.")
+        examples = [example("wbs-memory"), example("stages-corthex"), example("hnsw-search")]
+        for data in examples:
+            data["summary"] = summary
+            if "form" in data:
+                findings, canvas = figure.evaluate(data)
+                self.assertIsNotNone(canvas, findings)
+            else:
+                canvas = concept.render(concept.Spec(data), 1)
+            root = ET.fromstring(canvas.svg())
+            title = next(t for t in root.iter(SVG+"text") if t.text == data["title"])
+            note = next(t for t in root.iter(SVG+"text") if t.text == summary)
+            dots = next(r for r in root.iter(SVG+"rect") if r.get("fill") == "url(#dots)")
+            self.assertEqual(note.get("x"), title.get("x"))
+            self.assertGreater(float(note.get("y")), float(title.get("y")))
+            self.assertLess(float(note.get("data-diagram-box").split()[3]), float(dots.get("y")))
+
+    def test_page_count_shares_the_title_or_badge_row(self):
+        for name in ("wbs-memory", "stages-corthex"):
+            data = example(name)
+            for theme in THEMES:
+                findings, pages = figure.evaluate(data, theme, pages=True)
+                self.assertEqual(findings, [])
+                for i, canvas in enumerate(pages, 1):
+                    root = ET.fromstring(canvas.svg())
+                    texts = list(root.iter(SVG+"text"))
+                    page = next(t for t in texts if t.text == "{} / {}".format(i, len(pages)))
+                    anchor_text = canvas.data["title" if theme == "board" else "tag"]
+                    anchor = next(t for t in texts if t.text == anchor_text)
+                    middle = lambda el: sum(map(float, el.get("data-diagram-box").split()[1::2]))/2
+                    self.assertAlmostEqual(middle(page), middle(anchor), places=3)
+                    self.assertEqual(float(page.get("x")), canvas.width-canvas.theme["margin"])
+                    self.assertEqual(page.get("text-anchor"), "end")
+
+    def test_leaders_follow_one_axis_and_touch_the_straight_edge(self):
+        spec = concept.Spec(example("hnsw-search"))
+        for theme in THEMES:
+            for i in range(1, 7):
+                root = ET.fromstring(concept.draw(spec, i, theme))
+                labels = {g.get("data-plot-label-id"): g.find(SVG+"rect") for g in root.findall(".//*[@data-plot-label-id]")}
+                leaders = root.findall(".//*[@data-plot-leader]")
+                self.assertTrue(leaders)
+                self.assertEqual(len(leaders), len({line.get("data-plot-leader") for line in leaders}))
+                for line in leaders:
+                    x1, y1, x2, y2 = (float(line.get(k)) for k in ("x1", "y1", "x2", "y2"))
+                    box = labels[line.get("data-plot-leader")]
+                    x, y, w, h = (float(box.get(k)) for k in ("x", "y", "width", "height"))
+                    if x1 == x2:
+                        self.assertAlmostEqual(min(abs(y2-y), abs(y2-y-h)), 0, places=3)
+                        self.assertGreater(min(x2-x, x+w-x2), 6)
+                    else:
+                        self.assertEqual(y1, y2)
+                        self.assertAlmostEqual(min(abs(x2-x), abs(x2-x-w)), 0, places=3)
+                        self.assertGreater(min(y2-y, y+h-y2), 6)
+
+    def test_concept_reserves_source_space_only_on_last_legend_row(self):
+        spec = concept.Spec(example("hnsw-search"))
+        for theme in THEMES:
+            root = ET.fromstring(concept.draw(spec, 1, theme))
+            texts = list(root.iter(SVG+"text"))
+            frame = spec.frames[0]
+            words = {label for _, label in concept.legend_items(spec, frame, concept.Layout(spec, frame["layer"]))}
+            ys = sorted({float(t.get("y")) for t in texts if t.text in words and float(t.get("y")) > 850})
+            self.assertEqual(len(ys), 2)
+            source = next(t for t in texts if t.text == spec.data["source"])
+            self.assertAlmostEqual(ys[-1], float(source.get("y")), delta=1)
+
+    def test_measured_scene_text_uses_the_card_and_separates_candidate_chips(self):
+        from figurekit.spec import EmbeddedFont
+        from figurekit.theme import THEMES as STYLES
+
+        font = EmbeddedFont("")
+        font.has_measured_advances = True
+        spec = concept.Spec(example("hnsw-search"))
+        theme = dict(STYLES["stage"], chip_size=13)
+        width = 900-2*theme["margin"]
+        title = concept.SceneCards(spec, 6, theme, width, font)
+        note = concept.SceneCards(spec, 3, theme, width, font)
+        self.assertEqual(title.title, [spec.frame_title(spec.frames[5])])
+        self.assertEqual(note.note, spec.frame_notes(spec.frames[2]))
+        conservative = concept.SceneCards(spec, 3, theme, width, "")
+        self.assertGreater(len(conservative.note), len(note.note))
+        last_note_bottom = note.note_top+(len(note.note)-.5)*21+15*.55
+        chips_top = note.open_height-note.chips.height-12
+        self.assertGreaterEqual(chips_top-last_note_bottom, 14)

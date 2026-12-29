@@ -144,7 +144,7 @@ Use `"form": "wbs"` for work packages, status and predecessors. See [selected wo
 | `external_tasks` | Optional list of predecessor IDs outside the displayed groups. Use it for a scoped view that keeps the original IDs. |
 | `tasks[].done`, `tasks[].tone` | Optional completion flag and status pill tone. `done`, `완료` and either word followed by a parenthetical count as complete by default. Set `done` explicitly for other completion wording. |
 
-The group header and progress bar show completed tasks out of the group total. Group cards use two columns with aligned bottom edges. Each task starts with a bold name and a status pill on the right. The next line shows the ID, owner, size and predecessors. A longer predecessor list wraps across the card below that line.
+The group header and progress bar show completed tasks out of the group total. Group cards use two columns with aligned bottom edges. Each task starts with a bold name and a status pill on the right. The next line shows the ID, owner, size and predecessors. A longer predecessor list wraps across the card below that line. Each task has equal padding above and below, including the space between the progress bar and the first task.
 
 For presentation slides use `--theme stage --pages`. A page shows up to two group cards. For tall groups, pages continue the task list and repeat the group's overall progress. Task IDs and predecessors keep their original values across pages.
 

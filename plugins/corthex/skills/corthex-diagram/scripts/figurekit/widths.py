@@ -86,14 +86,14 @@ def text_width(text, size, weight=400):
     return text_advance(text, size, weight) * FALLBACK_SCALE
 
 
-def wrap(text, size, width, weight=400):
+def wrap(text, size, width, weight=400, *, width_scale=FALLBACK_SCALE):
     """Break at whitespace while retaining other spacing and all words."""
     lines = []
     for paragraph in text.splitlines():
         line, *parts = re.split(r"(\s+)", paragraph)
         for space, word in zip(parts[::2], parts[1::2]):
             trial = line+space+word
-            if line.strip() and word and text_width(trial, size, weight) > width:
+            if line.strip() and word and text_advance(trial, size, weight)*width_scale > width:
                 lines.append(line)
                 line = space[1:]+word
             else:
@@ -102,10 +102,10 @@ def wrap(text, size, width, weight=400):
     return lines
 
 
-def fit_lines(value, size, width, weight=400, *, where, maximum=None):
+def fit_lines(value, size, width, weight=400, *, where, maximum=None, width_scale=FALLBACK_SCALE):
     """Wrap at spaces and name the input field if its text cannot fit."""
-    lines = wrap(value, size, width, weight)
-    if any(text_width(line, size, weight) > width+.01 for line in lines):
+    lines = wrap(value, size, width, weight, width_scale=width_scale)
+    if any(text_advance(line, size, weight)*width_scale > width+.01 for line in lines):
         raise WidthError("{} needs a shorter word to fit its {:.0f} px column".format(where, width))
     if maximum is not None and len(lines) > maximum:
         raise WidthError("{} needs {} lines; shorten it to fit {} lines".format(where, len(lines), maximum))

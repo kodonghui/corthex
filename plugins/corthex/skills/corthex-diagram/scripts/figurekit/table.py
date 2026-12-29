@@ -11,9 +11,9 @@ from figurekit import spec
 
 from .blocks import BlockLayout, draw_blocks, measure_blocks, validate_blocks
 from .draw import (Canvas, _attrs, _n, connector_legend, footer_bottom, footer_width, header_width, label_space,
-                   number_width, pill_width, route_frame)
+                   number_width, pill_width, readable_header, route_frame)
 from .icons import ICONS
-from .planning import fit_plan, page_height, page_number
+from .planning import fit_plan, page_height
 from .route import SIDES, Cell, Link, Port, Rect, RouteBudget, RouteError, link_order, link_tie, route, size_side_ports
 from .spec import localized as _local, wire_kind as _wire_kind
 from .theme import (BADGE_GAP, BADGE_NAME_GAP, BOARD, LINE_LABELS, NUMBER_GAP, ROLE_ICONS, ROLES,
@@ -683,6 +683,9 @@ WBS_INSET = 14
 WBS_GROUP_GAP = 14
 WBS_FOOTER = 57
 WBS_DETAIL_LEADING = 17
+WBS_ROW_PAD = 9
+WBS_DETAIL_GAP = 4
+WBS_BAR_HEIGHT = 5
 
 
 def _wbs_schema(data, findings):
@@ -763,7 +766,7 @@ class WbsGroup:
 
     @property
     def height(self):
-        return self.bar_top + 15 + sum(task.height for task in self.tasks)
+        return self.bar_top+WBS_BAR_HEIGHT+sum(task.height for task in self.tasks)
 
 
 def _wbs_task(data, theme, task, width, where):
@@ -777,7 +780,8 @@ def _wbs_task(data, theme, task, width, where):
     status = fit_lines(task["status"], chip, status_room-2*pad, 500, where=where+".status", maximum=3)
     status_width = max(pill_width(theme, line, chip, pad=pad, reserve=True) for line in status)
     label = fit_lines(task["label"], size, width-status_width-gap, 600, where=where+".label", maximum=6)
-    header_height = max(20+(len(label)-1)*19, 20+(len(status)-1)*(chip+4))
+    header_half = max(10, size*.55)
+    header_height = header_half+max(size*.55+(len(label)-1)*19, 10+(len(status)-1)*(chip+4))
 
     en, ko, role_fill = ROLES[task["role"]]
     role = _local(data, en, ko)
@@ -805,8 +809,10 @@ def _wbs_task(data, theme, task, width, where):
         x, row = 0, row+1
     for line in fit_lines(after, detail, width, where=where+".depends", maximum=12):
         append(line, detail, 400, None, ".depends")
+    last_row = max(entry[1] for entry in details)
+    last_half = max(9.5 if tone else size*.55 for _, row, _, size, _, tone, _ in details if row == last_row)
     return WbsTask(task, where, label, status, header_height, details,
-                   9+header_height+20+row*WBS_DETAIL_LEADING)
+                   2*WBS_ROW_PAD+header_height+WBS_DETAIL_GAP+9.5+last_row*WBS_DETAIL_LEADING+last_half)
 
 
 def _wbs_group(data, theme, group, index, width):
@@ -850,30 +856,33 @@ def _wbs_panel(canvas, layout, box, row_extra):
     _paint_lines(canvas, x, box.top+27+len(layout.label)*20, layout.sub, step=17,
                  size=theme["detail_size"], fill=theme["sub"], where=layout.where+".sub")
     bar = box.top+layout.bar_top
-    canvas.rect(Rect(left, bar, right, bar+5), theme["hairline"], radius=2.5)
+    canvas.rect(Rect(left, bar, right, bar+WBS_BAR_HEIGHT), theme["hairline"], radius=2.5)
     if done:
-        canvas.rect(Rect(left, bar, left+(right-left)*done/count, bar+5), theme["total"][0], radius=2.5)
-    y = bar+8
+        canvas.rect(Rect(left, bar, left+(right-left)*done/count, bar+WBS_BAR_HEIGHT), theme["total"][0], radius=2.5)
+    y = bar+WBS_BAR_HEIGHT
     chip = theme["chip_size"]
     for i, layout_task in enumerate(layout.tasks):
         task, where = layout_task.task, layout_task.where
         if i:
             canvas.hairline(left, y, right)
-        y += row_extra/2
-        _paint_lines(canvas, left, y+12, layout_task.label, step=19, size=theme["name_size"],
+        canvas.add("<g"+_attrs(data_wbs_task=task["id"])+">")
+        start = y+WBS_ROW_PAD+row_extra/2
+        name_y = start+max(10, theme["name_size"]*.55)
+        _paint_lines(canvas, left, name_y, layout_task.label, step=19, size=theme["name_size"],
                      weight=600, where=where+".label")
         tone = task.get("tone", "ok" if _completed(task) else
                         "warn" if task["status"].casefold() in ("in progress", "진행 중") else "off")
-        canvas.pill(right, y+12+(len(layout_task.status)-1)*(chip+4)/2, layout_task.status, tone,
+        canvas.pill(right, name_y+(len(layout_task.status)-1)*(chip+4)/2, layout_task.status, tone,
                     size=chip, height=20, anchor="end", where=where+".status")
-        top = y+layout_task.header_height+10
+        top = start+layout_task.header_height+WBS_DETAIL_GAP+9.5
         for offset, row, value, size, weight, tone, field in layout_task.details:
             cy = top+row*WBS_DETAIL_LEADING
             if tone:
                 canvas.pill(left+offset, cy, value, tone, size=size, height=19, weight=weight, where=field)
             else:
                 canvas.text(left+offset, cy, value, size=size, weight=weight, fill=theme["sub"], where=field)
-        y += layout_task.height+row_extra/2
+        canvas.add("</g>")
+        y += layout_task.height+row_extra
 
 
 def _wbs_pages(groups, theme):
@@ -882,7 +891,7 @@ def _wbs_pages(groups, theme):
     room = page_height(theme["name_size"])-theme["content_top"]-footer
     fragments = []
     for group in groups:
-        header = group.bar_top+15
+        header = group.bar_top+WBS_BAR_HEIGHT
         tasks, height = [], header
         for task in group.tasks:
             if header+task.height > room:
@@ -937,12 +946,13 @@ def wbs(data, findings, theme, font, *, pages=False):
         groups = [_wbs_group(data, t, group, i, panel_width-2*WBS_INSET)
                   for i, group in enumerate(data["groups"])]
         if not pages:
-            return _wbs_paint(data, t, font, groups, width, panel_width)
-        series = _wbs_pages(groups, t)
+            return _wbs_paint(data, readable_header(data, t, width), font, groups, width, panel_width)
+        budget = readable_header(data, t, width, "88 / 88", compact=True)
+        series = _wbs_pages(groups, budget)
         canvases = []
         for i, page in enumerate(series, 1):
-            canvas = _wbs_paint(data, t, font, page, width, panel_width)
-            page_number(canvas, i, len(series))
+            page_theme = readable_header(data, t, width, "{} / {}".format(i, len(series)), compact=True)
+            canvas = _wbs_paint(data, page_theme, font, page, width, panel_width)
             canvases.append(canvas)
         return canvases
 
