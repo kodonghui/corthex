@@ -102,9 +102,32 @@ def wrap(text, size, width, weight=400, *, width_scale=FALLBACK_SCALE):
     return lines
 
 
-def fit_lines(value, size, width, weight=400, *, where, maximum=None, width_scale=FALLBACK_SCALE):
-    """Wrap at spaces and name the input field if its text cannot fit."""
+def _split_wide_word(value, size, width, weight, scale):
+    """Keep path separators with their preceding text before splitting characters."""
+    parts = re.split(r"(?<=[/\\._:-])", value)
+    line, used = "", 0
+    for part in parts:
+        advance = text_advance(part, size, weight)*scale
+        pieces = (part,) if advance <= width+.01 else part
+        for piece in pieces:
+            need = text_advance(piece, size, weight)*scale
+            if line and used+need > width+.01:
+                yield line
+                line, used = "", 0
+            line += piece
+            used += need
+    if line:
+        yield line
+
+
+def fit_lines(value, size, width, weight=400, *, where, maximum=None, width_scale=FALLBACK_SCALE,
+              split_words=False):
+    """Wrap text and name the input field if its text cannot fit."""
     lines = wrap(value, size, width, weight, width_scale=width_scale)
+    if split_words:
+        lines = [piece for line in lines for piece in
+                 ((line,) if text_advance(line, size, weight)*width_scale <= width+.01 else
+                  _split_wide_word(line, size, width, weight, width_scale))]
     if any(text_advance(line, size, weight)*width_scale > width+.01 for line in lines):
         raise WidthError("{} needs a shorter word to fit its {:.0f} px column".format(where, width))
     if maximum is not None and len(lines) > maximum:

@@ -257,7 +257,7 @@ def _legend(data, theme, width, groups):
     legend = connector_legend(data, ["key"] if count > 1 else (),
                               {"key": word(data, "Stage order", "단계 순서")},
                               extra=[("file", word(data, "Output", "산출물"))] if files else ())
-    return wrap_legend(data, theme, width, legend.items, wrap_labels=legend.wrap_labels)
+    return wrap_legend(data, theme, width, legend.items, wrap_labels=legend.wrap_labels, source_on_last=True)
 
 
 def _legend_sample(canvas, x, y, kind):
@@ -305,7 +305,7 @@ def _stage_paint(data, theme, font, width, groups, widths, rail, rows, keys):
             previous = cy+side/2
             y = box.bottom+ROW_GAP
         top += group.height+GROUP_GAP
-    canvas.footer(bottom+22, rows=rows, sample=_legend_sample)
+    canvas.footer(bottom+22, rows=rows, sample=_legend_sample, source_on_last=True)
     return canvas
 
 
@@ -330,16 +330,16 @@ def project_stages(data, findings, theme, font, *, pages=False):
         rail = margin+side+30, margin+PANEL_INSET+side/2
         t = dict(t, source=t["on_background"])
         groups, widths = _stage_groups(data, t, width-margin-rail[0]-PANEL_INSET, checkpoint)
-        rows = _legend(data, t, width, groups)
+        budget = readable_header(data, t, width, "88 / 88" if pages else "")
+        rows = _legend(data, budget, width, groups)
         if not pages:
-            return _stage_paint(data, readable_header(data, t, width), font, width, groups, widths, rail, rows, keys)
-        budget = readable_header(data, t, width, "88 / 88")
-        room = page_height(t)-budget["content_top"]-_stage_footer(t, rows)
+            return _stage_paint(data, budget, font, width, groups, widths, rail, rows, keys)
+        room = page_height(t)-budget["content_top"]-_stage_footer(budget, rows)
         series = _stage_pages(groups, room)
         canvases = []
         for i, page in enumerate(series, 1):
-            rows = _legend(data, t, width, page)
             page_theme = readable_header(data, t, width, "{} / {}".format(i, len(series)))
+            rows = _legend(data, page_theme, width, page)
             canvas = _stage_paint(data, page_theme, font, width, page, widths, rail, rows, keys)
             canvases.append(canvas)
         return canvases

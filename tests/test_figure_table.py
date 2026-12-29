@@ -519,7 +519,7 @@ class TableFormsTest(unittest.TestCase):
         cases = [
             ("gantt-release", lambda d: d["rows"][0].update(label="쓰"*200), "Gantt"),
             ("swimlane-merge", lambda d: d["steps"][0].update(label="글"*200), "steps[].label"),
-            ("wbs-memory", lambda d: d["groups"][0]["tasks"][0].update(label="일"*200), "groups[0].tasks[0].label"),
+            ("wbs-memory", lambda d: d["groups"][0]["tasks"][0].update(size="일"*200), "groups[0].tasks[0].size"),
             ("journey-memory", lambda d: d["rows"][0]["cells"][0].update(label="길"*200), "rows[].cells[].label"),
         ]
         for name, mutate, message in cases:

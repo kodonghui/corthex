@@ -465,7 +465,7 @@ class SourceTest(unittest.TestCase):
                 imported |= {alias.name.split(".")[0] for alias in node.names}
             elif isinstance(node, ast.ImportFrom):
                 imported.add(node.module.split(".")[0])
-        self.assertLessEqual(imported, {"argparse", "figurekit", "math", "re", "sys"})
+        self.assertLessEqual(imported, {"argparse", "figurekit", "math", "re", "sys", "time"})
 
     def test_the_guide_is_linked_and_names_every_check(self):
         guide = read_text(GUIDE)

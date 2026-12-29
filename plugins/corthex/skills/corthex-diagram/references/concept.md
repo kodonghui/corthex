@@ -50,7 +50,7 @@ python3 '<skill>/scripts/concept-figure.py' --theme stage --font '<local.woff2>'
 - With frames, `-o figure.svg` writes `figure-1.svg`, `figure-2.svg` and so on, one per frame. Use `--frame N` for one frame starting at 1, `--structure` for the picture with no frame, or `--sheet` to stack frames at full width under one title. Pass a comma-separated list to `--sheet` to select specific frames.
 - `--check` measures the structure and every frame without writing.
 - Use `--theme board` (the default) for a light workboard and `--theme stage` for a navy presentation. The sheet uses the same theme and shares one title across its tiles.
-- The canvas is 900 px wide by default. Use the `size` fields to give a larger plane more room.
+- The canvas is 900 px wide by default. Use the `size` fields to give a larger plane more room. A title uses up to two lines, a summary up to three, and a source up to two. The stage can reduce a title to 28 px. Errors name any field that still exceeds its available space.
 - Pass `--font` to embed a local WOFF2, for example `~/.corthex/fonts/PretendardVariable.woff2` if available. For the known Pretendard Variable file, scene text uses its measured advances with a 2% width allowance. With no file supplied, the SVG uses the Pretendard font stack and keeps the wider wrapping allowance. Other WOFF2 files also keep the wider allowance.
 - Use `-` as the spec path for UTF-8 input on standard input. Exit codes are 0 for success or warnings, 1 for spec, frame selection or layout errors, and 2 for unreadable input, command-line syntax errors or write errors.
 - [assets/hnsw-search.json](../assets/hnsw-search.json) is a worked example: an HNSW search over three layers, with a comparison of `ef=3` and `ef=1`. Its frames were copied from a run of the HNSW search algorithm on the same points.
@@ -122,7 +122,9 @@ A frame holds:
 | Same node on another layer | Dotted grey line |
 | Distance from the question | Dashed red line with the value |
 
-The focused plane sits above the panel background. The surrounding planes are shallower and their marks are quieter. Point marks sit inside the plane, and annotations leave more than 4 px between the label and the plane border. Displaced annotations use a straight leader where possible. If a straight route is blocked, the layout tries a label within 12 px of the point or segment, then a leader with one right-angle bend and runs of at least 8 px. Leaders avoid other points, labels and plane edges and favor routes with fewer crossings. A leader meets the label edge more than 6 px from the corner. The structure view labels the repeated question once. The legend uses the full footer width above its final row, which shares space with the source.
+The focused plane sits above the panel background. The surrounding planes are shallower and their marks are quieter. The layer-name column grows for long words and can reduce the layer name to 14 px at its maximum width. Point marks sit inside the plane, and annotations leave more than 4 px between the label and the plane border.
+
+An annotation can sit within 12 px of its point or segment when that anchor is closer than any other point or the question. Displaced annotations use a thin light-gray leader with the same color as the label border. The generator tries a straight route, a nearby label and a single right-angle bend before using leaders longer than 80 px. An elbow has runs of at least 8 px. Leaders avoid other points, labels and plane edges and favor fewer crossings. A leader meets the label edge more than 6 px from the corner. For nearly overlapping points a distance annotation can attach at the edge of the two markers. The structure view labels the repeated question once. The legend uses the full footer width above its final row, which can share space with the source.
 
 ### What it checks
 
@@ -141,8 +143,9 @@ The focused plane sits above the panel background. The surrounding planes are sh
 | F11 | error | `descend` from the lowest layer, or to a node that is not on the layer below |
 | F12 | warn | The list is not nearest first |
 | F13 | warn | The example flag is a boolean, and a marked frame and its one-line alternative go together |
+| F14 | warn | The figure increased an authored `size` value to make room for its points or labels. The warning gives each original and effective size. |
 
-If a label has no clear position, shorten the named label or increase the plane's size. Check the algorithm and the source values against the input yourself.
+If placement exceeds the search budget or a label has no clear position, the error identifies the field or distance node. Shorten nearby labels or increase `size.width` or the relevant plane depth. Check the algorithm and the source values against the input yourself.
 
 ## 4. Fit the target
 

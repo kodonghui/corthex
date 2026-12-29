@@ -8,6 +8,8 @@
 | `--steps` | Context only, with `-o`. Write each numbered exchange and the recap. Use `--step N` to write just one frame. |
 | `--pages` | WBS and project stages. Use `--theme stage --pages` for 1200 × 675 presentation slides. With `-o figure.svg`, write `figure-1.svg`, `figure-2.svg` and so on, including when the series fits in one page. Use with `--check` to measure the pages without writing. The page count sits on the title row in a board and on the badge row in a stage. |
 
+WBS and project stages grow the header and footer as text wraps. The title uses up to two lines, the summary up to three, and the source up to two. A presentation title can shrink to 28 px to fit its two lines. If a field still exceeds its available space, the error names it. The same rules apply to numbered pages and [concept figures](concept.md#3-the-script).
+
 | Generator | Form references |
 | --- | --- |
 | [form-figure.py](../scripts/form-figure.py) | [Cards and ports](cards.md), [schedules and planning tables](table.md), [sequence](sequence.md), [flow](flow.md), [trees](tree.md), [boards](board.md) |

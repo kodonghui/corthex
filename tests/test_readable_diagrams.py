@@ -1,13 +1,15 @@
 """Check the planning pages and the text sizes at their intended viewing widths."""
 from collections import Counter
 import json
+import math
 from pathlib import Path
 from random import Random
 import tempfile
+from time import monotonic
 import unittest
 import xml.etree.ElementTree as ET
 
-from test_concept_figure import figure as concept, polygon_points, rect_from_svg
+from test_concept_figure import figure as concept, polygon_points, rect_from_svg, run as run_concept
 from test_diagram import diagram_check
 from test_form_figure import SKILL, SVG, example, figure, run
 
@@ -20,6 +22,38 @@ TASK_NAMES = {
     "en": ("Review missing documents and their revision history before migration",
            "Record approval of the archive inventory after the restore check"),
 }
+STAGE_NAMES = {"en": ("Archive review", "Check records"), "ko": ("보관 문서 검토", "기록 점검")}
+LONG_LAYER_NAMES = ("Embeddings", "Infrastructure", "Presentation", "Orchestration", "검색최적화계층")
+
+
+def review_header(lang, form, theme):
+    """Use the review's 0.46.2 reference lengths in both languages."""
+    if lang == "ko":
+        words = "보관 문서 확인 및 이관 계획 수립 결과 자료 검토 후 승인 "
+        lengths = (67 if form == "concept" else 44, 143 if theme == "board" else 118, 174)
+    else:
+        words = "File list and status of the last review and the plan to file it "
+        lengths = (98 if form == "concept" else 64, 215 if theme == "board" else 176, 262)
+    return {field: (words*length)[:length-1]+"." for field, length in zip(("title", "summary", "source"), lengths)}
+
+
+def nearby_question(x, y):
+    return dict(BASE, view="flat", query={"x": 55, "y": 55},
+                frames=[{"title": "Closest record", "layer": "L0", "result": "N", "distances": ["N"]}],
+                nodes=[{"id": nid, "x": px, "y": py} for nid, px, py in
+                       (("N", x, y), ("A", 22, 44), ("B", 60, 25), ("C", 43, 66), ("D", 25, 25), ("E", 75, 75))])
+
+
+def review_contract():
+    entries = [("A", "Refund policy", 15, 55), ("B", "Order history", 70, 55), ("C", "Shipping guide", 15, 85),
+               ("D", "Contract", 5, 70), ("E", "Release notes", 80, 40), ("F", "Incident log", 10, 20),
+               ("G", "Budget", 50, 70), ("H", "Security checklist", 50, 30)]
+    return {"title": "Vector search", "summary": "Nearby documents",
+            "layers": [{"id": "L1", "label": "Top"}, {"id": "L0", "label": "Base"}],
+            "frames": [{"title": "Start", "layer": "L0", "current": "A"}],
+            "nodes": [dict(id=nid, label=name, x=x, y=y, **({"layer": "L1"} if nid in ("A", "B") else {}))
+                      for nid, name, x, y in entries],
+            "links": {"L0": [list(pair) for pair in ("AC", "AD", "AF", "AG", "BE", "BG", "BH", "CD", "EH", "FH")]}}
 
 
 def scaled_text(svg, width, height=None, *, weight=None):
@@ -40,6 +74,10 @@ def text_center(node):
     return sum(map(float, node.get("data-diagram-box").split()[1::2]))/2
 
 
+def polygon_points_from(value):
+    return [tuple(map(float, point.split(","))) for point in value.split()]
+
+
 def randomized_wbs(rng, lang):
     groups, ids = [], []
     for i in range(rng.randint(1, 6)):
@@ -58,9 +96,8 @@ def randomized_wbs(rng, lang):
 def randomized_stages(rng, lang):
     count = rng.randint(1, 48)
     cuts = [0, *sorted(rng.sample(range(1, count), rng.randint(0, min(5, count-1)))), count]
-    docs = ["docs/archive-processing/document-{}-revision-records/validation/session-controls.yaml".format(i)
-            for i in range(5)]
-    stages = [{"id": "s{}".format(i), "number": i+1, "label": rng.choice(TASK_NAMES[lang]),
+    docs = ["record-{}.md".format(i) for i in range(5)]
+    stages = [{"id": "s{}".format(i), "number": i+1, "label": rng.choice(STAGE_NAMES[lang]),
                "stage_key": "record-check", "documents": rng.sample(docs, rng.randint(0, 5)),
                "creates": rng.sample(("NOTE", "LOG", "CHK", "DOC", "APP"), rng.randint(0, 5)),
                "role": rng.choice(("person", "automatic")), "checkpoint": bool(i % 2),
@@ -108,6 +145,23 @@ class ReadableDiagramsTest(unittest.TestCase):
         for name in names:
             self.assertTrue(any(label == name and size >= 12 for label, size in values), name)
 
+    def assert_label_ownership(self, root):
+        points = [(el.get("data-point-layer"), polygon_points_from(el.get("data-point-center"))[0])
+                  for el in root.findall(".//*[@data-point-center]")]
+        leaders = {el.get("data-plot-leader") for el in root.findall(".//*[@data-plot-leader]")}
+        for label in root.findall(".//*[@data-plot-anchor]"):
+            if label.get("data-plot-label-id") in leaders:
+                continue
+            box = rect_from_svg(label.find(SVG+"rect"))
+            origin = polygon_points_from(label.get("data-plot-anchor"))
+            own_gap = min(concept.point_gap(point, box) for point in origin)
+            own_center = min(math.dist(point, box.center) for point in origin)
+            for layer, point in points:
+                if layer == label.get("data-plot-layer") and point in origin:
+                    continue
+                self.assertGreaterEqual(concept.point_gap(point, box)+.001, own_gap)
+                self.assertGreaterEqual(math.dist(point, box.center)+.001, own_center)
+
     def test_examples_at_document_width_and_slide_size(self):
         for name in ("wbs-memory", "stages-corthex"):
             data = example(name)
@@ -149,18 +203,143 @@ class ReadableDiagramsTest(unittest.TestCase):
             self.assert_readable(svg, [spec.frame_title(spec.frames[1]), spec.frame_title(spec.frames[3])])
             self.assert_checked(svg)
 
-    def test_long_words_can_widen_the_plan_and_keep_minimum_type_sizes(self):
-        wbs = example("wbs-memory")
+    def test_long_words_can_widen_stages_and_keep_minimum_type_sizes(self):
         stages = example("stages-corthex")
-        wbs["groups"][0]["tasks"][0]["label"] = "검"*20
         stages["groups"][0]["stages"][0]["label"] = "검"*28
-        for data in (wbs, stages):
+        for theme in THEMES:
+            with self.subTest(theme=theme):
+                findings, canvas = figure.evaluate(stages, theme)
+                self.assertIsNotNone(canvas, findings)
+                self.assertEqual(canvas.width, 960)
+                self.assert_readable(canvas.svg(), plan_names(stages))
+
+    def test_header_and_source_wrap_at_the_reviewed_length(self):
+        for name, kind in (("wbs-memory", "wbs"), ("stages-corthex", "stages"), ("hnsw-search", "concept")):
+            for lang in ("en", "ko"):
+                for theme in THEMES:
+                    with self.subTest(form=kind, lang=lang, theme=theme):
+                        header = review_header(lang, kind, theme)
+                        data = dict(example(name), lang=lang, **header)
+                        if kind == "concept":
+                            canvases = [concept.render(concept.Spec(data), 1, theme)]
+                        else:
+                            findings, single = figure.evaluate(data, theme)
+                            self.assertIsNotNone(single, findings)
+                            findings, pages = figure.evaluate(data, theme, pages=True)
+                            self.assertIsNotNone(pages, findings)
+                            canvases = [single, *pages]
+                        for canvas in canvases:
+                            self.assert_checked(canvas.svg())
+                            for field, maximum in (("title", 2), ("summary", 3), ("source", 2)):
+                                lines = canvas.theme[field+"_lines"]
+                                self.assertLessEqual(len(lines), maximum)
+                                self.assertEqual("".join("".join(lines).split()), "".join(header[field].split()))
+                            if theme == "stage":
+                                self.assertGreaterEqual(canvas.theme["title_size"], 28)
+
+    def test_overflow_identifies_the_header_field(self):
+        for field in ("title", "summary", "source"):
+            data = example("wbs-memory")
+            data[field] = "보관 자료와 검토 기록 "*75
+            findings, canvas = figure.evaluate(data, "stage", pages=True)
+            self.assertIsNone(canvas)
+            self.assertTrue(any(code == "T8" and "layout: "+field in problem
+                                for code, _, problem in findings), findings)
+
+    def test_wbs_breaks_paths_and_long_statuses(self):
+        data = example("wbs-memory")
+        task = data["groups"][0]["tasks"][0]
+        task.update(label="corthex-diagram/scripts/figurekit/flow_stages.py 수정"+"검"*34, status="보류"*38)
+        for theme in THEMES:
+            findings, canvas = figure.evaluate(data, theme)
+            self.assertIsNotNone(canvas, findings)
+            svg = canvas.svg()
+            row = ET.fromstring(svg).find(".//*[@data-wbs-task='{}']".format(task["id"]))
+            texts = [node.text for node in row.iter(SVG+"text")]
+            parts = [text for text in texts if set(text) <= {"보", "류"}]
+            self.assertGreater(len(parts), 3)
+            self.assertEqual("".join(parts), task["status"])
+            self.assertIn("corthex-diagram/scripts/", "".join(texts))
+            self.assertTrue(any(text.endswith("/") for text in texts))
+            self.assert_checked(svg)
+
+    def test_wbs_pages_fill_both_columns_and_mark_continuations(self):
+        for counts, maximum in (([1]*6, 2), ([2, 60], 6)):
+            data = dict(BASE, form="wbs", groups=[])
+            ids = []
+            for i, count in enumerate(counts):
+                tasks = []
+                for j in range(count):
+                    nid = "task-{}-{}".format(i, j)
+                    tasks.append(dict(id=nid, label="File the record", role="person", size="M", status="Waiting"))
+                    ids.append(nid)
+                data["groups"].append(dict(id="g{}".format(i), label="Work package {}".format(i+1), tasks=tasks))
             for theme in THEMES:
-                with self.subTest(form=data["form"], theme=theme):
-                    findings, canvas = figure.evaluate(data, theme)
-                    self.assertIsNotNone(canvas, findings)
-                    self.assertEqual(canvas.width, 960)
-                    self.assert_readable(canvas.svg(), plan_names(data))
+                findings, pages = figure.evaluate(data, theme, pages=True)
+                self.assertIsNotNone(pages, findings)
+                self.assertLessEqual(len(pages), maximum)
+                seen, continued = [], []
+                for canvas in pages:
+                    root = ET.fromstring(canvas.svg())
+                    seen.extend(task.get("data-wbs-task") for task in root.findall(".//*[@data-wbs-task]"))
+                    continued.append(sum("(continued)" in (node.text or "") for node in root.iter(SVG+"text")))
+                    self.assert_checked(canvas.svg())
+                self.assertEqual(seen, ids)
+                if maximum == 6:
+                    self.assertGreaterEqual(len(pages), 4)
+                    self.assertGreater(sum(continued), len(pages)-1)
+
+    def test_concept_grows_layer_columns_and_small_requested_sizes(self):
+        for label in LONG_LAYER_NAMES:
+            for theme in THEMES:
+                data = example("hnsw-search")
+                data["layers"][1]["label"] = label
+                for frame in (None, 2):
+                    svg = concept.draw(concept.Spec(data), frame, theme)
+                    self.assert_readable(svg, [label])
+                    self.assert_checked(svg)
+        for size in ({"focus_depth": 150}, {"width": 300}, {"context_depth": 60}, {"depth": 20}, {"width": 20}):
+            data = dict(example("hnsw-search"), size=size)
+            for theme in THEMES:
+                with self.subTest(size=size, theme=theme):
+                    result = run_concept("--theme", theme, "--check", "-", stdin=json.dumps(data).encode())
+                    self.assertEqual(result.returncode, 0, result.stdout+result.stderr)
+                    warnings = [line for line in result.stdout.decode().splitlines() if line.startswith("F14 warn:")]
+                    self.assertLessEqual(len(warnings), 1)
+                    if size in ({"context_depth": 60}, {"depth": 20}, {"width": 20}):
+                        self.assertEqual(len(warnings), 1)
+                    for warning in warnings:
+                        field, value = next(iter(size.items()))
+                        self.assertIn("size.{} from {} to ".format(field, value), warning)
+
+    def test_contract_label_and_overlapping_question(self):
+        for theme in THEMES:
+            root = ET.fromstring(concept.draw(concept.Spec(review_contract()), 1, theme))
+            contract = next(label for label in root.findall(".//*[@data-plot-anchor]")
+                            if label.find(SVG+"text").text == "Contract")
+            self.assertEqual(contract.get("data-plot-anchor"),
+                             root.find(".//*[@data-point-node='D']").get("data-point-center"))
+            self.assert_label_ownership(root)
+            for x, y in ((55, 55), (57, 55), (58, 55), (59, 55), (55, 60)):
+                with self.subTest(theme=theme, x=x, y=y):
+                    spec = concept.Spec(nearby_question(x, y))
+                    started = monotonic()
+                    svg = concept.draw(spec, 1, theme)
+                    self.assertLess(monotonic()-started, 5)
+                    root = ET.fromstring(svg)
+                    distance = root.find(".//*[@data-plot-label='distance']")
+                    self.assertEqual(distance.find(SVG+"text").text, "{:.2f}".format(spec.dist("N")))
+                    self.assert_label_ownership(root)
+                    self.assert_checked(svg)
+
+    def test_distance_timeout_names_the_node_and_relevant_plane_size(self):
+        theme = dict(concept.THEMES["board"], annotation_size=13)
+        canvas = concept.Canvas(BASE, theme, 900, 700)
+        layout = concept.Layout(concept.Spec(example("hnsw-search")), "L0")
+        placer = concept.Placer(canvas, layout, deadline=0)
+        point = layout.point(2, 55, 55)
+        with self.assertRaisesRegex(concept.LabelTimeLimit, r"node N.*size\.focus_depth"):
+            placer.label("0.02", 2, [point], where="frame.distances (node N)", kind="distance")
 
     def test_pages_preserve_group_progress_and_cross_page_predecessors(self):
         data = example("wbs-memory")
@@ -235,7 +414,9 @@ class ReadableDiagramsTest(unittest.TestCase):
             spec = concept.Spec(data)
             for theme in THEMES:
                 with self.subTest(seed=seed, theme=theme):
-                    self.assert_checked(concept.draw(spec, 1, theme))
+                    svg = concept.draw(spec, 1, theme)
+                    self.assert_checked(svg)
+                    self.assert_label_ownership(ET.fromstring(svg))
 
     def test_wbs_task_padding_is_balanced_across_separators(self):
         data = example("wbs-memory")
@@ -340,6 +521,9 @@ class ReadableDiagramsTest(unittest.TestCase):
                     x1, y1, x2, y2 = (float(line.get(k)) for k in ("x1", "y1", "x2", "y2"))
                     group = labels[line.get("data-plot-leader")]
                     box = group.find(SVG+"rect")
+                    self.assertEqual(line.get("stroke"), box.get("stroke"))
+                    self.assertLess(float(line.get("stroke-width")), 1)
+                    self.assertIsNone(line.get("stroke-dasharray"))
                     x, y, w, h = (float(box.get(k)) for k in ("x", "y", "width", "height"))
                     leader = ((x1, y1), (x2, y2))
                     plane = planes[group.get("data-plot-layer")]
