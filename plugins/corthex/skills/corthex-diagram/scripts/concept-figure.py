@@ -15,13 +15,19 @@ import sys
 if __name__ == "__main__":
     sys.dont_write_bytecode = True
 
-from figurekit.draw import (Canvas, StepColumn, _attrs, _fit_width, _n, footer_bottom, narrative_canvas_size,
-                            narrative_sheet, wrap_legend)
+from figurekit.blocks import draw_blocks, measure_blocks
+from figurekit.draw import (Canvas, _attrs, _n, footer_bottom, narrative_sheet, number_width, wrap_legend)
 from figurekit.route import Rect
 from figurekit.spec import (LayoutError, OutputPathError, checked_output, example_label, font_style,
                             read_json, write_svg, xml_text)
-from figurekit.theme import SMALL_PILL_HEIGHT, SMALL_PILL_SIZE, THEMES
-from figurekit.widths import text_width
+from figurekit.theme import THEMES
+from figurekit.widths import fit_lines, text_width, wrap
+
+CANVAS_WIDTH = 900
+LABEL_SIZE, LABEL_HEIGHT = 13, 22
+# Include the thickest plane stroke and the pill border in the clearance.
+PLANE_CLEARANCE = 5.6
+LEADER_DISTANCE = 12
 
 STATES = ("current", "candidates", "visited", "dropped", "result")
 FRAME_KEYS = {"title", "note", "layer", "current", "candidates", "visited", "dropped", "result",
@@ -34,12 +40,12 @@ WORDS = {
            "visited": "Checked", "dropped": "Dropped", "result": "Result", "path": "Move",
            "descend": "Down one layer, same node", "link": "Link for search", "relation": "Relation",
            "copy": "Same node on another layer", "distance": "Distance from the question",
-           "list": "List, nearest first", "steps": "Steps", "made_up": "Distances come from the figure's own coordinates."},
+           "list": "List, nearest first", "made_up": "Distances come from the figure's own coordinates."},
     "ko": {"query": "질문", "current": "지금 보는 노드", "candidates": "목록에 남김",
            "visited": "확인함", "dropped": "제외", "result": "결과", "path": "이동",
            "descend": "같은 노드로 한 층 내려감", "link": "탐색용 연결", "relation": "관계",
            "copy": "다른 층의 같은 노드", "distance": "질문까지 거리",
-           "list": "후보 목록 (가까운 순)", "steps": "단계", "made_up": "거리는 그림 좌표로 계산한 값입니다."},
+           "list": "후보 목록 (가까운 순)", "made_up": "거리는 그림 좌표로 계산한 값입니다."},
 }
 
 
@@ -234,7 +240,7 @@ def check_frame(s, no, frame):
             s.add("F6", "error", "{} shows {} on {}, but {} does not reach that layer".format(where, nid, lid, nid))
     if any(f[1] == "error" and f[2].startswith((where + " ", where + ":")) for f in s.findings):
         return
-    if (frame.get("path") or frame.get("descend") or any(frame.get(k) for k in STATES)) and lid is None:
+    if lid is None and any(frame.get(k) for k in (*STATES, "path", "descend", "distances", "marks")):
         s.add("F6", "error", "{} marks nodes but names no layer".format(where))
         return
     for a, b in frame.get("path") or []:
@@ -264,60 +270,80 @@ class Layout:
     LABEL_W = 96
     MARGIN = 28
     R = 13
+    QUIET_R = 9.5
 
     def __init__(self, spec, active=None, *, left=0, top=0):
-        s = spec
-        size = s.data.get("size") or {}
-        self.stack = s.view == "stack"
+        size = spec.data.get("size") or {}
+
+        def dimension(field, default, minimum):
+            value = size.get(field, default)
+            if (type(value) not in (int, float) or not math.isfinite(value)
+                    or value < minimum):
+                raise LayoutError("size.{} must be at least {} px".format(field, minimum))
+            return value
+
+        self.stack = spec.view == "stack"
+        self.pw = dimension("width", 540 if self.stack else 620, 50)
+        self.skew = dimension("skew", 90, 0) if self.stack else 0
+        self.gap = dimension("gap", 40, 0) if len(spec.layers) > 1 else 0
+        self.radii = [self.R if active is None or lid == active else self.QUIET_R for lid in spec.layers]
         if self.stack:
-            self.pw = size.get("width", 540)
-            self.skew = size.get("skew", 90)
-            self.gap = size.get("gap", 40)
-            plain = size.get("depth", 180)
-            focus = size.get("focus_depth", 250)
-            context = size.get("context_depth", 96)
-            self.depths = [plain if active is None else (focus if lid == active else context) for lid in s.layers]
+            plain = dimension("depth", 180, 38)
+            focus = dimension("focus_depth", 250, 38)
+            context = dimension("context_depth", 96, 31)
+            self.depths = [plain if active is None else focus if lid == active else context for lid in spec.layers]
         else:
-            self.pw = size.get("width", 440)
-            self.skew = 0
-            self.gap = size.get("gap", 40) if len(s.layers) > 1 else 0
-            self.depths = [size.get("depth", 400)] * len(s.layers)
-        self.x0 = left + self.MARGIN + self.LABEL_W
-        self.y0 = top + self.MARGIN + 8
+            self.depths = [dimension("depth", 400, 38)]*len(spec.layers)
+
+        self.x0 = left+self.MARGIN+self.LABEL_W
         self.tops = []
-        y = self.y0
+        y = top+self.MARGIN+8
         for depth in self.depths:
             self.tops.append(y)
-            y += depth + self.gap
-        self.planes_bottom = y - self.gap
-        self.plane_right = self.x0 + self.pw + self.skew
-        self.width = self.plane_right - left + self.MARGIN
+            y += depth+self.gap
+        self.planes_bottom = y-self.gap
+        self.width = self.MARGIN+self.LABEL_W+self.pw+self.skew+self.MARGIN
+
+        # The same horizontal projection applies to every copy of a point. Its
+        # inset covers the shallowest slope as well as the padding along y.
+        self.padding = [r+5 for r in self.radii]
+        self.pad_x = max(pad*(math.hypot(1, self.skew/depth)+self.skew/depth)
+                         for depth, pad in zip(self.depths, self.padding))
+        if self.pw <= 2*self.pad_x:
+            raise LayoutError("size.width leaves no room for points; widen the plane or reduce size.skew")
 
     def point(self, li, x, y):
-        depth = self.depths[li]
-        pad = min(14, depth * 0.12)
-        px = self.x0 + x / 100.0 * self.pw + (1 - y / 100.0) * self.skew
-        py = self.tops[li] + pad + y / 100.0 * (depth - 2 * pad)
+        pad = self.padding[li]
+        px = self.x0+self.pad_x+x/100*(self.pw-2*self.pad_x)+(1-y/100)*self.skew
+        py = self.tops[li]+pad+y/100*(self.depths[li]-2*pad)
         return px, py
 
     def corners(self, li):
         top, depth = self.tops[li], self.depths[li]
-        return [(self.x0 + self.skew, top), (self.x0 + self.pw + self.skew, top),
-                (self.x0 + self.pw, top + depth), (self.x0, top + depth)]
+        return [(self.x0+self.skew, top), (self.x0+self.pw+self.skew, top),
+                (self.x0+self.pw, top+depth), (self.x0, top+depth)]
+
+    def contains(self, li, point):
+        x, y = point
+        fraction = (y-self.tops[li])/self.depths[li]
+        left = self.x0+(1-fraction)*self.skew
+        return 0 < fraction < 1 and left < x < left+self.pw
 
     def inset_label(self, li, box):
-        """Fit the whole label between the plane's sloping boundaries."""
-        inset = 4
+        """Clamp a label to the plane with perpendicular clearance on every edge."""
         top, depth = self.tops[li], self.depths[li]
-        if box.height+2*inset > depth:
+        gap = PLANE_CLEARANCE
+        if box.height+2*gap > depth:
             return None
-        y = min(max(box.top, top+inset), top+depth-inset-box.height)
-        left = self.x0+self.skew*(1-(y-top)/depth)+inset
-        right = self.x0+self.pw+self.skew*(1-(y+box.height-top)/depth)-inset
+        y = min(max(box.top, top+gap), top+depth-gap-box.height)
+        slope = self.skew/depth
+        side = gap*math.hypot(1, slope)
+        left = self.x0+self.skew-(y-top)*slope+side
+        right = self.x0+self.pw+self.skew-(y+box.height-top)*slope-side
         if box.width > right-left:
             return None
         x = min(max(box.left, left), right-box.width)
-        return box if (x, y) == (box.left, box.top) else Rect(x, y, x+box.width, y+box.height)
+        return Rect(x, y, x+box.width, y+box.height)
 
 
 # ---------- drawing ----------
@@ -340,13 +366,13 @@ def coords(points):
     return " ".join("{},{}".format(_n(x), _n(y)) for x, y in points)
 
 
-def marker(canvas, x, y, r, state, *, quiet=False, layer="cards"):
+def marker(canvas, x, y, r, state, *, quiet=False, layer="cards", plane=None):
     t = canvas.theme
     fill, ink, _ = t["pill"][STATE_TONE[state]]
     stroke = t["card_border"] if quiet and t["name"] == "board" else t["sub"] if quiet or state is None else ink
     sw = 1 if quiet else 1.5
     attrs = dict(fill=fill, stroke=stroke, stroke_width=sw, data_diagram_decoration="true",
-                 data_point_state=state or "plain")
+                 data_point_state=state or "plain", data_point_layer=plane)
     if state in ("result", "query", "candidates"):
         sides = {"result": 4, "query": 10, "candidates": 6}[state]
         vertices = []
@@ -362,7 +388,7 @@ def marker(canvas, x, y, r, state, *, quiet=False, layer="cards"):
                                  stroke_dasharray="3 2" if state == "dropped" else None) + "/>"
     canvas.add(svg, layer)
     if state == "dropped":
-        canvas.icon("x", x+r*.48, y-r, 11, stroke=ink, layer=layer)
+        canvas.icon("x", x+r*.25, y-r+1, 9, stroke=ink, layer=layer)
     elif state == "visited":
         canvas.add("<circle" + _attrs(cx=_n(x), cy=_n(y), r=r-3, fill="none", stroke=ink, opacity=.28,
                                       data_diagram_decoration="true") + "/>", layer)
@@ -439,130 +465,254 @@ def line_hits(a, b, box):
     return lo <= hi
 
 
+def point_gap(point, box):
+    x, y = point
+    return math.hypot(max(box.left-x, x-box.right, 0), max(box.top-y, y-box.bottom, 0))
+
+
+def box_near(point, width, height, gap):
+    """Try the sides of the anchor, including offsets that keep wide tags nearby."""
+    x, y = point
+    for dx, dy in ((0, -1), (1, 0), (0, 1), (-1, 0)):
+        for shift in (0, -.32, .32, -.5, .5):
+            cx = x+dx*(width/2+gap)+(width*shift if not dx else 0)
+            cy = y+dy*(height/2+gap)+(height*shift if not dy else 0)
+            yield Rect(cx-width/2, cy-height/2, cx+width/2, cy+height/2)
+
+
 class Placer:
-    """Place annotation labels clear of points, other text and plotted segments."""
+    """Fit annotation boxes and their leaders around the geometry on each plane."""
 
-    def __init__(self, canvas, bounds):
-        self.canvas, self.bounds = canvas, bounds
-        self.boxes, self.lines = [], []
+    def __init__(self, canvas, layout, bounds):
+        self.canvas, self.layout, self.bounds = canvas, layout, bounds
+        self.points, self.labels, self.lines = [], [], []
+        self.borders = [list(zip(poly, poly[1:]+poly[:1]))
+                        for poly in (layout.corners(i) for i in range(len(layout.tops)))]
 
-    def label(self, value, candidates, tone="file", *, fit=None, kind=None):
+    def _clear(self, box):
+        return (not any(box.touches(other) for other in self.points+self.labels)
+                and not any(line_hits(a, b, box.expand(pad)) for a, b, pad in self.lines))
+
+    def _leader(self, layer, point, box):
+        x, y = point
+        nearest = (max(box.left, min(x, box.right)), max(box.top, min(y, box.bottom)))
+        u, v = nearest
+        paths = [(point, nearest)] if x == u or y == v else [(point, (x, v), nearest), (point, (u, y), nearest)]
+        obstacles = self.labels+[other for other in self.points if point_gap(point, other) > 0]
+
+        # Approach an edge away from its corners when the nearest edge is blocked.
+        cx, cy = box.center
+        for end_x in (box.left, box.right):
+            for mid_x in ((x+end_x)/2, end_x-8 if end_x == box.left else end_x+8):
+                paths.append((point, (mid_x, y), (mid_x, cy), (end_x, cy)))
+        for end_y in (box.top, box.bottom):
+            for mid_y in ((y+end_y)/2, end_y-8 if end_y == box.top else end_y+8):
+                paths.append((point, (x, mid_y), (cx, mid_y), (cx, end_y)))
+        obstacles.append(box.expand(-.1))
+        for path in paths:
+            if layer is not None and any(self.layout.inset_label(layer, Rect(u, v, u, v)) != Rect(u, v, u, v)
+                                         for u, v in path[1:-1]):
+                continue
+            segments = [(a, b) for a, b in zip(path, path[1:]) if a != b]
+            if not any(line_hits(a, b, other) for a, b in segments for other in obstacles):
+                return segments
+        return None
+
+    def _place(self, layer, anchors, width, painted_width, height, radius, kind):
+        layout = self.layout
+        seen = set()
+        inset = (width-painted_width)/2
+
+        def choose(candidates):
+            choices = []
+            for candidate in candidates:
+                box = layout.inset_label(layer, candidate)
+                if box is None or box.center in seen:
+                    continue
+                seen.add(box.center)
+                if self._clear(box):
+                    paint_box = Rect(box.left+inset, box.top, box.right-inset, box.bottom)
+                    nearest = min(anchors, key=lambda p: point_gap(p, paint_box))
+                    distance = point_gap(nearest, paint_box)-radius
+                    choices.append((distance, box, paint_box, nearest))
+            for distance, box, paint_box, point in sorted(choices, key=lambda c: c[0]):
+                leader = (self._leader(layer, point, paint_box)
+                          if kind == "mark" or distance > LEADER_DISTANCE else [])
+                if leader is not None:
+                    return box, leader
+            return None, None
+
+        for gap in (radius+5, radius+9, radius+14, radius+21, radius+31, radius+45, radius+65, radius+90,
+                    radius+122, radius+162, radius+220, radius+300, radius+440):
+            box, leader = choose(candidate for point in anchors for candidate in box_near(point, width, height, gap))
+            if box is not None:
+                return box, leader
+        # With several annotations near a sloped edge, the nearest clear place
+        # may be diagonally offset from every local candidate.
+        top, depth = layout.tops[layer], layout.depths[layer]
+        pitch = max(9, max(depth, layout.pw+layout.skew)/80)
+        xs = [layout.x0+i*pitch for i in range(math.ceil((layout.pw+layout.skew)/pitch))]
+        ys = [top+i*pitch for i in range(math.ceil(depth/pitch))]
+        return choose(Rect(x, y, x+width, y+height) for y in ys for x in xs)
+
+    def _outside(self, layer, anchors, width, painted, height):
+        """Use clear space beside a crowded plane and lead back to the plot."""
+        bounds = self.bounds.expand(-7)
+        lay = self.layout
+        top = max(bounds.top, lay.tops[layer]-lay.gap)
+        bottom = min(bounds.bottom, lay.tops[layer]+lay.depths[layer]+lay.gap)
+        xs = [bounds.left, *range(math.ceil(bounds.left), math.floor(bounds.right-width)+1, 9), bounds.right-width]
+        ys = [top, *range(math.ceil(top), math.floor(bottom-height)+1, 9), bottom-height]
+        candidates = []
+        for y in ys:
+            for x in xs:
+                box = Rect(x, y, x+width, y+height)
+                expanded = box.expand(PLANE_CLEARANCE)
+                if (not bounds.contains(box)
+                        or any(lay.contains(i, box.center) or any(line_hits(a, b, expanded) for a, b in edges)
+                               for i, edges in enumerate(self.borders))
+                        or not self._clear(box)):
+                    continue
+                candidates.append(box)
+        inset = (width-painted)/2
+        for box in sorted(candidates, key=lambda b: min(point_gap(p, b) for p in anchors)):
+            point = min(anchors, key=lambda p: point_gap(p, box))
+            paint_box = Rect(box.left+inset, box.top, box.right-inset, box.bottom)
+            leader = self._leader(None, point, paint_box)
+            if leader is not None:
+                return box, leader
+        return None, None
+
+    def label(self, value, layer, anchors, *, where, kind, radius=0, tone="file"):
         if not value:
             return
-        height = SMALL_PILL_HEIGHT
-        width = self.canvas.pill_width(value, size=SMALL_PILL_SIZE)
-        _fit_width(width, self.bounds.width, "plot label")
-        boxes, adjusted = [], []
-        for x, y, anchor in candidates:
-            left = x-width*{"start": 0, "middle": .5, "end": 1}[anchor]
-            box = Rect(left, y-height/2, left+width, y+height/2)
-            chosen = fit(box) if fit else box
-            if chosen is not None and self.bounds.contains(chosen):
-                (boxes if chosen == box else adjusted).append(chosen)
-        boxes.extend(adjusted)
-        if not boxes:
-            if fit:
-                raise LayoutError("plot label needs more room inside the plane")
-            x, y, _ = candidates[0]
-            left = max(self.bounds.left, min(x-width/2, self.bounds.right-width))
-            top = max(self.bounds.top, min(y-height/2, self.bounds.bottom-height))
-            boxes.append(Rect(left, top, left+width, top+height))
+        canvas, lay = self.canvas, self.layout
+        size = canvas.theme["annotation_size"]
+        pad = canvas.theme["pill_padding"]
+        # Allow a long name to wrap before it consumes the space for other points.
+        room = min(lay.pw*.66, 360)
+        lines = fit_lines(value, size, room-2*pad, 500, where=where, maximum=3)
+        alternatives = [lines]
+        for factor in (.7, .48, .35, .23):
+            smaller = wrap(value, size, (room-2*pad)*factor, 500)
+            if 1 < len(smaller) <= 4 and smaller not in alternatives:
+                alternatives.append(smaller)
+        choices = [(lines, max(canvas.pill_width(line, size, reserve=True) for line in lines),
+                    max(canvas.pill_width(line, size) for line in lines),
+                    LABEL_HEIGHT+(len(lines)-1)*(size+4)) for lines in alternatives]
+        for lines, width, painted, height in choices:
+            box, leader = self._place(layer, anchors, width, painted, height, radius, kind)
+            if box is not None:
+                break
+        if box is None:
+            for lines, width, painted, height in choices:
+                box, leader = self._outside(layer, anchors, width, painted, height)
+                if box is not None:
+                    break
+        if box is None:
+            raise LayoutError(where+" has no clear label position; shorten it or increase the plane's size")
+        self.labels.append(box.expand(5))
+        color = canvas.theme["pill"][tone][1] if kind in ("distance", "query") else canvas.theme["sub"]
+        for a, b in leader:
+            self.lines.append((a, b, 1))
+            canvas.add("<line"+_attrs(x1=_n(a[0]), y1=_n(a[1]), x2=_n(b[0]), y2=_n(b[1]),
+                                     stroke=color, stroke_width=1.05,
+                                     data_plot_leader=kind, data_diagram_decoration="true")+"/>", "under")
+        canvas.add("<g"+_attrs(data_plot_label=kind, data_plot_layer=layer)+">", "labels")
+        canvas.pill(box.center[0], box.center[1], lines, tone, size=size, height=LABEL_HEIGHT,
+                    anchor="middle", layer="labels", where=where)
+        canvas.add("</g>", "labels")
 
-        def cost(box):
-            return (sum(box.touches(other) for other in self.boxes),
-                    sum(line_hits(a, b, box.expand(1)) for a, b in self.lines))
 
-        box = min(boxes, key=cost)
-        self.boxes.append(box.expand(2))
-        if kind:
-            self.canvas.add("<g"+_attrs(data_plot_label=kind)+">", "labels")
-        self.canvas.pill(box.left, box.center[1], value, tone, size=SMALL_PILL_SIZE, height=height, layer="labels")
-        if kind:
-            self.canvas.add("</g>", "labels")
-
-
-def around(point, gap):
-    x, y = point
-    return [(x, y-gap-11, "middle"), (x+gap+4, y, "start"), (x-gap-4, y, "end"),
-            (x, y+gap+11, "middle"), (x+gap, y-gap, "start"), (x-gap, y-gap, "end"),
-            (x+gap, y+gap, "start"), (x-gap, y+gap, "end")]
-
-
-def distance_locations(a, b, width, height):
-    dx, dy = b[0]-a[0], b[1]-a[1]
-    length = math.hypot(dx, dy)
-    nx, ny = (-dy/length, dx/length) if length else (0, 1)
-    clearance = (abs(nx)*width+abs(ny)*height)/2+4
-    # Try both sides of the midpoint before shifting the label along the line.
-    return [(a[0]+dx*f+nx*offset, a[1]+dy*f+ny*offset, "middle")
-            for f in (.5, .4, .6, .3, .7, .2, .8, .1, .9) for extra in (0, 4, 8, 13, 20, 30, 42)
-            for offset in (clearance+extra, -clearance-extra)]
+def segment_anchors(a, b):
+    """Start in the middle of the measured segment and allow room to either side."""
+    return [(a[0]+(b[0]-a[0])*f, a[1]+(b[1]-a[1])*f)
+            for f in (.5, .35, .65, .2, .8)]
 
 
 def plot(canvas, spec, lay, active, frame, bounds):
     s, t = spec, canvas.theme
     on = [active is None or lid == active for lid in s.layers]
-    radii = [lay.R if focused else 9.5 for focused in on]
     points = [{nid: lay.point(i, n["x"], n["y"]) for nid, n in s.nodes.items() if s.on_layer(nid, lid)}
               for i, lid in enumerate(s.layers)]
     questions = [lay.point(i, s.query["x"], s.query["y"]) for i in range(len(on))] if s.query else []
-    annotations, distances = [], []
-    placer = Placer(canvas, bounds)
+    relations, distances, node_labels = [], [], []
+    placer = Placer(canvas, lay, bounds)
     canvas.panel(bounds)
 
     def connect(a, b, kind, quiet=False):
         plot_line(canvas, a, b, kind, quiet=quiet)
-        placer.lines.append((a, b))
+        placer.lines.append((a, b, 4.5 if kind in ("path", "descend") else 1.5))
 
+    def reserve(point, radius):
+        x, y = point
+        r = radius+3
+        placer.points.append(Rect(x-r, y-r, x+r, y+r))
+
+    states = frame_states(frame)
+    node_fields = {nid: "nodes[{}].label".format(i) for i, nid in enumerate(s.nodes)}
     for i, lid in enumerate(s.layers):
         focus = lid == active
-        canvas.add("<polygon" + _attrs(points=coords(lay.corners(i)), fill=t["card"] if on[i] else t["inner"],
-                                      opacity=1 if on[i] else .62, data_layer=i, data_diagram_decoration="true",
-                                      stroke=(t["wire"]["key"][0] if t["name"] == "stage" else t["key_border"])
-                                      if focus else t["panel_border"], stroke_width=1.7 if focus else 1) + "/>", "panels")
+        canvas.add("<polygon"+_attrs(points=coords(lay.corners(i)), fill=t["card"] if on[i] else t["inner"],
+                                     opacity=1 if on[i] else .62, data_layer=i, data_diagram_decoration="true",
+                                     stroke=(t["wire"]["key"][0] if t["name"] == "stage" else t["key_border"])
+                                     if focus else t["panel_border"], stroke_width=1.7 if focus else 1)+"/>", "panels")
         y = lay.tops[i]+lay.depths[i]/2
         x = lay.x0-14
         name = s.layer_label[lid]
-        if name:
-            canvas.text(x, y-8 if lay.stack else y, name, size=t["name_size"] if on[i] else t["body_size"],
-                        weight=600, fill=t["on_background"], anchor="end", limit=x-bounds.left-8,
-                        where="layer label", layer="labels")
+        lines = fit_lines(name, 17, x-bounds.left-8, 600, where="layers[{}].label".format(i), maximum=3)
+        height = 21*len(lines)+17*lay.stack
+        if height > lay.depths[i]:
+            raise LayoutError("layers[{}].label needs a deeper plane or a shorter name".format(i))
+        first = len(canvas.text_bounds)
+        for j, line in enumerate(lines):
+            canvas.text(x, y-height/2+10.5+21*j, line, size=17, weight=600, fill=t["on_background"],
+                        anchor="end", layer="labels", where="layers[{}].label".format(i))
         if lay.stack:
             count = len(points[i])
             noun = "개" if s.lang == "ko" else " node" if count == 1 else " nodes"
-            canvas.text(x, y+12 if name else y, str(count)+noun, size=t["detail_size"],
+            canvas.text(x, y+height/2-8.5, str(count)+noun, size=t["detail_size"],
                         fill=t["on_background"], anchor="end", layer="labels")
-        placer.boxes.append(Rect(bounds.left, y-22, x+6, y+24))
-        for px, py in points[i].values():
-            r = radii[i]+2
-            placer.boxes.append(Rect(px-r, py-r, px+r, py+r))
+        placer.labels.extend(box.expand(3) for box in canvas.text_bounds[first:])
+        for nid, (px, py) in points[i].items():
+            state = states.get(nid) if focus else None
+            r = lay.radii[i]
+            reserve((px, py), r)
+            ink = marker(canvas, px, py, r, state, quiet=not on[i], plane=i)
+            label = s.nodes[nid].get("label", nid)
+            size = t["body_size"] if on[i] else t["quiet_node_size"]
+            if text_width(label, size, 600) <= 2*r-6:
+                canvas.text(px, py, label, size=size, weight=600, fill=ink, anchor="middle",
+                            where=node_fields[nid])
+            else:
+                node_labels.append((label, i, (px, py), r, STATE_TONE[state], node_fields[nid]))
         if questions:
-            px, py = questions[i]
-            placer.boxes.append(Rect(px-13, py-13, px+13, py+13))
+            r = 12 if on[i] else 7
+            reserve(questions[i], r)
+            marker(canvas, *questions[i], r, "query", quiet=not on[i], plane=i)
 
     if lay.stack:
         for nid in s.nodes:
-            first = s.top(nid)
-            if first < len(on)-1:
-                a, b = points[first][nid], points[-1][nid]
-                connect((a[0], a[1]+lay.R), (b[0], b[1]-lay.R), "copy", True)
+            first, last = s.top(nid), len(on)-1
+            if first < last:
+                a, b = points[first][nid], points[last][nid]
+                connect((a[0], a[1]+lay.radii[first]), (b[0], b[1]-lay.radii[last]), "copy", True)
         if questions and len(questions) > 1:
             connect(questions[0], questions[-1], "query-copy", True)
 
     for i, lid in enumerate(s.layers):
         for a, b in s.links.get(lid, []):
             connect(points[i][a], points[i][b], "link", not on[i])
-        for a, b, *label in s.relations.get(lid, []):
+        for j, (a, b, *label) in enumerate(s.relations.get(lid, [])):
             pa, pb = points[i][a], points[i][b]
             connect(pa, pb, "relation", not on[i])
             if label and on[i]:
-                midpoint = ((pa[0]+pb[0])/2, (pa[1]+pb[1])/2)
-                annotations.append((label[0], around(midpoint, 5), "file"))
+                relations.append((i, j, label[0], pa, pb))
 
     if active is not None:
         i = s.layer_index[active]
         for nid in frame.get("distances") or []:
-            a, b = trim(questions[i], points[i][nid], 10, lay.R+2)
+            a, b = trim(questions[i], points[i][nid], 12, lay.R+2)
             connect(a, b, "distance")
             distances.append((a, b, nid))
         for a, b in frame.get("path") or []:
@@ -570,48 +720,30 @@ def plot(canvas, spec, lay, active, frame, bounds):
         down = frame.get("descend")
         if down:
             a, b = points[i][down], points[i+1][down]
-            connect((a[0], a[1]+lay.R+2), (b[0], b[1]-lay.R-3), "descend")
+            connect((a[0], a[1]+lay.R+2), (b[0], b[1]-lay.radii[i+1]-3), "descend")
 
+    if questions:
+        level = 0 if active is None else s.layer_index[active]
+        value = s.query.get("label", s.words["query"])
+        placer.label(value, level, [questions[level]], radius=12, kind="query", tone="bad", where="query.label")
     if distances:
         level = s.layer_index[active]
-        # A short segment has fewer free positions. Reserve its label first.
+        # Shorter measurements have fewer anchor points out of the way of dots.
         for a, b, nid in sorted(distances, key=lambda item: math.dist(*item[:2])):
-            value = "{:.2f}".format(s.dist(nid))
-            width = canvas.pill_width(value, size=SMALL_PILL_SIZE)
-            placer.label(value, distance_locations(a, b, width, SMALL_PILL_HEIGHT), "bad",
-                         fit=lambda box: lay.inset_label(level, box), kind="distance")
-
-    for i, (x, y) in enumerate(questions):
-        if (active is None and i == 0) or (active is not None and on[i]):
-            spots = [(x-gap, y+dy, "end") for dy in (0, -12, 12, -24, 24, -36, 36, -48, 48)
-                     for gap in (17, 25, 35)]
-            spots += [(x+dx, y-rise, "middle") for rise in (24, 33, 45, 57, 70)
-                      for dx in (0, -14, 14, -28, 28, -42, 42, -56, 56)]
-            placer.label(s.query.get("label", s.words["query"]), spots, "bad",
-                         fit=lambda box: lay.inset_label(i, box), kind="query")
-
-    states = frame_states(frame)
-    for i, lid in enumerate(s.layers):
-        for nid, (px, py) in points[i].items():
-            state = states.get(nid) if lid == active else None
-            r = radii[i]
-            ink = marker(canvas, px, py, r, state, quiet=not on[i])
-            label = s.nodes[nid].get("label", nid)
-            size = t["body_size"] if on[i] else 11
-            if text_width(label, size, 600) <= 2*r-6:
-                canvas.text(px, py, label, size=size, weight=600, fill=ink, anchor="middle")
-            else:
-                placer.label(label, around((px, py), r), STATE_TONE[state])
-        if questions:
-            marker(canvas, *questions[i], 12 if on[i] else 7, "query", quiet=not on[i])
-
-    for value, spots, tone in annotations:
-        placer.label(value, spots, tone)
-    marks = [(nid, word, s.top(nid)) for nid, word in (s.data.get("marks") or {}).items() if nid in s.nodes]
+            placer.label("{:.2f}".format(s.dist(nid)), level, segment_anchors(a, b),
+                         kind="distance", tone="bad", where="frame.distances")
+    marks = [(nid, value, s.top(nid), "marks") for nid, value in (s.data.get("marks") or {}).items() if nid in s.nodes]
     if active is not None:
-        marks += [(nid, word, s.layer_index[active]) for nid, word in (frame.get("marks") or {}).items() if nid in s.nodes]
-    for nid, word, i in marks:
-        placer.label(word, around(points[i][nid], radii[i]), "file" if on[i] else "off")
+        marks += [(nid, value, s.layer_index[active], "frame.marks")
+                  for nid, value in (frame.get("marks") or {}).items() if nid in s.nodes]
+    for nid, value, i, field in marks:
+        placer.label(value, i, [points[i][nid]], radius=lay.radii[i], tone="file" if on[i] else "off",
+                     where=field+"."+nid, kind="mark")
+    for label, i, point, r, tone, field in node_labels:
+        placer.label(label, i, [point], radius=r, kind="node", tone=tone, where=field)
+    for i, j, label, a, b in relations:
+        placer.label(label, i, segment_anchors(a, b), kind="relation",
+                     where="relations.{}[{}][2]".format(s.layers[i], j))
 
 
 def legend_items(s, frame, lay):
@@ -636,6 +768,86 @@ def legend_sample(canvas, x, y, kind):
     return right+t["legend_label_gap"]
 
 
+class SceneCards:
+    """Measure the active scene and the document's two-column list of other scenes."""
+
+    padding = 16
+    gap = 8
+
+    def __init__(self, spec, frame_no, theme, width):
+        self.frame_no, self.width = frame_no, width
+        frame = spec.frames[frame_no-1]
+        self.where = "frames[{}]".format(frame_no-1)
+        self.progress = "{} / {}".format(frame_no, len(spec.frames)) if theme["name"] == "stage" else ""
+        inner = width-2*self.padding
+        self.title_x = self.padding+number_width(frame_no)+12
+        progress = text_width(self.progress, 15, 600)+16 if self.progress else 0
+        self.title = fit_lines(spec.frame_title(frame), 17, width-self.title_x-self.padding-progress,
+                               600, where=self.where+".title")
+        self.note = [line for note in spec.frame_notes(frame)
+                     for line in fit_lines(note, 15, inner, where=self.where+".note")]
+        self.note_top = 15+max(24, 22*len(self.title))+8
+        self.chips, self.heading = None, ""
+        self.open_height = self.note_top + 21*len(self.note)+8
+        if frame.get("list"):
+            self.heading = spec.words["list"]
+            self.heading_width = text_width(self.heading, 14, 600)+12
+            items = [{"label": "{} {:.2f}".format(spec.nodes[nid].get("label", nid), spec.dist(nid)), "tone": "info"}
+                     for nid in frame["list"]]
+            self.chips = measure_blocks([{"type": "chips", "items": items}], theme, inner-self.heading_width,
+                                        where=self.where+".list")
+            self.open_height += self.chips.height+8
+
+        self.rows = []
+        if theme["name"] == "board":
+            other = []
+            self.closed_width = (width-self.gap)/2
+            for number, item in enumerate(spec.frames, 1):
+                if number != frame_no:
+                    room = self.closed_width-24-number_width(number)-10
+                    lines = fit_lines(spec.frame_title(item), 14.5, room, 500,
+                                      where="frames[{}].title".format(number-1))
+                    other.append((number, lines))
+            self.rows = [other[j:j+2] for j in range(0, len(other), 2)]
+        self.heights = [max(36, 14+19*max(len(lines) for _, lines in row)) for row in self.rows]
+        self.height = self.open_height+sum(self.heights)+len(self.rows)*self.gap
+
+    def draw(self, canvas, x, top):
+        theme = canvas.theme
+        canvas.add('<g data-scene-cards="true">')
+        canvas.add("<g"+_attrs(aria_current="step", data_step_number=self.frame_no)+">")
+        canvas.card(Rect(x, top, x+self.width, top+self.open_height))
+        left, right = x+self.padding, x+self.width-self.padding
+        canvas.number(left, top+15, self.frame_no)
+        for j, line in enumerate(self.title):
+            canvas.text(x+self.title_x, top+27+22*j, line, size=17, weight=600, where=self.where+".title")
+        if self.progress:
+            canvas.text(right, top+27, self.progress, size=15, weight=600, fill=theme["sub"], anchor="end")
+        for j, line in enumerate(self.note):
+            canvas.text(left, top+self.note_top+10.5+21*j, line, size=15,
+                        fill=theme["sub"], where=self.where+".note")
+        if self.chips:
+            y = top+self.open_height-self.chips.height-12
+            canvas.text(left, y+11, self.heading, size=14, weight=600, where="candidate list heading")
+            draw_blocks(canvas, Rect(left+self.heading_width, y, right, y+self.chips.height), self.chips)
+        canvas.add("</g>")
+
+        y = top+self.open_height+self.gap
+        for row, height in zip(self.rows, self.heights):
+            cy = y+height/2
+            for column, (number, lines) in enumerate(row):
+                left = x+column*(self.closed_width+self.gap)
+                canvas.add("<g"+_attrs(data_step_number=number)+">")
+                canvas.card(Rect(left, y, left+self.closed_width, y+height), soft=True)
+                side = canvas.number(left+12, cy-number_width(number)/2, number)
+                for j, line in enumerate(lines):
+                    canvas.text(left+12+side+10, cy+19*(j-(len(lines)-1)/2), line, size=14.5,
+                                weight=500, fill=theme["sub"], where="frames[{}].title".format(number-1))
+                canvas.add("</g>")
+            y += height+self.gap
+        canvas.add("</g>")
+
+
 def render(s, frame_no=None, theme="board", font=""):
     frame = s.frames[frame_no-1] if frame_no else {}
     active = frame.get("layer")
@@ -643,37 +855,35 @@ def render(s, frame_no=None, theme="board", font=""):
     data["lang"] = s.lang
     if data["title"] and theme == "board":
         data["icon"] = "layers" if s.view == "stack" else "search"
-    titles = [s.frame_title(item) for item in s.frames] if frame_no else []
-    t, lay = THEMES[theme], Layout(s, active)
-    column = max(300, StepColumn.min_width(t, titles)) if titles else 0
-    gap, margin = 20 if column else 0, t["margin"]
-    legacy_width = lay.width+gap+2*margin+(300 if column else 0)
-    width, t = narrative_canvas_size(data, t, lay.width+column+gap+2*margin, custom_width=legacy_width)
-    # Move the entire plot into its panel. The projection and distances stay in plot coordinates.
-    plot_width = width-2*margin-column-gap
+    t = dict(THEMES[theme], name_size=17, body_size=15, detail_size=13, chip_size=13,
+             annotation_size=LABEL_SIZE, quiet_node_size=12, source_size=12.5)
+    t["source"] = t["on_background"]
+    margin = t["margin"]
+    if not data["title"] and not data["summary"]:
+        t["content_top"] = margin+12
     top = t["content_top"]
-    lay = Layout(s, active, left=margin+(plot_width-lay.width)/2, top=top-14)
-    column_data = None
-    if column:
-        listed = [(s.nodes[nid].get("label", nid), "{:.2f}".format(s.dist(nid)), "info")
-                  for nid in frame.get("list") or []]
-        column_data = StepColumn(t, column, titles, frame_no-1, notes=s.frame_notes(frame),
-                                 heading=s.words["list"] if listed else "", rows=listed)
-    bottom = max(lay.planes_bottom+25, top+(column_data.height if column_data else 0))
-    rows = wrap_legend(data, t, width, legend_items(s, frame, lay))
-    note = bool(frame.get("list") or frame.get("distances"))
-    legend_y = bottom+26+22*note
+    plot_width = Layout(s, active).width
+    width = max(CANVAS_WIDTH, math.ceil(plot_width+2*margin))
+    panel_width = width-2*margin
+    lay = Layout(s, active, left=(width-plot_width)/2, top=top-14)
+    plot_bottom = lay.planes_bottom+22
+    scene_top = plot_bottom+14
+    scenes = SceneCards(s, frame_no, t, panel_width) if frame_no else None
+    bottom = scene_top+scenes.height if scenes else plot_bottom
+    rows = wrap_legend(data, t, width, legend_items(s, frame, lay), wrap_labels=True)
+    has_distances = bool(frame.get("list") or frame.get("distances"))
+    legend_y = bottom+28+22*has_distances
     height = legend_y+t["legend_row_gap"]*(len(rows)-1)+footer_bottom(t)
     canvas = Canvas(data, t, width, height, font)
     if frame_no:
-        canvas.title = " · ".join(part for part in (data["title"], titles[frame_no-1]) if part)
+        canvas.title = " · ".join(part for part in (data["title"], s.frame_title(frame)) if part)
         canvas.caption = " ".join(part for part in (data["caption"], *s.frame_notes(frame)) if part)
-    plot(canvas, s, lay, active, frame, Rect(margin, top, margin+plot_width, bottom))
-    if column_data:
-        column_data.draw(canvas, width-margin-column, top, s.words["steps"])
-    if note:
-        canvas.text(t["margin"], legend_y-22, s.words["made_up"], size=t["source_size"],
-                    fill=t["on_background"], limit=width-2*t["margin"], where="distance note", layer="labels")
+    plot(canvas, s, lay, active, frame, Rect(margin, top, width-margin, plot_bottom))
+    if scenes:
+        scenes.draw(canvas, margin, scene_top)
+    if has_distances:
+        canvas.text(margin, legend_y-22, s.words["made_up"], size=t["source_size"],
+                    fill=t["on_background"], limit=panel_width, where="distance note", layer="labels")
     canvas.footer(legend_y, rows=rows, sample=legend_sample)
     return canvas
 
@@ -683,7 +893,8 @@ def draw(spec, frame_no=None, theme="board", font=""):
 
 
 def sheet(spec, numbers, theme="board", font=""):
-    return narrative_sheet([render(spec, n, theme, font) for n in numbers], min(2, len(numbers)))
+    views = [render(spec, n, theme, font) for n in numbers]
+    return narrative_sheet(views, 1, outer_margin=views[0].theme["margin"]-12)
 
 
 def main(argv=None):

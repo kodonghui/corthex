@@ -2,6 +2,8 @@
 import re
 import unicodedata
 
+from .spec import WidthError
+
 
 FALLBACK_SCALE = 1.08
 
@@ -97,4 +99,14 @@ def wrap(text, size, width, weight=400):
             else:
                 line = trial
         lines.append(line)
+    return lines
+
+
+def fit_lines(value, size, width, weight=400, *, where, maximum=None):
+    """Wrap at spaces and name the input field if its text cannot fit."""
+    lines = wrap(value, size, width, weight)
+    if any(text_width(line, size, weight) > width+.01 for line in lines):
+        raise WidthError("{} needs a shorter word to fit its {:.0f} px column".format(where, width))
+    if maximum is not None and len(lines) > maximum:
+        raise WidthError("{} needs {} lines; shorten it to fit {} lines".format(where, len(lines), maximum))
     return lines

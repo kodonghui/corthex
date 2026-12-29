@@ -801,22 +801,23 @@ class StepColumn:
             draw_blocks(canvas, Rect(x, y, x+self.usable, y+self.details.height), self.details)
 
 
-def narrative_sheet(canvases, cols):
+def narrative_sheet(canvases, cols, *, outer_margin=None):
     """Compose equal-width views at full size, with one title and one font rule."""
     first = canvases[0]
     t, margin, gap = first.theme, first.theme["margin"], 16
     cut_x, cut_y = margin-12, t["content_top"]-12
+    outer_margin = margin if outer_margin is None else outer_margin
     cell_width = first.width - 2*cut_x
     rows = [canvases[i:i+cols] for i in range(0, len(canvases), cols)]
     bottom = t["board_inset"] if t["name"] == "board" else 0
     heights = [max(c.height-cut_y-bottom for c in row) for row in rows]
-    width = 2*margin + cols*cell_width + (cols-1)*gap
+    width = 2*outer_margin + cols*cell_width + (cols-1)*gap
     height = t["content_top"] + sum(heights) + (len(rows)-1)*gap + margin
     sheet = Canvas(first.data, t, max(first.width, width), height, first.font)
     sheet.has_connectors = any(canvas.has_connectors for canvas in canvases)
     y = t["content_top"]
     for row, h in zip(rows, heights):
-        x = (sheet.width-width)/2 + margin
+        x = (sheet.width-width)/2 + outer_margin
         for canvas in row:
             canvas.check_layout()
             panel = Rect(x, y, x+cell_width, y+h)

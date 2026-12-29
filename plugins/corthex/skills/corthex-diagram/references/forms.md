@@ -6,6 +6,7 @@
 | `--font '<local.woff2>'` | Embed a local WOFF2 file. If `~/.corthex/fonts/PretendardVariable.woff2` exists, pass its resolved path. Otherwise the SVG uses the theme's font family list. |
 | `--check` | Validate the JSON and layout without writing. |
 | `--steps` | Context only, with `-o`. Write each numbered exchange and the recap. Use `--step N` to write just one frame. |
+| `--pages` | WBS and project stages. Use for presentation slides. With `-o figure.svg`, write `figure-1.svg`, `figure-2.svg` and so on, including when the series fits in one page. Use with `--check` to measure the pages without writing. |
 
 | Generator | Form references |
 | --- | --- |
@@ -48,3 +49,4 @@ Swimlane, flowchart, state, user flow, sequence, Gantt, and stage figures wrap c
 | T12 | Warning | Give a verification date for a state figure such as a stack or a matrix. |
 | T13 | Error | A connector cannot be routed with enough room. Adjust the layout or split the figure. |
 | T14 | Warning | Use a boolean example flag and provide its one-line alternative. |
+| T15 | Warning | Use `--pages` if task or stage names in a single stage-theme figure would be under 18 px on a 1920 × 1080 slide. |

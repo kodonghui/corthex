@@ -78,7 +78,9 @@ def seeded_swimlane(seed, *, dense=False):
 class TableFormsTest(unittest.TestCase):
     def render(self, data, theme="board"):
         findings, canvas = figure.evaluate(data, theme)
-        self.assertEqual(findings, [])
+        self.assertEqual([item for item in findings if item[0] != "T15"], [])
+        if findings:
+            self.assertEqual((data["form"], theme), ("wbs", "stage"))
         self.assertIsNotNone(canvas)
         return canvas
 
@@ -99,7 +101,8 @@ class TableFormsTest(unittest.TestCase):
                         spec = SKILL / "assets" / (name+".json")
                         assert_check = run(*arguments, "--check", "--", spec)
                         self.assertEqual(assert_check.returncode, 0, assert_check.stdout+assert_check.stderr)
-                        self.assertIn(b"0 findings", assert_check.stdout)
+                        self.assertIn(b"T15 Warning" if name == "wbs-memory" and theme == "stage" else b"0 findings",
+                                      assert_check.stdout)
                         output = Path(tmp).resolve() / (name+"-"+theme+".svg")
                         result = run(*arguments, "-o", output, "--", spec)
                         self.assertEqual(result.returncode, 0, result.stdout+result.stderr)
@@ -437,9 +440,9 @@ class TableFormsTest(unittest.TestCase):
                 canvas = self.render(data, theme)
                 root = shape(canvas)
                 panels = [box(root, "wbs-"+group["id"]) for group in groups]
-                self.assertEqual(len({panel.get("x") for panel in panels}), 3 if count == 8 else 2)
+                self.assertEqual(len({panel.get("x") for panel in panels}), 2)
                 self.assertIn("1/1", labels(root))
-                self.assertIn("–", labels(root))
+                self.assertIn("선행 작업 –", labels(root))
                 self.assert_checked(canvas, 0)
         groups[0]["tasks"][0]["depends"] = ["TASK-7"]
         self.assert_invalid(data, "T3", "cycle")
@@ -516,7 +519,7 @@ class TableFormsTest(unittest.TestCase):
         cases = [
             ("gantt-release", lambda d: d["rows"][0].update(label="쓰"*200), "Gantt"),
             ("swimlane-merge", lambda d: d["steps"][0].update(label="글"*200), "steps[].label"),
-            ("wbs-memory", lambda d: d["groups"][0]["tasks"][0].update(label="일"*200), "WBS"),
+            ("wbs-memory", lambda d: d["groups"][0]["tasks"][0].update(label="일"*200), "groups[0].tasks[0].label"),
             ("journey-memory", lambda d: d["rows"][0]["cells"][0].update(label="길"*200), "rows[].cells[].label"),
         ]
         for name, mutate, message in cases:

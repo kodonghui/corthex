@@ -224,10 +224,10 @@ contract from the opening conversation through presentation.
 | `form` | `stages` |
 | `groups` | Use up to six panels. Each has `id`, `label`, `cadence` (`once` per project or `repeat` per feature), and a nonempty `stages` array. Panel and card order follow their array order. |
 | `stages` | Use up to 48 cards across the panels. Each has `id`, `label`, and a nonnegative display `number`. Use `stage_key` for the actual stage key when one exists. Known stage keys select a small icon beside the number. Set `icon` to choose another shape. |
-| Outputs | Optional arrays `documents` for output paths or names and `creates` for trace ID prefixes. |
+| Outputs | Optional arrays `documents` for output paths or names and `creates` for trace ID prefixes. Each output name or path has a file icon. |
 | Checkpoint policy | Set `checkpoint: true` on the figure to show the human review badge in the title. Give a stage its own `checkpoint` value when it differs from the figure policy. |
 | Status | Optionally use `done`, `current` or `remaining` for the status badge. |
 
-The stage cards wrap into equal columns, with a shared height within each row.
-A single connector joins the last card of each row or panel to the next card in
-order. Use the [connector legend](forms.md#connector-legend) to name the stage order.
+Read the stage numbers and arrows from top to bottom. Each card shows the name and key on the left, outputs in the middle, and trace IDs, status, role and checkpoint exceptions on the right where specified. The group heading shows its cadence. Use the [connector legend](forms.md#connector-legend) to name the stage order.
+
+For presentation slides use `--theme stage --pages`. A page shows up to seven stages. The generator keeps groups together when they fit and divides longer groups evenly, preserving stage numbers.
