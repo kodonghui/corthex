@@ -751,6 +751,19 @@ def full_opacity(value):
         return False
 
 
+def nonpositive(value):
+    try:
+        return float(value.strip().rstrip("%")) <= 0
+    except ValueError:
+        return False
+
+
+def clear_paint(color, opacity):
+    color = color.strip().lower()
+    return (nonpositive(opacity) or color in NO_FILL or
+            re.fullmatch(r"#(?:[0-9a-f]{3}0|[0-9a-f]{6}00)", color) is not None)
+
+
 EMBEDDED_FONT = re.compile(
     r'@font-face\{font-family:Pretendard;src:url\(data:font/woff2;base64,[A-Za-z0-9+/]+={0,2}'
     r'\) format\("woff2"\);font-weight:100 900\}'
@@ -1064,7 +1077,7 @@ def svg_check(source):
         return box
 
     def walk(el, tr, font, anchor, in_node=False, in_cluster=False, top=False, label=None,
-             paint=("black", "1", True, True),
+             paint=("black", "1", True, True), text_stroke=("none", "1", "1"), hidden=False,
              text_flow=("horizontal-tb", "auto"), in_edge_label=False):
         nonlocal complete, count, plotted
         tag = el.tag.split("}")[-1]
@@ -1087,7 +1100,17 @@ def svg_check(source):
             return
         fill, fill_opacity, opaque, normal_blend = paint
         fill, fill_opacity = prop("fill", fill), prop("fill-opacity", fill_opacity)
-        opaque = (opaque and full_opacity(prop("opacity", "1")) and
+        opacity = prop("opacity", "1")
+        hidden = hidden or nonpositive(opacity)
+        stroke, stroke_opacity, stroke_width = text_stroke
+        stroke = prop("stroke", stroke)
+        stroke_opacity, stroke_width = prop("stroke-opacity", stroke_opacity), prop("stroke-width", stroke_width)
+        if tag == "text":
+            width = stroke_width.strip()
+            no_stroke = clear_paint(stroke, stroke_opacity) or nonpositive(width[:-2] if width.endswith("px") else width)
+            if hidden or (no_stroke and clear_paint(fill, fill_opacity) and not list(el)):
+                return
+        opaque = (opaque and full_opacity(opacity) and
                   all(prop(key, "none") == "none" for key in ("mask", "clip-path", "filter")))
         normal_blend = normal_blend and prop("mix-blend-mode", "normal") == "normal"
         owner = el.get("data-diagram-label-for")
@@ -1321,6 +1344,7 @@ def svg_check(source):
                 opaque_shapes[no] = radii
             for child in el:
                 walk(child,tr,font,anchor,in_node,in_cluster,label=label,paint=(fill,fill_opacity,opaque,normal_blend),
+                     text_stroke=(stroke, stroke_opacity, stroke_width), hidden=hidden,
                      text_flow=(writing, baseline),in_edge_label=in_edge_label)
         except CurvedPath:
             finding("R2","error","connector {} uses a curve or arc other than a tangent right-angle turn up to 14 px".format(no))

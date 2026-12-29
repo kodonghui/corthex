@@ -16,6 +16,7 @@ from .widths import text_width
 
 
 DEVICES = {"pc": ("PC", "PC"), "phone": ("Phone", "휴대폰")}
+LINK_KINDS = ("pass", "back", "failure")
 BUTTONS = ("buttons", {"id": identifier, "label": string}, {"disabled": boolean})
 FIELDS = {"kind": choice("screen", "dialog", "process"), "address": string, "sees": array(string),
           "devices": array(choice(*DEVICES), 1), "buttons": array(object_record),
@@ -43,7 +44,7 @@ class View:
 
 def _validate(data, findings):
     validate_graph(data, findings, "screens", "links", {}, FIELDS,
-                   {"kind": choice("pass", "back", "failure")}, row_fields=(BUTTONS,))
+                   {"kind": choice(*LINK_KINDS)}, row_fields=(BUTTONS,), legend_kinds=("key", *LINK_KINDS))
     if failed(findings):
         return
     for i, node in enumerate(data["screens"]):
@@ -286,7 +287,8 @@ def _draw_journey(data, theme, font, first, edges, failure, selected, positions,
             limit_width(label.width, 0, "links[{}].label".format(index[edge.id]))
         links.append(make_link(edge, sides, theme, offset=offset, label=label))
     legend = flow_legend(data, edges, {"key": ("Main journey", "주 흐름"), "pass": ("Next", "이동"),
-                                     "back": ("Return", "돌아감"), "grade": ("Failure", "실패")})
+                                     "back": ("Return", "돌아감"), "grade": ("Failure", "실패")},
+                         aliases={"failure": "grade"})
     cells = [Cell(id, *positions[id], view.width, view.height) for id, view in views.items()]
     top = theme["content_top"] + (56 if top_returns else 0)
     grid = grid_for(data, theme, cells, links, legend, top=top, row_gap=86, spread=0,

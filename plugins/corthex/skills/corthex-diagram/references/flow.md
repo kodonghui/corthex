@@ -49,7 +49,7 @@ conditions and the exceptions from SPEC-010 and FL-005.
 | Decision `branches` | Each row has `id`, a short condition `label` such as `Yes`, and an optional `detail`. Each row supplies one outgoing port. |
 | Card appearance | Optional `icon`, `tone`, `role` (`person`, `ai`, `automatic` or `system`), `key`, `gap` or `outside`. |
 | `links` | An array of `id`, `from` and `to` records. Start a decision link at `card.row`, for example `check.yes`. Use card IDs for other origins and for all destinations. |
-| Link meaning | The default `kind` is `pass`. Use `back` for a return, or use `read`, `write`, `block` or `grade` where appropriate. `path: "key"` marks one connected, directed main path. |
+| Link meaning | The default `kind` is `pass`. Use `back` for a return, or use `read`, `write`, `block` or `grade` where appropriate. `path: "key"` marks one connected, directed main path. Use the [connector legend](forms.md#connector-legend) to name a connector kind. |
 
 With no coordinates, the first start card anchors the main column. Mark its
 links with `path: "key"`, or place the main successor before the other
@@ -93,6 +93,7 @@ five values defined for `change_sets.state`.
 Use the same ID for `from` and `to` to draw a self-loop. Use two transitions
 with separate IDs and events for a move in each direction. Use `path: "key"`
 for one directed main path. The other connector kinds match flowchart links.
+Use the [connector legend](forms.md#connector-legend) to name a connector kind.
 Without coordinates, the initial state anchors the layout. States at the same
 number of transitions from it share a level. Choices spread around their
 source and levels wrap to the next row when the columns exceed the canvas.
@@ -126,7 +127,7 @@ confirmation from the changes page through the record request.
 | Screen rows | `sees` lists visible content. Each `buttons` entry has `id` and `label`. Set `disabled: true` when a control cannot be used. |
 | Background work | Set `kind: "process"` and give it a `role`. Use optional `sub` for the API or job name and `notes` for the work performed. |
 | `links` | Each link has `id`, `from` and `to`. Use `screen.button` to link from an enabled button. Use a plain card ID when linking from a process and for every destination. |
-| Link meaning | Use `path: "key"` for one main journey. The other link kinds are `pass` (default), `back` and `failure`. Failure adds a named pill and uses a dashed neutral connector. Supply an optional `label` to explain the outcome. |
+| Link meaning | Use `path: "key"` for one main journey. The other link kinds are `pass` (default), `back` and `failure`. Failure adds a named pill and uses a dashed neutral connector. Supply an optional `label` to explain the outcome. Use the [connector legend](forms.md#connector-legend) to name a connector kind. |
 
 Without coordinates, the first screen anchors the layout. The number of links
 from it sets each level. Sibling screens spread around their source and the
@@ -229,4 +230,4 @@ contract from the opening conversation through presentation.
 
 The stage cards wrap into equal columns, with a shared height within each row.
 A single connector joins the last card of each row or panel to the next card in
-order.
+order. Use the [connector legend](forms.md#connector-legend) to name the stage order.

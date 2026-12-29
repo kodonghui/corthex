@@ -12,7 +12,8 @@ from .icons import ICONS
 from .route import (LINE_SEPARATION, Cell, Link, Port, Rect, RouteBudget, RouteError, RoutingSpace,
                     label_channel_height, label_channel_width, layout_grid, link_order, link_tie, route)
 from .spec import (OBJECTS, LayoutError, WidthError, accepts, array, boolean, check_key_budget, choice, endpoint,
-                   error, failed, form_fields, identifier, integer, mapping, record, span, string, unique, wire_kind)
+                   error, failed, form_fields, identifier, integer, mapping, record, span, string, unique,
+                   unique_legend_kinds, wire_kind)
 from .theme import BADGE_NAME_GAP, LINE_LABELS, ROLES, SMALL_PILL_SIZE, THEMES, WIDTHS
 from .widths import text_width
 
@@ -70,7 +71,7 @@ def _semantics(data, findings):
         error(findings, "T3", "links", "use at most 20 links; split the figure")
     unique([t["id"] for t in tables], findings, "tables")
     unique([link["id"] for link in links], findings, "links")
-    unique([item["kind"] for item in data.get("legend", ())], findings, "legend")
+    unique_legend_kinds(data.get("legend", ()), findings)
     fields, occupied = {}, set()
     for i, table in enumerate(tables):
         where = "tables[{}]".format(i)

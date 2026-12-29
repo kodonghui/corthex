@@ -8,7 +8,8 @@ from .icons import ICONS
 from .route import (SIDES, Cell, Link, Port, Rect, RouteBudget, RouteError, RoutingSpace,
                     label_channel_height, label_channel_width, layout_grid, link_order, link_tie, route)
 from .spec import (OBJECTS, LayoutError, WidthError, array, boolean, check_key_budget, choice, error, failed,
-                   endpoint, form_fields, identifier, integer, mapping, record, span, string, unique, wire_kind)
+                   endpoint, form_fields, identifier, integer, mapping, record, span, string, unique,
+                   unique_legend_kinds, wire_kind)
 from .theme import LINE_LABELS, WIDTHS
 from .widths import text_width
 
@@ -75,7 +76,7 @@ def validate_graph(data, findings, *, kinds=tuple(LINE_LABELS), form_required=No
     unique([item["id"] for item in cards], findings, "cards")
     unique([item["id"] for item in links], findings, "links")
     unique([item["id"] for item in data.get("panels", ())], findings, "panels")
-    unique([item["kind"] for item in data.get("legend", ())], findings, "legend")
+    unique_legend_kinds(data.get("legend", ()), findings)
     available, covered = {}, set()
     try:
         for id in panels:

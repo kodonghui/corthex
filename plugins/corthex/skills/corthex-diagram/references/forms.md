@@ -13,6 +13,23 @@
 | [concept-figure.py](../scripts/concept-figure.py) | [Concept figures](concept.md) |
 | [stepped-figure.py](../scripts/stepped-figure.py) | [Stepped figures](stepped.md) |
 
+## Connector legend
+
+Use the optional top-level `legend` array in architecture, ERD, class, deployment, data flow, swimlane, flowchart, state, user flow, sequence, Gantt, and stage figures. Each entry has a distinct connector `kind` and a `label`.
+
+```json
+{
+  "legend": [
+    {"kind": "back", "label": "전표 다시 작성"},
+    {"kind": "pass", "label": "다음 담당자에게 전달"}
+  ]
+}
+```
+
+The legend shows the supplied labels in array order for the kinds the figure draws. The remaining kinds keep their default labels and order. A supported kind with zero matching connectors is omitted. Use `key` for connectors drawn in the highlighted style, `failure` for failure links in user flows, and `key` for the stage order in project stages. In class figures use the relationship kinds `inherit`, `implement`, `contain`, or `depend`.
+
+Swimlane, flowchart, state, user flow, sequence, Gantt, and stage figures wrap custom labels at spaces and continue onto additional legend rows as needed. Gantt's waiting hatch and plan outline keep their default labels after the connector entries.
+
 ## Form diagnostics
 
 | Code | Level | What to check |

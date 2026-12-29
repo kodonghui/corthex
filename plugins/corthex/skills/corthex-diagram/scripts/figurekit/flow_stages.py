@@ -28,7 +28,8 @@ MAX_STAGES = 48
 
 
 def _validate(data, findings):
-    form_fields(data, findings, {"groups": array(object_record, 1)}, {"checkpoint": boolean})
+    form_fields(data, findings, {"groups": array(object_record, 1)}, {"checkpoint": boolean},
+                legend_kinds=("key",))
     if failed(findings):
         return
     if len(data["groups"]) > MAX_GROUPS:

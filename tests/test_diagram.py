@@ -865,6 +865,38 @@ class LinkedCardOverlapTest(unittest.TestCase):
             with self.subTest(cover=cover):
                 self.assertEqual(diagram_check.svg_check(self.svg(card + text + cover)), ([], 3, 1, True))
 
+    def test_measured_large_glyph_accent_and_descender_covers(self):
+        card = '<rect x="120" y="40" width="300" height="160" fill="#eef" stroke="#333"/>'
+        label = ('<text x="130" y="150" font-size="100" font-family="DejaVu Sans"'
+                 ' data-diagram-box="130 57 253 171">Ág</text>')
+        for part, cover in (
+            ("accent", '<rect x="130" y="57" width="60" height="8" fill="#335"/>'),
+            ("descender", '<rect x="200" y="163" width="60" height="10" fill="#335"/>'),
+        ):
+            with self.subTest(part=part):
+                self.assertEqual(diagram_check.svg_check(self.svg(card + label + cover)),
+                                 ([(1, "R4", "error", "box 5 obscures text 4")], 3, 1, True))
+
+    def test_unpainted_text_is_skipped_and_visible_strokes_are_checked(self):
+        transparent = '<text x="120" y="98" font-size="14" {}>Hidden name</text>'
+        cover = '<rect x="100" y="60" width="140" height="60" fill="#eef"/>'
+        for label in (transparent.format('opacity="0"'),
+                      transparent.format('fill="none"'),
+                      transparent.format('fill="none" stroke="#333" stroke-opacity="0%"'),
+                      transparent.format('fill="none" stroke="#333" stroke-width="0px"'),
+                      transparent.format('style="fill-opacity: 0"'),
+                      '<g style="opacity: 0%">' + transparent.format('opacity="1"') + '</g>',
+                      '<g fill="none">' + transparent.format("") + '</g>',
+                      '<text data-diagram-box="120 90 194 102" fill="#1110">Hidden name</text>'):
+            with self.subTest(label=label):
+                self.assertEqual(diagram_check.svg_check(self.svg(label + cover)), ([], 1, 1, True))
+        for label in (transparent.format('fill="none" stroke="#333"'), transparent.format('opacity=".5"'),
+                      '<g fill="none">' + transparent.format('fill="#333"') + '</g>'):
+            with self.subTest(label=label):
+                findings, bounds, connectors, complete = diagram_check.svg_check(self.svg(label + cover))
+                self.assertEqual((bounds, connectors, complete), (2, 1, True))
+                self.assertEqual([(rule, level) for _, rule, level, _ in findings], [("R4", "error")])
+
     def test_external_fill_from_stylesheet_is_not_assumed_opaque(self):
         body = ('<style>.focus{fill:none;stroke:red}</style>' + self.payment +
                 '<rect class="focus" x="105" y="65" width="130" height="50"/>')

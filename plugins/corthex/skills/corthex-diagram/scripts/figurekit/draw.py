@@ -1,4 +1,5 @@
 """Shared SVG primitives for figures built from content and measured bounds."""
+from dataclasses import dataclass
 import math
 from xml.sax.saxutils import escape, quoteattr
 
@@ -154,18 +155,42 @@ def _legend_item_width(theme, text):
             text_width(text, theme["legend_size"], 500) + theme["legend_spacing"])
 
 
+@dataclass(frozen=True)
+class ConnectorLegend:
+    items: list
+    wrap_labels: bool
+
+
 def footer_width(data, theme, items):
-    """Minimum width for an ordered legend and source on the same line."""
+    """Minimum width for the legend and source, allowing authored labels to wrap."""
+    if isinstance(items, ConnectorLegend) and items.wrap_labels:
+        legend = max((_legend_item_width(theme, word) for _, text in items.items for word in text.split()),
+                     default=0)
+        return math.ceil(legend + footer_width(data, theme, ()))
+    if isinstance(items, ConnectorLegend):
+        items = items.items
     legend = sum(_legend_item_width(theme, text) for _, text in items)
     return math.ceil(legend + text_width(_source(data), theme["source_size"]) + 2*theme["margin"])
 
 
-def wrap_legend(data, theme, width, items):
+def wrap_legend(data, theme, width, items, *, wrap_labels=False):
     """Pack entries into footer rows with room for the source on the right."""
     available = width-footer_width(data, theme, ())
     rows, used = [[]], 0
     for kind, text in items:
         need = _legend_item_width(theme, text)
+        if wrap_labels and need > available:
+            text_width_limit = available-_legend_item_width(theme, "")
+            lines = wrap(text, theme["legend_size"], text_width_limit, 500)
+            if rows[-1]:
+                rows.append([])
+            for i, line in enumerate(lines):
+                if i:
+                    rows.append([])
+                used = _legend_item_width(theme, line)
+                _fit_width(used, available, "legend label")
+                rows[-1].append((None if i else kind, line))
+            continue
         _fit_width(need, available, "legend label")
         if used+need > available:
             rows.append([])
@@ -180,6 +205,19 @@ def line_legend(kinds, language="en", names=None):
     names = names or {}
     return [(kind, names.get(kind, LINE_LABELS[kind][int(language == "ko")]))
             for kind in dict.fromkeys([*names, *LINE_LABELS]) if kind in kinds and kind in LINE_LABELS]
+
+
+def connector_legend(data, kinds, defaults, *, aliases=None, extra=()):
+    """Keep authored entries first, followed by the form's defaults and its decorations."""
+    kinds = set(kinds)
+    aliases = aliases or {}
+    authored = {}
+    for item in data.get("legend", ()):
+        kind = aliases.get(item["kind"], item["kind"])
+        if kind in kinds:
+            authored[kind] = item["label"]
+    names = {**authored, **{kind: label for kind, label in defaults.items() if kind not in authored}}
+    return ConnectorLegend(line_legend(kinds, data.get("lang"), names)+list(extra), bool(authored))
 
 
 def _gradient(name, stops, x1=0, y1=0, x2=0, y2=1):
@@ -420,7 +458,7 @@ class Canvas:
                       limit=end-label_x-ROW_GAP, where=where+".label")
         return cy
 
-    def wire_label(self, id, bounds, value, kind="pass", *, layer="labels", on_line=True):
+    def wire_label(self, id, bounds, value, kind="pass", *, layer="labels", on_line=True, backing=False):
         t = self.theme
         x, y = bounds.center
         size = t["line_label_size"]
@@ -435,6 +473,8 @@ class Canvas:
             if on_line:
                 self.add("</g>", layer)
         else:
+            if backing:
+                self.rect(bounds, t["card"], radius=3, layer=layer, id="label-"+self._wire_prefix+id)
             self.text(x, y, value, size=size, weight=600 if kind in ("key", "write") else 500,
                       fill=t["wire_ink"][kind], anchor="middle", limit=bounds.width,
                       layer=layer, where="wire label")
@@ -451,7 +491,7 @@ class Canvas:
                                     data_diagram_decoration=None if for_id else "true") + "/>", layer)
 
     def wire(self, id, points, kind="pass", *, start=True, arrow=True, dash=None, layer="wires"):
-        """Draw a rounded connector, or a decorative sample if its ID is None."""
+        """Draw a connector or sample and return the painted arrowhead bounds, if any."""
         t = self.theme
         points = corners(points)
         path = _rounded_path(points, t["wire_radius"])
@@ -478,11 +518,14 @@ class Canvas:
             shape = "M" + " L".join(" ".join(_n(v) for v in p) for p in head)
             if t["arrow_filled"]:
                 shape += " Z"
+            head_stroke = 1 if t["arrow_filled"] else sw
             self.add("<path" + _attrs(d=shape, fill=stroke if t["arrow_filled"] else "none", stroke=stroke,
-                                      stroke_width=1 if t["arrow_filled"] else sw, stroke_linejoin="round",
+                                      stroke_width=head_stroke, stroke_linejoin="round",
                                       stroke_linecap="round", data_diagram_arrow_for=self._wire_prefix+id if edge else None,
                                       data_diagram_box=_coords(box) if edge else None,
                                       data_diagram_decoration=None if edge else "true") + "/>", layer)
+            return box.expand(head_stroke/2)
+        return None
 
     def legend_wire(self, x, y, kind, *, dash=None):
         """Draw a connector or hatch sample and return the legend label's x."""
@@ -508,6 +551,10 @@ class Canvas:
     def footer(self, y, items=(), *, sample=None, rows=None, legend_id=None):
         """Place the legend and source at the common bottom margin."""
         t = self.theme
+        if isinstance(items, ConnectorLegend):
+            if rows is None and items.wrap_labels:
+                rows = wrap_legend(self.data, t, self.width, items.items, wrap_labels=True)
+            items = items.items
         rows = rows or (items,)
         _fit_width(max(footer_width(self.data, t, row) for row in rows), self.width, "legend and source")
         offset = footer_bottom(t)
@@ -522,7 +569,8 @@ class Canvas:
         for row in rows:
             x = t["margin"]
             for kind, label in row:
-                x = draw_sample(self, x, y, kind)
+                x = (x+t["legend_sample"]+t["legend_label_gap"] if kind is None else
+                     draw_sample(self, x, y, kind))
                 x = self.text(x, y, label, size=t["legend_size"], weight=500, fill=t["on_background"],
                               layer="labels").right + t["legend_spacing"]
             y += t["legend_row_gap"]

@@ -6,7 +6,7 @@ import math
 from figurekit import spec
 
 from .blocks import CardLayout, draw_card, measure_card, validate_blocks
-from .draw import Canvas, _attrs, _n, footer_width, header_width, label_space, line_legend, number_width, pill_width
+from .draw import Canvas, _attrs, _n, connector_legend, footer_width, header_width, label_space, number_width, pill_width
 from .icons import ICONS
 from .route import Rect
 from .spec import localized as _local, wire_kind as _kind
@@ -29,7 +29,8 @@ NOTE_CLEARANCE = 12
 
 def _schema(data, findings):
     spec.form_fields(data, findings, {"actors": spec.OBJECTS, "messages": spec.OBJECTS},
-                     dict.fromkeys(("phases", "notes", "activations"), OBJECT_LIST))
+                     dict.fromkeys(("phases", "notes", "activations"), OBJECT_LIST),
+                     legend_kinds=tuple(LINE_LABELS))
     if spec.failed(findings):
         return
     for i, actor in enumerate(data["actors"]):
@@ -414,7 +415,7 @@ def sequence(data, findings, theme, font):
     if spec.failed(findings):
         return None
     theme = dict(theme, source=theme["sub"] if theme["name"] == "board" else theme["on_background"])
-    legend = line_legend([_kind(message) for message in data["messages"]], data.get("lang"), {
+    legend = connector_legend(data, (_kind(message) for message in data["messages"]), {
         "key": _local(data, "Key exchange", "주요 요청"),
         "pass": _local(data, "Request", "요청"),
         "back": _local(data, "Response", "응답"),

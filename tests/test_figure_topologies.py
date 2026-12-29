@@ -6,7 +6,7 @@ from random import Random
 import unittest
 import xml.etree.ElementTree as ET
 
-from test_diagram_review import SKILL, diagram_check, figure
+from test_diagram_review import SKILL, diagram_check, figure, minimums
 from test_form_figure import SVG
 from figurekit.route import LineLabel, Link, Port, Rect, route
 from figurekit.theme import THEMES
@@ -257,6 +257,155 @@ def drawn(svg):
              for node in root.iter(SVG+"rect") if node.get("data-diagram-id")}
     # Layers number their connectors by input position, so compare the paths alone.
     return cards, sorted(node.get("d") for node in root.iter(SVG+"path") if node.get("data-diagram-edge") == "true")
+
+
+class ConnectorLegendTest(unittest.TestCase):
+    def examples(self):
+        forms = minimums()
+        flowchart = example("flowchart", HORIZONTAL, ((0, 1), (1, 2), (2, 0)))
+        state = review_state(("Draft", "Review"), (("Draft", "Review", "Submit"), ("Review", "Draft", "Retry")))
+        state["transitions"][1]["kind"] = "back"
+        user_flow = example("user-flow", HORIZONTAL[:2], ((0, 1), (1, 0)))
+        user_flow["links"][1]["kind"] = "failure"
+        swimlane = example("swimlane", HORIZONTAL[:2], ((0, 1), (1, 0)))
+        swimlane["links"][1]["kind"] = "back"
+        gantt = dict(BASE, form="gantt", axis={"start": "09:00", "end": "17:00"}, rows=[
+            {"id": "draft", "label": "Draft", "bars": [
+                {"id": "write", "start": "09:30", "end": "10:30", "label": "Write",
+                 "planned": {"start": "09:00", "end": "10:00"}},
+            ]},
+            {"id": "review", "label": "Review", "bars": [
+                {"id": "wait", "start": "11:00", "end": "12:00", "kind": "wait", "label": "Wait"},
+                {"id": "check", "start": "13:00", "end": "15:00", "label": "Check"},
+            ]},
+        ], links=[{"id": "handoff", "from": "write", "to": "wait"},
+                  {"id": "review", "from": "wait", "to": "check", "kind": "read"}])
+        return (
+            (swimlane, (("pass", "일 넘기기"), ("back", "되돌아감")), "read"),
+            (flowchart, (("pass", "분기"), ("back", "되돌아감")), "read"),
+            (state, (("pass", "상태 전이"), ("back", "되돌아감")), "read"),
+            (user_flow, (("pass", "이동"), ("failure", "실패")), "key"),
+            (forms["sequence"], (("pass", "요청"), ("back", "응답")), "read"),
+            (gantt, (("pass", "작업 순서"), ("read", "읽기")), "back"),
+            (forms["stages"], (("key", "단계 순서"),), None),
+        )
+
+    def checked(self, data, theme):
+        findings, canvas = figure.evaluate(data, theme)
+        self.assertEqual(findings, [])
+        svg = canvas.svg()
+        report, _, _, complete = diagram_check.svg_check(svg)
+        self.assertEqual((report, complete), ([], True))
+        return svg
+
+    def entries(self, svg, theme, rows=1):
+        items = [node for node in ET.fromstring(svg).iter(SVG+"text")
+                 if float(node.get("font-size")) == THEMES[theme]["legend_size"]]
+        bottom = max(float(node.get("y")) for node in items)
+        top = bottom-(rows-1)*THEMES[theme]["legend_row_gap"]
+        return [node for node in items if float(node.get("y")) >= top-.01]
+
+    def test_authored_korean_labels_order_and_defaults(self):
+        for data, defaults, unused in self.examples():
+            for theme in THEMES:
+                with self.subTest(form=data["form"], theme=theme):
+                    data = dict(data, lang="ko")
+                    suffix = ["대기", "점선은 계획"] if data["form"] == "gantt" else []
+                    baseline = self.checked(data, theme)
+                    self.assertEqual([item.text for item in self.entries(baseline, theme)],
+                                     [label for _, label in defaults]+suffix)
+                    authored = [{"kind": kind, "label": "연결 안내 {}".format(i)}
+                                for i, (kind, _) in enumerate(reversed(defaults), 1)]
+                    if unused:
+                        absent = {"kind": unused, "label": "그림에 없는 연결"}
+                        self.assertEqual(self.checked(dict(data, legend=[absent]), theme), baseline)
+                        svg = self.checked(dict(data, legend=[absent, authored[0]]), theme)
+                        self.assertEqual([item.text for item in self.entries(svg, theme)],
+                                         [authored[0]["label"], defaults[0][1]]+suffix)
+                    else:
+                        self.assertEqual(self.checked(dict(data, legend=[]), theme), baseline)
+                    svg = self.checked(dict(data, legend=authored), theme)
+                    self.assertEqual([item.text for item in self.entries(svg, theme)],
+                                     [item["label"] for item in authored]+suffix)
+
+    def test_long_korean_legend_wraps_in_the_original_width(self):
+        long_label = ("접수한 서류와 검토 결과를 다음 담당자에게 전달합니다 " * 4).strip()
+        for data, defaults, _ in self.examples():
+            for theme in THEMES:
+                with self.subTest(form=data["form"], theme=theme):
+                    data = dict(data, lang="ko")
+                    baseline = ET.fromstring(self.checked(data, theme))
+                    legend = [{"kind": defaults[0][0], "label": long_label}]
+                    svg = self.checked(dict(data, legend=legend), theme)
+                    self.assertEqual(ET.fromstring(svg).get("width"), baseline.get("width"))
+                    first, second = self.entries(svg, theme, rows=2)[:2]
+                    self.assertEqual(first.text + " " + second.text, long_label)
+                    self.assertEqual(first.get("x"), second.get("x"))
+                    self.assertAlmostEqual(float(second.get("y"))-float(first.get("y")),
+                                           THEMES[theme]["legend_row_gap"])
+
+    def test_legend_kind_must_be_supported(self):
+        data = dict(minimums()["sequence"], legend=[{"kind": "unknown", "label": "다른 연결"}])
+        findings, canvas = figure.evaluate(data)
+        self.assertIsNone(canvas)
+        self.assertIn(("T1", "error"), [(code, level) for code, level, _ in findings])
+
+    def test_every_legend_form_names_the_repeated_kind(self):
+        forms = minimums()
+        for form, kind in (("swimlane", "back"), ("flowchart", "pass"), ("state", "pass"),
+                           ("user-flow", "failure"), ("sequence", "back"), ("gantt", "pass"), ("stages", "key"),
+                           ("architecture", "pass"), ("erd", "read"), ("class", "depend"),
+                           ("deployment", "pass"), ("data-flow", "read")):
+            with self.subTest(form=form, kind=kind):
+                legend = [{"kind": kind, "label": "다시 처리"}, {"kind": kind, "label": "확인 요청"}]
+                findings, canvas = figure.evaluate(dict(forms[form], legend=legend))
+                self.assertIsNone(canvas)
+                detail = "legend[1].kind: duplicate kind '{}'. List each connector kind once".format(kind)
+                self.assertEqual(findings, [("T2", "error", detail)])
+
+    def test_class_uses_the_relationship_kind_in_its_legend(self):
+        data = example("class", HORIZONTAL[:2], ((0, 1),))
+        data["lang"] = "ko"
+        data["legend"] = [{"kind": "key", "label": "쓰이지 않는 선"}, {"kind": "depend", "label": "자료 참조"}]
+        for theme in THEMES:
+            with self.subTest(theme=theme):
+                entries = [item.text for item in self.entries(self.checked(data, theme), theme)]
+                self.assertEqual(entries, ["자료 참조", "+ 공개  ·  − 비공개"])
+        findings, canvas = figure.evaluate(dict(data, legend=[{"kind": "pass", "label": "실선"}]))
+        self.assertIsNone(canvas)
+        self.assertTrue(any(code == "T1" and "legend[0].kind" in message for code, _, message in findings))
+
+    def test_gantt_plan_label_has_its_own_fixed_meaning(self):
+        data = next(spec for spec, _, _ in self.examples() if spec["form"] == "gantt")
+        data["lang"] = "ko"
+        legend = [{"kind": "grade", "label": "시험 연결"}]
+        for theme in THEMES:
+            with self.subTest(theme=theme):
+                self.assertEqual(self.checked(dict(data, legend=legend), theme), self.checked(data, theme))
+                links = [data["links"][0], dict(data["links"][1], kind="grade")]
+                entries = self.entries(self.checked(dict(data, links=links, legend=legend), theme), theme)
+                self.assertEqual([item.text for item in entries], ["시험 연결", "작업 순서", "대기", "점선은 계획"])
+
+    def test_stages_omit_the_legend_if_they_draw_no_connector(self):
+        data = minimums()["stages"]
+        group = data["groups"][0]
+        data["groups"] = [dict(group, stages=group["stages"][:1])]
+        for theme in THEMES:
+            with self.subTest(theme=theme):
+                legend = [{"kind": "key", "label": "진행 순서"}]
+                self.assertEqual(self.checked(dict(data, legend=legend), theme), self.checked(data, theme))
+
+    def test_swimlane_return_can_name_a_single_connector(self):
+        data, _, _ = self.examples()[0]
+        data["links"][1]["label"] = "서류 다시 확인"
+        for theme in THEMES:
+            for lang, name, other in (("ko", "되돌아감", "수정 요청"), ("en", "Return", "Rework")):
+                with self.subTest(theme=theme, lang=lang):
+                    svg = self.checked(dict(data, lang=lang), theme)
+                    entries = [item.text for item in self.entries(svg, theme)]
+                    self.assertIn(name, entries)
+                    self.assertNotIn(other, entries)
+                    self.assertIn("서류 다시 확인", [node.text for node in ET.fromstring(svg).iter(SVG+"text")])
 
 
 class FigureTopologiesTest(unittest.TestCase):
