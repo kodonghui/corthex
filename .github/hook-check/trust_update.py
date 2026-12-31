@@ -39,6 +39,7 @@ def trust_hooks(terminal, path, expected):
     # Enter opens the default review choice. Use the panel's advertised action;
     # a cursor key at the startup popup can be consumed before it is interactive.
     terminal.key(b"\r")
+
     def stable_review_panel():
         shown = screen(offset)
         if b"Lifecycle hooks from config and enabled plugins." not in shown or b"t trust all" not in shown:
@@ -46,23 +47,23 @@ def trust_hooks(terminal, path, expected):
         terminal.key(b"", pause=.5)
         return screen(offset) == shown
 
-    def approval_count():
-        return len(re.findall(r"(?m)^trusted_hash\s*=", path.read_text(encoding="utf-8")))
+    def approvals():
+        text = path.read_text(encoding="utf-8")
+        rows = re.findall(r"(?m)^(trusted_(?:content_)?hash)[ \t]*=[ \t]*(.+)$", text)
+        return sorted((key, value.strip()) for key, value in rows)
 
     def approved():
-        return approval_count() == expected
+        current = approvals()
+        return current != initial and sum(key == "trusted_hash" for key, _ in current) == expected
 
     terminal.wait(stable_review_panel)
-    review_screen = screen(offset)
-    initial_count = approval_count()
-    if initial_count == expected:
-        return
+    initial = approvals()
     terminal.key(b"t")
     try:
         terminal.wait(approved, timeout=3)
     except AssertionError:
-        # Retry only while the same panel remains and no approval was written.
-        if terminal.status is None and screen(offset) == review_screen and approval_count() == initial_count:
+        # A redraw can follow a dropped key without changing the approvals.
+        if terminal.status is None and approvals() == initial:
             terminal.key(b"t")
         terminal.wait(approved)
 

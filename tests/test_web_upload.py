@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 import shutil
+import stat
 import subprocess
 import sys
 import tempfile
@@ -51,9 +52,9 @@ class WebUploadTest(unittest.TestCase):
         path.write_bytes(data)
         return path
 
-    def upload(self, output, *, success=True):
+    def upload(self, output, *, success=True, env=None):
         result = subprocess.run([sys.executable, "-B", str(SCRIPT), str(self.plugin), "-o", str(output)],
-                                cwd=self.repo, capture_output=True, text=True, timeout=20)
+                                cwd=self.repo, env=env, capture_output=True, text=True, timeout=20)
         if success:
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         return result
@@ -108,6 +109,58 @@ class WebUploadTest(unittest.TestCase):
         with zipfile.ZipFile(output) as archive:
             self.assertEqual(archive.namelist(), ["plugin.json"])
             self.assertEqual(archive.read("plugin.json"), original)
+
+    def test_untracked_root_manifest_cannot_override_tracked_codex_manifest(self):
+        self.git("add", "--", "example-plugin")
+        self.write("plugin.json", b'{"name":"stale-example","version":"0.0.1"}')
+        output = self.base / "example.zip"
+        self.upload(output)
+        with zipfile.ZipFile(output) as archive:
+            manifest = json.loads(archive.read("plugin.json"))
+            self.assertEqual(manifest["name"], self.source["name"])
+            self.assertEqual(manifest["version"], self.source["version"])
+
+    def test_rejects_plugin_with_no_tracked_manifest(self):
+        self.write("plugin.json", b'{"name":"untracked-example","version":"0.0.1"}')
+        output = self.base / "example.zip"
+        result = self.upload(output, success=False)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("No tracked plugin manifest", result.stderr)
+        self.assertFalse(output.exists())
+
+    def test_untracked_default_hooks_do_not_change_archive(self):
+        self.source.pop("hooks")
+        self.write(CODEX_MANIFEST, json.dumps(self.source).encode("utf-8"))
+        self.git("add", "--", "example-plugin")
+        first = self.base / "one.zip"
+        second = self.base / "two.zip"
+        self.upload(first)
+        self.write("hooks/hooks.json", b"{}")
+        self.upload(second)
+        self.assertEqual(first.read_bytes(), second.read_bytes())
+
+    def test_ignores_inherited_git_repository_overrides(self):
+        self.write("skills/example/SKILL.md", b"# Example")
+        self.git("add", "--", "example-plugin")
+        env = dict(os.environ, GIT_DIR=str(self.base / "missing.git"), GIT_WORK_TREE=str(self.base))
+        output = self.base / "example.zip"
+        self.upload(output, env=env)
+        with zipfile.ZipFile(output) as archive:
+            self.assertEqual(archive.namelist(), ["plugin.json", "skills/example/SKILL.md"])
+
+    @unittest.skipIf(os.name == "nt", "POSIX permission bits")
+    def test_uses_umask_for_new_output_and_preserves_existing_permissions(self):
+        self.git("add", "--", "example-plugin")
+        output = self.base / "example.zip"
+        previous = os.umask(0o027)
+        try:
+            self.upload(output)
+            self.assertEqual(stat.S_IMODE(output.stat().st_mode), 0o640)
+            output.chmod(0o664)
+            self.upload(output)
+            self.assertEqual(stat.S_IMODE(output.stat().st_mode), 0o664)
+        finally:
+            os.umask(previous)
 
     def test_archives_match_even_if_source_mtime_and_mode_change(self):
         source = self.write("scripts/example.py", b"# example\n")

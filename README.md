@@ -42,6 +42,8 @@ From a Git checkout, build a plugin ZIP when you want to upload it to ChatGPT on
 python scripts/web-upload.py plugins/corthex-memory -o corthex-memory-web.zip
 ```
 
+The ZIP omits hooks and MCP servers, so automatic recording and session context work only in Claude Code and Codex. To upload a new version, remove the existing plugin, upload the new ZIP, and reconnect the plugin.
+
 ### Optional: session start context
 
 `corthex-memory` 0.2.0 adds session context and local conversation recording. Recording starts only after you accept the consent and turn it on for a registered project. It captures redacted prompts, final answers and session-end boundaries; tool calls, tool results and files are not recording inputs. C1 makes no model or network calls. Model curation, semantic search and recall are C2 work.

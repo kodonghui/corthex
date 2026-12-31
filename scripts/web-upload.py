@@ -17,6 +17,7 @@ PAYLOAD_DIRS = ("skills", "assets", "context", "scripts")
 PAYLOAD_FILES = ("LICENSE", "NOTICE")
 PORTABLE_MANIFEST = "plugin.json"
 CODEX_MANIFEST = ".codex-plugin/plugin.json"
+DEFAULT_HOOKS = "hooks/hooks.json"
 
 
 def git_program(plugin):
@@ -24,18 +25,20 @@ def git_program(plugin):
     excluded = {Path.cwd().resolve(), plugin.resolve()}
     for entry in os.environ.get("PATH", "").split(os.pathsep):
         folder = Path(entry.strip('"'))
-        if not folder.is_absolute() or folder.resolve() in excluded:
+        if not folder.is_absolute():
             continue
         candidate = folder / executable
-        if candidate.is_file() and os.access(candidate, os.X_OK):
+        if os.path.isfile(candidate) and os.access(candidate, os.X_OK) and folder.resolve() not in excluded:
             return candidate
     raise ValueError("Git is required in an absolute PATH directory")
 
 
 def tracked_entries(plugin):
-    args = [str(git_program(plugin)), "-C", str(plugin), "ls-files", "--stage", "-z", "--"]
-    args.extend(PAYLOAD_DIRS + PAYLOAD_FILES + (PORTABLE_MANIFEST, CODEX_MANIFEST))
-    result = subprocess.run(args, capture_output=True, check=True, timeout=30)
+    args = [str(git_program(plugin)), "-c", "core.fsmonitor=false", "-C", str(plugin),
+            "ls-files", "--stage", "-z", "--"]
+    args.extend(PAYLOAD_DIRS + PAYLOAD_FILES + (PORTABLE_MANIFEST, CODEX_MANIFEST, DEFAULT_HOOKS))
+    env = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
+    result = subprocess.run(args, env=env, capture_output=True, check=True, timeout=30)
     entries = {}
     for record in result.stdout.split(b"\0")[:-1]:
         info, raw_name = record.split(b"\t", 1)
@@ -58,7 +61,7 @@ def plain_mode(path):
 def package_file(plugin, name, indexed_mode):
     if indexed_mode == b"120000":
         raise ValueError(f"Symbolic link in Git: {name}")
-    if indexed_mode not in (None, b"100644", b"100755"):
+    if indexed_mode not in (b"100644", b"100755"):
         raise ValueError(f"Unsupported Git entry: {name}")
     parts = name.split("/")
     if "\\" in name or ":" in name or any(part in ("", ".", "..") for part in parts):
@@ -75,12 +78,12 @@ def package_file(plugin, name, indexed_mode):
 
 
 def manifest_bytes(plugin, tracked):
-    try:
-        return package_file(plugin, PORTABLE_MANIFEST, tracked.get(PORTABLE_MANIFEST)).read_bytes()
-    except FileNotFoundError:
-        pass
+    if PORTABLE_MANIFEST in tracked:
+        return package_file(plugin, PORTABLE_MANIFEST, tracked[PORTABLE_MANIFEST]).read_bytes()
+    if CODEX_MANIFEST not in tracked:
+        raise ValueError(f"No tracked plugin manifest: expected {PORTABLE_MANIFEST} or {CODEX_MANIFEST}")
 
-    codex_manifest = package_file(plugin, CODEX_MANIFEST, tracked.get(CODEX_MANIFEST))
+    codex_manifest = package_file(plugin, CODEX_MANIFEST, tracked[CODEX_MANIFEST])
     manifest = json.loads(codex_manifest.read_bytes())
     if not isinstance(manifest, dict):
         raise ValueError("The Codex manifest must be a JSON object")
@@ -95,7 +98,7 @@ def manifest_bytes(plugin, tracked):
             raise ValueError("The com.openai extension must be a JSON object")
         openai["interface"] = manifest.pop("interface")
 
-    had_hooks = "hooks" in manifest or (plugin / "hooks" / "hooks.json").is_file()
+    had_hooks = "hooks" in manifest or DEFAULT_HOOKS in tracked
     manifest.pop("hooks", None)
     manifest.pop("mcpServers", None)
     if had_hooks:
@@ -122,23 +125,27 @@ def write_archive(plugin, output):
     if any(destination == path.resolve() for path in files.values()):
         raise ValueError("The output path is a tracked package file")
 
-    temporary = None
-    try:
-        with tempfile.NamedTemporaryFile(dir=output.parent, prefix=".web-upload-", delete=False) as stream:
-            temporary = Path(stream.name)
-            with zipfile.ZipFile(stream, "w") as archive:
-                for name in sorted([*files, PORTABLE_MANIFEST]):
-                    entry = zipfile.ZipInfo(name, date_time=(1980, 1, 1, 0, 0, 0))
-                    entry.create_system = 3  # Unix mode bits, including when built on Windows.
-                    entry.external_attr = (stat.S_IFREG | 0o644) << 16
-                    # Storing entries makes the bytes independent of zlib versions.
-                    entry.compress_type = zipfile.ZIP_STORED
-                    data = manifest if name == PORTABLE_MANIFEST else files[name].read_bytes()
-                    archive.writestr(entry, data)
+    with tempfile.TemporaryDirectory(dir=output.parent, prefix=".web-upload-") as directory:
+        # Keep the intermediate ZIP private while its file mode follows the umask.
+        Path(directory).chmod(0o700)
+        temporary = Path(directory) / "archive.zip"
+        with zipfile.ZipFile(temporary, "x") as archive:
+            for name in sorted([*files, PORTABLE_MANIFEST]):
+                entry = zipfile.ZipInfo(name, date_time=(1980, 1, 1, 0, 0, 0))
+                entry.create_system = 3  # Unix mode bits, including when built on Windows.
+                entry.external_attr = (stat.S_IFREG | 0o644) << 16
+                # Storing entries makes the bytes independent of zlib versions.
+                entry.compress_type = zipfile.ZIP_STORED
+                data = manifest if name == PORTABLE_MANIFEST else files[name].read_bytes()
+                archive.writestr(entry, data)
+        try:
+            mode = output.lstat().st_mode
+        except FileNotFoundError:
+            pass
+        else:
+            if stat.S_ISREG(mode):
+                temporary.chmod(stat.S_IMODE(mode))
         os.replace(temporary, output)
-    finally:
-        if temporary is not None:
-            temporary.unlink(missing_ok=True)
 
 
 def main(argv=None):

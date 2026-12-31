@@ -76,8 +76,12 @@ class NativeCompatibilityGateTest(unittest.TestCase):
     def test_native_review_panel_requires_its_advertised_trust_action(self):
         with tempfile.TemporaryDirectory() as temporary:
             path = Path(temporary) / "config.toml"
-            for count, ignore_first in ((1, False), (4, False), (4, True)):
-                path.write_text("", encoding="utf-8")
+            for count, ignore_first, stale in ((1, False, False), (4, False, False),
+                                               (4, True, False), (4, False, True)):
+                hashes = ['trusted_hash = "fixture%d"' % i for i in range(count)]
+                current = "\n".join(hashes + ['trusted_content_hash = "current-package"'])
+                previous = "\n".join(hashes + ['trusted_content_hash = "old-package"']) if stale else ""
+                path.write_text(previous, encoding="utf-8")
 
                 class ReviewPanel:
                     def __init__(self):
@@ -104,14 +108,15 @@ class NativeCompatibilityGateTest(unittest.TestCase):
                                 self.data.extend(b"Redraw\n")
                         elif key == b"t" and self.panel:
                             self.trust_presses += 1
-                            if not ignore_first or self.trust_presses > 1:
-                                rows = ['trusted_hash = "fixture%d"' % i for i in range(count)]
-                                path.write_text("\n".join(rows), encoding="utf-8")
+                            if ignore_first and self.trust_presses == 1:
+                                self.data.extend(b"Review panel redrawn\n")
+                            else:
+                                path.write_text(current, encoding="utf-8")
 
-                with self.subTest(hooks=count, ignore_first=ignore_first):
+                with self.subTest(hooks=count, ignore_first=ignore_first, stale=stale):
                     panel = ReviewPanel()
                     self.trust.trust_hooks(panel, path, count)
-                    self.assertEqual(path.read_text(encoding="utf-8").count("trusted_hash"), count)
+                    self.assertEqual(path.read_text(encoding="utf-8"), current)
                     self.assertEqual(panel.trust_presses, 2 if ignore_first else 1)
                     self.assertEqual(panel.quiet_checks, 2)
 
