@@ -34,6 +34,14 @@ codex plugin marketplace add kodonghui/corthex
 codex plugin add corthex@corthex
 ```
 
+### ChatGPT 웹 업로드
+
+ChatGPT 웹에 플러그인을 올릴 때는 Git 작업 사본에서 다음 명령으로 ZIP을 만드세요.
+
+```bash
+python scripts/web-upload.py plugins/corthex-memory -o corthex-memory-web.zip
+```
+
 ### 선택: 세션 시작 문맥
 
 `corthex-memory` 0.2.0은 세션 문맥과 로컬 대화 기록을 더합니다. 동의를 확인하고 등록한 프로젝트에서 켜야 기록을 시작합니다. 가리기를 거친 프롬프트·최종 답변·세션 종료 경계를 담으며, 도구 호출·도구 결과·파일은 기록 입력이 아닙니다. C1은 모델이나 네트워크를 호출하지 않습니다. 모델 정리·의미 검색·회상은 C2 작업입니다.

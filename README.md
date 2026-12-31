@@ -34,6 +34,14 @@ codex plugin marketplace add kodonghui/corthex
 codex plugin add corthex@corthex
 ```
 
+### ChatGPT web upload
+
+From a Git checkout, build a plugin ZIP when you want to upload it to ChatGPT on the web.
+
+```bash
+python scripts/web-upload.py plugins/corthex-memory -o corthex-memory-web.zip
+```
+
 ### Optional: session start context
 
 `corthex-memory` 0.2.0 adds session context and local conversation recording. Recording starts only after you accept the consent and turn it on for a registered project. It captures redacted prompts, final answers and session-end boundaries; tool calls, tool results and files are not recording inputs. C1 makes no model or network calls. Model curation, semantic search and recall are C2 work.
