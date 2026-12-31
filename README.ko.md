@@ -34,6 +34,16 @@ codex plugin marketplace add kodonghui/corthex
 codex plugin add corthex@corthex
 ```
 
+### ChatGPT 웹 업로드
+
+ChatGPT 웹에 플러그인을 올릴 때는 Git 작업 사본에서 다음 명령으로 ZIP을 만드세요.
+
+```bash
+python scripts/web-upload.py plugins/corthex-memory -o corthex-memory-web.zip
+```
+
+ZIP에는 훅과 MCP 서버가 빠져 있어 자동 기록과 세션 맥락은 Claude Code와 Codex에서만 동작합니다. 새 버전을 올릴 때는 기존 플러그인을 삭제한 뒤 새 ZIP을 업로드하고 플러그인을 다시 연결하세요.
+
 ### 선택: 세션 시작 문맥
 
 `corthex-memory` 0.2.0은 세션 문맥과 로컬 대화 기록을 더합니다. 동의를 확인하고 등록한 프로젝트에서 켜야 기록을 시작합니다. 가리기를 거친 프롬프트·최종 답변·세션 종료 경계를 담으며, 도구 호출·도구 결과·파일은 기록 입력이 아닙니다. C1은 모델이나 네트워크를 호출하지 않습니다. 모델 정리·의미 검색·회상은 C2 작업입니다.
@@ -51,7 +61,7 @@ claude plugin install corthex-memory@corthex   # Claude Code, corthex도 함께 
 codex plugin add corthex-memory@corthex        # Codex, corthex를 추가한 뒤
 ```
 
-Codex에서는 `/hooks`에서 플러그인의 훅을 검토하고 신뢰해 주세요. 기록은 [기억 스킬](plugins/corthex-memory/skills/corthex-memory/SKILL.md)로 관리합니다. C1 0.2.0은 실제 호스트 QA와 출시 판단을 마쳤으며, 2026-11-04 결정으로 C1 한 주 시험은 생략했습니다. [출시 검증](docs/12-qa/runs/2026-11-04-memory-020-release.ko.md)을 참고하세요. 자세한 내용은 [세션 시작 문맥](docs/architecture.ko.md#세션-시작-문맥)에 있습니다.
+Codex에서는 `/hooks`에서 플러그인의 훅을 검토하고 신뢰해 주세요. 플러그인 갱신으로 내용이 바뀌면 Codex는 다시 승인할 때까지 훅을 실행하지 않으며, `codex exec`에는 훅마다 `Failed`만 표시될 수 있습니다. `/hooks`에서 바뀐 훅을 검토하고 다시 신뢰한 뒤 새 세션을 시작하세요. 기록은 [기억 스킬](plugins/corthex-memory/skills/corthex-memory/SKILL.md)로 관리합니다. C1 0.2.0은 실제 호스트 QA와 출시 판단을 마쳤으며, 2026-11-04 결정으로 C1 한 주 시험은 생략했습니다. [출시 검증](docs/12-qa/runs/2026-11-04-memory-020-release.ko.md)을 참고하세요. 자세한 내용은 [세션 시작 문맥](docs/architecture.ko.md#세션-시작-문맥)에 있습니다.
 
 ### 선택: 프로젝트 허브
 

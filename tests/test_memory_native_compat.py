@@ -76,23 +76,49 @@ class NativeCompatibilityGateTest(unittest.TestCase):
     def test_native_review_panel_requires_its_advertised_trust_action(self):
         with tempfile.TemporaryDirectory() as temporary:
             path = Path(temporary) / "config.toml"
-            for count in (1, 4):
-                path.write_text("", encoding="utf-8")
+            for count, ignore_first, stale in ((1, False, False), (4, False, False),
+                                               (4, True, False), (4, False, True)):
+                hashes = ['trusted_hash = "fixture%d"' % i for i in range(count)]
+                current = "\n".join(hashes + ['trusted_content_hash = "current-package"'])
+                previous = "\n".join(hashes + ['trusted_content_hash = "old-package"']) if stale else ""
+                path.write_text(previous, encoding="utf-8")
+
                 class ReviewPanel:
-                    data = bytearray(("Hooks need review\n%d hooks are new or changed\nTrust all and continue\n" % count).encode())
-                    panel = False
-                    def wait(self, predicate):
-                        if not predicate():
-                            raise AssertionError("Native terminal did not reach its expected state")
+                    def __init__(self):
+                        prompt = f"Hooks need review\n{count} hooks are new or changed\nTrust all and continue\n"
+                        self.data = bytearray(prompt.encode())
+                        self.status = None
+                        self.panel = False
+                        self.quiet_checks = 0
+                        self.trust_presses = 0
+
+                    def wait(self, predicate, timeout=60):
+                        for _ in range(2):
+                            if predicate():
+                                return
+                        raise AssertionError("Native terminal did not reach its expected state")
+
                     def key(self, key, **options):
                         if key == b"\r":
                             self.panel = True
                             self.data.extend(b"Hooks\nLifecycle hooks from config \x1b[0mand enabled plugins.\nt \x1b[0mtrust all\n")
+                        elif key == b"" and self.panel:
+                            self.quiet_checks += 1
+                            if self.quiet_checks == 1:
+                                self.data.extend(b"Redraw\n")
                         elif key == b"t" and self.panel:
-                            path.write_text("\n".join('trusted_hash = "fixture%d"' % i for i in range(count)), encoding="utf-8")
-                with self.subTest(hooks=count):
-                    self.trust.trust_hooks(ReviewPanel(), path, count)
-                    self.assertEqual(path.read_text(encoding="utf-8").count("trusted_hash"), count)
+                            self.trust_presses += 1
+                            if ignore_first and self.trust_presses == 1:
+                                self.data.extend(b"Review panel redrawn\n")
+                            else:
+                                path.write_text(current, encoding="utf-8")
+
+                with self.subTest(hooks=count, ignore_first=ignore_first, stale=stale):
+                    panel = ReviewPanel()
+                    self.trust.trust_hooks(panel, path, count)
+                    self.assertEqual(path.read_text(encoding="utf-8"), current)
+                    self.assertEqual(panel.trust_presses, 2 if ignore_first else 1)
+                    self.assertEqual(panel.quiet_checks, 2)
 
     def test_lifecycle_quiet_precondition_waits_for_a_maintenance_lease(self):
         with tempfile.TemporaryDirectory() as temporary:

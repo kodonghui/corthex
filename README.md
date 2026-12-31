@@ -34,6 +34,16 @@ codex plugin marketplace add kodonghui/corthex
 codex plugin add corthex@corthex
 ```
 
+### ChatGPT web upload
+
+From a Git checkout, build a plugin ZIP when you want to upload it to ChatGPT on the web.
+
+```bash
+python scripts/web-upload.py plugins/corthex-memory -o corthex-memory-web.zip
+```
+
+The ZIP omits hooks and MCP servers, so automatic recording and session context work only in Claude Code and Codex. To upload a new version, remove the existing plugin, upload the new ZIP, and reconnect the plugin.
+
 ### Optional: session start context
 
 `corthex-memory` 0.2.0 adds session context and local conversation recording. Recording starts only after you accept the consent and turn it on for a registered project. It captures redacted prompts, final answers and session-end boundaries; tool calls, tool results and files are not recording inputs. C1 makes no model or network calls. Model curation, semantic search and recall are C2 work.
@@ -51,7 +61,7 @@ claude plugin install corthex-memory@corthex   # Claude Code; installs corthex t
 codex plugin add corthex-memory@corthex        # Codex, after corthex
 ```
 
-In Codex, open `/hooks` and review and trust the plugin's hooks. Manage recording with the [memory skill](plugins/corthex-memory/skills/corthex-memory/SKILL.md). The C1 0.2.0 release passed installed-host QA and its release decision; the maintainer removed the C1 one-week trial on 2026-11-04. See the [release qualification](docs/12-qa/runs/2026-11-04-memory-020-release.md). Details: [Session start context](docs/architecture.md#session-start-context).
+In Codex, open `/hooks` and review and trust the plugin's hooks. When a plugin update changes its contents, Codex waits for renewed approval before running its hooks, and `codex exec` may show only `Failed` for each hook. Open `/hooks` to review and trust the changed hooks, then start a new session. Manage recording with the [memory skill](plugins/corthex-memory/skills/corthex-memory/SKILL.md). The C1 0.2.0 release passed installed-host QA and its release decision; the maintainer removed the C1 one-week trial on 2026-11-04. See the [release qualification](docs/12-qa/runs/2026-11-04-memory-020-release.md). Details: [Session start context](docs/architecture.md#session-start-context).
 
 ### Optional: project hub
 
