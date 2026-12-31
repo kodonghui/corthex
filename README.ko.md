@@ -51,7 +51,7 @@ claude plugin install corthex-memory@corthex   # Claude Code, corthex도 함께 
 codex plugin add corthex-memory@corthex        # Codex, corthex를 추가한 뒤
 ```
 
-Codex에서는 `/hooks`에서 플러그인의 훅을 검토하고 신뢰해 주세요. 기록은 [기억 스킬](plugins/corthex-memory/skills/corthex-memory/SKILL.md)로 관리합니다. C1 0.2.0은 실제 호스트 QA와 출시 판단을 마쳤으며, 2026-11-04 결정으로 C1 한 주 시험은 생략했습니다. [출시 검증](docs/12-qa/runs/2026-11-04-memory-020-release.ko.md)을 참고하세요. 자세한 내용은 [세션 시작 문맥](docs/architecture.ko.md#세션-시작-문맥)에 있습니다.
+Codex에서는 `/hooks`에서 플러그인의 훅을 검토하고 신뢰해 주세요. 플러그인 갱신으로 내용이 바뀌면 Codex는 다시 승인할 때까지 훅을 실행하지 않으며, `codex exec`에는 훅마다 `Failed`만 표시될 수 있습니다. `/hooks`에서 바뀐 훅을 검토하고 다시 신뢰한 뒤 새 세션을 시작하세요. 기록은 [기억 스킬](plugins/corthex-memory/skills/corthex-memory/SKILL.md)로 관리합니다. C1 0.2.0은 실제 호스트 QA와 출시 판단을 마쳤으며, 2026-11-04 결정으로 C1 한 주 시험은 생략했습니다. [출시 검증](docs/12-qa/runs/2026-11-04-memory-020-release.ko.md)을 참고하세요. 자세한 내용은 [세션 시작 문맥](docs/architecture.ko.md#세션-시작-문맥)에 있습니다.
 
 ### 선택: 프로젝트 허브
 

@@ -51,7 +51,7 @@ claude plugin install corthex-memory@corthex   # Claude Code; installs corthex t
 codex plugin add corthex-memory@corthex        # Codex, after corthex
 ```
 
-In Codex, open `/hooks` and review and trust the plugin's hooks. Manage recording with the [memory skill](plugins/corthex-memory/skills/corthex-memory/SKILL.md). The C1 0.2.0 release passed installed-host QA and its release decision; the maintainer removed the C1 one-week trial on 2026-11-04. See the [release qualification](docs/12-qa/runs/2026-11-04-memory-020-release.md). Details: [Session start context](docs/architecture.md#session-start-context).
+In Codex, open `/hooks` and review and trust the plugin's hooks. When a plugin update changes its contents, Codex waits for renewed approval before running its hooks, and `codex exec` may show only `Failed` for each hook. Open `/hooks` to review and trust the changed hooks, then start a new session. Manage recording with the [memory skill](plugins/corthex-memory/skills/corthex-memory/SKILL.md). The C1 0.2.0 release passed installed-host QA and its release decision; the maintainer removed the C1 one-week trial on 2026-11-04. See the [release qualification](docs/12-qa/runs/2026-11-04-memory-020-release.md). Details: [Session start context](docs/architecture.md#session-start-context).
 
 ### Optional: project hub
 
