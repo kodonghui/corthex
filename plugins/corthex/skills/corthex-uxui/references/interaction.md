@@ -139,6 +139,8 @@ The walker reports, for each try, what they did, what they expected and what hap
 
 It stands in for a five-second test and a first-click test when no people are at hand, and it finds unclear labels cheaply. A model that reads a capture is not a person: it reads everything, tires of nothing and has seen many interfaces. Treat its answers as findings to fix and never as proof that people will manage. Agreement among several models is not user research or a taste vote. Where the product's users are available, five of them trying the main tasks find most of the problems that matter, and the user's own try at the checkpoint stays.
 
+When people try the task themselves, use "Watching people try it" in the `corthex-discover` skill's `references/interviews.md` to record where they got and whether they noticed a wrong result.
+
 ## 10. Before reworking a screen
 
 A rebuild drops what nobody wrote down: the zoom that worked, the shortcut, the link in the corner.

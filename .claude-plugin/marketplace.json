@@ -9,7 +9,7 @@
     {
       "name": "corthex",
       "source": "./plugins/corthex",
-      "description": "Working principles, a 15-stage project workflow with one shared six-slot contract, and a profile and project registry for one person running several projects.",
+      "description": "Working principles, a 15-stage project workflow with a shared six-slot contract, and a profile and project registry for one person running several projects. Includes methods for checking demand, diagnosing slow pages and abandoned flows, and handling outages of outside services.",
       "category": "productivity",
       "tags": [
         "workflow",

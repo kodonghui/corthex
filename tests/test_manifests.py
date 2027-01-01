@@ -138,6 +138,23 @@ class LicenseTest(unittest.TestCase):
                 if (ROOT / "NOTICE").exists():
                     self.assertEqual((plugin / "NOTICE").read_bytes(), (ROOT / "NOTICE").read_bytes())
 
+    def test_wondelai_methods_credit_the_source(self):
+        for path in (ROOT / "NOTICE", PLUGINS / "corthex" / "NOTICE"):
+            with self.subTest(path=path):
+                notice = " ".join(path.read_text(encoding="utf-8").split())
+                for credit in ("github.com/wondelai/skills", "b42b7c3fe20682c33d7153d81cfb7eb880394479",
+                               "MIT", "Copyright (c) 2025 Wondel.ai sp. z o.o.",
+                               "rewritten for CORTHEX", "no upstream skill text or code is bundled",
+                               "brief-options.md", "flow-dropoff.md", "outside-calls.md", "slow-page.md", "message.md",
+                               "brief.md (continuous-discovery, lean-analytics, lean-startup, mom-test, "
+                               "monetizing-innovation and obviously-awesome)",
+                               "wbs.md (high-output-management and team-topologies)",
+                               "message.md (made-to-stick, storybrand-messaging and improve-website)",
+                               "skills/corthex/references/writing.md, skills/corthex-video/references/checklist.md "
+                               "and skills/corthex-uxui/references/checklist.md (hillclimb)",
+                               "harness-audit rule also appears in the repository's CONTRIBUTING.md and CONTRIBUTING.ko.md"):
+                    self.assertIn(credit, notice)
+
 
 if __name__ == "__main__":
     unittest.main()

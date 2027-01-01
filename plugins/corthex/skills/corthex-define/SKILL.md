@@ -1,10 +1,10 @@
 ---
 name: corthex-define
-description: CORTHEX product definition and integration. Use when writing or reviewing a PRD, product brief, requirements (EARS wording, REQ IDs) or policy definition (POL IDs), user flows or a user flow map (Mermaid, FL IDs), service flow (서비스 흐름도, 업무 흐름도), or a functional specification (SPEC rows with exceptions and acceptance criteria) or the integration freeze (final spec cases, CRUD matrix, contract pack), and when checking requirements and specs for gaps, duplicates and contradictions. Also use when a feature change adds, defers, removes or changes approved requirements, flows or spec rows.
+description: CORTHEX product definition and integration. Use when writing or reviewing a PRD, product brief, requirements (EARS wording, REQ IDs) or policy definition (POL IDs), user flows or a user flow map (Mermaid, FL IDs), service flow (서비스 흐름도, 업무 흐름도), or a functional specification (SPEC rows with exceptions and acceptance criteria) or the integration freeze (final spec cases, CRUD matrix, contract pack), and when checking requirements and specs for gaps, duplicates and contradictions. Also use when a feature change adds, defers, removes or changes approved requirements, flows or spec rows. Use when working out how many sales or first users a product needs, or when people leave a live sign-up, booking, order or payment flow before finishing (중간에 다 나가).
 license: Apache-2.0
 metadata:
   author: kodonghui
-  version: "0.47.0"
+  version: "0.48.0"
 ---
 
 # Defining the product
@@ -33,6 +33,8 @@ This skill covers six stages. Each stage's contract, steps, checks and output te
 
 ## Notes for these stages
 
+- For how many sales or first users a product needs, read the matching section of [brief-options.md](references/brief-options.md). If that is the whole request, give the calculation and stop.
+- When people start a live sign-up, booking, order or payment flow and leave before finishing, read [flow-dropoff.md](references/flow-dropoff.md).
 - Keep brief goals and success metrics in separate Notion databases. Give them distinct IDs and link metrics to goals with a relation. See the [brief contract](references/brief.md).
 - The definition stages feed each other: each flow step names the requirements it serves, and each spec row names its requirements and flows. A requirement no flow or spec row uses is a gap to report.
 - Where Notion is the human view, the database is often the truth in a team project. With `truth: human`, refresh the read-only repository copy for later stages.

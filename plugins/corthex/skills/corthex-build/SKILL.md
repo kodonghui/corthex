@@ -1,10 +1,10 @@
 ---
 name: corthex-build
-description: CORTHEX WBS, development and QA. Use when breaking the spec into tasks (WBS, TASK IDs), planning or reviewing development work and pull requests, writing QA plans, API tests, end-to-end tests and bug files (TC and BUG IDs), fixing a bug with a failing regression test or handling a production incident, or preparing a requested learning guide or task HOWTO. Use for every QA run with browser, desktop and device walks, for formal verification of risky behaviour, for the release gate and after-release checks, and for a verification runbook.
+description: Load before investigating or fixing a bug or failure in software the user builds or runs (고쳐줘, 안 돼, 왜 이래), or a slow page (너무 느려), even when the cause looks obvious. Use for splitting or re-planning development work (할 일 쪼개기, 작업 계획, WBS, TASK IDs), developing or reviewing changes and pull requests, changing tests or CI checks, QA plans, API and end-to-end tests, bug files (TC and BUG IDs), every QA run with browser, desktop or device walks, formal verification, production incidents, the release gate and after-release checks, verification runbooks and requested learning guides or task HOWTOs.
 license: Apache-2.0
 metadata:
   author: kodonghui
-  version: "0.47.0"
+  version: "0.48.0"
 ---
 
 # Building and testing
@@ -30,18 +30,18 @@ Read the stage's reference, relevant links and product inputs. For GitHub Projec
 
 ## Notes for these stages
 
-- For a requested guide, read [references/howto.md](references/howto.md). For async AI server implementation, the worked product example is in [references/fastapi-example.md](references/fastapi-example.md).
+- For requested guides, read [references/howto.md](references/howto.md). For async AI servers, see [the example](references/fastapi-example.md).
 - For formal verification, read [references/formal-verification.md](references/formal-verification.md).
 - Repository rules lead. Use [branch checks](references/branch-rules.md) for development, integration and release PRs. Verify trace IDs.
-- A test plan comes from the user flows and the acceptance criteria, not from the code, so it can find what the code forgot.
-- QA starts and cleans up the product by its verification runbook ([how to write one](references/verify-runbook.md)).
-- On every QA run, walk the screens using [browser and desktop agents](references/browser-agents.md) or [device agents](references/device-agents.md). Apply the [release gate](references/qa.md#release-gate) before go/no-go and record the [after-release check](references/qa.md#after-release).
+- Write the test plan from the user flows and acceptance criteria, not the code, so it finds what the code forgot.
+- QA starts and cleans up the product by its verification runbook ([guide](references/verify-runbook.md)).
+- On every QA run, walk screens using [browser and desktop agents](references/browser-agents.md) or [device agents](references/device-agents.md). Apply the [release gate](references/qa.md#release-gate) before go/no-go and record the [after-release check](references/qa.md#after-release).
 - After TC runs, consider [optional exploratory testing](references/qa.md#exploratory-testing-optional).
 - A scope change to approved requirements, flows or specs is a feature change: follow the `corthex` skill's change procedure from `brief`. Keep it out of current tasks.
 
 ## Fixing a bug
 
-For every bug, follow [references/bug-fix.md](references/bug-fix.md). Record and reproduce it, fix the owning document, then add a failing regression test before fixing the code. A production incident restores the service first. A fix that changes requirements or flows is a feature change.
+For every bug, follow [references/bug-fix.md](references/bug-fix.md). Take its short path when all conditions hold. Otherwise record and reproduce it, fix its owning document, then write a failing regression test before fixing code. A production incident restores the service first. A fix that changes requirements or flows is a feature change.
 
 ## Work in NEXUS
 

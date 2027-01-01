@@ -4,7 +4,7 @@ description: "Use when designing or reworking web/app screens, dashboards, landi
 license: Apache-2.0
 metadata:
   author: kodonghui
-  version: "0.47.0"
+  version: "0.48.0"
 ---
 
 # Screens and UI motion
@@ -29,6 +29,7 @@ Turn feeling words, such as "clean" or "make it pop", into the **names and numbe
 
 ### 1. Purpose
 
+- When a landing page needs an introduction or main action, write the copy with `corthex-present`'s `references/message.md`. Design the page with this skill.
 - For a CORTHEX project presentation, follow stage `presentation` in `corthex-present`: use its script, linked scene review document and five-column scene table and obtain its checkpoint approval before making assets or building or rendering the deck. Stage `presentation` owns the presentation story, slide content, path and rehearsal; route timed media and MP4 requests to `corthex-video`. This skill adds craft and checks, not a replacement for the stage.
 
 - For a moving presentation screen, write the project-designated scene review document first: whole storyboard overview table (section number, title, intended content, duration), then each section in the order title → one-line narration → screen, with motion (what moves, where and how during the line) and durations, and sources or bases for numbers. Agree on this document before generating assets, building a moving screen or rendering even a preview. Timed video or MP4 needs the ordered cuts and their durations, the user's personal agreement and the separate production gates in `corthex-video`; route that work there, not to UX/UI. A routine small UI motion edit follows the screen procedure, not video production.

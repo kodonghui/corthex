@@ -1,15 +1,15 @@
 ---
 name: corthex-present
-description: "Use when preparing an overall CORTHEX presentation or project demo: audience, evidence, script, five-column SCENE table, presentation path (Marp slides or an interactive HTML deck, a timed video or live demo) and full rehearsal. Not for designing deck screens (corthex-uxui), making videos or MP4s (corthex-video), or diagrams in documents (corthex-diagram)."
+description: "Use when preparing an overall CORTHEX presentation or project demo: audience, evidence, script, five-column SCENE table, presentation path (Marp slides or an interactive HTML deck, a timed video or live demo) and full rehearsal. Also use for a product's one-line introduction or store text (소개 문구). Not for designing deck screens (corthex-uxui), making videos or MP4s (corthex-video), or diagrams in documents (corthex-diagram)."
 license: Apache-2.0
 metadata:
   author: kodonghui
-  version: "0.47.0"
+  version: "0.48.0"
 ---
 
 # Presentation
 
-This skill covers one stage. Its contract, steps, checks and output template are in the reference file.
+For a product's one-line introduction or store text, open [message.md](references/message.md). If the request is for copy alone, give the copy and its evidence. For stage `presentation`, read the contract, steps, checks and output template in the reference file below.
 
 | Key | Stage | Contract |
 | --- | --- | --- |

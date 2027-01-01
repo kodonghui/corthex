@@ -164,7 +164,9 @@ class StageContractTest(unittest.TestCase):
         self.assertIn("link each metric's `Goal` relation to its goal rows", brief)
         self.assertIn("product brief (Korean: 서비스 기획서)", brief)
         checks = section(brief, "## Checks")
-        self.assertEqual(re.findall(r"(?m)^([1-7])\.", checks), list("1234567"))
+        self.assertEqual(re.findall(r"(?m)^([1-8])\.", checks), list("12345678"))
+        self.assertIn("All seven required sections are present.", checks)
+        self.assertIn("never inferred from existing code or old documents", checks)
         for heading in ("One-line summary", "Problem and evidence", "Target users", "Goals", "Success metrics", "Non-goals", "Open questions"):
             self.assertIn("## " + heading, brief.split("## Output template", 1)[1])
         self.assertIn("not release-gate tests", checks)
@@ -176,6 +178,43 @@ class StageContractTest(unittest.TestCase):
         self.assertIn("\n| No. | Question | Why decide | Recommendation | Owner | Decide by |\n",
                       brief.split("## Output template", 1)[1])
         self.assertEqual(len(STAGES), 15)
+
+    def test_brief_checks_demand_before_recommending_development(self):
+        brief = read_text(SKILLS / "corthex-define" / "references" / "brief.md")
+        steps = section(brief, "## Steps")
+        numbered = dict(re.findall(r"(?m)^(\d+)\. (.+)$", steps))
+        self.assertEqual(list(numbered), list("1234567"))
+        self.assertTrue(numbered["4"].startswith("For a new brief or when revisiting its assumptions, "
+                                                "name the riskiest assumption."))
+        for number, rule in (
+            ("1", "money paid, then time spent or a workaround in use, then words"),
+            ("1", 'Praise and "I would use it" do not establish demand.'),
+            ("3", "who measures it and by when, over the same period and in the same way as the target"),
+            ("4", "the least evidence whose failure would change the plan most"),
+            ("4", "the act that counts as paying"),
+            ("4", "Accept payment during the test only if you can deliver by the end date"),
+            ("4", "or have told buyers they are placing a refundable pre-order."),
+            ("4", "pass, unclear and fail ranges that cover every result without overlap"),
+            ("4", "A sample below the minimum on that date is unclear"),
+            ("4", "the result alone starts no development and changes no approved item"),
+            ("4", "each contact, booking or payment as waiting for approval"),
+            ("4", '"no demand check" with the reason'),
+            ("4", "Write the check, or the reason for none, under Assumptions and risks."),
+        ):
+            with self.subTest(step=number, rule=rule):
+                self.assertIn(rule, numbered[number])
+        self.assertIn("8. For a new brief or when revisiting its assumptions, the riskiest assumption has a check",
+                      section(brief, "## Checks"))
+        outline, example = brief.split("## Output template", 1)[1].split("```markdown", 1)
+        required, optional = outline.split("Optional:", 1)
+        self.assertNotIn("Assumptions and risks", required)
+        self.assertIn("Assumptions and risks (needed for a new brief or when revisiting assumptions; "
+                      "holds the riskiest assumption's check or the reason for none)", optional)
+        demand_example = section(example, "## Assumptions and risks")
+        self.assertIn("a clickable prototype of the invitation flow", demand_example)
+        self.assertIn("Count each invitee once and observe at least 10 invitees", demand_example)
+        for outcome in ("Pass, at least 10 invitees", "Unclear, fewer than 10 invitees", "Fail, at least 10 invitees"):
+            self.assertIn("| " + outcome, demand_example)
 
     def test_stage_skills_share_one_procedure(self):
         blocks = {skill: section(read_text(SKILLS / skill / "SKILL.md"), "## How a stage runs") for skill in STAGE_SKILLS}
