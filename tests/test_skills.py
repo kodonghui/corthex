@@ -151,13 +151,14 @@ class MethodRoutingTest(unittest.TestCase):
                      "reproduce the problem as step 2 says", "add a failing regression test where the repository has tests",
                      "fix the code and report what you checked and what you could not",
                      "Skip the BUG file, the stage of the cause and the document comparison.",
+                     "Finish the fix before offering to register a project.",
                      "In a [production incident](#production-incidents), restore the service first, "
                      "without the records that section asks for."):
             with self.subTest(rule=rule):
                 self.assertIn(rule, short)
         steps = section(guide, "## Steps")
         reproduce = next(line for line in steps.splitlines() if line.startswith("2. **Reproduce.**"))
-        self.assertIn("When an outage of a service the product calls meets the threshold in "
+        self.assertIn("When an outage or slowdown of a service the product calls meets the threshold in "
                       "[Production incidents](#production-incidents), follow that section first. Then use "
                       "[outside-calls.md](outside-calls.md) to reproduce it and for the lasting fix.", reproduce)
 
@@ -190,7 +191,8 @@ class MethodRoutingTest(unittest.TestCase):
         self.assertIn("Tell each participant what you record and who will see it, and get their yes first.", talks)
         self.assertIn("Before a session, tell each participant what you record and who will see it, and get their yes.",
                       observation)
-        self.assertIn("For existing notes, ask whether participants agreed and remove names.", observation)
+        self.assertIn("For existing notes, ask whether participants agreed, leave out the notes of anyone who did not, "
+                      "and remove names.", observation)
         role_and_number = "Write a role and a number, such as buyer 1, instead of names."
         self.assertIn(role_and_number, talks)
         self.assertIn(role_and_number, observation)

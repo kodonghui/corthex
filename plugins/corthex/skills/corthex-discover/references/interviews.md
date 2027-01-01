@@ -26,7 +26,7 @@ Use this to find out whether a problem is worth solving or paying to solve. Tell
 
 ## Watching people try it
 
-Use this when people try a prototype or the product, or when reviewing the notes from a session. Before a session, tell each participant what you record and who will see it, and get their yes. For existing notes, ask whether participants agreed and remove names. Write a role and a number, such as buyer 1, instead of names.
+Use this when people try a prototype or the product, or when reviewing the notes from a session. Before a session, tell each participant what you record and who will see it, and get their yes. For existing notes, ask whether participants agreed, leave out the notes of anyone who did not, and remove names. Write a role and a number, such as buyer 1, instead of names.
 
 1. Give everyone the same task in words that leave out the button labels. Write the correct outcome ahead of time. Help after a participant gives up and record where you helped.
 2. Give each attempt one of four results: right the first time, right after going astray, ended on a wrong result without giving up, or gave up.
