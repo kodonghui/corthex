@@ -88,7 +88,9 @@ class MethodRoutingTest(unittest.TestCase):
     def test_build_and_discovery_route_everyday_requests(self):
         build, _ = split_frontmatter(read_text(CORE / "corthex-build" / "SKILL.md"))
         for trigger in ("before investigating or fixing a bug", "고쳐줘, 안 돼, 왜 이래", "너무 느려",
-                        "even when the cause looks obvious"):
+                        "even when the cause looks obvious",
+                        "splitting or re-planning development work (할 일 쪼개기, 작업 계획, WBS, TASK IDs)",
+                        "changing tests or CI checks"):
             self.assertIn(trigger, build["description"])
         discover, body = split_frontmatter(read_text(CORE / "corthex-discover" / "SKILL.md"))
         for trigger in ("interviews with customers, staff or operators", "인터뷰 질문", "써 보게 했어",
@@ -107,7 +109,10 @@ class MethodRoutingTest(unittest.TestCase):
             ("define", None, "flow-dropoff.md", "When people start a live sign-up, booking, order or payment flow"),
             ("build", "development.md", "outside-calls.md", "For a back end that calls a service it does not control"),
             ("build", "qa.md", "outside-calls.md", "outages of services the product calls"),
-            ("build", "bug-fix.md", "slow-page.md", "When the report is that a page is slow"),
+            ("build", "bug-fix.md", "slow-page.md",
+             "When a page is slow, or its text or layout moves while it loads, follow [slow-page.md](slow-page.md)"),
+            ("build", "bug-fix.md", "outside-calls.md",
+             "When a service the product calls is slow or down, follow [outside-calls.md](outside-calls.md)"),
             ("present", None, "message.md", "For a product's one-line introduction or store text"),
             ("present", "presentation.md", "message.md", "the one thing they should remember"),
             ("present", "presentation.md", "message.md", "for the opening scene and the main action"),

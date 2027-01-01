@@ -1,6 +1,6 @@
 ---
 name: corthex-build
-description: Load before investigating or fixing a bug or failure in software the user builds or runs (고쳐줘, 안 돼, 왜 이래), or a slow page (너무 느려), even when the cause looks obvious. Use for splitting work into tasks (할 일 쪼개기, WBS, TASK IDs), planning, developing or reviewing changes and pull requests, QA plans, API and end-to-end tests, bug files (TC and BUG IDs), every QA run with browser, desktop or device walks, formal verification, production incidents, the release gate and after-release checks, verification runbooks and requested learning guides or task HOWTOs.
+description: Load before investigating or fixing a bug or failure in software the user builds or runs (고쳐줘, 안 돼, 왜 이래), or a slow page (너무 느려), even when the cause looks obvious. Use for splitting or re-planning development work (할 일 쪼개기, 작업 계획, WBS, TASK IDs), developing or reviewing changes and pull requests, changing tests or CI checks, QA plans, API and end-to-end tests, bug files (TC and BUG IDs), every QA run with browser, desktop or device walks, formal verification, production incidents, the release gate and after-release checks, verification runbooks and requested learning guides or task HOWTOs.
 license: Apache-2.0
 metadata:
   author: kodonghui
@@ -30,10 +30,10 @@ Read the stage's reference, relevant links and product inputs. For GitHub Projec
 
 ## Notes for these stages
 
-- For a requested guide, read [references/howto.md](references/howto.md). For async AI server implementation, the worked product example is in [references/fastapi-example.md](references/fastapi-example.md).
+- For a requested guide, read [references/howto.md](references/howto.md). For async AI servers, see the example in [references/fastapi-example.md](references/fastapi-example.md).
 - For formal verification, read [references/formal-verification.md](references/formal-verification.md).
 - Repository rules lead. Use [branch checks](references/branch-rules.md) for development, integration and release PRs. Verify trace IDs.
-- A test plan comes from the user flows and the acceptance criteria, not from the code, so it can find what the code forgot.
+- Write the test plan from the user flows and acceptance criteria, not the code, so it finds what the code forgot.
 - QA starts and cleans up the product by its verification runbook ([how to write one](references/verify-runbook.md)).
 - On every QA run, walk the screens using [browser and desktop agents](references/browser-agents.md) or [device agents](references/device-agents.md). Apply the [release gate](references/qa.md#release-gate) before go/no-go and record the [after-release check](references/qa.md#after-release).
 - After TC runs, consider [optional exploratory testing](references/qa.md#exploratory-testing-optional).
