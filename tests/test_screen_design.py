@@ -260,6 +260,13 @@ class StageDesignTest(unittest.TestCase):
         self.assertIn("Keep each candidate's token changes in its own overlay", stage)
         self.assertIn("reference check results and record ID in the checkpoint", stage)
 
+    def test_mockup_uses_candidate_tokens_for_rendering_and_review(self):
+        steps = section(read_text(SCREEN / "references/mockup.md"), "## Steps")
+        self.assertIn("Use one resolver per candidate", steps)
+        self.assertIn("add its overlay last in `resolutionOrder`", steps)
+        self.assertIn("Use the candidate resolver in both CSS generation and the colour check", steps)
+        self.assertIn("Bring the selected values into the approved resolver at the checkpoint", steps)
+
     def test_open_direction_uses_one_candidate_per_original_and_votes_for_multiple(self):
         mockup = read_text(SCREEN / "references/mockup.md")
         rules = section(mockup, "## Rules for candidates")

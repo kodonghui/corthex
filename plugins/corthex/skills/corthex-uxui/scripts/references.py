@@ -45,6 +45,10 @@ SLUG = re.compile(r"[a-zA-Z0-9][a-zA-Z0-9_-]{0,79}\Z")
 WINDOWS_RESERVED = re.compile(r"(?:AUX|CON|NUL|PRN|COM[0-9]|LPT[0-9])\Z", re.I)
 
 
+class BoardRenderError(RuntimeError):
+    """Chromium could not produce a board image."""
+
+
 def require(condition, message):
     if not condition:
         raise ValueError(message)
@@ -304,7 +308,7 @@ def read_image(directory, name, label, minimum=1):
         require(min(dimensions) >= minimum, f"The shorter side must be at least {minimum} px.")
     except (OSError, ValueError, RuntimeError) as exc:
         raise ValueError(f"{label}: {exc}") from None
-    return mime, data, hashlib.sha256(data).hexdigest()
+    return mime, data, hashlib.sha256(data).hexdigest(), dimensions
 
 
 def selected_ids(pick):
@@ -410,8 +414,11 @@ def check_board_visuals(directory, record, images):
         hashes.add(image[2])
         if visual_type == "png":
             require(name == board_png_name(board["round"], page) and image[0] == "image/png"
-                    and png_dimensions(image[1])[0] >= BOARD_WIDTH and len(numbers) <= PER_PAGE,
+                    and image[3][0] >= BOARD_WIDTH,
                     "Board PNG pages need their original names and enough room for each number.")
+            first = (page - 1) * PER_PAGE + 1
+            require(numbers == list(range(first, min(page * PER_PAGE, len(items)) + 1)),
+                    "Each board PNG page needs the numbers in its original layout.")
         else:
             number = numbers[0]
             file = Path(name)
@@ -544,7 +551,7 @@ p {{ overflow-wrap: anywhere; }}
 
 
 def image_tag(image, alt):
-    mime, data, _ = image
+    mime, data, _, _ = image
     encoded = base64.b64encode(data).decode("ascii")
     return f'<img src="data:{mime};base64,{encoded}" alt="{html.escape(alt)}">'
 
@@ -579,7 +586,10 @@ article:only-child { grid-column: 1 / -1; }
 article h2 { display: flex; align-items: center; gap: 12px; height: 65px; margin: 0; font-size: 20px; }
 article strong { font-size: 56px; font-variant-numeric: tabular-nums; }
 article h2 span { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
-article img { height: 265px; object-fit: contain; object-position: top center; }
+.preview { position: relative; height: 265px; overflow: hidden; }
+.preview img { height: 265px; object-fit: contain; object-position: top center; }
+.preview.cropped img { height: auto; }
+.preview figcaption { position: absolute; right: 0; bottom: 0; padding: 3px 8px; background: white; }
 """
     ids = list(images)
     pages = []
@@ -589,8 +599,14 @@ article img { height: 265px; object-fit: contain; object-position: top center; }
             row = sources[ident]
             name = html.escape(row["name"])
             competitor = " (direct competitor)" if row.get("direct_competitor") is True else ""
+            image = images[ident]
+            width, height = image[3]
+            tall = height > 3 * width
+            preview_class = "preview cropped" if tall else "preview"
+            caption = "<figcaption>Top of capture</figcaption>" if tall else ""
             cards.append(f'<article data-number="{index}"><h2><strong>{index}</strong>'
-                         f"<span>{name}{competitor}</span></h2>{image_tag(images[ident], row['name'])}</article>")
+                         f'<span>{name}{competitor}</span></h2><figure class="{preview_class}">'
+                         f"{image_tag(image, row['name'])}{caption}</figure></article>")
             numbers.append(index)
         title = f"Originals — round {round_number}, page {page}"
         file = directory / f"render-{page}.html"
@@ -602,10 +618,12 @@ article img { height: 265px; object-fit: contain; object-position: top center; }
                      {"width": BOARD_WIDTH, "height": height, "deviceScaleFactor": 1, "mobile": False})
         browser.take("Page.loadEventFired")
         navigation = browser.call("Page.navigate", {"url": address})
-        require(not navigation.get("errorText"), "The browser could not open the local board.")
+        if navigation.get("errorText"):
+            raise BoardRenderError("The browser could not open the local board.")
         deadline = time.monotonic() + 15
         while not browser.take("Page.loadEventFired"):
-            require(time.monotonic() < deadline, "The local board did not load.")
+            if time.monotonic() >= deadline:
+                raise BoardRenderError("The local board did not load.")
             browser.pump(0.1)
         displayed = browser.evaluate("""
 Array.from(document.querySelectorAll('article[data-number]'))
@@ -615,10 +633,13 @@ Array.from(document.querySelectorAll('article[data-number]'))
         require(displayed == numbers, "The local board has missing images or numbers.")
         clip = {"x": 0, "y": 0, "width": BOARD_WIDTH, "height": height, "scale": 1}
         screenshot = browser.call("Page.captureScreenshot", {"format": "png", "clip": clip}).get("data")
-        require(has_text(screenshot), "The browser returned no board image.")
-        data = base64.b64decode(screenshot, validate=True)
-        require(data.startswith(PNG_SIGNATURE) and png_dimensions(data)[0] >= BOARD_WIDTH,
-                "The browser returned an invalid or narrow board image.")
+        try:
+            require(has_text(screenshot), "The browser returned no board image.")
+            data = base64.b64decode(screenshot, validate=True)
+            require(data.startswith(PNG_SIGNATURE) and png_dimensions(data)[0] >= BOARD_WIDTH,
+                    "The browser returned an invalid or narrow board image.")
+        except ValueError as exc:
+            raise BoardRenderError(str(exc)) from None
         pages.append((board_png_name(round_number, page), data, numbers))
     return pages
 
@@ -635,13 +656,13 @@ def board_attachments(directory, round_number, sources, images, chrome):
                     return "png", render_board_pages(browser, Path(tmp), round_number, sources, images)
                 finally:
                     browser.close()
-        except (OSError, driver["MeasureError"]) as exc:
+        except (OSError, driver["MeasureError"], BoardRenderError) as exc:
             print(f"Chromium could not render the board ({exc}). Using numbered copies.")
     else:
         print("Chromium is unavailable. Using numbered copies.")
     suffixes = {"image/png": ".png", "image/jpeg": ".jpg", "image/webp": ".webp"}
     copies = []
-    for number, (ident, (mime, data, _)) in enumerate(images.items(), 1):
+    for number, (ident, (mime, data, _, _)) in enumerate(images.items(), 1):
         name = re.sub(r"[^\w-]+", "-", sources[ident]["name"]).strip("-_")[:60] or "original"
         file = f"board-{round_number}-images/{number}-{name}{suffixes[mime]}"
         copies.append((file, data, [number]))
@@ -711,7 +732,9 @@ def make_comparison(directory, record, images, candidates, ident):
     content = ('<div class="grid">'
                f'<figure><figcaption>Original</figcaption>{image_tag(original, "Original")}</figure>'
                f'<figure><figcaption>Candidate</figcaption>{image_tag(ours, "Candidate")}</figure></div>')
-    path = directory / f"compare-{ident}-{len(comparisons)}.html"
+    identity = json.dumps([candidate["version"], original[2], ours[2]])
+    digest = hashlib.sha256(identity.encode("utf-8")).hexdigest()[:16]
+    path = directory / f"compare-{ident}-{digest}.html"
     atomic_write(path, document(f"Comparison — {ident} {candidate['version']}", content))
     print(f"Record {record['record_id']}: {path}")
     print(f"Candidate capture SHA-256: {ours[2]}")
@@ -766,4 +789,7 @@ def main(argv=None):
 
 
 if __name__ == "__main__":
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
     sys.exit(main())

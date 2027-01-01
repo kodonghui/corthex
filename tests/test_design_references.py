@@ -63,15 +63,20 @@ class ReferenceWorkflowTest(unittest.TestCase):
         (self.record_dir / "images").mkdir()
         self.record_path = self.record_dir / "references.json"
 
-    def run_cli(self, *arguments, expected=0):
+    def run_cli(self, *arguments, expected=0, io_encoding="utf-8"):
         result = subprocess.run(
             [sys.executable, str(SCRIPT), *map(str, arguments)], check=False,
-            capture_output=True, encoding="utf-8", env={**os.environ, "PYTHONUTF8": "1"},
+            capture_output=True, encoding="utf-8",
+            env={**os.environ, "PYTHONUTF8": "1", "PYTHONIOENCODING": io_encoding},
         )
         out = result.stdout + result.stderr
         self.assertEqual(result.returncode, expected, out)
         self.assertIn("cannot verify", result.stdout.splitlines()[0])
         return out
+
+    def test_piped_output_is_utf8_under_a_legacy_code_page(self):
+        output = self.run_cli("sites", "--kind", "mobile", "--all", io_encoding="cp949")
+        self.assertIn("1. Page Flows (http) — https://", output)
 
     def write(self, record):
         self.record_path.write_text(json.dumps(record), encoding="utf-8")
@@ -336,7 +341,11 @@ class ReferenceWorkflowTest(unittest.TestCase):
                 payload = path.read_text(encoding="utf-8")
                 self.assertNotIn('src="http', payload)
                 self.assertIn("font-size: 56px", payload)
-                viewed.append([int(n) for n in re.findall(r'data-number="([0-9]+)"', payload)])
+                numbers = [int(n) for n in re.findall(r'data-number="([0-9]+)"', payload)]
+                if 1 in numbers:
+                    self.assertIn('class="preview cropped"', payload)
+                    self.assertEqual(payload.count("Top of capture"), 1)
+                viewed.append(numbers)
             if method == "Page.captureScreenshot":
                 screenshots.append(png(100 + len(screenshots), 640, 840))
                 return {"data": base64.b64encode(screenshots[-1]).decode("ascii")}
@@ -347,12 +356,16 @@ class ReferenceWorkflowTest(unittest.TestCase):
         browser.evaluate.side_effect = lambda _expression: viewed[-1]
         api = {"find_browser": mock.Mock(return_value="browser"), "Browser": mock.Mock(return_value=browser),
                "MeasureError": RuntimeError}
-        self.write(self.record())
+        record = self.record()
+        record["sources"].pop()
+        record["shortlist_reason"] = "Only seven fit"
+        (self.record_dir / "images/source-1.png").write_bytes(png(1, 320, 1500))
+        self.write(record)
         with mock.patch.object(module, "load_browser_driver", return_value=api), redirect_stdout(StringIO()):
             self.assertEqual(module.main(["board", str(self.record_dir)]), 0)
         self.assertEqual(api["Browser"].call_args.args[1], ())
         browser.close.assert_called_once()
-        self.assertEqual(viewed, [[1, 2, 3, 4], [5, 6, 7, 8]])
+        self.assertEqual(viewed, [[1, 2, 3, 4], [5, 6, 7]])
         record = self.read()
         board = record["boards"][0]
         self.assertEqual(board["visual_type"], "png")
@@ -360,9 +373,11 @@ class ReferenceWorkflowTest(unittest.TestCase):
         self.assertEqual([entry["file"] for entry in attachments], ["board-1.png", "board-1-2.png"])
         self.check(record, "show")
         self.assertEqual((self.record_dir / "board-1.png").read_bytes(), screenshots[0])
-        attachments[-1]["numbers"] = [5, 6, 8]
+        attachments[-1]["numbers"] = [5, 7]
         self.check(record, "show", expected=1)
-        attachments[-1]["numbers"] = [5, 6, 7, 8]
+        attachments[0]["numbers"], attachments[-1]["numbers"] = [1, 2, 3], [4, 5, 6, 7]
+        self.check(record, "show", expected=1)
+        attachments[0]["numbers"], attachments[-1]["numbers"] = [1, 2, 3, 4], [5, 6, 7]
         (self.record_dir / "board-1-2.png").write_bytes(png(99, 640, 840))
         self.check(record, "show", expected=1)
         (self.record_dir / "board-1-2.png").write_bytes(screenshots[0])
@@ -382,6 +397,23 @@ class ReferenceWorkflowTest(unittest.TestCase):
         browser.close.assert_called_once()
         self.assertEqual(list(self.record_dir.glob("board-*.png")), [])
         self.assertIn("Using numbered copies", output.getvalue())
+        self.check(self.read(), "show")
+
+    def test_chromium_that_cannot_open_local_files_uses_numbered_copies(self):
+        module = load_script()
+        browser = mock.Mock()
+        browser.call.side_effect = lambda method, params: (
+            {"errorText": "Local file navigation is disabled"} if method == "Page.navigate" else {}
+        )
+        api = {"find_browser": mock.Mock(return_value="browser"), "Browser": mock.Mock(return_value=browser),
+               "MeasureError": RuntimeError}
+        self.write(self.record())
+        output = StringIO()
+        with mock.patch.object(module, "load_browser_driver", return_value=api), redirect_stdout(output):
+            self.assertEqual(module.main(["board", str(self.record_dir)]), 0)
+        browser.close.assert_called_once()
+        self.assertIn("Using numbered copies", output.getvalue())
+        self.assertEqual(self.read()["boards"][0]["visual_type"], "copies")
         self.check(self.read(), "show")
 
     def test_installed_chromium_renders_attachable_pngs(self):
@@ -419,6 +451,25 @@ class ReferenceWorkflowTest(unittest.TestCase):
         self.check(record, "done", expected=1)
         comparison["sha256"] = hashlib.sha256(path.read_bytes()).hexdigest()
         self.check(record, "done")
+
+    def test_a_revised_candidate_gets_a_new_comparison_without_losing_review_history(self):
+        record = self.record("named")
+        candidate = record["candidates"][0]
+        first = candidate["compares"][0]
+        self.check(record, "done")
+        self.run_cli("compare", self.record_dir, "--candidate", "draft")
+        candidate["version"] = "v3"
+        candidate["compares"] = [dict(first, version=f"v{number}") for number in range(1, 4)]
+        candidate["answer"] = {"version": "v3", "value": "revise", "words": "Tighter rows", "at": LATE}
+        self.check(record, "done")
+        self.run_cli("compare", self.record_dir, "--candidate", "draft")
+        candidate["review_history"] = [{"compares": candidate["compares"], "answer": candidate.pop("answer")}]
+        candidate["version"] = "v4"
+        candidate["compares"] = [dict(first, version="v4")]
+        self.assertIn("response pending", self.check(record, "done"))
+        self.run_cli("compare", self.record_dir, "--candidate", "draft")
+        self.assertEqual(len(list(self.record_dir.glob("compare-*.html"))), 3)
+        self.assertEqual(len(self.read()["candidates"][0]["review_history"][0]["compares"]), 3)
 
     def test_done_requires_transfer_and_matching_comparison_evidence(self):
         record = self.record("named")
