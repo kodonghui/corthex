@@ -186,6 +186,9 @@ class StartingConversationTest(unittest.TestCase):
         self.assertIn("compare every version with the user's words", summary)
         self.assertIn("List each extra field, control or step that still has no answer of its own, "
                       "even one missed when the version was shown", summary)
+        self.assertIn("Check the relationships shown by groups and repeated items. List separately whether one "
+                      "action can cover several items and whether a value or date is shared or set per item, "
+                      "where the mockup suggests it and the user has left it open.", summary)
         self.assertIn("Listing it is enough: do not hold the summary back to ask", summary)
         self.assertIn("When the user asks to wrap up, leave the questions in the summary", summary)
         procedure = section(self.text, "## Reference mockups")
