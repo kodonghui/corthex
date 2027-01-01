@@ -1,6 +1,6 @@
 ---
 name: corthex
-description: CORTHEX entry skill. Use to start product planning, discuss early screens, or summarize its starting conversation (stage 0). Also use for multi-step software work, profile setup, project registration or switching, project status or next steps, feature changes or bug fixes after stage approval, and named stages (product brief, domain discovery, requirements, user flow, service flow (서비스 흐름도, 업무 흐름도), wireframe, functional spec, ERD, API, integration, WBS, mockup, development, QA, presentation). Applies the working principles and routes to the stage skill.
+description: CORTHEX entry skill. Use to start product planning, discuss early screens, or summarize the starting conversation (stage 0). Also use for multi-step software work, CORTHEX profile setup, project registration or switching, project status or next steps, when the user wants to add, remove or change a feature or fix a bug in a project whose stages were approved, and for named stages (product brief, domain discovery, requirements, user flow, service flow (서비스 흐름도, 업무 흐름도), wireframe, functional spec, ERD, API, integration, WBS, mockup, development, QA, presentation). Applies the working principles and routes to the stage skill.
 license: Apache-2.0
 metadata:
   author: kodonghui
