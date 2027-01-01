@@ -489,12 +489,13 @@ def final_comparison(candidate):
     return comparisons
 
 
-def check_done(directory, candidates):
+def check_done(directory, candidates, *, stage0=False):
+    carried_fields = ("what",) if stage0 else ("what", "token")
     for ident, candidate in candidates.items():
         carried = objects(candidate.get("carried"), "carried")
         require(carried, f"Candidate {ident} needs a table of carried values.")
         for row in carried:
-            require_fields(row, ("what", "token"), f"Carried value on {ident}")
+            require_fields(row, carried_fields, f"Carried value on {ident}")
             require(row.get("kind") in ("measured", "estimated")
                     and is_value(row.get("from")) and is_value(row.get("to")),
                     f"Carried values on {ident} need original and applied values and a measurement kind.")
@@ -600,8 +601,9 @@ article h2 span { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2;
             name = html.escape(row["name"])
             competitor = " (direct competitor)" if row.get("direct_competitor") is True else ""
             image = images[ident]
-            width, height = image[3]
-            tall = height > 3 * width
+            source_width, source_height = image[3]
+            # Shorten captures that would fit at less than about 112 px wide in the 265 px preview.
+            tall = source_height > 2.35 * source_width
             preview_class = "preview cropped" if tall else "preview"
             caption = "<figcaption>Top of capture</figcaption>" if tall else ""
             cards.append(f'<article data-number="{index}"><h2><strong>{index}</strong>'
@@ -611,7 +613,6 @@ article h2 span { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2;
         title = f"Originals — round {round_number}, page {page}"
         file = directory / f"render-{page}.html"
         address = file.as_uri()
-        require(not urlsplit(address).netloc, "Board rendering needs a local file directory.")
         file.write_text(document(title, '<div class="grid">' + "\n".join(cards) + "</div>", style), encoding="utf-8")
         height = 430 if len(numbers) <= 2 else 795
         browser.call("Emulation.setDeviceMetricsOverride",
@@ -649,6 +650,8 @@ def board_attachments(directory, round_number, sources, images, chrome):
     program = driver["find_browser"](chrome)
     if program:
         try:
+            if urlsplit(directory.as_uri()).netloc:
+                raise BoardRenderError("Browser rendering needs a local record directory.")
             with tempfile.TemporaryDirectory(prefix=".board-render-", dir=directory) as tmp:
                 # An empty host list gives the bundled driver no page network destinations.
                 browser = driver["Browser"](program, (), [], 15, temp_base=tmp)
@@ -780,7 +783,7 @@ def main(argv=None):
                     if args.step != "show":
                         candidates = check_build(record, images, board)
                         if args.step == "done":
-                            check_done(directory, candidates)
+                            check_done(directory, candidates, stage0=record.get("stage0") is True)
                     print(f"Record {record['record_id']}: {args.step} check passed.")
     except (OSError, ValueError, RuntimeError, csv.Error) as exc:
         print(f"Error: {exc}", file=sys.stderr)

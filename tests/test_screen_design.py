@@ -263,7 +263,8 @@ class StageDesignTest(unittest.TestCase):
     def test_mockup_uses_candidate_tokens_for_rendering_and_review(self):
         steps = section(read_text(SCREEN / "references/mockup.md"), "## Steps")
         self.assertIn("Use one resolver per candidate", steps)
-        self.assertIn("add its overlay last in `resolutionOrder`", steps)
+        self.assertIn("a named set for the overlay with its token file in `sources`", steps)
+        self.assertIn("append its `#/sets/` reference to `resolutionOrder`", steps)
         self.assertIn("Use the candidate resolver in both CSS generation and the colour check", steps)
         self.assertIn("Bring the selected values into the approved resolver at the checkpoint", steps)
 

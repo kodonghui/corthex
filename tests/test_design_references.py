@@ -211,11 +211,16 @@ class ReferenceWorkflowTest(unittest.TestCase):
 
     def test_stage_zero_needs_only_actor_and_task(self):
         record = self.record()
+        full_brief = record["brief"]
         record["brief"] = {"actor_task": "Reviewer opens the pending queue"}
         self.check(record, "show", expected=1)
         record["stage0"] = True
         record = self.make_pick(record)
         self.check(record, "show")
+        del record["candidates"][0]["carried"][0]["token"]
+        self.check(record, "done")
+        record.update(stage0=False, brief=full_brief)
+        self.assertIn("needs token", self.check(record, "done", expected=1))
 
     def test_reply_to_an_old_or_unidentified_round_cannot_build(self):
         first = self.make_pick(self.record())
@@ -359,7 +364,8 @@ class ReferenceWorkflowTest(unittest.TestCase):
         record = self.record()
         record["sources"].pop()
         record["shortlist_reason"] = "Only seven fit"
-        (self.record_dir / "images/source-1.png").write_bytes(png(1, 320, 1500))
+        (self.record_dir / "images/source-1.png").write_bytes(png(1, 320, 890))
+        (self.record_dir / "images/source-2.png").write_bytes(png(2, 390, 844))
         self.write(record)
         with mock.patch.object(module, "load_browser_driver", return_value=api), redirect_stdout(StringIO()):
             self.assertEqual(module.main(["board", str(self.record_dir)]), 0)
@@ -412,6 +418,20 @@ class ReferenceWorkflowTest(unittest.TestCase):
         with mock.patch.object(module, "load_browser_driver", return_value=api), redirect_stdout(output):
             self.assertEqual(module.main(["board", str(self.record_dir)]), 0)
         browser.close.assert_called_once()
+        self.assertIn("Using numbered copies", output.getvalue())
+        self.assertEqual(self.read()["boards"][0]["visual_type"], "copies")
+        self.check(self.read(), "show")
+
+    def test_board_does_not_open_a_network_file_url_in_chromium(self):
+        module = load_script()
+        api = {"find_browser": mock.Mock(return_value="browser"), "Browser": mock.Mock(),
+               "MeasureError": RuntimeError}
+        self.write(self.record())
+        output = StringIO()
+        with mock.patch.object(module, "load_browser_driver", return_value=api), redirect_stdout(output):
+            with mock.patch.object(Path, "as_uri", return_value="file://example.test/share/board.html"):
+                self.assertEqual(module.main(["board", str(self.record_dir)]), 0)
+        api["Browser"].assert_not_called()
         self.assertIn("Using numbered copies", output.getvalue())
         self.assertEqual(self.read()["boards"][0]["visual_type"], "copies")
         self.check(self.read(), "show")
