@@ -237,6 +237,7 @@ class StartingConversationTest(unittest.TestCase):
         self.assertIn("Follow the `corthex` skill's starting conversation reference and skip this skill's stage inputs",
                       notes)
         uxui = read_text(SKILLS / "corthex-uxui" / "SKILL.md").split("\n## ", 1)[0]
+        self.assertIn("Stage 0 enters `pick` only when the user accepts the offer of originals.", uxui)
         self.assertIn("A stage 0 reference mockup usually comes before a design contract and has to be quick. "
                       "Where the project already has an approved design contract, stay within it.", uxui)
         self.assertIn("Follow the `corthex` skill's starting conversation reference", uxui)

@@ -193,6 +193,28 @@ class ReferenceWorkflowTest(unittest.TestCase):
                 del record[group][field]
                 self.check(record, step, expected=1)
 
+    def test_none_accepts_an_unavailable_step_with_user_permission(self):
+        record = self.record("none")
+        record["retry"] = {"queries": [], "reason": "", "unavailable": "This session cannot attach images."}
+        self.check(record, "show")
+        self.check(record, "build")
+        self.check(record, "done")
+
+    def test_none_unavailable_still_requires_user_permission(self):
+        for field in ("words", "place", "at"):
+            with self.subTest(field=field):
+                record = self.record("none")
+                record["retry"] = {"queries": [], "unavailable": "This session cannot capture images."}
+                del record["pick"][field]
+                self.check(record, "show")
+                self.check(record, "build", expected=1)
+
+    def test_none_requires_either_retry_queries_or_unavailability(self):
+        record = self.record("none")
+        record["retry"] = {"queries": [], "reason": "", "unavailable": " "}
+        self.check(record, "show", expected=1)
+        self.check(record, "build", expected=1)
+
     def test_named_and_delegated_still_need_images_for_build(self):
         for mode in ("named", "delegated"):
             with self.subTest(mode=mode):
@@ -286,10 +308,13 @@ class ReferenceWorkflowTest(unittest.TestCase):
         self.check(record, "show", expected=1)
         record.update(shortlist_reason="Only one fits", one_place_reason="Other examples lacked the state")
         self.check(self.make_pick(record), "show")
+        page = (self.record_dir / "board-1.html").read_text(encoding="utf-8")
+        self.assertIn("<h1>1 / 1</h1>", page)
 
     def test_board_embeds_escaped_images_and_keeps_each_round(self):
         record = self.record()
         record["sources"][0]["direct_competitor"] = True
+        record["sources"][0]["reason"] = "No view for <small> groups"
         record = self.make_pick(record)
         first = self.record_dir / "board-1.html"
         page = first.read_text(encoding="utf-8")
@@ -297,7 +322,13 @@ class ReferenceWorkflowTest(unittest.TestCase):
         self.assertIn("Screen &lt;1&gt;", page)
         self.assertIn("header stays put &amp; visible", page)
         self.assertIn("https://example.com/screen-1", page)
-        self.assertIn("competitor", page.lower())
+        self.assertIn("<title>1 / 2</title>", page)
+        self.assertIn("<h1>1 / 2</h1>", page)
+        self.assertIn(">2 / 2</", page)
+        self.assertIn("No view for &lt;small&gt; groups", page)
+        self.assertTrue(record["sources"][0]["direct_competitor"])
+        for label in ("Originals", "Data:", "Assets:", "States:", "Width:", "Gaps:", "Direct competitor"):
+            self.assertNotIn(label, page)
         self.assertIn("name=\"viewport\"", page)
         self.assertNotIn("src=\"http", page)
         record = self.make_pick(record, round_number=2)
@@ -366,6 +397,9 @@ class ReferenceWorkflowTest(unittest.TestCase):
                 path = Path(unquote(location.path.lstrip("/") if os.name == "nt" else location.path))
                 payload = path.read_text(encoding="utf-8")
                 self.assertNotIn('src="http', payload)
+                self.assertIn(f"<h1>{len(viewed) + 1} / 2</h1>", payload)
+                self.assertNotIn("Originals", payload)
+                self.assertNotIn("direct competitor", payload)
                 self.assertIn("font-size: 56px", payload)
                 numbers = [int(n) for n in re.findall(r'data-number="([0-9]+)"', payload)]
                 if 1 in numbers:
@@ -387,6 +421,7 @@ class ReferenceWorkflowTest(unittest.TestCase):
                "MeasureError": RuntimeError}
         record = self.record()
         record["sources"].pop()
+        record["sources"][0]["direct_competitor"] = True
         record["shortlist_reason"] = "Only seven fit"
         (self.record_dir / "images/source-1.png").write_bytes(png(1, 320, 890))
         (self.record_dir / "images/source-2.png").write_bytes(png(2, 390, 844))
@@ -568,6 +603,7 @@ class ReferenceWorkflowTest(unittest.TestCase):
         first_record = records[0]
         first_id = json.loads(first_record.read_text(encoding="utf-8"))["record_id"]
         self.assertTrue((first_record.parent / "images").is_dir())
+        self.assertEqual(json.loads(first_record.read_text(encoding="utf-8"))["retry"]["unavailable"], "")
         self.assertEqual((first_record.parent / ".gitignore").read_text(encoding="utf-8"), "*\n")
         before = first_record.read_bytes()
         output = self.run_cli("new", "--project", "workspace", "--screen", "inbox", "--dir", self.root)
@@ -648,7 +684,10 @@ class ReferenceCatalogTest(unittest.TestCase):
         self.assertIn("one at a time with its number and a one-line description", step)
         search = guide.split("## Find and show", 1)[1].split("### No suitable original", 1)[0]
         self.assertIn("cannot search, capture or attach images", search)
+        self.assertIn("the mode needs that step", search)
         self.assertIn("ask for an original or permission to proceed without one, and wait", search)
+        self.assertIn("Ask for a viewable capture if it cannot be opened", guide)
+        self.assertIn("The user agrees after a retry finds no fit or a required step is unavailable", guide)
 
     def test_public_catalog_has_the_expected_fields_kinds_and_no_private_links(self):
         module = load_script()

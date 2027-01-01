@@ -210,7 +210,7 @@ def create_record(project, screen, requested):
         "sources": [],
         "shortlist_reason": "",
         "one_place_reason": "",
-        "retry": {"queries": [], "reason": ""},
+        "retry": {"queries": [], "reason": "", "unavailable": ""},
         "boards": [],
         "pick": {},
         "candidates": [],
@@ -329,10 +329,11 @@ def check_show(directory, record):
         return {}
     if mode == "none":
         retry = object_field(record, "retry")
-        require_fields(retry, ("reason",), "Second search")
-        queries = retry.get("queries")
-        require(isinstance(queries, list) and queries and all(has_text(query) for query in queries),
-                "Record the second search queries.")
+        if not has_text(retry.get("unavailable")):
+            require_fields(retry, ("reason",), "Second search")
+            queries = retry.get("queries")
+            require(isinstance(queries, list) and queries and all(has_text(query) for query in queries),
+                    "Record the second search queries or what was unavailable and why.")
         return {}
     brief = object_field(record, "brief")
     require_fields(brief, ("actor_task",) if record.get("stage0") is True else BRIEF_FIELDS, "Brief")
@@ -387,6 +388,11 @@ def check_board(board, images):
 def board_png_name(round_number, page_number):
     suffix = f"-{page_number}" if page_number > 1 else ""
     return f"board-{round_number}{suffix}.png"
+
+
+def board_page_heading(page_number, original_count):
+    page_count = (original_count + PER_PAGE - 1) // PER_PAGE
+    return f"{page_number} / {page_count}"
 
 
 def check_board_visuals(directory, record, images):
@@ -602,7 +608,6 @@ article h2 span { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2;
         for index, ident in enumerate(ids[start:start + PER_PAGE], start + 1):
             row = sources[ident]
             name = html.escape(row["name"])
-            competitor = " (direct competitor)" if row.get("direct_competitor") is True else ""
             image = images[ident]
             source_width, source_height = image[3]
             # Shorten captures that would fit at less than about 112 px wide in the 265 px preview.
@@ -610,10 +615,10 @@ article h2 span { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2;
             preview_class = "preview cropped" if tall else "preview"
             caption = "<figcaption>Top of capture</figcaption>" if tall else ""
             cards.append(f'<article data-number="{index}"><h2><strong>{index}</strong>'
-                         f'<span>{name}{competitor}</span></h2><figure class="{preview_class}">'
+                         f'<span>{name}</span></h2><figure class="{preview_class}">'
                          f"{image_tag(image, row['name'])}{caption}</figure></article>")
             numbers.append(index)
-        title = f"Originals — round {round_number}, page {page}"
+        title = board_page_heading(page, len(ids))
         file = directory / f"render-{page}.html"
         address = file.as_uri()
         file.write_text(document(title, '<div class="grid">' + "\n".join(cards) + "</div>", style), encoding="utf-8")
@@ -694,17 +699,20 @@ def make_board(directory, raw, record, images, chrome, chrome_args):
     for number, (ident, image) in enumerate(images.items(), 1):
         row = sources[ident]
         name = html.escape(row["name"])
-        fit = "".join(f"<li>{field.title()}: {html.escape(row['fit'][field])}</li>" for field in FIT_FIELDS)
+        fit = "".join(f"<li>{html.escape(row['fit'][field])}</li>" for field in FIT_FIELDS)
         reason = row.get("reason")
-        gaps = html.escape(reason) if has_text(reason) else "See the fit notes."
+        gaps = f"<p>{html.escape(reason)}</p>" if has_text(reason) else ""
         observed = html.escape(f"{row['observed']} ({row['where']})")
-        competitor = "<p>Direct competitor</p>" if row.get("direct_competitor") is True else ""
-        cards.append(f"<article><h2>{number}. {name}</h2>{competitor}{image_tag(image, row['name'])}"
-                     f"<p>{observed}</p><ul>{fit}</ul><p>Gaps: {gaps}</p>"
+        cards.append(f"<article><h2>{number}. {name}</h2>{image_tag(image, row['name'])}"
+                     f"<p>{observed}</p><ul>{fit}</ul>{gaps}"
                      f"<p>{html.escape(row['url'])}</p></article>")
         items.append({"number": number, "source_id": ident, "sha256": image[2]})
     html_name = f"board-{round_number}.html"
-    content = document(f"Originals — round {round_number}", "\n".join(cards))
+    sections = []
+    for page, start in enumerate(range(0, len(cards), PER_PAGE), 1):
+        heading = f"<h2>{board_page_heading(page, len(cards))}</h2>" if page > 1 else ""
+        sections.append(f"<section>{heading}\n" + "\n".join(cards[start:start + PER_PAGE]) + "\n</section>")
+    content = document(board_page_heading(1, len(cards)), "\n".join(sections))
     visual_type, attachments = board_attachments(directory, round_number, sources, images, chrome, chrome_args)
     visuals = [{"file": name, "sha256": hashlib.sha256(data).hexdigest(), "numbers": numbers}
                for name, data, numbers in attachments]
