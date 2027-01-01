@@ -138,6 +138,16 @@ class LicenseTest(unittest.TestCase):
                 if (ROOT / "NOTICE").exists():
                     self.assertEqual((plugin / "NOTICE").read_bytes(), (ROOT / "NOTICE").read_bytes())
 
+    def test_wondelai_methods_credit_the_source(self):
+        for path in (ROOT / "NOTICE", PLUGINS / "corthex" / "NOTICE"):
+            with self.subTest(path=path):
+                notice = " ".join(path.read_text(encoding="utf-8").split())
+                for credit in ("github.com/wondelai/skills", "b42b7c3fe20682c33d7153d81cfb7eb880394479",
+                               "MIT", "Copyright (c) 2025 Wondel.ai sp. z o.o.",
+                               "rewritten for CORTHEX", "no upstream skill text or code is bundled",
+                               "brief-options.md", "flow-dropoff.md", "outside-calls.md", "slow-page.md", "message.md"):
+                    self.assertIn(credit, notice)
+
 
 if __name__ == "__main__":
     unittest.main()

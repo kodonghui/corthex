@@ -24,6 +24,10 @@ Compare the new version with the exact version the reviewer last saw and record 
 - Before reporting a new version, compare the rendered document and affected rows against the baseline. Check that every substantive addition, change and removal is marked at its own location. If a version has no substantive content change, report that with the compared versions. Do not pass a changed revision with missing marks.
 - Keep markings through review. When the reader has reviewed that version and the next version is prepared, recompute the markings against the new comparison baseline. Retain the earlier release and its evidence.
 
+## Reviewing against criteria
+
+Agree on the criteria before the first look and keep them fixed for those rounds. The reviewer reads or uses the whole thing once, writes what they understood and where they got stuck, then opens the criteria and judges each one with a quotation or capture. If the first impression and the criteria disagree, report both and use the worse result. Stop at the agreed number of rounds. Correct wrong facts even after the last round.
+
 ## Consistent terms
 
 Choose the term by meaning, not by mechanical substitution. A project glossary may define a different standard term. These are consistency choices within the same meaning, not claims that adjacent concepts are synonyms. This table is advisory and independent of the coined-word candidates detected by `term-check.py`; neither table is an exhaustive dictionary.

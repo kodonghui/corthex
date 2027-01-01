@@ -186,9 +186,9 @@ class StartingConversationTest(unittest.TestCase):
         self.assertIn("compare every version with the user's words", summary)
         self.assertIn("List each extra field, control or step that still has no answer of its own, "
                       "even one missed when the version was shown", summary)
-        self.assertIn("Check the relationships shown by groups and repeated items. List separately whether one "
-                      "action can cover several items and whether a value or date is shared or set per item, "
-                      "where the mockup suggests it and the user has left it open.", summary)
+        self.assertIn("When a mockup repeats an item or groups items under one action, ask once how many items "
+                      "that action can cover if the user left it open.", summary)
+        self.assertIn("Put shared or per-item scope into that value's own question", summary)
         self.assertIn("Listing it is enough: do not hold the summary back to ask", summary)
         self.assertIn("When the user asks to wrap up, leave the questions in the summary", summary)
         procedure = section(self.text, "## Reference mockups")
@@ -204,8 +204,8 @@ class StartingConversationTest(unittest.TestCase):
 
     def test_downstream_stages_use_reference_mockups_only_as_references(self):
         catalog = {
-            "brief": ("corthex-define", "Treat anything shown only in a reference mockup as an open question and keep it out of the draft features"),
-            "domain": ("corthex-discover", "Treat what only a stage 0 reference mockup shows as a hotspot and leave it off the event timeline"),
+            "brief": ("corthex-define", "Treat anything shown only in a reference mockup as an open question unless the user has already said no to it. Keep it out of the draft features."),
+            "domain": ("corthex-discover", "Treat what only a stage 0 reference mockup shows as a hotspot unless the user has already said no to it. Leave it off the event timeline."),
             "requirements": ("corthex-define", "This includes a feature that only a reference mockup shows"),
             "mockup": ("corthex-screen", "It counts as no approved direction, candidate, vote or checkpoint pass"),
         }

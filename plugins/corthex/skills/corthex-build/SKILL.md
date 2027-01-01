@@ -1,10 +1,10 @@
 ---
 name: corthex-build
-description: CORTHEX WBS, development and QA. Use when breaking the spec into tasks (WBS, TASK IDs), planning or reviewing development work and pull requests, writing QA plans, API tests, end-to-end tests and bug files (TC and BUG IDs), fixing a bug with a failing regression test or handling a production incident, or preparing a requested learning guide or task HOWTO. Use for every QA run with browser, desktop and device walks, for formal verification of risky behaviour, for the release gate and after-release checks, and for a verification runbook.
+description: Load before investigating or fixing a bug or failure in software the user builds or runs (고쳐줘, 안 돼, 왜 이래), or a slow page (너무 느려), even when the cause looks obvious. Use for splitting work into tasks (할 일 쪼개기, WBS, TASK IDs), planning, developing or reviewing changes and pull requests, QA plans, API and end-to-end tests, bug files (TC and BUG IDs), every QA run with browser, desktop or device walks, formal verification, production incidents, the release gate and after-release checks, verification runbooks and requested learning guides or task HOWTOs.
 license: Apache-2.0
 metadata:
   author: kodonghui
-  version: "0.47.0"
+  version: "0.48.0"
 ---
 
 # Building and testing

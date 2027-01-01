@@ -1,15 +1,17 @@
 ---
 name: corthex-discover
-description: CORTHEX domain discovery. Use when the user runs or summarizes event storming or a domain workshop, alone or with a team, on a board such as Miro, or reviews the domain's DDD board in NEXUS; wants bounded contexts, domain events, commands, aggregates, policies, read models, actors or a context map written down; or needs a shared glossary before requirements are written. Produces a domain design document with CTX and TERM IDs that later stages trace back to.
+description: Use to prepare, run or read interviews with customers, staff or operators for a product (인터뷰 질문, 뭐 물어볼지), or review what happened when people tried a prototype or product (써 보게 했어). Use for event storming or domain workshops, alone or with a team, on a board such as Miro, or to review a domain's DDD board in NEXUS. Use to document bounded contexts, domain events, commands, aggregates, policies, read models, actors, a context map or a glossary before requirements. An interview or user-test request alone gets questions or findings. Domain work produces a domain design document with CTX and TERM IDs for later stages.
 license: Apache-2.0
 metadata:
   author: kodonghui
-  version: "0.47.0"
+  version: "0.48.0"
 ---
 
 # Domain discovery
 
-This skill covers one stage. Its contract, ways of working, steps, checks and output template are in the reference file. The board's legend, layout and tools are in [references/event-storming-board.md](references/event-storming-board.md), and interviews with people are in [references/interviews.md](references/interviews.md).
+For an interview or user-test request, open [references/interviews.md](references/interviews.md) and pick the section that fits, "Staff who know the work", "Talks with possible customers" or "Watching people try it". If the request is only about the interview or test, give its questions or findings and stop there.
+
+The domain stage's contract, ways of working, steps, checks and output template are in the reference file below. See [references/event-storming-board.md](references/event-storming-board.md) for the board's legend, layout and tools.
 
 | Key | Stage | Contract |
 | --- | --- | --- |

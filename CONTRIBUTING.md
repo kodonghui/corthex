@@ -62,6 +62,7 @@ Release notes have a human-readable summary of 3–5 lines and an automatically 
 - Never check out PR code in `pull_request_target` or `workflow_run` workflows.
 - Pin actions to full commit SHAs, with their versions in comments on the same lines.
 - Use minimum workflow permissions: `permissions: contents: read`.
+- When a PR changes a test, CI job, lint rule, permission or agent instruction, show the commands and output for a good case that passes, a bad case that fails and broken input that fails. Say what the old check caught that the new one misses and ask before removing or weakening a check. Verify that a protection takes effect. On GitHub, `CODEOWNERS` requests review on eligible PRs. Requiring code-owner approval takes a separate setting. [About code owners](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners#code-owners-and-branch-protection)
 
 Report security vulnerabilities through [the private reporting process](SECURITY.md). Use the public issue forms for ordinary bugs and feature requests.
 

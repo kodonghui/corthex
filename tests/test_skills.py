@@ -12,6 +12,7 @@ CORE_SKILLS = {
 }
 MAX_DESCRIPTION = 1024
 MAX_BODY_LINES = 500
+CORE = PLUGINS / "corthex" / "skills"
 
 
 class SkillFormatTest(unittest.TestCase):
@@ -81,6 +82,50 @@ class SkillFormatTest(unittest.TestCase):
                         self.assertTrue(resolved.exists(), "broken link")
                         inside = resolved == skill.resolve() or skill.resolve() in resolved.parents
                         self.assertTrue(inside, "link leaves the skill")
+
+
+class MethodRoutingTest(unittest.TestCase):
+    def test_build_and_discovery_route_everyday_requests(self):
+        build, _ = split_frontmatter(read_text(CORE / "corthex-build" / "SKILL.md"))
+        for trigger in ("before investigating or fixing a bug", "고쳐줘, 안 돼, 왜 이래", "너무 느려",
+                        "even when the cause looks obvious"):
+            self.assertIn(trigger, build["description"])
+        discover, body = split_frontmatter(read_text(CORE / "corthex-discover" / "SKILL.md"))
+        for trigger in ("interviews with customers, staff or operators", "인터뷰 질문", "써 보게 했어",
+                        "An interview or user-test request alone", "CTX and TERM IDs"):
+            self.assertIn(trigger, discover["description"])
+        for heading in ("Staff who know the work", "Talks with possible customers", "Watching people try it"):
+            self.assertIn(heading, body)
+            self.assertIn("## " + heading, read_text(CORE / "corthex-discover" / "references" / "interviews.md"))
+        self.assertIn("references/interviews.md", local_links(body))
+
+    def test_optional_methods_have_links_from_their_entry_skills(self):
+        routes = (
+            ("define", "brief.md", "brief-options.md", "If people pay for the product"),
+            ("define", "brief.md", "brief-options.md", "If the first user needs other users"),
+            ("define", "brief.md", "brief-options.md", "If the first release cannot solve every problem"),
+            ("define", None, "flow-dropoff.md", "When people start a live sign-up, booking, order or payment flow"),
+            ("build", "development.md", "outside-calls.md", "For a back end that calls a service it does not control"),
+            ("build", "qa.md", "outside-calls.md", "outages of services the product calls"),
+            ("build", "bug-fix.md", "slow-page.md", "When the report is that a page is slow"),
+            ("present", None, "message.md", "For a product's one-line introduction or store text"),
+            ("present", "presentation.md", "message.md", "the one thing they should remember"),
+            ("present", "presentation.md", "message.md", "for the opening scene and the main action"),
+            ("present", "presentation.md", "message.md", "Apply the retell check"),
+        )
+        for name, via, filename, condition in routes:
+            with self.subTest(skill=name, via=via, condition=condition):
+                skill = CORE / ("corthex-" + name)
+                entry = read_text(skill / "SKILL.md")
+                if via:
+                    self.assertIn("references/" + via, local_links(entry))
+                    opener = read_text(skill / "references" / via)
+                    target = filename
+                else:
+                    opener, target = entry, "references/" + filename
+                line = next((line for line in opener.splitlines() if condition in line), "")
+                self.assertIn(target, local_links(line))
+                self.assertTrue((skill / "references" / filename).is_file())
 
 
 if __name__ == "__main__":

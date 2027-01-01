@@ -14,6 +14,21 @@ skill text or code is bundled. The checked source revision and license are
 linked in skills/corthex/references/starting-conversation.md in that plugin.
 The other plugins do not include this method.
 
+The corthex plugin's product, development, review and presentation methods
+draw on wondelai/skills (https://github.com/wondelai/skills) at commit
+b42b7c3fe20682c33d7153d81cfb7eb880394479 under the MIT License.
+Copyright (c) 2025 Wondel.ai sp. z o.o.
+They are rewritten for CORTHEX and no upstream skill text or code is bundled.
+In that plugin, the methods are in
+skills/corthex-define/references/brief.md, brief-options.md and flow-dropoff.md;
+skills/corthex-discover/references/interviews.md;
+skills/corthex-build/references/outside-calls.md, slow-page.md, wbs.md,
+branch-rules.md and device-agents.md; skills/corthex-contract/references/erd.md;
+skills/corthex-present/references/message.md;
+skills/corthex-record/references/retrospective.md;
+skills/corthex/references/writing.md; and
+skills/corthex-screen/references/wireframe.md.
+
 The corthex-build formal verification reference adapts the approach of
 Cursor's pstack create-formal-verification-skill
 (https://github.com/cursor/plugins), source commit

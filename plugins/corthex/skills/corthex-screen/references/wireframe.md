@@ -21,6 +21,7 @@
 8. Under a screen, list in a comment each address besides its `path` that opens it in another form: a view in a new tab, a comparison, a thread, a query that changes what is shown. These are routes too, and they are built, checked and walked like any path.
 
 9. Draft each screen specification by [screen-spec.md](screen-spec.md), with purpose, regions, components, actions, state list and draft copy. Do not guess API properties or responses. Mark those cells pending integration. Draw the grayscale frames and a wireflow over the frames for the user paths, then ask for the structure checkpoint.
+   For an iPhone or iPad app, read the current guidance for each bar, sheet and control you use. Draw how each screen opens from a link, notification or widget where it applies, including the way back. [Apple Human Interface Guidelines](https://developer.apple.com/design/human-interface-guidelines/)
 
 ## Checks
 
