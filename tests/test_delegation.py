@@ -222,7 +222,7 @@ class DevelopmentHandoverTest(unittest.TestCase):
             "After tests pass, have an agent who did not build it review work outside PR review once before handover",
             "Skip [short-path bug fixes](bug-fix.md) and single copy or setting value edits",
             "The session reporting to the user arranges review. Workers report independent review as pending",
-            "`Read '<absolute skill directory>/references/worker.md' before anything else.`",
+            "`Read '<absolute corthex skill directory>/references/worker.md' before anything else.`",
             "Omit the maker's conclusions and suspicions",
             "Request up to ten findings, most severe first",
             "The reviewer reports without edits and stops only processes it starts",

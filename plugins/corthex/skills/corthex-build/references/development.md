@@ -29,7 +29,7 @@
 
 - After tests pass, have an agent who did not build it review work outside PR review once before handover, including folder builds and feature additions. Skip [short-path bug fixes](bug-fix.md) and single copy or setting value edits.
 - The session reporting to the user arranges review. Workers report independent review as pending.
-- Begin with `Read '<absolute skill directory>/references/worker.md' before anything else.` Give the original request, acceptance criteria, files to read, launch steps and ports. Omit the maker's conclusions and suspicions. Request up to ten findings, most severe first, with file, line, failure and whether and how reproduced. The reviewer reports without edits and stops only processes it starts.
+- Begin with `Read '<absolute corthex skill directory>/references/worker.md' before anything else.` Give the original request, acceptance criteria, files to read, launch steps and ports. Omit the maker's conclusions and suspicions. Request up to ten findings, most severe first, with file, line, failure and whether and how reproduced. The reviewer reports without edits and stops only processes it starts.
 - The maker verifies findings, fixes confirmed issues, reruns relevant tests and explains what remains. The same reviewer checks only confirmed [S1/S2](bug-fix.md#status-severity-and-priority) fixes once. Report anything left.
 - Report agent review, human review still due, counts found and fixed, and reasons for anything left. If another agent is unavailable, report a maker-only check. The [hands-on screen walk](interaction-walk.md) needs its own tester.
 
