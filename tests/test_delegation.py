@@ -221,7 +221,7 @@ class RunbookTest(unittest.TestCase):
                       "test credentials only", section(qa, "## Steps"))
         outputs = next(line for line in qa.splitlines() if line.startswith("| Outputs |"))
         self.assertIn("`verify/`, with the verification runbook", outputs)
-        self.assertIn("(references/verify-runbook.md)", read_text(BUILD / "SKILL.md"))
+        self.assertIn("its verification runbook ([guide](references/verify-runbook.md))", read_text(BUILD / "SKILL.md"))
 
 
 class ReadPathBudgetTest(unittest.TestCase):

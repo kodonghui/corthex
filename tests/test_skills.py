@@ -115,7 +115,7 @@ class MethodRoutingTest(unittest.TestCase):
             ("build", "bug-fix.md", "outside-calls.md",
              "Then use [outside-calls.md](outside-calls.md) to reproduce it and for the lasting fix."),
             ("build", "bug-fix.md", "outside-calls.md",
-             "For the same problem outside production, start with [outside-calls.md](outside-calls.md)"),
+             "For other service slowdowns or outages, start with [outside-calls.md](outside-calls.md)"),
             ("present", None, "message.md", "For a product's one-line introduction or store text"),
             ("present", "presentation.md", "message.md", "the one thing they should remember"),
             ("present", "presentation.md", "message.md", "for the opening scene and the main action"),
@@ -138,20 +138,27 @@ class MethodRoutingTest(unittest.TestCase):
     def test_bug_fix_routes_work_outside_a_project_and_restores_outages_first(self):
         build = CORE / "corthex-build"
         entry = section(read_text(build / "SKILL.md"), "## Fixing a bug")
-        self.assertIn("[references/bug-fix.md](references/bug-fix.md). Outside a CORTHEX project, take its short path.", entry)
+        self.assertIn("[references/bug-fix.md](references/bug-fix.md). Take its short path when all conditions hold.", entry)
+        project = section(read_text(CORE / "corthex" / "SKILL.md"), "## 2. Find the project")
+        config_lookup = "`.corthex/project.json` from the current directory up to the repository root"
+        self.assertIn("Look for " + config_lookup, project)
+        self.assertIn("named under `repos`", project)
         guide = read_text(build / "references" / "bug-fix.md")
         short = next(line for line in guide.splitlines() if line.startswith("**Short path.**"))
-        for rule in ("no `.corthex/project.json` and the user has not asked for CORTHEX stages",
+        for rule in ("including repositories listed under `repos`",
+                     f"When there is no {config_lookup}, the repository belongs to no registered project, "
+                     "and the user has not asked for CORTHEX stages,",
                      "reproduce the problem as step 2 says", "add a failing regression test where the repository has tests",
                      "fix the code and report what you checked and what you could not",
                      "Skip the BUG file, the stage of the cause and the document comparison.",
-                     "A production incident still restores the service first."):
+                     "In a [production incident](#production-incidents), restore the service first, "
+                     "without the records that section asks for."):
             with self.subTest(rule=rule):
                 self.assertIn(rule, short)
         steps = section(guide, "## Steps")
         reproduce = next(line for line in steps.splitlines() if line.startswith("2. **Reproduce.**"))
-        self.assertIn("When a service the product calls is slow or down in production, follow "
-                      "[Production incidents](#production-incidents) first. Then use "
+        self.assertIn("When an outage of a service the product calls meets the threshold in "
+                      "[Production incidents](#production-incidents), follow that section first. Then use "
                       "[outside-calls.md](outside-calls.md) to reproduce it and for the lasting fix.", reproduce)
 
     def test_flow_dropoff_stops_before_changing_production(self):
@@ -171,13 +178,22 @@ class MethodRoutingTest(unittest.TestCase):
                       "and have a replacement if they refuse.", scene)
         self.assertIn("Use genuine reviews with permission", message)
 
+    def test_retell_checks_the_next_action(self):
+        message = read_text(CORE / "corthex-present" / "references" / "message.md")
+        retell = next(line for line in message.splitlines() if line.startswith("6. **Retell check.**"))
+        self.assertIn("describe the product, name its users and say what step they would take next", retell)
+
     def test_customer_talks_and_observations_require_participant_consent(self):
         interviews = read_text(CORE / "corthex-discover" / "references" / "interviews.md")
-        for heading in ("## Talks with possible customers", "## Watching people try it"):
-            with self.subTest(heading=heading):
-                method = section(interviews, heading)
-                self.assertIn("Tell each participant what you record and who will see it, and get their yes first.", method)
-                self.assertIn("Write roles in the notes instead of names.", method)
+        talks = section(interviews, "## Talks with possible customers")
+        observation = section(interviews, "## Watching people try it")
+        self.assertIn("Tell each participant what you record and who will see it, and get their yes first.", talks)
+        self.assertIn("Before a session, tell each participant what you record and who will see it, and get their yes.",
+                      observation)
+        self.assertIn("For existing notes, ask whether participants agreed and remove names.", observation)
+        role_and_number = "Write a role and a number, such as buyer 1, instead of names."
+        self.assertIn(role_and_number, talks)
+        self.assertIn(role_and_number, observation)
 
 
 if __name__ == "__main__":

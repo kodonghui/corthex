@@ -15,7 +15,7 @@ In stage `domain`, write each answer on the board with its source, its date and 
 
 ## Talks with possible customers
 
-Use this to find out whether a problem is worth solving or paying to solve. Tell each participant what you record and who will see it, and get their yes first. Write roles in the notes instead of names.
+Use this to find out whether a problem is worth solving or paying to solve. Tell each participant what you record and who will see it, and get their yes first. Write a role and a number, such as buyer 1, instead of names.
 
 1. Before the first talk, write who qualifies, how many people you need, how recent an action must be to count and which actions would make you go on or pause. Use the first two or three talks to find what to check next. That sample leaves demand unconfirmed.
 2. Ask about the last time the problem happened. What did they do, how long did it take, what did it cost, what else did they try and why did they stop if they did? Save the product idea for the end.
@@ -26,7 +26,7 @@ Use this to find out whether a problem is worth solving or paying to solve. Tell
 
 ## Watching people try it
 
-Use this when people try a prototype or the product, or when reviewing the notes from a session. Tell each participant what you record and who will see it, and get their yes first. Write roles in the notes instead of names.
+Use this when people try a prototype or the product, or when reviewing the notes from a session. Before a session, tell each participant what you record and who will see it, and get their yes. For existing notes, ask whether participants agreed and remove names. Write a role and a number, such as buyer 1, instead of names.
 
 1. Give everyone the same task in words that leave out the button labels. Write the correct outcome ahead of time. Help after a participant gives up and record where you helped.
 2. Give each attempt one of four results: right the first time, right after going astray, ended on a wrong result without giving up, or gave up.

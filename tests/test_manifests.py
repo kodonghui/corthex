@@ -146,9 +146,12 @@ class LicenseTest(unittest.TestCase):
                                "MIT", "Copyright (c) 2025 Wondel.ai sp. z o.o.",
                                "rewritten for CORTHEX", "no upstream skill text or code is bundled",
                                "brief-options.md", "flow-dropoff.md", "outside-calls.md", "slow-page.md", "message.md",
-                               "brief.md (lean-startup and mom-test)",
+                               "brief.md (continuous-discovery, lean-analytics, lean-startup, mom-test, "
+                               "monetizing-innovation and obviously-awesome)",
+                               "wbs.md (high-output-management and team-topologies)",
                                "message.md (made-to-stick, storybrand-messaging and improve-website)",
-                               "corthex-video/references/checklist.md (hillclimb)",
+                               "skills/corthex/references/writing.md, skills/corthex-video/references/checklist.md "
+                               "and skills/corthex-uxui/references/checklist.md (hillclimb)",
                                "harness-audit rule also appears in the repository's CONTRIBUTING.md and CONTRIBUTING.ko.md"):
                     self.assertIn(credit, notice)
 

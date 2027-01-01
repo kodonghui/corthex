@@ -184,6 +184,8 @@ class StageContractTest(unittest.TestCase):
         steps = section(brief, "## Steps")
         numbered = dict(re.findall(r"(?m)^(\d+)\. (.+)$", steps))
         self.assertEqual(list(numbered), list("1234567"))
+        self.assertTrue(numbered["4"].startswith("For a new brief or when revisiting its assumptions, "
+                                                "name the riskiest assumption."))
         for number, rule in (
             ("1", "money paid, then time spent or a workaround in use, then words"),
             ("1", 'Praise and "I would use it" do not establish demand.'),
@@ -206,8 +208,13 @@ class StageContractTest(unittest.TestCase):
         outline, example = brief.split("## Output template", 1)[1].split("```markdown", 1)
         required, optional = outline.split("Optional:", 1)
         self.assertNotIn("Assumptions and risks", required)
-        self.assertIn("Assumptions and risks (holds the riskiest assumption's check or the reason for none)", optional)
-        self.assertIn("## Assumptions and risks", example)
+        self.assertIn("Assumptions and risks (needed for a new brief or when revisiting assumptions; "
+                      "holds the riskiest assumption's check or the reason for none)", optional)
+        demand_example = section(example, "## Assumptions and risks")
+        self.assertIn("a clickable prototype of the invitation flow", demand_example)
+        self.assertIn("Count each invitee once and observe at least 10 invitees", demand_example)
+        for outcome in ("Pass, at least 10 invitees", "Unclear, fewer than 10 invitees", "Fail, at least 10 invitees"):
+            self.assertIn("| " + outcome, demand_example)
 
     def test_stage_skills_share_one_procedure(self):
         blocks = {skill: section(read_text(SKILLS / skill / "SKILL.md"), "## How a stage runs") for skill in STAGE_SKILLS}

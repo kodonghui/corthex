@@ -18,7 +18,7 @@ In a project cycle keep one brief for the project or release, updated as it deve
 1. Read the user's words, the stage 0 transcript and summary where present (by the `corthex` skill's starting conversation reference), and the relevant decisions. State the intended problem and users in their own terms with evidence. Label hypotheses and unknowns. Establish intent from the user's words. Say what the intended users do today, including doing nothing, and what it costs them. Rank demand evidence by what it cost the person who gave it, in order of money paid, then time spent or a workaround in use, then words. Praise and "I would use it" do not establish demand.
 2. Describe the intended outcomes as goals with stable GOAL IDs and the non-goals with reasons. Use the user's words and decisions as their source. If an input is undecided, explicitly mark it open and name its question.
 3. For each goal, identify a qualitative or quantitative success metric with a stable METRIC ID, its goal IDs, calculation or assessment method, target and measurement time. If today's value is unknown, say who measures it and by when, over the same period and in the same way as the target. Explain why a metric is not yet known and record an open question where needed. In Notion, write goals and metrics as separate collections, link each metric's `Goal` relation to its goal rows, and sort both new views by their ID with no number column. Product metrics measure outcomes after release. If the system must meet a quality target, record a candidate for a measurable non-functional REQ and link it once requirements define it.
-4. Name the riskiest assumption. Pick the one with the least evidence whose failure would change the plan most. Propose the cheapest check that lets you observe what people do, such as running the service by hand for a few of them. For a paid product, test whether people actually pay. Record who decides to buy, the price and terms they see and the act that counts as paying. Accept payment during the test only if you can deliver by the end date or have told buyers they are placing a refundable pre-order. Before starting, write down the measure, the date, the minimum sample size and pass, unclear and fail ranges that cover every result without overlap. A sample below the minimum on that date is unclear. For each range, recommend a next action to the brief's checkpoint owner for a decision. Record that the result alone starts no development and changes no approved item. Mark each contact, booking or payment as waiting for approval until approved. A product for its own maker, for study or built to a fixed order may record "no demand check" with the reason. Write the check, or the reason for none, under Assumptions and risks.
+4. For a new brief or when revisiting its assumptions, name the riskiest assumption. Pick the one with the least evidence whose failure would change the plan most. Propose the cheapest check that lets you observe what people do, such as running the service by hand for a few of them. For a paid product, test whether people actually pay. Record who decides to buy, the price and terms they see and the act that counts as paying. Accept payment during the test only if you can deliver by the end date or have told buyers they are placing a refundable pre-order. Before starting, write down the measure, the date, the minimum sample size and pass, unclear and fail ranges that cover every result without overlap. A sample below the minimum on that date is unclear. For each range, recommend a next action to the brief's checkpoint owner for a decision. Record that the result alone starts no development and changes no approved item. Mark each contact, booking or payment as waiting for approval until approved. A product for its own maker, for study or built to a fixed order may record "no demand check" with the reason. Write the check, or the reason for none, under Assumptions and risks.
 
    If people pay for the product, read [People pay for it](brief-options.md#people-pay-for-it) to work out the sales it needs.
    If the first user needs other users before they get any value, read [The first user needs other users](brief-options.md#the-first-user-needs-other-users).
@@ -44,7 +44,7 @@ Review the content and evidence with the checkpoint owner. The hub checks brief 
 
 ## Output template
 
-Required: One-line summary, Problem and evidence, Target users, Goals, Success metrics (or reason not yet known and open question), Non-goals, Open questions. Optional: Key journeys (link stage `user-flow`), Scope (link feature list), Service makeup, Assumptions and risks (holds the riskiest assumption's check or the reason for none), Target dates, Alternatives, Change history.
+Required: One-line summary, Problem and evidence, Target users, Goals, Success metrics (or reason not yet known and open question), Non-goals, Open questions. Optional: Key journeys (link stage `user-flow`), Scope (link feature list), Service makeup, Assumptions and risks (needed for a new brief or when revisiting assumptions; holds the riskiest assumption's check or the reason for none), Target dates, Alternatives, Change history.
 
 ```markdown
 # Product brief
@@ -94,11 +94,11 @@ Invitees can join an event through a valid invitation without asking an organize
 
 ## Assumptions and risks
 
-Invented example. Assume invitees with a valid link can join without the organizer's help. Give test invitees a valid link in staging and measure the share who join without help. Observe at least 10 invitees trying to join by 2026-01-12.
+Invented example. Assume invitees with a valid link can join without the organizer's help. Give invitees a link to a clickable prototype of the invitation flow and measure the share who reach the join confirmation without help. Count each invitee once and observe at least 10 invitees by 2026-01-12.
 
 | Outcome | Recommended next action for the checkpoint owner |
 | --- | --- |
-| Pass, at least 10 attempts and 80% or more join without help | Keep the proposed self-service target |
-| Unclear, fewer than 10 attempts or 50% to under 80% join without help | Review where invitees got stuck and propose another check |
-| Fail, at least 10 attempts and under 50% join without help | Revise the invitation flow and propose a new check |
+| Pass, at least 10 invitees and 80% or more reach the join confirmation without help | Keep the proposed self-service target |
+| Unclear, fewer than 10 invitees or 50% to under 80% reach the join confirmation without help | Review where invitees got stuck and propose another check |
+| Fail, at least 10 invitees and under 50% reach the join confirmation without help | Revise the invitation flow and propose a new check |
 ```
