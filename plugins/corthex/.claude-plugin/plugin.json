@@ -1,7 +1,7 @@
 {
   "name": "corthex",
   "displayName": "CORTHEX",
-  "version": "0.48.0",
+  "version": "0.49.0",
   "description": "Working principles, a 15-stage project workflow with a shared six-slot contract, and a profile and project registry for one person running several projects. Includes methods for checking demand, diagnosing slow pages and abandoned flows, and handling outages of outside services.",
   "author": {
     "name": "kodonghui",
