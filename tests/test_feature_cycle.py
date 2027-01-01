@@ -3,7 +3,7 @@
 import json
 import unittest
 
-from _common import PLUGINS, read_text, section
+from _common import PLUGINS, ROOT, read_text, section, split_frontmatter
 import test_hub
 from test_delegation import STAGE_SKILLS
 from test_stages import table
@@ -97,6 +97,11 @@ class CycleTest(unittest.TestCase):
                 self.assertIn("In a feature cycle, stages `user-flow` through `presentation` read the feature's inputs and the shared sources whole", steps)
                 self.assertIn("Then wait for the answer; a withdrawn pass goes by the `corthex` change procedure", steps)
 
+    def test_the_entry_description_routes_feature_changes_and_bug_fixes(self):
+        fields, _ = split_frontmatter(read_text(SKILLS / "corthex" / "SKILL.md"))
+        self.assertIn("add, remove or change a feature or fix a bug in a project whose stages were approved",
+                      fields["description"])
+
 
 class StartingConversationTest(unittest.TestCase):
     """The user chose (2026-11-29) the whole conversation and a summary over a one-page brief with required parts."""
@@ -132,6 +137,114 @@ class StartingConversationTest(unittest.TestCase):
         for gate in ("Required", "do not start 01", "is not ready"):
             with self.subTest(gate=gate):
                 self.assertNotIn(gate, self.text)
+
+    def test_reference_mockups_are_optional_and_stay_in_stage_zero(self):
+        intro = self.text.split("\n## ", 1)[0]
+        self.assertIn("no stage key, no trace IDs, no checkpoint and no required parts", intro)
+        self.assertIn("It is optional. The conversation goes on the same way without one",
+                      section(self.text, "## Reference mockups"))
+        entry = read_text(SKILLS / "corthex" / "SKILL.md")
+        routes = table(section(entry, "## 4. Route to a stage"))
+        self.assertIn(["—", "Starting conversation (stage 0), with optional reference mockups",
+                       "[references/starting-conversation.md](references/starting-conversation.md)"], routes)
+        cycle = section(read_text(CORE / "feature-cycle.md"), "## Stages and checkpoints")
+        starting = next(row for row in table(cycle) if row[0] == "0 Starting conversation")
+        self.assertIn("None: the transcript holds the user's own words, and a reference mockup approves nothing",
+                      starting[2])
+        self.assertIn("[참고 시안](../plugins/corthex/skills/corthex/references/"
+                      "starting-conversation.md#reference-mockups)을 선택 사항으로 활용할 수 있습니다.",
+                      read_text(ROOT / "docs" / "architecture.ko.md"))
+
+    def test_reference_mockups_follow_the_users_purpose_and_show_distinct_directions(self):
+        procedure = section(self.text, "## Reference mockups")
+        for rule in (
+            "**Offer it once.**",
+            "When the user asks for one, skip the offer",
+            "When the user declines, go on in words and do not offer again",
+            "Draw after the user has said in their own words who uses the product and to do what",
+            "One line is enough. When they have not said it, ask that one question first",
+            "two or three clearly different directions with the same content, never recolours of one",
+            "Hand over each direction with its label, as a page or picture that opens",
+            "say that the data is made up and list what you added that the user did not say",
+            "Keep both notes out of the screen itself",
+            "revise into a new version",
+        ):
+            with self.subTest(rule=rule):
+                self.assertIn(rule, procedure)
+
+    def test_reference_mockup_records_keep_versions_reactions_and_open_questions(self):
+        where = section(self.text, "## Where it lives")
+        self.assertIn("Keep every version beside the transcript, each in a file or at an address of its own", where)
+        self.assertIn("never overwrite the one the user reacted to", where)
+        self.assertIn("Continue the letters in a later sitting.", where)
+        self.assertIn("and treat the reference mockups the same way", where)
+        summary = section(self.text, "## What the summary covers")
+        self.assertIn("Each version's link, what the user liked and disliked about it, quoted with the turns", summary)
+        self.assertIn("Keep the notes on invented data and added items with the version", summary)
+        self.assertIn("Each feature, piece of data or step that only a reference mockup shows belongs here "
+                      "unless the user has already said no to it.", summary)
+        self.assertIn("compare every version with the user's words", summary)
+        self.assertIn("List each extra field, control or step that still has no answer of its own, "
+                      "even one missed when the version was shown", summary)
+        self.assertIn("Check the relationships shown by groups and repeated items. List separately whether one "
+                      "action can cover several items and whether a value or date is shared or set per item, "
+                      "where the mockup suggests it and the user has left it open.", summary)
+        self.assertIn("Listing it is enough: do not hold the summary back to ask", summary)
+        self.assertIn("When the user asks to wrap up, leave the questions in the summary", summary)
+        procedure = section(self.text, "## Reference mockups")
+        for rule in ("Name the version in the turn that shows it", "A reaction to the look decides only the look",
+                     "It settles no feature, data or flow in the picture. "
+                     "Quote it under Reference mockups in the summary, not under Decisions.",
+                     "Whatever only the mockup shows is an open question until the user answers it.",
+                     "Ask about each as a question of its own",
+                     "Until the user answers, keep it out of the summary's goals, first features and decisions",
+                     "When the user says no, take it out of the next version and record the answer under Decisions."):
+            with self.subTest(rule=rule):
+                self.assertIn(rule, procedure)
+
+    def test_downstream_stages_use_reference_mockups_only_as_references(self):
+        catalog = {
+            "brief": ("corthex-define", "Treat anything shown only in a reference mockup as an open question and keep it out of the draft features"),
+            "domain": ("corthex-discover", "Treat what only a stage 0 reference mockup shows as a hotspot and leave it off the event timeline"),
+            "requirements": ("corthex-define", "This includes a feature that only a reference mockup shows"),
+            "mockup": ("corthex-screen", "It counts as no approved direction, candidate, vote or checkpoint pass"),
+        }
+        for stage, (skill, rule) in catalog.items():
+            with self.subTest(stage=stage):
+                text = read_text(SKILLS / skill / "references" / (stage + ".md"))
+                inputs = next(line for line in text.splitlines() if line.startswith("| Inputs |"))
+                self.assertIn("reference mockups as reference material only", inputs)
+                self.assertIn(rule, text)
+        reading = section(self.text, "## Reading it in brief, domain and requirements")
+        self.assertIn("The source of a goal, a term, a feature, a policy or a requirement is the turn where the user "
+                      "said it. What only the mockup shows is an open question, as item 3 says, unless the user has "
+                      "already said no to it.", reading)
+        mockup = read_text(SKILLS / "corthex-screen" / "references" / "mockup.md")
+        rules = section(mockup, "## Rules for candidates")
+        self.assertIn("Make the candidates anew from the contracts", rules)
+        self.assertIn("The look the user picked may be the starting point of one candidate", rules)
+        self.assertIn("The user has already seen every stage 0 direction, so record a break in the blinding for each "
+                      "candidate that starts from or resembles one.", rules)
+
+    def test_screen_skills_route_early_screen_requests_to_the_stage_zero_procedure(self):
+        screen = read_text(SKILLS / "corthex-screen" / "SKILL.md")
+        notes = section(screen, "## Notes for these stages")
+        self.assertIn("before there is a brief, goes to stage 0 for a reference mockup", notes)
+        self.assertIn("Follow the `corthex` skill's starting conversation reference and skip this skill's stage inputs",
+                      notes)
+        uxui = read_text(SKILLS / "corthex-uxui" / "SKILL.md").split("\n## ", 1)[0]
+        self.assertIn("A stage 0 reference mockup usually comes before a design contract and has to be quick. "
+                      "Where the project already has an approved design contract, stay within it.", uxui)
+        self.assertIn("Follow the `corthex` skill's starting conversation reference", uxui)
+        self.assertIn("run the line break and contrast checks and look at the render yourself", uxui)
+        self.assertIn("Leave out the Rules file step and the design experiment", uxui)
+
+    def test_the_entry_and_records_skills_route_a_starting_conversation_summary(self):
+        fields, _ = split_frontmatter(read_text(SKILLS / "corthex" / "SKILL.md"))
+        self.assertIn("summarize the starting conversation (stage 0)", fields["description"])
+        records = read_text(SKILLS / "corthex-record" / "SKILL.md")
+        self.assertIn("follow the `corthex` skill's starting conversation reference for the transcript, summary, "
+                      "reference mockups and what the user's words decide", records)
 
     def test_question_rounds_follow_decision_dependencies_not_a_required_form(self):
         how = section(self.text, "## How to ask")
@@ -174,6 +287,7 @@ class StartingConversationTest(unittest.TestCase):
                      "in `domain`, cite them on the board as the domain reference says",
                      "only if the host provides one and the work permits it",
                      "Leave decisions to the user",
+                     "If the user already declined, go on in words without offering again",
                      "Keep the question open and name the stage that can settle it",
                      "decide from the mockup candidates in stage `mockup`"):
             with self.subTest(rule=rule):

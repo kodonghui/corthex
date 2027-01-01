@@ -15,7 +15,7 @@ A project goes through its stages in one of two cycles, set by `cycle` in `.cort
 
 | Stage | Runs | Checkpoint in the arrangement below |
 | --- | --- | --- |
-| 0 Starting conversation | Once, before the brief | None: the transcript holds the user's own words |
+| 0 Starting conversation | Once, before the brief | None: the transcript holds the user's own words, and a reference mockup approves nothing |
 | `brief` | Once | The user fixes the problem, goals and non-goals |
 | `domain` | Once; a later changed context returns through a feature change | The user |
 | `requirements` | Once; holds the feature list | The delegate against the transcript; undecided product direction goes to the user |

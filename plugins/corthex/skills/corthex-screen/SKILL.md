@@ -4,7 +4,7 @@ description: CORTHEX wireframe and mockup stages. Use when building or changing 
 license: Apache-2.0
 metadata:
   author: kodonghui
-  version: "0.46.3"
+  version: "0.47.0"
 ---
 
 # Screens
@@ -29,6 +29,7 @@ This skill covers two stages. It drafts the screen structure and specification a
 
 ## Notes for these stages
 
+- A request to see screens while the product is still being talked through, before there is a brief, goes to stage 0 for a reference mockup. Follow the `corthex` skill's starting conversation reference and skip this skill's stage inputs.
 - Write or update the screen definition before changing a screen's code. It is the project's screen specification, whatever the project calls it: with its copy and components, not only its layout.
 - On the first screen task that finds no root `DESIGN.md`, follow the Rules file step in `corthex-uxui`. Carry a pending proposal through direction selection and approval.
 - Draft the design policy's baseline alongside API, after the wireframe checkpoint; approve it before integration freeze even when mockup is skipped, and add the approved taste rules after the vote; see [design-policy.md](references/design-policy.md).
