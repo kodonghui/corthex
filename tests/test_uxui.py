@@ -1318,7 +1318,7 @@ class DesignReferencesTest(unittest.TestCase):
         self.parts = read_text(SKILL / "references" / "components.md")
 
     def test_step_two_reads_personal_references_then_craft_principles(self):
-        step = self.skill[self.skill.index("### 2. Read references"):self.skill.index("### 3. Name it")]
+        step = self.skill[self.skill.index("### 2. Read the design rules"):self.skill.index("### 3. Name it")]
         self.assertIn("`design_references`", step)
         self.assertLess(step.index("**Personal references.**"), step.index("**Craft principles.**"))
         for form in ("`<plugin>:<skill>/<path>`", "a file path", "an address"):
@@ -1329,7 +1329,7 @@ class DesignReferencesTest(unittest.TestCase):
         self.assertIn("without write or run tools", step)
         # The rules file is read before the report line, which names it; writing one belongs to Build.
         self.assertLess(step.index("**Craft principles.**"), step.index("**The project's rules file.**"))
-        self.assertLess(step.index("**The project's rules file.**"), step.index("**One line in the report**"))
+        self.assertLess(step.index("**The project's rules file.**"), step.index("**Report.**"))
         build = self.skill[self.skill.index("### 4. Build"):self.skill.index("### 5. Check")]
         self.assertIn("once the direction is chosen", build)
         self.assertIn("Mark it as a proposal", build)
@@ -1350,7 +1350,8 @@ class DesignReferencesTest(unittest.TestCase):
         self.assertIn("put confirmed rules in the approved design policy", build)
         self.assertIn("An approved `DESIGN.md` stays in force until a separate policy is approved", build)
         self.assertIn("Use `DESIGN.md` if it serves as the policy or while there is no approved separate policy", build)
-        self.assertIn("then the project's design policy and `DESIGN.md`", step.splitlines()[0])
+        self.assertIn("Read the project's design policy.", step)
+        self.assertIn("Read a standalone or separate root `DESIGN.md` when present", step)
         self.assertIn("a project decision or stage `mockup` evidence names `DESIGN.md` as the policy file", step)
         # The craft principles that step 2 reads carry the same detector rule as the Look check.
         craft = read_text(SKILL / "references" / "craft-principles.md")
@@ -1387,18 +1388,18 @@ class DesignReferencesTest(unittest.TestCase):
         self.assertIn("apply them after the policy checkpoint", rules)
         self.assertIn("If the root file points to a draft policy, keep confirmed rules in `DESIGN.md`", build)
 
-    def test_design_experiment_is_briefed_before_build_and_checked_on_the_render(self):
+    def test_first_read_and_emphasis_are_briefed_before_build_and_checked_on_the_render(self):
         before_check = self.skill.split("### 5. Check", 1)[0]
-        self.assertIn("Before building a new design, choose one design experiment", before_check)
-        self.assertIn("working screen brief", before_check)
-        self.assertIn("use the compared axis as the one experiment", before_check)
-        self.assertIn("When implementing an approved mockup, use its recorded experiment", before_check)
-        self.assertIn("Visible in:", before_check)
+        references = read_text(SKILL / "references" / "design-references.md")
+        searching = section(references, "## Find and show")
+        self.assertIn("what they should read first **and one way to make it stand out**", searching)
+        self.assertIn("Use that same brief to check where the emphasis lands on the render", searching)
+        self.assertIn("to settle the original before the first sketch", before_check)
         look = next(line for line in self.skill.splitlines() if line.startswith("| Look (aesthetics) |"))
-        self.assertIn("still visible where planned", look)
+        self.assertIn("first-read item and emphasis are visible where the working brief planned", look)
         self.assertIn("capture location, visible or lost", read_text(CHECKLIST))
         mockup = SKILL.parent / "corthex-screen" / "references"
-        self.assertIn("Use the one changed axis as the experiment for a controlled pair", read_text(mockup / "mockup.md"))
+        self.assertIn("Link the working screen brief from the [candidate manifest]", read_text(mockup / "mockup.md"))
         self.assertIn("Link the working screen brief from this comparison record", read_text(mockup / "taste-log.md"))
 
     def test_default_detector_is_pinned_offline_and_has_a_fallback(self):

@@ -335,6 +335,17 @@ class StageContractTest(unittest.TestCase):
             with self.subTest(term=term):
                 self.assertIn(term, summary)
 
+    def test_selected_original_exception_reaches_the_session_start(self):
+        core = SKILLS / "corthex"
+        principles = read_text(core / "references/principles.md")
+        self.assertIn("References supply structure and principles", principles)
+        self.assertIn("A chosen original also supplies visual values through `corthex-uxui`", principles)
+        for path in (core / "SKILL.md", PLUGINS / "corthex-memory/context/principles.md"):
+            with self.subTest(path=path):
+                text = read_text(path)
+                self.assertIn("References supply principles", text)
+                self.assertIn("Adapt user-chosen originals via `corthex-uxui`", text)
+
     def test_domain_confidence_labels_are_documented_for_steps_and_board(self):
         for reference in ("domain", "event-storming-board"):
             text = read_text(SKILLS / "corthex-discover" / "references" / (reference + ".md"))
@@ -1450,7 +1461,7 @@ class PresentationDocumentTest(unittest.TestCase):
         self.assertIn("The user's personal agreement is required for lines that become narration audio or video", summary)
         steps = section(present, "## Steps")
         order = ["3. Write the one-line narration of every section first",
-                 "4. Choose the presentation path", "Render two or three candidates",
+                 "4. Choose the presentation path", "Make each candidate as a pair",
                  "5. **Per-screen line check.**", "6. **Narration audio last.**",
                  "7. For a live demo"]
         positions = [steps.index(item) for item in order]

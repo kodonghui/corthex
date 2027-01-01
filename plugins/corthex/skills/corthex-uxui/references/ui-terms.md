@@ -4,7 +4,7 @@ Write a screen instruction in four slots: **[which screen, where] + [part name] 
 
 ## Turning feeling words into candidates [proposal]
 
-When the request uses a feeling word, show two candidates made of names and numbers, and let the person pick. In CORTHEX stage `mockup` follow its candidate and blind-vote procedure instead.
+With no chosen original, use these examples to turn feeling words into names and values. For candidate selection see [design-references.md](design-references.md).
 
 | Feeling word | Candidate A | Candidate B |
 | --- | --- | --- |

@@ -4,7 +4,7 @@ description: Load before investigating or fixing a bug or failure in software th
 license: Apache-2.0
 metadata:
   author: kodonghui
-  version: "0.49.0"
+  version: "0.50.0"
 ---
 
 # Building and testing

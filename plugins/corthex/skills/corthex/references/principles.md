@@ -31,7 +31,7 @@ The user's current instruction comes first in every stage, then product rules (s
 
 ## Doing the work
 
-- Finish the request within given authority. If part is blocked, continue the rest. Make routine, reversible choices, explain your reading and ask only about important goal/product uncertainty. When asked to discuss first, agree before implementing, deleting or deploying. Material given for reference supplies structure and principles, never copied screens or sentences.
+- Finish authorized work despite partial blockers. Explain reversible choices. Ask only about consequential product or goal uncertainty. Agree before acting when asked to discuss first. References supply structure and principles. A chosen original also supplies visual values through `corthex-uxui`. Write the product's own copy.
 - When told to pause, wait or change the goal, do it at once; when resumed, continue from the latest agreement and actual state without asking again. Read tool and project rules first; do not repeat a request solely because an older skill procedure asks, when that exact action already has the required approval.
 - If blocked by login, access, payment or administrator action, stop only that part and say where to go and what to do. If a rule stops you, quote its exact words and location. Apply outside rules as written: quote any rule shaping a decision, explain stricter readings, ask its setter when unclear, and read the relevant part before claiming no limit or ban.
 - Change an approach after two equivalent failures unless asked not to; report what was and was not tried before concluding impossibility.

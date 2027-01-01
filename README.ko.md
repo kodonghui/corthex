@@ -12,7 +12,7 @@ CORTHEX는 한 사람이 AI와 함께 소프트웨어 프로젝트를 단계별�
 
 선택해서 더하는 플러그인이 둘 있습니다. `corthex-memory`는 세션마다 처음에 원칙, 프로필, 현재 프로젝트 설정을 넣어 줍니다. `corthex-nexus`는 모든 프로젝트의 단계, 점검, 추적 링크를 한 페이지에 보여 줍니다.
 
-> 상태: 핵심 `corthex`는 0.49.0, `corthex-memory` 0.2.6은 프로젝트별 확인 목록을 반영한 C1 패키지이며 출시 결정과 알려진 한계는 MEMORY 작업·시험 계획에서 추적하고, `corthex-nexus`는 0.12.1입니다. 단계 스킬은 실제 사용으로 채워 갑니다. 기억의 모델 정리·회상은 C2 작업이고, NEXUS에는 로컬 허브와 직접 배포하는 첫 서버가 있습니다.
+> 상태: 핵심 `corthex`는 0.50.0, `corthex-memory` 0.2.6은 프로젝트별 확인 목록을 반영한 C1 패키지이며 출시 결정과 알려진 한계는 MEMORY 작업·시험 계획에서 추적하고, `corthex-nexus`는 0.12.1입니다. 단계 스킬은 실제 사용으로 채워 갑니다. 기억의 모델 정리·회상은 C2 작업이고, NEXUS에는 로컬 허브와 직접 배포하는 첫 서버가 있습니다.
 
 설치부터 요구사항 하나를 검토하고 진행 기록을 남기기까지는 [첫 프로젝트](docs/first-project.ko.md)를 따라 해 보세요.
 
@@ -117,7 +117,7 @@ Notion에 기록할 때는 프로젝트의 `records.location`이나 프로필의
 - Codex와 다른 [Agent Plugins](https://agent-plugins.org) 클라이언트는 `.agents/plugins/marketplace.json`과 핵심 플러그인 루트의 `plugin.json`을 읽습니다. `corthex-memory`는 훅이 있어 그 대신 `.codex-plugin/plugin.json`을 두고, Claude Code와 Codex에서만 씁니다. `corthex-nexus`는 훅이 없어 루트 `plugin.json`을 둡니다.
 - 스킬은 [Agent Skills](https://agentskills.io) 형식이라 두 도구가 함께 쓰고, 스킬 하나만 따로 쓸 수도 있습니다.
 - 실제 브라우저나 데스크톱 앱이 필요한 일에는 직접 설치한 프로그램을 이 순서로 씁니다. 웹 페이지는 Aside로 하고 로그인·회원가입은 Aside Vault를 거치며, 그다음은 ego lite나 Playwright입니다. 데스크톱 앱은 agent-desktop으로 하고, 둘 다 할 수 없는 일에만 그 작업에 대해 사용자가 허락한 뒤 호스트의 컴퓨터 사용(computer use)을 씁니다. [컴퓨터·웹 참고 문서](plugins/corthex/skills/corthex/references/computer-and-web.md)를 보세요.
-- `corthex-uxui`에는 검사 스크립트 두 개가 있습니다. `page-check.js`는 검사할 페이지 안에서 읽기만 하며, 브라우저 콘솔에 붙여 넣거나 Playwright 같은 브라우저 자동화 도구에 넘겨 씁니다. `interaction-check.py`는 페이지를 손으로 쓰듯 휠, Ctrl+휠, 끌기, Escape로 써 보고 페이지가 어떻게 반응했는지 알려 줍니다. 스크롤 체이닝, 본문을 덮는 사이드 패널, 스크롤하면 사라지는 닫기 버튼, 확대되지 않는 다이어그램, 읽기에 너무 작은 미리보기 프레임, 말줄임으로 잘린 글, 셸이 다른 경로를 찾습니다. Python 3.8 이상과 직접 설치한 Chromium 계열 브라우저가 필요하고, 알려 준 주소만 열며 브라우저가 다른 호스트에 닿지 못하게 합니다. 로컬이나 스테이징 사본에서만 돌리고 운영 서버에서는 돌리지 않습니다.
+- 새 디자인의 방향은 [고른 원본을 옮겨 만드는 절차](plugins/corthex/skills/corthex-uxui/references/design-references.md)를 따릅니다. `references.py`는 대화에 붙일 그림판 이미지를 만들고 비교 기록을 검사합니다. 렌더링은 `page-check.js`로, 동작은 `interaction-check.py`로 검사합니다. 인터랙션 검사에는 Python 3.8 이상과 Chromium 계열 브라우저가 필요하며 로컬이나 스테이징 사본에서 실행합니다.
 - `corthex-video`의 `media-check.py`는 읽기 전용이며 Python 3.8 이상과 FFmpeg가 필요합니다. 로컬 영상의 번쩍임, 음량, 크기, 길이, 프레임 속도 등을 검사합니다. 실제 재생의 화질·인물 일관성·글자 정확성과 소리는 직접 보고 듣습니다.
 - 진입점 스킬 `corthex`에는 읽기 전용 검사 두 개가 있으며 Python 3.8 이상이 필요합니다. `term-check.py`는 용어를 찾고, `style-check.py`는 한국어 절차 문서에 경고를 제공합니다. 한국어 문서·기록·프롬프트·인계문을 내보내기 전에, `term-check.py`는 Markdown·HTML·일반 텍스트에서 분야의 표준 용어 대신 지어낸 우리말을 쓴 곳(예: `경로` 대신 `길`)을 찾아 줍니다.
 - `corthex-diagram`은 Python 3.8 이상에서 동작합니다. `form-figure.py`, `concept-figure.py`, `stepped-figure.py`는 JSON에서 24종의 SVG를 두 테마로 그립니다. 세 생성기 모두 읽기 전용 `--check`를 지원합니다. `diagram-check.py`는 Mermaid 순서도를 읽고 완성 SVG의 둥근 직각, 연결선 라벨, 그래프 선을 검사합니다. `--require-check`로 검사하고 사용할 크기로 PNG를 열어 확인합니다.

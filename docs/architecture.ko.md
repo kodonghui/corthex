@@ -4,7 +4,7 @@
 
 CORTHEX가 어떻게 짜여 있고 왜 그렇게 했는지 설명합니다. 파일 형식은 진입점 스킬의 참고 문서에 한 번만 정의되어 있고, 이 문서는 그 내용을 되풀이하지 않고 링크합니다.
 
-상태: 핵심 `corthex`는 0.49.0, MEMORY 0.2.6은 프로젝트별 확인 목록을 반영하며 출시 결정과 알려진 한계는 MEMORY 작업·시험 계획에서 추적하고 NEXUS는 0.12.1입니다. 기억에는 세션 문맥·로컬 기록·관리 명령이 있으며 모델 정리·회상은 C2 작업입니다. NEXUS에는 로컬 프로젝트 허브와 직접 배포하는 서버가 있습니다. 남은 작업은 [앞으로](#앞으로)에 있습니다.
+상태: 핵심 `corthex`는 0.50.0, MEMORY 0.2.6은 프로젝트별 확인 목록을 반영하며 출시 결정과 알려진 한계는 MEMORY 작업·시험 계획에서 추적하고 NEXUS는 0.12.1입니다. 기억에는 세션 문맥·로컬 기록·관리 명령이 있으며 모델 정리·회상은 C2 작업입니다. NEXUS에는 로컬 프로젝트 허브와 직접 배포하는 서버가 있습니다. 남은 작업은 [앞으로](#앞으로)에 있습니다.
 
 리빌드 v2의 게시 미리 보기는 커밋한 원본 인덱스와 정확한 Git blob을 사용합니다. 게시 명령은 프로젝트 범위의 자격 증명을 사용하며 첫 게시에는 소유자가 기록한 다이제스트가 필요합니다. 기존 hub push와 Actions 자동 전송은 Access 기반 계약을 유지합니다.
 
@@ -44,8 +44,8 @@ CORTHEX가 어떻게 짜여 있고 왜 그렇게 했는지 설명합니다. 파�
 │   │       ├── corthex-record/          회의록, 결정, 진행 기록과 인수인계, 회고
 │   │       ├── corthex-study/           스터디 문서: 질문 하나를 조사하고 실행해 페이지와 기록으로 남김
 │   │       ├── corthex-uxui/            화면과 UI 모션
-│   │       │   ├── references/          용어, 값, 화면 검사와 그 출처
-│   │       │   └── scripts/             page-check.js는 읽기만 하고, interaction-check.py는 브라우저에서 페이지를 써 봄
+│   │       │   ├── references/          원본 선택 절차와 사이트 표, 화면 용어와 검사
+│   │       │   └── scripts/             references.py, page-check.js, interaction-check.py
 │   │       └── corthex-video/           영상 제작: 콘티·장면 문서, 에셋, 움직임, 편집, 합성, 재생 검사
 │   │           ├── references/          제작 절차, 공급자·권리·비용, 한글 자막, 합성, 매니페스트
 │   │           └── scripts/             media-check.py: FFmpeg를 쓰는 읽기 전용 미디어 검사
@@ -101,7 +101,7 @@ Claude Code는 플러그인 매니페스트를 `.claude-plugin/plugin.json`에�
 
 스킬만 담은 플러그인은 고치지 않고 그대로 Claude Code, Codex, OpenAI 플러그인 디렉터리, 다른 Agent Plugins 클라이언트에 갑니다. OpenAI 디렉터리는 훅이 든 플러그인을 받지 않고, Codex는 Claude Code의 `userConfig`를 실행하지 않습니다. 스킬 하나를 따로 쓸 수도 있습니다. 예를 들어 claude.ai에 올려 쓸 수 있습니다.
 
-그래서 핵심 플러그인에는 훅, 명령, 에이전트, MCP 서버, 사용자 설정을 넣지 않습니다. 이런 것이 필요한 기능은 별도 플러그인으로 만들고, `tests/test_manifests.py`가 이 규칙을 검사합니다. 스킬이 자기 `scripts/` 폴더에 스크립트를 두는 것은 Agent Skills 형식이 허용하는 일입니다. 진입점 스킬에는 읽기만 하는 용어 점검이 하나, `corthex-diagram`에는 검사하지 않은 파일을 알리는 읽기 전용 Mermaid 소스·렌더링된 SVG 기하 린트와 지정한 경로나 그 경로에서 번호를 붙인 파일에만 개념·형식·단계별 그림을 SVG로 그리는 스크립트 세 개가, `corthex-uxui`에는 읽기 전용 페이지 검사와 브라우저 인터랙션 검사, `corthex-video`에는 읽기 전용 미디어 검사가 있습니다. 에이전트가 다른 명령처럼 실행합니다.
+그래서 핵심 플러그인에는 훅, 명령, 에이전트, MCP 서버, 사용자 설정을 넣지 않습니다. 이런 것이 필요한 기능은 별도 플러그인으로 만들고, `tests/test_manifests.py`가 이 규칙을 검사합니다. 스킬이 자기 `scripts/` 폴더에 스크립트를 두는 것은 Agent Skills 형식이 허용하는 일입니다. 진입점 스킬에는 읽기만 하는 용어 점검이 하나, `corthex-diagram`에는 검사하지 않은 파일을 알리는 읽기 전용 Mermaid 소스·렌더링된 SVG 기하 린트와 지정한 경로나 그 경로에서 번호를 붙인 파일에만 개념·형식·단계별 그림을 SVG로 그리는 스크립트 세 개가, `corthex-uxui`에는 원본 기록·검사 스크립트, 읽기 전용 페이지 검사와 브라우저 인터랙션 검사, `corthex-video`에는 읽기 전용 미디어 검사가 있습니다. 에이전트가 다른 명령처럼 실행합니다.
 
 ## 스킬
 
@@ -127,7 +127,7 @@ Claude Code는 플러그인 매니페스트를 `.claude-plugin/plugin.json`에�
 - **프런트매터(frontmatter)는 어디서나 쓸 수 있게 씁니다.** Agent Skills 형식의 항목(`name`, `description`, `license`, `compatibility`, `metadata`, `allowed-tools`)만 씁니다. claude.ai 업로드와 Skills API가 특정 도구 전용 항목을 거부하기 때문입니다. 본문은 500줄 아래로 두고, 링크는 스킬 자기 폴더 안에서 한 단계까지만 겁니다.
 - **스킬 본문은 영어입니다.** 답변 언어는 사용자 프로필을 따릅니다.
 - **디자인 정책 기본안은 공개된 디자인 시스템에서 시작합니다.** 기본 바탕은 IBM Carbon의 디자인 토큰(Apache-2.0)이며, 라이선스·버전·파일 해시와 함께 고치지 않고 복사합니다. 그 위에 둥근 모서리, 글꼴, AI 제안·단계 상태·이벤트 스토밍 스티커 색을 정한 얇은 CORTHEX 층을 둡니다. 신규 프로젝트의 층은 Pretendard, 본문 16px, 모서리 8/12px을 우선하며 폰트 파일은 제공하지 않습니다. 프로젝트 자체 토큰과 이전에 승인된 토큰이 이 기본값보다 우선합니다. `tokens.py`는 Python 표준 라이브러리만 쓰고 런타임 의존성을 더하지 않으며, Carbon의 컴포넌트는 넣지 않습니다.
-- **목업 단계는 실제 입력을 대조한 뒤 방법론을 비교합니다.** 소스에서 필드·액션·흐름·응답·라우트·상태의 커버리지를 도출하고, 디자인 방향이 열려 있다면 서로 다른 시안을 블라인드로 비교합니다(기본 3개, 방향이 좁으면 2개, 최대 3개). 체크포인트에서 선택한 버전을 확정합니다. 수치·인터랙션 검사, 재현된 AI 티 검사 지적, 촬영 후 검토, 실제 사용은 서로 다른 증거입니다. 디자인 정책서(첫 시안 전에 쓰는 기준선과 투표 뒤 승인한 취향 규칙)와 비공개 취향 기록은 연결된 증거이며 새 추적 ID 정의나 허브 전송 범위 변경이 아닙니다. 개발 단계는 화면 작업에서 확정 목업·리졸버와 앞 단계 소스를 읽습니다. [디자인 개선 제안과 변경 기록](research/2026-12-07-screen-design-proposal.ko.md)을 참고하세요.
+- **목업 단계는 실제 입력을 먼저 대조합니다.** 필드·액션·흐름·응답·라우트·상태를 소스에서 도출해 확인합니다. 목업은 고른 원본마다 하나씩 만듭니다. 하나면 해당 버전에 대한 답을 받고, 여러 개면 블라인드로 먼저 고릅니다. 디자인 정책 기준선, 수치·인터랙션 검사, 재현된 디자인 문제, 영상과 실제 사용 기록을 근거로 삼습니다. 체크포인트에서 버전과 토큰을 확정합니다.
 
 0.1.0을 로컬에 설치해 측정한 값: `claude plugin details`(Claude Code 2.1.309)는 스킬 설명 8개가 늘 차지하는 양을 약 1,000토큰으로 보고했고, Codex CLI 0.164.0에서는 스킬 목록 가운데 약 3,200자를 썼습니다. `corthex-uxui`를 더한 9개는 Claude Code 2.1.310에서 약 1,240토큰이고, 같은 버전에서 8개는 약 1,050토큰입니다. 이 스킬의 설명은 Codex 목록에 약 580자를 더하며, Codex에서는 다시 측정하지 않았습니다. `corthex-study`를 더한 10개는 Claude Code 2.1.322에서 `--plugin-dir`로 불러와 측정했을 때 약 1,480토큰이고, 같은 버전에서 9개는 약 1,320토큰입니다. `corthex-study`의 설명은 약 550자이며, Codex에서는 측정하지 않았습니다. `corthex-diagram`을 더한 11개는 Claude Code 2.1.329에서 같은 방법으로 측정했을 때 약 1,730토큰이고, 같은 버전에서 10개는 약 1,510토큰입니다. 개념 그림까지 적은 `corthex-diagram`의 설명은 약 640자이며, Codex에서는 측정하지 않았습니다. 0.14.0에서는 `corthex`, `corthex-define`, `corthex-build`의 설명에 기능 변경과 버그 수정을 더했습니다. Claude Code 2.1.330에서 같은 방법으로 측정했을 때 11개는 약 1,835토큰이고, 같은 버전에서 0.13.0은 약 1,732토큰입니다. Codex에서는 측정하지 않았습니다.
 
@@ -164,6 +164,8 @@ AI는 도구에 MCP 서버, 커넥터, API가 있으면 그것으로 사람 화�
 핵심 0.47.0부터 0단계에서는 [참고 시안](../plugins/corthex/skills/corthex/references/starting-conversation.md#reference-mockups)을 선택 사항으로 활용할 수 있습니다. 화면을 보면 사용자가 원하는 바를 더 일찍 말할 수 있고, 요청하지 않은 기능까지 정해진 것처럼 보일 수도 있습니다. 시안 버전과 사용자의 반응, 열린 질문은 함께 기록합니다. 제품 결정은 대화 전문을 근거로 삼고, 목업 단계에서 후보를 새로 만들어 승인받습니다.
 
 핵심 0.48.0부터 서비스 기획서는 계획에 가장 큰 영향을 줄 가정을 검증합니다. 검증 결과와 다음 행동을 기존 체크포인트 담당자에게 제안합니다. 인터뷰나 사용성 테스트 요청에는 도메인 탐색 스킬의 인터뷰 참고 문서만 사용할 수 있습니다. 운영 중인 흐름에서 사용자가 이탈하거나, 외부 서비스가 멈추거나, 페이지가 느리거나, 청중이 기억할 한 문장이 필요할 때는 단계 스킬에서 해당 절차를 엽니다. [서비스 기획서](../plugins/corthex/skills/corthex-define/references/brief.md) · [인터뷰](../plugins/corthex/skills/corthex-discover/references/interviews.md) · [흐름 이탈](../plugins/corthex/skills/corthex-define/references/flow-dropoff.md) · [외부 서비스 호출](../plugins/corthex/skills/corthex-build/references/outside-calls.md) · [느린 페이지](../plugins/corthex/skills/corthex-build/references/slow-page.md) · [소개 문구](../plugins/corthex/skills/corthex-present/references/message.md)
+
+핵심 0.50.0의 [고른 원본을 옮겨 만드는 절차](../plugins/corthex/skills/corthex-uxui/references/design-references.md)는 원본을 고른 뒤 배치·색·간격을 옮기고 우리 화면과 견줍니다. `references.py`는 대화에 붙일 번호가 있는 그림을 만들고 회차별 캡처와 선택 기록을 검사합니다.
 
 핵심 0.18.0부터, 전에 본 것과 같은 종류의 실수가 버그나 리뷰 지적으로 다시 나오면 스킬, 규칙 파일, 체크리스트에 글을 더하는 것으로 답하지 않습니다. 그 실수를 막을 수 있는 가장 강한 층에서 막으며 순서는 이렇습니다: 코드 구조나 API 설계, 린트 규칙이나 타입, 테스트, 제품을 실행해 보는 점검, 그리고 마지막이 글입니다. 이 규칙은 제품 저장소의 린트 규칙과 CI를 고치게 하므로, 버그 파일의 `Stopped by:`로 시작하는 줄에(리뷰 지적이면 PR에) 어느 층이 이제 그 실수를 막는지와 더 강한 층이 왜 막지 못했는지를 기록합니다([bug-fix.md](../plugins/corthex/skills/corthex-build/references/bug-fix.md#a-mistake-seen-twice)). 회고는 되풀이된 실수를 따로 둔 표에 그 실수를 이제 막는 층과 함께 적고 같은 순서를 따릅니다([retrospective.md](../plugins/corthex/skills/corthex-record/references/retrospective.md)). 이 순서는 글을 가장 덜 믿을 층으로 두는 발표 [All Code Is Slop (Except Mine)](https://ai.engineer/talks/O_zcc6Xl12g-all-code-is-slop-except-mine)(2026-11-27에 읽음)를 따랐습니다. 원칙 9가 CORTHEX 자신의 사례입니다. 그 규칙은 글로만 있을 때 계속 어긋났고, 그래서 지금은 `term-check.py`가 검사합니다. 이 규칙 자체도 글이며 문구를 고정하는 테스트만 받치고 있습니다. 핵심 플러그인이 스킬만 담기 때문이며, 되풀이된 버그에 `Stopped by:` 줄이 있는지 허브가 검사하는 것이 더 강한 층입니다.
 
