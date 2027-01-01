@@ -4,7 +4,7 @@ The product brief (Korean: 서비스 기획서) explains why the product is need
 
 | Slot | Product brief |
 | --- | --- |
-| Inputs | Stage 0's transcript and summary where present; existing documents; decisions (DEC); the user's goals and constraints |
+| Inputs | Stage 0's transcript and summary where present, with any reference mockups as reference material only; existing documents; decisions (DEC); the user's goals and constraints |
 | Outputs | `brief.md`, by default `docs/brief/brief.md`: one-line summary, problem and evidence, target users, goals, success metrics or why not yet, non-goals, open questions, draft features, core terms and rule candidates; optional sections below |
 | Human view | On a project on NEXUS, by default its brief view where supported. In Notion, use separate inline databases for the brief, goals and success metrics. Each is its page's first block, with only the review outline below it. See [notion-database.md](notion-database.md) |
 | Sync | Follow the brief's `truth`: with `human` the page is the truth and the repository holds a refreshed read-only copy with its source and refresh time; with `source`, edit the file first, then update the view |
@@ -25,7 +25,7 @@ In a project cycle keep one brief for the project or release, updated as it deve
 ## Checks
 
 1. All seven required sections are present. An undecided section says undecided and names the open question. While the problem, target users or goals are undecided, ask those questions and do not ask for the pass yet.
-2. Problem, target users and goals come from the user's words (transcript turns or DEC), and conjecture is labelled; do not infer intention backwards from code or old documents.
+2. Problem, target users and goals come from the user's words (transcript turns or DEC), and conjecture is labelled; do not infer intention backwards from code or old documents. Treat anything shown only in a reference mockup as an open question and keep it out of the draft features.
 3. A problem describes a user difficulty or cost, not the absence of a named feature.
 4. Each goal has at least one success metric or a reason why not. Check unique IDs in both collections and verify each metric's relation to its intended goal rows. Each metric gives its calculation, target (or undecided with an open question) and measurement time.
 5. System quality targets belong in non-functional REQ, linked from the brief. Product outcome metrics measure success after release; they are not release-gate tests.

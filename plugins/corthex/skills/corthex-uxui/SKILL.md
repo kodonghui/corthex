@@ -4,13 +4,14 @@ description: "Use when designing or reworking web/app screens, dashboards, landi
 license: Apache-2.0
 metadata:
   author: kodonghui
-  version: "0.46.3"
+  version: "0.47.0"
 ---
 
 # Screens and UI motion
 
 Turn feeling words, such as "clean" or "make it pop", into the **names and numbers** of parts and motions, build from them, and **measure** before you show anything. The skill works on its own. Inside a CORTHEX project it serves the screen stages (the screen states of stage `wireframe`, and stage `mockup`) and the screen implementation and checks of an approved presentation (stage `presentation`).
 
+- A stage 0 reference mockup comes before any design contract and has to be quick. Follow the `corthex` skill's starting conversation reference for what to draw, its versions and its records. From this skill, use the personal references, craft principles and Korean copy rules, and use the defaults instead of asking. Before showing it, run the line break and contrast checks and look at the render yourself. Leave out the Rules file step and the design experiment.
 - The project's own design contract comes first: its design tokens (stage `mockup`, by default `design/base.tokens.json` over IBM Carbon's tokens with the CORTHEX layer, from the `corthex-screen` skill), its screen definitions (stage `wireframe`), its approved design policy (`corthex-screen`) or an approved `DESIGN.md` (step 2 says how to tell). Use `DESIGN.md` as the design policy when the project chose that file for it. The design contract wins over the numbers in this skill.
 - `[default]` marks a value this skill chose where sources disagree ([sources.md](references/sources.md)). `[proposal]` marks a rule of thumb with no source behind it; treat it as a starting point. When the person asking sets a value, use theirs.
 - For a small edit, such as one colour or one gap, use the terms and checks it needs. On the first CORTHEX screen task that finds no root `DESIGN.md`, also follow the Rules file step in Build.
