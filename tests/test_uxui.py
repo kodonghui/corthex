@@ -1388,13 +1388,23 @@ class DesignReferencesTest(unittest.TestCase):
         self.assertIn("apply them after the policy checkpoint", rules)
         self.assertIn("If the root file points to a draft policy, keep confirmed rules in `DESIGN.md`", build)
 
+    def test_small_edits_skip_a_new_rules_file_and_use_only_applicable_checks(self):
+        before_steps = self.skill.split("## Steps", 1)[0]
+        self.assertIn("run only the applicable checks and report the edit in one line", before_steps)
+        self.assertIn("Skip selection, the record and a new rules-file proposal", before_steps)
+        build = section(self.skill, "### 4. Build")
+        self.assertIn("**Rules file.** Skip this step for a small edit", build)
+        self.assertIn("procedure for changing approved work", build)
+        check = section(self.skill, "### 5. Check")
+        self.assertIn("For a small edit, report the edit in one line", check)
+
     def test_first_read_and_emphasis_are_briefed_before_build_and_checked_on_the_render(self):
         before_check = self.skill.split("### 5. Check", 1)[0]
         references = read_text(SKILL / "references" / "design-references.md")
         searching = section(references, "## Find and show")
         self.assertIn("what they should read first **and one way to make it stand out**", searching)
         self.assertIn("Use that same brief to check where the emphasis lands on the render", searching)
-        self.assertIn("to settle the original before the first sketch", before_check)
+        self.assertIn("Follow Pick an original before drawing", before_check)
         look = next(line for line in self.skill.splitlines() if line.startswith("| Look (aesthetics) |"))
         self.assertIn("first-read item and emphasis are visible where the working brief planned", look)
         self.assertIn("capture location, visible or lost", read_text(CHECKLIST))

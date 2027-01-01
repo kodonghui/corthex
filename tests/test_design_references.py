@@ -29,7 +29,7 @@ INTERACTION = UXUI / "scripts/interaction-check.py"
 CATALOG = UXUI / "references/reference-sites.csv"
 HEADERS = (
     "site_id", "name", "url", "ranks", "look_for", "sort_by", "access", "cost",
-    "terms", "terms_url", "checked_at", "fallback_id",
+    "terms", "terms_url", "checked_at", "start_pages",
 )
 EARLY = "2026-01-01T09:00:00+09:00"
 LATE = "2026-01-02T01:00:00Z"
@@ -331,6 +331,27 @@ class ReferenceWorkflowTest(unittest.TestCase):
         path.unlink()
         self.check(record, "show", expected=1)
 
+    def test_swapped_originals_are_rejected_even_when_the_pick_is_unaffected(self):
+        record = self.record()
+        record["candidates"][0]["look_source"] = "source-3"
+        record = self.make_pick(record, numbers=(3,))
+        board = record["boards"][0]
+        board["visual_type"] = "png"
+        board["visuals"] = []
+        for page, name in enumerate(("board-1.png", "board-1-2.png")):
+            data = png(100 + page, 1280, 640)
+            (self.record_dir / name).write_bytes(data)
+            board["visuals"].append({"file": name, "sha256": hashlib.sha256(data).hexdigest(),
+                                     "numbers": list(range(4 * page + 1, 4 * page + 5))})
+        self.check(record, "done")
+        first, second = board["items"][:2]
+        for field in ("source_id", "sha256"):
+            first[field], second[field] = second[field], first[field]
+        for step in ("show", "build", "done"):
+            with self.subTest(step=step):
+                self.assertIn("order", self.check(record, step, expected=1))
+        self.assertIn("order", self.run_cli("compare", self.record_dir, "--candidate", "draft", expected=1))
+
     def test_png_pages_cover_each_number_and_match_saved_hashes(self):
         module = load_script()
         browser = mock.Mock()
@@ -351,14 +372,17 @@ class ReferenceWorkflowTest(unittest.TestCase):
                     self.assertIn('class="preview cropped"', payload)
                     self.assertEqual(payload.count("Top of capture"), 1)
                 viewed.append(numbers)
+            if method == "Emulation.setDeviceMetricsOverride":
+                self.assertEqual(params["deviceScaleFactor"], 2)
             if method == "Page.captureScreenshot":
-                screenshots.append(png(100 + len(screenshots), 640, 840))
+                self.assertEqual(params["clip"]["height"], 610)
+                screenshots.append(png(100 + len(screenshots), 1280, 1220))
                 return {"data": base64.b64encode(screenshots[-1]).decode("ascii")}
             return {}
 
         browser.call.side_effect = call
         browser.take.return_value = [{}]
-        browser.evaluate.side_effect = lambda _expression: viewed[-1]
+        browser.evaluate.side_effect = lambda _expression: {"numbers": viewed[-1], "height": 610}
         api = {"find_browser": mock.Mock(return_value="browser"), "Browser": mock.Mock(return_value=browser),
                "MeasureError": RuntimeError}
         record = self.record()
@@ -368,8 +392,10 @@ class ReferenceWorkflowTest(unittest.TestCase):
         (self.record_dir / "images/source-2.png").write_bytes(png(2, 390, 844))
         self.write(record)
         with mock.patch.object(module, "load_browser_driver", return_value=api), redirect_stdout(StringIO()):
-            self.assertEqual(module.main(["board", str(self.record_dir)]), 0)
+            self.assertEqual(module.main(["board", str(self.record_dir), "--chrome-arg=--no-sandbox",
+                                          "--chrome-arg=--disable-dev-shm-usage"]), 0)
         self.assertEqual(api["Browser"].call_args.args[1], ())
+        self.assertEqual(api["Browser"].call_args.args[2], ["--no-sandbox", "--disable-dev-shm-usage"])
         browser.close.assert_called_once()
         self.assertEqual(viewed, [[1, 2, 3, 4], [5, 6, 7]])
         record = self.read()
@@ -384,7 +410,7 @@ class ReferenceWorkflowTest(unittest.TestCase):
         attachments[0]["numbers"], attachments[-1]["numbers"] = [1, 2, 3], [4, 5, 6, 7]
         self.check(record, "show", expected=1)
         attachments[0]["numbers"], attachments[-1]["numbers"] = [1, 2, 3, 4], [5, 6, 7]
-        (self.record_dir / "board-1-2.png").write_bytes(png(99, 640, 840))
+        (self.record_dir / "board-1-2.png").write_bytes(png(99, 1280, 1220))
         self.check(record, "show", expected=1)
         (self.record_dir / "board-1-2.png").write_bytes(screenshots[0])
         attachments[-1]["sha256"] = attachments[0]["sha256"]
@@ -403,7 +429,14 @@ class ReferenceWorkflowTest(unittest.TestCase):
         browser.close.assert_called_once()
         self.assertEqual(list(self.record_dir.glob("board-*.png")), [])
         self.assertIn("Using numbered copies", output.getvalue())
+        self.assertIn("--chrome-arg=--no-sandbox", output.getvalue())
         self.check(self.read(), "show")
+
+    def test_board_does_not_accept_flags_that_change_its_network_boundary(self):
+        self.write(self.record())
+        self.run_cli("board", self.record_dir, "--chrome-arg=--proxy-server=https://example.com",
+                     expected=2)
+        self.assertEqual(self.read()["boards"], [])
 
     def test_chromium_that_cannot_open_local_files_uses_numbered_copies(self):
         module = load_script()
@@ -442,13 +475,18 @@ class ReferenceWorkflowTest(unittest.TestCase):
             if os.environ.get("CORTHEX_TESTS_NEED_BROWSER") == "1":
                 self.fail("CI requires a Chromium browser")
             self.skipTest("no Chromium browser on PATH or in CHROME_PATH")
-        self.write(self.record())
+        record = self.record()
+        for number, row in enumerate(record["sources"], 1):
+            (self.record_dir / row["file"]).write_bytes(png(number, 1440, 900))
+        self.write(record)
         self.run_cli("board", self.record_dir, "--chrome", chromium)
         record = self.read()
         self.assertEqual(record["boards"][0]["visual_type"], "png")
         for name in ("board-1.png", "board-1-2.png"):
             image = (self.record_dir / name).read_bytes()
-            self.assertEqual(struct.unpack_from(">I", image, 16)[0], 640)
+            width, height = struct.unpack_from(">II", image, 16)
+            self.assertEqual(width, 1280)
+            self.assertLess(height, 1280)
         self.check(record, "show")
 
     def test_compare_and_done_reject_old_or_changed_candidate_captures(self):
@@ -471,6 +509,16 @@ class ReferenceWorkflowTest(unittest.TestCase):
         self.check(record, "done", expected=1)
         comparison["sha256"] = hashlib.sha256(path.read_bytes()).hexdigest()
         self.check(record, "done")
+
+    def test_compare_and_done_reject_a_copy_of_the_chosen_original(self):
+        record = self.record("named")
+        source = self.record_dir / record["sources"][0]["file"]
+        comparison = record["candidates"][0]["compares"][0]
+        candidate = self.record_dir / comparison["file"]
+        candidate.write_bytes(source.read_bytes())
+        comparison["sha256"] = hashlib.sha256(candidate.read_bytes()).hexdigest()
+        self.assertIn("identical", self.check(record, "done", expected=1))
+        self.assertIn("identical", self.run_cli("compare", self.record_dir, "--candidate", "draft", expected=1))
 
     def test_a_revised_candidate_gets_a_new_comparison_without_losing_review_history(self):
         record = self.record("named")
@@ -563,6 +611,19 @@ class ReferenceCatalogTest(unittest.TestCase):
             "system": ("componentgallery", "krds", "material"),
             "motion": ("navbar", "componentgallery"),
         }
+        start_pages = {
+            "mobile": "https://pageflows.com/user-flow/",
+            "webapp": "https://www.saasui.design/pattern/table",
+            "landing-b2b": "https://saaslandingpage.com/pricing/",
+            "landing-consumer": "https://httpster.net/type/online-store/",
+            "commerce": "https://pageflows.com/ios/screens/checkout/",
+            "community": "https://pageflows.com/ios/screens/feed/",
+            "ai": "https://www.saasui.design/pattern/chat",
+            "public-korea": "https://wwit.design/pattern/signin",
+            "graphic": "https://bpando.org/packaging/",
+            "system": "https://component.gallery/components/accordion/",
+            "motion": "https://www.navbar.gallery/type/mega-menu",
+        }
         for kind, first_sites in expected.items():
             with self.subTest(kind=kind):
                 actual = sorted((ident for ident, row in sites.items() if kind in row["ranks"]),
@@ -570,6 +631,7 @@ class ReferenceCatalogTest(unittest.TestCase):
                 self.assertEqual(tuple(actual[:len(first_sites)]), first_sites)
                 primary = sites[actual[0]]
                 self.assertEqual(primary["ranks"][kind], 1)
+                self.assertEqual(primary["start_pages"][kind], start_pages[kind])
                 self.assertEqual(primary["access"], "http")
                 self.assertEqual(primary["checked_at"], "2027-01-02")
                 self.assertTrue(primary["cost"].startswith("Free"), primary["cost"])
@@ -583,8 +645,10 @@ class ReferenceCatalogTest(unittest.TestCase):
         step = next(line for line in guide.splitlines() if "run `board DIR`" in line)
         self.assertLess(step.index("`check DIR --step show`"), step.index("directly in the conversation"))
         self.assertLess(step.index("directly in the conversation"), step.index("stop before sketching"))
-        self.assertIn("number and a one-line description beneath its image", step)
-        self.assertIn("If the host cannot embed images, give links or files and say so", step)
+        self.assertIn("one at a time with its number and a one-line description", step)
+        search = guide.split("## Find and show", 1)[1].split("### No suitable original", 1)[0]
+        self.assertIn("cannot search, capture or attach images", search)
+        self.assertIn("ask for an original or permission to proceed without one, and wait", search)
 
     def test_public_catalog_has_the_expected_fields_kinds_and_no_private_links(self):
         module = load_script()
@@ -611,7 +675,10 @@ class ReferenceCatalogTest(unittest.TestCase):
             row = ("first", "First", "https://example.com", "mobile=1", "Lists", "", "http", "",
                    "", "", current, "")
             cases = ((HEADERS[:-1], [row]), (HEADERS, [row[:-1]]), (HEADERS, [row, row]),
-                     (HEADERS, [row[:3] + ("mobile=0",) + row[4:]]))
+                     (HEADERS, [row[:3] + ("mobile=0",) + row[4:]]),
+                     (HEADERS, [row[:-1] + ("webapp=https://example.com",)]),
+                     (HEADERS, [row[:-1] + ("mobile=file:///path",)]),
+                     (HEADERS, [row[:-1] + ("mobile=https://example.com mobile=https://example.org",)]))
             for headers, rows in cases:
                 with self.subTest(headers=headers, rows=rows):
                     with path.open("w", encoding="utf-8", newline="") as stream:
@@ -621,7 +688,7 @@ class ReferenceCatalogTest(unittest.TestCase):
                     with self.assertRaises(ValueError):
                         module.load_sites(path)
 
-    def test_rank_filters_and_cyclic_fallbacks_with_staleness(self):
+    def test_start_pages_precede_ranked_sites_and_preserve_filters_and_staleness(self):
         module = load_script()
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "sites.csv"
@@ -632,20 +699,22 @@ class ReferenceCatalogTest(unittest.TestCase):
                 writer.writerow(HEADERS)
                 writer.writerows((
                     ("last", "Third site", "https://example.com/third", "mobile=3", "C", "", "person",
-                     "", "", "", today.isoformat(), "first"),
+                     "", "", "", today.isoformat(), ""),
                     ("second", "Second site", "https://example.com/second", "mobile=2", "B", "", "browser",
-                     "", "", "", today.isoformat(), "first"),
+                     "", "", "", today.isoformat(), "mobile=https://example.com/examples"),
                     ("first", "First site", "https://example.com/first", "mobile=1", "A", "", "http",
-                     "", "", "", old, "second"),
+                     "", "", "", old, "mobile=https://example.com/start?tab=one&group=two"),
                 ))
             with mock.patch.object(module, "SITE_TABLE", path):
                 output = StringIO()
                 with redirect_stdout(output):
                     self.assertEqual(module.main(["sites", "--kind", "mobile", "--all"]), 0)
                 lines = output.getvalue()
-                self.assertLess(lines.index("First site"), lines.index("Second site"))
+                self.assertLess(lines.index("https://example.com/start?tab=one&group=two"),
+                                lines.index("1. First site"))
+                self.assertLess(lines.index("1. First site"), lines.index("2. Second site"))
                 self.assertLess(lines.index("Second site"), lines.index("Third site"))
-                self.assertEqual(lines.count("Fallback"), 1)
+                self.assertIn("2. Second site (browser) — https://example.com/examples", lines)
                 self.assertIn(old, lines)
                 self.assertIn("stale", lines)
                 output = StringIO()

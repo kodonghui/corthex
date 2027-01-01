@@ -278,7 +278,13 @@ class StageDesignTest(unittest.TestCase):
         self.assertIn("For multiple candidates obtain a blind choice", mockup)
         self.assertIn("A tie or unanswered response leaves the direction open", mockup)
         uxui = SKILLS / "corthex-uxui"
-        self.assertIn("Stop at its selection checkpoint", read_text(uxui / "SKILL.md"))
+        skill = read_text(uxui / "SKILL.md")
+        before_steps = skill.split("## Steps", 1)[0]
+        selection = next(line for line in before_steps.splitlines() if line.startswith("- "))
+        self.assertIn("**Pick an original before drawing.**", selection)
+        self.assertIn("Attach numbered pictures of real originals to the conversation, then wait", selection)
+        self.assertIn("write no HTML, CSS or sketch and offer no drafts", selection)
+        self.assertIn("ask for an original", selection)
         reference = read_text(uxui / "references/design-references.md")
         self.assertIn("Plan one candidate for each chosen original", reference)
         self.assertIn("wait for “as is” on that revision before extending", reference)

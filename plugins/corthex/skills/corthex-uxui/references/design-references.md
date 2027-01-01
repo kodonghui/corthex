@@ -1,6 +1,6 @@
 # Choosing and adapting an original
 
-Before sketching, use the approved brief, policy, tokens and accessibility first, then the chosen original, [craft principles](craft-principles.md) and defaults. General references supply principles. Chosen originals also supply visual values, even when a session summary gives the general rule. Features, copy and data come from the project.
+Start with the approved brief, policy, tokens and accessibility, then the chosen original, [craft principles](craft-principles.md) and defaults. General references supply principles. Chosen originals also supply visual values, even when a session summary gives the general rule. Features, copy and data come from the project.
 
 ## Choose a mode
 
@@ -12,15 +12,17 @@ Before sketching, use the approved brief, policy, tokens and accessibility first
 | `inherit` | A later screen follows an approved direction or representative screen | Record its decision link and build within that approval. |
 | `none` | A second search found no suitable original and the user opts to proceed without one | Record the search and the user's words, place and time. Build one candidate with the current parts and tokens. |
 
-For a small edit (one colour or gap), skip the record and report it in one line. Silence leaves the choice open. At stage 0, offer originals once. If declined, draw two or three distinct directions on the same content. If accepted, set `stage0` and fill only `actor_task`. Stage 0 needs just the actor and task, with no plan, screen definition, tokens or vote.
+For a small edit, skip the record and report it in one line. Silence leaves the choice open. At stage 0, offer originals once. If declined, draw two or three distinct directions on the same content. If accepted, set `stage0` and fill only `actor_task`. Stage 0 needs no plan, screen definition, tokens or vote.
 
 ## Find and show
 
-1. Start a [local record](#local-record-and-commands) for one representative screen. From the project brief and screen definition, name who does what, what they should read first **and one way to make it stand out**, the main action, data shape and amount, states, mood, assets and widths. Use that same brief to check where the emphasis lands on the render.
-2. Read the matching personal references in the profile first. Search for the task, the same task in another industry, and the mood. Use generic terms and keep product, company and internal names out of external queries.
-3. Run `sites --kind K --all` for the [site order](reference-sites.csv). Rank one requires eight free options. Find addresses in galleries and prefer public original pages for captures. Respect terms and capture rights. Open `person` sites by hand and `browser` sites with a read-only browser. Log unreadable pages.
-4. Start with roughly 20 hits from at least two places, open up to 12 as images and aim to show eight distinct originals. Keep one of any that look alike. For each, record an observation from the image and where it appears. Note gaps and fit for data shape and amount, assets, states and width. Mark direct competitors for a public result. Explain fewer than eight or one place.
-5. In `pick`, run `board DIR`. Run `check DIR --step show` and fix failures before presenting. Attach every PNG page or numbered copy directly in the conversation. Put each original's number and a one-line description beneath its image. If the host cannot embed images, give links or files and say so. The HTML shows full captures. Record the message and **stop before sketching**. Match the reply to its message. Ask and wait if unclear. A new round makes earlier replies stale. Keep preparing content and data. A delegated shortlist can stay private.
+If you cannot search, capture or attach images, say which, ask for an original or permission to proceed without one, and wait.
+
+1. Start a [local record](#local-record-and-commands) for one representative screen. From the brief and screen definition, name who does what, what they should read first **and one way to make it stand out**, the main action, data shape and amount, states, mood, assets and widths. Use that same brief to check where the emphasis lands on the render.
+2. Use the personal references already read. Search for the task, its equivalent in another industry, and the mood. Keep product, company and internal names out of external queries.
+3. Run `sites --kind K --all` for the [site order](reference-sites.csv) and start address. Rank one has 8+ free options for that kind's checked task. If blocked, log it and move to the next site. Use galleries to find addresses and public originals for captures. Respect terms and capture rights. Open `person` sites by hand and `browser` sites with a read-only browser.
+4. Scan about 20 hits from at least two places, open up to 12 as images and aim for eight originals. Keep one of any that look alike. Record an image observation and its place, gaps and fit for data shape and amount, assets, states and width. Mark direct competitors for public results. Explain fewer than eight or one place.
+5. In `pick`, run `board DIR` and fix failures from `check DIR --step show`. Attach images directly in the conversation. List numbers and one-line descriptions below each PNG page. Send each unnumbered copy one at a time with its number and a one-line description. If embedding fails, attach files and say so. The HTML shows full captures. Record the message and **stop before sketching**. Match replies to the message. Ask and wait if unclear. Earlier replies expire on a new round. Prepare content and data while waiting. A delegated shortlist can stay private.
 
 > “Choose one to three original numbers. We'll make one design per number. Say ‘none’ if none fit. Tell us what you liked if you wish.”
 >
@@ -59,7 +61,7 @@ python3 '<absolute skill directory>/scripts/references.py' compare DIR --candida
 python3 '<absolute skill directory>/scripts/references.py' check DIR --step done
 ```
 
-`sites` flags dates older than 90 days, lists each available fallback once and includes person-only entries with `--all`. `new` defaults to `~/.corthex/references/PROJECT/SCREEN/`. Existing destinations get a new child. Only new record directories get the ignore-all `.gitignore`. `board` uses Chromium (`--chrome`, `CHROME_PATH`, or PATH) for local, offline `board-<round>.png` pages. Tall previews show the top of the capture. If Chromium cannot render, use numbered copies. `compare` shows both captures and prints the candidate hash. `check` reads only. It exits 0 for a pass, 1 for missing or inconsistent evidence and 2 for a bad command. A `done` pass can leave a response pending.
+`sites` flags checks older than 90 days and includes person-only entries with `--all`. `new` defaults to `~/.corthex/references/PROJECT/SCREEN/`. Existing destinations get a new child. Only new record directories get the ignore-all `.gitignore`. `board` uses Chromium (`--chrome`, `CHROME_PATH`, or PATH) for offline PNG pages or makes numbered copies. Tall previews show the top of the capture. In a container or restricted server, `board DIR --chrome-arg=--no-sandbox` may be needed. `compare` shows both captures and prints the candidate hash. `check` reads only and exits 0 for a pass, 1 for missing or inconsistent evidence and 2 for a bad command. A `done` pass can leave a response pending.
 
 Fill `references.json` from the scaffold.
 

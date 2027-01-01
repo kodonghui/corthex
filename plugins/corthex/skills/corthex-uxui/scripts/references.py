@@ -24,9 +24,12 @@ from urllib.parse import urlsplit
 SITE_TABLE = Path(__file__).resolve().parents[1] / "references" / "reference-sites.csv"
 INTERACTION = Path(__file__).resolve().with_name("interaction-check.py")
 BOARD_WIDTH, PER_PAGE = 640, 4
+BOARD_SCALE = 2
+# Startup flags that preserve the driver's network, profile and loopback settings.
+BOARD_CHROME_ARGS = ("--no-sandbox", "--disable-dev-shm-usage", "--disable-gpu")
 SITE_COLUMNS = (
     "site_id", "name", "url", "ranks", "look_for", "sort_by", "access", "cost",
-    "terms", "terms_url", "checked_at", "fallback_id",
+    "terms", "terms_url", "checked_at", "start_pages",
 )
 KINDS = (
     "mobile", "webapp", "landing-b2b", "landing-consumer", "commerce", "community",
@@ -140,24 +143,31 @@ def load_sites(path):
                         f"{line} has an invalid or duplicate rank.")
                 ranks[kind] = int(number)
             row["ranks"] = ranks
+            start_pages = {}
+            for entry in row["start_pages"].split():
+                kind, _, url = entry.partition("=")
+                require(kind in ranks and kind not in start_pages and is_http_url(url),
+                        f"{line} has an invalid or duplicate start page.")
+                start_pages[kind] = url
+            row["start_pages"] = start_pages
             sites[ident] = row
-    for row in sites.values():
-        if row["fallback_id"]:
-            require(row["fallback_id"] in sites, f"{row['site_id']} has an unknown fallback site.")
     return sites
 
 
 def show_sites(kind, include_person):
     sites = load_sites(SITE_TABLE)
-    available = {ident: row for ident, row in sites.items() if include_person or row["access"] != "person"}
-    ranked = sorted((row for row in available.values() if kind in row["ranks"]),
+    ranked = sorted((row for row in sites.values()
+                     if kind in row["ranks"] and (include_person or row["access"] != "person")),
                     key=lambda row: (row["ranks"][kind], row["site_id"]))
     if not ranked:
         print(f"No sites for {kind} with this access filter.")
-    listed = set()
+        return
+    if kind in ranked[0]["start_pages"]:
+        print(f"Start here: {ranked[0]['start_pages'][kind]}")
     today = date.today()
     for row in ranked:
-        print(f"{row['ranks'][kind]}. {row['name']} ({row['access']}) — {row['url']}")
+        url = row["start_pages"].get(kind, row["url"])
+        print(f"{row['ranks'][kind]}. {row['name']} ({row['access']}) — {url}")
         for label, field in (("Look for", "look_for"), ("Sort", "sort_by"), ("Cost", "cost"),
                              ("Terms", "terms"), ("Terms URL", "terms_url")):
             if row[field]:
@@ -166,11 +176,6 @@ def show_sites(kind, include_person):
             days = (today - date.fromisoformat(row["checked_at"])).days
             note = " (stale)" if days > 90 else ""
             print(f"   Checked: {row['checked_at']}{note}")
-        listed.add(row["site_id"])
-        fallback = available.get(row["fallback_id"])
-        if fallback and fallback["site_id"] not in listed:
-            print(f"   Fallback: {fallback['name']} ({fallback['access']}) — {fallback['url']}")
-            listed.add(fallback["site_id"])
 
 
 def json_text(value):
@@ -372,14 +377,10 @@ def latest_board(record):
 
 def check_board(board, images):
     items = objects(board.get("items"), "Board items")
-    recorded = {}
-    for number, item in enumerate(items, 1):
-        ident = item.get("source_id")
-        require(type(item.get("number")) is int and item["number"] == number
-                and has_text(ident) and ident not in recorded, "Board numbers and original IDs must be unique.")
-        recorded[ident] = item.get("sha256")
-    require(recorded == {ident: image[2] for ident, image in images.items()},
-            "The original IDs or captures have changed since the board was made.")
+    recorded = [(item.get("number"), item.get("source_id"), item.get("sha256")) for item in items]
+    expected = [(number, ident, image[2]) for number, (ident, image) in enumerate(images.items(), 1)]
+    require(all(type(number) is int for number, _, _ in recorded) and recorded == expected,
+            "The board order, original IDs or captures have changed since the board was made.")
     return items
 
 
@@ -489,7 +490,7 @@ def final_comparison(candidate):
     return comparisons
 
 
-def check_done(directory, candidates, *, stage0=False):
+def check_done(directory, images, candidates, *, stage0=False):
     carried_fields = ("what",) if stage0 else ("what", "token")
     for ident, candidate in candidates.items():
         carried = objects(candidate.get("carried"), "carried")
@@ -518,6 +519,8 @@ def check_done(directory, candidates, *, stage0=False):
                     f"{label} needs remaining differences, or an empty list.")
             image = read_image(directory, compare.get("file"), label)
             require(image[2] == compare.get("sha256"), f"{label} capture hash does not match.")
+            require(image[1] != images[candidate["look_source"]][1],
+                    f"{label} capture is identical to the chosen original.")
             unknown = [field for field in values if compare[field] == "unknown"]
             if unknown:
                 print(f"Warning: {label} records unknown {', '.join(unknown)}.")
@@ -582,14 +585,14 @@ def render_board_pages(browser, directory, round_number, sources, images):
 body { box-sizing: border-box; width: 640px; padding: 16px; color: #17212a; background: #eef2f6; }
 h1 { margin: 0 0 12px; font-size: 24px; line-height: 30px; }
 .grid { gap: 12px; }
-article { box-sizing: border-box; height: 350px; margin: 0; padding: 10px; border: 0; background: white; }
+article { box-sizing: border-box; min-width: 0; margin: 0; padding: 10px; border: 0; background: white; }
 article:only-child { grid-column: 1 / -1; }
 article h2 { display: flex; align-items: center; gap: 12px; height: 65px; margin: 0; font-size: 20px; }
 article strong { font-size: 56px; font-variant-numeric: tabular-nums; }
 article h2 span { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
-.preview { position: relative; height: 265px; overflow: hidden; }
-.preview img { height: 265px; object-fit: contain; object-position: top center; }
-.preview.cropped img { height: auto; }
+.preview { position: relative; max-height: 265px; overflow: hidden; }
+.preview img { max-height: 265px; object-fit: contain; object-position: top center; }
+.preview.cropped img { max-height: none; }
 .preview figcaption { position: absolute; right: 0; bottom: 0; padding: 3px 8px; background: white; }
 """
     ids = list(images)
@@ -614,9 +617,10 @@ article h2 span { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2;
         file = directory / f"render-{page}.html"
         address = file.as_uri()
         file.write_text(document(title, '<div class="grid">' + "\n".join(cards) + "</div>", style), encoding="utf-8")
-        height = 430 if len(numbers) <= 2 else 795
+        viewport_height = 800
         browser.call("Emulation.setDeviceMetricsOverride",
-                     {"width": BOARD_WIDTH, "height": height, "deviceScaleFactor": 1, "mobile": False})
+                     {"width": BOARD_WIDTH, "height": viewport_height,
+                      "deviceScaleFactor": BOARD_SCALE, "mobile": False})
         browser.take("Page.loadEventFired")
         navigation = browser.call("Page.navigate", {"url": address})
         if navigation.get("errorText"):
@@ -626,26 +630,33 @@ article h2 span { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2;
             if time.monotonic() >= deadline:
                 raise BoardRenderError("The local board did not load.")
             browser.pump(0.1)
-        displayed = browser.evaluate("""
-Array.from(document.querySelectorAll('article[data-number]'))
-    .filter(article => article.querySelector('img').naturalWidth > 0)
-    .map(article => Number(article.dataset.number))
+        layout = browser.evaluate("""
+({
+    numbers: Array.from(document.querySelectorAll('article[data-number]'))
+        .filter(article => article.querySelector('img').naturalWidth > 0)
+        .map(article => Number(article.dataset.number)),
+    height: Math.ceil(document.body.getBoundingClientRect().height)
+})
 """)
-        require(displayed == numbers, "The local board has missing images or numbers.")
+        require(layout.get("numbers") == numbers, "The local board has missing images or numbers.")
+        height = layout.get("height")
+        if type(height) is not int or not 0 < height <= viewport_height:
+            raise BoardRenderError("The local board did not fit its viewport.")
         clip = {"x": 0, "y": 0, "width": BOARD_WIDTH, "height": height, "scale": 1}
         screenshot = browser.call("Page.captureScreenshot", {"format": "png", "clip": clip}).get("data")
         try:
             require(has_text(screenshot), "The browser returned no board image.")
             data = base64.b64decode(screenshot, validate=True)
-            require(data.startswith(PNG_SIGNATURE) and png_dimensions(data)[0] >= BOARD_WIDTH,
-                    "The browser returned an invalid or narrow board image.")
+            require(data.startswith(PNG_SIGNATURE)
+                    and png_dimensions(data) == (BOARD_WIDTH * BOARD_SCALE, height * BOARD_SCALE),
+                    "The browser returned an invalid board image size.")
         except ValueError as exc:
             raise BoardRenderError(str(exc)) from None
         pages.append((board_png_name(round_number, page), data, numbers))
     return pages
 
 
-def board_attachments(directory, round_number, sources, images, chrome):
+def board_attachments(directory, round_number, sources, images, chrome, chrome_args):
     driver = load_browser_driver()
     program = driver["find_browser"](chrome)
     if program:
@@ -654,15 +665,17 @@ def board_attachments(directory, round_number, sources, images, chrome):
                 raise BoardRenderError("Browser rendering needs a local record directory.")
             with tempfile.TemporaryDirectory(prefix=".board-render-", dir=directory) as tmp:
                 # An empty host list gives the bundled driver no page network destinations.
-                browser = driver["Browser"](program, (), [], 15, temp_base=tmp)
+                browser = driver["Browser"](program, (), chrome_args, 15, temp_base=tmp)
                 try:
                     return "png", render_board_pages(browser, Path(tmp), round_number, sources, images)
                 finally:
                     browser.close()
         except (OSError, driver["MeasureError"], BoardRenderError) as exc:
             print(f"Chromium could not render the board ({exc}). Using numbered copies.")
+            if isinstance(exc, driver["MeasureError"]):
+                print("If Chromium needs a startup flag in a container, pass --chrome-arg=--no-sandbox.")
     else:
-        print("Chromium is unavailable. Using numbered copies.")
+        print("Chromium is unavailable. Use --chrome or set CHROME_PATH. Using numbered copies.")
     suffixes = {"image/png": ".png", "image/jpeg": ".jpg", "image/webp": ".webp"}
     copies = []
     for number, (ident, (mime, data, _, _)) in enumerate(images.items(), 1):
@@ -672,7 +685,7 @@ def board_attachments(directory, round_number, sources, images, chrome):
     return "copies", copies
 
 
-def make_board(directory, raw, record, images, chrome):
+def make_board(directory, raw, record, images, chrome, chrome_args):
     require(record["mode"] in ("pick", "delegated"), "This mode does not use a board.")
     previous = latest_board(record)
     round_number = 1 if previous is None else previous["round"] + 1
@@ -692,7 +705,7 @@ def make_board(directory, raw, record, images, chrome):
         items.append({"number": number, "source_id": ident, "sha256": image[2]})
     html_name = f"board-{round_number}.html"
     content = document(f"Originals — round {round_number}", "\n".join(cards))
-    visual_type, attachments = board_attachments(directory, round_number, sources, images, chrome)
+    visual_type, attachments = board_attachments(directory, round_number, sources, images, chrome, chrome_args)
     visuals = [{"file": name, "sha256": hashlib.sha256(data).hexdigest(), "numbers": numbers}
                for name, data, numbers in attachments]
     copies = None
@@ -732,6 +745,7 @@ def make_comparison(directory, record, images, candidates, ident):
     if entry.get("sha256"):
         require(ours[2] == entry["sha256"], "Candidate capture hash does not match.")
     original = images[candidate["look_source"]]
+    require(ours[1] != original[1], "Candidate capture is identical to the chosen original.")
     content = ('<div class="grid">'
                f'<figure><figcaption>Original</figcaption>{image_tag(original, "Original")}</figure>'
                f'<figure><figcaption>Candidate</figcaption>{image_tag(ours, "Candidate")}</figure></div>')
@@ -757,6 +771,8 @@ def main(argv=None):
     board = commands.add_parser("board", help="Make a new board round")
     board.add_argument("directory", type=Path)
     board.add_argument("--chrome", help="Chromium executable (else CHROME_PATH, else PATH)")
+    board.add_argument("--chrome-arg", action="append", default=[], choices=BOARD_CHROME_ARGS,
+                       help="Chromium startup flag, for example --chrome-arg=--no-sandbox (repeat it)")
     compare = commands.add_parser("compare", help="Make a page for the current comparison")
     compare.add_argument("directory", type=Path)
     compare.add_argument("--candidate", required=True, type=slug_argument)
@@ -774,7 +790,7 @@ def main(argv=None):
             raw, record = read_record(directory)
             images = check_show(directory, record)
             if args.command == "board":
-                make_board(directory, raw, record, images, args.chrome)
+                make_board(directory, raw, record, images, args.chrome, args.chrome_arg)
             else:
                 board = check_board_visuals(directory, record, images)
                 if args.command == "compare":
@@ -783,7 +799,7 @@ def main(argv=None):
                     if args.step != "show":
                         candidates = check_build(record, images, board)
                         if args.step == "done":
-                            check_done(directory, candidates, stage0=record.get("stage0") is True)
+                            check_done(directory, images, candidates, stage0=record.get("stage0") is True)
                     print(f"Record {record['record_id']}: {args.step} check passed.")
     except (OSError, ValueError, RuntimeError, csv.Error) as exc:
         print(f"Error: {exc}", file=sys.stderr)
