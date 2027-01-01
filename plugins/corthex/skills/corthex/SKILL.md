@@ -4,7 +4,7 @@ description: CORTHEX entry skill. Use to start product planning, discuss early s
 license: Apache-2.0
 metadata:
   author: kodonghui
-  version: "0.48.0"
+  version: "0.49.0"
 ---
 
 # CORTHEX

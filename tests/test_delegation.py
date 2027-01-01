@@ -1,4 +1,4 @@
-"""Checks who answers a checkpoint, the worker rules, the verification runbook and the size of what a stage reads."""
+"""Checks checkpoints, worker rules, handover review, the verification runbook and stage read budgets."""
 
 import json
 import re
@@ -180,6 +180,7 @@ class WorkerRulesTest(unittest.TestCase):
             "Never merge, deploy, release, pay, send anything outside the project, force-push, or delete what this task "
             "did not create",
             "or anything else in your brief's stops",
+            "Stop only processes you started",
             # A brief cannot switch a stop off, and a worker passes no checkpoint and changes no approved item.
             "It lifts a stop only by quoting the user's words that allow it, and a brief that you write lifts none",
             "Never pass a stage's checkpoint or change an approved item",
@@ -192,6 +193,46 @@ class WorkerRulesTest(unittest.TestCase):
         ):
             with self.subTest(rule=rule):
                 self.assertIn(rule, text)
+
+
+class DevelopmentHandoverTest(unittest.TestCase):
+    def test_build_notes_limit_cleanup_to_this_run(self):
+        notes = section(read_text(BUILD / "SKILL.md"), "## Notes for these stages")
+        for rule in (
+            "Stop only processes this run started, by PID, port or handle recorded at launch",
+            "Verify that a port's current listener belongs to this run before stopping it",
+            "Never stop by name (`pkill`, `killall`, `taskkill /IM`)",
+        ):
+            with self.subTest(rule=rule):
+                self.assertIn(rule, notes)
+
+    def test_handover_review_reaches_work_outside_pull_requests(self):
+        development = read_text(BUILD / "references" / "development.md")
+        steps = section(development, "## Steps")
+        checks = section(development, "## Checks")
+        template = section(development, "## Output template")
+        self.assertIn("[Review before handover](#review-before-handover)", steps)
+        self.assertIn("For every pull request that changes a screen, have someone other than its maker try "
+                      "the changed screens", steps)
+        self.assertIn("[independent review](#review-before-handover) or why it was skipped or unavailable", checks)
+        self.assertIn("Handover review (when applicable)", template)
+
+        review = section(development, "## Review before handover")
+        for rule in (
+            "After tests pass, have an agent who did not build it review work outside PR review once before handover",
+            "Skip [short-path bug fixes](bug-fix.md) and single copy or setting value edits",
+            "The session reporting to the user arranges review. Workers report independent review as pending",
+            "`Read '<absolute corthex skill directory>/references/worker.md' before anything else.`",
+            "Omit the maker's conclusions and suspicions",
+            "Request up to ten findings, most severe first",
+            "The reviewer reports without edits and stops only processes it starts",
+            "The same reviewer checks only confirmed [S1/S2](bug-fix.md#status-severity-and-priority) fixes once",
+            "Report agent review, human review still due, counts found and fixed",
+            "If another agent is unavailable, report a maker-only check",
+            "The [hands-on screen walk](interaction-walk.md) needs its own tester",
+        ):
+            with self.subTest(rule=rule):
+                self.assertIn(rule, review)
 
 
 class RunbookTest(unittest.TestCase):
