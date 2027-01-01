@@ -174,7 +174,10 @@ class StartingConversationTest(unittest.TestCase):
         self.assertIn("Keep the notes on invented data and added items with the version", summary)
         self.assertIn("Each feature, piece of data or step that only a reference mockup shows belongs here", summary)
         self.assertIn("compare every version with the user's words", summary)
-        self.assertIn("each extra field, control or step that still lacks a separate answer", summary)
+        self.assertIn("List each extra field, control or step that still has no answer of its own, "
+                      "even one missed when the version was shown", summary)
+        self.assertIn("Listing it is enough: do not hold the summary back to ask", summary)
+        self.assertIn("When the user asks to wrap up, leave the questions in the summary", summary)
         procedure = section(self.text, "## Reference mockups")
         for rule in ("Name the version in the turn that shows it", "A reaction to the look decides only the look",
                      "It settles no feature, data or flow in the picture",
@@ -267,6 +270,7 @@ class StartingConversationTest(unittest.TestCase):
                      "in `domain`, cite them on the board as the domain reference says",
                      "only if the host provides one and the work permits it",
                      "Leave decisions to the user",
+                     "If the user already declined, go on in words without offering again",
                      "Keep the question open and name the stage that can settle it",
                      "decide from the mockup candidates in stage `mockup`"):
             with self.subTest(rule=rule):
