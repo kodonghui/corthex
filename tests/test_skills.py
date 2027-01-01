@@ -2,8 +2,8 @@
 
 import unittest
 
-from _common import (KEBAB, PLUGINS, SKILL_KEYS, load_json, local_links, read_text, skill_files, split_frontmatter,
-                     staged_skill_files)
+from _common import (KEBAB, PLUGINS, SKILL_KEYS, load_json, local_links, read_text, section, skill_files,
+                     split_frontmatter, staged_skill_files)
 
 CORE_SKILLS = {
     "corthex", "corthex-discover", "corthex-define", "corthex-contract",
@@ -106,13 +106,16 @@ class MethodRoutingTest(unittest.TestCase):
             ("define", "brief.md", "brief-options.md", "If people pay for the product"),
             ("define", "brief.md", "brief-options.md", "If the first user needs other users"),
             ("define", "brief.md", "brief-options.md", "If the first release cannot solve every problem"),
+            ("define", None, "brief-options.md", "For how many sales or first users a product needs"),
             ("define", None, "flow-dropoff.md", "When people start a live sign-up, booking, order or payment flow"),
             ("build", "development.md", "outside-calls.md", "For a back end that calls a service it does not control"),
             ("build", "qa.md", "outside-calls.md", "outages of services the product calls"),
             ("build", "bug-fix.md", "slow-page.md",
              "When a page is slow, or its text or layout moves while it loads, follow [slow-page.md](slow-page.md)"),
             ("build", "bug-fix.md", "outside-calls.md",
-             "When a service the product calls is slow or down, follow [outside-calls.md](outside-calls.md)"),
+             "Then use [outside-calls.md](outside-calls.md) to reproduce it and for the lasting fix."),
+            ("build", "bug-fix.md", "outside-calls.md",
+             "For the same problem outside production, start with [outside-calls.md](outside-calls.md)"),
             ("present", None, "message.md", "For a product's one-line introduction or store text"),
             ("present", "presentation.md", "message.md", "the one thing they should remember"),
             ("present", "presentation.md", "message.md", "for the opening scene and the main action"),
@@ -131,6 +134,50 @@ class MethodRoutingTest(unittest.TestCase):
                 line = next((line for line in opener.splitlines() if condition in line), "")
                 self.assertIn(target, local_links(line))
                 self.assertTrue((skill / "references" / filename).is_file())
+
+    def test_bug_fix_routes_work_outside_a_project_and_restores_outages_first(self):
+        build = CORE / "corthex-build"
+        entry = section(read_text(build / "SKILL.md"), "## Fixing a bug")
+        self.assertIn("[references/bug-fix.md](references/bug-fix.md). Outside a CORTHEX project, take its short path.", entry)
+        guide = read_text(build / "references" / "bug-fix.md")
+        short = next(line for line in guide.splitlines() if line.startswith("**Short path.**"))
+        for rule in ("no `.corthex/project.json` and the user has not asked for CORTHEX stages",
+                     "reproduce the problem as step 2 says", "add a failing regression test where the repository has tests",
+                     "fix the code and report what you checked and what you could not",
+                     "Skip the BUG file, the stage of the cause and the document comparison.",
+                     "A production incident still restores the service first."):
+            with self.subTest(rule=rule):
+                self.assertIn(rule, short)
+        steps = section(guide, "## Steps")
+        reproduce = next(line for line in steps.splitlines() if line.startswith("2. **Reproduce.**"))
+        self.assertIn("When a service the product calls is slow or down in production, follow "
+                      "[Production incidents](#production-incidents) first. Then use "
+                      "[outside-calls.md](outside-calls.md) to reproduce it and for the lasting fix.", reproduce)
+
+    def test_flow_dropoff_stops_before_changing_production(self):
+        flow = read_text(CORE / "corthex-define" / "references" / "flow-dropoff.md")
+        count = next(line for line in flow.splitlines() if line.startswith("1. **Count people.**"))
+        self.assertIn("walk the flow by hand in the meantime as step 2 says", count)
+        walk = next(line for line in flow.splitlines() if line.startswith("2. **Try the flow.**"))
+        self.assertIn("on a development or staging copy with a test account", walk)
+        self.assertIn("On production, walk only the steps that change nothing and stop before creating an account, "
+                      "an order or a payment.", walk)
+
+    def test_public_product_copy_requires_consent(self):
+        message = read_text(CORE / "corthex-present" / "references" / "message.md")
+        scene = next(line for line in message.splitlines() if line.startswith("4. "))
+        self.assertIn("Describe the person by role unless they agreed to be named.", scene)
+        self.assertIn("Get their consent before using their name, words or story in anything public, "
+                      "and have a replacement if they refuse.", scene)
+        self.assertIn("Use genuine reviews with permission", message)
+
+    def test_customer_talks_and_observations_require_participant_consent(self):
+        interviews = read_text(CORE / "corthex-discover" / "references" / "interviews.md")
+        for heading in ("## Talks with possible customers", "## Watching people try it"):
+            with self.subTest(heading=heading):
+                method = section(interviews, heading)
+                self.assertIn("Tell each participant what you record and who will see it, and get their yes first.", method)
+                self.assertIn("Write roles in the notes instead of names.", method)
 
 
 if __name__ == "__main__":

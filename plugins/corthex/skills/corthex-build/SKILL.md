@@ -30,18 +30,18 @@ Read the stage's reference, relevant links and product inputs. For GitHub Projec
 
 ## Notes for these stages
 
-- For a requested guide, read [references/howto.md](references/howto.md). For async AI servers, see the example in [references/fastapi-example.md](references/fastapi-example.md).
+- For a requested guide, read [references/howto.md](references/howto.md). For async AI servers, see [the example](references/fastapi-example.md).
 - For formal verification, read [references/formal-verification.md](references/formal-verification.md).
 - Repository rules lead. Use [branch checks](references/branch-rules.md) for development, integration and release PRs. Verify trace IDs.
 - Write the test plan from the user flows and acceptance criteria, not the code, so it finds what the code forgot.
-- QA starts and cleans up the product by its verification runbook ([how to write one](references/verify-runbook.md)).
-- On every QA run, walk the screens using [browser and desktop agents](references/browser-agents.md) or [device agents](references/device-agents.md). Apply the [release gate](references/qa.md#release-gate) before go/no-go and record the [after-release check](references/qa.md#after-release).
+- QA starts and cleans up the product by its [verification runbook](references/verify-runbook.md).
+- On every QA run, walk screens using [browser and desktop agents](references/browser-agents.md) or [device agents](references/device-agents.md). Apply the [release gate](references/qa.md#release-gate) before go/no-go and record the [after-release check](references/qa.md#after-release).
 - After TC runs, consider [optional exploratory testing](references/qa.md#exploratory-testing-optional).
 - A scope change to approved requirements, flows or specs is a feature change: follow the `corthex` skill's change procedure from `brief`. Keep it out of current tasks.
 
 ## Fixing a bug
 
-For every bug, follow [references/bug-fix.md](references/bug-fix.md). Record and reproduce it, fix the owning document, then add a failing regression test before fixing the code. A production incident restores the service first. A fix that changes requirements or flows is a feature change.
+For every bug, follow [references/bug-fix.md](references/bug-fix.md). Outside a CORTHEX project, take its short path. Otherwise record and reproduce it, fix its owning document, then write a failing regression test before fixing code. A production incident restores the service first. A fix that changes requirements or flows is a feature change.
 
 ## Work in NEXUS
 

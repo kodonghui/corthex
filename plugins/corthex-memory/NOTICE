@@ -20,14 +20,26 @@ b42b7c3fe20682c33d7153d81cfb7eb880394479 under the MIT License.
 Copyright (c) 2025 Wondel.ai sp. z o.o.
 They are rewritten for CORTHEX and no upstream skill text or code is bundled.
 In that plugin, the methods are in
-skills/corthex-define/references/brief.md, brief-options.md and flow-dropoff.md;
-skills/corthex-discover/references/interviews.md;
-skills/corthex-build/references/outside-calls.md, slow-page.md, wbs.md,
-branch-rules.md and device-agents.md; skills/corthex-contract/references/erd.md;
-skills/corthex-present/references/message.md;
-skills/corthex-record/references/retrospective.md;
-skills/corthex/references/writing.md; and
-skills/corthex-screen/references/wireframe.md.
+skills/corthex-define/references/brief.md (lean-startup and mom-test);
+skills/corthex-define/references/brief-options.md (lean-startup,
+cold-start-problem and good-strategy-bad-strategy);
+skills/corthex-define/references/flow-dropoff.md (conversion-optimization
+and cro-methodology);
+skills/corthex-discover/references/interviews.md (mom-test and ux-heuristics);
+skills/corthex-build/references/outside-calls.md (release-it);
+skills/corthex-build/references/slow-page.md (high-perf-browser
+and web-typography);
+skills/corthex-build/references/wbs.md (team-topologies);
+skills/corthex-build/references/branch-rules.md (harness-audit);
+skills/corthex-build/references/device-agents.md (ios-hig-design);
+skills/corthex-contract/references/erd.md (release-it);
+skills/corthex-present/references/message.md (made-to-stick,
+storybrand-messaging and improve-website);
+skills/corthex-record/references/retrospective.md (high-output-management);
+skills/corthex/references/writing.md and skills/corthex-video/references/checklist.md (hillclimb);
+and skills/corthex-screen/references/wireframe.md (ios-hig-design).
+The harness-audit rule also appears in the repository's CONTRIBUTING.md and
+CONTRIBUTING.ko.md.
 
 The corthex-build formal verification reference adapts the approach of
 Cursor's pstack create-formal-verification-skill

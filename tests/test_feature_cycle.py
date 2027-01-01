@@ -186,9 +186,11 @@ class StartingConversationTest(unittest.TestCase):
         self.assertIn("compare every version with the user's words", summary)
         self.assertIn("List each extra field, control or step that still has no answer of its own, "
                       "even one missed when the version was shown", summary)
-        self.assertIn("When a mockup repeats an item or groups items under one action, ask once how many items "
+        self.assertIn("When a mockup repeats an item or groups items under one action, list one question on how many items "
                       "that action can cover if the user left it open.", summary)
-        self.assertIn("Put shared or per-item scope into that value's own question", summary)
+        self.assertIn("Put shared or per-item scope into that value's own question. "
+                      "If the user already asked for the value, list its scope as a question by itself. "
+                      "Do this when the mockup raises it and the user has left it open.", summary)
         self.assertIn("Listing it is enough: do not hold the summary back to ask", summary)
         self.assertIn("When the user asks to wrap up, leave the questions in the summary", summary)
         procedure = section(self.text, "## Reference mockups")

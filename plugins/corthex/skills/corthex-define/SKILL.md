@@ -33,6 +33,7 @@ This skill covers six stages. Each stage's contract, steps, checks and output te
 
 ## Notes for these stages
 
+- For how many sales or first users a product needs, read the matching section of [brief-options.md](references/brief-options.md). If that is the whole request, give the calculation and stop.
 - When people start a live sign-up, booking, order or payment flow and leave before finishing, read [flow-dropoff.md](references/flow-dropoff.md).
 - Keep brief goals and success metrics in separate Notion databases. Give them distinct IDs and link metrics to goals with a relation. See the [brief contract](references/brief.md).
 - The definition stages feed each other: each flow step names the requirements it serves, and each spec row names its requirements and flows. A requirement no flow or spec row uses is a gap to report.

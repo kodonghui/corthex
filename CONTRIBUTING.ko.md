@@ -64,7 +64,8 @@ SemVer 2.0.0을 씁니다. 저장소 공개 뒤에도 초기 개발 중에는 `0
 - `pull_request_target`과 `workflow_run` 워크플로에서 PR 코드를 체크아웃하지 않습니다.
 - 액션은 전체 커밋 SHA로 고정하고 같은 줄 주석에 버전을 적습니다.
 - 워크플로 권한은 최소인 `permissions: contents: read`로 둡니다.
-- 테스트, CI 작업, 린트 규칙, 권한 또는 에이전트 지침이 바뀌면 검사 명령과 결과를 남깁니다. 정상 입력은 통과하고, 잘못된 사례와 손상된 입력은 실패해야 합니다. 기존 검사가 잡던 사례 중 새 검사에서 빠진 것이 있으면 적습니다. 검사를 없애거나 약하게 바꾸기 전에는 사용자에게 묻습니다. 보호 규칙은 실제로 적용되는지 확인합니다. GitHub에서 `CODEOWNERS`는 해당 PR에 리뷰를 요청합니다. 코드 소유자의 승인을 필수로 하려면 별도 설정이 필요합니다. [코드 소유자 안내](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners#code-owners-and-branch-protection)
+- 테스트, CI 작업, 린트 규칙 또는 권한이 바뀌면 검사 명령과 결과를 남깁니다. 정상 입력은 통과하고, 잘못된 사례와 손상된 입력은 실패해야 합니다. 기존 검사가 잡던 사례 중 새 검사에서 빠진 것이 있으면 적습니다. 검사를 없애거나 약하게 바꾸기 전에는 사용자에게 묻습니다. 보호 규칙은 실제로 적용되는지 확인합니다. GitHub에서 `CODEOWNERS`는 해당 PR에 리뷰를 요청합니다. 코드 소유자의 승인을 필수로 하려면 별도 설정이 필요합니다. [코드 소유자 안내](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners#codeowners-and-branch-protection)
+- 에이전트 지침이 바뀌면 그 지침을 확인하는 테스트를 적거나, 같은 요청을 변경 전후에 처리한 결과를 보여 줍니다.
 
 보안 취약점은 [비공개 신고 절차](SECURITY.ko.md)로 알립니다. 일반 버그와 기능 제안은 공개 이슈 양식을 이용합니다.
 

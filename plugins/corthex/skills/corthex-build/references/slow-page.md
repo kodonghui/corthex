@@ -11,7 +11,7 @@
    | Resource load duration | A large file or a format that could be smaller |
    | Element render delay | A script or style sheet that blocks drawing, or content waiting for data |
 
-4. **Late reaction.** Record the press in the browser's performance panel and see what held up the response. If a long task blocks the press, split, move or remove that work.
+4. **Late reaction.** Record the press in the browser's performance panel. Compare input delay, processing duration and presentation delay to find the longest part. If a long task holds up the response, remove, split or move that work. [Interaction to Next Paint](https://web.dev/articles/inp)
 5. **Jumps.** Reserve space beforehand for images, embeds and other content that arrives late.
 6. **Fonts.** With an empty cache, count the font files and bytes downloaded on a first visit, by kind of page and language. Unicode encodes 11,172 precomposed modern Hangul syllables. Serve a Korean web font in subsets with `unicode-range`, use only the weights the page needs and preload only the files it needs early. Check that names people type still display in the intended font. Compare line counts and layout shifts between the fallback and the final font. [Unicode Standard §3.12, Conjoining Jamo Behavior](https://www.unicode.org/versions/Unicode17.0.0/core-spec/chapter-3/#G24646)
 7. **Keep the result.** Record before and after under the same conditions. If a requirement sets a limit, add a check for it.

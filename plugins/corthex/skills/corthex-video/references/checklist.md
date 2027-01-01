@@ -36,7 +36,7 @@ Sample a full file with FFmpeg into successive sheets (one frame every 0.5 s, tw
 ffmpeg -i out.mp4 -vf "fps=2,scale=320:-1,tile=4x3" sheet-%03d.png
 ```
 
-Write review notes instead of scores: `t=4.2s · where · problem → change · keep`. Sort them into P0 (breaks reading, safety or a promise), P1 (weakens the video) and P2 (polish). Fix every P0. For a fresh-eye review give the reviewer only the actual file/frames and this checklist; do not substitute the maker's reasoning for what can be seen and heard.
+Write review notes instead of scores: `t=4.2s · where · problem → change · keep`. Sort them into P0 (breaks reading, safety or a promise), P1 (weakens the video) and P2 (polish). Fix every P0. In a fresh-eye review, have the reviewer watch the actual video all the way through and note what they understood and where they got stuck. Then use this checklist as described in "Reviewing against criteria" in the `corthex` skill's `references/writing.md`. Base the review on what the reviewer can see and hear. Leave out the maker's explanation.
 
 ## 3. Flashes in detail (WCAG 2.3.1)
 

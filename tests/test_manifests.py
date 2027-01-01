@@ -145,7 +145,11 @@ class LicenseTest(unittest.TestCase):
                 for credit in ("github.com/wondelai/skills", "b42b7c3fe20682c33d7153d81cfb7eb880394479",
                                "MIT", "Copyright (c) 2025 Wondel.ai sp. z o.o.",
                                "rewritten for CORTHEX", "no upstream skill text or code is bundled",
-                               "brief-options.md", "flow-dropoff.md", "outside-calls.md", "slow-page.md", "message.md"):
+                               "brief-options.md", "flow-dropoff.md", "outside-calls.md", "slow-page.md", "message.md",
+                               "brief.md (lean-startup and mom-test)",
+                               "message.md (made-to-stick, storybrand-messaging and improve-website)",
+                               "corthex-video/references/checklist.md (hillclimb)",
+                               "harness-audit rule also appears in the repository's CONTRIBUTING.md and CONTRIBUTING.ko.md"):
                     self.assertIn(credit, notice)
 
 
