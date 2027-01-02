@@ -42,11 +42,13 @@ class ConventionTemplatesTest(unittest.TestCase):
         guide = section(read_text(REFERENCES / "bug-fix.md"), "## Status, severity and priority")
         bug_severities = re.findall(r"^\| (S[1-4]) [a-z]+ \|", guide, re.M)
         self.assertEqual(bug_severities, ["S1", "S2", "S3", "S4"])
-        for suffix in (".md", ".ko.md"):
+        for suffix, security_term in ((".md", "security vulnerability"), (".ko.md", "보안 취약점")):
             with self.subTest(language=suffix):
                 text = read_text(ASSETS / ("CONTRIBUTING" + suffix))
                 self.assertEqual(re.findall(r"^\| `([a-z]+)` \|", text, re.M), TYPES)
                 self.assertEqual(re.findall(r"^\| `(S[1-4])` \|", text, re.M), bug_severities)
+                critical = next(line for line in text.splitlines() if line.startswith("| `S1` |"))
+                self.assertIn(security_term, critical)
 
     def test_fill_slots_are_limited_to_the_three_guide_values(self):
         for path in sorted(ASSETS.iterdir()):
@@ -62,12 +64,31 @@ class ConventionTemplatesTest(unittest.TestCase):
         fields, body = split_frontmatter(read_text(BUILD / "SKILL.md"))
         for phrase in ("컨벤션", "커밋 규칙", "브랜치 규칙"):
             self.assertIn(phrase, fields["description"])
-        self.assertIn("references/conventions.md", local_links(body))
+        route = next(line for line in body.splitlines() if line.startswith("For convention requests,"))
+        self.assertIn("references/conventions.md", local_links(route))
         links = local_links(read_text(REFERENCES / "conventions.md"))
         self.assertIn("conventions-stacks.md", links)
         for path in ASSETS.iterdir():
             if path.is_file():
                 self.assertIn("../assets/conventions/" + path.name, links)
+
+    def test_convention_setup_keeps_scope_and_checks_one_tool(self):
+        steps = section(read_text(REFERENCES / "conventions.md"), "## Prepare the pull request")
+        for instruction in (
+            "Create and switch to a working branch before writing any files",
+            "only the requested section in `CONTRIBUTING.md` and include the version comment",
+            "the `AGENTS.md` and `CLAUDE.md` pointers for either scope",
+            "Preserve the sections, their order, and the wording of the rules",
+            "always keep **Secrets and personal data**, the severity table, and the **Project exceptions** table",
+            "list each omitted line in the report",
+            "one fresh session in the coding tool you are using, in read-only mode with external connectors and web tools disabled",
+            "an example branch name, an example commit subject, and the file containing the rules",
+            "Record every other tool as `Not checked`",
+            "keep the committed branch and report the proposed PR body",
+            "labels separately from the guide",
+        ):
+            with self.subTest(instruction=instruction):
+                self.assertIn(instruction, steps)
 
 
 if __name__ == "__main__":

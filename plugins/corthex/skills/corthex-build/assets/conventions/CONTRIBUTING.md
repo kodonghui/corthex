@@ -37,7 +37,7 @@ These rules apply to people and AI coding tools working in this repository. Keep
 ## Pull requests
 
 - Give each PR one purpose. Open it when the change can be checked on its own, even if the feature is unfinished. Open it as a draft if it is not ready to merge.
-- Use the commit subject format for PR titles. The PR title becomes the commit subject on `main` when it is merged.
+- Use the commit subject format for PR titles. When squash merging, set the commit subject to the PR title.
 - In the body, say why and what changed, what you checked and the results. Include anything left unchecked.
 - Consider splitting a change with more than 400 lines of hand-written code. Exclude generated files, image and sound files, and files that were only renamed.
 - {{review}}
@@ -50,11 +50,11 @@ These rules apply to people and AI coding tools working in this repository. Keep
 - Put the visible problem or desired outcome in the issue title. For example, use `앱을 다시 켜면 마지막 날 진행이 사라짐`.
 - For a bug, record the steps to reproduce it, the expected result, the actual result, and the version.
 - Assign the issue to yourself when you take it on.
-- Give a bug one severity label. Use the order on the board to decide what to work on first.
+- Give a bug one severity label. Decide the order of work separately from severity.
 
 | Label | Meaning |
 | --- | --- |
-| `S1` | The product does not run, data is lost or exposed, or an amount is wrong. There is no workaround |
+| `S1` | The product does not run, data is lost or exposed, an amount is wrong, or there is a security vulnerability. There is no workaround |
 | `S2` | A main feature fails with no workaround |
 | `S3` | Something fails and there is a workaround |
 | `S4` | A typo, a cosmetic problem, or a minor inconvenience |
@@ -72,10 +72,10 @@ These rules apply to people and AI coding tools working in this repository. Keep
 
 - Use English names without spaces for files read by code, a game engine, or a web URL. Follow the language or engine's official conventions for casing and separators.
 - Korean names are fine for documents people read and for source materials you receive. Keep the names and locations of received originals.
-- Avoid names that differ only in case. Windows and macOS treat them as the same file.
+- Avoid names that differ only in case. Windows and macOS treat them as the same file by default.
 - Save text as UTF-8 with LF line endings. Set them with `.editorconfig` and `.gitattributes`.
 - Keep build outputs, caches, and downloaded packages out of Git. Commit lockfiles that pin dependency versions.
-- Decide where to store any file over 50 MB before committing it. GitHub blocks files over 100 MB.
+- Decide where to store any file over 50 MiB before committing it. GitHub blocks files over 100 MiB.
 
 ## Code
 

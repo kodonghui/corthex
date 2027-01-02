@@ -10,8 +10,8 @@ Use this reference when someone asks to create or update project conventions, in
 
 ## Prepare the pull request
 
-1. Start a working branch from the latest base allowed by repository policy. Use the initialized default branch for a requested first conventions-only PR in a repository without rules. The proposed policy takes effect after agreement.
-2. Copy the matching starter files for the project language. Use the standard destination names in both languages.
+1. Create and switch to a working branch before writing any files. Use the latest base allowed by repository policy. For a first conventions-only PR in a repository without rules, branch from the initialized default branch. The proposed policy takes effect after agreement.
+2. Match the scope of the request. For a full guide, copy the matching starter files for the project language and use the standard destination names. For a request limited to one topic, such as commit or branch rules, write only the requested section in `CONTRIBUTING.md` and include the version comment. Add the `AGENTS.md` and `CLAUDE.md` pointers for either scope.
 
 | Destination | English asset | Korean asset |
 | --- | --- | --- |
@@ -22,20 +22,20 @@ Use this reference when someone asks to create or update project conventions, in
 | `.editorconfig` | [EditorConfig](../assets/conventions/editorconfig) | Same asset |
 | `.gitattributes` | [Git attributes](../assets/conventions/gitattributes) | Same asset |
 
-Fill `{{version}}` with the loaded build skill's `metadata.version`. Fill `{{records}}` with the team's decision record location. If the project has explicitly opted out of decision records, remove the location-specific rule. Replace `{{review}}` with the matching text below.
+Fill `{{version}}` with the loaded build skill's `metadata.version`. Where the copied text contains `{{records}}`, fill it with the team's decision record location. If the project has explicitly opted out of decision records, remove the location-specific rule. Where the copied text contains `{{review}}`, use the matching text below.
 
 | Team | English | Korean |
 | --- | --- | --- |
 | Two or more | Merge after one other person reviews the change. This includes changes written by AI. Always get that review for changes to saved data, payments, sign-in, or personal data, even when urgent. | 다른 사람 한 명이 보고 나서 합친다. AI가 쓴 변경도 같다. 저장 데이터, 결제, 로그인, 개인정보를 바꾸는 PR은 급해도 건너뛰지 않는다. |
 | Solo | Read the whole change before merging and say in the PR that you reviewed it yourself. Have another person or a separate AI session review any PR that changes saved data, payments, sign-in, or personal data. | 합치기 전에 바뀐 곳을 처음부터 끝까지 다시 읽고 PR에 스스로 검토했다고 적는다. 저장 데이터, 결제, 로그인, 개인정보를 바꾸는 PR은 변경을 쓴 세션이 아닌 다른 사람이나 다른 AI 세션이 본다. |
 
-3. Remove rules that do not apply and adapt the guide to confirmed project choices. Match the commit language and the examples to the team's working language. Add only the chosen stack's section from [stack conventions](conventions-stacks.md) to `docs/conventions/<stack>.md` and link it from the contribution guide. Fill the new `AGENTS.md` with a one-line product description and verified run and test commands. Omit unavailable commands and report the gap. For other existing files, propose targeted additions and preserve their instructions.
-4. Point `AGENTS.md` to the contribution guide. Create `CLAUDE.md` with the single line `@AGENTS.md` when it is absent. If either instruction file exists, add only its equivalent pointer where needed and keep the rest. For an existing Claude instruction file in another directory, resolve the import relative to that file.
-5. Check the proposed files before pushing.
+3. Copy the template without summarizing it. Preserve the sections, their order, and the wording of the rules. Adapt only examples and project facts, including the team's commit language. Remove only lines whose conditions never apply to this project and list each omitted line in the report. In a full guide, always keep **Secrets and personal data**, the severity table, and the **Project exceptions** table. For a full guide with a chosen stack, add only that stack's section from [stack conventions](conventions-stacks.md) to `docs/conventions/<stack>.md` and link it from the guide. When copying the full `AGENTS.md` starter, add a one-line product description and verified run and test commands. Omit unavailable commands and report the gap. For other existing files, propose targeted additions and preserve their instructions.
+4. Point `AGENTS.md` to the contribution guide. For a one-section request without `AGENTS.md`, create it with the pointer. Create `CLAUDE.md` with the single line `@AGENTS.md` when it is absent. If either instruction file exists, add only its equivalent pointer where needed and keep the rest. For an existing Claude instruction file in another directory, resolve the import relative to that file.
+5. Confirm you are on the working branch and check the proposed files before committing.
    - Search the output for the literal `{{` and for unfilled starter notes in `AGENTS.md`. Check that newly added and tracked paths have no siblings that differ only by case. Use NUL-delimited Git paths if a program reads them.
    - Check the diff for unrelated changes. In a disposable checkout of the same base, apply only the proposed `.gitattributes`, run `git add --renormalize .`, and inspect `git diff --cached --name-only` for rewrites. Report mass line-ending changes for a separate decision and keep those rewrites out of the conventions PR.
-   - From the repository root, start a fresh session using the project's coding tool. Check that it reads `AGENTS.md`, follows the pointer, and can name the applicable rule and its source. Verify each supported tool when its instruction file is added or changed. Record any host that could not be checked.
-6. Open the PR using the [repository branch procedure](branch-rules.md#before-opening-and-merging). Report the defaults you used, the cases you checked, any existing rules that still need a decision, and any checks left open.
+   - From the repository root, start one fresh session in the coding tool you are using, in read-only mode with external connectors and web tools disabled. Ask it for an example branch name, an example commit subject, and the file containing the rules. Check the answers against the contribution guide. For a rule outside the requested scope, expect the session to report that the rule is unspecified. Record every other tool as `Not checked`.
+6. Commit the checked files on the working branch. If the remote can accept a PR, open it using the [repository branch procedure](branch-rules.md#before-opening-and-merging). Otherwise keep the committed branch and report the proposed PR body. Report the defaults you used, omitted lines, cases checked, decisions still needed, and checks left open. State that the repository must set up the `S1`–`S4` labels separately from the guide.
 
 ## Branch flow
 
