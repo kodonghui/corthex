@@ -12,7 +12,7 @@ CORTHEX는 한 사람이 AI와 함께 소프트웨어 프로젝트를 단계별�
 
 선택해서 더하는 플러그인이 둘 있습니다. `corthex-memory`는 세션마다 처음에 원칙, 프로필, 현재 프로젝트 설정을 넣어 줍니다. `corthex-nexus`는 모든 프로젝트의 단계, 점검, 추적 링크를 한 페이지에 보여 줍니다.
 
-> 상태: 핵심 `corthex`는 0.51.0, `corthex-memory` 0.2.6은 프로젝트별 확인 목록을 반영한 C1 패키지이며 출시 결정과 알려진 한계는 MEMORY 작업·시험 계획에서 추적하고, `corthex-nexus`는 0.12.1입니다. 단계 스킬은 실제 사용으로 채워 갑니다. 기억의 모델 정리·회상은 C2 작업이고, NEXUS에는 로컬 허브와 직접 배포하는 첫 서버가 있습니다.
+> 상태: 핵심 `corthex`는 0.53.0, `corthex-memory` 0.2.6은 프로젝트별 확인 목록을 반영한 C1 패키지이며 출시 결정과 알려진 한계는 MEMORY 작업·시험 계획에서 추적하고, `corthex-nexus`는 0.12.1입니다. 단계 스킬은 실제 사용으로 채워 갑니다. 기억의 모델 정리·회상은 C2 작업이고, NEXUS에는 로컬 허브와 직접 배포하는 첫 서버가 있습니다.
 
 설치부터 요구사항 하나를 검토하고 진행 기록을 남기기까지는 [첫 프로젝트](docs/first-project.ko.md)를 따라 해 보세요.
 
@@ -89,7 +89,7 @@ codex plugin add corthex-nexus@corthex        # Codex, corthex를 추가한 뒤
 | `corthex-define` | brief, requirements, user-flow, functional-spec, integration | 서비스 기획서, 요구사항, 정책 정의서, 유저 플로우, 기능 명세를 쓸 때 |
 | `corthex-contract` | erd, api | DB 스키마와 API 계약을 명세에 맞추고, OpenAPI에서 API별 페이지와 프로젝트 오류 코드 목록을 생성할 때 |
 | `corthex-screen` | wireframe, mockup | 사이트맵, 화면 상태, 앞 단계 산출물과 대조한 목업, 블라인드 디자인 비교와 승인된 디자인 토큰(IBM Carbon 토큰에서 시작) |
-| `corthex-build` | wbs, development, qa | 작업 분해, 개발, QA. 브라우저·데스크톱·Android 화면을 점검하고 출시 게이트와 출시 후 확인을 거칩니다. 버그는 하나씩 Markdown 파일로 기록합니다 |
+| `corthex-build` | wbs, development, qa | 작업 분해, 개발, QA. 브라우저·데스크톱·Android 화면을 점검하고 출시 게이트와 출시 후 확인을 거칩니다. 버그는 하나씩 Markdown 파일로 기록합니다. [프로젝트 컨벤션 양식](plugins/corthex/skills/corthex-build/references/conventions.md) |
 | `corthex-present` | presentation | 발표 전체의 주장·근거, 대본, SCENE 장면표, 형식 선택과 리허설. 덱 화면은 `corthex-uxui`, 영상·MP4는 `corthex-video`에 맡깁니다 |
 | `corthex-record` | 상시 | 회의록, 결정 로그, 진행 기록, 회고 |
 | `corthex-uxui` | 와이어프레임·목업·발표 또는 단독 | 웹·앱 화면, UI 모션과 승인된 덱 화면 구현, 줄바꿈·대비·터치 크기·인터랙션 검사 |
