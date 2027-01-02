@@ -8,12 +8,14 @@ import os
 import re
 import shutil
 import signal
+import struct
 import subprocess
 import sys
 import tempfile
 import threading
 import time
 import unittest
+import wave
 from pathlib import Path
 from unittest import mock
 
@@ -124,6 +126,21 @@ def patches(path, together):
     graph = "color=c=black:s=480x270:r=30:d=2.5,format=gbrp,geq=" + ":".join("%s='255*%s'" % (plane, on) for plane in "rgb")
     subprocess.run([FFMPEG, "-v", "error", "-y", "-f", "lavfi", "-i", graph, "-c:v", "ffv1", str(path)],
                    check=True, capture_output=True, timeout=120)
+
+
+def pcm_segments(path, segments):
+    """Write exact-length silent or audible PCM segments. Lengths are in milliseconds."""
+    rate = 48000
+    tone = struct.pack("<64h", *([4096] * 32 + [-4096] * 32))
+    with wave.open(str(path), "wb") as audio:
+        audio.setparams((1, 2, rate, 0, "NONE", ""))
+        for milliseconds, audible in segments:
+            samples = milliseconds * rate // 1000
+            if audible:
+                signal = tone * (samples // 64 + 1)
+                audio.writeframes(signal[:samples * 2])
+            else:
+                audio.writeframes(bytes(samples * 2))
 
 
 class ScriptTextTest(unittest.TestCase):
@@ -363,6 +380,13 @@ class MediaCheckTest(unittest.TestCase):
         subprocess.run([FFMPEG, "-v", "error", "-y", "-f", "lavfi", "-i", "sine=frequency=440:duration=3:sample_rate=48000",
                         "-af", "volume=-20dB", "-c:a", "pcm_s16le", str(cls.base / "quiet.wav")],
                        check=True, capture_output=True, timeout=120)
+        pcm_segments(cls.base / "gaps.wav", [(1250, False), (500, True), (1001, False), (500, True), (1500, False)])
+        pcm_segments(cls.base / "short-gaps.wav", [(999, False), (500, True), (1000, False), (500, True)])
+        pcm_segments(cls.base / "silent.wav", [(2500, False)])
+        subprocess.run([FFMPEG, "-v", "error", "-i", str(cls.base / "slow.mkv"), "-itsoffset", "1.25", "-f", "lavfi",
+                        "-i", "sine=duration=2:sample_rate=48000", "-map", "0:v", "-map", "1:a", "-c:v", "copy",
+                        "-c:a", "pcm_s16le", str(cls.base / "short-audio.mkv")],
+                       check=True, capture_output=True, timeout=120)
 
     @classmethod
     def tearDownClass(cls):
@@ -422,10 +446,51 @@ class MediaCheckTest(unittest.TestCase):
                 self.assertIsNone(report["loudness"]["target"]["lufs"])
                 self.assertIn(("info", "loudness"), checks)
 
-    def test_video_without_audio_reports_the_missing_track(self):
-        code, _, checks = self.measure("spot.mkv")
+    def test_silence_warnings_include_position_time_and_duration_for_every_gap(self):
+        code, report, _ = self.measure("gaps.wav", "--target", "none")
         self.assertEqual(code, 0)
+        gaps = [check for check in report["checks"] if check["check"] == "silence"]
+        self.assertEqual([check["level"] for check in gaps], ["warn", "warn", "warn"])
+        for check, position, times in zip(gaps, ("at the start", "in the middle", "at the end"),
+                                          ("0 to 1.25 s (1.25 s", "1.75 to 2.751 s (1.001 s", "3.251 to 4.751 s (1.5 s")):
+            self.assertIn(position, check["msg"])
+            self.assertIn(times, check["msg"])
+            self.assertIn("intentional", check["msg"])
+
+    def test_silence_at_or_below_one_second_does_not_warn(self):
+        code, _, checks = self.measure("short-gaps.wav", "--target", "none")
+        self.assertEqual(code, 0)
+        self.assertFalse({"silence", "silent-track"} & {name for _, name in checks})
+
+    def test_silence_longer_than_the_requested_minimum_warns(self):
+        code, report, _ = self.measure("gaps.wav", "--target", "none", "--silence-min", "1.25")
+        self.assertEqual(code, 0)
+        gaps = [check for check in report["checks"] if check["check"] == "silence"]
+        self.assertEqual([check["level"] for check in gaps], ["warn"])
+        self.assertIn("at the end", gaps[0]["msg"])
+
+    def test_fully_silent_audio_has_only_the_silent_track_warning(self):
+        code, report, checks = self.measure("silent.wav", "--target", "none")
+        self.assertEqual(code, 0)
+        self.assertTrue(report["loudness"]["silent"])
+        self.assertIn(("warn", "silent-track"), checks)
+        self.assertNotIn("silence", {name for _, name in checks})
+
+    def test_silence_at_the_file_boundaries_when_audio_starts_late_and_ends_early(self):
+        code, report, _ = self.measure("short-audio.mkv", "--target", "none", "--no-video")
+        self.assertEqual(code, 0)
+        gaps = [check for check in report["checks"] if check["check"] == "silence"]
+        self.assertEqual([check["level"] for check in gaps], ["warn", "warn"])
+        self.assertIn("at the start", gaps[0]["msg"])
+        self.assertIn("at the end", gaps[1]["msg"])
+        self.assertEqual(report["loudness"]["silences"], [[0.0, 1.25], [3.25, 6.0]])
+
+    def test_video_without_audio_reports_the_missing_track(self):
+        code, report, checks = self.measure("spot.mkv")
+        self.assertEqual(code, 0)
+        self.assertIsNone(report["loudness"])
         self.assertIn(("info", "no-audio"), checks)
+        self.assertFalse({"silence", "silent-track"} & {name for _, name in checks})
         self.assertIn("a missing audio track blocks delivery", read_text(VIDEO_CHECKLIST))
 
     def test_a_size_or_fps_asked_for_fails_without_video(self):

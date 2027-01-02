@@ -180,11 +180,16 @@ def probe(ffprobe, path):
     return info
 
 
-def loudness(ffmpeg, path, silence_db, silence_min, short_form=False):
+def loudness(ffmpeg, path, silence_db, silence_min, short_form=False, duration=None):
     framelog = "info" if short_form else "verbose"
-    cmd = [ffmpeg, "-hide_banner", "-nostats", "-nostdin"] + LOCAL + ["-i", path, "-map", "0:a:0",
-           "-af", "ebur128=peak=true:framelog=%s,silencedetect=noise=%sdB:d=%s" % (framelog, silence_db, silence_min),
-           "-f", "null", "-"]
+    # Measure loudness on the source track, then align the silence check to the file timeline.
+    filters = ["ebur128=peak=true:framelog=" + framelog, "aresample=async=1:first_pts=0"]
+    if duration is not None:
+        filters.append("apad=whole_dur=%s" % duration)
+    filters.append("silencedetect=noise=%sdB:d=%s" % (silence_db, silence_min))
+    cmd = [ffmpeg, "-hide_banner", "-nostats", "-nostdin", "-progress", "pipe:1"] + LOCAL + [
+        "-i", path, "-map", "0:a:0", "-af", ",".join(filters), "-f", "null", "-",
+    ]
     r = run(cmd)
     err = r.stderr.decode("utf-8", "replace")
     if r.returncode != 0:
@@ -201,24 +206,34 @@ def loudness(ffmpeg, path, silence_db, silence_min, short_form=False):
         "integrated": num(r"I:\s*(-inf|-?[\d.]+)\s*LUFS"),
         "lra": num(r"LRA:\s*(-inf|-?[\d.]+)\s*LU"),
         "truePeak": num(r"Peak:\s*(-inf|-?[\d.]+)\s*dBFS"),
-        "silences": [],
     }
     if short_form:
         windows = re.finditer(r"\[Parsed_ebur128_[^\]\r\n]+\]\s+t:[^\r\n]*?\bS:\s*(-?[\d.]+)", err)
         # The filter logs every 100 ms. Only the 30th and later rows contain complete 3 s windows.
         res["maxShortTerm"] = max((float(match.group(1)) for match in islice(windows, 29, None)),
                                   default=None)
+    end_times = re.findall(rb"(?m)^out_time_us=(\d+)\b", r.stdout)
+    audio_end = int(end_times[-1]) / 1_000_000 if end_times else duration
+    stamp = r"(-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)"
+    events = r"silence_start:\s*{t}|silence_end:\s*{t}\s*\|\s*silence_duration:\s*{t}".format(t=stamp)
+    silences = []
     start = None
-    for m in re.finditer(r"silence_(start|end):\s*(-?[\d.]+)", err):
-        t = float(m.group(2))
-        if m.group(1) == "start":
-            start = t
-        elif start is not None:
-            res["silences"].append([round(start, 2), round(t, 2)])
-            start = None
+    for match in re.finditer(events, err):
+        if match[1] is not None:
+            start = float(match[1])
+            continue
+        if start is None:
+            continue
+        end, length = float(match[2]), float(match[3])
+        if length > silence_min:
+            silences.append((start, end, length))
+        start = None
     if start is not None:
-        res["silences"].append([round(start, 2), None])
-    return res
+        length = audio_end - start if audio_end is not None else None
+        if length is None or length > silence_min + 1e-9:
+            silences.append((start, audio_end, length))
+    res["silences"] = [[round(a, 2), round(b, 2) if b is not None else None] for a, b, _ in silences]
+    return res, silences, audio_end
 
 
 # ---------- Flashes ----------
@@ -552,7 +567,9 @@ def check_file(path, opts, ffmpeg, ffprobe):
         if info["audioStreams"] > 1:
             add("info", "audio-streams", "%d audio tracks; only the first was measured" % info["audioStreams"])
         short_form = opts.target == "ebu" and dur is not None and dur <= EBU_SHORT_SECONDS
-        L = loudness(ffmpeg, path, opts.silence_db, opts.silence_min, short_form)
+        L, silences, audio_end = loudness(
+            ffmpeg, path, opts.silence_db, opts.silence_min, short_form=short_form, duration=dur,
+        )
         rep["loudness"] = L
         I, TP = L["integrated"], L["truePeak"]
         tgt = list(TARGETS.get(opts.target, (None, None, None, "not judged")))
@@ -610,9 +627,23 @@ def check_file(path, opts, ffmpeg, ffprobe):
             elif maximum > EBU_SHORT_MAX_LUFS + EBU_SHORT_TOL_LU + 1e-9:
                 add("error", "short-term-loudness", "Maximum short-term loudness %s LUFS, limit %s (+%s LU measurement tolerance)" % (
                     fmt_num(maximum), fmt_num(EBU_SHORT_MAX_LUFS), fmt_num(EBU_SHORT_TOL_LU)))
-        long_sil = [s for s in L["silences"] if s[1] is None or s[1] - s[0] >= opts.silence_min]
-        if long_sil and not silent:
-            add("info", "silence", "Silent stretches (below %s dB for %s s or more): %s" % (opts.silence_db, fmt_num(opts.silence_min), spans_txt(long_sil, dur)))
+        if not silent:
+            # Allow for the final sample and FFmpeg's log timestamp precision.
+            sample_seconds = 1.0 / (a["sampleRate"] or 1_000_000)
+            for start, end, length in silences:
+                at_end = end is None or (audio_end is not None and math.isclose(
+                    end, audio_end, rel_tol=5e-6, abs_tol=sample_seconds))
+                if start <= 0:
+                    position = "at the start"
+                elif at_end:
+                    position = "at the end"
+                else:
+                    position = "in the middle"
+                if end is None:
+                    extent = "from %g s to the end (duration unavailable)" % start
+                else:
+                    extent = "from %g to %g s (%g s at or below %g dB)" % (start, end, length, opts.silence_db)
+                add("warn", "silence", "Silence %s %s. Check whether it was intentional." % (position, extent))
     elif not a:
         if v and dur and dur > 15:
             add("info", "no-audio", "Longer than 15 s with no audio track. Check that no sound was the decision")
@@ -733,8 +764,8 @@ def main(argv=None):
     ap.add_argument("--dur-tol", type=float, default=0.1, help="length tolerance (seconds, default 0.1)")
     ap.add_argument("--grid", type=int, default=48, help="number of cells across for counting flashes (default 48; fewer is faster and coarser)")
     ap.add_argument("--freeze", type=float, default=3.0, help="report stretches with no change for longer than this (seconds, default 3)")
-    ap.add_argument("--silence-db", type=float, default=-50.0, help="level counted as silence (dB, default -50)")
-    ap.add_argument("--silence-min", type=float, default=2.0, help="report silences of at least this length (seconds, default 2)")
+    ap.add_argument("--silence-db", type=float, default=-50.0, help="maximum level counted as silence (dB, default -50)")
+    ap.add_argument("--silence-min", type=float, default=1.0, help="warn on silence longer than this (seconds, default 1)")
     ap.add_argument("--no-video", action="store_true", help="skip the picture checks (flashes, black, freezes)")
     ap.add_argument("--no-audio", action="store_true", help="skip the sound checks")
     ap.add_argument("--json", action="store_true", help="print the result as JSON")

@@ -9,6 +9,7 @@
 
 | Check | What to verify |
 | --- | --- |
+| First second | Play the opening at normal speed. Check that visible action or sound starts right away and the picture reads as active. |
 | Shot and layer integrity | Run the final timeline check. Compare beginning, middle, event and end frames with the references. Inspect camera, contact, visible evidence, identity and motion. Then check every cut in the full edit. |
 | Source at the cuts | Verify that picture and sound on both sides of each cut come from the agreed source IDs, versions and spans. Use presentation timestamps for variable frame rate. Check the actual edit's boundary frames and sound with their originals, even when both alternatives have the same duration. |
 | Ending | The final file shows the result at the intended point and holds it long enough to read without sound. An overlay, fade or repeat seam leaves the evidence visible. Play across the last-to-first seam if the video loops. |
@@ -16,9 +17,16 @@
 | Audience-facing content | Use natural language. Keep sources, captions and required disclosures in place. Put incidental production and operating notes in records. Run the `corthex` term check for Korean copy. |
 | Stable composition | Compare decoded frames at the same times with the same pinned input files and composition as described in [compose.md](compose.md#local-edit-and-picture-lock). |
 | Sound and picture | Compare effects' actual onsets with their event cues plus intentional distance delay. Listen for unintelligible speech, missed or wrong audio, broken cuts or captions, and verify the destination's loudness. If sound is required, a missing audio track blocks delivery even if the numeric check reports pass. |
-| File and decode | Match dimensions, duration, frame rate and expected frame count to the timeline. Inspect `decode` and `frames` findings even on exit 0. Check the actual codec, required tracks and channel layout, audio rate, color, playback and poster. Find unintended blank frames, freezes, flashes and visual flicker. |
+| Silent gaps | Check every gap longer than one second, including at the start and end. Compare each to the intentional pauses in the scene document. Fix unplanned gaps. Integrated loudness and true peak can pass while these gaps remain. |
+| File and decode | Match dimensions, duration, frame rate and expected frame count to the timeline. Inspect `decode` and `frames` findings even on exit 0. Check frame presentation times against the agreed playback rate. Inspect decoded frames for blanks, freezes, flashes and flicker. Check the actual codec, required tracks and channel layout, audio rate, color and poster. |
 | Web playback, where applicable | Test pause controls and the still or reduced-motion version at the target embed. Check platform UI for overlays that hide the shot's evidence, captions or ending. [WCAG pause guidance](https://www.w3.org/WAI/WCAG22/Understanding/pause-stop-hide.html) |
-| Full playback and fallback | Play the complete encoded file, with all required audio and caption tracks, on the target setup. Test an offline or alternate fallback if required. Record exactly which MP4 hash the user watched and approved. |
+| Full playback and fallback | Play the complete encoded file at normal speed on the target screen and speakers, with all required audio and caption tracks. Test an offline or alternate fallback if required. Record exactly which MP4 hash the user watched and approved. |
+
+For playback on small speakers, repeat the silence check with the bass filtered out. The 400 Hz cutoff approximates a small speaker, and the delivery check still requires listening on the actual device.
+
+```sh
+'<ffmpeg>' -i out.mp4 -vn -af 'highpass=f=400,highpass=f=400,silencedetect=noise=-50dB:d=1' -f null -
+```
 
 Inspect contact sheets as well as both sides of cuts and defects at full size. This example samples at two frames per second in a 4×3 grid. Sampling can miss a brief defect. [FFmpeg filters](https://ffmpeg.org/ffmpeg-filters.html)
 
@@ -36,6 +44,7 @@ Write notes in the form `time · location · issue → fix · what to keep`. A P
 - **Area exception**: it passes when the area flashing together is at most 25% of any 10° field of view. In WCAG's reference viewing setup a 10° field is about 341×256 px on a 1024×768 screen; media-check approximates it with a 4:3 box one third of the frame's width. The actual field depends on viewing distance and display geometry; this estimate does not certify an area exception on the target device.
 - **Extended flashing**: two or three flashes a second kept up for five seconds is reported as a warning even within the limit, as IRIS does. Tone it down when it is decoration.
 - **Not measured**: media-check does not measure pattern flashing (stripes, checkerboards) or HDR video. For HDR, use a tool built on ITU-R BT.1702.
+- **Moving patterns**. For a bold pattern that moves quickly, run the brightness check with at least two `--grid` sizes. Record each grid size, brightness findings and timecodes. After a fix, repeat both checks on the composite and inspect the pattern across consecutive frames.
 - **Analysis tools**: when a result touches the limit or passes by the area exception, check once more. The [EA IRIS](https://github.com/electronicarts/IRIS) documentation describes its analysis and viewing assumptions.
 - **Fixes (common cause → change)**: a white frame on every beat → at most three a second, or a brightness difference under 10% / a flickering red warning screen → turn it on once and keep it / fast black-and-white cuts → a mid-brightness scene between the cuts / a full-screen strobe → only a small part of the screen.
 
@@ -43,7 +52,7 @@ Sources: [WCAG 2.2 general and red flash thresholds](https://www.w3.org/TR/WCAG2
 
 ## 4. Loudness
 
-Use the actual destination's delivery requirement. Integrated loudness uses LUFS or LKFS, and true peak is measured in dBTP. These checks are for the file supplied to the tool. Measure the final encoded mix again after conversion. [ITU-R BS.1770-5](https://www.itu.int/dms_pubrec/itu-r/rec/bs/R-REC-BS.1770-5-202311-I%21%21PDF-E.pdf)
+Use the actual destination's delivery requirement. Integrated loudness uses LUFS or LKFS, and true peak is measured in dBTP. These checks are for the file supplied to the tool. Measure the final encoded mix again after conversion. [ITU-R BS.1770-5](https://www.itu.int/rec/R-REC-BS.1770-5-202311-I/en)
 
 | Where it plays | media-check `--target` | Integrated loudness | True peak and other limits |
 | --- | --- | --- | --- |
@@ -70,19 +79,22 @@ python3 '<absolute skill directory>/scripts/media-check.py' --expect-size 1920x1
 python3 '<absolute skill directory>/scripts/media-check.py' --json -- 'out.mp4'
 ```
 
-- **Options**: `--lufs`, `--lu-tol` and `--tp` set the loudness limits. `--grid` sets cells across for flash checks (default 48). `--freeze` sets seconds without change to report (default 3). `--no-video` and `--no-audio` skip measurements. `--ffmpeg` and `--ffprobe` take executable paths.
+- **Options**. `--lufs`, `--lu-tol` and `--tp` set the loudness limits. `--silence-min` warns about gaps longer than the given seconds (default 1). `--silence-db` sets the highest level counted as silence (default −50 dB). `--grid` sets cells across for flash checks (default 48). `--freeze` sets seconds without change to report (default 3). `--no-video` and `--no-audio` skip measurements. `--ffmpeg` and `--ffprobe` take executable paths.
 - **Exit code**: 0 pass (there may be warnings), 1 fail, 2 could not measure.
 - **Check names**: `loudness`, `true-peak`, `short-term-loudness`, `silent-track`, `silence`, `sample-rate`, `audio-streams`, `no-audio`, `flash`, `flash-area`, `flash-edge`, `flash-extended`, `first-frame`, `freeze`, `black`, `size`, `fps`, `duration`, `frames`, `pix-fmt`, `vfr`, `hdr`, `alpha`, `decode`.
 - **Limits**: the flash count averages the frame down to a grid, so it is an approximation. Measure flashes on a web page from a screen recording of it.
 
 ## 6. Review record
 
+When sharing a rough cut or a final file, include the first line of its agreed scene document with the video.
+
 ```text
+Purpose and destination: [first line of the agreed scene document]
 Deliverables and hashes: [MP4, poster, caption and editable sources]
 Agreements: [video and storyboard revision, first agreement, other applicable decisions, locked picture and agreed timeline hash, full playback approval of the exact MP4 hash]
 Rights and charges: [manifest, permissions, disclosure, estimated and actual charges and remaining ceiling]
 Timeline and file checks: [commands, statuses, limits, results and defects]
-Actual picture and sound review: [ending, verified source boundaries, corrected shots and timecodes]
-Full playback and fallback: [reviewer role, device and result or pending]
-Not measured or not played: [scope and reason]
+Decoded frame and sound review: [presentation times, ending, source boundaries, timecodes and fixes]
+Playback on the target screen and speakers: [reviewer role, device, fallback and result]
+Checks or device playback not performed: [scope and reason]
 ```

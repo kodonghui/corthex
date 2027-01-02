@@ -72,6 +72,8 @@ class VideoContractTest(unittest.TestCase):
         stages = section(skill, "## Work through four stages")
         for step, title in enumerate(("Story", "Rough cut", "Production", "Finishing"), start=1):
             self.assertIn(f"{step}. **{title}.**", stages)
+        story = next(line for line in stages.splitlines() if line.startswith("1. **Story.**"))
+        self.assertIn("purpose and destination", story)
         self.assertIn("before making assets, generating video or rendering even a preview", stages)
 
         workflow = read_text(REFS / "workflow.md")
@@ -82,7 +84,10 @@ class VideoContractTest(unittest.TestCase):
         self.assertIn("A delegated stage checkpoint alone does not substitute", doc)
         steps = [line for line in doc.splitlines() if line[:2] in ("1.", "2.", "3.", "4.")]
         self.assertEqual(len(steps), 4)
-        for phrase in ("whole storyboard first", "matching approved SCENE ID", "title → spoken sentence → screen",
+        for phrase in ("first line", "why the video is being made and where it will be used", "test or practice video",
+                       "as an assumption", "same agreement as the rest of the document"):
+            self.assertIn(phrase, steps[0])
+        for phrase in ("Follow that line with the **whole storyboard**", "matching approved SCENE ID", "title → spoken sentence → screen",
                        "cut sequence", "what moves where and how", "each cut's duration", "numbers/units with titled sources"):
             self.assertIn(phrase, steps[1])
         self.assertIn("last state", steps[2])
@@ -90,8 +95,12 @@ class VideoContractTest(unittest.TestCase):
         self.assertIn("Do not make assets, generate video or render anything before that agreement", steps[3])
         self.assertIn(["Chapter (SCENE ID for a talk)", "Title", "Intended content", "Duration"],
                       [cells(line) for line in doc.splitlines() if line.startswith("|")])
-        self.assertIn("Play the cut muted", section(workflow, "## 2. Rough cut"))
-        self.assertIn("Share the rough cut and continue when it passes", workflow)
+        rough = section(workflow, "## 2. Rough cut")
+        self.assertIn("Play the cut muted", rough)
+        self.assertIn("[Share the rough cut](checklist.md#6-review-record) and continue when it passes", rough)
+        self.assertIn("[Share it for review](checklist.md#6-review-record)", section(workflow, "## 4. Finishing"))
+        record = section(read_text(REFS / "checklist.md"), "## 6. Review record")
+        self.assertIn("When sharing a rough cut or a final file, include the first line of its agreed scene document", record)
 
     def test_unavailable_generation_only_pauses_the_affected_route(self):
         rules = section(read_text(VIDEO / "SKILL.md"), "## Rules at execution")

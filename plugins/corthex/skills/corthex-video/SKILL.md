@@ -28,7 +28,7 @@ Honor a requested tool or medium. If a product introduction asks for 3D, use it 
 
 ## Work through four stages
 
-1. **Story.** Draft the scene document with the promised result, visible evidence, time to see it, routes, look, limits and proposed transfers. Get the user's recorded agreement before making assets, generating video or rendering even a preview.
+1. **Story.** Draft the scene document with the purpose and destination, promised result, visible evidence, time to see it, routes, look, limits and proposed transfers. Get the user's recorded agreement before making assets, generating video or rendering even a preview.
 2. **Rough cut.** Use one [timeline.json](references/timeline.md) to assemble and watch a low-cost version from beginning to end. Verify the ending without sound, obtain any required product capture and update the estimate.
 3. **Production.** Replace the riskiest shot the ending depends on first. Check events and adjacent cuts, compose exact overlays and lock the picture. Follow the picture-and-lines checkpoint in the workflow.
 4. **Finishing.** Finish voice, sound, color, encoding and any required disclosure. [Check and play the actual file](references/checklist.md) from start to finish and obtain the user's final approval.

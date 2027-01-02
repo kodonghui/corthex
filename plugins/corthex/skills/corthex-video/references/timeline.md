@@ -60,7 +60,9 @@ python3 '<skill>/scripts/timeline-check.py' timeline.json
 python3 '<skill>/scripts/timeline-check.py' timeline.json --final
 ```
 
-Use the absolute path to the installed skill in the commands here. On Windows use `py -3` or the installed Python executable. The [checker](../scripts/timeline-check.py) fails on gaps, undeclared overlaps, incomplete coverage, misplaced or disordered events, exact events assigned to generation, missing hybrid layers, stale input or cache versions, invalid ending ranges, unknown sound events and sound onset over one output frame from the expected arrival. It checks source duration at the declared speed to within one output frame. By default it reports unfinished shots, the ending length and overlays over the ending. `--final` fails on a non-final shot or a required hybrid layer whose stage is absent or non-final, naming the affected IDs. Check visually that the chosen layers and expected evidence are actually in the composite. Use `--json` for machine output. Exit 0 passes, 1 reports findings and 2 indicates unreadable input.
+Use the absolute path to the installed skill in the commands here. On Windows use `py -3` or the installed Python executable. The [checker](../scripts/timeline-check.py) fails on gaps, undeclared overlaps, incomplete coverage, misplaced or disordered events, exact events assigned to generation, missing hybrid layers, stale input or cache versions, invalid ending ranges, unknown sound events and sound onset over one output frame from the expected arrival. It checks source duration at the declared speed to within one output frame. By default it reports unfinished shots and the ending length. `--final` fails on a non-final shot or a required hybrid layer whose stage is absent or non-final, naming the affected IDs. Check visually that the chosen layers and expected evidence are actually in the composite. Use `--json` for machine output. Exit 0 passes, 1 reports errors and 2 indicates unreadable input.
+
+`ending-overlay` warns of time overlap. Inspect the overlapping frames for coverage of the closing evidence. Text in a clear margin can leave the result fully visible.
 
 ## Compare against agreement
 
@@ -70,15 +72,21 @@ At the picture-and-lines checkpoint save the exact reviewed timeline as an immut
 python3 '<skill>/scripts/timeline-check.py' --against edit/agreed.json timeline.json
 ```
 
-Before final recording and before final rendering, verify the saved file against its recorded hash and run this comparison. The checker reports changes to the shot source, media, inputs in use, layer content, output range, overlays, spoken lines and ending. Use `--final` to check shot and layer readiness. A same-length source replacement still changes the edit list. Compare the actual immutable pictures, lines and associated source hashes as well. On findings stop that operation, get renewed agreement for the affected scenes, save a new agreed snapshot and replace the affected voice where needed. If the storyboard itself changed, use its new version and agreement under the [render check](workflow.md#render-agreement).
+Before final recording and before final rendering, verify the saved file against its recorded hash and run this comparison. Use `--final` to check shot and layer readiness.
+
+Read the changed fields in each `agreement-shot` message. A path or version update can report `source` and `uses` there and `agreement-inputs` for the top-level versions. Check that the events, text, timing and sound still match the agreement. Fields such as `events`, `overlays`, `lines`, `frames`, `transition`, `media` and `sounds` identify edits to content or timing. Inspect `layers` for both kinds of change. `agreement-ending` reports a change to the ending. A same-length source replacement still changes the edit list.
+
+Compare the actual immutable pictures, lines and associated source hashes as well. On findings stop that operation, get renewed agreement for the affected scenes, save a new agreed snapshot and replace the affected voice where needed. If the storyboard itself changed, use its new version and agreement under the [render check](workflow.md#render-agreement).
 
 ## Measure time and disk
 
-Use [render-estimate.py](../scripts/render-estimate.py) with probe objects `{"width", "height", "seconds", "bytes"}` from representative frames at two or more sizes with the same scene and settings. Use more than one frame per size when costs vary. The tool takes medians by size and fits time and bytes against pixel count with nonnegative slope and intercept. Supply the number of frames that actually differ and any fixed seconds, such as initialization and a reusable background render.
+Use [render-estimate.py](../scripts/render-estimate.py) with probe objects `{"width", "height", "seconds", "bytes"}` from representative frames at two or more sizes with the same scene and settings. Use more than one frame per size when costs vary. The tool takes medians by size and fits time and bytes against pixel count with nonnegative slope and intercept. Probe each camera or render region separately at the intended sample count and settings. Use the saved image dimensions and the number of frames to render for each group.
 
 ```sh
-python3 '<skill>/scripts/render-estimate.py' PROBES.json --size 1080x1920 --frames 306
-python3 '<skill>/scripts/render-estimate.py' PROBES.json --size 1080x1920 --frames 306 --fixed SECONDS --max-seconds N --max-bytes N --out DIR --reserve BYTES
+python3 '<skill>/scripts/render-estimate.py' camera-a-probes.json --size WIDTHxHEIGHT --frames COUNT_A
+python3 '<skill>/scripts/render-estimate.py' camera-b-probes.json --size WIDTHxHEIGHT --frames COUNT_B
 ```
 
-Use actual limits in place of placeholders. The tool reports time, disk and probe count. With `--out` it checks the selected volume's free space less the reserve. Add other simultaneous storage such as original media, caches, alpha passes, composition frames and temporary encodes to the budget. Use actual measured wall time for each part of the job. The observed time errors in a CPU-only experiment ranged from −3.5% to +15.9% over four comparisons. Exit 0 is within the supplied limits, 1 is above a limit, and 2 indicates unreadable input.
+Sum the estimates for sequential batches. Measure elapsed time with the intended concurrency if batches overlap. Add measured setup, plate rendering and assembly time once where shared. Use `--fixed` for measured overhead included in a batch estimate.
+
+Budget the peak bytes present at the same time on each volume, including plates, caches, originals, composite frames and temporary encodes. Resolve symlink destinations and measure free space on the volumes that hold the files. Check the project volume as well if it is separate. Use `--out` and `--reserve` to check space for a batch. Use `--max-seconds` and `--max-bytes` for the batch limits. Exit 0 is within the supplied limits, 1 is above a limit, and 2 indicates unreadable input.

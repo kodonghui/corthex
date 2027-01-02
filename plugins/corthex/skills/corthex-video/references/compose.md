@@ -40,9 +40,15 @@ Use an existing local editor, Blender or FFmpeg. Resolve the exact approved exec
 - Composite scene-linear EXR passes in their recorded working space. Apply the display/look conversion once. Keep masks, normals and other data passes outside display transforms. Check alpha convention, color primaries, transfer, matrix and range for the chosen delivery. Decode the final video on the target player. [Blender color management](https://docs.blender.org/manual/en/5.3/render/color_management/displays_views.html)
 - To test repeatability, render the fixed composition twice and compare decoded frames at the same times, e.g. with FFmpeg `framehash` in a fixed pixel format. Compare image pixels separately from container metadata and file integrity. Regeneration is outside that check. [FFmpeg framehash](https://ffmpeg.org/ffmpeg-formats.html#framehash)
 
+### Reuse and resume shot renders
+
+- Record the render revision and background used by each shot in the edit index. When fixing one shot, compare the source hashes in frame order before reusing the other shots' images.
+- Resume with matching dimensions, sample count, render settings, camera, background and source versions. Use a new revision for changes. Skip only correctly numbered frames that decode at the expected size and have their required passes. Make that check before setting up each independent or baked frame. Save each new PNG to a temporary sibling file and rename it to the final name after a successful save and check.
+- Blending whole frames for motion blur can make objects appear twice. Render with enough subframe samples across the shutter interval or use a sharp frame. Check the result at normal speed. [Cycles motion blur](https://docs.blender.org/manual/en/5.3/render/cycles/render_settings/motion_blur.html)
+
 ## Sound
 
-Use the [workflow's picture and line checks](workflow.md#3-production) for final voice. Keep voice, effects, ambience and music on separate tracks or stems. Make effects audible on the actual playback device. For an impact such as a cup on a desk, layer a direct attack, the material's decaying resonance, any secondary movement, early reflections and the room tail. Use cleared recordings or original effects, and check speech and the cue on a phone speaker, mono output and the destination setup. Carry ambience across a cut if the point of listening stays put. Adjust music or effects when they obscure dialogue or the sound that makes the action intelligible. [OpenStax, sound intensity](https://openstax.org/books/university-physics-volume-1/pages/17-3-sound-intensity) · [Web Audio spatialization and convolution](https://www.w3.org/TR/2021/CR-webaudio-20210114/)
+Use the [workflow's picture and line checks](workflow.md#3-production) for final voice. Keep voice, effects, ambience and music on separate tracks or stems. Make effects audible on the actual playback device. For an impact such as a cup on a desk, layer a direct attack, the material's decaying resonance, any secondary movement, early reflections and the room tail. Use cleared recordings or original effects, and check speech and the cue on a phone speaker, mono output and the destination setup. Carry ambience across a cut if the point of listening stays put. When effects are tied to events, plan audible ambience, tails or a closing cue that serve the scene during the opening, gaps between events and the finish. Adjust music or effects when they obscure dialogue or the sound that makes the action intelligible. [OpenStax, sound intensity](https://openstax.org/books/university-physics-volume-1/pages/17-3-sound-intensity) · [Web Audio spatialization and convolution](https://www.w3.org/TR/2021/CR-webaudio-20210114/)
 
 Choose the listening point. For a distant event, direct sound arrives at `event time + distance / 343 m/s` in the timeline model, an approximation for air near 20 °C. For example, 50 m gives about 146 ms of intentional delay. Record the event and `distance_m`, then set the sound onset at the corresponding output frame. With an existing recording, account for propagation already present in its synchronized sound. Compare the encoded onset with the intended arrival. Check close effects and lip sync near their actual cues, and distinguish an intended distance delay from playback or encoder offset. [OpenStax, speed of sound](https://openstax.org/books/university-physics-volume-1/pages/17-2-speed-of-sound) · [ITU-R BT.1359-1](https://www.itu.int/dms_pubrec/itu-r/rec/bt/R-REC-BT.1359-1-199811-I%21%21PDF-E.pdf)
 
@@ -58,5 +64,18 @@ The second command illustrates adjustment to a local starting target on a file w
 ## Encode and hand over
 
 Use the agreed dimensions, frame rate and audio layout. A common compatible MP4 is H.264 with `yuv420p`, AAC when sound is used, and fast start for network playback. Check the installed encoder and player support. For an image sequence, use its actual starting number and the timeline's frame rate at input, and verify duration and synchronization with the rendered output. [FFmpeg image sequences and MP4](https://ffmpeg.org/ffmpeg-formats.html) · [YouTube upload encoding](https://support.google.com/youtube/answer/1722171)
+
+For a plate and region edit, keep the per-camera background plates, region images and a map from output frames to source frame numbers. Check that the map covers the expected output count, including repeated frames. Stream the full composited frames as packed RGB bytes to the encoder's standard input in output order. This video-only example assumes the bytes are already full-range Rec.709 RGB. [FFmpeg rawvideo](https://ffmpeg.org/ffmpeg-formats.html#rawvideo)
+
+```sh
+'<ffmpeg>' -n -f rawvideo -pixel_format rgb24 -video_size WIDTHxHEIGHT -framerate FPS -i pipe:0 \
+  -vf 'setparams=color_primaries=bt709:color_trc=bt709,scale=in_range=full:out_range=tv:out_color_matrix=bt709' \
+  -c:v libx264 -pix_fmt yuv420p -color_range tv -colorspace bt709 -color_primaries bt709 -color_trc bt709 \
+  -movflags +faststart output.mp4
+'<ffprobe>' -v error -select_streams v:0 -count_frames \
+  -show_entries stream=nb_read_frames,color_space,color_transfer,color_primaries,color_range -of json output.mp4
+```
+
+Compare the decoded `nb_read_frames` with the expected output count. Record the input color space and verify output primaries, transfer, matrix and range. [FFmpeg scale and setparams](https://ffmpeg.org/ffmpeg-filters.html) · [ffprobe](https://ffmpeg.org/ffprobe.html)
 
 Deliver the checked MP4, editable timeline and composition, selected permitted sources or retrieval references, captions, poster, applicable sound stems, rights and approvals index and review record. Include and test the required fallback. Do full playback and follow the [final checklist](checklist.md).
