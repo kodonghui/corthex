@@ -206,7 +206,7 @@ def create_record(project, screen, requested):
         "screen": screen,
         "mode": "pick",
         "stage0": False,
-        "brief": dict.fromkeys(BRIEF_FIELDS, ""),
+        "brief": dict.fromkeys((*BRIEF_FIELDS, "enjoy"), ""),
         "sources": [],
         "shortlist_reason": "",
         "one_place_reason": "",
@@ -323,6 +323,15 @@ def selected_ids(pick):
     return ids
 
 
+def check_brief(record):
+    brief = object_field(record, "brief")
+    require(has_text(brief.get("enjoy")), "Brief needs enjoy: write who enjoys what and when on this screen.")
+    if record.get("stage0") is True:
+        require_fields(brief, ("actor_task",), "Brief")
+    elif record["mode"] in ORIGINAL_MODES:
+        require_fields(brief, BRIEF_FIELDS, "Brief")
+
+
 def check_show(directory, record):
     mode = record["mode"]
     if mode == "inherit":
@@ -335,8 +344,7 @@ def check_show(directory, record):
             require(isinstance(queries, list) and queries and all(has_text(query) for query in queries),
                     "Record the second search queries or what was unavailable and why.")
         return {}
-    brief = object_field(record, "brief")
-    require_fields(brief, ("actor_task",) if record.get("stage0") is True else BRIEF_FIELDS, "Brief")
+    check_brief(record)
     sources = by_id(objects(record.get("sources"), "sources"), "Sources")
     if mode == "named":
         ids = selected_ids(object_field(record, "pick"))
@@ -440,6 +448,8 @@ def check_board_visuals(directory, record, images):
 
 def check_build(record, images, board):
     mode = record["mode"]
+    if mode not in ORIGINAL_MODES:
+        check_brief(record)
     pick = object_field(record, "pick")
     if mode == "inherit":
         require_fields(pick, ("decision_link",), "Inherited direction")
@@ -496,8 +506,11 @@ def final_comparison(candidate):
     return comparisons
 
 
-def check_done(directory, images, candidates, *, stage0=False):
-    carried_fields = ("what",) if stage0 else ("what", "token")
+def check_done(directory, record, images, candidates):
+    for number, candidate in enumerate(objects(record.get("candidates", []), "candidates"), 1):
+        require(has_text(candidate.get("enjoy_seen")),
+                f"Candidate {number} needs enjoy_seen: name the location and state of the moment on the actual render.")
+    carried_fields = ("what",) if record.get("stage0") is True else ("what", "token")
     for ident, candidate in candidates.items():
         carried = objects(candidate.get("carried"), "carried")
         require(carried, f"Candidate {ident} needs a table of carried values.")
@@ -807,7 +820,7 @@ def main(argv=None):
                     if args.step != "show":
                         candidates = check_build(record, images, board)
                         if args.step == "done":
-                            check_done(directory, images, candidates, stage0=record.get("stage0") is True)
+                            check_done(directory, record, images, candidates)
                     print(f"Record {record['record_id']}: {args.step} check passed.")
     except (OSError, ValueError, RuntimeError, csv.Error) as exc:
         print(f"Error: {exc}", file=sys.stderr)

@@ -100,6 +100,7 @@ class ReferenceWorkflowTest(unittest.TestCase):
             "mode": mode,
             "brief": {
                 "actor_task": "Reviewer opens the pending queue",
+                "enjoy": "The reviewer enjoys finding the next request when the queue loads oldest first.",
                 "first_read": "Oldest request",
                 "emphasis": "Put its age at the start of the row",
                 "primary_action": "Open request",
@@ -144,6 +145,7 @@ class ReferenceWorkflowTest(unittest.TestCase):
         (self.record_dir / file).write_bytes(image)
         return {
             "id": ident, "version": "v1", "look_source": source,
+            "enjoy_seen": "Loaded queue: the oldest request is the first row.",
             "carried": [
                 {"what": "Gap", "from": "16px", "kind": "measured", "token": "row-gap", "to": "16px"},
             ],
@@ -231,10 +233,56 @@ class ReferenceWorkflowTest(unittest.TestCase):
         record["candidates"][0]["helper_source"] = "missing"
         self.check(record, "build", expected=1)
 
-    def test_stage_zero_needs_only_actor_and_task(self):
+    def test_each_mode_requires_enjoy_at_show_or_build(self):
+        for mode in ("pick", "named", "delegated", "inherit", "none"):
+            record = self.record(mode)
+            if mode == "pick":
+                record = self.make_pick(record)
+            full_brief = record["brief"]
+            for stage0 in (False, True):
+                with self.subTest(mode=mode, stage0=stage0):
+                    record["stage0"] = stage0
+                    fields = ("actor_task", "enjoy") if stage0 else full_brief
+                    record["brief"] = {key: full_brief[key] for key in fields}
+                    self.check(record, "build")
+                    for value in (None, "", " \t", []):
+                        with self.subTest(value=value):
+                            if value is None:
+                                del record["brief"]["enjoy"]
+                            else:
+                                record["brief"]["enjoy"] = value
+                            if mode in ("inherit", "none"):
+                                self.check(record, "show")
+                                step = "build"
+                            else:
+                                step = "show"
+                            result = self.check(record, step, expected=1)
+                            self.assertIn("enjoy", result)
+                            self.assertIn("who enjoys what and when", result)
+
+    def test_done_requires_enjoy_seen_for_each_candidate(self):
+        picked = self.make_pick(self.record(), numbers=(1, 3))
+        picked["candidates"].append(self.candidate("source-3", ident="other"))
+        without_original = self.record("none")
+        without_original["candidates"] = [{"id": "current-parts", "enjoy_seen": picked["candidates"][1]["enjoy_seen"]}]
+        for record in (picked, without_original):
+            candidate = record["candidates"][-1]
+            self.check(record, "done")
+            for value in (None, "", " \t", []):
+                with self.subTest(mode=record["mode"], value=value):
+                    if value is None:
+                        del candidate["enjoy_seen"]
+                    else:
+                        candidate["enjoy_seen"] = value
+                    self.check(record, "build")
+                    result = self.check(record, "done", expected=1)
+                    self.assertIn(f"Candidate {len(record['candidates'])} needs enjoy_seen", result)
+                    self.assertIn("location and state", result)
+
+    def test_stage_zero_needs_only_actor_task_and_enjoy(self):
         record = self.record()
         full_brief = record["brief"]
-        record["brief"] = {"actor_task": "Reviewer opens the pending queue"}
+        record["brief"] = {key: full_brief[key] for key in ("actor_task", "enjoy")}
         self.check(record, "show", expected=1)
         record["stage0"] = True
         record = self.make_pick(record)
@@ -603,7 +651,10 @@ class ReferenceWorkflowTest(unittest.TestCase):
         first_record = records[0]
         first_id = json.loads(first_record.read_text(encoding="utf-8"))["record_id"]
         self.assertTrue((first_record.parent / "images").is_dir())
-        self.assertEqual(json.loads(first_record.read_text(encoding="utf-8"))["retry"]["unavailable"], "")
+        record = json.loads(first_record.read_text(encoding="utf-8"))
+        self.assertEqual(record["retry"]["unavailable"], "")
+        self.assertIn("enjoy", record["brief"])
+        self.assertEqual(record["brief"]["enjoy"], "")
         self.assertEqual((first_record.parent / ".gitignore").read_text(encoding="utf-8"), "*\n")
         before = first_record.read_bytes()
         output = self.run_cli("new", "--project", "workspace", "--screen", "inbox", "--dir", self.root)

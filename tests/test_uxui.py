@@ -17,7 +17,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from _common import PLUGINS, read_text, section
+from _common import PLUGINS, read_text, section, split_frontmatter
 
 SKILL = PLUGINS / "corthex" / "skills" / "corthex-uxui"
 VIDEO = SKILL.parent / "corthex-video"
@@ -1316,6 +1316,36 @@ class DesignReferencesTest(unittest.TestCase):
         self.skill = read_text(SKILL / "SKILL.md")
         self.principles = read_text(SKILL / "references" / "craft-principles.md")
         self.parts = read_text(SKILL / "references" / "components.md")
+
+    def test_vision_is_first_in_both_screen_skills(self):
+        for skill in (SKILL, SKILL.parent / "corthex-screen"):
+            with self.subTest(skill=skill.name):
+                _, body = split_frontmatter(read_text(skill / "SKILL.md"))
+                title, first, *_ = (line for line in body.splitlines() if line.strip())
+                self.assertTrue(title.startswith("# "), title)
+                self.assertTrue(first.startswith("**Vision: make the journey enjoyable.**"), first)
+                if skill == SKILL:
+                    self.assertLess(body.index("**Vision:"), body.index("Pick an original before drawing"))
+
+    def test_enjoy_line_guides_purpose_originals_and_render_checks(self):
+        purpose = self.skill.split("### 1. Purpose", 1)[1].split("### 2.", 1)[0].splitlines()
+        purpose_index = next(i for i, line in enumerate(purpose) if line.startswith("- Write the purpose"))
+        self.assertIn("[who] enjoys [what] when [moment on this screen]", purpose[purpose_index + 1])
+        self.assertIn('"fun" or "delightful"', purpose[purpose_index + 1])
+        self.assertIn("small edit", purpose[purpose_index + 1])
+        checklist = read_text(CHECKLIST)
+        for check in (section(self.skill, "### 5. Check"), section(checklist, "## 1. Screens")):
+            row = next((line for line in check.splitlines() if line.startswith("| Enjoy line |")), "")
+            for evidence in ("location and state", "actual render", "three comparison passes", "not confirmed with people"):
+                with self.subTest(evidence=evidence):
+                    self.assertIn(evidence, row)
+        report = section(checklist, "## 3. Report template")
+        self.assertRegex(report, r"(?m)^Enjoy line:.*not confirmed with people")
+        references = read_text(SKILL / "references" / "design-references.md")
+        find = section(references, "## Find and show")
+        brief = next(line for line in find.splitlines() if line.startswith("1. "))
+        self.assertIn("enjoy line", brief)
+        self.assertIn("support that moment", brief)
 
     def test_step_two_reads_personal_references_then_craft_principles(self):
         step = self.skill[self.skill.index("### 2. Read the design rules"):self.skill.index("### 3. Name it")]

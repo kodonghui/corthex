@@ -12,6 +12,7 @@ Measure each width on its own: the widths the project supports come first; other
 
 | Check | Pass | How |
 | --- | --- | --- |
+| Enjoy line | Point to the moment's location and state on the actual render | If you cannot point to it, fix and recheck within the original's three comparison passes where applicable. Use people's reactions to say how the moment felt. Without their reactions, write "not confirmed with people" |
 | Natural copy | Titles use short topic nouns, not English-derived structures or rhetorical questions. No translationese, exaggerated parallelism or stock AI phrases; preserve verbatim quotations, actual source titles and trace IDs | Read Korean copy against the Build rule and run the `corthex` skill's term check by its absolute path with every path in single quotes |
 | Copy | Only the content is visible: no production commentary, incidental fictional-data disclaimers or extraneous operating instructions. Necessary evidence and the source or basis of illustrative values appear alongside the relevant content; control labels and accessible text remain | Read the rendered copy by hand against the content and sources |
 | Korean line breaks | Korean blocks have `word-break: keep-all` and `overflow-wrap: break-word`; no `break-all`; no word split at a line end | page-check: `hangul-keepall`, `hangul-breakall`, `hangul-split`; vertical or turned text by hand |
@@ -124,6 +125,7 @@ python3 '<absolute skill directory>/scripts/interaction-check.py' --plan 'plan.j
 Made: [screen name, file or address]
 Personal references: read [titles] · not read [title (reason)] / or: no personal references · DESIGN.md [approved / proposal / unmarked, holds / unmarked, does not hold / none; proposed or revised this time; what tokens, screen definitions or the design policy override in it]
 Originals: [chosen IDs] · comparisons [count] · remaining differences [notes] · record ID [ID] · checks [show/build/done results]
+Enjoy line: [line] · render [location and state] · people [observed reaction or "not confirmed with people"]
 Dials: design variance [3] · motion [2] · density [8]
 Look review: first-read item and emphasis [brief, capture location, visible or lost] · detector [name version / detector not run and reason] · blind comparison [candidates and the pick / one candidate] · findings [principle or tell, place] · fixed [largest finding] · before/after [captures]
 Defaults used: widths 390, 768, 1440 + 320 … (the person asking did not set them)
