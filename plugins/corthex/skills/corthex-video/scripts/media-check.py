@@ -48,6 +48,9 @@ TARGETS = {
     "ebu": (-23.0, 0.2, -1.0, "EBU R 128 broadcast"),
     "atsc": (-24.0, 2.0, -2.0, "ATSC A/85 broadcast, whole-mix measurement"),
 }
+BROADCAST_TARGETS = tuple(TARGETS[name] for name in ("tv-kr", "ebu", "atsc"))
+BROADCAST_LUFS_MIN = min(lufs - tol for lufs, tol, _, _ in BROADCAST_TARGETS)
+BROADCAST_TRUE_PEAK_MAX = max(peak for _, _, peak, _ in BROADCAST_TARGETS if peak is not None)
 EBU_SHORT_SECONDS = 120  # R 128 s1 describes programmes up to approximately two minutes.
 EBU_SHORT_MAX_LUFS = -18.0
 EBU_SHORT_TOL_LU = 0.2
@@ -577,13 +580,23 @@ def check_file(path, opts, ffmpeg, ffprobe):
                 L[k] = None  # never write -inf into JSON
         if silent:
             add("warn", "silent-track", "There is an audio track, but it is almost silent. If the video is meant to be silent, remove the track or say so")
+        warn_against_broadcast = opts.target in ("online", "social")
         if tgt[0] is None:
             add("info", "loudness", "Integrated loudness not judged for this target")
+            if warn_against_broadcast and not silent and I < BROADCAST_LUFS_MIN:
+                add("warn", "loudness",
+                    "Integrated loudness %s LUFS is below this tool's broadcast ranges (%s LUFS minimum). "
+                    "Check audibility on the target device" % (fmt_num(I), fmt_num(BROADCAST_LUFS_MIN)))
         elif not silent and abs(I - tgt[0]) > tgt[1] + 1e-9:
             add("error", "loudness", "Integrated loudness %s LUFS, target %s ±%s (%s)" % (fmt_num(I), fmt_num(tgt[0]), fmt_num(tgt[1]), tgt[3]))
-        if tgt[2] is None or TP is None:
-            add("info", "true-peak", "True peak not judged (%s)" % (
-                "no limit for this target" if tgt[2] is None else "no measurement"))
+        if tgt[2] is None:
+            add("info", "true-peak", "True peak not judged (no limit for this target)")
+            if warn_against_broadcast and TP is not None and TP > BROADCAST_TRUE_PEAK_MAX:
+                add("warn", "true-peak",
+                    "True peak %s dBTP exceeds this tool's most permissive broadcast limit (%s dBTP). "
+                    "Audio may distort after conversion" % (fmt_num(TP), fmt_num(BROADCAST_TRUE_PEAK_MAX)))
+        elif TP is None:
+            add("info", "true-peak", "True peak not judged (no measurement)")
         elif TP > tgt[2] + peak_tol + 1e-9:
             tolerance = " (measurement tolerance +%s dB)" % fmt_num(peak_tol) if peak_tol else ""
             add("error", "true-peak", "True peak %s dBTP, limit %s%s" % (
@@ -706,9 +719,11 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description="Measures the loudness and the flashes of video and sound files (changes no file).")
     ap.add_argument("files", nargs="+", help="files to measure (mp4, mov, webm, wav and so on)")
     ap.add_argument("--target", choices=sorted(TARGETS) + ["none"], default="online",
-                    help="online (default), social and none report measurements only. tv-kr: -24 ±2 LUFS. "
+                    help="online (default) and social warn below %g LUFS or above %g dBTP using this tool's "
+                         "broadcast limits. none measures only. tv-kr: -24 ±2 LUFS. "
                          "ebu: -23 ±0.2 LUFS, -1 dBTP, and short-form maximum for up to 120 s. "
-                         "atsc: whole mix -24 ±2 LKFS, peak -2 dBTP")
+                         "atsc: whole mix -24 ±2 LKFS, peak -2 dBTP"
+                         % (BROADCAST_LUFS_MIN, BROADCAST_TRUE_PEAK_MAX))
     ap.add_argument("--lufs", type=float, help="set the integrated loudness target by hand")
     ap.add_argument("--lu-tol", type=float, help="tolerance (LU)")
     ap.add_argument("--tp", type=float, help="true peak limit (dBTP)")

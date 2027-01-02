@@ -357,6 +357,13 @@ def agreed_shots(data):
     for shot in records("shots"):
         name = shot["id"]
         picture = {key: value for key, value in shot.items() if key not in ("id", "stage")}
+        layers = picture.get("layers")
+        if isinstance(layers, list):
+            picture["layers"] = [
+                {key: value for key, value in layer.items() if key != "stage"}
+                if isinstance(layer, dict) else layer
+                for layer in layers
+            ]
         picture["events"] = [event for event in events if event.get("shot") == name]
         picture["lines"] = [line for line in lines if line.get("shot") == name]
         event_ids = {event["id"] for event in picture["events"]}

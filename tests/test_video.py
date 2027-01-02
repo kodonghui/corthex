@@ -1,6 +1,7 @@
 """The video route, document and production contracts."""
 
 import datetime
+import json
 import unittest
 
 from _common import PLUGINS, load_json, read_text, section, split_frontmatter
@@ -211,6 +212,15 @@ class VideoContractTest(unittest.TestCase):
         self.assertIn("Re-run the measurement", compose)
         self.assertIn("event time + distance / 343 m/s", compose)
         self.assertIn("a direct attack, the material's decaying resonance", compose)
+
+    def test_lamp_examples_share_the_storyboard_revision(self):
+        manifest = load_json(REFS / "manifest.example.json")
+        starter = load_json(VIDEO / "assets" / "starter-3d" / "timeline.example.json")
+        timeline_block = read_text(REFS / "timeline.md").split("```json\n", 1)[1].split("\n```", 1)[0]
+        guide = json.loads(timeline_block)
+        for example in (starter, guide):
+            self.assertEqual(example["video"], manifest["video"])
+            self.assertEqual(example["storyboard"], manifest["storyboard"])
 
     def test_manifest_records_pending_approvals_and_sourced_composition(self):
         manifest = load_json(REFS / "manifest.example.json")

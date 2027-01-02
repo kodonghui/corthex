@@ -9,7 +9,7 @@ This fictional example uses one 3D shot. `frames` at the top level is the output
 ```json
 {
   "video": "VID-lamp",
-  "storyboard": "r2",
+  "storyboard": "r1",
   "fps": "30/1",
   "size": [1080, 1920],
   "frames": 300,
@@ -70,7 +70,7 @@ At the picture-and-lines checkpoint save the exact reviewed timeline as an immut
 python3 '<skill>/scripts/timeline-check.py' --against edit/agreed.json timeline.json
 ```
 
-Before final recording and before final rendering, verify the saved file against its recorded hash and run this comparison. The checker reports changes to the shot source, media, inputs in use, layers, output range, overlays, spoken lines and ending. A same-length source replacement still changes the edit list. Compare the actual immutable pictures, lines and associated source hashes as well. On findings stop that operation, get renewed agreement for the affected scenes, save a new agreed snapshot and replace the affected voice where needed. If the storyboard itself changed, use its new version and agreement under the [render check](workflow.md#render-agreement).
+Before final recording and before final rendering, verify the saved file against its recorded hash and run this comparison. The checker reports changes to the shot source, media, inputs in use, layer content, output range, overlays, spoken lines and ending. Use `--final` to check shot and layer readiness. A same-length source replacement still changes the edit list. Compare the actual immutable pictures, lines and associated source hashes as well. On findings stop that operation, get renewed agreement for the affected scenes, save a new agreed snapshot and replace the affected voice where needed. If the storyboard itself changed, use its new version and agreement under the [render check](workflow.md#render-agreement).
 
 ## Measure time and disk
 

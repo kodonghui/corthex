@@ -206,6 +206,33 @@ class VideoScriptsTest(unittest.TestCase):
         changed["ending"]["frames"][0] += 1
         self.assertIn("ending changed", self.messages(self.check(changed, 1, "--against", agreed), "error"))
 
+    def test_agreement_compares_layer_content_and_ignores_stage(self):
+        data = self.timeline()
+        shot = data["shots"][0]
+        shot["route"] = "hybrid"
+        layer = {"id": "L1", "route": "capture", "stage": "proxy",
+                 "media": {"id": "REC-1", "fps": 30, "frames": [30, 90], "speed": 1}}
+        background = {"id": "L2", "route": "generation", "stage": "final"}
+        shot["layers"] = [layer, background]
+        data["events"][0]["layer"] = "L1"
+        agreed = self.write("agreed.json", data)
+
+        layer["stage"] = "final"
+        self.check(data, 0, "--against", agreed)
+
+        edits = {
+            "media": [dict(layer, media=dict(layer["media"], frames=[60, 120])), background],
+            "route": [dict(layer, route="3d"), background],
+            "uses": [dict(layer, uses={"rig": "2"}), background],
+            "addition": [layer, background, {"id": "L3", "route": "3d", "stage": "final"}],
+            "removal": [layer],
+        }
+        for change, layers in edits.items():
+            with self.subTest(change=change):
+                shot["layers"] = layers
+                errors = self.messages(self.check(data, 1, "--against", agreed), "error")
+                self.assertIn("Shot S01 changed in layers", errors)
+
     def test_agreement_rejects_same_length_source_replacements(self):
         data = self.timeline()
         data.update(fps=24, frames=720, events=[], sounds=[])
@@ -322,11 +349,51 @@ class SoundTargetsTest(unittest.TestCase):
 
     def test_unknown_platform_limits_are_not_judged(self):
         for target in ("online", "social"):
-            code, report = self.measure(target, -20, -0.1)
+            code, report = self.measure(target, -20, -2)
             self.assertEqual(code, 0)
             self.assertTrue(any("not judged" in check["msg"] for check in report["checks"]))
         code, _ = self.measure("social", -20, -0.1, extra=("--lufs", "-16", "--tp", "-1"))
         self.assertEqual(code, 1)
+
+    def test_online_and_social_warn_at_broadcast_reference_extremes(self):
+        cases = [
+            (-35, -2, {"loudness": "target device"}),
+            (-20, 2, {"true-peak": "distort after conversion"}),
+            (-20, -2, {}),
+            (-26, -1, {}),
+        ]
+        for target in ("online", "social"):
+            for integrated, peak, expected in cases:
+                with self.subTest(target=target, integrated=integrated, peak=peak):
+                    code, report = self.measure(target, integrated, peak)
+                    self.assertEqual(code, 0)
+                    warnings = {check["check"]: check["msg"] for check in report["checks"]
+                                if check["level"] == "warn"}
+                    self.assertEqual(warnings.keys(), expected.keys())
+                    for key, phrase in expected.items():
+                        self.assertIn("broadcast", warnings[key])
+                        self.assertIn(phrase, warnings[key])
+
+    def test_manual_limits_override_only_their_own_warning(self):
+        cases = [
+            (("--lufs", "-35"), ["true-peak"]),
+            (("--tp", "2"), ["loudness"]),
+            (("--lufs", "-35", "--tp", "2"), []),
+        ]
+        for target in ("online", "social"):
+            for extra, expected in cases:
+                with self.subTest(target=target, extra=extra):
+                    code, report = self.measure(target, -35, 2, extra=extra)
+                    self.assertEqual(code, 0)
+                    self.assertEqual([check["check"] for check in report["checks"]
+                                      if check["level"] == "warn"], expected)
+
+    def test_none_measures_without_broadcast_reference_warnings(self):
+        code, report = self.measure("none", -35, 2)
+        self.assertEqual(code, 0)
+        self.assertEqual(report["counts"]["warn"], 0)
+        self.assertEqual(report["loudness"]["integrated"], -35)
+        self.assertEqual(report["loudness"]["truePeak"], 2)
 
     def test_ebu_integrated_and_maximum_short_term(self):
         code, _ = self.measure("ebu", -22.7, -2.0, -18.2)
