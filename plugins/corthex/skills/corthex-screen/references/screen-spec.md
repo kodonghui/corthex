@@ -69,7 +69,7 @@ A screen built without its copy gets placeholder words, and each build then writ
 
 At wireframe perform these steps as a draft (mark contract-dependent cells pending); at integration finish them against the approved contracts.
 
-1. Write the screen's purpose in one sentence, from the flows that pass through it.
+1. Write the screen's purpose in one sentence, from the flows that pass through it. Below it, add an `Enjoys:` line naming what the person will enjoy and at which moment on the screen. Approved definitions remain valid. Add the line when the screen next changes.
 2. List each piece of data it shows, the API operation and exact schema property path it comes from, and the SPEC rule when applicable. Name derived values and their source fields; do not add storage-only fields to the client.
 3. List the actions, each with its result and its failure.
 4. Describe each state: what the user sees and what they can do, and which responses lead to it, such as `API-002#404`, starting from the defaults above.
@@ -130,6 +130,8 @@ The operation and other trace IDs in this order-detail example are illustrative,
 # SCR-002 Order detail
 
 Purpose: the customer checks one order and can cancel it while it is unpaid. (FL-002)
+
+Enjoys: the customer sees at a glance that the order is still unpaid and finds Cancel order beside its status.
 
 | Data | Source |
 | --- | --- |

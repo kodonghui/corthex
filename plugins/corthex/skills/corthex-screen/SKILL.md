@@ -4,10 +4,12 @@ description: CORTHEX wireframe and mockup stages. Use when building or changing 
 license: Apache-2.0
 metadata:
   author: kodonghui
-  version: "0.50.0"
+  version: "0.51.0"
 ---
 
 # Screens
+
+**Vision: make the journey enjoyable.** Put an enjoy line beside the screen definition's purpose, then point to that moment and its state on the render at the mockup checkpoint. The `corthex-uxui` vision explains how it fits with the other rules.
 
 This skill covers two stages. It drafts the screen structure and specification at wireframe; completion of the specification belongs to integration. Read the current stage reference, its required linked references and the product sources in its Inputs slot; skip unrelated procedures. Stage `mockup` also uses [design-tools.md](references/design-tools.md) when working in Figma or Claude Design.
 
@@ -29,7 +31,7 @@ This skill covers two stages. It drafts the screen structure and specification a
 
 ## Notes for these stages
 
-- A request to see screens while the product is still being talked through, before there is a brief, goes to stage 0 for a reference mockup. Follow the `corthex` skill's starting conversation reference and skip this skill's stage inputs.
+- While talking the product through before its brief, use stage 0 for reference mockups. Follow the `corthex` skill's starting conversation reference and skip this skill's stage inputs. For a direct screen request with an open look, use `corthex-uxui` to find and show originals even without a project or brief.
 - Write or update the screen definition before changing a screen's code. It is the project's screen specification, whatever the project calls it: with its copy and components, not only its layout.
 - On the first screen task that finds no root `DESIGN.md`, follow the Rules file step in `corthex-uxui`. Carry a pending proposal through direction selection and approval.
 - Draft the design policy's baseline alongside API, after the wireframe checkpoint; approve it before integration freeze even when mockup is skipped, and add the approved taste rules after the direction is chosen; see [design-policy.md](references/design-policy.md).

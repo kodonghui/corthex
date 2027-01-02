@@ -4,7 +4,7 @@
 
 CORTHEX가 어떻게 짜여 있고 왜 그렇게 했는지 설명합니다. 파일 형식은 진입점 스킬의 참고 문서에 한 번만 정의되어 있고, 이 문서는 그 내용을 되풀이하지 않고 링크합니다.
 
-상태: 핵심 `corthex`는 0.50.0, MEMORY 0.2.6은 프로젝트별 확인 목록을 반영하며 출시 결정과 알려진 한계는 MEMORY 작업·시험 계획에서 추적하고 NEXUS는 0.12.1입니다. 기억에는 세션 문맥·로컬 기록·관리 명령이 있으며 모델 정리·회상은 C2 작업입니다. NEXUS에는 로컬 프로젝트 허브와 직접 배포하는 서버가 있습니다. 남은 작업은 [앞으로](#앞으로)에 있습니다.
+상태: 핵심 `corthex`는 0.51.0, MEMORY 0.2.6은 프로젝트별 확인 목록을 반영하며 출시 결정과 알려진 한계는 MEMORY 작업·시험 계획에서 추적하고 NEXUS는 0.12.1입니다. 기억에는 세션 문맥·로컬 기록·관리 명령이 있으며 모델 정리·회상은 C2 작업입니다. NEXUS에는 로컬 프로젝트 허브와 직접 배포하는 서버가 있습니다. 남은 작업은 [앞으로](#앞으로)에 있습니다.
 
 리빌드 v2의 게시 미리 보기는 커밋한 원본 인덱스와 정확한 Git blob을 사용합니다. 게시 명령은 프로젝트 범위의 자격 증명을 사용하며 첫 게시에는 소유자가 기록한 다이제스트가 필요합니다. 기존 hub push와 Actions 자동 전송은 Access 기반 계약을 유지합니다.
 
@@ -165,7 +165,7 @@ AI는 도구에 MCP 서버, 커넥터, API가 있으면 그것으로 사람 화�
 
 핵심 0.48.0부터 서비스 기획서는 계획에 가장 큰 영향을 줄 가정을 검증합니다. 검증 결과와 다음 행동을 기존 체크포인트 담당자에게 제안합니다. 인터뷰나 사용성 테스트 요청에는 도메인 탐색 스킬의 인터뷰 참고 문서만 사용할 수 있습니다. 운영 중인 흐름에서 사용자가 이탈하거나, 외부 서비스가 멈추거나, 페이지가 느리거나, 청중이 기억할 한 문장이 필요할 때는 단계 스킬에서 해당 절차를 엽니다. [서비스 기획서](../plugins/corthex/skills/corthex-define/references/brief.md) · [인터뷰](../plugins/corthex/skills/corthex-discover/references/interviews.md) · [흐름 이탈](../plugins/corthex/skills/corthex-define/references/flow-dropoff.md) · [외부 서비스 호출](../plugins/corthex/skills/corthex-build/references/outside-calls.md) · [느린 페이지](../plugins/corthex/skills/corthex-build/references/slow-page.md) · [소개 문구](../plugins/corthex/skills/corthex-present/references/message.md)
 
-핵심 0.50.0의 [고른 원본을 옮겨 만드는 절차](../plugins/corthex/skills/corthex-uxui/references/design-references.md)는 원본을 고른 뒤 배치·색·간격을 옮기고 우리 화면과 견줍니다. `references.py`는 대화에 붙일 번호가 있는 그림을 만들고 회차별 캡처와 선택 기록을 검사합니다.
+핵심 0.51.0에서는 사용자가 어느 순간에 무엇을 즐길지 화면 목적 옆에 적고, 실제 렌더에서 그 순간이 어디에 나타나는지 확인합니다. 직접 요청받은 화면의 모습이 정해지지 않았으면 그리기 전에 [원본을 찾아 보여 줍니다](../plugins/corthex/skills/corthex-uxui/references/design-references.md). 고른 원본의 배치·색·간격을 옮긴 뒤 우리 화면과 견줍니다. `references.py`는 대화에 붙일 번호가 있는 그림을 만들고 회차별 캡처와 선택 기록을 검사합니다.
 
 핵심 0.18.0부터, 전에 본 것과 같은 종류의 실수가 버그나 리뷰 지적으로 다시 나오면 스킬, 규칙 파일, 체크리스트에 글을 더하는 것으로 답하지 않습니다. 그 실수를 막을 수 있는 가장 강한 층에서 막으며 순서는 이렇습니다: 코드 구조나 API 설계, 린트 규칙이나 타입, 테스트, 제품을 실행해 보는 점검, 그리고 마지막이 글입니다. 이 규칙은 제품 저장소의 린트 규칙과 CI를 고치게 하므로, 버그 파일의 `Stopped by:`로 시작하는 줄에(리뷰 지적이면 PR에) 어느 층이 이제 그 실수를 막는지와 더 강한 층이 왜 막지 못했는지를 기록합니다([bug-fix.md](../plugins/corthex/skills/corthex-build/references/bug-fix.md#a-mistake-seen-twice)). 회고는 되풀이된 실수를 따로 둔 표에 그 실수를 이제 막는 층과 함께 적고 같은 순서를 따릅니다([retrospective.md](../plugins/corthex/skills/corthex-record/references/retrospective.md)). 이 순서는 글을 가장 덜 믿을 층으로 두는 발표 [All Code Is Slop (Except Mine)](https://ai.engineer/talks/O_zcc6Xl12g-all-code-is-slop-except-mine)(2026-11-27에 읽음)를 따랐습니다. 원칙 9가 CORTHEX 자신의 사례입니다. 그 규칙은 글로만 있을 때 계속 어긋났고, 그래서 지금은 `term-check.py`가 검사합니다. 이 규칙 자체도 글이며 문구를 고정하는 테스트만 받치고 있습니다. 핵심 플러그인이 스킬만 담기 때문이며, 되풀이된 버그에 `Stopped by:` 줄이 있는지 허브가 검사하는 것이 더 강한 층입니다.
 

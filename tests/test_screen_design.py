@@ -330,6 +330,20 @@ class StageDesignTest(unittest.TestCase):
         self.assertEqual(action_responses, set(re.findall(r"API-003#(?:\d{3}|default)", state_lines)))
         self.assertIn("illustrative", template)
 
+    def test_screen_definition_and_mockup_use_the_enjoy_line(self):
+        skill = read_text(SCREEN / "SKILL.md")
+        self.assertIn("mockup checkpoint", skill.split("## How a stage runs", 1)[0])
+        self.assertIn("`corthex-uxui`", skill.split("## How a stage runs", 1)[0])
+        definition = read_text(SCREEN / "references/screen-spec.md")
+        self.assertIn("`Enjoys:`", section(definition, "## Steps"))
+        self.assertIn("Approved definitions remain valid", section(definition, "## Steps"))
+        self.assertRegex(section(definition, "## Output template"), r"(?m)^Purpose:.+\n\nEnjoys: .+")
+        mockup = section(read_text(SCREEN / "references/mockup.md"), "## Steps")
+        self.assertIn("working screen brief and its enjoy line", mockup)
+        self.assertIn("show where and in which state", mockup)
+        review = section(read_text(SCREEN / "references/design-review.md"), "## 2. AI-pattern review")
+        self.assertIn("enjoy line", review)
+
     def test_presentation_keeps_rehearsal_backup_and_accessible_narration(self):
         stage = read_text(SKILLS / "corthex-present/references/presentation.md")
         steps = section(stage, "## Steps")

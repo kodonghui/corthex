@@ -4,10 +4,12 @@ description: CORTHEX entry skill. Use to start product planning, discuss early s
 license: Apache-2.0
 metadata:
   author: kodonghui
-  version: "0.50.0"
+  version: "0.51.0"
 ---
 
 # CORTHEX
+
+Direct screen requests start with `corthex-uxui`'s vision. Changes to approved work follow section 5. Otherwise show originals immediately for an open look, even without a project or brief.
 
 ## 1. Read the profile
 
@@ -87,7 +89,7 @@ When the work needs a desktop app, or a web page that the web search and fetch t
 
 Use the current key names and display order in the stage contract. An unmigrated project retains its old layout, paths and records until explicit migration. Carry forward a legacy pass only for its approved scope and the alias table's mapped stage. Wireframe requires both old passes. No old pass implies brief, service-flow or integration approval.
 
-Every stage follows the six-slot [contract](references/stage-contract.md): inputs, outputs, human view, sync, human checkpoints and trace IDs. A project may skip stages or start in the middle; say which inputs are then missing. This does not hold for a feature change or a bug fix once a stage's checkpoint has been passed: follow section 5.
+Follow the six-slot [contract](references/stage-contract.md). Projects may skip stages or start in the middle. Name missing inputs. This does not hold for a feature change or a bug fix after checkpoint approval (section 5).
 
 Follow [the Notion database-first workflow](references/notion-database.md) before writing stage results there. On a revision, [mark changes in the document and rows](references/writing.md#marking-revised-stage-results).
 

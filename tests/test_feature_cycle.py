@@ -162,9 +162,14 @@ class StartingConversationTest(unittest.TestCase):
             "When the user asks for one, skip the offer",
             "When the user declines, go on in words and do not offer again",
             "Draw after the user has said in their own words who uses the product and to do what",
-            "One line is enough. When they have not said it, ask that one question first",
-            "offer to look at originals once",
-            "If the user declines originals, draw two or three clearly different directions with the same content, never recolours of one",
+            "One line is enough. When they have not said it, ask that one question before drawing",
+            "Only while planning in words, offer to look at originals once",
+            "find and show originals immediately, even without a project or brief",
+            "Use the request and mark any assumptions when preparing that board",
+            "If the user declines the planning offer, draw two or three clearly different directions with the same content, never recolours of one",
+            "Skip the originals record in that case",
+            "Keep that choice for later mockups in the conversation unless the user asks for originals",
+            "Once a board is shown, use the `pick` selection and retry rules",
             "Stage 0 needs no brief, screen definitions, SCR IDs, tokens, policy, candidate manifest or blind vote",
             "Hand over each direction with its label, as a page or picture that opens",
             "say that the data is made up and list what you added that the user did not say",
@@ -233,18 +238,31 @@ class StartingConversationTest(unittest.TestCase):
     def test_screen_skills_route_early_screen_requests_to_the_stage_zero_procedure(self):
         screen = read_text(SKILLS / "corthex-screen" / "SKILL.md")
         notes = section(screen, "## Notes for these stages")
-        self.assertIn("before there is a brief, goes to stage 0 for a reference mockup", notes)
+        self.assertIn("While talking the product through before its brief, use stage 0 for reference mockups", notes)
         self.assertIn("Follow the `corthex` skill's starting conversation reference and skip this skill's stage inputs",
                       notes)
         uxui = read_text(SKILLS / "corthex-uxui" / "SKILL.md").split("\n## ", 1)[0]
-        self.assertIn("Stage 0 enters `pick` only when the user accepts the offer of originals.", uxui)
-        self.assertIn("A stage 0 reference mockup usually comes before a design contract and has to be quick. "
-                      "Where the project already has an approved design contract, stay within it.", uxui)
+        self.assertIn("Keep stage 0 reference mockups quick", uxui)
         self.assertIn("Follow the `corthex` skill's starting conversation reference", uxui)
         self.assertIn("run the line break and contrast checks and look at the render yourself", uxui)
         self.assertIn("Skip the Rules file step", uxui)
         references = read_text(SKILLS / "corthex-uxui" / "references" / "design-references.md")
-        self.assertIn("set `stage0` and fill only `actor_task`", references)
+        self.assertIn("set `stage0` and fill only `actor_task` and `enjoy`", references)
+
+    def test_direct_screen_requests_find_originals_without_the_stage_zero_offer(self):
+        entry = read_text(SKILLS / "corthex" / "SKILL.md").split("## 1. Read the profile", 1)[0]
+        self.assertIn("Direct screen requests start with `corthex-uxui`'s vision", entry)
+        self.assertIn("Changes to approved work follow section 5", entry)
+        self.assertIn("Otherwise show originals immediately for an open look, even without a project or brief", entry)
+        uxui = read_text(SKILLS / "corthex-uxui" / "SKILL.md")
+        references = read_text(SKILLS / "corthex-uxui" / "references" / "design-references.md")
+        for source in (uxui, references):
+            with self.subTest(source=source.splitlines()[0]):
+                self.assertIn("find and show originals immediately in `pick`, even without a project or brief", source)
+                self.assertIn("Offer originals once only during stage 0 planning in words", source)
+        find_and_show = section(references, "## Find and show")
+        self.assertIn("Without a product brief, fill those fields from the request and reasonable defaults", find_and_show)
+        self.assertIn("Use `none` for `token` when no design token applies", references)
 
     def test_the_entry_and_records_skills_route_a_starting_conversation_summary(self):
         fields, _ = split_frontmatter(read_text(SKILLS / "corthex" / "SKILL.md"))
