@@ -4,7 +4,7 @@
 
 CORTHEX가 어떻게 짜여 있고 왜 그렇게 했는지 설명합니다. 파일 형식은 진입점 스킬의 참고 문서에 한 번만 정의되어 있고, 이 문서는 그 내용을 되풀이하지 않고 링크합니다.
 
-상태: 핵심 `corthex`는 0.51.0, MEMORY 0.2.6은 프로젝트별 확인 목록을 반영하며 출시 결정과 알려진 한계는 MEMORY 작업·시험 계획에서 추적하고 NEXUS는 0.12.1입니다. 기억에는 세션 문맥·로컬 기록·관리 명령이 있으며 모델 정리·회상은 C2 작업입니다. NEXUS에는 로컬 프로젝트 허브와 직접 배포하는 서버가 있습니다. 남은 작업은 [앞으로](#앞으로)에 있습니다.
+상태: 핵심 `corthex`는 0.53.0, MEMORY 0.2.6은 프로젝트별 확인 목록을 반영하며 출시 결정과 알려진 한계는 MEMORY 작업·시험 계획에서 추적하고 NEXUS는 0.12.1입니다. 기억에는 세션 문맥·로컬 기록·관리 명령이 있으며 모델 정리·회상은 C2 작업입니다. NEXUS에는 로컬 프로젝트 허브와 직접 배포하는 서버가 있습니다. 남은 작업은 [앞으로](#앞으로)에 있습니다.
 
 리빌드 v2의 게시 미리 보기는 커밋한 원본 인덱스와 정확한 Git blob을 사용합니다. 게시 명령은 프로젝트 범위의 자격 증명을 사용하며 첫 게시에는 소유자가 기록한 다이제스트가 필요합니다. 기존 hub push와 Actions 자동 전송은 Access 기반 계약을 유지합니다.
 
@@ -112,7 +112,7 @@ Claude Code는 플러그인 매니페스트를 `.claude-plugin/plugin.json`에�
 | `corthex-define` | brief, requirements, user-flow, service-flow, functional-spec, integration |
 | `corthex-contract` | erd, api |
 | `corthex-screen` | wireframe, mockup |
-| `corthex-build` | wbs, development, qa |
+| `corthex-build` | wbs, development, qa · [프로젝트 컨벤션 양식](../plugins/corthex/skills/corthex-build/references/conventions.md) |
 | `corthex-present` | presentation |
 | `corthex-record` | 회의록, 결정, 진행 기록과 인수인계, 회고. 어느 단계에서나 |
 | `corthex-uxui` | 웹·앱 화면과 UI 모션, 승인된 덱 화면의 구현과 검사. 와이어프레임·목업·발표 단계에서, 또는 단독으로 |

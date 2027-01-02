@@ -1,15 +1,17 @@
 ---
 name: corthex-build
-description: Load before investigating or fixing a bug or failure in software the user builds or runs (고쳐줘, 안 돼, 왜 이래), or a slow page (너무 느려), even when the cause looks obvious. Use for splitting or re-planning development work (할 일 쪼개기, 작업 계획, WBS, TASK IDs), developing or reviewing changes and pull requests, changing tests or CI checks, QA plans, API and end-to-end tests, bug files (TC and BUG IDs), every QA run with browser, desktop or device walks, formal verification, production incidents, the release gate and after-release checks, verification runbooks and requested learning guides or task HOWTOs.
+description: Load before investigating or fixing a bug or failure in software the user builds or runs (고쳐줘, 안 돼, 왜 이래), or a slow page (너무 느려), even when the cause looks obvious. Use for splitting or re-planning development work (할 일 쪼개기, 작업 계획, WBS, TASK IDs), developing or reviewing changes and pull requests, changing tests or CI checks, QA plans, API and end-to-end tests, bug files (TC and BUG IDs), every QA run with browser, desktop or device walks, formal verification, production incidents, the release gate and after-release checks, verification runbooks and requested learning guides or task HOWTOs. Conventions (컨벤션, 커밋 규칙, 브랜치 규칙).
 license: Apache-2.0
 metadata:
   author: kodonghui
-  version: "0.51.0"
+  version: "0.53.0"
 ---
 
 # Building and testing
 
-Read the stage's reference, relevant links and product inputs. For GitHub Projects or Notion tasks use [references/task-board.md](references/task-board.md).
+Read stage references, relevant links and product inputs. [references/task-board.md](references/task-board.md) covers GitHub Projects and Notion tasks.
+
+For convention requests, read [conventions](references/conventions.md).
 
 | Key | Stage | Contract |
 | --- | --- | --- |
@@ -30,18 +32,18 @@ Read the stage's reference, relevant links and product inputs. For GitHub Projec
 
 ## Notes for these stages
 
-- Requested guides use [references/howto.md](references/howto.md), async AI servers [the example](references/fastapi-example.md), and formal verification [references/formal-verification.md](references/formal-verification.md).
+- Use [requested guides](references/howto.md), the [async AI example](references/fastapi-example.md), or [references/formal-verification.md](references/formal-verification.md) as needed.
 - Repository rules lead. Check [branches](references/branch-rules.md) and trace IDs for development, integration and release PRs.
 - Plan tests from user flows and acceptance criteria.
 - Stop only processes this run started, by PID, port or handle recorded at launch. Verify that a port's current listener belongs to this run before stopping it. Never stop by name (`pkill`, `killall`, `taskkill /IM`).
-- Run QA setup and cleanup by its verification runbook ([guide](references/verify-runbook.md)).
+- QA setup and cleanup follow its verification runbook ([guide](references/verify-runbook.md)).
 - Walk screens every QA run with [browser and desktop agents](references/browser-agents.md) or [device agents](references/device-agents.md). Apply the [release gate](references/qa.md#release-gate) before go/no-go and record the [after-release check](references/qa.md#after-release).
-- After TC runs, consider [optional exploratory testing](references/qa.md#exploratory-testing-optional).
+- After TC runs, consider [exploratory testing](references/qa.md#exploratory-testing-optional).
 - Changing approved requirements, flows or specs is a feature change: follow the `corthex` skill's change procedure from `brief` outside current tasks.
 
 ## Fixing a bug
 
-For every bug, follow [references/bug-fix.md](references/bug-fix.md). Take its short path when all conditions hold. Otherwise record and reproduce it, fix its owning document, then write a failing regression test before fixing code. A production incident restores the service first. A fix that changes requirements or flows is a feature change.
+Follow [references/bug-fix.md](references/bug-fix.md). Take its short path when all conditions hold. Otherwise record and reproduce the bug, fix its owning document and write a failing regression test before coding. A production incident restores the service first. Requirement or flow changes are feature changes.
 
 ## Work in NEXUS
 

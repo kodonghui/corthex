@@ -4,7 +4,7 @@
 
 How CORTHEX is put together, and why. The file formats are defined once, in the entry skill's references, and this page links to them instead of repeating them.
 
-Status: core `corthex` 0.51.0; MEMORY 0.2.6 includes project approval context; its release decisions and known limits are tracked in the MEMORY WBS and QA report; NEXUS is 0.12.1. Memory includes session context, local recording and management controls; model curation and recall remain C2. NEXUS includes its local project hub and a server to deploy yourself. Remaining work is in the [Roadmap](#roadmap).
+Status: core `corthex` 0.53.0; MEMORY 0.2.6 includes project approval context; its release decisions and known limits are tracked in the MEMORY WBS and QA report; NEXUS is 0.12.1. Memory includes session context, local recording and management controls; model curation and recall remain C2. NEXUS includes its local project hub and a server to deploy yourself. Remaining work is in the [Roadmap](#roadmap).
 
 The rebuild v2 publication preview uses the repository’s committed source index and exact Git blobs. Its explicit publisher command uses a project-scoped credential and requires an owner-recorded digest for the first publication. The existing hub push and automatic Actions path retain their Access-based contract.
 
@@ -112,7 +112,7 @@ So the core plugin has no hooks, commands, agents, MCP servers or user settings.
 | `corthex-define` | brief, requirements, user-flow, service-flow, functional-spec, integration |
 | `corthex-contract` | erd, api |
 | `corthex-screen` | wireframe, mockup |
-| `corthex-build` | wbs, development, qa, bug fixes |
+| `corthex-build` | wbs, development, qa, bug fixes, [project convention templates](../plugins/corthex/skills/corthex-build/references/conventions.md) |
 | `corthex-present` | presentation: script, SCENE table, format selection and rehearsal |
 | `corthex-record` | minutes, decisions, progress records and handoffs, and retrospectives, at any stage |
 | `corthex-uxui` | web/app screens, UI motion and approved deck screen implementation and checks: in wireframe, mockup and presentation, or on its own |

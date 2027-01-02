@@ -11,7 +11,7 @@
 
 ## Steps
 
-1. Read repository rules (`AGENTS.md`, `CLAUDE.md`, `CONTRIBUTING.md`) first. Verify the route. Consult [branch rules](branch-rules.md) for PR operations.
+1. Read `AGENTS.md`, `CLAUDE.md`, and `CONTRIBUTING.md` first. Consult [branch rules](branch-rules.md) for PR operations and verify routing. For gaps, see [conventions](conventions.md).
 2. Check the real repository root, branch, changes, concurrent work and each path's target.
 3. Build from frozen contracts and tasks. Backend and independent shell work can overlap mockup. Screens wait for mockup approval or use integration-approved screens and baseline on a documented skip. Mark unapproved inputs. At the checkpoint tabulate differences and update owning documents and tests before accepting dependent work. Report and make contract changes first in `erd` or `api`. Adding, removing, deferring or changing an approved requirement, flow or spec row is a feature change: follow the `corthex` skill's change procedure from `brief`.
 4. Implement OpenAPI responses, schemas and error shapes/codes. Log each error's `traceId`. In contract CI, check the `ErrorCode` export against OpenAPI with `api-pages.py --error-enum` (stage `api`). Use a development or staging server and a test account, never production. Run `schemathesis run api/openapi.yaml --url <server> -H "Authorization: Bearer <test token>"`. For a back end that calls a service it does not control, read [outside-calls.md](outside-calls.md).
