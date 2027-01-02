@@ -507,7 +507,9 @@ def final_comparison(candidate):
 
 
 def check_done(directory, record, images, candidates):
-    for number, candidate in enumerate(objects(record.get("candidates", []), "candidates"), 1):
+    rows = objects(record.get("candidates", []), "candidates")
+    require(rows, "Record a candidate with enjoy_seen: name the location and state of the moment on the actual render.")
+    for number, candidate in enumerate(rows, 1):
         require(has_text(candidate.get("enjoy_seen")),
                 f"Candidate {number} needs enjoy_seen: name the location and state of the moment on the actual render.")
     carried_fields = ("what",) if record.get("stage0") is True else ("what", "token")
@@ -521,7 +523,12 @@ def check_done(directory, record, images, candidates):
                     f"Carried values on {ident} need original and applied values and a measurement kind.")
             if row["from"] != row["to"]:
                 require_fields(row, ("why",), f"Changed value on {ident}")
-        for number, compare in enumerate(final_comparison(candidate), 1):
+        comparisons = final_comparison(candidate)
+        seen_version = candidate.get("enjoy_seen_version")
+        version = candidate["version"]
+        require(type(seen_version) is type(version) and seen_version == version,
+                f"Candidate {ident} needs enjoy_seen_version: check the moment on the current render and record its version.")
+        for number, compare in enumerate(comparisons, 1):
             label = f"Comparison {number} for {ident}"
             values = ("source_width", "our_width", "source_state", "our_state")
             for field in values[:2]:

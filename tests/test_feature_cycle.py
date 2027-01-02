@@ -165,7 +165,8 @@ class StartingConversationTest(unittest.TestCase):
             "One line is enough. When they have not said it, ask that one question first",
             "Only while planning in words, offer to look at originals once",
             "find and show originals immediately, even without a project or brief",
-            "If the user declines originals, draw two or three clearly different directions with the same content, never recolours of one",
+            "If the user declines the planning offer, draw two or three clearly different directions with the same content, never recolours of one",
+            "Once a board is shown, use the `pick` selection and retry rules",
             "Stage 0 needs no brief, screen definitions, SCR IDs, tokens, policy, candidate manifest or blind vote",
             "Hand over each direction with its label, as a page or picture that opens",
             "say that the data is made up and list what you added that the user did not say",
@@ -255,6 +256,8 @@ class StartingConversationTest(unittest.TestCase):
             with self.subTest(source=source.splitlines()[0]):
                 self.assertIn("find and show originals immediately in `pick`, even without a project or brief", source)
                 self.assertIn("Offer originals once only during stage 0 planning in words", source)
+        find_and_show = section(references, "## Find and show")
+        self.assertIn("Without a product brief, fill those fields from the request and reasonable defaults", find_and_show)
 
     def test_the_entry_and_records_skills_route_a_starting_conversation_summary(self):
         fields, _ = split_frontmatter(read_text(SKILLS / "corthex" / "SKILL.md"))

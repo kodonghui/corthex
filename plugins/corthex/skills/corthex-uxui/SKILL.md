@@ -81,7 +81,7 @@ Measure on a real render before showing anything. Always measure these where the
 
 | Check | Pass | How |
 | --- | --- | --- |
-| Enjoy line | Point to the moment's location and state on the actual render | If you cannot point to it, fix and recheck within the original's three comparison passes where applicable. Record people's reactions to the moment, or write "not confirmed with people" |
+| Enjoy line | Point to the moment's location and state on the actual render | If you cannot point to it, fix and recheck within three comparison passes when using an original. If it is still missing, report a failed check. Record people's reactions to the moment, or write "not confirmed with people" |
 | Line breaks | No word split at a line end, no overflow, no sideways scrolling of the page; Korean blocks have keep-all. At the project's widths, else 320, 390, 768 and 1440 `[default]` | `scripts/page-check.js` |
 | Interaction | A layer keeps the wheel at its end; a side panel pushes the content or has a scrim; its close control stays in reach; a picture zooms with Ctrl + wheel and moves with a drag; a preview frame is readable; cut text leads to the whole text; every route wears the same shell | `scripts/interaction-check.py` with a plan, then a walk by hand by someone who did not build the screen |
 | Flashes | No more than three flashes in any one second, general and red flashes counted apart. Above that, check the flashing area with an analysis tool | Record the real screen and use the read-only media check in `corthex-video`, or a flash analysis tool, then look once more |

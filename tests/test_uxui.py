@@ -1336,7 +1336,8 @@ class DesignReferencesTest(unittest.TestCase):
         checklist = read_text(CHECKLIST)
         for check in (section(self.skill, "### 5. Check"), section(checklist, "## 1. Screens")):
             row = next((line for line in check.splitlines() if line.startswith("| Enjoy line |")), "")
-            for evidence in ("location and state", "actual render", "three comparison passes", "not confirmed with people"):
+            for evidence in ("location and state", "actual render", "three comparison passes", "report a failed check",
+                             "not confirmed with people"):
                 with self.subTest(evidence=evidence):
                     self.assertIn(evidence, row)
         report = section(checklist, "## 3. Report template")

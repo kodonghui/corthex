@@ -137,6 +137,8 @@ class ReferenceWorkflowTest(unittest.TestCase):
             if mode == "delegated":
                 record["pick"].update(by="agent", words="Please choose", reason="The density fits")
             record["candidates"] = [self.candidate("source-1")]
+        if mode in ("inherit", "none"):
+            record["candidates"] = [{"id": "current-parts", "enjoy_seen": "Loaded queue: the oldest request is the first row."}]
         return record
 
     def candidate(self, source, ident="draft"):
@@ -146,6 +148,7 @@ class ReferenceWorkflowTest(unittest.TestCase):
         return {
             "id": ident, "version": "v1", "look_source": source,
             "enjoy_seen": "Loaded queue: the oldest request is the first row.",
+            "enjoy_seen_version": "v1",
             "carried": [
                 {"what": "Gap", "from": "16px", "kind": "measured", "token": "row-gap", "to": "16px"},
             ],
@@ -264,7 +267,6 @@ class ReferenceWorkflowTest(unittest.TestCase):
         picked = self.make_pick(self.record(), numbers=(1, 3))
         picked["candidates"].append(self.candidate("source-3", ident="other"))
         without_original = self.record("none")
-        without_original["candidates"] = [{"id": "current-parts", "enjoy_seen": picked["candidates"][1]["enjoy_seen"]}]
         for record in (picked, without_original):
             candidate = record["candidates"][-1]
             self.check(record, "done")
@@ -278,6 +280,16 @@ class ReferenceWorkflowTest(unittest.TestCase):
                     result = self.check(record, "done", expected=1)
                     self.assertIn(f"Candidate {len(record['candidates'])} needs enjoy_seen", result)
                     self.assertIn("location and state", result)
+
+    def test_done_needs_render_evidence_even_without_an_original(self):
+        for mode in ("inherit", "none"):
+            with self.subTest(mode=mode):
+                record = self.record(mode)
+                self.check(record, "done")
+                record["candidates"] = []
+                self.check(record, "build")
+                result = self.check(record, "done", expected=1)
+                self.assertIn("candidate with enjoy_seen", result)
 
     def test_stage_zero_needs_only_actor_task_and_enjoy(self):
         record = self.record()
@@ -587,6 +599,7 @@ class ReferenceWorkflowTest(unittest.TestCase):
         self.check(record, "done", expected=1)
         self.run_cli("compare", self.record_dir, "--candidate", "draft", expected=1)
         comparison["version"] = "v2"
+        candidate["enjoy_seen_version"] = "v2"
         path = self.record_dir / comparison["file"]
         path.write_bytes(png(100))
         self.check(record, "done", expected=1)
@@ -612,11 +625,14 @@ class ReferenceWorkflowTest(unittest.TestCase):
         candidate["version"] = "v3"
         candidate["compares"] = [dict(first, version=f"v{number}") for number in range(1, 4)]
         candidate["answer"] = {"version": "v3", "value": "revise", "words": "Tighter rows", "at": LATE}
+        self.assertIn("enjoy_seen_version", self.check(record, "done", expected=1))
+        candidate["enjoy_seen_version"] = "v3"
         self.check(record, "done")
         self.run_cli("compare", self.record_dir, "--candidate", "draft")
         candidate["review_history"] = [{"compares": candidate["compares"], "answer": candidate.pop("answer")}]
         candidate["version"] = "v4"
         candidate["compares"] = [dict(first, version="v4")]
+        candidate["enjoy_seen_version"] = "v4"
         self.assertIn("response pending", self.check(record, "done"))
         self.run_cli("compare", self.record_dir, "--candidate", "draft")
         self.assertEqual(len(list(self.record_dir.glob("compare-*.html"))), 3)
