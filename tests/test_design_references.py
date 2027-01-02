@@ -306,7 +306,7 @@ class ReferenceWorkflowTest(unittest.TestCase):
                 candidate["enjoy_seen_version"] = "v2"
                 self.check(record, "done")
 
-    def test_done_requires_one_current_candidate_in_modes_without_originals(self):
+    def test_done_rejects_adapted_candidates_in_modes_without_originals(self):
         for mode in ("inherit", "none"):
             with self.subTest(mode=mode):
                 record = self.record(mode)
@@ -316,9 +316,19 @@ class ReferenceWorkflowTest(unittest.TestCase):
                     with self.subTest(candidate_count=len(rows)):
                         record["candidates"] = rows
                         result = self.check(record, "done", expected=1)
-                        self.assertIn("one current candidate without look_source", result)
+                        self.assertIn("current candidates without look_source", result)
                 record["candidates"] = [current]
                 self.check(record, "done")
+
+    def test_done_accepts_current_variants_within_an_inherited_direction(self):
+        record = self.record("inherit")
+        record["candidates"].append({
+            "id": "compact", "version": "v2", "enjoy_seen_version": "v2",
+            "enjoy_seen": "Loaded queue: the oldest request leads the compact list.",
+        })
+        self.check(record, "done")
+        record["candidates"][1]["enjoy_seen"] = ""
+        self.assertIn("Candidate 2 needs enjoy_seen", self.check(record, "done", expected=1))
 
     def test_stage_zero_needs_only_actor_task_and_enjoy(self):
         record = self.record()
