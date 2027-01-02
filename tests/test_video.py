@@ -1,4 +1,4 @@
-"""The independent video production contract, including document-first approval."""
+"""The video route, document and production contracts."""
 
 import datetime
 import unittest
@@ -24,11 +24,10 @@ class VideoContractTest(unittest.TestCase):
         video_rows = [row for row in rows if row[2] == "`corthex-video`"]
         self.assertEqual(len(video_rows), 1)
         self.assertEqual(video_rows[0][0], "—")
-        self.assertTrue(video_rows[0][1].startswith("Video or MP4 production"))
-        self.assertIn("at any stage or on its own", video_rows[0][1])
+        for phrase in ("Video/MP4", "Blender", "capture", "motion graphics", "hybrid", "any stage or standalone"):
+            self.assertIn(phrase, video_rows[0][1])
         self.assertIn(["`presentation`", "Presentation", "`corthex-present`"], rows)
-        contract = read_text(SKILLS / "corthex" / "references" / "stage-contract.md")
-        self.assertNotIn("corthex-video", contract)
+        self.assertNotIn("corthex-video", read_text(SKILLS / "corthex" / "references" / "stage-contract.md"))
         self.assertTrue((VIDEO / "scripts" / "media-check.py").is_file())
         self.assertFalse((UXUI / "scripts" / "media-check.py").exists())
         self.assertFalse((UXUI / "references" / "video.md").exists())
@@ -40,13 +39,19 @@ class VideoContractTest(unittest.TestCase):
         for name in names[:-1]:
             with self.subTest(skill=name):
                 desc = split_frontmatter(read_text(SKILLS / name / "SKILL.md"))[0]["description"]
-                use, not_for = desc.split("Not for ", 1)
+                use, exclusions = desc.split("Not for ", 1)
                 self.assertTrue(use.startswith("Use when "))
-                if name == "corthex-present":
-                    self.assertIn("Marp slides or an interactive HTML deck", use)
                 for other in names:
                     if other != name:
-                        self.assertIn(other, not_for)
+                        self.assertIn(other, exclusions)
+                if name == "corthex-present":
+                    self.assertIn("Marp slides or an interactive HTML deck", use)
+                if name == "corthex-video":
+                    for phrase in (
+                        "3D", "Blender", "product introduction", "screen recording", "motion graphics",
+                        "3D 영상 만들어 줘", "제품 소개 영상", "홍보 영상", "릴스", "영상 편집해 줘",
+                    ):
+                        self.assertIn(phrase, use)
         uxui = read_text(UXUI / "SKILL.md")
         self.assertIn("Not for video or MP4 — use corthex-video", uxui)
         self.assertNotIn("build each scene in HTML", uxui)
@@ -61,71 +66,80 @@ class VideoContractTest(unittest.TestCase):
 
     def test_document_agreement_precedes_any_generation_or_render(self):
         skill = read_text(VIDEO / "SKILL.md")
-        rules = section(skill, "## Required production rules")
-        first = rules[rules.index("1. **Write the scene document first.") : rules.index("2. **Plan")]
-        self.assertIn("chapter number, title, intended content and duration", first)
-        self.assertIn("title → spoken sentence → screen", first)
-        self.assertIn("what moves, where and how", first)
-        self.assertIn("each cut's duration, and any number and its source", first)
-        self.assertIn("project records location (else the profile's records location)", first)
-        self.assertIn("Have the user agree", first)
-        self.assertIn("before generating assets, video or rendering anything", first)
-        self.assertIn("before gate A", first)
-        self.assertIn("a delegated stage checkpoint alone does not substitute", first)
-        self.assertIn("not video gates A–C", first)
-        self.assertIn("Make generation calls (free or paid) only after gate A", rules)
-        self.assertIn("five-column SCENE table", first)
+        start = skill.index("Start by stating the chosen route and why in one sentence, then draft the text-only scene document")
+        self.assertLess(start, skill.index("## Choose by shot or layer"))
+        stages = section(skill, "## Work through four stages")
+        for step, title in enumerate(("Story", "Rough cut", "Production", "Finishing"), start=1):
+            self.assertIn(f"{step}. **{title}.**", stages)
+        self.assertIn("before making assets, generating video or rendering even a preview", stages)
 
         workflow = read_text(REFS / "workflow.md")
-        self.assertIn("before any generation call (free or paid)", workflow)
-        doc = section(workflow, "## First approval")
+        doc = section(workflow, "## 1. Story")
+        self.assertIn("the project's records location", doc)
+        self.assertIn("otherwise the profile's configured records location", doc)
+        self.assertIn("the user's personal agreement to the same revision and scope", doc)
+        self.assertIn("A delegated stage checkpoint alone does not substitute", doc)
         steps = [line for line in doc.splitlines() if line[:2] in ("1.", "2.", "3.", "4.")]
         self.assertEqual(len(steps), 4)
-        self.assertIn("Whole storyboard first", steps[0])
-        self.assertIn("matching approved SCENE ID", steps[0])
-        self.assertIn("title → spoken sentence → screen", steps[1])
-        self.assertIn("numbers/units with titled sources", steps[1])
-        for phrase in ("cut sequence", "what moves where and how", "each cut's duration"):
-            self.assertIn(phrase, steps[2])
-        self.assertIn("Do not generate any asset, video or render anything before that agreement", steps[3])
-        self.assertIn("before gate A", steps[3])
+        for phrase in ("whole storyboard first", "matching approved SCENE ID", "title → spoken sentence → screen",
+                       "cut sequence", "what moves where and how", "each cut's duration", "numbers/units with titled sources"):
+            self.assertIn(phrase, steps[1])
+        self.assertIn("last state", steps[2])
+        self.assertIn("how long viewers can see it", steps[2])
+        self.assertIn("Do not make assets, generate video or render anything before that agreement", steps[3])
         self.assertIn(["Chapter (SCENE ID for a talk)", "Title", "Intended content", "Duration"],
                       [cells(line) for line in doc.splitlines() if line.startswith("|")])
+        self.assertIn("Play the cut muted", section(workflow, "## 2. Rough cut"))
+        self.assertIn("Share the rough cut and continue when it passes", workflow)
 
-        checklist = section(read_text(REFS / "checklist.md"), "## 1. Gates")
-        gates = [line for line in checklist.splitlines() if line.startswith("- ")]
-        self.assertIn("No asset generation, video generation or rendering before this agreement", gates[0])
-        self.assertIn("title → spoken sentence → screen", gates[0])
-        self.assertIn("each chapter links to its SCENE ID", gates[0])
-        for letter in ("A", "B", "C"):
-            self.assertTrue(any(line.startswith("- Gate %s:" % letter) for line in gates[1:]))
+    def test_unavailable_generation_only_pauses_the_affected_route(self):
+        rules = section(read_text(VIDEO / "SKILL.md"), "## Rules at execution")
+        self.assertIn("pause that dependency and continue independent authorized work", rules)
+        generation = section(read_text(REFS / "shots-and-prompts.md"), "## When blocked")
+        self.assertIn("Do not switch to another provider, an alternative route or a code-drawn substitute without approval",
+                      generation)
+        self.assertIn("Never work around safety, access or regional restrictions", generation)
+        self.assertIn("Resume only on the approved choice", generation)
+        self.assertIn("Never automate a prohibited interaction", read_text(REFS / "providers.md"))
+        self.assertIn("Local Blender can complete this route without a generation service", read_text(REFS / "route-3d.md"))
 
-    def test_no_pictorial_code_scene_or_unapproved_fallback(self):
-        rules = section(read_text(VIDEO / "SKILL.md"), "## Required production rules")
-        self.assertIn("Scene imagery comes from generated imagery, filmed footage or actual screen recordings", rules)
-        self.assertIn("Do not draw characters, backgrounds or pictorial scenes with code shapes", rules)
-        self.assertIn("The only code-scene exception is when the form itself is the message", rules)
-        self.assertIn("explicit approval at gate A", rules)
-        self.assertIn("Stop if generation is unavailable", rules)
-        self.assertIn("Do not fall back to code-drawn imagery, an unapproved provider", rules)
-        self.assertIn("Resume only on the approved choice", rules)
-        compose = read_text(REFS / "compose.md")
-        self.assertIn("A code scene is never a fallback for an unavailable generator", compose)
-        providers = read_text(REFS / "providers.md")
-        self.assertIn("If generation is unavailable, follow the stop rule", providers)
-        self.assertIn("Never automate a prohibited interaction", providers)
+    def test_shot_routes_cover_each_layer_and_its_checks(self):
+        skill = section(read_text(VIDEO / "SKILL.md"), "## Choose by shot or layer")
+        routes = {
+            "Capture": "route-capture.md",
+            "3D": "route-3d.md",
+            "Motion graphics": "route-motion-graphics.md",
+            "Generation": "shots-and-prompts.md",
+            "Hybrid": "compose.md",
+        }
+        headings = ("When to choose it", "Sequence and deliverables", "Pass criteria",
+                    "Cost and time", "Common defects and fixes", "When blocked")
+        for route, filename in routes.items():
+            with self.subTest(route=route):
+                self.assertIn(f"[{route}](references/{filename})", skill)
+                text = read_text(REFS / filename)
+                if route == "Hybrid":
+                    text = section(text, "## Hybrid route")
+                level = "###" if route == "Hybrid" else "##"
+                positions = [text.index(f"\n{level} {heading}\n") for heading in headings]
+                self.assertEqual(positions, sorted(positions))
+        self.assertIn("a background that does not perform the exact event", read_text(REFS / routes["Generation"]))
+        self.assertIn("every used layer and the composite are final", read_text(REFS / routes["Hybrid"]))
+        self.assertIn("Exact events cannot be on a generation shot or generation layer", read_text(REFS / "timeline.md"))
 
     def test_overlays_use_exact_sources_and_actual_product_evidence(self):
-        rules = section(read_text(VIDEO / "SKILL.md"), "## Required production rules")
-        self.assertIn("Add text, numbers, logos and captions as separate overlays in the composition stage", rules)
-        self.assertIn("not by asking a generation model to draw them into the picture", rules)
-        self.assertIn("Render Korean with an actual font", rules)
-        self.assertIn("Use only sourced values and authorized logos", rules)
-        self.assertIn("Show an actual screen recording of the approved working product", rules)
-        self.assertIn("Do not redraw the product's UI, data, results or client reviews", rules)
+        compose = section(read_text(REFS / "compose.md"), "## Exact overlays")
+        self.assertIn("Add exact text, numbers, units, authorized logos and captions as separate editable overlays", compose)
+        self.assertIn("Draw them from the titled source and approved copy", compose)
+        self.assertIn("Add them in composition after generation", compose)
+        capture = read_text(REFS / "route-capture.md")
+        self.assertIn("Show an actual screen recording of the working software for its product evidence", capture)
+        self.assertIn("Do not redraw the product UI, data, results or reviews", capture)
+        self.assertIn("make the actual recording in the rough cut stage", capture)
+        self.assertIn("Pause the affected claim and the whole cut's pass while it depends on that claim", capture)
         korean = read_text(REFS / "korean-text.md")
-        for requirement in ("word-break: keep-all", "overflow-wrap: break-word", "UTF-8 SRT",
-                            "WebVTT", "OCR can help but cannot pass the glyph check by itself"):
+        for requirement in ("real licensed local font", "word-break: keep-all", "overflow-wrap: break-word",
+                            "UTF-8 SRT", "WebVTT", "OCR can help but cannot pass the glyph check by itself"):
             self.assertIn(requirement, korean)
 
     def test_presentation_handoff_keeps_the_scene_contract(self):
@@ -133,94 +147,99 @@ class VideoContractTest(unittest.TestCase):
         slots = [cells(line) for line in stage.splitlines() if line.startswith("|")][:8]
         self.assertEqual([row[0] for row in slots[2:]],
                          ["Inputs", "Outputs", "Human view", "Sync", "Human checkpoints", "Trace IDs"])
-        template = section(stage, "## Output template")
-        rows = [cells(line) for line in template.splitlines() if line.startswith("|")]
+        rows = [cells(line) for line in section(stage, "## Output template").splitlines() if line.startswith("|")]
         self.assertEqual(rows[0], ["ID", "Message", "On screen", "Narration", "Time"])
         self.assertTrue(all(len(row) == 5 for row in rows))
-        video = section(stage, "### Video")
+        handoff = section(stage, "### Video")
         for requirement in ("Hand the approved inputs to `corthex-video`",
                             "approved script revision, unchanged five-column SCENE table",
                             "target aspect ratio, resolution/playback environment", "Authorized actual product recordings",
                             "chapter number with SCENE ID, title, intended content, duration",
                             "title → spoken sentence → screen", "No assets, video generation or rendering before that agreement",
-                            "not new columns or trace IDs", "full-length rehearsal"):
-            self.assertIn(requirement, video)
+                            "existing columns and trace IDs", "Agreed 3D or motion graphics",
+                            "final captures and lines", "approved timeline hash", "full-length rehearsal"):
+            self.assertIn(requirement, handoff)
 
     def test_final_narration_follows_picture_lock_and_line_agreement(self):
         workflow = read_text(REFS / "workflow.md")
-        steps = section(workflow, "## 0–8: what moves the work forward")
-        rows = {cells(line)[0]: cells(line) for line in steps.splitlines() if line.startswith("|")}
-        self.assertIn("scratch narration timed from the agreed lines or read aloud, not the final voice",
-                      rows["4. Animatic"][1])
-        self.assertIn("scratch narration and approved sound", rows["6. Edit"][1])
-        self.assertIn("lock the picture, then return the lines to `corthex-present`", rows["6. Edit"][3])
-        self.assertIn("final narration made from the lines agreed after picture lock", rows["7. Compose"][1])
-        self.assertIn("recorded agreement to the locked picture and its lines predates final narration", rows["7. Compose"][3])
-        for requirement in ("For standalone video, do that check here with the user",
-                            "the user's personal agreement on the final picture and its lines",
-                            "record `storyboard_agreed`", "before making final narration audio or rendering the final video",
-                            "do not generate paid scratch narration", "does not replace the first scene-document approval or gates A–C"):
-            self.assertIn(requirement, section(read_text(VIDEO / "SKILL.md"), "## Picture lock and final narration"))
-        compose = section(read_text(REFS / "compose.md"), "## 3. Sound and delivery")
-        self.assertIn("Make the final narration last, from the lines agreed after the picture is locked", compose)
-        self.assertIn("with no paid scratch narration", compose)
-        self.assertIn("renew the agreement and remake the affected scene's audio", compose)
-        checks = section(read_text(REFS / "checklist.md"), "## 1. Gates")
-        self.assertIn("after picture lock and before final narration or the final video", checks.lower())
-        self.assertIn("Compare the final voice files' words and lengths", checks)
+        rough = section(workflow, "## 2. Rough cut")
+        self.assertIn("Read the proposed lines aloud or estimate their timing without paid scratch narration", rough)
+        production = section(workflow, "## 3. Production")
+        self.assertLess(production.index("actual words, numbers, logos and captions"),
+                        production.index("the user's personal agreement to the locked picture"))
+        self.assertIn("with edited or newly recorded speech, or any presentation video", production)
+        self.assertIn("before final narration or final video rendering", production)
+        self.assertIn("even if the lines stayed the same or a presentation video has no speech", production)
+        self.assertIn("send the captures and lines at picture lock to `corthex-present`", production)
+        finishing = section(workflow, "## 4. Finishing")
+        self.assertIn("Before final recording and again before final rendering", finishing)
+        self.assertIn("`timeline-check.py --against`", finishing)
+        self.assertIn("Agree on changed scenes again and remake affected audio", finishing)
+        self.assertIn("must watch and listen through the entire final file and approve that file", finishing)
+        self.assertIn("Compare any final voice's words and lengths", read_text(REFS / "checklist.md"))
 
     def test_provider_snapshot_is_dated_not_permission_to_call(self):
-        for name in ("providers.md", "rights-and-cost.md"):
-            text = read_text(REFS / name)
-            current = None
-            count = 0
-            for line in text.splitlines():
-                if not line.startswith("|"):
-                    current = None
-                    continue
-                row = cells(line)
-                if row[-1] == "Checked (KST)":
-                    current = len(row)
-                elif current is not None and not row[0].startswith("---"):
-                    self.assertEqual(len(row), current)
-                    self.assertTrue(all(row))
-                    datetime.date.fromisoformat(row[-1])
-                    self.assertIn("https://", line)
-                    count += 1
-            self.assertGreaterEqual(count, 10)
         providers = read_text(REFS / "providers.md")
+        rows = [cells(line) for line in providers.splitlines() if line.startswith("|")]
+        self.assertEqual(rows[0][-1], "Checked (KST)")
+        self.assertTrue(rows[2:])
+        for row in rows[2:]:
+            self.assertEqual(len(row), len(rows[0]))
+            self.assertTrue(all(row))
+            datetime.date.fromisoformat(row[-1])
+            self.assertIn("https://", " ".join(row))
         self.assertIn("before production", providers)
-        self.assertIn("Do not start a generation to test credentials or availability without gate A", providers)
-        self.assertIn("Do not select ended services", providers)
-        self.assertIn("Gemini Developer API", providers)
-        self.assertIn("Aside where configured", providers)
+        self.assertIn("without making an unapproved test call", providers)
+        self.assertIn("Skip retired endpoints", providers)
+        self.assertIn("Google Gemini Developer API", providers)
+        self.assertIn("the user's authorized browser route", providers)
+        scope = section(read_text(REFS / "rights-and-cost.md"), "## Before calling or sending")
+        self.assertIn("Immediately before a free or paid generation call or external transfer", scope)
+        self.assertIn("the actual file versions and hashes, destination and provider", scope)
+        self.assertIn("already charged amounts, the maximum exposure for jobs in progress, and the maximum charge of the next request", scope)
+        self.assertIn("Poll a queued job by its existing non-secret ID before retrying", scope)
+        self.assertIn("`approval_recorded` with `operation: upload`", scope)
+        self.assertIn("`upload_started` for the same target and version only at actual upload start", scope)
 
     def test_local_audio_example_preserves_the_delivery_sample_rate(self):
-        compose = section(read_text(REFS / "compose.md"), "## 3. Sound and delivery")
+        compose = section(read_text(REFS / "compose.md"), "## Sound")
         self.assertIn("ebur128=peak=true", compose)
         normalize = next(line for line in compose.splitlines()
-                         if line.startswith("ffmpeg ") and "loudnorm=" in line)
+                         if line.startswith("'<ffmpeg>'") and "loudnorm=" in line)
         self.assertIn("-ar 48000", normalize)
         self.assertIn("-c:v copy", normalize)
         self.assertIn("Re-run the measurement", compose)
+        self.assertIn("event time + distance / 343 m/s", compose)
+        self.assertIn("a direct attack, the material's decaying resonance", compose)
 
     def test_manifest_records_pending_approvals_and_sourced_composition(self):
         manifest = load_json(REFS / "manifest.example.json")
-        self.assertEqual(manifest["scene_document"], {"location": None, "revision": None, "agreement": None})
-        self.assertEqual(manifest["approvals"],
-                         {"production_plan_A": None, "selected_assets_B": None, "full_playback_C": None})
+        self.assertEqual(manifest["storyboard"], manifest["scene_document"]["revision"])
+        approvals = manifest["approvals"]
+        self.assertEqual(approvals["conditional"], [])
+        for key in ("scene_document", "picture_and_lines", "final_playback"):
+            with self.subTest(approval=key):
+                self.assertEqual(approvals[key]["status"], "pending")
+                self.assertIsNone(approvals[key]["record"])
+                self.assertIn("decision_at", approvals[key])
+        self.assertIn("withdrawn", manifest["approval_statuses"])
+        self.assertIn("not_applicable", manifest["approval_statuses"])
+        self.assertEqual(approvals["picture_and_lines"]["agreed_timeline"], {"path": None, "sha256": None})
+        self.assertIsNone(approvals["final_playback"]["mp4_sha256"])
+        self.assertIsNone(manifest["agreed_edit_list"]["sha256"])
         self.assertIsNone(manifest["budget"]["approved_ceiling"])
         self.assertEqual(manifest["budget"]["charged"], 0)
         self.assertEqual(manifest["authorized_transfers"], [])
-        shot = manifest["shots"][0]
-        self.assertTrue(shot["id"].startswith(shot["scene"] + "/"))
-        self.assertIsNone(shot["chosen"]["sha256"])
-        self.assertIn("sha256", shot["candidate_record_fields"])
+        for key in ("sha256", "rights", "charged_cost", "non_secret_task_id"):
+            self.assertIn(key, manifest["candidate_record_fields"])
         self.assertIn("source_title_and_reference", manifest["overlay_record_fields"])
-        self.assertIn("rights", shot["candidate_record_fields"])
-        self.assertIn("charged_cost", shot["candidate_record_fields"])
-        self.assertIn("non_secret_task_id", shot["candidate_record_fields"])
         self.assertIsNone(manifest["deliverables"]["mp4_path"])
+        for container in (manifest, manifest["shots"][0], manifest["composition"]):
+            self.assertFalse({"fps", "frames", "edit_in_seconds", "source_in_seconds"} & container.keys())
+        finishing = section(read_text(REFS / "workflow.md"), "## 4. Finishing")
+        self.assertIn("Replacing the file requires a new playback check and approval", finishing)
+        self.assertIn("picture and sound on both sides of each cut come from the agreed source IDs, versions and spans",
+                      read_text(REFS / "checklist.md"))
 
 
 if __name__ == "__main__":

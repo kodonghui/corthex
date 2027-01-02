@@ -101,19 +101,25 @@ class ContractTest(unittest.TestCase):
         self.assertIn("not the storyboard document ID", text)
 
     def test_presentation_and_video_require_matching_agreement_before_render(self):
-        for skill in ("corthex-present", "corthex-video"):
+        present = read_text(SKILLS / "corthex-present" / "SKILL.md")
+        video = read_text(SKILLS / "corthex-video" / "references" / "workflow.md")
+        gates = {
+            "corthex-present": next(line for line in present.splitlines() if "`render_started`" in line),
+            "corthex-video": section(video, "## Render agreement"),
+        }
+        for skill, gate in gates.items():
             with self.subTest(skill=skill):
-                text = read_text(SKILLS / skill / "SKILL.md")
-                gate = next(line for line in text.splitlines() if "`render_started`" in line)
                 for required in (
                     "`corthex-record`", "`corthex/references/stage-contract-events.md`",
                     "before each video render (including previews)",
-                    "latest agreement or withdrawal record", "same video ID (`target_id`)",
-                    "immutable storyboard `version` to be `storyboard_agreed`",
-                    "If missing or withdrawn, stop and ask",
-                    "`render_started` with the same ID and version only at actual render start",
+                    "latest agreement or withdrawal record", "same video id (`target_id`)",
+                    "immutable storyboard `version`", "`storyboard_agreed`",
+                    "if missing or withdrawn, stop", "only at actual render start",
                 ):
-                    self.assertIn(required, gate)
+                    self.assertIn(required, gate.lower())
+        self.assertIn("`render_started` with the same ID and version", gates["corthex-present"])
+        self.assertIn("`render_started` with that same pair", gates["corthex-video"])
+        self.assertIn("`storyboard_agreement_withdrawn`", gates["corthex-video"])
 
     def test_script_is_python_38_and_standard_library_only(self):
         source = read_text(SCRIPT)
@@ -241,6 +247,20 @@ class CommandTest(unittest.TestCase):
         self.assertIn("line 3 render_started target='video:1' version='s2'", out)
         self.assertIn("line 7 render_started", out)
 
+    def test_storyboard_trace_does_not_substitute_for_picture_and_lines_agreement(self):
+        rows = [
+            decision("storyboard_agreed", 0, "video:1", "approved", version="s1"),
+            event("render_started", 1, "video:1", "started", version="s1", evidence="Preview render"),
+            event("render_started", 2, "video:1", "started", version="s1", evidence="Final narration video"),
+        ]
+        out, _ = self.expect(rows, 0)
+        self.counts(out, "storyboard_before_render", 2, 2, 0)
+        video = read_text(SKILLS / "corthex-video" / "references" / "workflow.md")
+        gate = section(video, "## Render agreement")
+        self.assertIn("Record initial agreement and any required picture-and-lines agreement separately", gate)
+        self.assertIn("Check that scope separately before final narration or final rendering", gate)
+        self.assertIn("`timeline-check.py --against`", section(video, "## 4. Finishing"))
+
     def test_storyboard_document_id_is_not_the_video_id(self):
         rows = [
             decision("storyboard_agreed", 0, "doc:storyboard", "approved", version="s1"),
@@ -299,6 +319,18 @@ class CommandTest(unittest.TestCase):
         self.assertIn("line 10 upload_started target='artifact:three'", out)
         self.assertIn("line 14 pr_merged", out)
         self.counts(out, "full_checks_before_auto_merge", 0, 0, 0)
+
+    def test_scene_agreement_cannot_authorize_transferring_a_video_input(self):
+        target = "video:1:plate:vendor"
+        rows = [
+            decision("storyboard_agreed", 0, "video:1", "approved", version="s1"),
+            event("upload_started", 1, target, "started", version="plate1"),
+            approval(2, target, "plate1", "upload"),
+            event("upload_started", 3, target, "started", version="plate2"),
+            event("upload_started", 4, target, "started", version="plate1"),
+        ]
+        out, _ = self.expect(rows, 1)
+        self.counts(out, "approval_before_action", 3, 1, 2)
 
     def test_close_and_question_creation_while_closed_are_both_checked(self):
         rows = [

@@ -1,67 +1,59 @@
 # Video checklist
 
-Use the approved document and the actual edited file. Keep the three kinds of evidence separate: records of decisions and rights, numeric measurements, and inspection/full playback. An automated pass is not a human approval. Report "not measured" or "measured only" when appropriate.
+## 1. Production evidence
 
-## 1. Gates and production evidence
-
-- Before generating assets, video or rendering anything, check that the scene document is in the project's configured records location (otherwise the profile's). First it contains the whole storyboard in one table (chapter number, title, intended content, duration); for a talk, each chapter links to its SCENE ID and the stage table keeps five columns. Then each chapter is written in this order: title → spoken sentence → screen, with the ordered cuts, what moves where and how, all numbers and their sources, and each cut's duration. Record the user's agreement to that exact revision. No asset generation, video generation or rendering before this agreement, even free or draft work. This first approval precedes gate A.
-- Gate A: verify the approved shot list, style, budget ceiling, source types and exact files, providers and destinations authorized for transfer. Any code scene is explicitly approved, with its informational form the message (chart, information diagram, kinetic typography). Never use code pictorial imagery or an unapproved provider as a fallback when generation is unavailable; stop and report.
-- Gate B: inspect and approve the selected stills and keyframes before motion generation. The same character/object identity, proportions, props, palette, light, geography and reserved copy areas agree across cuts. Compare source files and candidate clips, not just prompts. Inspect hands, faces, background warping, object continuity and actual product results. No unapproved logo, made-up quotation, metric or reconstructed UI. Save why candidates were rejected; the budget ceiling still applies.
-- For all used material, review terms for the specific provider/account, proof of use rights and any depicted person's/voice actor's consent, the required disclosure/watermark/provenance handling, actual cost and the authorized transfer scope. Keep the evidence and selected file hashes in the manifest; keep credentials and signed URLs out of it and the report.
-- After picture lock and before final narration or the final video, check the user's recorded agreement on every scene's line against its final picture, in the reviewed storyboard revision; no paid scratch narration was made before it. Compare the final voice files' words and lengths to those lines, and renew the agreement and audio when a line or screen changes.
-- Gate C: after editing, captioning, mixing and correction, the person watches and listens to the entire edited video and approves that revision. Rehearse on the actual venue equipment where applicable. Repair all P0 findings and remeasure the actual file; require renewed applicable approval if the agreed plan or approved material changes.
+- Link the initial scene-document agreement and all applicable decisions under [workflow.md](workflow.md#when-to-ask). Identify pending, withdrawn and inapplicable decisions. Match the locked picture, lines and agreed timeline or footage edit list by revision and hash where required.
+- Keep the [timeline](timeline.md), route checks and [manifest](manifest.example.json) with the delivery. Verify the final timeline, source versions, rights, disclosure, transfer scope and actual charges. Compare any final voice's words and lengths to the agreed lines.
 
 ## 2. Final render and playback
 
-| Check | Pass | How |
-| --- | --- | --- |
-| Contact sheet | Each shot just after its start, in the middle and at the end, and the frames either side of each cut; compare with approved anchors | Every sheet of sampled frames, and exact cut-boundary frames at their timestamps; HyperFrames `snapshot --review` for its composition, with the pinned local CLI and all three environment settings in [compose.md](compose.md) |
-| Identity and visual continuity | Consistent character, hands, props, space, lighting and style; no unintended morph, cut, flicker or camera move; actual recordings support the intended evidence | Compare selected stills and the full clips; step through defects at full size |
-| Text, numbers, logos and captions | Exact sourced values, units and words; authorized logos; composed after generation; no broken Korean glyphs, split words, crop, overlap or font swap; legible against moving background | Compare overlays and UTF-8 source captions against the script, records and actual frames; read each caption, check font and contrast in the worst frame; see [korean-text.md](korean-text.md) |
-| Natural, content-only copy | Titles, narration, captions and frames avoid translationese, rhetorical stock phrases and incidental production/fiction/data/operating notes; necessary sources/bases, exact quotations, captions and required disclosures remain | Read the script and frames against the writing and content-only rules; run the `corthex` skill's term check on Korean text |
-| Text size and time on screen | Meets the approved viewing setup, reading time and Korean caption rate; the last message holds at least 2 s by default | Check the approved scene timings and actual cuts, also at intended display size (360 px if a phone version is intended) |
-| Freezes | Any stretch of more than 3 s without change is an intended hold written in the scene document | media-check: `freeze`; inspect the whole clip |
-| First frame | Not empty unless intended; selected poster communicates the message | media-check: `first-frame`; inspect the poster separately |
-| Same t, same frame | With locked source files and pinned composition, the same time gives matching decoded frame hashes (or measured, explained device-specific tolerance) | Render composition twice, compare frames as in [compose.md](compose.md); do not regenerate model assets for this test |
-| Sound and picture in sync | Effects peak with their cause or one frame after it; intelligible narration and accurate captions, clean audio cuts | Listen and step by frame; verify the actual words and the caption cue timing |
-| Flashes | In no one second more than three general flashes, or more than three red flashes. Above that, the flashing area is at most 25% of a 10° field | media-check: `flash`, `flash-area`, `flash-extended`; see section 3 |
-| Loudness | Within the target's tolerance with true peak under its limit | media-check: `loudness`, `true-peak` |
-| File | Length, resolution, fps and frame count as intended; audio at 48 kHz and H.264 in `yuv420p` for the usual MP4 | media-check with `--expect-size`, `--expect-fps`, `--expect-duration`; `pix-fmt`, `sample-rate`; actual playback |
-| Embedded on the web | Anything that plays on its own for more than 5 s can be paused; reduced motion gets a still or reduced version | By hand on the target host |
-| Full playback and fallback | Every approved scene appears in order, final hold and handoff fit; all audio, picture and caption tracks work offline where required | The person asking watches and listens on the actual playback setup, plus earphones/speakers and any required fallback |
+| Check | What to verify |
+| --- | --- |
+| Shot and layer integrity | Run the final timeline check. Compare beginning, middle, event and end frames with the references. Inspect camera, contact, visible evidence, identity and motion. Then check every cut in the full edit. |
+| Source at the cuts | Verify that picture and sound on both sides of each cut come from the agreed source IDs, versions and spans. Use presentation timestamps for variable frame rate. Check the actual edit's boundary frames and sound with their originals, even when both alternatives have the same duration. |
+| Ending | The final file shows the result at the intended point and holds it long enough to read without sound. An overlay, fade or repeat seam leaves the evidence visible. Play across the last-to-first seam if the video loops. |
+| Text, numbers, logos and captions | Check exact wording, unit and sources. Read the rendered glyphs in the worst frames, the reading time at the target distance and any player overlays at the target dimensions. [Korean text and captions](korean-text.md) |
+| Audience-facing content | Use natural language. Keep sources, captions and required disclosures in place. Put incidental production and operating notes in records. Run the `corthex` term check for Korean copy. |
+| Stable composition | Compare decoded frames at the same times with the same pinned input files and composition as described in [compose.md](compose.md#local-edit-and-picture-lock). |
+| Sound and picture | Compare effects' actual onsets with their event cues plus intentional distance delay. Listen for unintelligible speech, missed or wrong audio, broken cuts or captions, and verify the destination's loudness. If sound is required, a missing audio track blocks delivery even if the numeric check reports pass. |
+| File and decode | Match dimensions, duration, frame rate and expected frame count to the timeline. Inspect `decode` and `frames` findings even on exit 0. Check the actual codec, required tracks and channel layout, audio rate, color, playback and poster. Find unintended blank frames, freezes, flashes and visual flicker. |
+| Web playback, where applicable | Test pause controls and the still or reduced-motion version at the target embed. Check platform UI for overlays that hide the shot's evidence, captions or ending. [WCAG pause guidance](https://www.w3.org/WAI/WCAG22/Understanding/pause-stop-hide.html) |
+| Full playback and fallback | Play the complete encoded file, with all required audio and caption tracks, on the target setup. Test an offline or alternate fallback if required. Record exactly which MP4 hash the user watched and approved. |
 
-Sample a full file with FFmpeg into successive sheets (one frame every 0.5 s, twelve to a sheet). Inspect every resulting sheet, plus the full-resolution frames around all cuts and defects; regular sampling alone can miss a short glitch.
+Inspect contact sheets as well as both sides of cuts and defects at full size. This example samples at two frames per second in a 4×3 grid. Sampling can miss a brief defect. [FFmpeg filters](https://ffmpeg.org/ffmpeg-filters.html)
 
 ```sh
-ffmpeg -i out.mp4 -vf "fps=2,scale=320:-1,tile=4x3" sheet-%03d.png
+'<ffmpeg>' -i out.mp4 -vf "fps=2,scale=320:-1,tile=4x3" sheet-%03d.png
 ```
 
-Write review notes instead of scores: `t=4.2s · where · problem → change · keep`. Sort them into P0 (breaks reading, safety or a promise), P1 (weakens the video) and P2 (polish). Fix every P0. In a fresh-eye review, have the reviewer watch the actual video all the way through and note what they understood and where they got stuck. Then use this checklist as described in "Reviewing against criteria" in the `corthex` skill's `references/writing.md`. Base the review on what the reviewer can see and hear. Leave out the maker's explanation.
+Write notes in the form `time · location · issue → fix · what to keep`. A P0 breaks a promise, safety or intelligibility. A P1 weakens the result and a P2 is polish. Fix all P0 issues, and run the affected checks and real-file playback after replacing anything. Use [the workflow](workflow.md#4-finishing) for final approval.
 
 ## 3. Flashes in detail (WCAG 2.3.1)
 
-- **One flash** is a pair of opposing changes in brightness (brighter, then darker). So a light that turns on and off three times a second (3 Hz) makes three flashes and passes; from 4 Hz it fails. EA IRIS also counts four transitions as two flashes.
+- **One flash** is a pair of opposing changes in brightness (brighter, then darker). Compare four or more flashes in one second with the area limit below. EA IRIS also counts four transitions as two flashes.
 - **General flash**: the relative luminance changes by 0.1 (10% of the maximum) or more, and the darker of the two states is below 0.8.
 - **Red flash**: one state is saturated red (R ÷ (R + G + B) ≥ 0.8 in linear RGB), and the two colours are more than 0.2 apart in the CIE 1976 u′v′ chromaticity diagram. A red ↔ grey flicker of similar brightness counts too.
 - **Area exception**: it passes when the area flashing together is at most 25% of any 10° field of view. In WCAG's reference viewing setup a 10° field is about 341×256 px on a 1024×768 screen; media-check approximates it with a 4:3 box one third of the frame's width. The actual field depends on viewing distance and display geometry; this estimate does not certify an area exception on the target device.
 - **Extended flashing**: two or three flashes a second kept up for five seconds is reported as a warning even within the limit, as IRIS does. Tone it down when it is decoration.
 - **Not measured**: media-check does not measure pattern flashing (stripes, checkerboards) or HDR video. For HDR, use a tool built on ITU-R BT.1702.
-- **Analysis tools**: when a result touches the limit or passes by the area exception, check once more. [EA IRIS](https://github.com/electronicarts/IRIS) is free (BSD 3-clause); Harding FPA is paid. The W3C's Understanding document also names PEAT, which is reported to be no longer supported.
+- **Analysis tools**: when a result touches the limit or passes by the area exception, check once more. The [EA IRIS](https://github.com/electronicarts/IRIS) documentation describes its analysis and viewing assumptions.
 - **Fixes (common cause → change)**: a white frame on every beat → at most three a second, or a brightness difference under 10% / a flickering red warning screen → turn it on once and keep it / fast black-and-white cuts → a mid-brightness scene between the cuts / a full-screen strobe → only a small part of the screen.
 
 Sources: [WCAG 2.2 general and red flash thresholds](https://www.w3.org/TR/WCAG22/#dfn-general-flash-and-red-flash-thresholds), [Understanding 2.3.1](https://www.w3.org/WAI/WCAG22/Understanding/three-flashes-or-below-threshold.html), [ITU-R BT.1702](https://www.itu.int/rec/R-REC-BT.1702/) and [EA IRIS](https://github.com/electronicarts/IRIS).
 
 ## 4. Loudness
 
-| Where it plays | media-check `--target` | Integrated loudness | True peak |
-| --- | --- | --- | --- |
-| Online and presentation video `[default]` | `online` | −14 LUFS ±1 | Below −1 dBTP (below −2 recommended when mastered louder than −14) |
-| Social video (HyperFrames' guidance) | `social` | −16 to −14 LUFS | Below −1 dBTP |
-| South Korean TV | `tv-kr` | −24 LKFS ±2 | Not judged |
-| European broadcast (EBU R 128) | `ebu` | −23 LUFS ±0.5 (±1 for live) | −1 dBTP |
-| US broadcast (ATSC A/85) | `atsc` | −24 LKFS ±2 | Not judged; follow the broadcaster's delivery rules |
+Use the actual destination's delivery requirement. Integrated loudness uses LUFS or LKFS, and true peak is measured in dBTP. These checks are for the file supplied to the tool. Measure the final encoded mix again after conversion. [ITU-R BS.1770-5](https://www.itu.int/dms_pubrec/itu-r/rec/bs/R-REC-BS.1770-5-202311-I%21%21PDF-E.pdf)
 
-Measure and match the mix as in [compose.md](compose.md) section 3. After matching, measure again and write the numbers down. Sources: [Spotify's normalization guidance](https://support.spotify.com/artists/article/loudness-normalization/), [EBU R 128](https://tech.ebu.ch/docs/r/r128-2014.pdf), the Korean digital TV loudness notice ([Korean law information center](https://www.law.go.kr)) and the ATSC A/85 recommended practice; the original guidance's TV and ATSC ±2 tolerances came from secondary sources and must be checked against the destination's current rule. See also [FFmpeg filters](https://ffmpeg.org/ffmpeg-filters.html).
+| Where it plays | media-check `--target` | Integrated loudness | True peak and other limits |
+| --- | --- | --- | --- |
+| Online and presentation video | `online` | Measured. Use the venue's specification if there is one | Example local mixing start at −16 LUFS, ≤ −1.5 dBTP, then listen and set the actual limit for the venue. [AES internet audio guidance](https://aes.org/wp-content/uploads/2026/10/20210924_TD1008_v3.13.pdf) |
+| Social video | `social` | Measured. Fixed upload targets were not found in the cited public guidance | Check actual target playback. A platform's playback normalization is distinct from its upload specs. [YouTube encoding](https://support.google.com/youtube/answer/1722171) · [Meta audio playback](https://engineering.fb.com/2023/04/11/video-engineering/high-quality-audio-xhe-aac-codec-meta/) · [TikTok In-Feed specs](https://ads.tiktok.com/resources/help/article/tiktok-auction-in-feed-ads) |
+| Korean digital TV | `tv-kr` | −24 LKFS ±2 dB operational tolerance | Confirm the receiver's peak and operating requirements. [Korean digital TV loudness notice](https://www.law.go.kr/행정규칙/디지털%20텔레비전%20방송프로그램%20음량%20등에%20관한%20기준) |
+| EBU broadcast and short-form | `ebu` | −23 LUFS with ±0.2 LU measurement tolerance. If the destination accepts a wider live tolerance such as ±1 LU, pass that tolerance explicitly | −1 dBTP for linear audio. For short-form material up to 120 s, the checker applies the R 128 s1 short-term maximum of −18 LUFS with +0.2 LU measurement tolerance when a complete 3 s window is available. Check any separate codec constraints. [R 128](https://tech.ebu.ch/files/live/sites/tech/files/shared/r/r128v5_0.pdf) · [R 128 s1](https://tech.ebu.ch/files/live/sites/tech/files/shared/r/r128s1.pdf) |
+| US TV interchange without loudness metadata or separate agreement | `atsc` | −24 LKFS with approximately ±2 dB measurement variation | Aim for at most −2 dBTP. Annex M lists about 0.5 dB measurement variation for true peak. [ATSC A/85 Annex M](https://www.atsc.org/wp-content/uploads/2026/07/A85-2026-07-Annex-M.pdf) |
+
+Use `--lufs`, `--lu-tol` and `--tp` when the destination specifies different values. Use `--target none` to measure without preset limits. Reports include the chosen target. Inspect a silent mix rather than passing it as successful speech. [Mix and measure](compose.md#sound)
 
 ## 5. Running the script
 
@@ -78,25 +70,19 @@ python3 '<absolute skill directory>/scripts/media-check.py' --expect-size 1920x1
 python3 '<absolute skill directory>/scripts/media-check.py' --json -- 'out.mp4'
 ```
 
-- **Options**: `--lufs`, `--lu-tol` and `--tp` (set the target yourself); `--grid` (cells across for counting flashes, 48 by default; 32 is faster for long videos); `--freeze` (seconds without change to report, 3 by default); `--no-video`, `--no-audio`; `--ffmpeg`, `--ffprobe` (paths).
+- **Options**: `--lufs`, `--lu-tol` and `--tp` set the loudness limits. `--grid` sets cells across for flash checks (default 48). `--freeze` sets seconds without change to report (default 3). `--no-video` and `--no-audio` skip measurements. `--ffmpeg` and `--ffprobe` take executable paths.
 - **Exit code**: 0 pass (there may be warnings), 1 fail, 2 could not measure.
-- **Check names**: `loudness`, `true-peak`, `true-peak-loud`, `silent-track`, `silence`, `sample-rate`, `audio-streams`, `no-audio`, `flash`, `flash-area`, `flash-edge`, `flash-extended`, `first-frame`, `freeze`, `black`, `size`, `fps`, `duration`, `frames`, `pix-fmt`, `vfr`, `hdr`, `alpha`, `decode`.
-- **Speed**: a 60 s video at 1920×1080 and 30 fps took about 5 s on a 4-core Linux machine.
+- **Check names**: `loudness`, `true-peak`, `short-term-loudness`, `silent-track`, `silence`, `sample-rate`, `audio-streams`, `no-audio`, `flash`, `flash-area`, `flash-edge`, `flash-extended`, `first-frame`, `freeze`, `black`, `size`, `fps`, `duration`, `frames`, `pix-fmt`, `vfr`, `hdr`, `alpha`, `decode`.
 - **Limits**: the flash count averages the frame down to a grid, so it is an approximation. Measure flashes on a web page from a screen recording of it.
 
-## 6. Report template
+## 6. Review record
 
 ```text
-Deliverables: [actual video, poster, subtitle and editable source paths]
-Approvals: [agreed scene document revision, gate A plan and scope, gate B selected assets, gate C playback; or pending]
-Rights, cost and transfers: [approved file list, providers, source/consent and marking records, amount and ceiling]
-Composition evidence: [inputs/hashes, actual engine/encoder/font versions and timing, frame comparison]
-File checks: [tool, results, exit code and limits]
-Real render review: [timecodes, caption/source comparisons, continuity, corrected shots]
-Full playback and rehearsal: [who by role watched/listened, device, fallback tested, actual result; or not run]
-Not measured: [pattern flashing, other devices, etc.; reason]
-Measured only: [which numbers, no look/listen yet]
-Review notes: t=4.2s · title · gone before it can be read → hold 0.8 s longer · keep the entrance (P0)
+Deliverables and hashes: [MP4, poster, caption and editable sources]
+Agreements: [video and storyboard revision, first agreement, other applicable decisions, locked picture and agreed timeline hash, full playback approval of the exact MP4 hash]
+Rights and charges: [manifest, permissions, disclosure, estimated and actual charges and remaining ceiling]
+Timeline and file checks: [commands, statuses, limits, results and defects]
+Actual picture and sound review: [ending, verified source boundaries, corrected shots and timecodes]
+Full playback and fallback: [reviewer role, device and result or pending]
+Not measured or not played: [scope and reason]
 ```
-
-Record all evidence separately; sight, hearing and factual accuracy cannot be inferred from a clean numeric report. Keep this report in records, not on the audience-facing screen.

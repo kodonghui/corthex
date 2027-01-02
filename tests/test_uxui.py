@@ -411,16 +411,27 @@ class MediaCheckTest(unittest.TestCase):
         self.assertIn(("error", "flash"), checks)
 
     def test_loudness_is_judged_against_the_target(self):
-        code, report, checks = self.measure("quiet.wav")
+        code, report, checks = self.measure("quiet.wav", "--target", "tv-kr")
         self.assertEqual(code, 1)
         self.assertIn(("error", "loudness"), checks)
         self.assertLess(report["loudness"]["integrated"], -30)
-        code, report, checks = self.measure("quiet.wav", "--target", "none")
-        self.assertEqual((code, checks), (0, set()))
+        for target in ("none", "online", "social"):
+            with self.subTest(target=target):
+                code, report, checks = self.measure("quiet.wav", "--target", target)
+                self.assertEqual(code, 0)
+                self.assertIsNone(report["loudness"]["target"]["lufs"])
+                self.assertIn(("info", "loudness"), checks)
+
+    def test_video_without_audio_reports_the_missing_track(self):
+        code, _, checks = self.measure("spot.mkv")
+        self.assertEqual(code, 0)
+        self.assertIn(("info", "no-audio"), checks)
+        self.assertIn("a missing audio track blocks delivery", read_text(VIDEO_CHECKLIST))
 
     def test_a_size_or_fps_asked_for_fails_without_video(self):
-        code, report, checks = self.measure("quiet.wav", "--target", "none", "--expect-size", "1920x1080", "--expect-fps", "30")
-        self.assertEqual((code, checks), (1, {("error", "size"), ("error", "fps")}))
+        code, _, checks = self.measure("quiet.wav", "--target", "none", "--expect-size", "1920x1080", "--expect-fps", "30")
+        self.assertEqual(code, 1)
+        self.assertEqual({name for level, name in checks if level == "error"}, {"size", "fps"})
 
     def test_it_reads_local_files_only(self):
         result = media_check("http://127.0.0.1:9/clip.mp4", "--json")

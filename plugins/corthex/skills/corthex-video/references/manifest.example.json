@@ -1,52 +1,38 @@
 {
-  "description": "A planning template; no file, approval, generation, transfer or charge is claimed by this example.",
-  "scene_document": {"location": null, "revision": null, "agreement": null},
-  "approvals": {"production_plan_A": null, "selected_assets_B": null, "full_playback_C": null},
-  "budget": {"currency": "USD", "approved_ceiling": null, "estimated": null, "charged": 0},
+  "video": "VID-lamp",
+  "storyboard": "r1",
+  "scene_document": {"location": null, "revision": "r1"},
+  "approvals": {
+    "scene_document": {"status": "pending", "record": null, "decision_at": null},
+    "conditional": [],
+    "picture_and_lines": {"status": "pending", "picture_revision": null, "agreed_timeline": {"path": null, "sha256": null}, "record": null, "decision_at": null},
+    "final_playback": {"status": "pending", "mp4_sha256": null, "record": null, "decision_at": null}
+  },
+  "approval_statuses": ["pending", "agreed", "denied", "withdrawn", "not_applicable"],
+  "conditional_record_fields": ["decision", "scope", "status", "reason", "record", "decision_at"],
+  "timeline": {"path": "timeline.json", "sha256": null},
+  "agreed_edit_list": {"path": null, "sha256": null, "approval_record": null},
+  "budget": {"currency": null, "approved_ceiling": null, "estimated": null, "charged": 0, "in_progress_maximum": 0, "credit_charges": [], "charges": []},
   "authorized_transfers": [],
-  "format": {"width": 1920, "height": 1080, "fps": 24, "colour_space": "Rec.709", "audio_hz": 48000},
-  "assets": [
-    {"id": "character-01", "kind": "character_reference", "path": null, "sha256": null, "revision": null,
-     "rights": {"source": null, "terms_url": null, "checked_on": null, "permitted_use": null, "consent_reference": null, "marking": null}, "approval": null},
-    {"id": "shot-01-start", "kind": "keyframe", "path": null, "sha256": null, "revision": null,
-     "rights": {"source": null, "terms_url": null, "checked_on": null, "permitted_use": null, "consent_reference": null, "marking": null}, "approval": null},
-    {"id": "shot-01-end", "kind": "keyframe", "path": null, "sha256": null, "revision": null,
-     "rights": {"source": null, "terms_url": null, "checked_on": null, "permitted_use": null, "consent_reference": null, "marking": null}, "approval": null}
-  ],
+  "transfer_record_fields": ["asset_version", "sha256", "provider", "destination", "purpose", "approval_record", "upload_event"],
+  "assets": [],
+  "asset_record_fields": ["id", "revision", "path", "sha256", "source", "terms_url", "checked_on", "permitted_use", "commercial_use", "attribution", "raw_redistribution", "ai_input", "training", "consent_reference", "disclosure"],
   "shots": [
     {
-      "id": "SCENE-001/01",
-      "scene": "SCENE-001",
-      "chapter": 1,
-      "picture_kind": "generated_media",
-      "edit_in_seconds": 0,
-      "edit_out_seconds": 4,
-      "source_in_seconds": null,
-      "source_out_seconds": null,
-      "references": ["character-01", "shot-01-start", "shot-01-end"],
-      "planned_request": {
-        "provider": "Gemini Developer API",
-        "model": "gemini-omni-1.2-flash",
-        "version_or_release": "2026-11-05",
-        "mode": "first_last_frame",
-        "prompt": "One continuous view; the person moves the object to the approved end position. Keep identity and lighting. Leave the title area clear.",
-        "duration_seconds": 6,
-        "aspect_ratio": "16:9",
-        "resolution": "720p",
-        "seed": null,
-        "verified_on": null
-      },
-      "candidates": [],
-      "chosen": {"candidate_id": null, "path": null, "sha256": null, "selection_reason": null, "status": "pending"},
-      "candidate_record_fields": ["id", "provider", "model", "version_or_release", "prompt", "parameters", "reference_asset_ids", "non_secret_task_id", "path", "sha256", "rights", "charged_cost", "status", "review_reason"],
-      "rights": {"source": null, "terms_url": null, "checked_on": null, "permitted_use": null, "consent_reference": null, "marking": null},
-      "cost": {"estimated": null, "charged": 0, "currency": "USD"},
-      "approval": null
+      "id": "S01",
+      "scene": null,
+      "selected_media_ids": [],
+      "editable_source": null,
+      "layout_record": null,
+      "cache_asset_ids": [],
+      "capture_evidence": null,
+      "generation_candidates": []
     }
   ],
-  "overlays": [],
-  "overlay_record_fields": ["shot_id", "text_or_value", "unit", "source_title_and_reference", "position", "in_seconds", "out_seconds", "font_asset_id", "logo_asset_id"],
+  "capture_record_fields": ["source_id", "product_version", "action", "expected_result", "observed_result", "record"],
+  "candidate_record_fields": ["id", "provider", "model_version", "mode", "prompt", "parameters", "reference_asset_ids", "non_secret_task_id", "path", "sha256", "rights", "charged_cost", "status", "review_reason"],
+  "overlay_record_fields": ["overlay_id", "source_title_and_reference", "font_asset_id", "logo_asset_id"],
   "audio_stems": [],
-  "composition": {"editor_and_version": null, "encoder_version": null, "timeline_path": null, "timeline_sha256": null, "fonts": [], "render_settings": null, "frames_verified": null},
-  "deliverables": {"mp4_path": null, "sha256": null, "captions_paths": [], "poster_path": null, "fallback_path": null, "review_reference": null}
+  "composition": {"source": null, "editor_and_version": null, "encoder_version": null, "fonts": [], "color_settings": null, "render_settings": null},
+  "deliverables": {"mp4_path": null, "sha256": null, "captions": [], "poster_path": null, "fallback_path": null, "disclosure_record": null, "review_record": null}
 }

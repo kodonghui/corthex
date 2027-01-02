@@ -12,7 +12,7 @@ CORTHEX는 한 사람이 AI와 함께 소프트웨어 프로젝트를 단계별�
 
 선택해서 더하는 플러그인이 둘 있습니다. `corthex-memory`는 세션마다 처음에 원칙, 프로필, 현재 프로젝트 설정을 넣어 줍니다. `corthex-nexus`는 모든 프로젝트의 단계, 점검, 추적 링크를 한 페이지에 보여 줍니다.
 
-> 상태: 핵심 `corthex`는 0.51.0, `corthex-memory` 0.2.6은 프로젝트별 확인 목록을 반영한 C1 패키지이며 출시 결정과 알려진 한계는 MEMORY 작업·시험 계획에서 추적하고, `corthex-nexus`는 0.12.1입니다. 단계 스킬은 실제 사용으로 채워 갑니다. 기억의 모델 정리·회상은 C2 작업이고, NEXUS에는 로컬 허브와 직접 배포하는 첫 서버가 있습니다.
+> 상태: 핵심 `corthex`는 0.52.0, `corthex-memory` 0.2.6은 프로젝트별 확인 목록을 반영한 C1 패키지이며 출시 결정과 알려진 한계는 MEMORY 작업·시험 계획에서 추적하고, `corthex-nexus`는 0.12.1입니다. 단계 스킬은 실제 사용으로 채워 갑니다. 기억의 모델 정리·회상은 C2 작업이고, NEXUS에는 로컬 허브와 직접 배포하는 첫 서버가 있습니다.
 
 설치부터 요구사항 하나를 검토하고 진행 기록을 남기기까지는 [첫 프로젝트](docs/first-project.ko.md)를 따라 해 보세요.
 
@@ -93,7 +93,7 @@ codex plugin add corthex-nexus@corthex        # Codex, corthex를 추가한 뒤
 | `corthex-present` | presentation | 발표 전체의 주장·근거, 대본, SCENE 장면표, 형식 선택과 리허설. 덱 화면은 `corthex-uxui`, 영상·MP4는 `corthex-video`에 맡깁니다 |
 | `corthex-record` | 상시 | 회의록, 결정 로그, 진행 기록, 회고 |
 | `corthex-uxui` | 와이어프레임·목업·발표 또는 단독 | 웹·앱 화면, UI 모션과 승인된 덱 화면 구현, 줄바꿈·대비·터치 크기·인터랙션 검사 |
-| `corthex-video` | 상시 또는 단독 | 영상·MP4 제작. 콘티와 장면 문서에 합의한 뒤 생성 이미지·촬영·실제 화면 녹화를 바탕으로 영상 제작, 편집, 출처가 있는 글자·숫자·자막·소리 합성과 재생 검사 |
+| `corthex-video` | 상시 또는 단독 | Blender 3D, 생성 모델, 촬영·화면 녹화, 모션그래픽, 혼합 방식으로 영상 제작·편집. 장면 문서에 합의한 뒤 하나의 시각표로 임시본부터 제작과 마무리까지 진행합니다 |
 | `corthex-study` | 상시 또는 단독 | 학습 질문 하나를 스터디 페이지와 기록으로 남길 때. 내 자료를 읽고, 1차 자료를 확인하고, 코드나 실험을 돌려 보고, 고등학생도 따라올 수 있게 씁니다 |
 | `corthex-diagram` | 상시 또는 단독 | JSON에서 24종의 SVG 그림을 그리고 검사합니다. 문서는 밝은 작업판, 발표는 남색 무대를 씁니다. 저장소에 원본 코드가 필요하거나 다른 도구가 원본을 읽는 곳에는 Mermaid를 씁니다 |
 | `corthex-hub` | 전체, `corthex-nexus`에 있음 | 모든 프로젝트의 단계, 점검, 추적 링크를 한 페이지로 보고, 단계마다 진행 상태를 기록할 때 |
@@ -118,7 +118,7 @@ Notion에 기록할 때는 프로젝트의 `records.location`이나 프로필의
 - 스킬은 [Agent Skills](https://agentskills.io) 형식이라 두 도구가 함께 쓰고, 스킬 하나만 따로 쓸 수도 있습니다.
 - 실제 브라우저나 데스크톱 앱이 필요한 일에는 직접 설치한 프로그램을 이 순서로 씁니다. 웹 페이지는 Aside로 하고 로그인·회원가입은 Aside Vault를 거치며, 그다음은 ego lite나 Playwright입니다. 데스크톱 앱은 agent-desktop으로 하고, 둘 다 할 수 없는 일에만 그 작업에 대해 사용자가 허락한 뒤 호스트의 컴퓨터 사용(computer use)을 씁니다. [컴퓨터·웹 참고 문서](plugins/corthex/skills/corthex/references/computer-and-web.md)를 보세요.
 - 새 디자인의 방향은 [고른 원본을 옮겨 만드는 절차](plugins/corthex/skills/corthex-uxui/references/design-references.md)를 따릅니다. `references.py`는 대화에 붙일 그림판 이미지를 만들고 비교 기록을 검사합니다. 렌더링은 `page-check.js`로, 동작은 `interaction-check.py`로 검사합니다. 인터랙션 검사에는 Python 3.8 이상과 Chromium 계열 브라우저가 필요하며 로컬이나 스테이징 사본에서 실행합니다.
-- `corthex-video`의 `media-check.py`는 읽기 전용이며 Python 3.8 이상과 FFmpeg가 필요합니다. 로컬 영상의 번쩍임, 음량, 크기, 길이, 프레임 속도 등을 검사합니다. 실제 재생의 화질·인물 일관성·글자 정확성과 소리는 직접 보고 듣습니다.
+- `corthex-video`에는 Blender 시작 틀과 시각표·합의본을 비교하는 `timeline-check.py`, 시간과 디스크 사용량을 추정하는 `render-estimate.py`, 번쩍임·음량·파일 속성을 확인하는 `media-check.py`가 있습니다. 스크립트에는 Python 3.8 이상이 필요하고 미디어 검사에는 FFmpeg를 씁니다. 완성 파일은 처음부터 끝까지 직접 재생해 화면과 소리를 확인합니다.
 - 진입점 스킬 `corthex`에는 읽기 전용 검사 두 개가 있으며 Python 3.8 이상이 필요합니다. `term-check.py`는 용어를 찾고, `style-check.py`는 한국어 절차 문서에 경고를 제공합니다. 한국어 문서·기록·프롬프트·인계문을 내보내기 전에, `term-check.py`는 Markdown·HTML·일반 텍스트에서 분야의 표준 용어 대신 지어낸 우리말을 쓴 곳(예: `경로` 대신 `길`)을 찾아 줍니다.
 - `corthex-diagram`은 Python 3.8 이상에서 동작합니다. `form-figure.py`, `concept-figure.py`, `stepped-figure.py`는 JSON에서 24종의 SVG를 두 테마로 그립니다. 세 생성기 모두 읽기 전용 `--check`를 지원합니다. `diagram-check.py`는 Mermaid 순서도를 읽고 완성 SVG의 둥근 직각, 연결선 라벨, 그래프 선을 검사합니다. `--require-check`로 검사하고 사용할 크기로 PNG를 열어 확인합니다.
 

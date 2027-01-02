@@ -13,6 +13,8 @@ A table that decides how each of 33 outside skills and tools comes into CORTHEX,
 
 > **Superseding decision (2026-12-09 KST, core 0.25.0):** For video production, the [video skill](../plugins/corthex/skills/corthex-video/SKILL.md) supersedes the presentation/video tool decision below from 2026-12-06. After agreement on the storyboard and scene document, produce from generated images, footage and actual recordings; code composes exact copy, numbers, captions and timing over approved media or explicitly approved informational diagrams. HyperFrames is a composition option, not the default scene generator. The [presentation skill](../plugins/corthex/skills/corthex-present/SKILL.md) owns the overall talk and deck format; `corthex-uxui` owns screen implementation and UI motion. The original table below records the historical decision.
 
+> Core 0.52.0 uses the [video production routes](../plugins/corthex/skills/corthex-video/SKILL.md) and a shared timeline. Blender 3D, generation, capture, motion graphics and hybrid shots use Python checks and local Blender or FFmpeg where applicable. Outside editors remain optional under their own terms and permissions.
+
 ## 1. Conclusion
 
 - **Nothing is forked and merged (b).** The core plugin holds skill text and Python standard library scripts only, so a tool written for Node cannot be merged into it. A fork also brings the cost of following its origin. What the candidates offered was rules and procedures, and those can be rewritten in our own words.

@@ -1448,9 +1448,10 @@ class PresentationDocumentTest(unittest.TestCase):
                 for phrase in ("title → one-line narration → screen", "durations" if text == uxui else "duration", "before generating"):
                     self.assertIn(phrase, text.replace("**", ""))
         self.assertIn("user's personal agreement", present)
-        self.assertIn("separate gates A–C still apply", present)
-        self.assertIn("before gate A", video)
-        self.assertIn("Do not generate any asset, video or render anything before that agreement", video)
+        self.assertIn("Apply the video skill's conditional approvals", present)
+        self.assertIn("A delegated stage checkpoint alone does not substitute", video)
+        self.assertIn("Do not make assets, generate video or render anything before that agreement", video)
+        self.assertIn("approved timeline hash before final narration or final rendering", present)
 
     def test_screens_and_recorded_line_check_precede_final_narration(self):
         skill = SKILLS / "corthex-present"

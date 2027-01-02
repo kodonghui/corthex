@@ -56,9 +56,7 @@ class PresentationPathsTest(unittest.TestCase):
         self.assertIn("Hand the approved inputs to `corthex-video`", text)
 
     def test_tool_tables_record_license_cost_transfer_and_date(self):
-        tables = ((VIDEO / "compose.md", "## 1. Select a local composition engine"),
-                  (VIDEO / "compose.md", "### Not adopted as default dependencies"),
-                  (UXUI / "tools.md", "## 1. Screen (UI) parts"),
+        tables = ((UXUI / "tools.md", "## 1. Screen (UI) parts"),
                   (DECK_TOOLS, "## Presentation tools"))
         for path, heading in tables:
             with self.subTest(path=path, section=heading):
@@ -78,49 +76,44 @@ class PresentationPathsTest(unittest.TestCase):
                     datetime.date.fromisoformat(row[fields[-1]])
 
     def test_conditional_and_separate_tools(self):
-        engines = section(read_text(VIDEO / "compose.md"), "## 1. Select a local composition engine")
-        for rule in ("up to 3 employees", "4 or more personnel", "only the finished MP4",
-                     "mandatory server-side telemetry", "HYPERFRAMES_NO_TELEMETRY=1",
-                     "AGPL-3.0", "separate folder", "§13", "Do not vendor"):
-            with self.subTest(rule=rule):
-                self.assertIn(rule, engines)
+        edit = section(read_text(VIDEO / "compose.md"), "## Local edit and picture lock")
+        self.assertIn("Use an existing local editor, Blender or FFmpeg", edit)
+        self.assertIn("Resolve the exact approved executable", edit)
+        self.assertIn("Ask before introducing a tool, transfer or cost that needs permission", edit)
         stage = read_text(PRESENT)
-        self.assertIn("unmodified program in an approved separate folder", engines)
         self.assertIn("may render only the first slide", stage)
         self.assertIn('"$tool_dir/node_modules/.bin/marp" "$source" -o "$output"', stage)
 
-    def test_video_commands_use_the_pinned_local_cli(self):
-        tools = read_text(VIDEO / "compose.md")
-        for path in (VIDEO / "compose.md", DECK_TOOLS):
-            text = read_text(path)
-            for variable in ("HYPERFRAMES_NO_TELEMETRY=1",
-                             "HYPERFRAMES_NO_UPDATE_CHECK=1", "HYPERFRAMES_SKIP_SKILLS=1"):
-                self.assertIn(variable, text)
-            self.assertIn("outside the project", text)
-            self.assertIn("archive integrity", text)
-            self.assertIn("npm --prefix \"$tool_dir\" --registry=https://registry.npmjs.org/ --strict-ssl=true --userconfig=\"$tool_dir/user.npmrc\" --globalconfig=\"$tool_dir/global.npmrc\" install --ignore-scripts --save-exact hyperframes@<exact-version>", text)
+    def test_optional_deck_commands_use_the_pinned_local_cli(self):
+        tools = read_text(DECK_TOOLS)
+        for variable in ("HYPERFRAMES_NO_TELEMETRY=1",
+                         "HYPERFRAMES_NO_UPDATE_CHECK=1", "HYPERFRAMES_SKIP_SKILLS=1"):
+            self.assertIn(variable, tools)
+        self.assertIn("outside the project", tools)
+        self.assertIn("archive integrity", tools)
+        self.assertIn("npm --prefix \"$tool_dir\" --registry=https://registry.npmjs.org/ --strict-ssl=true --userconfig=\"$tool_dir/user.npmrc\" --globalconfig=\"$tool_dir/global.npmrc\" install --ignore-scripts --save-exact hyperframes@<exact-version>", tools)
         for path in (DECK_TOOLS, VIDEO / "compose.md", VIDEO / "checklist.md", PRESENT):
             with self.subTest(file=path):
                 self.assertNotIn("npx hyperframes ", read_text(path))
-        self.assertIn('"$tool_dir/node_modules/.bin/hyperframes" lint', tools)
-        self.assertIn("before any command", tools)
-        self.assertIn("npm --prefix \"$tool_dir\" --registry=https://registry.npmjs.org/ --strict-ssl=true --userconfig=\"$tool_dir/user.npmrc\" --globalconfig=\"$tool_dir/global.npmrc\" install --ignore-scripts --save-exact skills@1.10.1", tools)
+        self.assertIn('"$tool_dir/node_modules/.bin/hyperframes" <subcommand>', tools)
+        self.assertIn("for setup and every CLI invocation", tools)
+        self.assertIn("before handling project material", tools)
+        self.assertIn("Do not run an unpinned npx command", tools)
+        self.assertIn("without explicit authorization", tools)
         self.assertIn("npm --prefix \"$tool_dir\" --registry=https://registry.npmjs.org/ --strict-ssl=true --userconfig=\"$tool_dir/user.npmrc\" --globalconfig=\"$tool_dir/global.npmrc\" install --ignore-scripts --save-exact @marp-team/marp-cli@<exact-version>", read_text(PRESENT))
-        self.assertIn("Check the resolved commit in the project root's `skills-lock.json` before using the skill", tools)
-        self.assertIn("Do not overwrite them or change a tracked/shared lock or skill folder without approval", tools)
         for path in (PRESENT, UXUI / "tools.md", DECK_TOOLS, VIDEO / "compose.md", VIDEO / "checklist.md"):
             for old in ("npm --prefix .external-tools/npm", "npm install --save-dev", "npx --no-install", "npx skills@", "in `package.json`"):
                 self.assertNotIn(old, read_text(path))
-        self.assertIn("pinned local CLI and all three environment settings",
-                      read_text(VIDEO / "checklist.md"))
+        video = read_text(VIDEO / "compose.md")
+        for command in ("npm ", "npx ", "node_modules", "HYPERFRAMES_NO_TELEMETRY"):
+            self.assertNotIn(command, video)
+        self.assertIn("from an absolute path or an absolute folder on PATH", video)
 
     def test_scene_patterns_are_a_reference_not_a_prompt_install(self):
-        story = section(read_text(VIDEO / "workflow.md"), "## Candidate and timing plan")
-        self.assertIn("not an imported prompt or copied video", story)
-        self.assertIn("explicitly approved code scene", story)
-        compose = read_text(VIDEO / "compose.md")
-        self.assertIn("awesome-opus5-5-videos", compose)
-        self.assertIn("Do not install or paste prompts/copy videos", compose)
+        compose = section(read_text(VIDEO / "compose.md"), "## Local edit and picture lock")
+        self.assertIn("Treat visual references as examples of techniques", compose)
+        self.assertIn("Use original material and avoid copying an existing video or installing a prompt bundle", compose)
+        self.assertIn("Agreed 3D or motion graphics may illustrate the story", read_text(PRESENT))
 
 
 if __name__ == "__main__":
