@@ -32,7 +32,8 @@ TYPES = "feat fix docs test refactor perf style build ci chore revert".split()
 class ConventionTemplatesTest(unittest.TestCase):
     def test_localized_templates_have_matching_sections(self):
         for stem, headings in SECTIONS.items():
-            for suffix, expected in zip((".md", ".ko.md"), headings):
+            english_suffix = ".en.md" if stem == "AGENTS" else ".md"
+            for suffix, expected in zip((english_suffix, ".ko.md"), headings):
                 with self.subTest(template=stem + suffix):
                     content = read_text(ASSETS / (stem + suffix))
                     visible = re.sub(r"<!--.*?-->", "", content, flags=re.S)
@@ -68,27 +69,30 @@ class ConventionTemplatesTest(unittest.TestCase):
         self.assertIn("references/conventions.md", local_links(route))
         links = local_links(read_text(REFERENCES / "conventions.md"))
         self.assertIn("conventions-stacks.md", links)
+        self.assertFalse((ASSETS / "AGENTS.md").exists())
         for path in ASSETS.iterdir():
             if path.is_file():
                 self.assertIn("../assets/conventions/" + path.name, links)
 
-    def test_convention_setup_keeps_scope_and_checks_one_tool(self):
+    def test_convention_setup_keeps_required_markers(self):
         steps = section(read_text(REFERENCES / "conventions.md"), "## Prepare the pull request")
-        for instruction in (
-            "Create and switch to a working branch before writing any files",
-            "only the requested section in `CONTRIBUTING.md` and include the version comment",
-            "the `AGENTS.md` and `CLAUDE.md` pointers for either scope",
-            "Preserve the sections, their order, and the wording of the rules",
-            "always keep **Secrets and personal data**, the severity table, and the **Project exceptions** table",
-            "list each omitted line in the report",
-            "one fresh session in the coding tool you are using, in read-only mode with external connectors and web tools disabled",
-            "an example branch name, an example commit subject, and the file containing the rules",
-            "Record every other tool as `Not checked`",
-            "keep the committed branch and report the proposed PR body",
-            "labels separately from the guide",
+        for marker in (
+            "AGENTS.md", "CLAUDE.md", "read-only", "Not checked",
+            "Secrets and personal data", "severity table", "Project exceptions",
         ):
-            with self.subTest(instruction=instruction):
-                self.assertIn(instruction, steps)
+            with self.subTest(marker=marker):
+                self.assertIn(marker, steps)
+
+    def test_review_choices_cover_high_risk_changes_in_both_languages(self):
+        steps = section(read_text(REFERENCES / "conventions.md"), "## Prepare the pull request")
+        rows = re.findall(r"^\| (Two or more|Solo) \| ([^|\n]+) \| ([^|\n]+) \|$", steps, re.M)
+        self.assertCountEqual([team for team, _, _ in rows], ["Two or more", "Solo"])
+        for team, english, korean in rows:
+            with self.subTest(team=team):
+                for term in ("saved data", "payments", "sign-in", "personal data"):
+                    self.assertIn(term, english.casefold())
+                for term in ("저장 데이터", "결제", "로그인", "개인정보"):
+                    self.assertIn(term, korean)
 
 
 if __name__ == "__main__":

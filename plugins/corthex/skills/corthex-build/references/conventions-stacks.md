@@ -1,6 +1,6 @@
 # Stack conventions
 
-Before applying a stack profile, check current supported versions and commands in the official documentation. Copy only the row for a stack the project has chosen into `docs/conventions/<stack>.md`. Use the existing repository layout and verified commands when they already work.
+Before applying a stack profile, check current supported versions and commands in the official documentation. Copy the table header and the row for each chosen stack into its `docs/conventions/<stack>.md` file. For Phaser, copy the TypeScript and JavaScript row too. Write the file in the guide's language. Use the existing repository layout and verified commands when they already work.
 
 | Stack | Names | Formatter and linter | Folders and Git | Test tools | References |
 | --- | --- | --- | --- | --- | --- |

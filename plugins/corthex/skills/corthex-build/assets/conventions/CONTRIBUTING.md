@@ -14,25 +14,25 @@ These rules apply to people and AI coding tools working in this repository. Keep
 
 ## Commits
 
-- Write the subject in Korean using `type: summary`. Use `type(scope): summary` when the scope helps people find the change.
+- Write the subject in English using `type: summary`. Use `type(scope): summary` when the scope helps people find the change.
 
 | Type | When to use it | Example |
 | --- | --- | --- |
-| `feat` | Add or change a feature people use | `feat: 목록 등록 기능 추가` |
-| `fix` | Correct faulty behavior | `fix: 사진 업로드 실패 처리 수정` |
-| `docs` | Change only documentation | `docs: 실행 방법 보완` |
-| `test` | Add or change only tests | `test: 로그인 실패 테스트 추가` |
-| `refactor` | Change structure while preserving behavior, including removing unused code | `refactor: 목록 조회 중복 코드 제거` |
-| `perf` | Improve speed or memory use | `perf: 첫 화면 이미지 지연 로딩` |
-| `style` | Change only formatting such as spacing or indentation. Use `feat` or `fix` for screen design | `style: 들여쓰기 통일` |
-| `build` | Change build configuration or a dependency | `build: 검색 라이브러리 추가` |
-| `ci` | Change automated checks or deployment configuration | `ci: PR마다 테스트 실행` |
-| `chore` | Other repository maintenance | `chore: 환경 변수 예시 파일 추가` |
-| `revert` | Revert a previous change | `revert: 항목 삭제 기능 되돌리기` |
+| `feat` | Add or change a feature people use | `feat: let users add list entries` |
+| `fix` | Correct faulty behavior | `fix: handle photo upload failures` |
+| `docs` | Change only documentation | `docs: clarify how to run the app` |
+| `test` | Add or change only tests | `test: cover failed sign-ins` |
+| `refactor` | Change structure while preserving behavior, including removing unused code | `refactor: deduplicate list queries` |
+| `perf` | Improve speed or memory use | `perf: lazy-load images on the first screen` |
+| `style` | Change only formatting such as spacing or indentation. Use `feat` or `fix` for screen design | `style: align indentation` |
+| `build` | Change build configuration or a dependency | `build: add the search library` |
+| `ci` | Change automated checks or deployment configuration | `ci: run tests on every PR` |
+| `chore` | Other repository maintenance | `chore: add environment variable examples` |
+| `revert` | Revert a previous change | `revert: undo item deletion` |
 
 - Aim for about 50 characters in the subject. Use at most 72.
 - Explain why in the commit body when the code alone does not show the reason.
-- When a change breaks an existing contract such as saved data or an API, put `!` at the end of the type or scope. Add a `BREAKING CHANGE:` footer stating what breaks and how to migrate. For example, use `feat(save)!: 저장 형식 변경`.
+- When a change breaks an existing contract such as saved data or an API, put `!` at the end of the type or scope. Add a `BREAKING CHANGE:` footer stating what breaks and how to migrate. For example, use `feat(save)!: change the save format`.
 
 ## Pull requests
 
@@ -47,7 +47,7 @@ These rules apply to people and AI coding tools working in this repository. Keep
 ## Issues
 
 - Open an issue as soon as you find a bug you will not fix on the spot, a task for later, or a question that needs a decision.
-- Put the visible problem or desired outcome in the issue title. For example, use `앱을 다시 켜면 마지막 날 진행이 사라짐`.
+- Put the visible problem or desired outcome in the issue title. For example, use `The last day's progress disappears after restarting the app`.
 - For a bug, record the steps to reproduce it, the expected result, the actual result, and the version.
 - Assign the issue to yourself when you take it on.
 - Give a bug one severity label. Decide the order of work separately from severity.
@@ -59,7 +59,7 @@ These rules apply to people and AI coding tools working in this repository. Keep
 | `S3` | Something fails and there is a workaround |
 | `S4` | A typo, a cosmetic problem, or a minor inconvenience |
 
-- Use `Closes #12` in a PR body to close the issue when the PR is merged.
+- Use `Closes #12` in the body of a PR into the default branch to close the issue when the PR is merged.
 
 ## Versions and releases
 
@@ -73,7 +73,7 @@ These rules apply to people and AI coding tools working in this repository. Keep
 - Use English names without spaces for files read by code, a game engine, or a web URL. Follow the language or engine's official conventions for casing and separators.
 - Korean names are fine for documents people read and for source materials you receive. Keep the names and locations of received originals.
 - Avoid names that differ only in case. Windows and macOS treat them as the same file by default.
-- Save text as UTF-8 with LF line endings. Set them with `.editorconfig` and `.gitattributes`.
+- Save text as UTF-8 with LF line endings, except Windows batch files (`.bat`, `.cmd`), which use CRLF. Set these defaults with `.editorconfig` and `.gitattributes`.
 - Keep build outputs, caches, and downloaded packages out of Git. Commit lockfiles that pin dependency versions.
 - Decide where to store any file over 50 MiB before committing it. GitHub blocks files over 100 MiB.
 
@@ -82,7 +82,7 @@ These rules apply to people and AI coding tools working in this repository. Keep
 - Let the formatter handle indentation, line length, and blank lines. Follow the official style of the language or engine for naming.
 - Use descriptive names and avoid abbreviations. Use the same name for the same thing, and include a unit when a value has one. For example, use `timeoutSeconds`.
 - Use comments to explain why the code does something.
-- Give each function one job. When a function combines things you want to test separately, consider splitting it.
+- Give each function one job. Base a split on what you want to test separately, regardless of function length.
 - Handle an error or pass it on with its cause intact.
 - Remove unused code, commented-out code, and code written for hypothetical future use.
 - Keep edits within the task. File an issue for unrelated problems you find.
@@ -105,7 +105,7 @@ These rules apply to people and AI coding tools working in this repository. Keep
 
 - Record decisions, including spoken ones, in {{records}} that day. Include what was decided and why, along with who decided and when.
 - Write each piece of information in one place and link to it elsewhere.
-- Treat each other with respect and start with how to solve the problem.
+- Treat each other with respect and start with how to solve the problem before discussing who caused it.
 
 ## Project exceptions
 
