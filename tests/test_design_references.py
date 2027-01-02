@@ -138,7 +138,10 @@ class ReferenceWorkflowTest(unittest.TestCase):
                 record["pick"].update(by="agent", words="Please choose", reason="The density fits")
             record["candidates"] = [self.candidate("source-1")]
         if mode in ("inherit", "none"):
-            record["candidates"] = [{"id": "current-parts", "enjoy_seen": "Loaded queue: the oldest request is the first row."}]
+            record["candidates"] = [{
+                "id": "current-parts", "version": "v1", "enjoy_seen_version": "v1",
+                "enjoy_seen": "Loaded queue: the oldest request is the first row.",
+            }]
         return record
 
     def candidate(self, source, ident="draft"):
@@ -291,6 +294,18 @@ class ReferenceWorkflowTest(unittest.TestCase):
                 result = self.check(record, "done", expected=1)
                 self.assertIn("candidate with enjoy_seen", result)
 
+    def test_done_requires_current_evidence_even_without_an_original(self):
+        for mode in ("inherit", "none"):
+            with self.subTest(mode=mode):
+                record = self.record(mode)
+                candidate = record["candidates"][0]
+                self.check(record, "done")
+                candidate["version"] = "v2"
+                result = self.check(record, "done", expected=1)
+                self.assertIn("enjoy_seen_version", result)
+                candidate["enjoy_seen_version"] = "v2"
+                self.check(record, "done")
+
     def test_stage_zero_needs_only_actor_task_and_enjoy(self):
         record = self.record()
         full_brief = record["brief"]
@@ -303,6 +318,8 @@ class ReferenceWorkflowTest(unittest.TestCase):
         self.check(record, "done")
         record.update(stage0=False, brief=full_brief)
         self.assertIn("needs token", self.check(record, "done", expected=1))
+        record["candidates"][0]["carried"][0]["token"] = "none"
+        self.check(record, "done")
 
     def test_reply_to_an_old_or_unidentified_round_cannot_build(self):
         first = self.make_pick(self.record())

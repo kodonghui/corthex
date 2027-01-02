@@ -9,7 +9,7 @@ metadata:
 
 # CORTHEX
 
-A direct screen request starts with the vision in `corthex-uxui`, even without a project or brief. For an open look, find and show originals immediately.
+Direct screen requests start with `corthex-uxui`'s vision. Changes to approved work follow section 5. Otherwise show originals immediately for an open look, even without a project or brief.
 
 ## 1. Read the profile
 
