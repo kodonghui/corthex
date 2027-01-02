@@ -322,13 +322,20 @@ class ReferenceWorkflowTest(unittest.TestCase):
 
     def test_done_accepts_current_variants_within_an_inherited_direction(self):
         record = self.record("inherit")
-        record["candidates"].append({
+        variant = {
             "id": "compact", "version": "v2", "enjoy_seen_version": "v2",
             "enjoy_seen": "Loaded queue: the oldest request leads the compact list.",
-        })
+        }
+        record["candidates"].append(variant)
         self.check(record, "done")
-        record["candidates"][1]["enjoy_seen"] = ""
+        evidence = variant["enjoy_seen"]
+        variant["enjoy_seen"] = ""
         self.assertIn("Candidate 2 needs enjoy_seen", self.check(record, "done", expected=1))
+        variant["enjoy_seen"] = evidence
+        variant["id"] = record["candidates"][0]["id"]
+        self.assertIn("need distinct IDs", self.check(record, "done", expected=1))
+        del variant["id"]
+        self.assertIn("need distinct IDs", self.check(record, "done", expected=1))
 
     def test_stage_zero_needs_only_actor_task_and_enjoy(self):
         record = self.record()

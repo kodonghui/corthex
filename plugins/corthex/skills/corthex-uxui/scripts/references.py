@@ -514,6 +514,7 @@ def check_done(directory, record, images, candidates):
         require(all(row.get("look_source") in (None, "") for row in rows),
                 "Record current candidates without look_source for inherit or none.")
         require(mode != "none" or len(rows) == 1, "Record one current candidate for none.")
+        by_id(rows, "Candidates")
     for number, candidate in enumerate(rows, 1):
         require(has_text(candidate.get("enjoy_seen")),
                 f"Candidate {number} needs enjoy_seen: name the location and state of the moment on the actual render.")
