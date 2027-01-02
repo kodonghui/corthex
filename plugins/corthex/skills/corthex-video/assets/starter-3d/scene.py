@@ -115,10 +115,6 @@ def build_scene(scene):
         support = bpy.data.objects.new("Ramp support", mesh)
         scene.collection.objects.link(support)
         surfaces.append((support, "base", 0.045))
-    for y in (-0.78, 0.06):
-        start = center - Vector(((RAMP_END - RAMP_START) / 2 - 0.15, 0,
-                                 -(RAMP_TOP - TRACK_TOP) / 2 + 0.075))
-        disc("Rail pin", "metal", (start.x + 0.065, y, start.z + 0.09), 0.033, 0.027)
 
     disc("Switch collar", "rubber", (PLATE_X, TRACK_Y, 0.427), 0.435, 0.106)
     plate = disc("Pressure plate", "button", (PLATE_X, TRACK_Y, TRACK_TOP + PLATE_TRAVEL - 0.052),
