@@ -1,54 +1,40 @@
 ---
 name: corthex-video
-description: "Use when producing a video or MP4, such as a presentation opener, product introduction, explainer, timed demo or an edit of recorded footage: shot planning, character and image assets, image-to-video generation, editing, captions, sound and final playback checks. Not for deciding the overall presentation and its message (corthex-present), designing web/app screens or UI motion (corthex-uxui), or diagrams in documents (corthex-diagram)."
+description: "Use when making or editing a timed video or MP4, including 3D or Blender animation, a product introduction, filmed footage or screen recording, motion graphics, generated clips, or a mix. Covers 3D 영상 만들어 줘, 제품 소개 영상, 홍보 영상, 릴스, 영상 편집해 줘. Not for interactive screens or UI motion (corthex-uxui), the overall talk or live-demo plan (corthex-present), or diagrams for documents (corthex-diagram)."
 license: Apache-2.0
+compatibility: Any Agent Skills client. Local checks use Python 3.8+ and the user's FFmpeg/ffprobe. The 3D route uses the user's Blender.
 metadata:
   author: kodonghui
-  version: "0.51.0"
+  version: "0.52.0"
 ---
 
-# Video
+# Produce a video
 
-Make the picture first, make it move, then edit and compose it with exact information and sound. The video is a deliverable, not another CORTHEX stage. The scene imagery and the deterministic composition are different jobs.
+Start by stating the chosen route and why in one sentence, then draft the text-only scene document using [workflow.md](references/workflow.md).
 
-## Input and ownership
+## Choose by shot or layer
 
-- For a CORTHEX presentation, take the approved script and five-column SCENE table from `corthex-present`, with the audience, messages, duration, aspect ratio, playback environment and authorized real recordings. If the approved script or table is missing, use `corthex-present` first. Keep each SCENE ID and its meaning, and keep the separate shot list linked to it. Do not change the approved presentation, its path, engine or evidence without its owner's approval.
-- For standalone video, settle the one-sentence message, audience, length, aspect ratio and playback environment in a brief. Decide on narration, music or silence once for the whole video. Choose the source of each shot, deadline, output and fallback. Use the project's actual claims and the user's approved design, not a reference video's features, copy or characters.
+For an editing request, start by choosing useful spans of the supplied footage. For new material, identify the evidence and the layer that must show each event. Choose a route for each element. Record a shot that combines routes as **hybrid** and name every layer.
 
-## Required production rules
-
-1. **Write the scene document first.** Before making a video or a timed moving presentation screen delivered as video/MP4 (including a deck's timed video fallback), put the entire storyboard in one table: chapter number, title, intended content and duration. For a presentation, link each chapter to its approved SCENE ID without changing the five-column SCENE table. Then write each chapter in this order: title → spoken sentence → screen. Describe the video cuts in order, what moves, where and how, each cut's duration, and any number and its source. Write the document at the project records location (else the profile's records location); if neither is set, ask where it belongs. Have the user agree to this document and record the agreed revision before generating assets, video or rendering anything. An earlier presentation document agreement counts when the user personally agreed to the same revision and scope; a delegated stage checkpoint alone does not substitute. This is the first approval, **before gate A**. A presenter-controlled HTML deck's interactive screens and UI transitions stay with `corthex-present` and `corthex-uxui` under their document/approval rules, not video gates A–C. See [workflow.md](references/workflow.md). Record the user's actual agreement as `storyboard_agreed` via `corthex-record` under `corthex/references/stage-contract-events.md`; before each video render (including previews), require the latest agreement or withdrawal record for the same video ID (`target_id`) and immutable storyboard `version` to be `storyboard_agreed`. If missing or withdrawn, stop and ask; record `render_started` with the same ID and version only at actual render start.
-2. **Plan and approve before spending.** After the agreed scene document, three further human approvals are required — (A) the shot list, style direction, budget ceiling and exact list of files allowed to leave the device, including approved providers and destinations; (B) the asset and keyframe candidates selected before motion generation; (C) the person watches and listens to the entire edited video and approves it. Use prior approvals only if they cover this scope and recorded revision. Make generation calls (free or paid) only after gate A, within the approved budget and transfer scope. Account creation, purchase or new subscription belongs to the user; follow their profile's `ask_before` and do not pay or sign up for them.
-3. **Scene imagery comes from generated imagery, filmed footage or actual screen recordings.** Make character, style, background and keyframe assets first; animate the approved assets with image-to-video. Do not draw characters, backgrounds or pictorial scenes with code shapes (HTML, SVG, canvas or similar). The only code-scene exception is when the form itself is the message: a data chart, information diagram or kinetic typography. Name it as a code scene in the brief, give its source and obtain explicit approval at gate A. The exception never covers drawing the actual product or inventing scene imagery.
-4. **Stop if generation is unavailable.** If a key, account, payment, quota, safety policy, service outage or another prerequisite blocks the chosen generation model, stop the affected production path. Do not fall back to code-drawn imagery, an unapproved provider, an unapproved transfer or a workaround to safety or regional restrictions. Report the cause, when it can resume if known, and alternatives: editing authorized stills or actual recordings, another provider subject to approval, or waiting. Resume only on the approved choice.
-5. **Exact information is composed after generation.** Add text, numbers, logos and captions as separate overlays in the composition stage, not by asking a generation model to draw them into the picture. Render Korean with an actual font. Use only sourced values and authorized logos; preserve exact wording, units and meaning. Keep the audience-facing picture content-only: production background, incidental fictional-story/data disclaimers and extraneous operating instructions belong in the record or speaker notes. Retain necessary evidence, source or basis of illustrative numbers, captions and legally required disclosures; never present an invented number as a real measurement. Use natural narration and short topic titles, not translationese or stock AI phrases; follow the writing checklist in `corthex-present` and run the `corthex` term check for Korean text.
-6. **Product evidence is real.** Show an actual screen recording of the approved working product; get screen design or screen-walk help from `corthex-uxui` if needed. Do not redraw the product's UI, data, results or client reviews in a generated image, a faux UI or a code scene. Record the revision, actions and expected result. Use non-sensitive test material and redact or omit private data before any approved external transfer.
-7. **Make choices, not just generations.** Start with 2–4 asset candidates per shot, then 2 motion candidates and 1 controlled correction within the approved budget. Stop and replan, within the same approved scope or after renewed approval, if the limit is reached. Review continuity and meaning across cuts; regenerate or edit only the failed shots. Do not reroll accepted scenes to fix a word.
-8. **Reproducibility is in the composition.** Do not expect the generative model to reproduce pixels from the same prompt or seed. Save selected files and lock their hashes, the shot order, trims, fonts, copy, sound and engine versions in a manifest. Check "same t, same frame" only for the composition using these fixed inputs. See [compose.md](references/compose.md).
-9. **Choose a current and authorized provider.** The dated table in [providers.md](references/providers.md) is a snapshot, not an availability guarantee. Recheck official documentation, model ID, limits, region, terms, price and the specific account's entitlement before production. The starting route, as checked on 2026-12-08, is Nano Banana 2.1 or GPT Image 2.6 for assets and the paid Gemini API `gemini-omni-1.2-flash` for first/last-frame motion; Kling 4.0, Seedance 2.5 and Runway Gen-4.5 are alternatives to evaluate. Do not start a call solely because a tool is named here.
-10. **API or website:** use a documented API for approved batch production. Where a tool's feature is available only in its web UI (such as Flow's project editor), use the user's approved browser/automation route (such as Aside where configured), only if the service permits that use. Otherwise the user operates it and provides the file. Never bypass sign-in, access, regional, moderation or automation restrictions. Do not presume a host or credentials are available. No global installs or access changes.
-11. **Secrets stay in the host secret store or environment variables.** Do not read or print key values, put them in the manifest, prompt, logs or report, or retain authorization headers or signed temporary URLs. Keep only non-secret task IDs, approved asset paths/hashes, model settings and the relevant cost and rights records. Do not upload source files or logs unless that transfer was authorized.
-
-## Picture lock and final narration
-
-Work with estimated or read-aloud timing until the picture is locked; do not generate paid scratch narration. For a presentation, hand the locked picture (with exact overlays in its checked preview) and its lines back to `corthex-present` for the per-screen line check. For standalone video, do that check here with the user. In either case get the user's personal agreement on the final picture and its lines, and record `storyboard_agreed` for the reviewed storyboard revision and video ID before making final narration audio or rendering the final video. Check the final voice against the approved words and duration. A later change to a line or a screen reopens that agreement and requires new audio for the affected scene. This is after picture lock and does not replace the first scene-document approval or gates A–C.
-
-## Deliver and verify
-
-Use [checklist.md](references/checklist.md) on the actual final file; its read-only [media-check.py](scripts/media-check.py) needs Python 3.8+ and the user's FFmpeg/ffprobe. Its numeric checks do not judge character consistency, exact glyphs, consent, meaning or the whole viewing experience. Report missing measurements as not measured and defects as P0–P2 notes, not a self-awarded score. Fix every P0. Rehearse offline on the target playback setup; `corthex-present` retains responsibility for the whole talk and its rehearsal.
-
-Hand over the approved shot list, selected source stills and clips (with rights and hashes), editable composition, MP4, captions (burned-in copy when needed and SRT/WebVTT source), poster frame and approved audio/stems, manifest, cost and review record, and a playable fallback if required. Do not claim a file was generated, rendered or watched unless it was.
-
-## References (read by task)
-
-| Task | Read |
+| Need | Route |
 | --- | --- |
-| Start, sequence, approvals, stage inputs/outputs and a 24-second opening example | [workflow.md](references/workflow.md) |
-| Character and style assets, camera, shot list and image-to-video prompts | [shots-and-prompts.md](references/shots-and-prompts.md) |
-| Select image, video and voice models, including API and browser routes | [providers.md](references/providers.md) |
-| Rights, consent, provenance, commercial use, charges and approved ceiling | [rights-and-cost.md](references/rights-and-cost.md) |
-| Korean typography, exact copy, caption formats and reading time | [korean-text.md](references/korean-text.md) |
-| Edit approved media, compose overlays/audio, pin engines and reproduce rendering | [compose.md](references/compose.md) |
-| Inspect candidates, full playback, file properties, flashes, captions and sound | [checklist.md](references/checklist.md) |
-| Record a shot, references, choices, hashes, rights, budget and approvals | [manifest.example.json](references/manifest.example.json) |
+| Actual software behavior, a real event, or a physical product in use | [Capture](references/route-capture.md) from actual footage or screen recordings |
+| Precise contact, repeated motion, physical simulation or a fixed camera path | [3D](references/route-3d.md) in Blender |
+| Timed lettering, diagrams or sourced data as the subject | [Motion graphics](references/route-motion-graphics.md) |
+| Imagery with room for variation, such as atmosphere or a background | [Generation](references/shots-and-prompts.md) or available footage |
+| Several routes in one shot | [Hybrid](references/compose.md), with evidence and exact events on their own layers |
+
+Honor a requested tool or medium. If a product introduction asks for 3D, use it for illustration and actual footage for the product's behavior. Use the user's preferences to break ties.
+
+## Work through four stages
+
+1. **Story.** Draft the scene document with the purpose and destination, promised result, visible evidence, time to see it, routes, look, limits and proposed transfers. Get the user's recorded agreement before making assets, generating video or rendering even a preview.
+2. **Rough cut.** Use one [timeline.json](references/timeline.md) to assemble and watch a low-cost version from beginning to end. Verify the ending without sound, obtain any required product capture and update the estimate.
+3. **Production.** Replace the riskiest shot the ending depends on first. Check events and adjacent cuts, compose exact overlays and lock the picture. Follow the picture-and-lines checkpoint in the workflow.
+4. **Finishing.** Finish voice, sound, color, encoding and any required disclosure. [Check and play the actual file](references/checklist.md) from start to finish and obtain the user's final approval.
+
+## Rules at execution
+
+- Apply the [render agreement check](references/workflow.md#render-agreement) before every render. Check the actual file versions, rights, destination and remaining budget [before any generation call or external transfer](references/rights-and-cost.md#before-calling-or-sending).
+- Use actual capture for product evidence. Put exact copy, numbers, logos and captions on the [composition](references/compose.md) as editable overlays.
+- When generation is blocked, pause that dependency and continue independent authorized work. Resume or change the affected route only under its [stop rule](references/shots-and-prompts.md#when-blocked).

@@ -4,7 +4,7 @@ description: CORTHEX entry skill. Use to start product planning, discuss early s
 license: Apache-2.0
 metadata:
   author: kodonghui
-  version: "0.51.0"
+  version: "0.52.0"
 ---
 
 # CORTHEX
@@ -83,7 +83,7 @@ When the work needs a desktop app, or a web page that the web search and fetch t
 | `presentation` | Presentation | `corthex-present` |
 | — | Meetings, decisions and progress records, at any stage | `corthex-record` |
 | — | Web/app and approved deck screens, UI motion/checks | `corthex-uxui` |
-| — | Video or MP4 production, at any stage or on its own | `corthex-video` |
+| — | Video/MP4 (Blender, generation, capture, motion graphics, hybrid), any stage or standalone | `corthex-video` |
 | — | Study documents on one learning question, at any stage or on its own | `corthex-study` |
 | — | Diagrams explaining a flow, structure, comparison or change, at any stage or on its own | `corthex-diagram` |
 

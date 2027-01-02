@@ -36,17 +36,24 @@ import subprocess
 import sys
 import threading
 from collections import deque
+from itertools import islice
 
 VERSION = "1.0"
 
 # name: (integrated loudness LUFS, tolerance ±LU, true peak limit dBTP or None, label)
 TARGETS = {
-    "online": (-14.0, 1.0, -1.0, "online and presentation video"),
-    "social": (-15.0, 1.0, -1.0, "social video (-16 to -14 LUFS)"),
+    "online": (None, None, None, "online and presentation video"),
+    "social": (None, None, None, "social video"),
     "tv-kr": (-24.0, 2.0, None, "South Korean TV"),
-    "ebu": (-23.0, 0.5, -1.0, "EBU R 128 broadcast"),
-    "atsc": (-24.0, 2.0, None, "ATSC A/85 broadcast"),
+    "ebu": (-23.0, 0.2, -1.0, "EBU R 128 broadcast"),
+    "atsc": (-24.0, 2.0, -2.0, "ATSC A/85 broadcast, whole-mix measurement"),
 }
+BROADCAST_TARGETS = tuple(TARGETS[name] for name in ("tv-kr", "ebu", "atsc"))
+BROADCAST_LUFS_MIN = min(lufs - tol for lufs, tol, _, _ in BROADCAST_TARGETS)
+BROADCAST_TRUE_PEAK_MAX = max(peak for _, _, peak, _ in BROADCAST_TARGETS if peak is not None)
+EBU_SHORT_SECONDS = 120  # R 128 s1 describes programmes up to approximately two minutes.
+EBU_SHORT_MAX_LUFS = -18.0
+EBU_SHORT_TOL_LU = 0.2
 
 GEN_STEP = 0.10        # general flash: a change of 10% or more in relative luminance
 GEN_DARK = 0.80        # only when the darker state is below 0.80 relative luminance
@@ -173,10 +180,16 @@ def probe(ffprobe, path):
     return info
 
 
-def loudness(ffmpeg, path, silence_db, silence_min):
-    cmd = [ffmpeg, "-hide_banner", "-nostats", "-nostdin"] + LOCAL + ["-i", path, "-map", "0:a:0",
-           "-af", "ebur128=peak=true:framelog=verbose,silencedetect=noise=%sdB:d=%s" % (silence_db, silence_min),
-           "-f", "null", "-"]
+def loudness(ffmpeg, path, silence_db, silence_min, short_form=False, duration=None):
+    framelog = "info" if short_form else "verbose"
+    # Measure loudness on the source track, then align the silence check to the file timeline.
+    filters = ["ebur128=peak=true:framelog=" + framelog, "aresample=async=1:first_pts=0"]
+    if duration is not None:
+        filters.append("apad=whole_dur=%s" % duration)
+    filters.append("silencedetect=noise=%sdB:d=%s" % (silence_db, silence_min))
+    cmd = [ffmpeg, "-hide_banner", "-nostats", "-nostdin", "-progress", "pipe:1"] + LOCAL + [
+        "-i", path, "-map", "0:a:0", "-af", ",".join(filters), "-f", "null", "-",
+    ]
     r = run(cmd)
     err = r.stderr.decode("utf-8", "replace")
     if r.returncode != 0:
@@ -193,19 +206,34 @@ def loudness(ffmpeg, path, silence_db, silence_min):
         "integrated": num(r"I:\s*(-inf|-?[\d.]+)\s*LUFS"),
         "lra": num(r"LRA:\s*(-inf|-?[\d.]+)\s*LU"),
         "truePeak": num(r"Peak:\s*(-inf|-?[\d.]+)\s*dBFS"),
-        "silences": [],
     }
+    if short_form:
+        windows = re.finditer(r"\[Parsed_ebur128_[^\]\r\n]+\]\s+t:[^\r\n]*?\bS:\s*(-?[\d.]+)", err)
+        # The filter logs every 100 ms. Only the 30th and later rows contain complete 3 s windows.
+        res["maxShortTerm"] = max((float(match.group(1)) for match in islice(windows, 29, None)),
+                                  default=None)
+    end_times = re.findall(rb"(?m)^out_time_us=(\d+)\b", r.stdout)
+    audio_end = int(end_times[-1]) / 1_000_000 if end_times else duration
+    stamp = r"(-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)"
+    events = r"silence_start:\s*{t}|silence_end:\s*{t}\s*\|\s*silence_duration:\s*{t}".format(t=stamp)
+    silences = []
     start = None
-    for m in re.finditer(r"silence_(start|end):\s*(-?[\d.]+)", err):
-        t = float(m.group(2))
-        if m.group(1) == "start":
-            start = t
-        elif start is not None:
-            res["silences"].append([round(start, 2), round(t, 2)])
-            start = None
+    for match in re.finditer(events, err):
+        if match[1] is not None:
+            start = float(match[1])
+            continue
+        if start is None:
+            continue
+        end, length = float(match[2]), float(match[3])
+        if length > silence_min:
+            silences.append((start, end, length))
+        start = None
     if start is not None:
-        res["silences"].append([round(start, 2), None])
-    return res
+        length = audio_end - start if audio_end is not None else None
+        if length is None or length > silence_min + 1e-9:
+            silences.append((start, audio_end, length))
+    res["silences"] = [[round(a, 2), round(b, 2) if b is not None else None] for a, b, _ in silences]
+    return res, silences, audio_end
 
 
 # ---------- Flashes ----------
@@ -538,7 +566,10 @@ def check_file(path, opts, ffmpeg, ffprobe):
             add("warn", "sample-rate", "Sample rate %d Hz. After loudnorm, -ar 48000 may be missing" % a["sampleRate"])
         if info["audioStreams"] > 1:
             add("info", "audio-streams", "%d audio tracks; only the first was measured" % info["audioStreams"])
-        L = loudness(ffmpeg, path, opts.silence_db, opts.silence_min)
+        short_form = opts.target == "ebu" and dur is not None and dur <= EBU_SHORT_SECONDS
+        L, silences, audio_end = loudness(
+            ffmpeg, path, opts.silence_db, opts.silence_min, short_form=short_form, duration=dur,
+        )
         rep["loudness"] = L
         I, TP = L["integrated"], L["truePeak"]
         tgt = list(TARGETS.get(opts.target, (None, None, None, "not judged")))
@@ -551,6 +582,14 @@ def check_file(path, opts, ffmpeg, ffprobe):
         if tgt[1] is None and tgt[0] is not None:
             tgt[1] = 1.0
         L["target"] = {"name": opts.target, "lufs": tgt[0], "tol": tgt[1], "truePeakMax": tgt[2], "label": tgt[3]}
+        peak_tol = 0.0
+        if opts.tp is None:
+            if opts.target == "atsc":
+                peak_tol = 0.5  # A/85 Annex M meter tolerance.
+            elif short_form and a["sampleRate"] and a["sampleRate"] <= 40000:
+                peak_tol = 0.3  # R 128 s1 specifies this for signals limited to 20 kHz.
+        if peak_tol:
+            L["target"]["truePeakTol"] = peak_tol
         silent = I is None or I <= -69.9 or TP == float("-inf")
         L["silent"] = silent
         for k in ("integrated", "lra", "truePeak"):
@@ -558,16 +597,53 @@ def check_file(path, opts, ffmpeg, ffprobe):
                 L[k] = None  # never write -inf into JSON
         if silent:
             add("warn", "silent-track", "There is an audio track, but it is almost silent. If the video is meant to be silent, remove the track or say so")
-        else:
-            if tgt[0] is not None and abs(I - tgt[0]) > tgt[1] + 1e-9:
-                add("error", "loudness", "Integrated loudness %s LUFS, target %s ±%s (%s)" % (fmt_num(I), fmt_num(tgt[0]), fmt_num(tgt[1]), tgt[3]))
-            if tgt[2] is not None and TP is not None and TP > tgt[2] + 1e-9:
-                add("error", "true-peak", "True peak %s dBTP, limit %s" % (fmt_num(TP), fmt_num(tgt[2])))
-            elif opts.target == "online" and opts.tp is None and I > -14.0 and TP is not None and TP > -2.0:
-                add("info", "true-peak-loud", "Mastered louder than -14 LUFS: a true peak below -2 dBTP is recommended (now %s)" % fmt_num(TP))
-        long_sil = [s for s in L["silences"] if s[1] is None or s[1] - s[0] >= opts.silence_min]
-        if long_sil and not silent:
-            add("info", "silence", "Silent stretches (below %s dB for %s s or more): %s" % (opts.silence_db, fmt_num(opts.silence_min), spans_txt(long_sil, dur)))
+        warn_against_broadcast = opts.target in ("online", "social")
+        if tgt[0] is None:
+            add("info", "loudness", "Integrated loudness not judged for this target")
+            if warn_against_broadcast and not silent and I < BROADCAST_LUFS_MIN:
+                add("warn", "loudness",
+                    "Integrated loudness %s LUFS is below this tool's broadcast ranges (%s LUFS minimum). "
+                    "Check audibility on the target device" % (fmt_num(I), fmt_num(BROADCAST_LUFS_MIN)))
+        elif not silent and abs(I - tgt[0]) > tgt[1] + 1e-9:
+            add("error", "loudness", "Integrated loudness %s LUFS, target %s ±%s (%s)" % (fmt_num(I), fmt_num(tgt[0]), fmt_num(tgt[1]), tgt[3]))
+        if tgt[2] is None:
+            add("info", "true-peak", "True peak not judged (no limit for this target)")
+            if warn_against_broadcast and TP is not None and TP > BROADCAST_TRUE_PEAK_MAX:
+                add("warn", "true-peak",
+                    "True peak %s dBTP exceeds this tool's most permissive broadcast limit (%s dBTP). "
+                    "Audio may distort after conversion" % (fmt_num(TP), fmt_num(BROADCAST_TRUE_PEAK_MAX)))
+        elif TP is None:
+            add("info", "true-peak", "True peak not judged (no measurement)")
+        elif TP > tgt[2] + peak_tol + 1e-9:
+            tolerance = " (measurement tolerance +%s dB)" % fmt_num(peak_tol) if peak_tol else ""
+            add("error", "true-peak", "True peak %s dBTP, limit %s%s" % (
+                fmt_num(TP), fmt_num(tgt[2]), tolerance))
+        if short_form:
+            maximum = L["maxShortTerm"]
+            L["target"]["shortTermMax"] = EBU_SHORT_MAX_LUFS
+            L["target"]["shortTermTol"] = EBU_SHORT_TOL_LU
+            if maximum is None:
+                add("info", "short-term-loudness", "Maximum short-term loudness not judged (requires a complete 3 s audio window)")
+            elif maximum > EBU_SHORT_MAX_LUFS + EBU_SHORT_TOL_LU + 1e-9:
+                add("error", "short-term-loudness", "Maximum short-term loudness %s LUFS, limit %s (+%s LU measurement tolerance)" % (
+                    fmt_num(maximum), fmt_num(EBU_SHORT_MAX_LUFS), fmt_num(EBU_SHORT_TOL_LU)))
+        if not silent:
+            # Allow for the final sample and FFmpeg's log timestamp precision.
+            sample_seconds = 1.0 / (a["sampleRate"] or 1_000_000)
+            for start, end, length in silences:
+                at_end = end is None or (audio_end is not None and math.isclose(
+                    end, audio_end, rel_tol=5e-6, abs_tol=sample_seconds))
+                if start <= 0:
+                    position = "at the start"
+                elif at_end:
+                    position = "at the end"
+                else:
+                    position = "in the middle"
+                if end is None:
+                    extent = "from %g s to the end (duration unavailable)" % start
+                else:
+                    extent = "from %g to %g s (%g s at or below %g dB)" % (start, end, length, opts.silence_db)
+                add("warn", "silence", "Silence %s %s. Check whether it was intentional." % (position, extent))
     elif not a:
         if v and dur and dur > 15:
             add("info", "no-audio", "Longer than 15 s with no audio track. Check that no sound was the decision")
@@ -647,6 +723,9 @@ def print_text(rep):
         tp = (", limit %s" % fmt_num(tg["truePeakMax"])) if tg["truePeakMax"] is not None else ""
         print("[sound]   integrated %s LUFS (%s) · true peak %s dBTP%s · LRA %s LU"
               % (fmt_num(L["integrated"]), goal, fmt_num(L["truePeak"]), tp, fmt_num(L["lra"])))
+        if L.get("maxShortTerm") is not None:
+            print("[sound]   maximum short-term %s LUFS (limit %s, +%s LU measurement tolerance)"
+                  % (fmt_num(L["maxShortTerm"]), fmt_num(tg["shortTermMax"]), fmt_num(tg["shortTermTol"])))
     F = rep["flash"]
     if F:
         word = {"pass": "pass", "pass-area": "pass by the area exception", "fail": "fail"}[F["result"]]
@@ -671,7 +750,11 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description="Measures the loudness and the flashes of video and sound files (changes no file).")
     ap.add_argument("files", nargs="+", help="files to measure (mp4, mov, webm, wav and so on)")
     ap.add_argument("--target", choices=sorted(TARGETS) + ["none"], default="online",
-                    help="loudness target: online (-14 ±1, the default), social (-15 ±1), tv-kr (-24 ±2), ebu (-23 ±0.5), atsc (-24 ±2), none")
+                    help="online (default) and social warn below %g LUFS or above %g dBTP using this tool's "
+                         "broadcast limits. none measures only. tv-kr: -24 ±2 LUFS. "
+                         "ebu: -23 ±0.2 LUFS, -1 dBTP, and short-form maximum for up to 120 s. "
+                         "atsc: whole mix -24 ±2 LKFS, peak -2 dBTP"
+                         % (BROADCAST_LUFS_MIN, BROADCAST_TRUE_PEAK_MAX))
     ap.add_argument("--lufs", type=float, help="set the integrated loudness target by hand")
     ap.add_argument("--lu-tol", type=float, help="tolerance (LU)")
     ap.add_argument("--tp", type=float, help="true peak limit (dBTP)")
@@ -681,8 +764,8 @@ def main(argv=None):
     ap.add_argument("--dur-tol", type=float, default=0.1, help="length tolerance (seconds, default 0.1)")
     ap.add_argument("--grid", type=int, default=48, help="number of cells across for counting flashes (default 48; fewer is faster and coarser)")
     ap.add_argument("--freeze", type=float, default=3.0, help="report stretches with no change for longer than this (seconds, default 3)")
-    ap.add_argument("--silence-db", type=float, default=-50.0, help="level counted as silence (dB, default -50)")
-    ap.add_argument("--silence-min", type=float, default=2.0, help="report silences of at least this length (seconds, default 2)")
+    ap.add_argument("--silence-db", type=float, default=-50.0, help="maximum level counted as silence (dB, default -50)")
+    ap.add_argument("--silence-min", type=float, default=1.0, help="warn on silence longer than this (seconds, default 1)")
     ap.add_argument("--no-video", action="store_true", help="skip the picture checks (flashes, black, freezes)")
     ap.add_argument("--no-audio", action="store_true", help="skip the sound checks")
     ap.add_argument("--json", action="store_true", help="print the result as JSON")
