@@ -509,6 +509,9 @@ def final_comparison(candidate):
 def check_done(directory, record, images, candidates):
     rows = objects(record.get("candidates", []), "candidates")
     require(rows, "Record a candidate with enjoy_seen: name the location and state of the moment on the actual render.")
+    if record["mode"] not in ORIGINAL_MODES:
+        require(len(rows) == 1 and rows[0].get("look_source") in (None, ""),
+                "Record one current candidate without look_source for inherit or none.")
     for number, candidate in enumerate(rows, 1):
         require(has_text(candidate.get("enjoy_seen")),
                 f"Candidate {number} needs enjoy_seen: name the location and state of the moment on the actual render.")

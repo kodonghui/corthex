@@ -306,6 +306,20 @@ class ReferenceWorkflowTest(unittest.TestCase):
                 candidate["enjoy_seen_version"] = "v2"
                 self.check(record, "done")
 
+    def test_done_requires_one_current_candidate_in_modes_without_originals(self):
+        for mode in ("inherit", "none"):
+            with self.subTest(mode=mode):
+                record = self.record(mode)
+                current = record["candidates"][0]
+                earlier = self.candidate("source-1", ident="earlier")
+                for rows in ([earlier], [earlier, current]):
+                    with self.subTest(candidate_count=len(rows)):
+                        record["candidates"] = rows
+                        result = self.check(record, "done", expected=1)
+                        self.assertIn("one current candidate without look_source", result)
+                record["candidates"] = [current]
+                self.check(record, "done")
+
     def test_stage_zero_needs_only_actor_task_and_enjoy(self):
         record = self.record()
         full_brief = record["brief"]
