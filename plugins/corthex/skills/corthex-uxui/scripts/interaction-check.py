@@ -193,14 +193,14 @@ class Channel:
 class Browser:
     """One headless browser with one page, driven through the DevTools protocol."""
 
-    def __init__(self, program, hosts, extra, timeout):
+    def __init__(self, program, hosts, extra, timeout, *, temp_base=None):
         self.timeout = timeout
         self.events = []
         self.sessions = {}   # frame targets in other processes: target id -> session id
         self.next_id = 0
         self.replies, self.unheard, self.dialogs = {}, set(), []
         self.proc = self.channel = self.sink = None
-        base = os.path.join(os.path.expanduser("~"), ".corthex", "tmp")
+        base = temp_base or os.path.join(os.path.expanduser("~"), ".corthex", "tmp")
         try:
             os.makedirs(base, exist_ok=True)
             self.folder = tempfile.mkdtemp(prefix="interaction-check-", dir=base)

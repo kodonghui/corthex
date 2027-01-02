@@ -253,21 +253,48 @@ class StageDesignTest(unittest.TestCase):
         self.assertIn("No failed contract check or missing approval is cleared by a vote", stage)
         self.assertIn("at most three finalists", stage)
         self.assertIn("a controlled pair where only one method or design axis changes", stage)
+        self.assertIn("use existing variants as a controlled pair", stage)
         self.assertIn("Never update a project with approved tokens", stage)
         self.assertIn("scripts/interaction-check.py", section(stage, "## Steps"))
+        self.assertIn("Have someone who did not make the screen use it by hand", stage)
+        self.assertIn("Keep each candidate's token changes in its own overlay", stage)
+        self.assertIn("reference check results and record ID in the checkpoint", stage)
 
-    def test_open_direction_uses_two_or_three_distinct_candidates(self):
-        rules = section(read_text(SCREEN / "references/mockup.md"), "## Rules for candidates")
-        self.assertIn("three distinct candidates by default", rules)
-        self.assertIn("two when the direction is narrow", rules)
-        self.assertIn("at most three in a comparison", rules)
-        self.assertIn("Never count mere recolours as distinct directions", rules)
-        self.assertIn("Keep that pair within the limit", rules)
+    def test_mockup_uses_candidate_tokens_for_rendering_and_review(self):
+        steps = section(read_text(SCREEN / "references/mockup.md"), "## Steps")
+        self.assertIn("Use one resolver per candidate", steps)
+        self.assertIn("a named set for the overlay with its token file in `sources`", steps)
+        self.assertIn("append its `#/sets/` reference to `resolutionOrder`", steps)
+        self.assertIn("Use the candidate resolver in both CSS generation and the colour check", steps)
+        self.assertIn("Bring the selected values into the approved resolver at the checkpoint", steps)
+
+    def test_open_direction_uses_one_candidate_per_original_and_votes_for_multiple(self):
+        mockup = read_text(SCREEN / "references/mockup.md")
+        rules = section(mockup, "## Rules for candidates")
+        self.assertIn("One to three chosen originals yield one candidate each", rules)
+        self.assertIn("Each direction needs more than a recolour of the same layout", rules)
+        self.assertIn("Hide method, model and creator using stable labels", rules)
+        self.assertIn("For one candidate, record the response and omit the ballot", mockup)
+        self.assertIn("For multiple candidates obtain a blind choice", mockup)
+        self.assertIn("A tie or unanswered response leaves the direction open", mockup)
         uxui = SKILLS / "corthex-uxui"
-        self.assertIn("three by default, two when narrow, at most three",
-                      read_text(uxui / "SKILL.md"))
-        self.assertIn("three by default, two when the direction is narrow, at most three",
-                      read_text(uxui / "references/design-references.md"))
+        skill = read_text(uxui / "SKILL.md")
+        before_steps = skill.split("## Steps", 1)[0]
+        selection = next(line for line in before_steps.splitlines() if line.startswith("- "))
+        self.assertIn("**Pick an original before drawing.**", selection)
+        self.assertIn("In `pick`", selection)
+        self.assertIn("attach numbered pictures of real originals to the conversation, then wait", selection)
+        self.assertIn("write no HTML, CSS or sketch and offer no drafts", selection)
+        self.assertIn("approves `none` after a retry finds no fit or a required step is unavailable", selection)
+        self.assertIn("Implement approved designs, extend approved looks and make small edits directly", selection)
+        self.assertIn("In `delegated`, choose, record why and build", selection)
+        self.assertIn("with a private shortlist if images cannot be attached", selection)
+        self.assertIn("to the assigning session and pauses only that screen", selection)
+        self.assertIn("ask for an original", selection)
+        reference = read_text(uxui / "references/design-references.md")
+        self.assertIn("Plan one candidate for each chosen original", reference)
+        self.assertIn("wait for “as is” on that revision before extending", reference)
+        self.assertIn("obtain the separate mockup checkpoint approval", reference)
 
     def test_design_policy_baseline_applies_even_without_mockups(self):
         states = read_text(SCREEN / "references/screen-spec.md")

@@ -48,6 +48,11 @@ class PresentationPathsTest(unittest.TestCase):
         self.assertIn("obtain its checkpoint approval before making assets or building or rendering the deck", uxui)
         self.assertIn("Not for video or MP4 — use corthex-video", uxui)
         self.assertIn("`corthex-uxui` after script approval for deck screen craft and checks", text)
+        steps = section(text, "## Steps")
+        self.assertLess(steps.index("wait for recorded agreement before generating any asset"),
+                        steps.index("After scene document approval, build the picture"))
+        self.assertIn("the cover and one content slide, at actual size with the same agreed copy", steps)
+        self.assertIn("record the owner's choice and revision before building the rest", steps)
         self.assertIn("Hand the approved inputs to `corthex-video`", text)
 
     def test_tool_tables_record_license_cost_transfer_and_date(self):

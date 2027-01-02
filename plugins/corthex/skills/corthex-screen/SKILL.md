@@ -4,7 +4,7 @@ description: CORTHEX wireframe and mockup stages. Use when building or changing 
 license: Apache-2.0
 metadata:
   author: kodonghui
-  version: "0.49.0"
+  version: "0.50.0"
 ---
 
 # Screens
@@ -32,12 +32,12 @@ This skill covers two stages. It drafts the screen structure and specification a
 - A request to see screens while the product is still being talked through, before there is a brief, goes to stage 0 for a reference mockup. Follow the `corthex` skill's starting conversation reference and skip this skill's stage inputs.
 - Write or update the screen definition before changing a screen's code. It is the project's screen specification, whatever the project calls it: with its copy and components, not only its layout.
 - On the first screen task that finds no root `DESIGN.md`, follow the Rules file step in `corthex-uxui`. Carry a pending proposal through direction selection and approval.
-- Draft the design policy's baseline alongside API, after the wireframe checkpoint; approve it before integration freeze even when mockup is skipped, and add the approved taste rules after the vote; see [design-policy.md](references/design-policy.md).
-- Before making a stage `mockup` mockup, read and reconcile the actual sources from brief through integration. Keep an input/coverage record, not just a list of IDs. For an open visual direction, compare distinct methods in a blind vote, then freeze the chosen direction and tokens; follow [mockup.md](references/mockup.md).
+- Draft the design policy's baseline alongside API, after the wireframe checkpoint; approve it before integration freeze even when mockup is skipped, and add the approved taste rules after the direction is chosen; see [design-policy.md](references/design-policy.md).
+- Before making a stage `mockup` mockup, read and reconcile the actual sources from brief through integration. Keep an input/coverage record, not just a list of IDs. For an open look, use the `corthex-uxui` skill's reference procedure and [mockup.md](references/mockup.md) for selection and freezing tokens.
 - Stage `mockup` starts from a default base, IBM Carbon's design tokens with a CORTHEX layer of rounded corners, fonts and the colours of AI proposals, stages and stickies. [scripts/tokens.py](scripts/tokens.py) copies it into the project, writes CSS from it and finds colours outside it; see Default base in [references/mockup.md](references/mockup.md).
 - A passing design check is not a screen review. Say which widths and states you actually looked at.
 - A capture is not a screen either. A screen definition says what each region does when used, a mockup is a link to press, and every route of the sitemap wears the same shell; say what you used by hand and what only a script opened.
-- For the craft inside a screen, use the `corthex-uxui` skill. Record the design experiment for a new design in the working screen brief. For a mockup, link that brief from the candidate comparison record as [references/mockup.md](references/mockup.md) says. Use names and numbers for parts, spacing, type and motion, and check the real render (line breaks, including Korean, contrast, target size and what the screen does when used). The project's tokens and screen definitions win over its numbers.
+- Use `corthex-uxui` for craft and render checks. Link its working screen brief from the mockup comparison record. The project's tokens and screen definitions take priority.
 
 ## Work in NEXUS
 
